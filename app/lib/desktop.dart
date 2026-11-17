@@ -47,32 +47,57 @@ class _DesktopHomeState extends State<DesktopHome> {
     _v = n;
   }
 
-  // ---- island: when Sora's window loses focus (another window opened over it) the UI shrinks into a pill
-  // that stays above everything (see island.dart for its geometry). The content morphs inside the window
-  // first, then the native window is resized around the pill (and back the other way), so nothing jumps.
-  // The pill can be dragged anywhere; let go, it settles against the nearest screen edge. ----
-  static const _morph = Duration(milliseconds: 380);
-  bool _island = false, _busy = false;
+  // ---- island: while Sora is working on something and her window is out of focus, the window turns into a
+  // pill at the bottom centre of the screen, above everything (see island.dart); once she's done it goes
+  // back to how it was. The window is hidden while it changes size and place: a window moved while shown
+  // kept its last frame (the pill in the wrong spot) until Flutter drew the next one (seen on screen). ----
+  bool _island = false, _busy = false, _focused = true;
   na.Rectangle? _saved; // the full window, to come back to
-  Rect? _pillScreen; // the pill on screen
-  IslandEdge _edge = IslandEdge.bottom;
-  Offset? _anchor; // where along its edge the pill was left (screen)
-  Rect? _pill; // the pill in window coordinates
-  bool _snap = false; // the next pill change is instant (the window itself just changed)
+  bool _wasMax = false, _wasMin = false;
+  Timer? _calm; // Sora quiet for a moment: the island goes
   na.ListenerId? _winListener;
-  Timer? _settle; // fires once the user has stopped dragging the window
 
   static na.Window? get _win => WindowManager.instance.getCurrent();
 
   static Rect _rect(na.Rectangle r) => Rect.fromLTWH(r.x, r.y, r.width, r.height);
-  static na.Rectangle _nrect(Rect r) => na.Rectangle(x: r.left, y: r.top, width: r.width, height: r.height);
 
-  /// Sets the native window, twice: on X11 a move sent with a resize is ignored (measured), so the position
-  /// is sent again once the resize has landed.
+  /// Thinking, using a tool, or her reply still playing.
+  bool get _working =>
+      _v?.listen == 'busy' || DateTime.now().difference(_spoke) < const Duration(milliseconds: 800);
+
+  /// Called on every hub view and focus change: the island shows while she works out of focus, and
+  /// leaves 1 s after (so the gap between thinking and speaking doesn't flicker it).
+  void _syncIsland() {
+    if (_busy) return;
+    if (!_focused && _working) {
+      _calm?.cancel();
+      _calm = null;
+      if (!_island) _setIsland(true);
+    } else if (_island && _calm == null) {
+      _calm = Timer(const Duration(seconds: 1), () {
+        _calm = null;
+        if (mounted && _island && !(!_focused && _working)) _setIsland(false);
+      });
+    }
+  }
+
+  /// Moves and resizes the native window, one step at a time in the order that keeps it on screen in
+  /// between (see islandSizeFirst), each step waited for: GTK sends a move and a resize as two requests.
   static Future<void> _place(na.Window w, Rect r) async {
-    w.bounds = _nrect(r);
-    await Future<void>.delayed(const Duration(milliseconds: 150));
-    w.bounds = _nrect(r);
+    Future<void> until(bool Function(Rect b) ok) async {
+      // shortcut: polls ~1 s at most, then carries on; switch to the moved/resized events if that ever bites
+      for (var i = 0; i < 120 && !ok(_rect(w.bounds)); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 8));
+      }
+    }
+
+    void size() => w.setSize(na.Size(width: r.width, height: r.height), false);
+    void move() => w.position = na.Point(x: r.left, y: r.top);
+    final sizeFirst = islandSizeFirst(_rect(w.bounds), r);
+    (sizeFirst ? size : move)();
+    await until((b) => sizeFirst ? b.size == r.size : b.topLeft == r.topLeft);
+    (sizeFirst ? move : size)();
+    await until((b) => b == r);
   }
 
   Rect? get _workArea {
@@ -81,114 +106,62 @@ class _DesktopHomeState extends State<DesktopHome> {
     return d == null ? null : _rect(d.workArea);
   }
 
-  Future<void> _enterIsland() async {
+  void _showIsland(bool on) {
+    islandMode.value = on;
+    setState(() => _island = on);
+  }
+
+  /// Into the island (`on`) or back to the window as it was; `focus` brings it to the front (a tap on the pill).
+  Future<void> _setIsland(bool on, {bool focus = false}) async {
     final w = _win, wa = _workArea;
-    if (_island || _busy || w == null || wa == null) return;
+    if (_busy || on == _island || w == null || wa == null || (!on && _saved == null)) return;
     _busy = true;
-    if (w.isMinimized) w.restore();
-    if (w.isMaximized) w.unmaximize();
-    final b = w.bounds;
-    _saved = b;
-    final anchor = _anchor ?? Offset(wa.center.dx, wa.bottom);
-    _edge = islandNearestEdge(wa, anchor);
-    _pillScreen = islandPillRect(wa, _edge, anchor, islandPillSize(_edge));
-    islandMode.value = true;
-    setState(() {
-      _island = true;
-      _snap = false;
-      _pill = _pillScreen!.shift(Offset(-b.x, -b.y));
-    });
-    await Future<void>.delayed(_morph);
-    final win = islandWindowRect(_pillScreen!);
-    w.hasShadow = false;
-    w.isAlwaysOnTop = true;
-    await _place(w, win);
-    setState(() {
-      _snap = true;
-      _pill = _pillScreen!.shift(-win.topLeft);
-    });
-    _busy = false;
-  }
-
-  Future<void> _exitIsland() async {
-    final w = _win, saved = _saved, pill = _pillScreen;
-    if (!_island || _busy || w == null || saved == null || pill == null) return;
-    _busy = true;
-    _settle?.cancel();
-    w.isAlwaysOnTop = false;
-    w.hasShadow = true;
-    await _place(w, _rect(saved));
-    // the pill stays where it is on screen while the window grows around it, then the UI expands
-    setState(() {
-      _snap = true;
-      _pill = pill.shift(Offset(-saved.x, -saved.y));
-    });
-    w.focus();
+    _calm?.cancel();
+    _calm = null;
+    w.opacity = 0;
+    // a frame for the compositor to hide it before anything changes
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    if (on) {
+      _wasMin = w.isMinimized;
+      _wasMax = w.isMaximized;
+      if (_wasMin) w.restore();
+      if (_wasMax) w.unmaximize();
+      _saved = w.bounds;
+    }
+    // the island goes in before the window shrinks, out after it has grown: the full UI never lays out in the pill
+    if (on) _showIsland(true);
+    w.hasShadow = !on;
+    w.isAlwaysOnTop = on;
+    await _place(w, on ? islandWindowRect(islandPillRect(wa)) : _rect(_saved!));
+    if (!on) _showIsland(false);
+    if (!on && !focus && _wasMax) w.maximize();
+    // the frame at the new size, on screen before the window shows again
     await WidgetsBinding.instance.endOfFrame;
-    setState(() {
-      _snap = false;
-      _island = false;
-    });
-    await Future<void>.delayed(_morph);
-    islandMode.value = false;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    if (!on && !focus && _wasMin) {
+      w.minimize();
+    }
+    w.opacity = 1;
+    if (focus) w.focus();
     _busy = false;
-  }
-
-  /// Re-lays the island around a new pill (another edge after a drag): grows the window
-  /// first and then the pill, or shrinks the pill first and then the window, so the pill is never cut off.
-  Future<void> _relayout(Rect target) async {
-    final w = _win, cur = _pillScreen;
-    if (!_island || _busy || w == null || cur == null) return;
-    _busy = true;
-    final union = cur.expandToInclude(target);
-    final big = islandWindowRect(union);
-    await _place(w, big);
-    setState(() {
-      _snap = true;
-      _pill = cur.shift(-big.topLeft);
-    });
-    await WidgetsBinding.instance.endOfFrame;
-    setState(() {
-      _snap = false;
-      _pill = target.shift(-big.topLeft);
-    });
-    await Future<void>.delayed(_morph);
-    final win = islandWindowRect(target);
-    await _place(w, win);
-    _pillScreen = target;
-    setState(() {
-      _snap = true;
-      _pill = target.shift(-win.topLeft);
-    });
-    _busy = false;
-  }
-
-  /// Called on every window move while in the island: after the last one (the drag ended), settle on the
-  /// nearest edge, turning sideways on the left and right.
-  void _onIslandMoved() {
-    _settle?.cancel();
-    _settle = Timer(const Duration(milliseconds: 300), () {
-      final w = _win, wa = _workArea, cur = _pillScreen;
-      if (!_island || _busy || w == null || wa == null || cur == null) return;
-      final b = _rect(w.bounds);
-      // the pill itself, wherever the window was dragged to
-      final dragged = Rect.fromLTWH(b.left + islandMargin, b.top + islandMargin, cur.width, cur.height);
-      _anchor = dragged.center;
-      _edge = islandNearestEdge(wa, dragged.center);
-      _pillScreen = dragged;
-      _relayout(islandPillRect(wa, _edge, dragged.center, islandPillSize(_edge)));
-    });
+    if (mounted) _syncIsland();
   }
 
   @override
   void initState() {
     super.initState();
-    _subs.add(UiView.rustSignalStream.listen((p) => setState(() => _onView(p.message))));
+    _subs.add(
+      UiView.rustSignalStream.listen((p) {
+        setState(() => _onView(p.message));
+        _syncIsland();
+      }),
+    );
     _subs.add(PhotoBlob.rustSignalStream.listen((p) => setState(() => _photos[p.message.id] = p.binary)));
     _winListener = na.WindowManager.instance.addListener((e) {
       if (!mounted) return;
-      if (e is na.WindowBlurredEvent && !_island) _enterIsland();
-      if (e is na.WindowMovedEvent && _island && !_busy) _onIslandMoved();
+      if (e is na.WindowFocusedEvent) _focused = true;
+      if (e is na.WindowBlurredEvent) _focused = false;
+      if (e is na.WindowFocusedEvent || e is na.WindowBlurredEvent) _syncIsland();
     });
   }
 
@@ -198,7 +171,7 @@ class _DesktopHomeState extends State<DesktopHome> {
       s.cancel();
     }
     _hideHeard?.cancel();
-    _settle?.cancel();
+    _calm?.cancel();
     if (_winListener != null) na.WindowManager.instance.removeListener(_winListener!);
     super.dispose();
   }
@@ -232,68 +205,54 @@ class _DesktopHomeState extends State<DesktopHome> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final full = Offset.zero & box.biggest;
-      final rect = _island ? (_pill ?? full) : full;
       final cs = Theme.of(context).colorScheme;
-      final radius = _island ? islandThick / 2 : 6.0;
       return Stack(
         children: [
-          AnimatedPositioned.fromRect(
-            rect: rect,
-            duration: _snap ? Duration.zero : _morph,
-            curve: Curves.easeInOutCubic,
-            child: GestureDetector(
-              // in the island: tap = the full UI back, drag = move it (the window manager does the moving)
-              onTap: _island ? _exitIsland : null,
-              onPanStart: _island ? (_) => _win?.startDragging() : null,
-              child: AnimatedContainer(
-                duration: _snap ? Duration.zero : _morph,
-                curve: Curves.easeInOutCubic,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: BorderRadius.circular(radius),
-                  boxShadow: _island
-                      ? const [BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 4))]
-                      : null,
-                ),
-                child: Stack(
-                  children: [
-                    // The full UI keeps its full size while the box shrinks around it (clipped), fading out;
-                    // its animations stop while hidden.
-                    TickerMode(
-                      enabled: !_island,
-                      child: IgnorePointer(
-                        ignoring: _island,
-                        child: AnimatedOpacity(
-                          opacity: _island ? 0 : 1,
-                          duration: _morph ~/ 2,
-                          child: OverflowBox(
-                            alignment: Alignment.topLeft,
-                            minWidth: box.maxWidth,
-                            maxWidth: _saved != null && _island ? _saved!.width : box.maxWidth,
-                            minHeight: box.maxHeight,
-                            maxHeight: _saved != null && _island ? _saved!.height : box.maxHeight,
-                            child: _fullPage(context),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (_island || _busy)
-                      AnimatedOpacity(opacity: _island ? 1 : 0, duration: _morph ~/ 2, child: _islandContent(context)),
-                  ],
-                ),
+          // The full UI stays mounted (at its own size) under the island, hidden, its animations stopped.
+          Visibility(
+            visible: !_island,
+            maintainState: true,
+            child: TickerMode(
+              enabled: !_island,
+              child: OverflowBox(
+                alignment: Alignment.topLeft,
+                minWidth: box.maxWidth,
+                maxWidth: _island ? _saved!.width : box.maxWidth,
+                minHeight: box.maxHeight,
+                maxHeight: _island ? _saved!.height : box.maxHeight,
+                child: _fullPage(context),
               ),
             ),
           ),
+          if (_island)
+            Positioned(
+              left: islandMargin,
+              top: islandMargin,
+              width: islandLong,
+              height: islandThick,
+              child: GestureDetector(
+                onTap: () {
+                  _focused = true; // the click focuses it; don't wait for the event to say so
+                  _setIsland(false, focus: true);
+                },
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(islandThick / 2),
+                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 4))],
+                  ),
+                  child: _islandContent(context),
+                ),
+              ),
+            ),
         ],
       );
     },
   );
 
   /// The chip: the orb, and next to it what's going on: what the user says while Sora listens, her reply
-  /// while she speaks, what she's doing (shimmering) while she works, her last reply when idle. Along the
-  /// left or right edge it stands upright, orb on top and the text turned to read downwards.
+  /// while she speaks, what she's doing (shimmering) while she works, her last reply when idle.
   Widget _islandContent(BuildContext context) {
     final v = _v;
     final speaking = DateTime.now().difference(_spoke) < const Duration(milliseconds: 800);
@@ -312,7 +271,6 @@ class _DesktopHomeState extends State<DesktopHome> {
         : busy
         ? (v.activity.isNotEmpty ? _capitalize(v.activity) : 'Berpikir…', true, null)
         : (v.reply, false, muted);
-    final vertical = islandVertical(_edge);
     final orb = SizedBox.square(
       dimension: islandThick,
       child: Padding(
@@ -342,19 +300,13 @@ class _DesktopHomeState extends State<DesktopHome> {
     final animated = AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: label);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: Flex(
-        direction: vertical ? Axis.vertical : Axis.horizontal,
+      child: Row(
         children: [
           orb,
           Expanded(
             child: Padding(
-              padding: vertical ? const EdgeInsets.only(bottom: 20) : const EdgeInsets.only(right: 20),
-              child: vertical
-                  ? RotatedBox(
-                      quarterTurns: 1,
-                      child: Align(alignment: Alignment.centerLeft, child: animated),
-                    )
-                  : Align(alignment: Alignment.centerLeft, child: animated),
+              padding: const EdgeInsets.only(right: 20),
+              child: Align(alignment: Alignment.centerLeft, child: animated),
             ),
           ),
         ],
@@ -697,10 +649,11 @@ class _SettingsState extends State<_Settings> {
   late final StreamSubscription _sub;
   String? _port;
 
+
   @override
   void initState() {
     super.initState();
-    _sub = UiView.rustSignalStream.listen((p) => setState(() => _v = p.message));
+      _sub = UiView.rustSignalStream.listen((p) => setState(() => _v = p.message));
   }
 
   @override
