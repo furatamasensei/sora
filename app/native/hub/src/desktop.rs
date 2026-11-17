@@ -1,0 +1,209 @@
+//! Owns the [`Hub`] on its own thread: applies UI commands, polls, and sends `UiView` snapshots.
+use crate::signals::{ApPiece, BlePiece, ChatPiece, PhotoBlob, UiCommand, UiView};
+use rinf::{DartSignal, RustSignal, RustSignalBinary};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+use yui_host::hub::{ChatKind, Hub, ListenView, View, fmt_uptime};
+use yui_host::protocol::WifiStatus;
+
+enum Msg {
+    Cmd(UiCommand),
+    Wake,
+}
+
+/// Bumped by every `start`; a hub thread from an older start stops (and drops its serial port).
+static GEN: AtomicU32 = AtomicU32::new(0);
+static HUB: Mutex<Option<std::thread::JoinHandle<()>>> = Mutex::new(None);
+
+pub fn start() {
+    // A Flutter hot restart reruns `main` while the previous hub still owns /dev/ttyACM0 ("Device or
+    // resource busy"): stop it and wait until its port is closed before opening a new one.
+    let generation = GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    if let Some(old) = HUB.lock().unwrap().take() {
+        let _ = old.join();
+    }
+    let (tx, rx) = mpsc::channel::<Msg>();
+    let wake = tx.clone();
+    tokio::spawn(async move {
+        let receiver = UiCommand::get_dart_signal_receiver();
+        while let Some(pack) = receiver.recv().await {
+            let _ = tx.send(Msg::Cmd(pack.message));
+        }
+    });
+    *HUB.lock().unwrap() = Some(std::thread::spawn(move || {
+        let mut hub = Hub::new(Arc::new(move || {
+            let _ = wake.send(Msg::Wake);
+        }));
+        let (mut sent_photos, mut last_view) = (Vec::<u32>::new(), Instant::now());
+        loop {
+            match rx.recv_timeout(Duration::from_millis(30)) {
+                Ok(Msg::Cmd(c)) => apply(&mut hub, c),
+                Ok(Msg::Wake) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => return,
+            }
+            if GEN.load(Ordering::SeqCst) != generation {
+                return;
+            }
+            hub.poll();
+            if last_view.elapsed() < Duration::from_millis(100) {
+                continue;
+            }
+            last_view = Instant::now();
+            let v = hub.view();
+            // Photos go once each, keyed by their chat position (a reset chat starts over).
+            sent_photos.retain(|&id| (id as usize) <= v.chat.len());
+            for (i, c) in v.chat.iter().enumerate() {
+                let id = i as u32 + 1;
+                if let (Some(jpeg), false) = (&c.photo, sent_photos.contains(&id)) {
+                    sent_photos.push(id);
+                    PhotoBlob { id }.send_signal_to_dart(jpeg.to_vec());
+                }
+            }
+            snapshot(&v).send_signal_to_dart();
+        }
+    }));
+}
+
+fn apply(hub: &mut Hub, c: UiCommand) {
+    match c {
+        UiCommand::Connect { port } => hub.connect(port),
+        UiCommand::Disconnect => hub.disconnect(),
+        UiCommand::ResetBoard => hub.reset_board(),
+        UiCommand::RefreshPorts => hub.refresh_ports(),
+        UiCommand::ClearNotice => hub.clear_notice(),
+        UiCommand::SendText { text } => hub.send_text(text),
+        UiCommand::Typing => hub.typing(),
+        UiCommand::ResetChat => hub.reset_chat(),
+        UiCommand::SetSpeak { on } => hub.set_speak(on),
+        UiCommand::StartEnroll => hub.start_enroll(),
+        UiCommand::ForgetVoice => hub.forget_voice(),
+        UiCommand::SetThreshold { value } => hub.set_threshold(value),
+        UiCommand::Look { secs } => hub.look(secs as u64),
+        UiCommand::SendConfig => hub.send_config(),
+        UiCommand::ReloadEnv => hub.reload_env(),
+        UiCommand::WifiScan => hub.wifi_scan(),
+        UiCommand::WifiConnect { ssid, password } => hub.wifi_connect(ssid, password),
+        UiCommand::WifiDisconnect => hub.wifi_disconnect(),
+        UiCommand::BleScan => hub.ble_scan(),
+        UiCommand::BleAdvertise { on } => hub.ble_advertise(on),
+    }
+}
+
+fn snapshot(v: &View) -> UiView {
+    let (link_state, link_text) = match &v.link {
+        None => ("off", "tidak terhubung".to_string()),
+        Some(l) if !l.alive => ("wait", "port terbuka, firmware belum menjawab".to_string()),
+        Some(l) => ("ok", format!("online · ping {:.0} ms{}", l.ping_ms.unwrap_or(0.0), if l.wifi { " (WiFi)" } else { "" })),
+    };
+    let p = &v.presence;
+    let presence_text = match p.state.as_str() {
+        "near" => format!("📶 kacamata dekat ({:.0} dBm)", p.rssi.unwrap_or(0.0)),
+        "away" => "🚶 di luar jangkauan: Fenan mandiri".to_string(),
+        _ => format!("Bluetooth: {}", p.error.clone().unwrap_or_else(|| "memindai…".into())),
+    };
+    let alive = v.link.as_ref().is_some_and(|l| l.alive);
+    let (info_text, info_hint) = match (&v.info, alive) {
+        (Some(i), true) => (
+            format!(
+                "{} · {} · RAM bebas {} KB (min {} KB) · PSRAM {:.1} MB",
+                i.temp_c.map_or("-".into(), |t| format!("{t:.0} °C")),
+                fmt_uptime(i.uptime_ms),
+                i.heap_free / 1024,
+                i.heap_min_free / 1024,
+                i.psram_free as f32 / 1048576.0
+            ),
+            format!("{} · reset terakhir: {}", i.fw_version, i.reset_reason),
+        ),
+        _ => (String::new(), String::new()),
+    };
+    let a = &v.ai;
+    let listen_text = match a.listen {
+        ListenView::Idle => format!("💤 Ucapkan \"{}\" lalu perintahmu", a.wake),
+        ListenView::Checking => "… memeriksa kata panggilan".into(),
+        ListenView::Awake => "🎙 Mendengarkan… bicara sekarang".into(),
+        ListenView::Busy => format!("⏳ {}", a.status.clone().unwrap_or("memproses…".into())),
+    };
+    UiView {
+        ports: v.ports.clone(),
+        port: v.port.clone(),
+        connected: v.link.is_some(),
+        link_state: link_state.into(),
+        link_text,
+        presence_state: p.state.clone(),
+        presence_rssi: (p.state == "near").then_some(p.rssi).flatten().map(|r| r as f32),
+        presence_text,
+        presence_hint: format!(
+            "Patokan: sinyal Bluetooth kacamata ≥ {:.0} dBm (PRESENCE_RSSI di .env) dan terdengar dalam 8 detik terakhir.",
+            p.threshold
+        ),
+        phone_linked: alive && v.info.as_ref().is_some_and(|i| i.phone.is_some()),
+        info_text,
+        info_hint,
+        corrupt: v.link.as_ref().map_or(0, |l| l.corrupt),
+        ai_missing: a.missing.clone(),
+        env_path: a.env_path.clone(),
+        listen: format!("{:?}", a.listen).to_lowercase(),
+        listen_text,
+        wake: a.wake.clone(),
+        providers: a.providers.clone(),
+        cost_text: format!("Biaya sesi ini: ${:.4} (≈ Rp{:.0}) · Tavily {} pencarian", a.usd, a.usd * 16_500.0, a.searches),
+        standalone: a.standalone.clone(),
+        has_tts: a.speak.is_some(),
+        speak: a.speak.unwrap_or(false),
+        voice: a.voice.unwrap_or(-1.0),
+        enroll_step: a.enroll.as_ref().map_or(0, |e| e.0 as u32),
+        enroll_total: a.enroll.as_ref().map_or(0, |e| e.1 as u32),
+        enroll_line: a.enroll.as_ref().map(|e| e.2.clone()).unwrap_or_default(),
+        chat: v
+            .chat
+            .iter()
+            .enumerate()
+            .map(|(i, c)| ChatPiece {
+                kind: match c.kind {
+                    ChatKind::User => "user",
+                    ChatKind::Tool => "tool",
+                    ChatKind::Photo => "photo",
+                    ChatKind::Bot => "bot",
+                    ChatKind::Error => "error",
+                }
+                .into(),
+                text: c.text.clone(),
+                photo: if c.photo.is_some() { i as u32 + 1 } else { 0 },
+            })
+            .collect(),
+        cam_awake: v.cam_awake,
+        mic_speaking: v.mic.speaking,
+        mic_level: v.mic.level,
+        mic_voice: v.mic.voice,
+        mic_rms: v.mic.rms,
+        wave: v.mic.wave.clone(),
+        aps: v
+            .aps
+            .iter()
+            .map(|ap| ApPiece {
+                ssid: ap.ssid.clone(),
+                rssi: ap.rssi as i32,
+                channel: ap.channel as u32,
+                auth: ap.auth.clone(),
+                bssid: ap.bssid.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":"),
+            })
+            .collect(),
+        wifi_scanning: v.wifi_scanning,
+        wifi_text: match &v.wifi {
+            None | Some(WifiStatus::Disconnected) => "tidak terhubung".into(),
+            Some(WifiStatus::Connecting) => "menghubungkan…".into(),
+            Some(WifiStatus::Connected { ip, gateway, rssi }) => format!("terhubung · IP {ip} · gateway {gateway} · {rssi} dBm"),
+            Some(WifiStatus::Failed(e)) => format!("gagal — {e}"),
+        },
+        ble: v.ble.iter().map(|d| BlePiece { addr: d.addr.clone(), name: d.name.clone().unwrap_or_default(), rssi: d.rssi as i32 }).collect(),
+        ble_scanning: v.ble_scanning,
+        ble_adv: v.ble_adv,
+        log: v.log.clone(),
+        notice: v.notice.clone().unwrap_or_default(),
+        heard: v.heard.clone(),
+        heard_id: v.heard_id,
+        speak_level: v.speak_level,
+    }
+}

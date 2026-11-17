@@ -1,0 +1,81 @@
+//! Yui's brain, shared by every place it runs: the glasses firmware (ESP32-S3, standalone over
+//! WiFi/4G) and the companion apps (laptop, phone). Everything platform-specific comes in through two
+//! traits: [`Http`] (the network stack) and [`Host`] (camera, storage, clock, sound, status).
+pub mod agent;
+pub mod config;
+pub mod net;
+pub mod speech;
+pub mod text;
+pub mod time;
+pub mod tools;
+pub mod vad;
+
+pub use agent::Agent;
+pub use config::{parse_config, Config, Endpoint, Stt};
+
+/// Blocking HTTP client provided by the platform (`ureq` on PCs, the ESP-IDF client on the glasses).
+pub trait Http: Sync {
+    /// Sends a request, returns (status, body). Non-2xx is not an error here.
+    fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String>;
+    /// POST whose response is read line by line as it arrives (server-sent events). `line` returns
+    /// false to stop early. Returns the status; on non-2xx the body lines are still passed to `line`.
+    fn stream_lines(&self, url: &str, headers: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool)
+        -> Result<u16, String>;
+}
+
+/// What the assistant reports while it works (shown in an app, logged on the glasses).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Event {
+    Status(String),
+    Log(String),
+    /// A tool call, or a short note like "⏹ dihentikan".
+    Tool(String),
+    Photo(Vec<u8>),
+    Reply(String),
+    /// Provider-reported USD and Tavily searches to add to the session total.
+    Usage { usd: f64, searches: u32 },
+}
+
+/// Full-resolution JPEG and, when saving was asked, the SD card result (path or error).
+pub type Photo = (Vec<u8>, Option<Result<String, String>>);
+
+/// Everything the assistant needs from the device it runs on.
+pub trait Host: Sync {
+    fn event(&self, e: Event);
+    /// The owner interrupted: stop as soon as possible.
+    fn cancelled(&self) -> bool;
+    /// The frame from the moment the current request ended; with `save`, also stored as that file name.
+    fn photo(&self, save: Option<String>) -> Result<Photo, String>;
+    /// Device status line for the model (battery, connection, temperature…).
+    fn sysinfo(&self) -> String;
+    /// Seconds since the Unix epoch, UTC offset in seconds and zone name ("WIB"); None = clock not set.
+    fn now(&self) -> Option<(i64, i32, String)>;
+    /// Small persistent key/value store (lists and notes).
+    fn load(&self, key: &str) -> Option<String>;
+    fn store(&self, key: &str, value: &str) -> Result<(), String>;
+    /// Tools offered by connected devices (phone: messages, calls, calendar, music…), as OpenAI function
+    /// specs. Empty when nothing is connected, so the glasses never depend on another device.
+    fn extra_tools(&self) -> Vec<serde_json::Value> {
+        vec![]
+    }
+    fn run_extra(&self, name: &str, _args: &serde_json::Value) -> Result<String, String> {
+        Err(format!("perangkat untuk {name} tidak terhubung"))
+    }
+    /// The user's position (lat, lon), from the phone's GPS (later the glasses' own GNSS). None = unknown:
+    /// fall back to the configured town.
+    fn location(&self) -> Option<(f64, f64)> {
+        None
+    }
+}
+
+/// Where spoken replies go: 16-bit mono PCM at 24 kHz, as the audio model streams it.
+pub trait Speaker: Sync {
+    fn open(&self) -> Result<Box<dyn Sink>, String>;
+}
+
+pub trait Sink {
+    /// False = the output is gone, stop sending.
+    fn write(&mut self, pcm: &[u8]) -> bool;
+    /// Waits until the buffered audio has played; returns early (silencing it) once `cancel` says so.
+    fn finish(self: Box<Self>, cancel: &dyn Fn() -> bool);
+}

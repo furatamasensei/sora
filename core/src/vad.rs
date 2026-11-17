@@ -1,0 +1,141 @@
+//! Energy-based voice activity detection on the always-on mic stream: cuts it into utterances that
+//! end after a pause, like a smart speaker. Noise floor adapts so a fan or room hum doesn't count as speech.
+use protocol::MIC_RATE;
+use std::collections::VecDeque;
+
+const FRAME: usize = MIC_RATE as usize / 50; // 20 ms
+const START_FRAMES: usize = 4; // 80 ms of voice opens an utterance
+const END_FRAMES: usize = 40; // 800 ms of silence closes it (submit)
+const KEEP_TAIL_FRAMES: usize = 10; // keep 200 ms of the trailing silence so the last word isn't clipped
+const PRE_ROLL: usize = MIC_RATE as usize * 3 / 10; // 300 ms before the trigger, catches the first syllable
+const MAX: usize = MIC_RATE as usize * 15;
+const MIN_VOICED_FRAMES: usize = 15; // < 300 ms of voice = click/cough, dropped
+
+pub struct Utterance {
+    pub pcm: Vec<i16>,
+    /// Seconds between the end of speech and now (the silence that closed the utterance).
+    pub tail_secs: f32,
+}
+
+#[derive(Default)]
+pub struct Vad {
+    noise: f32,
+    frame: Vec<i16>,
+    pre: VecDeque<i16>,
+    speech: Vec<i16>,
+    in_speech: bool,
+    voiced_run: usize,
+    silent_run: usize,
+    voiced_total: usize,
+}
+
+impl Vad {
+    pub fn speaking(&self) -> bool {
+        self.in_speech
+    }
+
+    /// Speech so far of the utterance in progress (empty when silent).
+    pub fn current(&self) -> &[i16] {
+        if self.in_speech { &self.speech } else { &[] }
+    }
+
+    pub fn push(&mut self, samples: &[i16]) -> Vec<Utterance> {
+        let mut out = vec![];
+        for &s in samples {
+            self.frame.push(s);
+            if self.frame.len() == FRAME {
+                let f = std::mem::take(&mut self.frame);
+                out.extend(self.on_frame(&f));
+            }
+        }
+        out
+    }
+
+    fn on_frame(&mut self, f: &[i16]) -> Option<Utterance> {
+        let rms = (f.iter().map(|&v| (v as f32).powi(2)).sum::<f32>() / f.len() as f32).sqrt();
+        if self.noise == 0.0 {
+            self.noise = rms;
+        }
+        // 3x the floor and at least 1200: at 2.5x/600 room noise and far-off talk kept opening utterances;
+        // the owner's speech peaked at 1876–8010 (100 ms RMS) in the logged clips.
+        let voiced = rms > (self.noise * 3.0).max(1200.0);
+        if voiced {
+            self.voiced_run += 1;
+            self.silent_run = 0;
+        } else {
+            self.silent_run += 1;
+            self.voiced_run = 0;
+        }
+        if !self.in_speech {
+            // Falls fast, rises slowly: a sudden voice can't lift the floor, a steady new hum can.
+            let k = if rms < self.noise { 0.1 } else { 0.005 };
+            self.noise += (rms - self.noise) * k;
+            self.pre.extend(f);
+            while self.pre.len() > PRE_ROLL {
+                self.pre.pop_front();
+            }
+            if self.voiced_run >= START_FRAMES {
+                self.in_speech = true;
+                self.speech = self.pre.drain(..).collect();
+                self.voiced_total = self.voiced_run;
+            }
+            return None;
+        }
+        self.speech.extend_from_slice(f);
+        self.voiced_total += voiced as usize;
+        if self.silent_run < END_FRAMES && self.speech.len() < MAX {
+            return None;
+        }
+        let tail = self.silent_run;
+        self.in_speech = false;
+        self.silent_run = 0;
+        self.voiced_run = 0;
+        let mut pcm = std::mem::take(&mut self.speech);
+        pcm.truncate(pcm.len() - tail.saturating_sub(KEEP_TAIL_FRAMES) * FRAME);
+        (self.voiced_total >= MIN_VOICED_FRAMES).then(|| Utterance { pcm, tail_secs: tail as f32 * 0.02 })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn noise(n: usize) -> Vec<i16> {
+        (0..n).map(|i| ((i * 7919) % 400) as i16 - 200).collect()
+    }
+    fn tone(n: usize) -> Vec<i16> {
+        (0..n).map(|i| ((i as f32 * 0.2).sin() * 8000.0) as i16).collect()
+    }
+    const S: usize = MIC_RATE as usize;
+
+    #[test]
+    fn one_utterance_after_pause() {
+        let mut v = Vad::default();
+        assert!(v.push(&noise(S)).is_empty());
+        assert!(v.push(&tone(S)).is_empty());
+        assert!(v.speaking());
+        let u = v.push(&noise(S * 12 / 10));
+        assert_eq!(u.len(), 1);
+        let secs = u[0].pcm.len() as f32 / S as f32;
+        assert!((1.3..1.6).contains(&secs), "{secs}"); // ~0.3 pre-roll + 1.0 voice + 0.2 tail
+        assert!((u[0].tail_secs - 0.8).abs() < 0.05);
+        assert!(!v.speaking());
+    }
+
+    #[test]
+    fn short_click_is_ignored() {
+        let mut v = Vad::default();
+        v.push(&noise(S));
+        v.push(&tone(S / 10));
+        assert!(v.push(&noise(S * 2)).is_empty());
+    }
+
+    #[test]
+    fn long_speech_is_cut_at_max() {
+        let mut v = Vad::default();
+        v.push(&noise(S));
+        let u = v.push(&tone(S * 16));
+        assert_eq!(u.len(), 1);
+        assert!(u[0].pcm.len() <= MAX + FRAME);
+    }
+}

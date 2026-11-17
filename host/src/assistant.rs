@@ -1,0 +1,769 @@
+//! Desktop host for Yui's brain (`yui-core`): runs it on a worker thread and supplies what only the PC
+//! has — `ureq` networking, `aplay` speech output, local Whisper, the owner-voice model, and the board
+//! (camera, SD) reached through the GUI's serial link.
+use crate::speaker;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+use yui_core::agent::{Heard, hear_command, hear_wake};
+pub use yui_core::{Config, Stt};
+use yui_core::{Agent, Event, Host, Http, Photo, speech};
+
+/// shortcut: one fixed .env at the repo root (works for `cargo run` and the ~/.local/bin copy on this machine);
+/// move to a config dir if the app is ever shipped to other machines.
+pub const ENV_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../.env");
+
+/// Reads `.env`. Err = names of the variables that are missing or empty (the assistant must not start).
+pub fn load_config() -> Result<Config, Vec<String>> {
+    let cfg = yui_core::parse_config(&std::fs::read_to_string(ENV_PATH).unwrap_or_default())?;
+    match &cfg.stt {
+        Stt::Local(w) if !std::path::Path::new(w).is_file() => Err(vec![format!("WHISPER_MODEL (file tidak ada: {w})")]),
+        _ => Ok(cfg),
+    }
+}
+
+/// `mark`: id of the full-resolution frame the board pinned when the user stopped talking (not when
+/// the model asks: by then the device may already be put down). None = camera was asleep.
+pub enum Job {
+    /// Utterance heard while idle: is it the wake word (optionally followed by a command)?
+    Wake { pcm: Vec<i16>, mark: Option<u32> },
+    Command { pcm: Vec<i16>, mark: Option<u32> },
+    Text { text: String, mark: Option<u32> },
+    Reset,
+    /// One take of the owner's voice; after `ENROLL_TAKES` the voiceprint is saved.
+    Enroll(Vec<i16>),
+    /// Start enrollment over (clears earlier takes).
+    EnrollStart,
+    ForgetVoice,
+    SetThreshold(f32),
+}
+
+pub const ENROLL_TAKES: usize = 5;
+
+/// What the owner reads aloud for each enrollment take.
+pub fn enroll_lines(wake: &str) -> [String; ENROLL_TAKES] {
+    [
+        // A lone short word is hard for Whisper to catch; "hai sora" is still the wake phrase.
+        format!("hai {wake}"),
+        format!("{wake}, ini apa?"),
+        format!("{wake}, cari kafe terdekat"),
+        format!("{wake}, terjemahkan tulisan ini"),
+        format!("{wake}, gimana cuaca hari ini?"),
+    ]
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Next {
+    /// Back to waiting for the wake word.
+    Idle,
+    /// Listen for a command without the wake word (chime = just woken, not a follow-up).
+    Listen { chime: bool },
+    /// Not the owner's voice: ignore it and stay in whatever state the GUI was in.
+    Rejected,
+}
+
+pub enum Out {
+    Status(String),
+    Log(String),
+    Heard(String),
+    Tool(String),
+    Photo(Vec<u8>),
+    Reply(String),
+    Error(String),
+    /// Every job ends with exactly one of these.
+    Done(Next),
+    /// Owner voiceprint threshold, None = not enrolled (assistant answers anyone).
+    Voice(Option<f32>),
+    /// Enrollment takes recorded so far.
+    Enrolled(usize),
+    /// Verdict on speech heard while busy (`Assistant::check_barge`): owner = the reply was cancelled.
+    Barge { id: u64, owner: bool },
+    /// Spend to add to the session total: provider-reported USD, and Tavily searches (1 credit each).
+    Usage { usd: f64, searches: u32 },
+    /// Fetch pinned frame `mark` from the board (and save it to its SD card as `save`); answer on
+    /// `Assistant::photo`.
+    NeedPhoto { mark: u32, save: Option<String> },
+    /// Run a phone tool through the glasses; answer on `Assistant::extra` with the same id.
+    NeedExtra { id: u32, name: String, args: String },
+}
+
+pub type PhotoReply = Result<Photo, String>;
+
+/// Output side of the worker, cloneable so helper threads (voice, barge-in guard) can report too.
+#[derive(Clone)]
+struct Emit {
+    out: Sender<Out>,
+    notify: crate::Notify,
+}
+
+impl Emit {
+    fn send(&self, o: Out) {
+        let _ = self.out.send(o);
+        (self.notify)();
+    }
+}
+
+pub struct Assistant {
+    jobs: Sender<Job>,
+    pub rx: Receiver<Out>,
+    pub cfg: Config,
+    /// Speak replies to voice commands (GUI toggle; typed commands are never spoken).
+    pub speak: Arc<AtomicBool>,
+    guard: Sender<(u64, Vec<i16>)>,
+    pub photo: Sender<PhotoReply>,
+    /// Device status line from the GUI (board, chip temperature…), given to the model with the time.
+    pub sysinfo: Arc<Mutex<String>>,
+    /// Tools of the phone connected to the glasses (refreshed by the GUI), its GPS fix, and the
+    /// channel phone-tool results come back on.
+    pub phone_tools: Arc<Mutex<Vec<serde_json::Value>>>,
+    pub location: Arc<Mutex<Option<(f64, f64)>>>,
+    pub extra: Sender<(u32, bool, String)>,
+}
+
+impl Assistant {
+    pub fn spawn(cfg: Config, notify: crate::Notify) -> Self {
+        let (jobs, job_rx) = channel();
+        let (out_tx, rx) = channel();
+        let speak = Arc::new(AtomicBool::new(true));
+        let emit = Emit { out: out_tx, notify };
+        let (photo, photo_rx) = channel();
+        let (extra, extra_rx) = channel();
+        let host = Arc::new(DeskHost {
+            phone_tools: Arc::default(),
+            location: Arc::default(),
+            extra_rx: Mutex::new(extra_rx),
+            next_extra: std::sync::atomic::AtomicU32::new(0),
+            emit: emit.clone(),
+            cancel: Arc::new(AtomicBool::new(false)),
+            photo_rx: Mutex::new(photo_rx),
+            mark: Mutex::new(None),
+            sysinfo: Arc::new(Mutex::new(String::new())),
+        });
+        let guard = spawn_guard(emit, host.cancel.clone());
+        let (shown, sysinfo, speak_w) = (cfg.clone(), host.sysinfo.clone(), speak.clone());
+        let (phone_tools, location) = (host.phone_tools.clone(), host.location.clone());
+        std::thread::spawn(move || {
+            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::Voiceprint::load(), takes: vec![], speak: speak_w };
+            // Load models up front so the first "yui …" isn't lost to a multi-second model load.
+            if let Stt::Local(path) = &w.agent.cfg.stt {
+                let path = path.clone();
+                if let Err(e) = w.load_whisper(&path) {
+                    w.emit(Out::Error(e));
+                }
+            }
+            match speaker::Speaker::load() {
+                Ok(s) => w.speaker = Some(s),
+                Err(e) => w.emit(Out::Error(e)),
+            }
+            w.emit(Out::Log(format!(
+                "cek suara pemilik: model {}, rekaman {}",
+                if w.speaker.is_some() { "termuat" } else { "GAGAL" },
+                if w.voice.is_some() { "ada" } else { "tidak ada" }
+            )));
+            w.make_ack();
+            w.emit(Out::Voice(w.voice.as_ref().map(|v| v.threshold)));
+            w.emit(Out::Done(Next::Idle));
+            for job in job_rx {
+                let next = w.run(job).unwrap_or_else(|e| {
+                    w.emit(Out::Error(e));
+                    Next::Idle
+                });
+                w.emit(Out::Done(next));
+            }
+        });
+        Self { jobs, rx, cfg: shown, speak, guard, photo, sysinfo, phone_tools, location, extra }
+    }
+
+    pub fn send(&self, j: Job) {
+        let _ = self.jobs.send(j);
+    }
+
+    /// Speech heard while the assistant is thinking or talking: if it is the owner's voice, the current
+    /// reply is cancelled at once (answer: `Out::Barge`). Its own voice from the speaker scores ≤0.22
+    /// against the owner voiceprint, so it can't interrupt itself.
+    pub fn check_barge(&self, id: u64, pcm: Vec<i16>) {
+        let _ = self.guard.send((id, pcm));
+    }
+}
+
+/// Barge-in checker on its own thread with its own voice model: the worker is busy (waiting on the LLM
+/// or playing audio) exactly when an interruption has to be noticed.
+fn spawn_guard(emit: Emit, cancel: Arc<AtomicBool>) -> Sender<(u64, Vec<i16>)> {
+    let (tx, rx) = channel::<(u64, Vec<i16>)>();
+    std::thread::spawn(move || {
+        let Ok(mut s) = speaker::Speaker::load() else { return };
+        for (id, pcm) in rx {
+            // Re-read each time: enrollment / threshold changes happen in the worker.
+            let owner = match speaker::Voiceprint::load() {
+                Some(vp) => !s.owner_parts(&pcm, &vp).0.is_empty(),
+                None => false, // without a voiceprint its own voice would interrupt it
+            };
+            if owner {
+                cancel.store(true, Ordering::Relaxed);
+            }
+            emit.send(Out::Barge { id, owner });
+        }
+    });
+    tx
+}
+
+/// What `yui-core` sees of the PC.
+struct DeskHost {
+    emit: Emit,
+    /// Set by the barge-in guard; the core checks it between steps and while speaking.
+    cancel: Arc<AtomicBool>,
+    photo_rx: Mutex<Receiver<PhotoReply>>,
+    /// Board frame pinned when the current request finished being spoken/typed.
+    mark: Mutex<Option<u32>>,
+    sysinfo: Arc<Mutex<String>>,
+    phone_tools: Arc<Mutex<Vec<serde_json::Value>>>,
+    location: Arc<Mutex<Option<(f64, f64)>>>,
+    extra_rx: Mutex<Receiver<(u32, bool, String)>>,
+    next_extra: std::sync::atomic::AtomicU32,
+}
+
+impl Host for DeskHost {
+    fn event(&self, e: Event) {
+        self.emit.send(match e {
+            Event::Status(s) => Out::Status(s),
+            Event::Log(s) => Out::Log(s),
+            Event::Tool(s) => Out::Tool(s),
+            Event::Photo(j) => Out::Photo(j),
+            Event::Reply(s) => Out::Reply(s),
+            Event::Usage { usd, searches } => Out::Usage { usd, searches },
+        });
+    }
+
+    fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+
+    fn photo(&self, save: Option<String>) -> Result<Photo, String> {
+        let mark = self.mark.lock().unwrap().ok_or("kamera sedang tidur saat kamu bicara, jadi tidak ada foto")?;
+        let rx = self.photo_rx.lock().unwrap();
+        while rx.try_recv().is_ok() {} // drop a late answer to an earlier request
+        self.emit.send(Out::NeedPhoto { mark, save });
+        rx.recv_timeout(Duration::from_secs(10)).map_err(|_| "board tidak mengirim foto".to_string())?
+    }
+
+    fn sysinfo(&self) -> String {
+        self.sysinfo.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    fn now(&self) -> Option<(i64, i32, String)> {
+        // SAFETY: localtime_r only writes into `tm`; tm_zone points at libc's static zone names.
+        unsafe {
+            let t = libc::time(std::ptr::null_mut());
+            let mut tm: libc::tm = std::mem::zeroed();
+            libc::localtime_r(&t, &mut tm);
+            let zone = if tm.tm_zone.is_null() { String::new() } else { std::ffi::CStr::from_ptr(tm.tm_zone).to_string_lossy().into_owned() };
+            Some((t, tm.tm_gmtoff as i32, zone))
+        }
+    }
+
+    fn load(&self, key: &str) -> Option<String> {
+        std::fs::read_to_string(store_dir().join(format!("{key}.json"))).ok()
+    }
+
+    fn store(&self, key: &str, value: &str) -> Result<(), String> {
+        std::fs::write(store_dir().join(format!("{key}.json")), value).map_err(|e| e.to_string())
+    }
+
+    /// The laptop's own tools, plus whatever the phone connected to the glasses offers.
+    fn extra_tools(&self) -> Vec<serde_json::Value> {
+        let mut v = laptop_tools();
+        v.extend(self.phone_tools.lock().map(|t| t.clone()).unwrap_or_default());
+        v
+    }
+
+    fn run_extra(&self, name: &str, args: &serde_json::Value) -> Result<String, String> {
+        if let Some(r) = run_laptop_tool(name, args) {
+            return r;
+        }
+        let id = self.next_extra.fetch_add(1, Ordering::Relaxed) + 1;
+        let rx = self.extra_rx.lock().unwrap();
+        while rx.try_recv().is_ok() {}
+        self.emit.send(Out::NeedExtra { id, name: name.into(), args: args.to_string() });
+        let deadline = std::time::Instant::now() + Duration::from_secs(25);
+        loop {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            match rx.recv_timeout(left) {
+                Ok((rid, ok, text)) if rid == id => return if ok { Ok(text) } else { Err(text) },
+                Ok(_) => continue, // a late answer to an older call
+                Err(_) => return Err("HP tidak menjawab".into()),
+            }
+        }
+    }
+
+    fn location(&self) -> Option<(f64, f64)> {
+        *self.location.lock().unwrap()
+    }
+}
+
+/// Things only the laptop does: show something on the big screen.
+fn laptop_tools() -> Vec<serde_json::Value> {
+    let f = |name: &str, desc: &str, key: &str, kd: &str| {
+        serde_json::json!({"type": "function", "function": {"name": name, "description": desc,
+            "parameters": {"type": "object", "properties": {key: {"type": "string", "description": kd}}, "required": [key]}}})
+    };
+    vec![
+        f("buka_di_laptop", "Buka sesuatu di layar laptop pengguna: URL, atau kata kunci untuk dicari di browser. Pakai saat pengguna minta \"buka di laptop\" atau butuh layar besar.", "apa", "URL atau kata kunci."),
+        f("putar_musik_laptop", "Putar musik di laptop (YouTube Music) saat pengguna minta musik di laptop/komputer.", "cari", "Judul lagu/album/artis."),
+    ]
+}
+
+fn run_laptop_tool(name: &str, args: &serde_json::Value) -> Option<Result<String, String>> {
+    let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
+    let url = match name {
+        "buka_di_laptop" => {
+            let a = arg("apa");
+            if a.starts_with("http://") || a.starts_with("https://") { a } else { format!("https://www.google.com/search?q={}", yui_core::net::encode(&a)) }
+        }
+        "putar_musik_laptop" => format!("https://music.youtube.com/search?q={}", yui_core::net::encode(&arg("cari"))),
+        _ => return None,
+    };
+    Some(match std::process::Command::new("xdg-open").arg(&url).spawn() {
+        Ok(_) => Ok(format!("Sudah dibuka di laptop: {url}")),
+        Err(e) => Err(format!("gagal membuka di laptop: {e}")),
+    })
+}
+
+/// Lists and notes on the PC (on the glasses they live on the SD card).
+fn store_dir() -> std::path::PathBuf {
+    let d = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join("esp32-checker/store");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+#[derive(Clone)]
+pub struct UreqHttp(ureq::Agent);
+
+impl UreqHttp {
+    pub fn new() -> Self {
+        Self(ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(90))).http_status_as_error(false).build().into())
+    }
+
+    fn request(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<ureq::http::Response<ureq::Body>, String> {
+        let r = if method == "GET" {
+            let mut req = self.0.get(url);
+            for (k, v) in headers {
+                req = req.header(*k, *v);
+            }
+            req.call()
+        } else {
+            let mut req = self.0.post(url);
+            for (k, v) in headers {
+                req = req.header(*k, *v);
+            }
+            req.send(body)
+        };
+        r.map_err(|e| e.to_string())
+    }
+}
+
+impl Http for UreqHttp {
+    fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+        let mut r = self.request(method, url, headers, body)?;
+        let status = r.status().as_u16();
+        let bytes = r.body_mut().with_config().limit(20 << 20).read_to_vec().map_err(|e| e.to_string())?;
+        Ok((status, bytes))
+    }
+
+    fn stream_lines(&self, url: &str, headers: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+        use std::io::BufRead;
+        let mut r = self.request("POST", url, headers, body)?;
+        let status = r.status().as_u16();
+        for l in std::io::BufReader::new(r.body_mut().as_reader()).lines() {
+            if !line(&l.map_err(|e| e.to_string())?) {
+                break;
+            }
+        }
+        Ok(status)
+    }
+}
+
+/// Yui's "hmm?" when called by name (like Siri's "uh-huh"), in the configured voice. Made once by the
+/// audio model and cached as raw 24 kHz PCM, so it plays instantly; until then the hub beeps.
+pub fn ack_path(voice: &str) -> std::path::PathBuf {
+    crate::hub::out_dir().join(format!("ack-{voice}.pcm"))
+}
+const ACK_TEXT: &str = "Hmm?";
+
+/// Collects the audio model's PCM into a file instead of playing it.
+struct ToFile(std::path::PathBuf);
+
+impl yui_core::Speaker for ToFile {
+    fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
+        Ok(Box::new(FileSink(self.0.clone(), vec![])))
+    }
+}
+
+struct FileSink(std::path::PathBuf, Vec<u8>);
+
+impl yui_core::Sink for FileSink {
+    fn write(&mut self, pcm: &[u8]) -> bool {
+        self.1.extend_from_slice(pcm);
+        true
+    }
+
+    fn finish(self: Box<Self>, _: &dyn Fn() -> bool) {
+        // Written via a temp name so a half-made clip is never played.
+        let tmp = self.0.with_extension("tmp");
+        if !self.1.is_empty() && std::fs::write(&tmp, &self.1).is_ok() {
+            let _ = std::fs::rename(tmp, &self.0);
+        }
+    }
+}
+
+/// Spoken replies on the PC speaker through `aplay` (24 kHz mono PCM from the audio model).
+struct Aplay;
+
+impl yui_core::Speaker for Aplay {
+    fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
+        let child = std::process::Command::new("aplay")
+            .args(["-q", "-t", "raw", "-f", "S16_LE", "-r", "24000", "-c", "1"])
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("aplay: {e}"))?;
+        Ok(Box::new(AplaySink(child)))
+    }
+}
+
+struct AplaySink(std::process::Child);
+
+/// Loudness of the reply as it plays: (when each 50 ms block plays, its 0..1 level). PCM arrives ahead
+/// of playback, so blocks are queued on a play clock, not stamped when written.
+static SPOKEN: std::sync::Mutex<(Option<Instant>, std::collections::VecDeque<(Instant, f32)>)> =
+    std::sync::Mutex::new((None, std::collections::VecDeque::new()));
+
+/// Level (0..1, same log scale as the mic meter) of the reply sound playing right now; 0 when silent.
+pub fn speak_level() -> f32 {
+    let mut g = SPOKEN.lock().unwrap();
+    let now = Instant::now();
+    while g.1.front().is_some_and(|&(t, _)| t + Duration::from_millis(50) < now) {
+        g.1.pop_front();
+    }
+    g.1.front().filter(|&&(t, _)| t <= now).map_or(0.0, |&(_, l)| l)
+}
+
+fn spoken_reset() {
+    *SPOKEN.lock().unwrap() = (None, std::collections::VecDeque::new());
+}
+
+impl yui_core::Sink for AplaySink {
+    fn write(&mut self, pcm: &[u8]) -> bool {
+        use std::io::Write;
+        // +6 dB: the audio model's replies peak around -12.7 dBFS (measured), ~9 dB under ordinary clips,
+        // so they played noticeably quieter; clamped so a rare loud peak saturates instead of wrapping.
+        let boosted: Vec<u8> = pcm
+            .chunks_exact(2)
+            .flat_map(|c| i16::from_le_bytes([c[0], c[1]]).saturating_mul(2).to_le_bytes())
+            .collect();
+        let pcm = &boosted[..];
+        {
+            let mut g = SPOKEN.lock().unwrap();
+            let now = Instant::now();
+            let mut at = g.0.filter(|&c| c > now).unwrap_or(now);
+            for block in pcm.chunks(2400) {
+                // 1200 samples of 24 kHz i16 = 50 ms
+                let n = (block.len() / 2).max(1) as f32;
+                let rms = (block.chunks_exact(2).map(|c| f32::from(i16::from_le_bytes([c[0], c[1]])).powi(2)).sum::<f32>() / n).sqrt();
+                g.1.push_back((at, ((rms.max(1.0).log10() - 1.5) / 3.0).clamp(0.0, 1.0)));
+                at += Duration::from_secs_f32(n / 24_000.0);
+            }
+            g.0 = Some(at);
+        }
+        self.0.stdin.as_mut().is_some_and(|s| s.write_all(pcm).is_ok())
+    }
+
+    fn finish(mut self: Box<Self>, cancel: &dyn Fn() -> bool) {
+        drop(self.0.stdin.take());
+        // aplay keeps playing what it buffered; keep checking so an interruption still cuts it short.
+        while matches!(self.0.try_wait(), Ok(None)) {
+            if cancel() {
+                let _ = self.0.kill();
+                spoken_reset();
+            }
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    }
+}
+
+impl Drop for AplaySink {
+    fn drop(&mut self) {
+        let _ = self.0.kill(); // cancelled mid-stream: cut the sound now, not after the buffer
+    }
+}
+
+struct Worker {
+    agent: Agent,
+    host: Arc<DeskHost>,
+    http: UreqHttp,
+    whisper: Option<WhisperContext>,
+    speaker: Option<speaker::Speaker>,
+    voice: Option<speaker::Voiceprint>,
+    takes: Vec<Vec<f32>>,
+    speak: Arc<AtomicBool>,
+}
+
+impl Worker {
+    fn emit(&self, o: Out) {
+        self.host.emit.send(o);
+    }
+
+    fn make_ack(&self) {
+        let (Some(e), voice) = (&self.agent.cfg.tts, &self.agent.cfg.voice) else { return };
+        let path = ack_path(voice);
+        if !path.exists() {
+            speech::say(&self.http, &*self.host, &ToFile(path), e, voice, ACK_TEXT);
+        }
+    }
+
+    fn voice_on(&self) -> Option<yui_core::Endpoint> {
+        self.speak.load(Ordering::Relaxed).then(|| self.agent.cfg.tts.clone()).flatten()
+    }
+
+    fn run(&mut self, job: Job) -> Result<Next, String> {
+        let spoken = matches!(job, Job::Wake { .. } | Job::Command { .. });
+        if matches!(job, Job::Wake { .. } | Job::Command { .. } | Job::Text { .. }) {
+            self.host.cancel.store(false, Ordering::Relaxed); // a stale barge-in must not kill the new request
+        }
+        let (text, mark) = match job {
+            Job::Reset => {
+                self.agent.reset();
+                return Ok(Next::Idle);
+            }
+            Job::EnrollStart => {
+                self.takes.clear();
+                self.emit(Out::Enrolled(0));
+                return Ok(Next::Idle);
+            }
+            Job::Enroll(pcm) => {
+                // A take counts only if it says the sentence on screen: coughs and other people talking
+                // never advance the setup. The sentence is the prompt, which steers Whisper's spelling of
+                // the wake word ("sora", not "semuanya"); non-voice noise never gets here (hub's voice gate).
+                let line = enroll_lines(&self.agent.cfg.wake)[self.takes.len().min(ENROLL_TAKES - 1)].clone();
+                let heard = transcribe(&self.whisper, &self.http, &self.agent.cfg, &pcm, Some(&line))?;
+                publish_heard();
+                if !yui_core::text::said(&heard, &line) {
+                    self.emit(Out::Log(format!("rekam suara: dengar \"{heard}\", bukan \"{line}\" → ulangi")));
+                    return Ok(Next::Idle);
+                }
+                let e = self.speaker.as_mut().ok_or("model suara tidak termuat")?.embed(&pcm)?;
+                self.takes.push(e);
+                self.emit(Out::Enrolled(self.takes.len()));
+                if self.takes.len() == ENROLL_TAKES {
+                    let v = speaker::Voiceprint::enroll(&std::mem::take(&mut self.takes));
+                    v.save()?;
+                    self.emit(Out::Log(format!("suara pemilik tersimpan, ambang {:.2}", v.threshold)));
+                    self.emit(Out::Voice(Some(v.threshold)));
+                    self.voice = Some(v);
+                }
+                return Ok(Next::Idle);
+            }
+            Job::ForgetVoice => {
+                speaker::Voiceprint::forget();
+                self.voice = None;
+                self.emit(Out::Voice(None));
+                return Ok(Next::Idle);
+            }
+            Job::SetThreshold(t) => {
+                if let Some(v) = &mut self.voice {
+                    v.threshold = t;
+                    v.save()?;
+                }
+                return Ok(Next::Idle);
+            }
+            Job::Text { text, mark } => (text, mark),
+            Job::Command { pcm, mark } => {
+                let Some(pcm) = self.owner_audio(pcm) else { return Ok(Next::Rejected) };
+                self.emit(Out::Status("mengenali suara…".into()));
+                let (whisper, http, cfg) = (&self.whisper, &self.http, &self.agent.cfg);
+                let heard = hear_command(&mut |p, prompt| transcribe(whisper, http, cfg, p, prompt), &*self.host, cfg, &pcm)?;
+                publish_heard();
+                match heard {
+                    Heard::WakeOnly => return Ok(Next::Listen { chime: true }),
+                    Heard::Stop | Heard::NotWake => return Ok(Next::Listen { chime: false }),
+                    Heard::Command(t) => {
+                        self.emit(Out::Heard(t.clone()));
+                        (t, mark)
+                    }
+                }
+            }
+            Job::Wake { pcm, mark } => {
+                let Some(pcm) = self.owner_audio(pcm) else { return Ok(Next::Idle) };
+                let (whisper, http, cfg) = (&self.whisper, &self.http, &self.agent.cfg);
+                let heard = hear_wake(&mut |p, prompt| transcribe(whisper, http, cfg, p, prompt), &*self.host, &cfg.wake, &pcm)?;
+                if heard != Heard::NotWake {
+                    publish_heard();
+                }
+                match heard {
+                    Heard::NotWake | Heard::Stop => return Ok(Next::Idle),
+                    Heard::WakeOnly => return Ok(Next::Listen { chime: true }),
+                    Heard::Command(t) => {
+                        self.emit(Out::Heard(t.clone()));
+                        (t, mark)
+                    }
+                }
+            }
+        };
+        *self.host.mark.lock().unwrap() = mark;
+        let voice = if spoken { self.voice_on() } else { None };
+        // The model's "let me check" line is spoken on its own thread while the tools run.
+        let mut interim: Option<std::thread::JoinHandle<()>> = None;
+        let (http, host) = (self.http.clone(), self.host.clone());
+        let tts_voice = self.agent.cfg.voice.clone();
+        let reply = self.agent.ask(&self.http, &*self.host, text, &mut |line: &str| {
+            if let (Some(e), None) = (&voice, &interim) {
+                let (http, host, e, v, line) = (http.clone(), host.clone(), e.clone(), tts_voice.clone(), line.to_string());
+                interim = Some(std::thread::spawn(move || speech::say(&http, &*host, &Aplay, &e, &v, &line)));
+            }
+        })?;
+        if let Some(h) = interim {
+            let _ = h.join(); // finish "sebentar, aku cek dulu" before the answer starts
+        }
+        if let (Some(reply), Some(e)) = (reply, &voice) {
+            if !self.host.cancelled() {
+                self.emit(Out::Status("berbicara…".into()));
+                speech::say(&self.http, &*self.host, &Aplay, e, &self.agent.cfg.voice, &reply);
+            }
+        }
+        if self.host.cancelled() {
+            self.emit(Out::Tool("⏹ dihentikan".into()));
+        }
+        Ok(Next::Listen { chime: false })
+    }
+
+    /// The owner's speech in `pcm`, checked per 1.5 s part so another voice in the same breath is cut
+    /// out before transcription (a whole-utterance score let mixed speech through). None = nothing of
+    /// the owner's. Without an enrolled voiceprint everything passes. Runs before STT, so strangers'
+    /// speech costs ~0.2 s and never leaves the PC.
+    fn owner_audio(&mut self, pcm: Vec<i16>) -> Option<Vec<i16>> {
+        let (Some(v), Some(s)) = (&self.voice, self.speaker.as_mut()) else { return Some(pcm) };
+        let (keep, scores) = s.owner_parts(&pcm, v);
+        let sc: Vec<String> = scores.iter().map(|x| format!("{x:.2}")).collect();
+        let kept = scores.iter().filter(|&&x| x >= v.threshold).count();
+        self.emit(Out::Log(format!("suara: skor [{}] (ambang {:.2}) → {kept}/{} bagian pemilik", sc.join(" "), v.threshold, scores.len())));
+        (!keep.is_empty()).then_some(keep)
+    }
+
+    fn load_whisper(&mut self, path: &str) -> Result<(), String> {
+        self.emit(Out::Status("memuat model Whisper…".into()));
+        let w = WhisperContext::new_with_params(path, WhisperContextParameters::default()).map_err(|e| format!("Whisper gagal dimuat: {e}"))?;
+        self.whisper = Some(w);
+        Ok(())
+    }
+}
+
+/// Latest speech-to-text result, whatever it was for (wake, command, voice setup), for the UI.
+pub static LAST_HEARD: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// Which utterance `LAST_HEARD` belongs to: bumped by the hub when speech starts, so the UI animates a
+/// new utterance in.
+pub static HEARD_SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// Set by the hub when speech starts; the first text written after it takes a new `HEARD_SEQ`, so the
+/// previous transcript stays up until the new one has words to replace it with.
+pub static NEW_UTTERANCE: AtomicBool = AtomicBool::new(false);
+
+/// The latest transcript, held back until the worker knows it was meant for Sora (wake word, a command
+/// while listening, a setup take): someone talking nearby must not show up on screen.
+static PENDING_HEARD: Mutex<String> = Mutex::new(String::new());
+
+fn publish_heard() {
+    set_heard(PENDING_HEARD.lock().unwrap().clone());
+}
+
+fn set_heard(text: String) {
+    let mut g = LAST_HEARD.lock().unwrap();
+    if NEW_UTTERANCE.swap(false, Ordering::SeqCst) {
+        HEARD_SEQ.fetch_add(1, Ordering::SeqCst);
+    }
+    *g = text;
+}
+
+/// Saves what was sent to speech-to-text (WAV + transcript) in the temp dir, so recognition errors can
+/// be replayed and measured (`cargo run --example stt_ab`). shortcut: last 40 only, drop once STT is settled.
+fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str) {
+    let dir = std::env::temp_dir().join("yui-utt");
+    let _ = std::fs::create_dir_all(&dir);
+    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let wav = protocol::wav(&pcm.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>());
+    let _ = std::fs::write(dir.join(format!("{ms}.wav")), wav);
+    let _ = std::fs::write(dir.join(format!("{ms}.txt")), heard);
+    // Level of the clip (100 ms RMS: quietest 10% = noise floor, loudest = voice), to tell bad audio from bad STT.
+    let mut rms: Vec<f32> = pcm.chunks(1600).map(|c| (c.iter().map(|&v| (v as f32).powi(2)).sum::<f32>() / c.len() as f32).sqrt()).collect();
+    rms.sort_by(f32::total_cmp);
+    let (floor, peak) = (rms.get(rms.len() / 10).copied().unwrap_or(0.0), rms.last().copied().unwrap_or(0.0));
+    let line = format!(
+        "{ms}\t{:.1}s\tfloor {floor:.0}\tpeak {peak:.0}\tsnr {:.1}x\tprompt {}\t{heard}",
+        pcm.len() as f32 / 16_000.0,
+        peak / floor.max(1.0),
+        prompt.unwrap_or("-"),
+    );
+    eprintln!("STT {line}");
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("log.tsv")) {
+        let _ = writeln!(f, "{line}");
+    }
+    let mut old: Vec<_> = std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    old.sort();
+    old.retain(|p| p.extension().is_some_and(|e| e != "tsv"));
+    for p in old.iter().rev().skip(80) {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
+/// Speech-to-text: the configured API, or whisper.cpp on this PC (`STT_PROVIDER=LOCAL`).
+fn transcribe(whisper: &Option<WhisperContext>, http: &UreqHttp, cfg: &Config, pcm: &[i16], prompt: Option<&str>) -> Result<String, String> {
+    if let Stt::Api(e) = &cfg.stt {
+        let t = speech::transcribe(http, e, pcm, prompt);
+        keep_utterance(pcm, prompt, t.as_deref().unwrap_or("<error>"));
+        if let Ok(h) = &t {
+            *PENDING_HEARD.lock().unwrap() = h.clone();
+        }
+        return t;
+    }
+    whisper_text(whisper.as_ref().ok_or("model Whisper belum termuat")?, pcm, prompt)
+}
+
+/// whisper.cpp on this PC.
+fn whisper_text(w: &WhisperContext, pcm: &[i16], prompt: Option<&str>) -> Result<String, String> {
+    let mut state = w.create_state().map_err(|e| e.to_string())?;
+    let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+    p.set_language(Some("id"));
+    p.set_n_threads(std::thread::available_parallelism().map_or(4, |n| n.get()) as i32);
+    p.set_print_progress(false);
+    p.set_print_realtime(false);
+    p.set_print_special(false);
+    p.set_print_timestamps(false);
+    if let Some(t) = prompt {
+        p.set_initial_prompt(t);
+    }
+    let audio: Vec<f32> = pcm.iter().map(|&s| s as f32 / 32768.0).collect();
+    // Encoder sized to the clip (50 frames/s + margin) instead of a fixed 30 s window: ~3x faster,
+    // same text on our recordings.
+    p.set_audio_ctx(((audio.len() as f32 / protocol::MIC_RATE as f32 * 50.0) as i32 + 64).min(1500));
+    state.full(p, &audio).map_err(|e| format!("Whisper: {e}"))?;
+    let text: String = state.as_iter().filter_map(|s| s.to_str_lossy().ok().map(|t| t.into_owned())).collect();
+    Ok(text.trim().to_string())
+}
+
+#[cfg(test)]
+mod speak_level_tests {
+    use super::*;
+
+    #[test]
+    fn level_follows_the_play_clock() {
+        spoken_reset();
+        let now = Instant::now();
+        SPOKEN.lock().unwrap().1.extend([(now, 0.8), (now + Duration::from_millis(50), 0.4), (now + Duration::from_millis(500), 0.9)]);
+        assert!((speak_level() - 0.8).abs() < 1e-6); // the block playing now
+        std::thread::sleep(Duration::from_millis(60));
+        assert!((speak_level() - 0.4).abs() < 1e-6);
+        std::thread::sleep(Duration::from_millis(60));
+        assert_eq!(speak_level(), 0.0); // gap before the next block: silent, not ahead of time
+        spoken_reset();
+    }
+}
+

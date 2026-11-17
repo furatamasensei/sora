@@ -1,0 +1,13 @@
+[package]
+name = "yui-core"
+version = "0.1.0"
+edition = "2021"
+description = "Yui assistant logic shared by the glasses firmware and the companion apps"
+
+[dependencies]
+base64 = "0.23.1"
+protocol = { version = "0.1.0", path = "../protocol" }
+serde_json = "1.0.154"
+
+[dev-dependencies]
+ureq = "3.5.2"

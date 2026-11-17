@@ -1,0 +1,276 @@
+//! The conversation: wake word and command handling, and the LLM tool loop.
+use crate::config::Config;
+use crate::net::post_json;
+use crate::text::{capitalize, is_stop, wake_match};
+use crate::tools::{self, ToolOut};
+use crate::{time, Event, Host, Http};
+use base64::Engine;
+use serde_json::{json, Value};
+use std::time::{Duration, Instant};
+
+const MAX_STEPS: usize = 6;
+/// Wake check only transcribes the start of an utterance: the wake word comes first, and it keeps
+/// background chatter from costing seconds each time.
+pub const WAKE_WINDOW: usize = protocol::MIC_RATE as usize * 3;
+
+/// What an utterance turned out to be.
+#[derive(Debug, PartialEq)]
+pub enum Heard {
+    /// No wake word (while idle): ignore.
+    NotWake,
+    /// Just the wake word: chime and listen.
+    WakeOnly,
+    /// "stop" / "gak jadi": the interruption was the point.
+    Stop,
+    Command(String),
+}
+
+/// Speech-to-text as the platform does it (cloud API, or local Whisper on a PC).
+pub type Stt<'a> = &'a mut dyn FnMut(&[i16], Option<&str>) -> Result<String, String>;
+
+/// Utterance heard while idle: is it the wake word, alone or followed by a command in one breath?
+pub fn hear_wake(stt: Stt, host: &dyn Host, wake: &str, pcm: &[i16]) -> Result<Heard, String> {
+    // Prompting with the wake word steers Whisper's spelling ("bro", not "bru").
+    let t0 = Instant::now();
+    let head = stt(&pcm[..pcm.len().min(WAKE_WINDOW)], Some(wake))?;
+    host.event(Event::Log(format!("⏱ STT {:.1} s · dengar: {head}", t0.elapsed().as_secs_f32())));
+    if wake_match(&head, wake).is_none() {
+        return Ok(Heard::NotWake);
+    }
+    let full = if pcm.len() > WAKE_WINDOW { stt(pcm, Some(wake))? } else { head.clone() };
+    let rest = wake_match(&full, wake).or_else(|| wake_match(&head, wake)).unwrap_or_default();
+    // Just a greeting ("hey bro"): answer it like a person would, with the whole line, not a bare chime.
+    Ok(Heard::Command(if rest.split_whitespace().count() < 2 { full } else { rest }))
+}
+
+/// Utterance heard while listening (after the wake word or as a follow-up).
+pub fn hear_command(stt: Stt, host: &dyn Host, cfg: &Config, pcm: &[i16]) -> Result<Heard, String> {
+    // Naming the town steers Whisper to it ("Nganjuk", not "bingung jug").
+    let hint = format!("{}, {}.", cfg.wake, cfg.lokasi);
+    let t0 = Instant::now();
+    let mut t = stt(pcm, Some(&hint))?;
+    host.event(Event::Log(format!("⏱ STT {:.1} s", t0.elapsed().as_secs_f32())));
+    if t.is_empty() {
+        return Err("tidak ada suara yang dikenali".into());
+    }
+    // Saying the wake word again while already listening: re-wake, don't chat about "yui".
+    if let Some(rest) = wake_match(&t, &cfg.wake) {
+        if rest.split_whitespace().count() < 2 {
+            return Ok(Heard::WakeOnly);
+        }
+        t = rest;
+    }
+    Ok(if is_stop(&t) { Heard::Stop } else { Heard::Command(t) })
+}
+
+pub struct Agent {
+    pub cfg: Config,
+    history: Vec<Value>,
+    /// Stable per conversation: OpenCode Go requires it in `x-opencode-session` (routing + prompt cache).
+    session: String,
+    /// Run independent web lookups on parallel threads (off on the glasses: TLS needs big stacks).
+    pub parallel: bool,
+}
+
+impl Agent {
+    pub fn new(cfg: Config) -> Self {
+        Self { cfg, history: vec![], session: new_session(), parallel: true }
+    }
+
+    pub fn reset(&mut self) {
+        self.history.clear();
+        self.session = new_session();
+    }
+
+    fn system_prompt(&self, host: &dyn Host) -> String {
+        let now = host
+            .now()
+            .map(|(t, o, z)| time::format(t, o, &z, "%A, %d %B %Y, pukul %H.%M %Z"))
+            .unwrap_or_else(|| "tidak diketahui (jam perangkat belum tersinkron)".into());
+        format!(
+            "Kamu {wake}, asisten suara di kacamata pintar berkamera milik pengguna. Gaya bicaramu ramah, hangat dan santai \
+             seperti teman ngobrol: pakai \"aku\" dan \"kamu\", tidak kaku atau formal, boleh bercanda ringan. Jawab \
+             dalam bahasa pengguna, singkat dan jelas.\n\
+             Info sistem saat ini (pakai untuk pertanyaan jam/tanggal/hari/lokasi/status perangkat): \
+             waktu {now}; lokasi {lokasi}; {sys}.\n\
+             Pilih tool sesuai maksud pertanyaan:\n\
+             - lihat_kamera HANYA jika pengguna merujuk ke sesuatu yang sedang ia tunjukkan/lihat: \"ini apa\", \
+             \"baca ini\", \"terjemahkan tulisan ini\", \"lihat\", \"di depanku\", \"cek lagi\" (setelah membahas foto). \
+             JANGAN lihat kamera untuk pertanyaan umum, tempat, berita, atau pengetahuan.\n\
+             - ambil_foto jika pengguna minta difoto/difotokan/disimpan (\"foto ini\", \"fotoin\", \"jepret\", \
+             \"simpan fotonya\"): fotonya otomatis tersimpan di kartu SD; sebutkan hasil simpannya.\n\
+             - daftar untuk daftar belanja/catatan/to-do (tambah, lihat, hapus).\n\
+             - cari_tempat untuk tempat/rekomendasi lokasi (kafe, makan, masjid, SPBU, wisata) di sekitar {lokasi}.\n\
+             - cari_web untuk info terkini atau fakta yang tidak kamu yakini.\n\
+             - menerjemahkan teks yang diucapkan/diketik: langsung, tanpa tool.\n\
+             - Tool dari perangkat lain (HP: pesan, telepon, kalender, musik, navigasi; laptop: buka di laptop) hanya \
+             ada saat perangkatnya terhubung. Pilih perangkat yang cocok: navigasi & telepon di HP, buka sesuatu \
+             di layar besar di laptop, musik di perangkat yang diminta (default HP). Kalau tool-nya tidak tersedia, \
+             bilang jujur fitur itu butuh HP/laptop yang terhubung.\n\
+             Teks pengguna berasal dari speech-to-text dan bisa salah dengar; tafsirkan maksud yang paling masuk akal \
+             (mis. nama tempat di sekitar {lokasi}). Kalau foto: kenali merek/produk dari logo, warna dan tulisan.\n\
+             Kalau perlu memanggil tool, di pesan yang sama tulis dulu satu kalimat pendek untuk pengguna \
+             (mis. \"Oke, aku cek dulu ya.\") lalu panggil tool-nya; kalau perlu beberapa tool, panggil sekaligus. \
+             Jawaban akhir dibacakan dengan suara: ringkas, tanpa tabel atau daftar panjang.",
+            lokasi = match host.location() {
+                Some((lat, lon)) => format!("GPS {lat:.5},{lon:.5} (sekitar {})", self.cfg.lokasi),
+                None => self.cfg.lokasi.clone(),
+            },
+            wake = capitalize(&self.cfg.wake),
+            sys = host.sysinfo(),
+        )
+    }
+
+    fn chat(&self, http: &dyn Http, host: &dyn Host) -> Result<Value, String> {
+        let mut messages = vec![json!({"role": "system", "content": self.system_prompt(host)})];
+        messages.extend(self.history.iter().cloned());
+        let llm = &self.cfg.llm;
+        let body = json!({"model": llm.model, "messages": messages, "tools": tools::specs(host)});
+        // OpenCode Go requires the session header; other providers ignore unknown headers.
+        let v = post_json(http, &format!("{}/chat/completions", llm.url), &llm.key, &[("x-opencode-session", &self.session)], &body)?;
+        if let Some(usd) = v["usage"]["cost"].as_f64() {
+            host.event(Event::Usage { usd, searches: 0 });
+        }
+        v["choices"][0]["message"].as_object().map(|m| Value::Object(m.clone())).ok_or_else(|| format!("respons LLM aneh: {v}"))
+    }
+
+    /// Runs the tool loop for one request and returns the final reply (None if cancelled midway; the
+    /// history is rolled back then, so no tool call is left unanswered). `interim` gets the short "let me
+    /// check" line the model writes before slow tools, to speak it while they run.
+    pub fn ask(&mut self, http: &dyn Http, host: &dyn Host, text: String, interim: &mut dyn FnMut(&str)) -> Result<Option<String>, String> {
+        let mark = self.history.len();
+        self.history.push(json!({"role": "user", "content": text}));
+        let mut said_interim = false;
+        for _ in 0..MAX_STEPS {
+            host.event(Event::Status("berpikir…".into()));
+            let t0 = Instant::now();
+            let msg = self.chat(http, host)?;
+            host.event(Event::Log(format!("⏱ LLM {:.1} s", t0.elapsed().as_secs_f32())));
+            if host.cancelled() {
+                self.history.truncate(mark);
+                return Ok(None);
+            }
+            let calls = msg["tool_calls"].as_array().cloned().unwrap_or_default();
+            let content = msg["content"].as_str().unwrap_or("").trim().to_string();
+            // Echo the whole message back (incl. reasoning_content): DeepSeek rejects tool turns without it.
+            self.history.push(msg);
+            if calls.is_empty() {
+                host.event(Event::Reply(content.clone()));
+                return Ok(Some(content));
+            }
+            if !content.is_empty() {
+                host.event(Event::Reply(content.clone()));
+                if !std::mem::replace(&mut said_interim, true) {
+                    interim(&content);
+                }
+            }
+            let calls: Vec<(String, Value, Value)> = calls
+                .iter()
+                .map(|c| {
+                    let args = serde_json::from_str(c["function"]["arguments"].as_str().unwrap_or("{}")).unwrap_or(json!({}));
+                    (c["function"]["name"].as_str().unwrap_or("").to_string(), args, c["id"].clone())
+                })
+                .collect();
+            for (name, args, _) in &calls {
+                host.event(Event::Tool(format!("{name} {args}")));
+            }
+            let results = self.run_tools(http, host, &calls);
+            let mut images = vec![];
+            for ((name, _, id), (r, dt)) in calls.iter().zip(results) {
+                host.event(Event::Log(format!("⏱ {name} {:.1} s", dt.as_secs_f32())));
+                let result = match r {
+                    Ok(o) => {
+                        if o.searches > 0 {
+                            host.event(Event::Usage { usd: 0.0, searches: o.searches });
+                        }
+                        if let Some(j) = o.image {
+                            host.event(Event::Photo(j.clone()));
+                            images.push(j);
+                        }
+                        o.text
+                    }
+                    Err(e) => format!("ERROR: {e}"),
+                };
+                self.history.push(json!({"role": "tool", "tool_call_id": id, "content": result}));
+            }
+            // Tool messages can't carry images, so photos go in a user turn right after them.
+            for jpeg in images {
+                let url = format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(jpeg));
+                self.history.push(json!({"role": "user", "content": [
+                    {"type": "text", "text": "Foto dari kamera (hasil lihat_kamera/ambil_foto):"},
+                    {"type": "image_url", "image_url": {"url": url}}
+                ]}));
+            }
+            if host.cancelled() {
+                self.history.truncate(mark);
+                return Ok(None);
+            }
+        }
+        Err(format!("berhenti setelah {MAX_STEPS} langkah tool"))
+    }
+
+    /// Web lookups run side by side (when `parallel`); camera, lists and device tools one at a time.
+    fn run_tools(&self, http: &dyn Http, host: &dyn Host, calls: &[(String, Value, Value)]) -> Vec<(Result<ToolOut, String>, Duration)> {
+        let cfg = &self.cfg;
+        let timed = |name: &str, args: &Value| {
+            let t0 = Instant::now();
+            (tools::run(cfg, http, host, name, args), t0.elapsed())
+        };
+        let mut out: Vec<Option<(Result<ToolOut, String>, Duration)>> =
+            calls.iter().map(|(n, a, _)| (!(self.parallel && tools::is_network(n))).then(|| timed(n, a))).collect();
+        if self.parallel {
+            std::thread::scope(|sc| {
+                let hs: Vec<_> = calls
+                    .iter()
+                    .map(|(n, a, _)| tools::is_network(n).then(|| sc.spawn(move || timed(n, a))))
+                    .collect();
+                for (slot, h) in out.iter_mut().zip(hs) {
+                    if let Some(h) = h {
+                        *slot = Some(h.join().unwrap_or((Err("tool panik".into()), Duration::ZERO)));
+                    }
+                }
+            });
+        }
+        out.into_iter().map(|o| o.unwrap_or((Err("tool tidak dijalankan".into()), Duration::ZERO))).collect()
+    }
+}
+
+fn new_session() -> String {
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    format!("yui-{:x}", t.as_nanos())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tools::tests::FakeHost;
+
+    fn cfg() -> Config {
+        crate::config::parse_config(
+            "LLM_PROVIDER=X\nX_BASE_URL=u\nX_API_KEY=k\nX_MODEL=m\nSTT_PROVIDER=X\nX_STT_MODEL=s\nTAVILY_API_KEY=t\nLOKASI=Nganjuk\nWAKE_WORD=yui\n",
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn wake_and_command_paths() {
+        let h = FakeHost::default();
+        let pcm = vec![0i16; 16_000];
+        let say = |s: &'static str| move |_: &[i16], _: Option<&str>| Ok::<_, String>(s.to_string());
+        assert_eq!(hear_wake(&mut say("Yui, ini apa sih?"), &h, "yui", &pcm).unwrap(), Heard::Command("ini apa sih".into()));
+        assert_eq!(hear_wake(&mut say("Hey Yui."), &h, "yui", &pcm).unwrap(), Heard::Command("Hey Yui.".into()));
+        assert_eq!(hear_wake(&mut say("yuk makan"), &h, "yui", &pcm).unwrap(), Heard::NotWake);
+        let c = cfg();
+        assert_eq!(hear_command(&mut say("gak jadi deh"), &h, &c, &pcm).unwrap(), Heard::Stop);
+        assert_eq!(hear_command(&mut say("Yui"), &h, &c, &pcm).unwrap(), Heard::WakeOnly);
+        assert_eq!(hear_command(&mut say("Yui, cari kafe"), &h, &c, &pcm).unwrap(), Heard::Command("cari kafe".into()));
+        assert!(hear_command(&mut say(""), &h, &c, &pcm).is_err());
+    }
+
+    #[test]
+    fn prompt_has_time_and_device() {
+        let a = Agent::new(cfg());
+        let p = a.system_prompt(&FakeHost::default());
+        assert!(p.starts_with("Kamu Yui,") && p.contains("Selasa, 17 November 2026, pukul 03.15 WIB") && p.contains("lokasi Nganjuk; tes."));
+    }
+}

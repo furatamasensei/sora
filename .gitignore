@@ -1,0 +1,9 @@
+# Rust build output
+/target/
+# Secrets: API keys, WiFi password (copy the variable names from README to set one up)
+.env
+# Whisper models are downloaded, not versioned (ggml-small is 181 MB, over GitHub's 100 MB limit)
+host/models/*.bin
+*.apk
+# Android Gradle output
+app/android/build/

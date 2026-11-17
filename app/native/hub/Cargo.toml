@@ -1,0 +1,27 @@
+[package]
+# Do not change the name of this crate.
+name = "hub"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+# `lib` is required for non-library targets,
+# such as tests and benchmarks.
+# `cdylib` is for Linux, Android, Windows, and web.
+# `staticlib` is for iOS and macOS.
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+wildcard_imports = "deny"
+
+[dependencies]
+rinf = "8.11.0"
+serde = { version = "1.0.219", features = ["derive"] }
+tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
+
+# The computer side of Yui (link, presence, voice, assistant). On Android the app is the phone
+# companion and talks Bluetooth from Dart, so the hub stays empty there.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+yui-host = { path = "../../../host" }

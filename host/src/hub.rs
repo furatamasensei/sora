@@ -1,0 +1,939 @@
+//! The computer side of Yui as one state machine, independent of any UI. Call [`Hub::poll`] often
+//! (every ~20-50 ms, and whenever `notify` fires), send it commands, and draw [`Hub::view`].
+use crate::assistant::{self, Job, Next, Out};
+use crate::link::{self, Event, Link};
+use crate::presence::{self, Presence};
+use crate::{speaker, Notify};
+use protocol::*;
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use yui_core::vad::{Utterance, Vad};
+
+/// How long to keep listening for a command without the wake word: after the chime, and after a
+/// reply (longer: the user may still be reading it).
+const LISTEN_FOR: Duration = Duration::from_secs(8);
+const FOLLOW_UP_FOR: Duration = Duration::from_secs(20);
+/// Share of an utterance RNNoise must hear as a voice before it's transcribed (see `on_utterance`).
+const MIN_VOICE_SHARE: f32 = 0.35;
+/// The camera goes back to standby after this long without speech.
+const CAM_IDLE: Duration = Duration::from_secs(5);
+
+#[derive(PartialEq, Clone, Copy, Debug)]
+enum Listen {
+    /// Waiting for the wake word.
+    Idle,
+    /// An utterance is being checked for the wake word.
+    Checking,
+    /// Woken: the next utterance is a command (until the deadline).
+    Awake(Instant),
+    Busy,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ListenView {
+    Idle,
+    Checking,
+    Awake,
+    Busy,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChatKind {
+    User,
+    Tool,
+    Photo,
+    Bot,
+    Error,
+}
+
+#[derive(Clone, Debug)]
+pub struct ChatItem {
+    pub kind: ChatKind,
+    pub text: String,
+    pub photo: Option<Arc<Vec<u8>>>,
+}
+
+/// Everything a UI shows, as plain data.
+#[derive(Clone, Debug, Default)]
+pub struct View {
+    pub ports: Vec<String>,
+    pub port: String,
+    pub link: Option<LinkView>,
+    pub presence: PresenceView,
+    pub info: Option<DeviceInfo>,
+    pub ai: AiView,
+    pub chat: Vec<ChatItem>,
+    pub cam_awake: bool,
+    pub mic: MicView,
+    pub aps: Vec<WifiAp>,
+    pub wifi_scanning: bool,
+    pub wifi: Option<WifiStatus>,
+    pub ble: Vec<BleDevice>,
+    pub ble_scanning: bool,
+    pub ble_adv: bool,
+    pub log: Vec<String>,
+    pub notice: Option<String>,
+    /// What speech-to-text heard last.
+    pub heard: String,
+    pub heard_id: u32,
+    /// Loudness (0..1) of the spoken reply playing now.
+    pub speak_level: f32,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct LinkView {
+    pub alive: bool,
+    pub wifi: bool,
+    pub ping_ms: Option<f32>,
+    pub corrupt: u32,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct PresenceView {
+    /// "near" / "away" / "unknown" (no Bluetooth on this computer).
+    pub state: String,
+    pub rssi: Option<f32>,
+    pub threshold: f32,
+    pub error: Option<String>,
+    pub ip: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct AiView {
+    /// .env variables still missing; non-empty = assistant off.
+    pub missing: Vec<String>,
+    pub env_path: String,
+    pub listen: ListenView,
+    pub status: Option<String>,
+    pub wake: String,
+    pub providers: String,
+    pub usd: f64,
+    pub searches: u32,
+    /// None = no TTS configured.
+    pub speak: Option<bool>,
+    /// Owner voiceprint threshold (None = answers anyone).
+    pub voice: Option<f32>,
+    /// While enrolling: (step 1-based, total, sentence to say).
+    pub enroll: Option<(usize, usize, String)>,
+    pub standalone: String,
+}
+
+impl Default for AiView {
+    fn default() -> Self {
+        Self {
+            missing: vec![],
+            env_path: assistant::ENV_PATH.into(),
+            listen: ListenView::Idle,
+            status: None,
+            wake: String::new(),
+            providers: String::new(),
+            usd: 0.0,
+            searches: 0,
+            speak: None,
+            voice: None,
+            enroll: None,
+            standalone: String::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct MicView {
+    pub speaking: bool,
+    /// RMS of the last 100 ms, and the same on a 0..1 log scale for a level bar.
+    pub rms: f32,
+    pub level: f32,
+    /// RNNoise's probability (0..1) that it's a human voice right now.
+    pub voice: f32,
+    /// Peaks (0..1) of the last 3 s in 300 columns, for a waveform.
+    pub wave: Vec<f32>,
+}
+
+pub struct Hub {
+    notify: Notify,
+    ports: Vec<String>,
+    port: String,
+    link: Option<Link>,
+    info: Option<DeviceInfo>,
+    ping_sent: BTreeMap<u32, Instant>,
+    ping_ms: Option<f32>,
+    ping_seq: u32,
+    last_poll: Instant,
+    last_rx: Option<Instant>,
+    corrupt: u32,
+    /// Bluetooth presence of the glasses: the computer is the brain only while they're near.
+    presence: Presence,
+    near: presence::State,
+    last_wifi_try: Option<Instant>,
+    aps: Vec<WifiAp>,
+    wifi_scanning: bool,
+    wifi: Option<WifiStatus>,
+    ble: Vec<BleDevice>,
+    ble_scanning: bool,
+    ble_adv: bool,
+    /// Voice assistant; Err = .env variables still missing, so it never starts.
+    ai: Result<assistant::Assistant, Vec<String>>,
+    chat: Vec<ChatItem>,
+    ai_status: Option<String>,
+    listen: Listen,
+    vad: Vad,
+    /// Noise cancelling for the meter/circle (level + RNNoise voice probability).
+    nr: crate::denoise::Denoiser,
+    /// Last 3 s of the always-on mic stream (meter + waveform).
+    live: VecDeque<i16>,
+    last_audio: Option<Instant>,
+    /// The camera watches (wakes from standby) until then; it starts when speech starts.
+    cam_until: Option<Instant>,
+    /// Utterance that finished while the previous one was still being wake-checked.
+    pending: Option<(Vec<i16>, Option<u32>)>,
+    /// Ids for frames pinned on the board (`CamMark`).
+    mark_id: u32,
+    chime: std::path::PathBuf,
+    voice: Option<f32>,
+    /// Last moment the spoken reply was audible on the speaker.
+    last_spoken: Option<Instant>,
+    /// Some(takes recorded) while enrolling the owner's voice.
+    enroll: Option<usize>,
+    /// State to return to if a command turns out not to be the owner's voice.
+    resume: Option<Listen>,
+    /// Speech heard while busy, waiting for the barge-in verdict: (id, audio, frame mark, owner?).
+    barge: Option<(u64, Vec<i16>, Option<u32>, Option<bool>)>,
+    barge_id: u64,
+    /// The utterance in progress was already sent for an early barge-in check.
+    barge_early: bool,
+    usd: f64,
+    searches: u32,
+    log: VecDeque<String>,
+    notice: Option<String>,
+    started: Instant,
+}
+
+impl Hub {
+    pub fn new(notify: Notify) -> Self {
+        let ports = link::list_ports();
+        let port = ports.iter().find(|p| p.contains("ttyACM") || p.contains("ttyUSB")).cloned().unwrap_or_default();
+        let mut hub = Self {
+            presence: Presence::spawn(notify.clone(), env_var("PRESENCE_RSSI").and_then(|v| v.parse().ok()).unwrap_or(-85.0)),
+            ai: assistant::load_config().map(|c| assistant::Assistant::spawn(c, notify.clone())),
+            notify,
+            ports,
+            port,
+            link: None,
+            info: None,
+            ping_sent: BTreeMap::new(),
+            ping_ms: None,
+            ping_seq: 0,
+            last_poll: Instant::now(),
+            last_rx: None,
+            corrupt: 0,
+            near: presence::State::Unknown,
+            last_wifi_try: None,
+            aps: vec![],
+            wifi_scanning: false,
+            wifi: None,
+            ble: vec![],
+            ble_scanning: false,
+            ble_adv: false,
+            chat: vec![],
+            ai_status: None,
+            listen: Listen::Idle,
+            vad: Vad::default(),
+            nr: Default::default(),
+            live: VecDeque::new(),
+            last_audio: None,
+            cam_until: None,
+            pending: None,
+            mark_id: 0,
+            chime: write_chime(),
+            voice: None,
+            last_spoken: None,
+            enroll: None,
+            resume: None,
+            barge: None,
+            barge_id: 0,
+            barge_early: false,
+            usd: 0.0,
+            searches: 0,
+            log: VecDeque::new(),
+            notice: None,
+            started: Instant::now(),
+        };
+        if !hub.port.is_empty() {
+            let p = hub.port.clone();
+            hub.connect(p);
+        }
+        hub
+    }
+
+    // ---------------- commands ----------------
+
+    pub fn connect(&mut self, port: String) {
+        self.port = port;
+        self.link = None;
+        match Link::open(&self.port, self.notify.clone()) {
+            Ok(l) => {
+                self.log(format!("terhubung ke {} @ {} baud", self.port, BAUD));
+                self.link = Some(l);
+                self.send(Request::GetInfo);
+                self.ping();
+            }
+            Err(e) => {
+                self.log(format!("gagal konek: {e}"));
+                self.notice = Some(e);
+            }
+        }
+    }
+
+    pub fn disconnect(&mut self) {
+        self.link = None;
+        self.log("diputus");
+    }
+
+    pub fn reset_board(&mut self) {
+        if let Some(l) = self.link.as_mut() {
+            l.hard_reset();
+            self.log("board di-reset");
+        }
+    }
+
+    pub fn refresh_ports(&mut self) {
+        self.ports = link::list_ports();
+    }
+
+    pub fn clear_notice(&mut self) {
+        self.notice = None;
+    }
+
+    /// A typed command (gets a photo from this moment if the camera is up).
+    pub fn send_text(&mut self, text: String) {
+        if text.trim().is_empty() || self.listen == Listen::Busy {
+            return;
+        }
+        self.chat.push(ChatItem { kind: ChatKind::User, text: text.clone(), photo: None });
+        let mark = self.mark_at(0.0);
+        if let Ok(a) = &self.ai {
+            a.send(Job::Text { text, mark });
+            self.listen = Listen::Busy;
+        }
+    }
+
+    /// Typing started: wake the camera so the command gets a fresh photo.
+    pub fn typing(&mut self) {
+        self.cam_wake_for(CAM_IDLE);
+    }
+
+    pub fn reset_chat(&mut self) {
+        self.chat.clear();
+        if let Ok(a) = &self.ai {
+            a.send(Job::Reset);
+        }
+    }
+
+    pub fn set_speak(&mut self, on: bool) {
+        if let Ok(a) = &self.ai {
+            a.speak.store(on, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    pub fn start_enroll(&mut self) {
+        if let Ok(a) = &self.ai {
+            a.send(Job::EnrollStart);
+            self.enroll = Some(0);
+            self.pending = None;
+        }
+    }
+
+    pub fn forget_voice(&mut self) {
+        if let Ok(a) = &self.ai {
+            a.send(Job::ForgetVoice);
+        }
+    }
+
+    pub fn set_threshold(&mut self, t: f32) {
+        self.voice = Some(t);
+        if let Ok(a) = &self.ai {
+            a.send(Job::SetThreshold(t));
+        }
+    }
+
+    /// Keep the camera awake for at least `secs` (e.g. to aim it).
+    pub fn look(&mut self, secs: u64) {
+        self.cam_wake_for(Duration::from_secs(secs));
+    }
+
+    /// Copies .env (keys, WiFi, time zone) to the glasses so they can run on their own.
+    pub fn send_config(&mut self) {
+        match std::fs::read_to_string(assistant::ENV_PATH) {
+            Ok(t) => {
+                self.send(Request::SetConfig(t));
+                self.log("pengaturan dikirim ke kacamata");
+            }
+            Err(e) => self.notice = Some(format!("baca .env gagal: {e}")),
+        }
+    }
+
+    /// Re-reads .env (after the user filled in missing keys).
+    pub fn reload_env(&mut self) {
+        self.ai = assistant::load_config().map(|c| assistant::Assistant::spawn(c, self.notify.clone()));
+    }
+
+    pub fn wifi_scan(&mut self) {
+        self.wifi_scanning = true;
+        self.send(Request::WifiScan);
+    }
+
+    pub fn wifi_connect(&mut self, ssid: String, password: String) {
+        self.wifi = Some(WifiStatus::Connecting);
+        self.send(Request::WifiConnect { ssid, password });
+    }
+
+    pub fn wifi_disconnect(&mut self) {
+        self.send(Request::WifiDisconnect);
+    }
+
+    pub fn ble_scan(&mut self) {
+        self.ble_scanning = true;
+        self.send(Request::BleScan { seconds: 5 });
+    }
+
+    pub fn ble_advertise(&mut self, on: bool) {
+        self.send(Request::BleAdvertise(on));
+    }
+
+    // ---------------- view ----------------
+
+    pub fn view(&self) -> View {
+        let alive = self.last_rx.is_some_and(|t| t.elapsed() < Duration::from_secs(5));
+        let seen = self.presence.seen();
+        let recent = self.live.iter().rev().take(protocol::MIC_RATE as usize / 10);
+        let n = recent.len().max(1) as f32;
+        let rms = (recent.map(|&v| (v as f32).powi(2)).sum::<f32>() / n).sqrt();
+        let per = self.live.len().div_ceil(300).max(1);
+        let s: Vec<i16> = self.live.iter().copied().collect();
+        let wave = s.chunks(per).map(|c| c.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0) as f32 / 32768.0).collect();
+        let ai = match &self.ai {
+            Err(missing) => AiView { missing: missing.clone(), ..Default::default() },
+            Ok(a) => {
+                let wake = a.cfg.wake.clone();
+                let stt = match &a.cfg.stt {
+                    assistant::Stt::Local(_) => "LOCAL (Whisper di PC)".to_string(),
+                    assistant::Stt::Api(e) => format!("{} · {}", e.provider, e.model),
+                };
+                let tts = a.cfg.tts.as_ref().map_or("NONE".to_string(), |e| format!("{} · {}", e.provider, e.model));
+                let lines = assistant::enroll_lines(&wake);
+                AiView {
+                    missing: vec![],
+                    env_path: assistant::ENV_PATH.into(),
+                    listen: match self.listen {
+                        Listen::Idle => ListenView::Idle,
+                        Listen::Checking => ListenView::Checking,
+                        Listen::Awake(_) => ListenView::Awake,
+                        Listen::Busy => ListenView::Busy,
+                    },
+                    status: self.ai_status.clone(),
+                    providers: format!("LLM: {} · {}  |  STT: {stt}  |  TTS: {tts}", a.cfg.llm.provider, a.cfg.llm.model),
+                    usd: self.usd,
+                    searches: self.searches,
+                    speak: a.cfg.tts.is_some().then(|| a.speak.load(std::sync::atomic::Ordering::Relaxed)),
+                    voice: self.voice,
+                    enroll: self.enroll.map(|n| (n + 1, lines.len(), lines[n.min(lines.len() - 1)].clone())),
+                    standalone: self.info.as_ref().map(|i| i.assistant.clone()).unwrap_or_default(),
+                    wake,
+                }
+            }
+        };
+        View {
+            ports: self.ports.iter().cloned().chain(seen.ip.map(link::wifi_name)).collect(),
+            port: self.port.clone(),
+            link: self.link.as_ref().map(|l| LinkView { alive, wifi: l.is_wifi(), ping_ms: self.ping_ms, corrupt: self.corrupt }),
+            presence: PresenceView {
+                state: match self.near {
+                    presence::State::Near => "near",
+                    presence::State::Away => "away",
+                    presence::State::Unknown => "unknown",
+                }
+                .into(),
+                rssi: seen.rssi,
+                threshold: self.presence.threshold,
+                error: seen.error.clone(),
+                ip: seen.ip.map(|i| i.to_string()),
+            },
+            info: self.info.clone(),
+            ai,
+            chat: self.chat.clone(),
+            cam_awake: self.cam_awake(),
+            mic: MicView { speaking: self.vad.speaking(), voice: self.nr.voice, rms, level: ((rms.max(1.0).log10() - 1.5) / 3.0).clamp(0.0, 1.0), wave },
+            aps: self.aps.clone(),
+            wifi_scanning: self.wifi_scanning,
+            wifi: self.wifi.clone(),
+            ble: self.ble.clone(),
+            ble_scanning: self.ble_scanning,
+            ble_adv: self.ble_adv,
+            log: self.log.iter().cloned().collect(),
+            notice: self.notice.clone(),
+            heard: assistant::LAST_HEARD.lock().unwrap().clone(),
+            heard_id: assistant::HEARD_SEQ.load(std::sync::atomic::Ordering::SeqCst),
+            speak_level: assistant::speak_level(),
+        }
+    }
+
+    // ---------------- internals ----------------
+
+    fn log(&mut self, s: impl Into<String>) {
+        let t = self.started.elapsed().as_secs_f32();
+        let line = format!("{t:8.1}s  {}", s.into());
+        eprintln!("{line}"); // also to stderr, so a terminal or log file shows it without the UI
+        self.log.push_back(line);
+        while self.log.len() > 400 {
+            self.log.pop_front();
+        }
+    }
+
+    fn send(&mut self, r: Request) {
+        let Some(l) = self.link.as_mut() else { return };
+        if let Err(e) = l.send(&r) {
+            self.log(format!("kirim gagal: {e}"));
+            self.link = None;
+        }
+    }
+
+    fn ping(&mut self) {
+        self.ping_seq += 1;
+        self.ping_sent.insert(self.ping_seq, Instant::now());
+        self.send(Request::Ping(self.ping_seq));
+    }
+
+    /// Glasses out of Bluetooth range: they run Yui themselves; the computer only watches.
+    fn passive(&self) -> bool {
+        self.near == presence::State::Away
+    }
+
+    pub fn poll(&mut self) {
+        let mut events = vec![];
+        if let Some(l) = &self.link {
+            while let Ok(e) = l.rx.try_recv() {
+                events.push(e);
+            }
+        }
+        let mut ai_events = vec![];
+        if let Ok(a) = &self.ai {
+            while let Ok(e) = a.rx.try_recv() {
+                ai_events.push(e);
+            }
+        }
+        for e in ai_events {
+            self.ai_event(e);
+        }
+        for e in events {
+            match e {
+                Event::Msg(r) => self.handle(r),
+                Event::Corrupt => self.corrupt += 1,
+                Event::Closed(e) => {
+                    self.log(format!("koneksi putus: {e}"));
+                    self.link = None;
+                }
+            }
+        }
+        let state = self.presence.update();
+        if state != self.near {
+            match state {
+                presence::State::Away => {
+                    self.log("🚶 kacamata di luar jangkauan Bluetooth → komputer mundur, Fenan jalan mandiri di kacamata");
+                    self.listen = Listen::Idle;
+                    self.cam_until = None;
+                }
+                presence::State::Near => self.log("📶 kacamata dekat lagi → komputer jadi otak"),
+                presence::State::Unknown => {}
+            }
+            self.near = state;
+        }
+        // No cable: reach the glasses over WiFi at the address in their beacon.
+        if self.link.is_none() && !self.passive() && self.last_wifi_try.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
+            self.last_wifi_try = Some(Instant::now());
+            let usb = link::list_ports().into_iter().find(|p| p.contains("ttyACM") || p.contains("ttyUSB"));
+            if let Some(p) = usb.or_else(|| self.presence.seen().ip.map(link::wifi_name)) {
+                self.connect(p);
+            }
+        }
+        // Passive (glasses away): send nothing at all — any request would make them stand by again.
+        if self.link.is_some() && !self.passive() && self.last_poll.elapsed() > Duration::from_secs(2) {
+            self.last_poll = Instant::now();
+            self.send(Request::GetInfo);
+            self.ping();
+            // Mic is always on; this also restarts it (and a watching camera) after a board reset or reconnect.
+            if self.last_audio.is_none_or(|t| t.elapsed() > Duration::from_millis(1500)) {
+                self.send(Request::Mic(true));
+            }
+            if self.cam_awake() {
+                self.cam_watch(); // idempotent; brings the camera back after a board reset
+            }
+        }
+        if self.vad.speaking() {
+            self.cam_until = self.cam_until.map(|t| t.max(Instant::now() + CAM_IDLE));
+        }
+        if self.cam_until.is_some_and(|t| Instant::now() > t) {
+            self.cam_until = None;
+            self.send(Request::CamWatch(false));
+        }
+        if let Listen::Awake(until) = self.listen {
+            if self.vad.speaking() {
+                self.listen = Listen::Awake(until.max(Instant::now() + LISTEN_FOR));
+            } else if Instant::now() > until {
+                self.listen = Listen::Idle;
+            }
+        }
+    }
+
+    fn handle(&mut self, r: Response) {
+        self.last_rx = Some(Instant::now());
+        match r {
+            Response::Pong(n) => {
+                if let Some(t) = self.ping_sent.remove(&n) {
+                    self.ping_ms = Some(t.elapsed().as_secs_f32() * 1000.0);
+                }
+                self.ping_sent.retain(|_, t| t.elapsed() < Duration::from_secs(5));
+            }
+            Response::Info(i) => {
+                if let Ok(a) = &self.ai {
+                    let s = format!(
+                        "perangkat: kacamata Fenan {} terhubung ke komputer, suhu chip {}, menyala {}, kamera {}, kartu SD untuk menyimpan foto",
+                        i.chip,
+                        i.temp_c.map_or("-".into(), |t| format!("{t:.0} °C")),
+                        fmt_uptime(i.uptime_ms),
+                        i.camera_sensor.clone().unwrap_or_else(|| "tidak terdeteksi".into()),
+                    );
+                    let s = match &i.phone {
+                        Some(p) => format!("{s}; HP \"{p}\" terhubung ke kacamata (tools HP tersedia)"),
+                        None => format!("{s}; HP tidak terhubung"),
+                    };
+                    if let Ok(mut g) = a.sysinfo.lock() {
+                        *g = s;
+                    }
+                    *a.location.lock().unwrap() = i.location;
+                    if i.phone.is_none() {
+                        a.phone_tools.lock().unwrap().clear();
+                    }
+                }
+                if i.phone.is_some() {
+                    self.send(Request::ExtraTools); // refresh what the phone offers
+                }
+                self.info = Some(i);
+            }
+            Response::WifiScan(aps) => {
+                self.wifi_scanning = false;
+                self.log(format!("wifi scan: {} AP", aps.len()));
+                self.aps = aps;
+            }
+            Response::Wifi(s) => {
+                self.log(format!("wifi: {s:?}"));
+                self.wifi = Some(s);
+            }
+            Response::BleScan(d) => {
+                self.ble_scanning = false;
+                self.log(format!("ble scan: {} perangkat", d.len()));
+                self.ble = d;
+            }
+            Response::BleAdvertising(on) => self.ble_adv = on,
+            Response::ExtraTools(json) => {
+                if let Ok(a) = &self.ai {
+                    *a.phone_tools.lock().unwrap() = serde_json::from_str(&json).unwrap_or_default();
+                }
+            }
+            Response::ExtraResult { id, ok, text } => {
+                if let Ok(a) = &self.ai {
+                    let _ = a.extra.send((id, ok, text));
+                }
+            }
+            Response::Ok => {}
+            Response::Audio(_) if self.passive() => {}
+            Response::Audio(b) => {
+                self.last_audio = Some(Instant::now());
+                let s: Vec<i16> = b.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+                if assistant::speak_level() > 0.0 {
+                    self.last_spoken = Some(Instant::now());
+                }
+                // Denoised audio feeds only the meter: RNNoise also dims this mic's voice, which kept the
+                // VAD (and so the wake word) from ever triggering. Whisper copes with the raw noise.
+                self.live.extend(self.nr.push(&s));
+                while self.live.len() > MIC_RATE as usize * 3 {
+                    self.live.pop_front();
+                }
+                if self.ai.is_ok() {
+                    let was = self.vad.speaking();
+                    let done = self.vad.push(&s);
+                    // Wake the camera the moment speech starts: it's ready in ~0.15 s, well before the
+                    // utterance ends, which is when the photo is taken.
+                    if !was && (self.vad.speaking() || !done.is_empty()) {
+                        assistant::NEW_UTTERANCE.store(true, std::sync::atomic::Ordering::SeqCst);
+                        self.cam_wake_for(CAM_IDLE);
+                    }
+                    // Barge-in: 1.5 s into speech while it's answering, ask whose voice it is, so a
+                    // "stop / bukan itu…" cuts the reply off without waiting for the sentence to end.
+                    if !self.vad.speaking() {
+                        self.barge_early = false;
+                    } else if self.listen == Listen::Busy && !self.barge_early && self.vad.current().len() >= speaker::PART {
+                        self.barge_early = true;
+                        self.barge_id += 1;
+                        let (id, pcm) = (self.barge_id, self.vad.current().to_vec());
+                        if let Ok(a) = &self.ai {
+                            a.check_barge(id, pcm);
+                        }
+                    }
+                    for u in done {
+                        self.on_utterance(u);
+                    }
+                }
+            }
+            // BOOT button = "wake" without saying the wake word (like tapping the mic icon).
+            Response::Button(true) => {
+                if self.ai.is_ok() && self.listen == Listen::Idle && !self.passive() {
+                    self.wake(true);
+                }
+            }
+            Response::Button(false) => {}
+            Response::Photo { jpeg, saved, .. } => {
+                if let Some(Err(e)) = &saved {
+                    self.log(format!("simpan foto ke SD gagal: {e}"));
+                }
+                if let Ok(a) = &self.ai {
+                    let _ = a.photo.send(Ok((jpeg, saved)));
+                }
+            }
+            Response::Error(e) => {
+                self.log(format!("error dari board: {e}"));
+                self.notice = Some(e);
+                self.wifi_scanning = false;
+                self.ble_scanning = false;
+            }
+            Response::Log(s) => self.log(format!("[board] {s}")),
+        }
+    }
+
+    /// Pins on the board the full-resolution frame from `ago` seconds back (when speech ended), so the
+    /// photo shows what the user was pointing at, not where the device is a second later. Nothing is
+    /// transferred until a camera tool asks for it. None when the camera isn't running.
+    fn mark_at(&mut self, ago: f32) -> Option<u32> {
+        if !self.cam_awake() {
+            return None;
+        }
+        self.mark_id += 1;
+        let id = self.mark_id;
+        self.send(Request::CamMark { id, ago_ms: (ago * 1000.0) as u32 });
+        Some(id)
+    }
+
+    /// The camera was asked to watch (it keeps full frames on the board); a mark from before it settles
+    /// just finds no frame, which the board reports in its log.
+    fn cam_awake(&self) -> bool {
+        self.cam_until.is_some()
+    }
+
+    /// Full-resolution frames stay on the board until a tool asks for one. Mirror is re-sent every
+    /// time so it survives a board reset.
+    fn cam_watch(&mut self) {
+        self.send(Request::CamMirror(true));
+        self.send(Request::CamWatch(true));
+    }
+
+    /// Keep the camera awake for at least `d`; starts it if it was asleep (sensor standby saves battery).
+    fn cam_wake_for(&mut self, d: Duration) {
+        if self.cam_until.is_none() {
+            self.cam_watch();
+        }
+        self.cam_until = Some(self.cam_until.unwrap_or(Instant::now()).max(Instant::now() + d));
+    }
+
+    fn on_utterance(&mut self, u: Utterance) {
+        // No human voice in it (noise, a knock): Whisper turns those into "Terima kasih." Measured on the
+        // mic's own clips: real speech 46–95 % voice, the "Terima kasih." hallucinations mostly 0–33 %.
+        // The reply itself, heard back through the mic: with no voiceprint to tell it from the owner it was
+        // answered as a command, again and again (an echo loop, seen in the log). Spoken during or just after
+        // playback, without a voiceprint: dropped.
+        let span = Duration::from_secs_f32(u.pcm.len() as f32 / MIC_RATE as f32 + u.tail_secs + 0.5);
+        if self.voice.is_none() && self.last_spoken.is_some_and(|t| t.elapsed() < span) {
+            self.log("🔇 diabaikan: suara Sora sendiri (gema)");
+            return;
+        }
+        let share = crate::denoise::voice_share(&u.pcm);
+        if share < MIN_VOICE_SHARE {
+            self.log(format!("🔇 diabaikan: bukan suara orang ({:.0}% suara)", share * 100.0));
+            return;
+        }
+        if let (Some(_), Ok(a)) = (self.enroll, &self.ai) {
+            a.send(Job::Enroll(u.pcm));
+            return;
+        }
+        let photo = self.mark_at(u.tail_secs);
+        let Ok(a) = &self.ai else { return };
+        match self.listen {
+            Listen::Idle => {
+                a.send(Job::Wake { pcm: u.pcm, mark: photo });
+                self.listen = Listen::Checking;
+            }
+            Listen::Checking => self.pending = Some((u.pcm, photo)),
+            Listen::Awake(_) => {
+                a.send(Job::Command { pcm: u.pcm, mark: photo });
+                self.resume = Some(self.listen);
+                self.listen = Listen::Busy;
+            }
+            // Spoken while it was answering: if it's the owner, the answer is cancelled and this becomes
+            // the next command (sent once the cancelled job has wound down, see `flush_barge`).
+            Listen::Busy => {
+                self.barge_id += 1;
+                a.check_barge(self.barge_id, u.pcm.clone());
+                self.barge = Some((self.barge_id, u.pcm, photo, None));
+            }
+        }
+    }
+
+    /// Sends the interrupting utterance as a command once its owner verdict is in and the cancelled
+    /// job has finished (the two arrive in either order).
+    fn flush_barge(&mut self) {
+        match self.barge.as_ref().map(|b| b.3) {
+            Some(Some(false)) => self.barge = None,
+            Some(Some(true)) if self.listen != Listen::Busy => {
+                let (_, pcm, photo, _) = self.barge.take().unwrap();
+                if let Ok(a) = &self.ai {
+                    a.send(Job::Command { pcm, mark: photo });
+                    self.resume = Some(Listen::Awake(Instant::now() + FOLLOW_UP_FOR));
+                    self.listen = Listen::Busy;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn wake(&mut self, chime: bool) {
+        if chime {
+            let ack = self.ai.as_ref().ok().map(|a| assistant::ack_path(&a.cfg.voice)).filter(|p| p.exists());
+            let mut cmd = std::process::Command::new("aplay");
+            match &ack {
+                Some(p) => cmd.args(["-q", "-t", "raw", "-f", "S16_LE", "-r", "24000", "-c", "1"]).arg(p),
+                None => cmd.arg("-q").arg(&self.chime),
+            };
+            if let Err(e) = cmd.spawn() {
+                self.log(format!("bunyi gagal (aplay): {e}"));
+            }
+        }
+        self.listen = Listen::Awake(Instant::now() + if chime { LISTEN_FOR } else { FOLLOW_UP_FOR });
+    }
+
+    fn ai_event(&mut self, e: Out) {
+        let chat = |kind, text| ChatItem { kind, text, photo: None };
+        match e {
+            Out::Status(s) => self.ai_status = Some(s),
+            Out::Log(s) => self.log(s),
+            Out::Heard(t) => self.chat.push(chat(ChatKind::User, format!("🎤 {t}"))),
+            Out::Tool(t) => self.chat.push(chat(ChatKind::Tool, t)),
+            Out::Reply(t) => self.chat.push(chat(ChatKind::Bot, t)),
+            Out::Error(e) => {
+                // also to the log: the chat panel that showed these is gone from the UI
+                self.log(format!("⚠ {e}"));
+                self.chat.push(chat(ChatKind::Error, e));
+            }
+            Out::Photo(jpeg) => self.chat.push(ChatItem { kind: ChatKind::Photo, text: String::new(), photo: Some(Arc::new(jpeg)) }),
+            Out::Done(next) => {
+                self.ai_status = None;
+                let pending = self.pending.take();
+                match next {
+                    Next::Idle => {
+                        self.listen = Listen::Idle;
+                        // The queued utterance may itself be the wake word.
+                        if let (Some((pcm, photo)), Ok(a)) = (pending, &self.ai) {
+                            a.send(Job::Wake { pcm, mark: photo });
+                            self.listen = Listen::Checking;
+                        }
+                    }
+                    Next::Listen { chime } => {
+                        self.wake(chime);
+                        // Spoken right after the wake word, while it was still being checked: that's the command.
+                        if let (Some((pcm, photo)), Ok(a)) = (pending, &self.ai) {
+                            a.send(Job::Command { pcm, mark: photo });
+                            self.resume = Some(self.listen);
+                            self.listen = Listen::Busy;
+                        }
+                    }
+                    Next::Rejected => self.listen = self.resume.take().unwrap_or(Listen::Idle),
+                }
+                self.flush_barge();
+            }
+            Out::Voice(t) => {
+                // No voiceprint (first start, or forgotten): enrollment is mandatory and can't be skipped.
+                if t.is_none() && self.enroll.is_none() {
+                    self.start_enroll();
+                }
+                self.voice = t;
+            }
+            Out::Barge { id, owner } => {
+                if owner {
+                    self.log("⏹ dipotong oleh suara pemilik");
+                }
+                if let Some(b) = self.barge.as_mut().filter(|b| b.0 == id) {
+                    b.3 = Some(owner);
+                }
+                self.flush_barge();
+            }
+            Out::NeedExtra { id, name, args } => {
+                if self.link.is_some() {
+                    self.send(Request::ExtraCall { id, name, args });
+                } else if let Ok(a) = &self.ai {
+                    let _ = a.extra.send((id, false, "kacamata tidak terhubung".into()));
+                }
+            }
+            Out::NeedPhoto { mark, save } => {
+                if self.link.is_some() {
+                    self.send(Request::CamPhoto { id: mark, save });
+                } else if let Ok(a) = &self.ai {
+                    let _ = a.photo.send(Err("board tidak terhubung".into()));
+                }
+            }
+            Out::Usage { usd, searches } => {
+                self.usd += usd;
+                self.searches += searches;
+            }
+            Out::Enrolled(n) => {
+                if self.enroll.is_some() {
+                    self.enroll = (n < assistant::ENROLL_TAKES).then_some(n);
+                }
+            }
+        }
+    }
+}
+
+pub fn out_dir() -> std::path::PathBuf {
+    let d = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join("esp32-checker");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+/// Two rising beeps, played when the wake word is recognised.
+fn write_chime() -> std::path::PathBuf {
+    let tone = |hz: f32, ms: usize| {
+        (0..MIC_RATE as usize * ms / 1000).map(move |i| {
+            let n = MIC_RATE as usize * ms / 1000;
+            let fade = (i.min(n - i) as f32 / 160.0).min(1.0);
+            ((i as f32 * hz * std::f32::consts::TAU / MIC_RATE as f32).sin() * 9000.0 * fade) as i16
+        })
+    };
+    let pcm: Vec<u8> = tone(880.0, 90).chain(tone(1320.0, 120)).flat_map(i16::to_le_bytes).collect();
+    let p = out_dir().join("chime.wav");
+    let _ = std::fs::write(&p, wav(&pcm));
+    p
+}
+
+/// One value from the repo's .env (for app-side settings like PRESENCE_RSSI).
+fn env_var(key: &str) -> Option<String> {
+    std::fs::read_to_string(assistant::ENV_PATH)
+        .ok()?
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .find(|(k, _)| k.trim() == key)
+        .map(|(_, v)| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+pub fn fmt_uptime(ms: u64) -> String {
+    let s = ms / 1000;
+    format!("{}j {}m {}d", s / 3600, s / 60 % 60, s % 60)
+}
