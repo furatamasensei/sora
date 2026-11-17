@@ -1,0 +1,177 @@
+//! Sora driving the user's own browser through the Sorarin extension (app/browser-extension): the hub runs a
+//! local WebSocket server, the extension connects to it and runs each command in the active tab of the
+//! user's normal, logged-in profile. One request at a time: `{id, cmd, ...}` → `{id, ok, result|error}`.
+use serde_json::{Value, json};
+use std::net::TcpListener;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
+use tungstenite::Message;
+
+/// Where the extension connects (it retries every few seconds while the hub is down).
+pub const PORT: u16 = 47392;
+
+/// A command for the extension and where its answer goes.
+type Call = (Value, Sender<Result<Value, String>>);
+
+static CALLS: OnceLock<Mutex<Option<Sender<Call>>>> = OnceLock::new();
+
+fn calls() -> &'static Mutex<Option<Sender<Call>>> {
+    CALLS.get_or_init(|| Mutex::new(None))
+}
+
+/// Starts the server once; each new extension connection replaces the previous one.
+pub fn start() {
+    start_on(PORT);
+}
+
+fn start_on(port: u16) {
+    static STARTED: OnceLock<()> = OnceLock::new();
+    STARTED.get_or_init(|| {
+        let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) else {
+            return eprintln!("browser: port {port} sudah dipakai");
+        };
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let Ok(ws) = tungstenite::accept(stream) else { continue };
+                let (tx, rx) = channel::<Call>();
+                *calls().lock().unwrap() = Some(tx);
+                std::thread::spawn(move || serve(ws, rx));
+            }
+        });
+    });
+}
+
+fn serve(mut ws: tungstenite::WebSocket<std::net::TcpStream>, rx: Receiver<Call>) {
+    let _ = ws.get_ref().set_read_timeout(Some(Duration::from_secs(20)));
+    let mut next = 0u64;
+    while let Ok((mut cmd, reply)) = rx.recv() {
+        next += 1;
+        cmd["id"] = json!(next);
+        if ws.send(Message::text(cmd.to_string())).is_err() {
+            let _ = reply.send(Err("ekstensi browser terputus".into()));
+            return;
+        }
+        // Read until our answer (the extension also sends keepalive pings).
+        let answer = loop {
+            match ws.read() {
+                Ok(Message::Text(t)) => {
+                    let v: Value = serde_json::from_str(&t).unwrap_or_default();
+                    if v["id"] == json!(next) {
+                        break if v["ok"].as_bool() == Some(true) {
+                            Ok(v["result"].clone())
+                        } else {
+                            Err(v["error"].as_str().unwrap_or("perintah browser gagal").to_string())
+                        };
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => break Err(format!("ekstensi browser: {e}")),
+            }
+        };
+        let dead = answer.as_ref().is_err_and(|e| e.starts_with("ekstensi browser:"));
+        let _ = reply.send(answer);
+        if dead {
+            return;
+        }
+    }
+}
+
+/// Whether the extension is connected.
+pub fn connected() -> bool {
+    calls().lock().unwrap().is_some()
+}
+
+/// Runs one command in the user's browser.
+pub fn call(cmd: Value) -> Result<Value, String> {
+    let tx = calls().lock().unwrap().clone().ok_or("ekstensi Sorarin belum terpasang di browser")?;
+    let (reply, answer) = channel();
+    if tx.send((cmd, reply)).is_err() {
+        *calls().lock().unwrap() = None;
+        return Err("ekstensi browser terputus".into());
+    }
+    answer.recv_timeout(Duration::from_secs(25)).map_err(|_| "browser tidak menjawab".to_string())?
+}
+
+/// The tools the model gets for the browser.
+pub fn tools() -> Vec<Value> {
+    let tool = |name: &str, desc: &str, props: Value, required: &[&str]| {
+        json!({"type": "function", "function": {"name": name, "description": desc,
+            "parameters": {"type": "object", "properties": props, "required": required}}})
+    };
+    vec![
+        tool(
+            "browser_lihat",
+            "Lihat isi tab browser yang sedang aktif di laptop pengguna: judul, URL, teks, dan daftar elemen yang bisa diklik/diisi, masing-masing bernomor. Panggil sebelum klik/ketik, dan lagi setelahnya untuk melihat hasilnya.",
+            json!({}),
+            &[],
+        ),
+        tool(
+            "browser_klik",
+            "Klik elemen bernomor dari browser_lihat terakhir (link, tombol, video, dll).",
+            json!({"nomor": {"type": "integer", "description": "Nomor elemen dari browser_lihat."}}),
+            &["nomor"],
+        ),
+        tool(
+            "browser_ketik",
+            "Ketik teks ke kolom bernomor dari browser_lihat (mis. kotak pencarian); kirim=true untuk menekan Enter/mengirim.",
+            json!({"nomor": {"type": "integer"}, "teks": {"type": "string"}, "kirim": {"type": "boolean"}}),
+            &["nomor", "teks"],
+        ),
+        tool(
+            "browser_gulir",
+            "Gulir halaman di tab aktif.",
+            json!({"arah": {"type": "string", "enum": ["bawah", "atas"]}}),
+            &["arah"],
+        ),
+        tool("browser_kembali", "Kembali ke halaman sebelumnya di tab aktif.", json!({}), &[]),
+    ]
+}
+
+/// Runs a browser tool; None when `name` isn't one.
+pub fn run_tool(name: &str, args: &Value) -> Option<Result<String, String>> {
+    let cmd = match name {
+        "browser_lihat" => json!({"cmd": "snapshot"}),
+        "browser_klik" => json!({"cmd": "click", "n": args["nomor"]}),
+        "browser_ketik" => json!({"cmd": "type", "n": args["nomor"], "text": args["teks"], "submit": args["kirim"].as_bool().unwrap_or(false)}),
+        "browser_gulir" => json!({"cmd": "scroll", "down": args["arah"].as_str() != Some("atas")}),
+        "browser_kembali" => json!({"cmd": "back"}),
+        _ => return None,
+    };
+    Some(call(cmd).map(|v| if let Some(s) = v.as_str() { s.to_string() } else { v.to_string() }))
+}
+
+/// Opens `url` in the user's browser through the extension (a new tab).
+pub fn open(url: &str) -> Result<(), String> {
+    call(json!({"cmd": "open", "url": url})).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trip_through_a_fake_extension() {
+        let port = 47_399;
+        start_on(port);
+        std::thread::spawn(move || {
+            let (mut ws, _) = tungstenite::connect(format!("ws://127.0.0.1:{port}")).unwrap();
+            ws.send(Message::text(r#"{"ping":1}"#)).unwrap(); // keepalive noise must be skipped
+            loop {
+                let Ok(Message::Text(t)) = ws.read() else { continue };
+                let v: Value = serde_json::from_str(&t).unwrap();
+                let reply = match v["cmd"].as_str() {
+                    Some("snapshot") => json!({"id": v["id"], "ok": true, "result": "Judul: YouTube"}),
+                    _ => json!({"id": v["id"], "ok": false, "error": "elemen 9 tidak ada"}),
+                };
+                ws.send(Message::text(reply.to_string())).unwrap();
+            }
+        });
+        while !connected() {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(run_tool("browser_lihat", &json!({})).unwrap(), Ok("Judul: YouTube".into()));
+        assert_eq!(run_tool("browser_klik", &json!({"nomor": 9})).unwrap(), Err("elemen 9 tidak ada".into()));
+        assert!(run_tool("cuaca", &json!({})).is_none());
+    }
+}

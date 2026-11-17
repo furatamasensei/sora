@@ -3,6 +3,7 @@
 //! assistant (yui-core). A UI (Flutter via Rinf, or the old egui app) sends commands to [`hub::Hub`] and
 //! renders its [`hub::View`].
 pub mod assistant;
+pub mod browser;
 pub mod denoise;
 pub mod hub;
 pub mod link;

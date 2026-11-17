@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Sorarin",
+  "version": "0.3.0",
+  "description": "Lets Sora, your Sorarin assistant, see and use the page you're on when you ask her to.",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy4HX/piUxG0FHd5uIq0QgJc5C1Qb2IQkgW/X8vbLKwqiIPXNZ+g8JfdMGybrDVD4xwe21duKisqvg9hshJCZX5wbUr7JqnYU/AqZiStPX+nc5NxNrSc23vEf44EnM9WTm3eu0vFFGmWMFpdscCdy5FpJwu979rW7Kj6PjlSt4tv3MzMrUlerfllbBbjzzryNhz67xjiRMQqrAJ2FPhYvoVmjlk2GNCfZXU1jQpyYkwRxL8hEWc+Ni6BF2LV3TjQN9ceXv5YjlDquvFfm7Du80+gm+ASawhEtgj7v7/zjrFYuiGGc3Q9qcDL/TCFeuhLIkxebHLZsJZksQnugmf2kywIDAQAB",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "sorarin@sorarin.dev",
+      "strict_min_version": "128.0"
+    }
+  }
+}

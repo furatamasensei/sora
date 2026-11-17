@@ -124,6 +124,7 @@ pub struct Assistant {
 
 impl Assistant {
     pub fn spawn(cfg: Config, notify: crate::Notify) -> Self {
+        crate::browser::start();
         let (jobs, job_rx) = channel();
         let (out_tx, rx) = channel();
         let speak = Arc::new(AtomicBool::new(true));
@@ -312,9 +313,15 @@ fn laptop_tools() -> Vec<serde_json::Value> {
         f("buka_di_laptop", "Buka sesuatu di layar laptop pengguna: URL, atau kata kunci untuk dicari di browser. Pakai saat pengguna minta \"buka di laptop\" atau butuh layar besar.", "apa", "URL atau kata kunci."),
         f("putar_musik_laptop", "Putar musik di laptop (YouTube Music) saat pengguna minta musik di laptop/komputer.", "cari", "Judul lagu/album/artis."),
     ]
+    .into_iter()
+    .chain(crate::browser::tools())
+    .collect()
 }
 
 fn run_laptop_tool(name: &str, args: &serde_json::Value) -> Option<Result<String, String>> {
+    if let Some(r) = crate::browser::run_tool(name, args) {
+        return Some(r);
+    }
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
     let url = match name {
         "buka_di_laptop" => {
@@ -324,6 +331,10 @@ fn run_laptop_tool(name: &str, args: &serde_json::Value) -> Option<Result<String
         "putar_musik_laptop" => format!("https://music.youtube.com/search?q={}", yui_core::net::encode(&arg("cari"))),
         _ => return None,
     };
+    // In the user's own browser through the extension when it's there, so Sora can carry on inside the page.
+    if crate::browser::connected() && crate::browser::open(&url).is_ok() {
+        return Some(Ok(format!("Sudah dibuka di browser laptop: {url}. Pakai browser_lihat untuk melihat isinya.")));
+    }
     Some(match std::process::Command::new("xdg-open").arg(&url).spawn() {
         Ok(_) => Ok(format!("Sudah dibuka di laptop: {url}")),
         Err(e) => Err(format!("gagal membuka di laptop: {e}")),
