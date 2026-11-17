@@ -48,6 +48,7 @@ dependencies:
   tuple: ^2.0.2
   window_manager: ^0.7.0
   tabler_icons_plus: ^3.52.0
+  nativeapi: ^0.6.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

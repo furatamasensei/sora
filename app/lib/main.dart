@@ -38,6 +38,9 @@ Future<void> main() async {
 /// Light or dark, switched from the desktop's bottom bar.
 final themeMode = ValueNotifier(ThemeMode.light);
 
+/// The desktop UI is shrunk into its island pill (no window frame then: the pill draws its own shape).
+final islandMode = ValueNotifier(false);
+
 class YuiApp extends StatelessWidget {
   const YuiApp({super.key});
 
@@ -47,6 +50,7 @@ class YuiApp extends StatelessWidget {
 
   Widget _app(ThemeMode mode) => MaterialApp(
     title: 'Fenan',
+    debugShowCheckedModeBanner: false,
     themeMode: mode,
     theme: ThemeData(colorSchemeSeed: const Color(0xFF8E7CC3), fontFamily: 'Inter'),
     darkTheme: ThemeData(colorSchemeSeed: const Color(0xFF8E7CC3), brightness: Brightness.dark, fontFamily: 'Inter'),
@@ -58,10 +62,23 @@ class YuiApp extends StatelessWidget {
             // The frame draws its 1 px border in dividerColor, a bright line on the dark theme: transparent
             // there, for the frame only (the app below keeps its own theme).
             final t = Theme.of(context);
-            return Theme(
-              data: t.brightness == Brightness.dark ? t.copyWith(dividerColor: Colors.transparent) : t,
-              child: VirtualWindowFrame(
-                child: Theme(data: t, child: child!),
+            // Our own frame (window_manager's VirtualWindowFrame paints a BoxShadow under the whole window,
+            // which showed as a grey box around the island). Same widgets in both modes, so the app below is
+            // never remounted: the island just drops the border and the resize edges.
+            return ValueListenableBuilder(
+              valueListenable: islandMode,
+              builder: (context, island, _) => DragToResizeArea(
+                enableResizeEdges: island ? const [] : null,
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: island || t.brightness == Brightness.dark ? Colors.transparent : t.dividerColor,
+                    ),
+                    borderRadius: BorderRadius.circular(island ? 0 : 6),
+                  ),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(island ? 0 : 6), child: child!),
+                ),
               ),
             );
           },

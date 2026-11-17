@@ -205,5 +205,7 @@ fn snapshot(v: &View) -> UiView {
         heard: v.heard.clone(),
         heard_id: v.heard_id,
         speak_level: v.speak_level,
+        activity: v.ai.status.clone().unwrap_or_default(),
+        reply: v.chat.iter().rev().find(|c| matches!(c.kind, ChatKind::Bot)).map(|c| c.text.clone()).unwrap_or_default(),
     }
 }

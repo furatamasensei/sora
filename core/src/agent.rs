@@ -28,6 +28,25 @@ pub enum Heard {
 /// Speech-to-text as the platform does it (cloud API, or local Whisper on a PC).
 pub type Stt<'a> = &'a mut dyn FnMut(&[i16], Option<&str>) -> Result<String, String>;
 
+/// What Sora is doing, for the UI, while a tool runs.
+pub fn activity(tool: &str) -> &'static str {
+    match tool {
+        "cari_web" => "Mencari di web…",
+        "cari_tempat" => "Mencari tempat…",
+        "cuaca" => "Mengecek cuaca…",
+        "lihat_kamera" | "ambil_foto" | "lihat" => "Melihat lewat kamera…",
+        "daftar" | "hapus" | "kosongkan" => "Mengatur daftar…",
+        "buka_di_laptop" => "Membuka di laptop…",
+        "putar_musik_laptop" => "Memutar musik…",
+        "browser_lihat" => "Membaca halaman…",
+        "browser_klik" => "Mengklik…",
+        "browser_ketik" => "Mengetik…",
+        "browser_gulir" => "Menggulir halaman…",
+        "browser_kembali" => "Kembali ke halaman sebelumnya…",
+        _ => "Mengerjakan…",
+    }
+}
+
 /// Utterance heard while idle: is it the wake word, alone or followed by a command in one breath?
 pub fn hear_wake(stt: Stt, host: &dyn Host, wake: &str, pcm: &[i16]) -> Result<Heard, String> {
     // Prompting with the wake word steers Whisper's spelling ("bro", not "bru").
@@ -172,6 +191,7 @@ impl Agent {
                 })
                 .collect();
             for (name, args, _) in &calls {
+                host.event(Event::Status(activity(name).into()));
                 host.event(Event::Tool(format!("{name} {args}")));
             }
             let results = self.run_tools(http, host, &calls);
