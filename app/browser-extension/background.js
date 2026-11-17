@@ -22,6 +22,9 @@ function connect() {
   });
 }
 connect();
+// Without a startup listener the service worker never runs after the browser starts, so connect() above never ran.
+chrome.runtime.onStartup.addListener(() => {});
+chrome.runtime.onInstalled.addListener(() => {});
 
 async function activeTab() {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -44,6 +47,15 @@ async function settle(tabId) {
   }
 }
 
+/** After a click: has the tab started making sound (a video playing)? The hub then stays quiet. */
+async function playing(tabId) {
+  for (let i = 0; i < 10; i++) {
+    if ((await chrome.tabs.get(tabId)).audible) return " · MEDIA_DIPUTAR: tab sekarang memutar video/suara";
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return "";
+}
+
 async function run(msg) {
   switch (msg.cmd) {
     case "open": {
@@ -52,12 +64,14 @@ async function run(msg) {
       return "terbuka";
     }
     case "snapshot":
+      await settle((await activeTab()).id); // a page still loading (browser just started) has nothing to read yet
       return await inPage(snapshot);
     case "click": {
       const out = await inPage(clickEl, [msg.n]);
       await new Promise((r) => setTimeout(r, 600));
-      await settle((await activeTab()).id);
-      return out;
+      const id = (await activeTab()).id;
+      await settle(id);
+      return out + (await playing(id));
     }
     case "type": {
       const out = await inPage(typeEl, [msg.n, msg.text, msg.submit]);

@@ -58,7 +58,11 @@ pub fn hear_wake(stt: Stt, host: &dyn Host, wake: &str, pcm: &[i16]) -> Result<H
     }
     let full = if pcm.len() > WAKE_WINDOW { stt(pcm, Some(wake))? } else { head.clone() };
     let rest = wake_match(&full, wake).or_else(|| wake_match(&head, wake)).unwrap_or_default();
-    // Just a greeting ("hey bro"): answer it like a person would, with the whole line, not a bare chime.
+    // Only the wake word ("hey sora"): chime and listen, like Siri.
+    if rest.is_empty() {
+        return Ok(Heard::WakeOnly);
+    }
+    // A one-word tail ("hey bro makasih"): answer the whole line like a person would.
     Ok(Heard::Command(if rest.split_whitespace().count() < 2 { full } else { rest }))
 }
 
@@ -126,6 +130,12 @@ impl Agent {
              ada saat perangkatnya terhubung. Pilih perangkat yang cocok: navigasi & telepon di HP, buka sesuatu \
              di layar besar di laptop, musik di perangkat yang diminta (default HP). Kalau tool-nya tidak tersedia, \
              bilang jujur fitur itu butuh HP/laptop yang terhubung.\n\
+             - Minta diarahkan/rute/navigasi ke suatu tempat: LANGSUNG panggil navigasi dengan nama tempat apa adanya \
+             (mis. \"Indomaret Point terdekat\"); Google Maps di HP yang mencari lokasinya. Jangan cari_tempat dulu: \
+             OpenStreetMap sering tidak punya toko/merek seperti Indomaret.\n\
+             - Perintah yang jelas dikerjakan SAMPAI SELESAI tanpa tanya konfirmasi. Mis. \"mau lihat/nonton review \
+             iPhone\" dengan browser laptop: buka pencarian YouTube, browser_lihat, lalu langsung klik video teratas. \
+             Tanya hanya kalau maksudnya benar-benar tidak jelas.\n\
              Teks pengguna berasal dari speech-to-text dan bisa salah dengar; tafsirkan maksud yang paling masuk akal \
              (mis. nama tempat di sekitar {lokasi}). Kalau foto: kenali merek/produk dari logo, warna dan tulisan.\n\
              Kalau perlu memanggil tool, di pesan yang sama tulis dulu satu kalimat pendek untuk pengguna \
@@ -278,7 +288,7 @@ mod tests {
         let pcm = vec![0i16; 16_000];
         let say = |s: &'static str| move |_: &[i16], _: Option<&str>| Ok::<_, String>(s.to_string());
         assert_eq!(hear_wake(&mut say("Yui, ini apa sih?"), &h, "yui", &pcm).unwrap(), Heard::Command("ini apa sih".into()));
-        assert_eq!(hear_wake(&mut say("Hey Yui."), &h, "yui", &pcm).unwrap(), Heard::Command("Hey Yui.".into()));
+        assert_eq!(hear_wake(&mut say("Hey Yui."), &h, "yui", &pcm).unwrap(), Heard::WakeOnly);
         assert_eq!(hear_wake(&mut say("yuk makan"), &h, "yui", &pcm).unwrap(), Heard::NotWake);
         let c = cfg();
         assert_eq!(hear_command(&mut say("gak jadi deh"), &h, &c, &pcm).unwrap(), Heard::Stop);

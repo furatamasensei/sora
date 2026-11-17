@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sorarin",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "description": "Lets Sora, your Sorarin assistant, see and use the page you're on when you ask her to.",
   "permissions": [
     "tabs",

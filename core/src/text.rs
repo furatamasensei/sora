@@ -18,10 +18,12 @@ pub fn wake_match(text: &str, wake: &str) -> Option<String> {
         return None;
     }
     // Words of 3 letters or less must match exactly: one typo turns "yui" into "yuk", said all the time.
-    let close = |a: &str, b: &str| edit_distance(a, b) <= usize::from(b.chars().count() > 3);
+    // Whisper often adds an "h" ("hey sora" → "eh surah", "Sarah"); ignore it unless the wake word has one.
+    let trim = |a: &str, b: &str| -> String { if b.ends_with('h') { a } else { a.strip_suffix('h').unwrap_or(a) }.to_string() };
+    let close = |a: &str, b: &str| edit_distance(&trim(a, b), b) <= usize::from(b.chars().count() > 3);
     let glued = w.concat();
     let n = glued.chars().count();
-    let close_glued = |a: &str| edit_distance(a, &glued) <= if n > 3 { n / 3 } else { 0 };
+    let close_glued = |a: &str| edit_distance(&trim(a, &glued), &glued) <= if n > 3 { n / 3 } else { 0 };
     (0..t.len().min(4)).find_map(|i| {
         // Either word by word, or glued together ("halokawan").
         if i + w.len() <= t.len() && t[i..i + w.len()].iter().zip(&w).all(|(a, b)| close(a, b)) {
@@ -121,6 +123,11 @@ mod tests {
         assert_eq!(wake_match("Yui.", y).as_deref(), Some(""));
         assert_eq!(wake_match("yuk makan", y), None); // one letter off, but a different word
         assert_eq!(wake_match("yu ini apa", y), None);
+        // Whisper's spellings of "hey sora" from the mic log: a trailing "h" is added.
+        let s = "sora";
+        assert_eq!(wake_match("eh surah", s).as_deref(), Some(""));
+        assert_eq!(wake_match("Oke, Sarah. Apa agenda gua?", s).as_deref(), Some("apa agenda gua"));
+        assert_eq!(wake_match("suara ini apa", s), None);
     }
 
     #[test]

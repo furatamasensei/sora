@@ -318,27 +318,53 @@ fn laptop_tools() -> Vec<serde_json::Value> {
     .collect()
 }
 
+/// Set when a browser tool started a video/sound: the spoken reply would play over it, so it stays text only.
+static MEDIA_STARTED: AtomicBool = AtomicBool::new(false);
+
 fn run_laptop_tool(name: &str, args: &serde_json::Value) -> Option<Result<String, String>> {
     if let Some(r) = crate::browser::run_tool(name, args) {
+        if r.as_ref().is_ok_and(|s| s.contains("MEDIA_DIPUTAR")) {
+            MEDIA_STARTED.store(true, Ordering::SeqCst);
+        }
         return Some(r);
     }
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
     let url = match name {
-        "buka_di_laptop" => {
-            let a = arg("apa");
-            if a.starts_with("http://") || a.starts_with("https://") { a } else { format!("https://www.google.com/search?q={}", yui_core::net::encode(&a)) }
-        }
+        "buka_di_laptop" => laptop_url(&arg("apa")),
         "putar_musik_laptop" => format!("https://music.youtube.com/search?q={}", yui_core::net::encode(&arg("cari"))),
         _ => return None,
     };
     // In the user's own browser through the extension when it's there, so Sora can carry on inside the page.
+    let since = crate::browser::connections();
     if crate::browser::connected() && crate::browser::open(&url).is_ok() {
         return Some(Ok(format!("Sudah dibuka di browser laptop: {url}. Pakai browser_lihat untuk melihat isinya.")));
     }
     Some(match std::process::Command::new("xdg-open").arg(&url).spawn() {
+        // Browser was closed: let its extension connect before Sora's next browser tool.
+        Ok(_) if crate::browser::wait_reconnect(since, Duration::from_secs(15)) => {
+            Ok(format!("Sudah dibuka di browser laptop: {url}. Pakai browser_lihat untuk melihat isinya."))
+        }
         Ok(_) => Ok(format!("Sudah dibuka di laptop: {url}")),
         Err(e) => Err(format!("gagal membuka di laptop: {e}")),
     })
+}
+
+/// What `buka_di_laptop` opens: a URL as is; keywords naming YouTube as a YouTube search (the model
+/// often sends "youtube review iphone 8", which a Google search turned into the wrong page); else Google.
+fn laptop_url(a: &str) -> String {
+    if a.starts_with("http://") || a.starts_with("https://") {
+        return a.to_string();
+    }
+    let mut words: Vec<&str> = a.split_whitespace().collect();
+    let n = words.len();
+    words.retain(|w| !w.trim_matches(|c: char| !c.is_alphanumeric()).eq_ignore_ascii_case("youtube"));
+    if words.len() == n {
+        return format!("https://www.google.com/search?q={}", yui_core::net::encode(a));
+    }
+    while words.last().is_some_and(|w| ["di", "ke", "on", "in"].contains(&w.to_lowercase().as_str())) {
+        words.pop();
+    }
+    if words.is_empty() { "https://www.youtube.com".into() } else { format!("https://www.youtube.com/results?search_query={}", yui_core::net::encode(&words.join(" "))) }
 }
 
 /// Lists and notes on the PC (on the glasses they live on the SD card).
@@ -626,6 +652,7 @@ impl Worker {
         let mut interim: Option<std::thread::JoinHandle<()>> = None;
         let (http, host) = (self.http.clone(), self.host.clone());
         let tts_voice = self.agent.cfg.voice.clone();
+        MEDIA_STARTED.store(false, Ordering::SeqCst);
         let reply = self.agent.ask(&self.http, &*self.host, text, &mut |line: &str| {
             if let (Some(e), None) = (&voice, &interim) {
                 let (http, host, e, v, line) = (http.clone(), host.clone(), e.clone(), tts_voice.clone(), line.to_string());
@@ -636,7 +663,7 @@ impl Worker {
             let _ = h.join(); // finish "sebentar, aku cek dulu" before the answer starts
         }
         if let (Some(reply), Some(e)) = (reply, &voice) {
-            if !self.host.cancelled() {
+            if !self.host.cancelled() && !MEDIA_STARTED.load(Ordering::SeqCst) {
                 self.emit(Out::Status("berbicara…".into()));
                 speech::say(&self.http, &*self.host, &Aplay, e, &self.agent.cfg.voice, &reply);
             }
@@ -778,3 +805,17 @@ mod speak_level_tests {
     }
 }
 
+
+#[cfg(test)]
+mod laptop_url_tests {
+    use super::laptop_url;
+
+    #[test]
+    fn youtube_keywords_open_youtube_not_google() {
+        assert_eq!(laptop_url("youtube review iphone 8"), "https://www.youtube.com/results?search_query=review+iphone+8");
+        assert_eq!(laptop_url("review iPhone 18R di YouTube"), "https://www.youtube.com/results?search_query=review+iPhone+18R");
+        assert_eq!(laptop_url("youtube"), "https://www.youtube.com");
+        assert_eq!(laptop_url("cuaca nganjuk"), "https://www.google.com/search?q=cuaca+nganjuk");
+        assert_eq!(laptop_url("https://x.y/a"), "https://x.y/a");
+    }
+}

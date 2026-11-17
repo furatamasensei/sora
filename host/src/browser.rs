@@ -4,6 +4,7 @@
 use serde_json::{Value, json};
 use std::net::TcpListener;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tungstenite::Message;
@@ -15,6 +16,10 @@ pub const PORT: u16 = 47392;
 type Call = (Value, Sender<Result<Value, String>>);
 
 static CALLS: OnceLock<Mutex<Option<Sender<Call>>>> = OnceLock::new();
+/// Bumped on every extension connection, so a caller can wait for a fresh one.
+static CONNECTIONS: AtomicU64 = AtomicU64::new(0);
+/// How long a call waits for the extension after the browser was closed (Brave + bridge take a few seconds).
+const RECONNECT_WAIT: Duration = Duration::from_secs(15);
 
 fn calls() -> &'static Mutex<Option<Sender<Call>>> {
     CALLS.get_or_init(|| Mutex::new(None))
@@ -36,6 +41,7 @@ fn start_on(port: u16) {
                 let Ok(ws) = tungstenite::accept(stream) else { continue };
                 let (tx, rx) = channel::<Call>();
                 *calls().lock().unwrap() = Some(tx);
+                CONNECTIONS.fetch_add(1, Ordering::SeqCst);
                 std::thread::spawn(move || serve(ws, rx));
             }
         });
@@ -82,8 +88,35 @@ pub fn connected() -> bool {
     calls().lock().unwrap().is_some()
 }
 
-/// Runs one command in the user's browser.
+/// Waits up to `d` for an extension connection newer than `since` (a `connections()` value).
+pub fn wait_reconnect(since: u64, d: Duration) -> bool {
+    let end = std::time::Instant::now() + d;
+    while CONNECTIONS.load(Ordering::SeqCst) == since {
+        if std::time::Instant::now() > end {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    true
+}
+
+pub fn connections() -> u64 {
+    CONNECTIONS.load(Ordering::SeqCst)
+}
+
+/// Runs one command in the user's browser; if the extension is gone (browser closed, just being started
+/// again), waits for it to reconnect and tries once more.
 pub fn call(cmd: Value) -> Result<Value, String> {
+    let since = connections();
+    match call_once(cmd.clone()) {
+        Err(e) if e.contains("terputus") || e.contains("belum terpasang") => {
+            if wait_reconnect(since, RECONNECT_WAIT) { call_once(cmd) } else { Err(e) }
+        }
+        r => r,
+    }
+}
+
+fn call_once(cmd: Value) -> Result<Value, String> {
     let tx = calls().lock().unwrap().clone().ok_or("ekstensi Sorarin belum terpasang di browser")?;
     let (reply, answer) = channel();
     if tx.send((cmd, reply)).is_err() {
@@ -142,8 +175,9 @@ pub fn run_tool(name: &str, args: &Value) -> Option<Result<String, String>> {
 }
 
 /// Opens `url` in the user's browser through the extension (a new tab).
+/// No waiting: when the browser is closed the caller launches it with the URL instead.
 pub fn open(url: &str) -> Result<(), String> {
-    call(json!({"cmd": "open", "url": url})).map(|_| ())
+    call_once(json!({"cmd": "open", "url": url})).map(|_| ())
 }
 
 #[cfg(test)]
@@ -154,7 +188,7 @@ mod tests {
     fn round_trip_through_a_fake_extension() {
         let port = 47_399;
         start_on(port);
-        std::thread::spawn(move || {
+        let fake = move || {
             let (mut ws, _) = tungstenite::connect(format!("ws://127.0.0.1:{port}")).unwrap();
             ws.send(Message::text(r#"{"ping":1}"#)).unwrap(); // keepalive noise must be skipped
             loop {
@@ -166,12 +200,20 @@ mod tests {
                 };
                 ws.send(Message::text(reply.to_string())).unwrap();
             }
-        });
+        };
+        std::thread::spawn(fake);
         while !connected() {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert_eq!(run_tool("browser_lihat", &json!({})).unwrap(), Ok("Judul: YouTube".into()));
         assert_eq!(run_tool("browser_klik", &json!({"nomor": 9})).unwrap(), Err("elemen 9 tidak ada".into()));
         assert!(run_tool("cuaca", &json!({})).is_none());
+        // Browser closed, then started again: a call waits for the extension to come back instead of failing.
+        *calls().lock().unwrap() = None;
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(500));
+            fake();
+        });
+        assert_eq!(run_tool("browser_lihat", &json!({})).unwrap(), Ok("Judul: YouTube".into()));
     }
 }

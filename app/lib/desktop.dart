@@ -138,8 +138,14 @@ class _DesktopHomeState extends State<DesktopHome> {
     // the frame at the new size, on screen before the window shows again
     await WidgetsBinding.instance.endOfFrame;
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    if (!on && !focus && _wasMin) {
+    // Back from the island without a tap: she was behind another window, but the restored window lands on
+    // top of it (seen over YouTube) and there's no way to lower it, so it goes to the dock instead.
+    if (!on && !focus) {
       w.minimize();
+      // The window manager iconifies ~50 ms later; showing it before that flashed the full window (measured).
+      for (var i = 0; i < 120 && !w.isMinimized; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 8));
+      }
     }
     w.opacity = 1;
     if (focus) w.focus();
