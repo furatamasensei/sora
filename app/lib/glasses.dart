@@ -293,6 +293,22 @@ class _PairingPageState extends State<PairingPage> {
             Text('Yang dilihat kacamata', style: t.titleSmall),
             const SizedBox(height: 8),
             SizedBox(height: 140, child: _CameraView(widget.bridge)),
+            if (widget.bridge case final b?)
+              ValueListenableBuilder(
+                valueListenable: b.pairStatus,
+                builder: (_, p, _) => p == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          p.$2,
+                          textAlign: TextAlign.center,
+                          style: t.bodySmall?.copyWith(
+                            color: const {'wifi_gagal', 'ditolak', 'gagal'}.contains(p.$1) ? c.error : null,
+                          ),
+                        ),
+                      ),
+              ),
           ],
         ),
       ),

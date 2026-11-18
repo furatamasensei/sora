@@ -60,6 +60,10 @@ class Bridge {
   /// What unpaired glasses' camera sees, for aiming at the pairing QR: (width, height, 8-bit gray pixels).
   final scan = ValueNotifier<(int, int, Uint8List)?>(null);
 
+  /// Latest pairing progress from the glasses: (state, Indonesian message). States: wifi, wifi_gagal,
+  /// server, ditolak, gagal, berhasil.
+  final pairStatus = ValueNotifier<(String, String)?>(null);
+
   /// Keeps looking for the glasses and reconnects whenever the link drops (out of range, restart).
   Future<void> start() async {
     if (_running) return;
@@ -130,6 +134,7 @@ class Bridge {
               if (!ready.isCompleted) ready.completeError('gagal terhubung');
               _rx = null;
               scan.value = null;
+              pairStatus.value = null;
               status.add('terputus, mencari lagi…');
             }
           },
@@ -198,6 +203,10 @@ class Bridge {
       } on FormatException {
         // a frame that lost a notify chunk on the way still parses as JSON, with broken base64: skip it
       }
+      return;
+    }
+    if (m case {'t': 'pair', 's': String s, 'm': String msg}) {
+      pairStatus.value = (s, msg);
       return;
     }
     if (m['t'] == 'voice') {
