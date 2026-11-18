@@ -29,15 +29,48 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
     // The same QR stays in view: after a failure, wait before trying it again.
     let mut failed: Option<(String, Instant)> = None;
     let mut timed = 0;
-    loop {
+    let (mut last_scan, mut no_frame) = (Instant::now(), 0u32);
+        loop {
         std::thread::sleep(Duration::from_millis(300));
         if !cam {
             continue; // shortcut: no camera, no pairing; nothing else to do until it is repaired
         }
-        let Some(f) = camera::capture() else { continue };
+        let Some(f) = camera::capture() else {
+            no_frame += 1;
+            if no_frame == 10 {
+                send(tx, &Response::Log("[scan] kamera tidak memberi frame (10x berturut-turut)".into()));
+            }
+            continue;
+        };
+        no_frame = 0;
         let (w, h, t0) = (f.width() as usize, f.height() as usize, now_us());
         let mut img = rqrr::PreparedImage::prepare_from_greyscale(w, h, |x, y| f.data()[y * w + x]);
-        let text = img.detect_grids().iter().find_map(|g| g.decode().ok()).map(|(_, t)| t);
+        let grids = img.detect_grids();
+        let mut text = None;
+        let mut dec = String::from("-");
+        for g in &grids {
+            match g.decode() {
+                Ok((_, t)) => {
+                    dec = format!("ok, {} byte", t.len()); // length only: the payload holds the WiFi password
+                    text = Some(t);
+                    break;
+                }
+                Err(e) => dec = format!("gagal: {e}"),
+            }
+        }
+        if last_scan.elapsed() >= Duration::from_secs(2) {
+            last_scan = Instant::now();
+            let (mut n, mut sum, mut sq) = (0f32, 0f32, 0f32);
+            for &p in f.data().iter().step_by(4) {
+                let p = p as f32;
+                n += 1.0;
+                sum += p;
+                sq += p * p;
+            }
+            let mean = sum / n.max(1.0);
+            let sd = (sq / n.max(1.0) - mean * mean).max(0.0).sqrt();
+            send(tx, &Response::Log(format!("[scan] frame {w}x{h}, terang rata2 {mean:.0}, kontras {sd:.0}, grid QR {}, decode {dec}", grids.len())));
+        }
         drop(f);
         if timed < 3 {
             timed += 1;
