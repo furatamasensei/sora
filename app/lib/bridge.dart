@@ -192,8 +192,12 @@ class Bridge {
       return;
     }
     if (m case {'t': 'scan', 'w': int w, 'h': int h, 'px': String px}) {
-      final g = base64Decode(px);
-      if (g.length == w * h) scan.value = (w, h, g);
+      try {
+        final g = base64Decode(px);
+        if (g.length == w * h) scan.value = (w, h, g);
+      } on FormatException {
+        // a frame that lost a notify chunk on the way still parses as JSON, with broken base64: skip it
+      }
       return;
     }
     if (m['t'] == 'voice') {
