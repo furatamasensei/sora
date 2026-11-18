@@ -26,6 +26,7 @@ log = "0.4.35"
 protocol = { version = "0.1.0", path = "../protocol" }
 yui-core = { version = "0.1.0", path = "../core" }
 serde_json = "1.0"
+rqrr = { version = "0.11.0", default-features = false }
 
 [build-dependencies]
 embuild = "0.33.7"

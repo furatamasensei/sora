@@ -2,9 +2,17 @@
 use esp_idf_svc::sys::camera::*;
 use esp_idf_svc::sys::{esp, EspError};
 
+pub enum Mode {
+    /// UXGA (1600x1200) JPEG, the size the assistant photographs at.
+    Photo,
+    /// VGA grayscale for the QR scanner while pairing.
+    Scan,
+}
+
 /// Freenove ESP32-S3 WROOM CAM / ESP32-S3-EYE pin map (verified on this board: OV3660 detected).
-/// Runs at UXGA (1600x1200), the size the assistant photographs at; starts in standby.
-pub fn init() -> Result<(), EspError> {
+/// Starts in standby. Once per boot: `esp_camera_deinit` + init corrupted FreeRTOS task lists on this
+/// board (LoadStoreAlignment panic every boot), so switching modes means a restart.
+pub fn init(mode: Mode) -> Result<(), EspError> {
     let mut c: camera_config_t = unsafe { core::mem::zeroed() };
     c.pin_pwdn = -1;
     c.pin_reset = -1;
@@ -25,12 +33,13 @@ pub fn init() -> Result<(), EspError> {
     c.xclk_freq_hz = 20_000_000;
     c.ledc_timer = ledc_timer_t_LEDC_TIMER_0;
     c.ledc_channel = ledc_channel_t_LEDC_CHANNEL_0;
-    c.pixel_format = pixformat_t_PIXFORMAT_JPEG;
-    c.frame_size = framesize_t_FRAMESIZE_UXGA;
     c.jpeg_quality = 12;
-    c.fb_count = 2;
     c.fb_location = camera_fb_location_t_CAMERA_FB_IN_PSRAM;
-    c.grab_mode = camera_grab_mode_t_CAMERA_GRAB_LATEST;
+    (c.pixel_format, c.frame_size, c.fb_count, c.grab_mode) = match mode {
+        Mode::Photo => (pixformat_t_PIXFORMAT_JPEG, framesize_t_FRAMESIZE_UXGA, 2, camera_grab_mode_t_CAMERA_GRAB_LATEST),
+        // One buffer: GRAB_LATEST needs two, so each grab waits for a fresh frame instead.
+        Mode::Scan => (pixformat_t_PIXFORMAT_GRAYSCALE, framesize_t_FRAMESIZE_VGA, 1, camera_grab_mode_t_CAMERA_GRAB_WHEN_EMPTY),
+    };
     esp!(unsafe { esp_camera_init(&c) })?;
     standby(true); // asleep until the assistant wants frames
     Ok(())

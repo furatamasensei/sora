@@ -1,0 +1,114 @@
+//! Pairing mode: read the phone's QR with the camera, join that WiFi and claim the glasses for the
+//! account. Runs on the engine thread (internal-RAM stack), which is allowed to write NVS.
+use crate::engine::NVS_NS;
+use crate::led::{self, Led};
+use crate::net::EspHttp;
+use crate::{camera, now_us, send, Board, Tx};
+use esp_idf_svc::nvs::{EspDefaultNvsPartition, EspNvs};
+use protocol::{Response, WifiStatus};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use yui_core::pairing::{parse_qr, Qr, SERVER};
+use yui_core::Http;
+
+/// The WiFi STA MAC as `AABBCCDDEEFF`.
+pub fn device_id() -> String {
+    let mut m = [0u8; 6];
+    unsafe { esp_idf_svc::sys::esp_read_mac(m.as_mut_ptr(), esp_idf_svc::sys::esp_mac_type_t_ESP_MAC_WIFI_STA) };
+    m.iter().map(|b| format!("{b:02X}")).collect()
+}
+
+/// Scans until a claim succeeded and `dev_token` is stored, then restarts into photo mode (the camera
+/// was started in scan mode at boot, see `camera::init`).
+pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition, tx: &Tx) -> ! {
+    let log = |s: String| send(tx, &Response::Log(format!("[pairing] {s}")));
+    led::set(Led::Pairing);
+    // WATCH stays false while unpaired, so the camera thread leaves the sensor to us.
+    let cam = board.lock().unwrap().cam_ok;
+    camera::standby(false);
+    // The same QR stays in view: after a failure, wait before trying it again.
+    let mut failed: Option<(String, Instant)> = None;
+    let mut timed = 0;
+    loop {
+        std::thread::sleep(Duration::from_millis(300));
+        if !cam {
+            continue; // shortcut: no camera, no pairing; nothing else to do until it is repaired
+        }
+        let Some(f) = camera::capture() else { continue };
+        let (w, h, t0) = (f.width() as usize, f.height() as usize, now_us());
+        let mut img = rqrr::PreparedImage::prepare_from_greyscale(w, h, |x, y| f.data()[y * w + x]);
+        let text = img.detect_grids().iter().find_map(|g| g.decode().ok()).map(|(_, t)| t);
+        drop(f);
+        if timed < 3 {
+            timed += 1;
+            log(format!("pindai {w}x{h}: {} ms", (now_us() - t0) / 1000));
+        }
+        let Some(text) = text else { continue };
+        if failed.as_ref().is_some_and(|(t, at)| *t == text && at.elapsed() < Duration::from_secs(15)) {
+            continue;
+        }
+        let Some(qr) = parse_qr(&text) else {
+            log("QR terbaca, tapi bukan QR pairing".into());
+            failed = Some((text, Instant::now()));
+            continue;
+        };
+        log(format!("QR terbaca: WiFi {}", qr.ssid));
+        match claim(board, &qr) {
+            Ok(token) => {
+                if let Err(e) = store(nvs, &qr, &token) {
+                    log(format!("gagal menyimpan: {e}"));
+                    failed = Some((text, Instant::now()));
+                    continue;
+                }
+                log("kacamata terpasang ke akun, mulai ulang".into());
+                led::set(Led::On);
+                std::thread::sleep(Duration::from_millis(200)); // let the log and LED frame go out
+                unsafe { esp_idf_svc::sys::esp_restart() }
+            }
+            Err(e) => {
+                log(e);
+                failed = Some((text, Instant::now()));
+            }
+        }
+    }
+}
+
+/// Joins the QR's WiFi and claims the glasses; the device token on success, the reason otherwise.
+fn claim(board: &Arc<Mutex<Board>>, qr: &Qr) -> Result<String, String> {
+    match board.lock().unwrap().wifi_connect(&qr.ssid, &qr.password) {
+        WifiStatus::Connected { .. } => {}
+        other => return Err(format!("WiFi {} gagal: {other:?}", qr.ssid)),
+    }
+    let body = serde_json::json!({"code": qr.code, "device_id": device_id()}).to_string();
+    let (status, resp) = EspHttp.send("POST", &format!("{SERVER}/devices/claim"), &[("Content-Type", "application/json")], body.as_bytes())?;
+    let v: serde_json::Value = serde_json::from_slice(&resp).unwrap_or_default();
+    match (status, v["token"].as_str(), v["error"].as_str()) {
+        (200, Some(t), _) => Ok(t.to_string()),
+        (_, _, Some(e)) => Err(format!("klaim ditolak ({status}): {e}")),
+        _ => Err(format!("klaim gagal: HTTP {status}")),
+    }
+}
+
+fn store(nvs: &EspDefaultNvsPartition, qr: &Qr, token: &str) -> Result<(), String> {
+    let n = EspNvs::new(nvs.clone(), NVS_NS, true).map_err(|e| e.to_string())?;
+    // dev_token last: it is what marks the glasses as paired.
+    for (k, v) in [("wifi_ssid", qr.ssid.as_str()), ("wifi_pass", &qr.password), ("dev_token", token)] {
+        n.set_str(k, v).map_err(|e| format!("NVS {k}: {e}"))?;
+    }
+    Ok(())
+}
+
+/// Unpaired from the account: forget WiFi and token, then start over in pairing mode.
+pub fn forget(nvs: &EspDefaultNvsPartition) -> ! {
+    if let Ok(n) = EspNvs::new(nvs.clone(), NVS_NS, true) {
+        for k in ["dev_token", "wifi_ssid", "wifi_pass"] {
+            let _ = n.remove(k);
+        }
+    }
+    unsafe { esp_idf_svc::sys::esp_restart() }
+}
+
+/// HTTP status of `GET /devices/me`: 410 means the account unpaired these glasses.
+pub fn check(token: &str) -> Result<u16, String> {
+    EspHttp.send("GET", &format!("{SERVER}/devices/me"), &[("Authorization", &format!("Bearer {token}"))], &[]).map(|(s, _)| s)
+}

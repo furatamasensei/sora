@@ -4,6 +4,7 @@ mod camera;
 mod engine;
 mod led;
 mod net;
+mod pairing;
 mod phone;
 
 use esp32_nimble::{BLEAdvertisementData, BLEDevice, BLEScan};
@@ -123,6 +124,8 @@ fn main() -> anyhow::Result<()> {
     let p = Peripherals::take()?;
     let sysloop = EspSystemEventLoop::take()?;
     let nvs = EspDefaultNvsPartition::take()?;
+    // Settings used to arrive as a whole .env from the laptop; now they are built from pairing.
+    let _ = esp_idf_svc::nvs::EspNvs::new(nvs.clone(), engine::NVS_NS, true).map(|n| n.remove("env"));
 
     let uart = UartDriver::new(
         p.uart0,
@@ -136,11 +139,14 @@ fn main() -> anyhow::Result<()> {
     let (utx, urx) = uart.into_split();
     let tx: Tx = Arc::new(Link { uart: Mutex::new(utx), tcp: Mutex::new(None) });
     send(&tx, &Response::Log(format!("{FW_VERSION} boot")));
+    // The text console is off: without this a panic reboots the board with no trace.
+    let ptx = tx.clone();
+    std::panic::set_hook(Box::new(move |i| send(&ptx, &Response::Log(format!("PANIC: {i}")))));
     net::capture_idf_log();
     // Anything after the UART is up reports its failure there; a bare `?` used to end main silently
     // and leave the board alive but deaf.
     let r = (|| -> anyhow::Result<()> {
-        let cam_ok = match camera::init() {
+        let cam_ok = match camera::init(if engine::paired(&nvs) { camera::Mode::Photo } else { camera::Mode::Scan }) {
             Ok(()) => true,
             Err(e) => {
                 send(&tx, &Response::Log(format!("kamera gagal init: {e}")));

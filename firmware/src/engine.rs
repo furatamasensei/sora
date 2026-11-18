@@ -30,10 +30,12 @@ pub static MIC: OnceLock<SyncSender<Vec<i16>>> = OnceLock::new();
 /// Shown in `DeviceInfo::assistant`.
 pub static STATUS: Mutex<String> = Mutex::new(String::new());
 
-const NVS_NS: &str = "yui";
+pub const NVS_NS: &str = "yui";
 const LISTEN_FOR: Duration = Duration::from_secs(8);
 const FOLLOW_UP_FOR: Duration = Duration::from_secs(20);
 const CAM_IDLE: Duration = Duration::from_secs(5);
+/// How often idle, online glasses ask the server whether they are still paired.
+const ME_EVERY: Duration = Duration::from_secs(300);
 
 fn set_status(s: impl Into<String>) {
     *STATUS.lock().unwrap() = s.into();
@@ -56,6 +58,11 @@ pub fn save_voiceprint(nvs: &EspDefaultNvsPartition, json: &str) -> Result<(), S
     }
     yui_core::voice::Voiceprint::from_json(json).ok_or("voiceprint rusak")?;
     n.set_str("vp", json).map_err(|e| format!("NVS: {e}"))
+}
+
+fn nvs_str(nvs: &EspDefaultNvsPartition, key: &str) -> Option<String> {
+    let mut buf = vec![0u8; 1024];
+    EspNvs::new(nvs.clone(), NVS_NS, false).ok()?.get_str(key, &mut buf).ok().flatten().map(String::from)
 }
 
 fn env_var<'a>(env: &'a str, key: &str) -> Option<&'a str> {
@@ -208,6 +215,14 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
     let mut mark_id = 1_000_000u32; // apart from the app's ids
     let mut lan: Option<yui_core::claim::Lan> = None;
     let mut health = Instant::now();
+    if !paired(&nvs) {
+        set_status("belum dipasangkan: tunjukkan QR dari HP");
+        crate::pairing::run_until_paired(&board, &nvs, &tx);
+    }
+    // Paired after a software restart = pairing just finished (the only other one, `forget`, boots unpaired).
+    let mut greet = unsafe { esp_idf_svc::sys::esp_reset_reason() } == esp_idf_svc::sys::esp_reset_reason_t_ESP_RST_SW;
+    let mut token = String::new();
+    let mut me_at = Instant::now();
     loop {
         // Internal RAM over time: running out of it once broke every HTTPS upload (TLS "Failed to allocate").
         if health.elapsed() > Duration::from_secs(600) {
@@ -218,8 +233,14 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
         }
         // Settings.
         if agent.is_none() {
-            let mut buf = vec![0u8; 4000];
-            let stored = EspNvs::new(nvs.clone(), NVS_NS, true).ok().and_then(|n| n.get_str("env", &mut buf).ok().flatten().map(String::from));
+            let stored = match (nvs_str(&nvs, "wifi_ssid"), nvs_str(&nvs, "wifi_pass"), nvs_str(&nvs, "dev_token")) {
+                (Some(ssid), Some(pass), Some(t)) => {
+                    let env = yui_core::pairing::glasses_env(include_str!("../../app/native/hub/phone.env"), &ssid, &pass, &t);
+                    token = t;
+                    Some(env)
+                }
+                _ => None,
+            };
             match stored.as_deref().map(yui_core::parse_config) {
                 Some(Ok(cfg)) if matches!(cfg.stt, Stt::Api(_)) => {
                     env = stored.unwrap();
@@ -233,7 +254,7 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
                 }
                 Some(Ok(_)) => set_status("belum siap: STT di kacamata harus lewat API (mis. GROQ), bukan LOCAL"),
                 Some(Err(m)) => set_status(format!("belum dikonfigurasi: {}", m.join(", "))),
-                None => set_status("belum dikonfigurasi: kirim pengaturan dari app"),
+                None => set_status("data pairing tidak lengkap"),
             }
             if agent.is_none() {
                 standby_if_host(&mic_rx);
@@ -264,11 +285,28 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
                         lan = yui_core::claim::Lan::start("kacamata").map_err(|e| send(&tx, &Response::Log(format!("[yui] {e}")))).ok();
                     }
                     send(&tx, &Response::Log(format!("[yui] mandiri aktif via WiFi {ssid}")));
+                    if std::mem::take(&mut greet) {
+                        if let Some(e) = &a.cfg.tts {
+                            speech::say(&EspHttp, &*h, &out, e, &a.cfg.voice, "Kacamata sudah tersambung");
+                        }
+                    }
                 }
                 other => {
                     set_status(format!("WiFi gagal ({other:?}), coba lagi 20 s"));
                     continue;
                 }
+            }
+        }
+        if me_at.elapsed() > ME_EVERY && listen == Listen::Idle && !vad.speaking() {
+            me_at = Instant::now();
+            match crate::pairing::check(&token) {
+                Ok(s) if yui_core::pairing::unpaired(s) => {
+                    send(&tx, &Response::Log("[yui] kacamata dilepas dari akun: hapus WiFi + token, mulai ulang".into()));
+                    crate::pairing::forget(&nvs);
+                }
+                Ok(200) => {}
+                Ok(s) => send(&tx, &Response::Log(format!("[yui] cek pairing: HTTP {s}"))),
+                Err(e) => send(&tx, &Response::Log(format!("[yui] cek pairing: {e}"))),
             }
         }
         if standby_if_host(&mic_rx) {
