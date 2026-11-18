@@ -15,7 +15,7 @@ fn connect() -> Result<EspHttpConnection, String> {
         crt_bundle_attach: Some(esp_idf_svc::sys::esp_crt_bundle_attach),
         ..Default::default()
     })
-    .map_err(|e| format!("http: {e}"))
+    .map_err(|e| format!("http: {e} {}", diag()))
 }
 
 fn start(c: &mut EspHttpConnection, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<u16, String> {
@@ -25,12 +25,12 @@ fn start(c: &mut EspHttpConnection, method: &str, url: &str, headers: &[(&str, &
     if m == Method::Post {
         h.push(("Content-Length", &len));
     }
-    c.initiate_request(m, url, &h).map_err(|e| format!("{url}: {e}"))?;
+    c.initiate_request(m, url, &h).map_err(|e| format!("{url}: {e} {}", diag()))?;
     let mut off = 0;
     while off < body.len() {
         off += c.write(&body[off..]).map_err(|e| format!("{url}: kirim: {e} [{off}/{} B] {}", body.len(), diag()))?;
     }
-    c.initiate_response().map_err(|e| format!("{url}: {e}"))?;
+    c.initiate_response().map_err(|e| format!("{url}: {e} {}", diag()))?;
     Ok(c.status())
 }
 
