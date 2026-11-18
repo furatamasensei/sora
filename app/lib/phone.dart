@@ -50,6 +50,7 @@ class _PhoneHomeState extends State<PhoneHome> {
 
   /// The signed-in session token (every AI call goes through the Sorarin server with it).
   String? _session;
+  Profile? _profile;
   bool _signingIn = false;
 
   /// Onboarding starts Sora itself, at the voice step: granting the mic earlier must not start the recording.
@@ -74,6 +75,8 @@ class _PhoneHomeState extends State<PhoneHome> {
     );
     _session = t;
     if (t != null) PhoneCommandSession(token: t).sendSignalToRust();
+    final p = await profile();
+    if (mounted) setState(() => _profile = p);
     _signingIn = false;
   }
 
@@ -123,6 +126,7 @@ class _PhoneHomeState extends State<PhoneHome> {
         MaterialPageRoute(builder: (_) => const PopScope(canPop: false, child: _Login())),
       );
     }
+    unawaited(profile().then((p) => mounted ? setState(() => _profile = p) : null));
     await refreshPermissions();
     final prefs = await SharedPreferences.getInstance();
     final first = prefs.getBool('onboarded') != true;
@@ -337,6 +341,15 @@ class _PhoneHomeState extends State<PhoneHome> {
                 ),
               ),
             ),
+            Positioned(
+              right: 8,
+              top: 8,
+              child: IconButton(
+                tooltip: 'Profil',
+                icon: _Avatar(_profile, radius: 18),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _ProfilePage(home: this))),
+              ),
+            ),
             const Positioned(left: 24, bottom: 18, child: ThemeSwitch()),
             Positioned(
               right: 32,
@@ -429,13 +442,6 @@ class _SettingsState extends State<_Settings> {
                 value: v.speak,
                 onChanged: (on) => PhoneCommandSetSpeak(on: on).sendSignalToRust(),
               ),
-            OutlinedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                home._signInAgain();
-              },
-              child: const Text('Keluar'),
-            ),
           ]),
           if (v != null)
             _section('Suara pemilik', [
@@ -893,6 +899,64 @@ class _LoginState extends State<_Login> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The account's Google photo, or its initial while there is none.
+class _Avatar extends StatelessWidget {
+  const _Avatar(this.p, {required this.radius});
+  final Profile? p;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final photo = p?.photo;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: c.surfaceContainerHighest,
+      foregroundImage: photo == null ? null : NetworkImage(photo),
+      child: p == null
+          ? Icon(TablerIcons.user, size: radius)
+          : Text(p!.name.characters.first.toUpperCase(), style: TextStyle(fontSize: radius * 0.9)),
+    );
+  }
+}
+
+/// Profile: who is signed in, and signing out.
+class _ProfilePage extends StatelessWidget {
+  const _ProfilePage({required this.home});
+  final _PhoneHomeState home;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = home._profile;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profil')),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 24, 32, 32),
+        child: Column(
+          children: [
+            _Avatar(p, radius: 44),
+            const SizedBox(height: 16),
+            if (p != null) Text(p.name, style: t.titleLarge, textAlign: TextAlign.center),
+            if (p != null) Text(p.email, style: t.bodyMedium, textAlign: TextAlign.center),
+            const Spacer(),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  home._signInAgain();
+                },
+                child: const Text('Keluar'),
+              ),
+            ),
+          ],
         ),
       ),
     );

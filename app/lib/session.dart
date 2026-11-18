@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const sorarinServer = 'https://sorarin-api.kindsmoke-5946e350.indonesiacentral.azurecontainerapps.io';
 
@@ -33,14 +34,52 @@ bool sessionExpired(String token, {DateTime? now}) {
   }
 }
 
-/// Google's account picker, then the server's session token (saved). Throws with a message to show.
-Future<String> signInWithGoogle() async {
-  final google = GoogleSignIn.instance;
+/// Who is signed in, for the avatar and the profile page (not a secret: kept in plain preferences).
+class Profile {
+  const Profile(this.name, this.email, this.photo);
+  final String name, email;
+  final String? photo;
+
+  static Profile? fromJson(String? s) {
+    if (s == null) return null;
+    final m = jsonDecode(s) as Map;
+    return Profile(m['name'] as String, m['email'] as String, m['photo'] as String?);
+  }
+
+  String toJson() => jsonEncode({'name': name, 'email': email, 'photo': photo});
+}
+
+Future<GoogleSignIn> _google() async {
   if (!_googleReady) {
-    await google.initialize(serverClientId: _webClientId);
+    await GoogleSignIn.instance.initialize(serverClientId: _webClientId);
     _googleReady = true;
   }
-  final idToken = (await google.authenticate()).authentication.idToken;
+  return GoogleSignIn.instance;
+}
+
+Future<void> _saveProfile(GoogleSignInAccount a) async => (await SharedPreferences.getInstance())
+    .setString('profile', Profile(a.displayName ?? a.email, a.email, a.photoUrl).toJson());
+
+/// The signed-in account; asks Google quietly (no UI) when it isn't known yet, e.g. signed in by an older build.
+Future<Profile?> profile() async {
+  final prefs = await SharedPreferences.getInstance();
+  final saved = Profile.fromJson(prefs.getString('profile'));
+  if (saved != null) return saved;
+  try {
+    final a = await (await _google()).attemptLightweightAuthentication();
+    if (a == null) return null;
+    await _saveProfile(a);
+    return Profile.fromJson(prefs.getString('profile'));
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Google's account picker, then the server's session token (saved). Throws with a message to show.
+Future<String> signInWithGoogle() async {
+  final account = await (await _google()).authenticate();
+  await _saveProfile(account);
+  final idToken = account.authentication.idToken;
   if (idToken == null) throw 'Google tidak memberi token';
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
   try {
@@ -60,7 +99,8 @@ Future<String> signInWithGoogle() async {
 
 Future<void> signOut() async {
   await _store.delete(key: 'session');
-  if (_googleReady) await GoogleSignIn.instance.signOut();
+  await (await SharedPreferences.getInstance()).remove('profile');
+  await (await _google()).signOut(); // next sign-in shows the account picker again
 }
 
 /// What Sora's settings need from the session: it is every provider's key (the server holds the real ones).
