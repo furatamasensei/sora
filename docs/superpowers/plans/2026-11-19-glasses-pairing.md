@@ -22,7 +22,7 @@
 - `device_id` = the glasses' WiFi STA MAC as `AABBCCDDEEFF` (uppercase hex, no separators).
 - QR payload: JSON `{"s": ssid, "p": password, "c": code}`.
 - NVS keys (namespace `yui`, ≤ 15 characters): `wifi_ssid`, `wifi_pass`, `dev_token`. The old `env` key is deleted at boot.
-- LED: always white. Off = off, dim solid (≈ 8/255) = on and paired, blinking 250 ms on / 250 ms off (2× per second) = pairing.
+- LED: always white. Off = off, dim solid (≈ 8/255) = on and paired, aircraft-strobe double flash = pairing: bright white (255) 80 ms on, 120 ms off, 80 ms on, 1000 ms off, repeating.
 - Unpaired glasses answer only `Ping` and `GetInfo`. Every other request gets `Response::Error("kacamata belum dipasangkan")`.
 - The glasses build their env as `phone.env` (shared: `app/native/hub/phone.env`) + `WIFI_SSID`/`WIFI_PASSWORD` + `<P>_API_KEY=<device token>` for OPENROUTER, GROQ, OPENCODE, TAVILY.
 - New R2 secrets on the server: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
@@ -141,11 +141,11 @@
 - Modify: `firmware/src/main.rs` (`mod led;`, `led::spawn(p.rmt.channel0, p.pins.gpio48)` before `psram_stacks(true)`; initial state from `engine::paired`)
 
 **Interfaces:**
-- Produces: `pub enum Led { Off, On, Pairing }`, `pub fn set(state: Led)` (stored in a static `AtomicU8`), `pub fn spawn(channel, pin) -> anyhow::Result<()>`: a 3 KB-stack thread that redraws on change and toggles every 250 ms in `Pairing`.
+- Produces: `pub enum Led { Off, On, Pairing }`, `pub fn set(state: Led)` (stored in a static `AtomicU8`), `pub fn spawn(channel, pin) -> anyhow::Result<()>`: a 3 KB-stack thread that redraws on change and, in `Pairing`, plays the double flash (bright 80 ms on, 120 ms off, 80 ms on, 1000 ms off).
 - Encoding: WS2812 GRB, timings T0H 350 ns / T0L 800 ns / T1H 700 ns / T1L 600 ns, reset > 280 µs, through `TxChannelDriver` + `SimpleEncoder`, as in `esp-idf-hal-0.47.0/examples/rmt_simple_encoder.rs` (proven on this board, 2026-11-19). White dim = `(8, 8, 8)`.
 
 - [ ] **Step 1: Build** with `cd firmware && . ~/export-esp.sh && cargo build --release`. Expected: compiles.
-- [ ] **Step 2: Hardware check** on `./flash.sh /dev/ttyACM0` with NVS holding no `dev_token`. Expected: the LED blinks white about once a second. Ask the user to confirm what they see (physical observation).
+- [ ] **Step 2: Hardware check** on `./flash.sh /dev/ttyACM0` with NVS holding no `dev_token`. Expected: the LED double-flashes bright white about once a second. Ask the user to confirm what they see (physical observation).
 - [ ] **Step 3: Commit** `firmware: white status LED`.
 
 ### Task 6: Firmware pairing mode (QR scan → WiFi → claim) and unpair handling
@@ -172,6 +172,8 @@
 
 **Interfaces:**
 - Consumes: server routes (Task 3), `savedSession()` (existing).
+- Onboarding (user decision 2026-11-19): `phone.dart` onboarding gets a skippable step "Punya kacamata Sorarin?" with **Pasangkan** (opens the same pairing flow) and **Lewati**, placed after the permission steps and before "Selesai". The drawer page stays for later pairing and unpair.
+- Camera preview (user decision 2026-11-19, for aiming): while unpaired and a phone is linked over the BLE bridge (`firmware/src/phone.rs`, newline JSON), the glasses notify `{"t":"scan","w":80,"h":60,"px":"<base64 8-bit gray>"}` about every 500 ms (downsampled from the VGA scan frame). The pairing screen shows the QR with this live thumbnail under it ("Yang dilihat kacamata"), so the user can aim.
 - Produces: `String pairingPayload(String ssid, String password, String code)` → `jsonEncode({'s': ssid, 'p': password, 'c': code})`; `class GlassesPage extends StatefulWidget`.
 - Page: the list from `GET /devices`: "Belum ada kacamata", or "Tersambung sejak <tanggal>" with a "Lepas pasangan" button (confirm dialog → `DELETE`). A "Pasangkan kacamata" button opens: the WiFi name prefilled from `NetworkInfo().getWifiName()` (quotes stripped, editable), a password field, "Buat QR" → `POST /devices/pair-code` → a full-width white QR plus the text "Arahkan kacamata ke QR ini" → polls `GET /devices` every 2 s until a device with `paired_at` after the code was made appears → "Kacamata tersambung" and back. A `401` anywhere sends the user to the login flow that `session.dart` already uses.
 

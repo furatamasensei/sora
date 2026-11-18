@@ -12,7 +12,7 @@ ke akun pemilik kacamata.
   yang sudah di-unpair; password WiFi pengguna sampai ke server.
 
 ## Alur
-1. **Belum dipasangkan** (baru, atau sesudah unpair): LED putih berkedip, kamera memindai QR.
+1. **Belum dipasangkan** (baru, atau sesudah unpair): LED putih berkedip ganda (strobo pesawat), kamera memindai QR.
    Kacamata tidak menjalankan asisten sama sekali, dan **mode laptop juga diblokir**: mic, kamera,
    `SetConfig` dan `WifiConnect` dari host ditolak. Host hanya mendapat status "belum dipasangkan". Alur
    `send_config` (`.env` ke kacamata) dihapus. Flash lewat USB tetap bisa, karena itu jalur bootloader.
@@ -46,9 +46,11 @@ ke akun pemilik kacamata.
 - Kunci provider tidak lagi dari `.env` (`send_config`). `<P>_BASE_URL` menunjuk ke server Sorarin, dan
   `<P>_API_KEY` diisi token kacamata, sama seperti di HP. `core` tidak perlu diubah.
 - LED WS2812 di GPIO48 (sudah diuji menyala, 2026-11-19), selalu putih: mati = off, redup menyala terus =
-  on dan sudah dipasangkan, berkedip 2× per detik = pairing.
+  on dan sudah dipasangkan, kedip ganda ala strobo pesawat = pairing (terang 80 ms nyala, 120 ms mati, 80 ms
+  nyala, 1000 ms mati, berulang).
 
 ## Aplikasi
+- Onboarding HP: langkah "Punya kacamata Sorarin?" dengan **Pasangkan** atau **Lewati** (kacamata opsional), sebelum langkah Selesai.
 - Halaman "Kacamata" di drawer: status (belum ada / tersambung sejak …), tombol "Pasangkan" (membuka QR) dan
   "Lepas pasangan".
 - Desktop memakai halaman yang sama setelah login desktop (proyek A). Sampai saat itu, unpair hanya bisa
