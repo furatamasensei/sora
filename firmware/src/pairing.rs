@@ -145,8 +145,18 @@ fn qr_worker() -> Option<(SyncSender<(Vec<u8>, usize, usize)>, Receiver<(Vec<u8>
     }
     .set();
     let h = std::thread::Builder::new().stack_size(96 * 1024).spawn(move || {
-        for (px, w, h) in job_rx {
-            let r = scan_qr(&px, w, h);
+        let mut tmp = Vec::new();
+        for (mut px, w, h) in job_rx {
+            let mut r = scan_qr(&px, w, h);
+            if r.0 > 0 && r.1.is_none() {
+                // A QR is there but too blurred for rqrr: retry sharpened (on 17 frames of the phone's QR
+                // that rqrr could not read, this decoded 16; the earlier test frames still decode).
+                sharpen(&mut px, &mut tmp, w, h, 6);
+                let r2 = scan_qr(&px, w, h);
+                if r2.1.is_some() {
+                    r = (r2.0, r2.1, format!("{} (dipertajam)", r2.2));
+                }
+            }
             if res_tx.send((px, r)).is_err() {
                 break;
             }
@@ -154,6 +164,30 @@ fn qr_worker() -> Option<(SyncSender<(Vec<u8>, usize, usize)>, Receiver<(Vec<u8>
     });
     let _ = ThreadSpawnConfiguration::default().set();
     h.ok().map(|_| (job_tx, res_rx))
+}
+
+/// Unsharp mask in place: p + 1.5 * (p - box blur of radius `r`); `tmp` is scratch, reused.
+fn sharpen(px: &mut [u8], tmp: &mut Vec<u8>, w: usize, h: usize, r: usize) {
+    tmp.resize(px.len(), 0);
+    let n = (2 * r + 1) as u32;
+    for y in 0..h {
+        let row = &px[y * w..(y + 1) * w];
+        let at = |x: isize| row[x.clamp(0, w as isize - 1) as usize] as u32;
+        let mut sum: u32 = (-(r as isize)..=r as isize).map(at).sum();
+        for x in 0..w {
+            tmp[y * w + x] = (sum / n) as u8;
+            sum = sum + at((x + r + 1) as isize) - at(x as isize - r as isize);
+        }
+    }
+    for x in 0..w {
+        let col = |y: isize| tmp[y.clamp(0, h as isize - 1) as usize * w + x] as u32;
+        let mut sum: u32 = (-(r as isize)..=r as isize).map(col).sum();
+        for y in 0..h {
+            let (p, blur) = (px[y * w + x] as i32, (sum / n) as i32);
+            px[y * w + x] = (p + 3 * (p - blur) / 2).clamp(0, 255) as u8;
+            sum = sum + col((y + r + 1) as isize) - col(y as isize - r as isize);
+        }
+    }
 }
 
 /// Finds and decodes a QR: (grids found, text, decode status).
