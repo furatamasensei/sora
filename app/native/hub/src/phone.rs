@@ -3,8 +3,8 @@
 //! replies, and a `PhoneView` for the UI ~10×/s. It listens only while it is the nearest brain (`Ear`:
 //! not linked to the glasses, which — or the laptop through them — are the brain whenever in reach), and
 //! it runs the voice model for the glasses, which can't (`VerifyGlasses`).
-use crate::signals::{PhoneCommand, PhoneToolCall, PhoneVerdict, PhoneView};
-use rinf::{DartSignal, RustSignal};
+use crate::signals::{PhoneCommand, PhonePlay, PhoneToolCall, PhoneVerdict, PhoneView};
+use rinf::{DartSignal, DartSignalBinary, RustSignal};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -27,6 +27,8 @@ static EAR: AtomicBool = AtomicBool::new(false);
 /// open mic stream switches "Ok Google" off: the mic is held only while the app is in front.
 static FRONT: AtomicBool = AtomicBool::new(true);
 static SPEAK: AtomicBool = AtomicBool::new(true);
+/// Bumped by each `PhonePlay`: a clip still playing stops once it no longer matches.
+static PLAY_GEN: AtomicU32 = AtomicU32::new(0);
 /// Reply loudness (f32 bits) and when it was last set.
 static SPEAK_LEVEL: Mutex<(f32, Option<Instant>)> = Mutex::new((0.0, None));
 static VIEW: Mutex<Option<PhoneView>> = Mutex::new(None);
@@ -100,6 +102,16 @@ pub fn start() {
                         PhoneVerdict { id, ok, text }.send_signal_to_dart();
                     });
                 }
+            }
+        }
+    });
+    tokio::spawn(async {
+        let r = PhonePlay::get_dart_signal_receiver();
+        while let Some(p) = r.recv().await {
+            let id = PLAY_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+            with_view(|_| {}); // onboarding runs before Sora starts: the view (and the orb's level) must exist
+            if !p.binary.is_empty() {
+                std::thread::spawn(move || play(&p.binary, id));
             }
         }
     });
@@ -230,10 +242,16 @@ enum Listen {
     Awake(Instant),
 }
 
+const BUILT_ENV: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../.env"));
+
 fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx: Receiver<Cmd>) -> Result<(), String> {
     let dir = data_dir();
     let saved = dir.join("sora.env");
-    let env = if env.trim().is_empty() { std::fs::read_to_string(&saved).unwrap_or_default() } else {
+    // shortcut: the repo's .env (the same one the laptop, PC and glasses use) is baked in at build time,
+    // so a fresh install works with zero setup; a pasted one still wins. Not for builds shared with others.
+    let env = if env.trim().is_empty() {
+        std::fs::read_to_string(&saved).ok().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| BUILT_ENV.into())
+    } else {
         std::fs::write(&saved, &env).map_err(|e| format!("simpan pengaturan: {e}"))?;
         env
     };
@@ -444,6 +462,18 @@ fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
         }
     }
     Ok(Listen::Awake(Instant::now() + FOLLOW_UP_FOR))
+}
+
+/// Plays a prerecorded clip in 100 ms pieces (so the orb follows it) until a newer `PhonePlay` arrives.
+fn play(pcm: &[u8], id: u32) {
+    let current = || PLAY_GEN.load(Ordering::SeqCst) == id;
+    let Ok(mut s) = yui_core::Speaker::open(&audio::Out) else { return };
+    for c in pcm.chunks(4_800) {
+        if !current() || !s.write(c) {
+            break;
+        }
+    }
+    s.finish(&|| !current());
 }
 
 /// Two rising beeps when the wake word is recognised.

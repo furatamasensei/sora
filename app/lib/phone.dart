@@ -4,13 +4,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as m;
+import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:notification_listener_service/notification_listener_service.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'bridge.dart';
@@ -43,6 +46,11 @@ class _PhoneHomeState extends State<PhoneHome> {
   StreamSubscription<Position>? _gps;
   int _verifyId = 0;
 
+  /// Onboarding starts Sora itself, at the voice step: granting the mic earlier must not start the recording.
+  bool _holdStart = false;
+
+  /// False until onboarding (or the launch check) is done: the main screen never shows before it.
+  bool _ready = false;
   bool _showHeard = false;
   Timer? _hideHeard;
   DateTime _spoke = DateTime(0);
@@ -82,13 +90,26 @@ class _PhoneHomeState extends State<PhoneHome> {
     _boot();
   }
 
-  /// Starts by itself once Bluetooth and the mic may be used; the rest is asked for in Pengaturan.
+  /// First use goes through onboarding (permissions each with its reason first: Google Play's prominent-disclosure
+  /// rule). Starts once Bluetooth and the mic may be used.
   Future<void> _boot() async {
     await refreshPermissions();
-    if (_link.perms['Mikrofon'] != true || _link.perms['Bluetooth'] != true) {
-      await [Permission.microphone, Permission.bluetoothScan, Permission.bluetoothConnect].request();
-      await refreshPermissions();
+    final prefs = await SharedPreferences.getInstance();
+    final first = prefs.getBool('onboarded') != true;
+    if (mounted && first) {
+      _holdStart = true;
+      // no back gesture: the last step's button is the only way to the home screen
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => PopScope(canPop: false, child: _Onboarding(home: this))),
+      );
+      _holdStart = false;
+      await prefs.setBool('onboarded', true);
+    } else if (mounted && _link.perms.containsValue(false)) {
+      // shortcut: later launches reopen it while anything is missing; remember "Lanjut" if that nags
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => _Permissions(home: this)));
     }
+    if (mounted) setState(() => _ready = true);
     if (_link.perms['Mikrofon'] == true && _link.perms['Bluetooth'] == true) await start();
   }
 
@@ -130,7 +151,7 @@ class _PhoneHomeState extends State<PhoneHome> {
         await FlutterForegroundTask.openSystemAlertWindowSettings();
     }
     await refreshPermissions();
-    if (_bridge == null && _link.perms['Mikrofon'] == true && _link.perms['Bluetooth'] == true) await start();
+    if (_bridge == null && !_holdStart && _link.perms['Mikrofon'] == true && _link.perms['Bluetooth'] == true) await start();
   }
 
   /// Foreground service (keeps working with the screen off), the glasses link and Sora's brain.
@@ -231,8 +252,33 @@ class _PhoneHomeState extends State<PhoneHome> {
         ),
       );
     }
+    if (!_ready) return const Scaffold();
     final missingPerm = _link.perms.isNotEmpty && (_link.perms['Mikrofon'] != true || _link.perms['Bluetooth'] != true);
     return Scaffold(
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            children: [
+              ListTile(
+                leading: const Icon(TablerIcons.shieldCheck),
+                title: const Text('Izin'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => _Permissions(home: this)));
+                },
+              ),
+              ListTile(
+                leading: const Icon(TablerIcons.settings),
+                title: const Text('Pengaturan'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => _Settings(home: this)));
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
       body: SafeArea(
         child: Stack(
           children: [
@@ -247,28 +293,24 @@ class _PhoneHomeState extends State<PhoneHome> {
                   Shimmer(child: Text(v.activity, style: t.bodyLarge)),
                 if (v != null && v.aiMissing.isNotEmpty)
                   Text('Asisten mati: ${v.aiMissing.join(', ')}', textAlign: TextAlign.center),
-                if (missingPerm) const Text('Izinkan mikrofon dan Bluetooth di Pengaturan.', textAlign: TextAlign.center),
+                if (missingPerm) const Text('Izinkan mikrofon dan Bluetooth di menu Izin.', textAlign: TextAlign.center),
                 if (v != null && !v.ear && v.aiMissing.isEmpty && _link.connected)
                   Text('Kacamata yang mendengarkan', style: t.bodySmall),
               ],
             ),
             Positioned(
-              left: 24,
-              bottom: 18,
-              child: Row(
-                spacing: 21,
-                children: [
-                  Tooltip(
-                    message: 'Pengaturan',
-                    child: IconButton(
-                      icon: const Icon(TablerIcons.settings, size: 20),
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _Settings(home: this))),
-                    ),
-                  ),
-                  const ThemeSwitch(),
-                ],
+              left: 8,
+              top: 8,
+              // Builder: openDrawer needs a context under this Scaffold
+              child: Builder(
+                builder: (ctx) => IconButton(
+                  tooltip: 'Menu',
+                  icon: const Icon(TablerIcons.menu2, size: 20),
+                  onPressed: () => Scaffold.of(ctx).openDrawer(),
+                ),
               ),
             ),
+            const Positioned(left: 24, bottom: 18, child: ThemeSwitch()),
             Positioned(
               right: 32,
               bottom: 32,
@@ -419,27 +461,6 @@ class _SettingsState extends State<_Settings> {
                 ],
               ),
             ]),
-          _section('Izin', [
-            for (final e in home._link.perms.entries)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  e.value ? TablerIcons.circleCheck : TablerIcons.alertCircle,
-                  color: e.value ? Colors.green : Colors.orange,
-                ),
-                title: Text(e.key),
-                trailing: e.value
-                    ? null
-                    : TextButton(
-                        onPressed: () async {
-                          await home.grant(e.key);
-                          if (mounted) setState(() {});
-                        },
-                        child: const Text('Izinkan'),
-                      ),
-              ),
-          ]),
           if (v != null)
             _section('Log', [
               Container(
@@ -454,6 +475,340 @@ class _SettingsState extends State<_Settings> {
                 ),
               ),
             ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// Per permission: Sora's clip (`assets/onboarding/<clip>.pcm`), also the shape the orb takes (`ringShapes`).
+const _permClip = {
+  'Mikrofon': 'mic',
+  'Bluetooth': 'bluetooth',
+  'Lokasi': 'location',
+  'Notifikasi app': 'notif',
+  'Baca notifikasi (pesan)': 'notif_read',
+  'Kontak': 'contacts',
+  'Telepon': 'phone',
+  'Kalender': 'calendar',
+  'Tampil di atas app lain': 'overlay',
+};
+
+/// Sora can't work without these, so onboarding has no "Lewati" for them.
+const _required = {'Mikrofon', 'Bluetooth'};
+
+/// First use, one screen: Sora's orb stays put and speaks each step (prerecorded clips, no tokens);
+/// only the text and buttons below it slide. welcome → info → each missing permission → voice → done.
+class _Onboarding extends StatefulWidget {
+  const _Onboarding({required this.home});
+  final _PhoneHomeState home;
+
+  @override
+  State<_Onboarding> createState() => _OnboardingState();
+}
+
+class _OnboardingState extends State<_Onboarding> {
+  late final List<String> _steps = [
+    'welcome',
+    'info',
+    for (final e in widget.home._link.perms.entries)
+      if (!e.value) e.key,
+    'voice',
+    'done',
+  ];
+  int _i = 0;
+  DateTime _talkingUntil = DateTime(0); // the clip playing ends then: the bottom glow follows it
+  bool _recorded = false; // the voice step only ends after a recording actually ran
+  bool _denied = false; // a required permission was refused: send them to the system settings instead
+  PhoneView? _v;
+  late final StreamSubscription _sub;
+  late final AppLifecycleListener _life;
+
+  String get _step => _steps[_i];
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = PhoneView.rustSignalStream.listen((p) {
+      setState(() => _v = p.message);
+      if (p.message.enrollStep > 0) _recorded = true;
+      if (_step == 'voice' && _recorded && p.message.voice >= 0 && p.message.enrollStep == 0) _next();
+    });
+    // back from the system settings: a permission granted there moves on by itself
+    _life = AppLifecycleListener(
+      onResume: () async {
+        await widget.home.refreshPermissions();
+        if (mounted && widget.home._link.perms[_step] == true) _next();
+      },
+    );
+    _enter();
+  }
+
+  @override
+  void dispose() {
+    PhonePlay().sendSignalToRust(Uint8List(0)); // stop a clip still playing
+    _sub.cancel();
+    _life.dispose();
+    super.dispose();
+  }
+
+  /// Plays the step's clip; resolves once it has played out.
+  Future<void> _say(String clip) async {
+    final pcm = (await rootBundle.load('assets/onboarding/$clip.pcm')).buffer.asUint8List();
+    PhonePlay().sendSignalToRust(pcm);
+    final length = Duration(milliseconds: pcm.length * 1000 ~/ 48000 + 300); // 24 kHz × 2 bytes
+    _talkingUntil = DateTime.now().add(length);
+    await Future.delayed(length);
+  }
+
+  Future<void> _enter() async {
+    final step = _step;
+    final clip = _permClip[step] ?? step;
+    await _say(clip);
+    // Sora's own voice must not end up in the recording: the mic opens only after she has finished.
+    if (step == 'voice' && mounted && _step == 'voice') {
+      // first use records afresh, even if an old voiceprint survived (an update over a dev install)
+      PhoneCommandForgetVoice().sendSignalToRust();
+      await widget.home.start();
+    }
+  }
+
+  void _next() {
+    if (_i == _steps.length - 1) return;
+    setState(() {
+      _i++;
+      _denied = false;
+    });
+    _enter();
+  }
+
+  Future<void> _grant() async {
+    final name = _step;
+    if (_denied) {
+      await openAppSettings();
+      return;
+    }
+    await widget.home.grant(name);
+    if (!mounted || _step != name) return;
+    if (widget.home._link.perms[name] == true) {
+      _next();
+    } else if (_required.contains(name)) {
+      setState(() => _denied = true);
+    } else {
+      _next();
+    }
+  }
+
+  Widget _page(TextTheme t, {required String title, required Widget body, required List<Widget> actions}) =>
+      Column(
+        key: ValueKey(_i),
+        children: [
+          Text(title, style: t.headlineSmall, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          body,
+          const Spacer(),
+          ...actions,
+        ],
+      );
+
+  Widget _content(TextTheme t) {
+    Text body(String s) => Text(s, textAlign: TextAlign.center, style: t.bodyLarge);
+    Widget primary(String label, VoidCallback onTap) =>
+        SizedBox(width: double.infinity, child: FilledButton(onPressed: onTap, child: Text(label)));
+    switch (_step) {
+      case 'welcome':
+        return _page(
+          t,
+          title: 'Hai, aku Sora',
+          body: body('Asisten suara di kacamata dan HP-mu. Panggil "Sora", lalu bilang yang kamu mau.'),
+          actions: [primary('Mulai', _next)],
+        );
+      case 'info':
+        return _page(
+          t,
+          title: 'Beberapa izin dulu',
+          body: body('Supaya Sora bisa membantu, ada beberapa izin yang dibutuhkan. Dijelaskan satu per satu.'),
+          actions: [primary('Oke, lanjut', _next)],
+        );
+      case 'voice':
+        final v = _v;
+        final recording = v != null && v.enrollStep > 0;
+        return _page(
+          t,
+          title: 'Kenalan dengan suaramu',
+          body: Column(
+            spacing: 8,
+            children: [
+              body(recording ? 'Rekam ${v.enrollStep}/${v.enrollTotal}: ucapkan' : 'Dengarkan Sora dulu, ya.'),
+              if (recording) Text('"${v.enrollLine}"', style: t.titleLarge, textAlign: TextAlign.center),
+            ],
+          ),
+          actions: const [],
+        );
+      case 'done':
+        return _page(
+          t,
+          title: 'Semua siap!',
+          body: body('Panggil "Sora" kapan saja kamu butuh.'),
+          actions: [primary('Mantap! Lanjut ke home', () => Navigator.pop(context))],
+        );
+      default:
+        final name = _step;
+        return _page(
+          t,
+          title: name,
+          body: body(_denied ? 'Izin ini wajib. Aktifkan di pengaturan HP, lalu kembali ke sini.' : _why[name] ?? ''),
+          actions: [
+            primary(_denied ? 'Buka pengaturan HP' : 'Izinkan', _grant),
+            if (!_required.contains(name)) TextButton(onPressed: _next, child: const Text('Lewati')),
+          ],
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final speaking = (_v?.speakLevel ?? 0) > 0.02;
+    return Scaffold(
+      body: SafeArea(
+        child: Stack(
+          children: [
+            // the home screen's bottom glow, here following Sora's voice
+            Positioned.fill(
+              child: IgnorePointer(
+                child: VoiceGlow(
+                  level: () => _v?.speakLevel ?? 0,
+                  active: () => DateTime.now().isBefore(_talkingUntil),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
+              child: Column(
+                children: [
+                  VoiceRing(
+                    state: _step == 'voice' && !speaking
+                        ? VoiceRingState.listening
+                        : speaking
+                        ? VoiceRingState.speaking
+                        : VoiceRingState.idle,
+                    level: widget.home._voice,
+                    size: 200,
+                    shape: _permClip[_step], // the orb becomes the permission's icon
+                  ),
+                  const SizedBox(height: 40),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      transitionBuilder: (child, a) {
+                        // the incoming step slides in from the right, the outgoing one leaves to the left
+                        final incoming = child.key == ValueKey(_i);
+                        final from = Offset(incoming ? 0.15 : -0.15, 0);
+                        return FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: Tween(begin: from, end: Offset.zero).animate(a),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: _content(t),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 6,
+                    children: [
+                      for (var j = 0; j < _steps.length; j++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          width: j == _i ? 16 : 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: j == _i ? t.bodyLarge?.color : t.bodyLarge?.color?.withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Why Sora needs each permission, shown before Android's own dialog.
+const _why = {
+  'Mikrofon': 'Mendengar panggilan "Sora" dan perintahmu.',
+  'Bluetooth': 'Tersambung ke kacamata.',
+  'Lokasi': 'Mencari tempat terdekat dan memandu jalan.',
+  'Notifikasi app': 'Menampilkan bahwa Sora sedang aktif di latar belakang.',
+  'Baca notifikasi (pesan)': 'Membacakan pesan yang masuk saat kamu minta.',
+  'Kontak': 'Menemukan orang yang kamu sebut untuk ditelepon atau dikirimi pesan.',
+  'Telepon': 'Menelepon saat kamu minta.',
+  'Kalender': 'Membaca dan menambah agenda saat kamu minta.',
+  'Tampil di atas app lain': 'Membuka Maps, musik, atau telepon saat HP di saku.',
+};
+
+/// The permissions page: each one with its reason, asked for only when the user taps.
+class _Permissions extends StatefulWidget {
+  const _Permissions({required this.home});
+  final _PhoneHomeState home;
+
+  @override
+  State<_Permissions> createState() => _PermissionsState();
+}
+
+class _PermissionsState extends State<_Permissions> {
+  Future<void> _grant(String name) async {
+    await widget.home.grant(name);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final perms = widget.home._link.perms;
+    // These two open a system settings screen instead of a dialog, so "all" leaves them to their own button.
+    const settingsScreens = {'Baca notifikasi (pesan)', 'Tampil di atas app lain'};
+    final missing = [for (final e in perms.entries) if (!e.value && !settingsScreens.contains(e.key)) e.key];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Izin')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+        children: [
+          Text(
+            'Sora butuh izin berikut untuk bekerja. Izin yang tidak kamu berikan hanya mematikan fitur terkait.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 16),
+          for (final e in perms.entries)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                e.value ? TablerIcons.circleCheck : TablerIcons.alertCircle,
+                color: e.value ? Colors.green : Colors.orange,
+              ),
+              title: Text(e.key),
+              subtitle: Text(_why[e.key] ?? ''),
+              trailing: e.value ? null : TextButton(onPressed: () => _grant(e.key), child: const Text('Izinkan')),
+            ),
+          const SizedBox(height: 16),
+          if (missing.isNotEmpty)
+            FilledButton(
+              onPressed: () async {
+                for (final name in missing) {
+                  await _grant(name);
+                }
+              },
+              child: const Text('Izinkan semua'),
+            ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Lanjut')),
         ],
       ),
     );

@@ -349,6 +349,20 @@ class _DesktopHomeState extends State<DesktopHome> {
       );
     }
     return Scaffold(
+      drawer: Drawer(
+        child: ListView(
+          children: [
+            ListTile(
+              leading: const Icon(TablerIcons.settings),
+              title: const Text('Pengaturan'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => _Settings(initial: v)));
+              },
+            ),
+          ],
+        ),
+      ),
       body: Column(
         children: [
           const _TitleBar(),
@@ -381,10 +395,22 @@ class _DesktopHomeState extends State<DesktopHome> {
                       Text('Asisten mati: isi ${v.aiMissing.join(', ')} di ${v.envPath}', textAlign: TextAlign.center),
                   ],
                 ),
+                Positioned(
+                  left: 20,
+                  top: 16,
+                  // Builder: openDrawer needs a context under this Scaffold
+                  child: Builder(
+                    builder: (ctx) => IconButton(
+                      tooltip: 'Menu',
+                      icon: const Icon(TablerIcons.menu2, size: 20),
+                      onPressed: () => Scaffold.of(ctx).openDrawer(),
+                    ),
+                  ),
+                ),
                 if (v != null && v.notice.isNotEmpty)
                   Positioned(
                     top: 16,
-                    left: 32,
+                    left: 72,
                     right: 32,
                     child: Card(
                       color: Theme.of(context).colorScheme.errorContainer,
@@ -398,35 +424,9 @@ class _DesktopHomeState extends State<DesktopHome> {
                       ),
                     ),
                   ),
-                Positioned(
-                  left: 32,
-                  // 26, not 32: the 32 px switch makes this row taller than the 20 px icons on the right; this
-                  // keeps the settings icon's centre on theirs (32 + 10 = 26 + 16)
-                  bottom: 26,
-                  child: Row(
-                    spacing: 21,
-                    children: [
-                      // Bare 20 px icon like the device icons on the right: an IconButton's 40 px box and
-                      // 8 px padding pushed it off their line.
-                      Tooltip(
-                        message: 'Pengaturan',
-                        child: Semantics(
-                          button: true,
-                          label: 'Pengaturan',
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: GestureDetector(
-                              onTap: () =>
-                                  Navigator.push(context, MaterialPageRoute(builder: (_) => _Settings(initial: v))),
-                              child: const Icon(TablerIcons.settings, size: 20),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const ThemeSwitch(),
-                    ],
-                  ),
-                ),
+                // 26, not 32: the 32 px switch is taller than the 20 px icons on the right; this keeps
+                // its centre on theirs (26 + 16 = 32 + 10)
+                const Positioned(left: 32, bottom: 26, child: ThemeSwitch()),
                 Positioned(
                   right: 32,
                   bottom: 32,

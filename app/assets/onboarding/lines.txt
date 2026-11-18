@@ -1,0 +1,15 @@
+# Sora's onboarding lines: name=text. Regenerate the clips after editing: ./generate.sh
+# No "Sora" after the permission steps: by then the mic is on and she would wake on her own voice.
+welcome=Hai, aku Sora! Asisten suara di kacamata dan HP-mu. Panggil namaku, lalu bilang aja yang kamu mau.
+info=Biar aku bisa bantu, aku butuh beberapa izin dulu ya. Aku jelasin satu per satu.
+mic=Izin mikrofon, supaya aku bisa dengar kamu memanggil dan memberi perintah.
+bluetooth=Izin Bluetooth, supaya aku bisa tersambung ke kacamatamu.
+location=Izin lokasi, buat cari tempat terdekat dan memandu jalan.
+notif=Izin notifikasi, supaya kamu tahu aku lagi aktif di latar belakang.
+notif_read=Izin baca notifikasi, supaya aku bisa bacakan pesan yang masuk saat kamu minta.
+contacts=Izin kontak, supaya aku tahu siapa yang kamu maksud waktu mau telepon atau kirim pesan.
+phone=Izin telepon, supaya aku bisa menelepon saat kamu minta.
+calendar=Izin kalender, supaya aku bisa baca dan tambah agendamu.
+overlay=Izin tampil di atas aplikasi lain, supaya aku bisa buka peta, musik, atau telepon walau HP di saku.
+voice=Sekarang kenalin suaramu ke aku. Ucapkan kalimat yang muncul di layar, ya.
+done=Mantap, semuanya siap! Panggil aku kapan aja kamu butuh.

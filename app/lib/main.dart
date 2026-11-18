@@ -28,14 +28,15 @@ Future<void> main() async {
   runApp(const YuiApp());
 }
 
-/// Light or dark, switched from the desktop's bottom bar; kept in ~/esp32-checker/theme like the hub's files.
-final themeMode = ValueNotifier(ThemeMode.light);
+/// Follows the system until switched from the bottom bar; the choice is kept in ~/esp32-checker/theme like the
+/// hub's files.
+final themeMode = ValueNotifier(ThemeMode.system);
 final _themeFile = File('${Platform.environment['HOME'] ?? '.'}/esp32-checker/theme');
 
 void _loadTheme() {
   try {
-    if (_themeFile.readAsStringSync().trim() == 'dark') themeMode.value = ThemeMode.dark;
-  } catch (_) {} // no file yet: light
+    themeMode.value = ThemeMode.values.byName(_themeFile.readAsStringSync().trim());
+  } catch (_) {} // no file yet (or unreadable): the system's
   themeMode.addListener(() {
     try {
       _themeFile.parent.createSync(recursive: true);
@@ -59,7 +60,15 @@ class YuiApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     themeMode: mode,
     theme: ThemeData(colorSchemeSeed: const Color(0xFF8E7CC3), fontFamily: 'Inter'),
-    darkTheme: ThemeData(colorSchemeSeed: const Color(0xFF8E7CC3), brightness: Brightness.dark, fontFamily: 'Inter'),
+    // AMOLED black background; raised surfaces (drawer, cards) keep the scheme's dark greys to stand apart
+    darkTheme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF8E7CC3),
+        brightness: Brightness.dark,
+      ).copyWith(surface: Colors.black),
+      scaffoldBackgroundColor: Colors.black,
+      fontFamily: 'Inter',
+    ),
     // Phone = companion lending its tools to the glasses; computer = the hub with the voice chat.
     // Frameless window: draws the border/shadow and native resize edges (Linux) the OS frame gave.
     builder: Platform.isAndroid

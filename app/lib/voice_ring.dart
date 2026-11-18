@@ -17,6 +17,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'ring_shapes.dart';
+
 enum VoiceRingState { idle, listening, speaking, processing }
 
 const _tau = m.pi * 2;
@@ -145,15 +147,22 @@ class RingFrame {
     this.specR,
     this.specA,
     this.fringe,
-    this.idle,
-  );
+    this.idle, [
+    this.morph = 0,
+    this.breaks = const {},
+  ]);
   final List<RingStroke> strokes;
   final double r, angle, intensity, halo, specR, specA, fringe, idle;
+
+  /// 0 = ring, 1 = the shape; `breaks` = point indices where the shape's next stroke starts.
+  final double morph;
+  final Set<int> breaks;
   final Offset spec;
 }
 
-/// The ring geometry for one instant (auraFrame), centred in a `size` box.
-RingFrame auraFrame(double size, double t, VoiceInput v) {
+/// The ring geometry for one instant (auraFrame), centred in a `size` box. With a `shape` (from `sampleShape`,
+/// as many points as the ring has segments) each ring is pulled toward it by `morph`, keeping its own wobble.
+RingFrame auraFrame(double size, double t, VoiceInput v, {(List<Offset>, Set<int>)? shape, double morph = 0}) {
   final half = size / 2;
   final l = v.level, lo = v.softBands[0], mid = v.softBands[1], hi = v.bands[2], T = v.drive, P = v.processing;
   final voice = 0.5 * l + 0.5 * v.soft;
@@ -168,7 +177,7 @@ RingFrame auraFrame(double size, double t, VoiceInput v) {
   final lw = m.max(0.6, 1.85 * m.pow(size / 200, 0.5));
   const rings = 6, spread = 0.91, gap = 0.02;
   // segs 140 scaled by (size / 200)^0.5, capped as the preset does
-  final segs = m.max(24, (140 * m.pow(m.min(1.4, m.max(0.2, size / 200)), 0.5)).round());
+  final segs = ringSegments(size);
 
   final dirs = <List<double>>[], fs = <List<double>>[], as = <List<double>>[], rks = <double>[];
   var sum = 0.0;
@@ -227,8 +236,12 @@ RingFrame auraFrame(double size, double t, VoiceInput v) {
     for (var i = 0; i < fs[k].length; i++) {
       final x = dirs[k][2 * i], y = dirs[k][2 * i + 1];
       final len = m.max(1e-9, m.sqrt(x * x + y * y));
-      final r = rks[k] * (1 + fs[k][i] - mean - c1 * (x / len) - s1 * (y / len));
-      pts.add(Offset(half + x * r, half - y * r));
+      final bend = 1 + fs[k][i] - mean - c1 * (x / len) - s1 * (y / len);
+      final r = rks[k] * bend;
+      final ring = Offset(half + x * r, half - y * r);
+      // the icon fills about the ring's diameter; each ring keeps its own size, so the layers stay visible
+      final icon = shape == null ? ring : Offset(half, half) + shape.$1[i] * (rks[k] * 1.35 * bend);
+      pts.add(Offset.lerp(ring, icon, morph)!);
     }
     strokes.add(RingStroke(pts, as[k].reduce((a, b) => a + b) / as[k].length, lw));
   }
@@ -244,8 +257,13 @@ RingFrame auraFrame(double size, double t, VoiceInput v) {
     0.5 + 0.35 * voice + 0.4 * P,
     0.016 + 0.012 * voice,
     v.idle,
+    shape == null ? 0 : morph,
+    shape?.$2 ?? const {},
   );
 }
+
+/// The ring's segment count at this size (auraFrame's), so a shape can be sampled to match.
+int ringSegments(double size) => m.max(24, (140 * m.pow(m.min(1.4, m.max(0.2, size / 200)), 0.5)).round());
 
 // ---- colour: the spectrum, smoothed through OKLab (smoothSpectrum) ----
 
@@ -337,6 +355,18 @@ List<double> _fromLab(List<double> v) {
 /// The halo layer's resolution against the screen's.
 const _haloScale = 0.25;
 
+/// A ring is one closed loop; once mostly an icon, its strokes are drawn apart (no line jumping between them).
+Path _outline(List<Offset> pts, RingFrame f) {
+  if (f.morph < 0.6 || f.breaks.length < 2) return Path()..addPolygon(pts, true);
+  final p = Path();
+  for (var i = 0; i < pts.length; i++) {
+    if (f.breaks.contains(i)) p.moveTo(pts[i].dx, pts[i].dy);
+    // each stroke is a loop (closed, or walked out and back): its end joins its own start
+    i + 1 == pts.length || f.breaks.contains(i + 1) ? p.close() : p.lineTo(pts[i + 1].dx, pts[i + 1].dy);
+  }
+  return p;
+}
+
 class _RingPainter extends CustomPainter {
   _RingPainter(this.ring) : super(repaint: ring._frame);
   final _VoiceRingState ring;
@@ -354,7 +384,7 @@ class _RingPainter extends CustomPainter {
       stops: stops,
       transform: GradientRotation(f.angle),
     ).createShader(Rect.fromCircle(center: centre, radius: f.r));
-    final paths = [for (final s in f.strokes) Path()..addPolygon(s.pts, true)];
+    final paths = [for (final s in f.strokes) _outline(s.pts, f)];
     final n = m.max(1, f.strokes.length).toDouble();
     final I = f.intensity;
     final blend = dark ? BlendMode.plus : BlendMode.srcOver;
@@ -445,10 +475,13 @@ class _RingPainter extends CustomPainter {
 
 /// The voice ring. `level` is read every frame (0..1); idle and processing don't listen.
 class VoiceRing extends StatefulWidget {
-  const VoiceRing({super.key, required this.state, required this.level, this.size = 240});
+  const VoiceRing({super.key, required this.state, required this.level, this.size = 240, this.shape});
   final VoiceRingState state;
   final double Function() level;
   final double size;
+
+  /// A `ringShapes` name to morph into (null = the ring). One shape changes straight into the next.
+  final String? shape;
 
   @override
   State<VoiceRing> createState() => _VoiceRingState();
@@ -463,6 +496,17 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
   bool _dark = false;
   double _dpr = 1;
   Duration _prev = Duration.zero;
+  String? _shape; // the shape shown (kept while melting back into the ring)
+  (List<Offset>, Set<int>)? _shapePts, _fromPts; // _fromPts: what a change of shape starts from
+  double _morph = 0, _blend = 1;
+
+  /// The outline on screen right now: mid-change, part the old shape and part the new.
+  (List<Offset>, Set<int>)? _outlineNow() {
+    final to = _shapePts, from = _fromPts;
+    if (to == null || from == null || _blend >= 1) return to;
+    final b = Curves.easeInOut.transform(_blend);
+    return ([for (var i = 0; i < to.$1.length; i++) Offset.lerp(from.$1[i], to.$1[i], b)!], b < 0.5 ? from.$2 : to.$2);
+  }
 
   @override
   void initState() {
@@ -475,7 +519,20 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
       // even while it waits or thinks.
       _follower.readLevel(widget.level());
       final v = _follower.step(dt, processing: s == VoiceRingState.processing, waiting: s == VoiceRingState.idle);
-      _last = auraFrame(widget.size, _follower.t, v);
+      final want = widget.shape;
+      if (want != null && want != _shape) {
+        // from the shape on screen (if any) straight to the new one
+        _fromPts = _morph < 0.01 ? null : _outlineNow();
+        _shape = want;
+        _shapePts = sampleShape(want, ringSegments(widget.size));
+        _blend = _fromPts == null ? 1 : 0;
+      }
+      final ease = 1 - m.exp(-dt * 7); // ~0.4 s
+      _morph += ((want != null ? 1.0 : 0.0) - _morph) * ease;
+      _blend += (1 - _blend) * ease;
+      if (_blend > 0.999) _blend = 1;
+      if (want == null && _morph < 0.01) _shape = _shapePts = _fromPts = null;
+      _last = auraFrame(widget.size, _follower.t, v, shape: _outlineNow(), morph: Curves.easeInOut.transform(_morph));
       _frame.value++;
     })..start();
   }

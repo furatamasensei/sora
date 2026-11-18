@@ -1,6 +1,6 @@
 //! Messages between the Flutter UI and the Rust hub (Dart classes come from `rinf gen`).
 //! The hub turns its state into display-ready text, so the Dart side only draws.
-use rinf::{DartSignal, RustSignal, RustSignalBinary, SignalPiece};
+use rinf::{DartSignal, DartSignalBinary, RustSignal, RustSignalBinary, SignalPiece};
 use serde::{Deserialize, Serialize};
 
 /// Everything the user can do in the desktop UI.
@@ -143,6 +143,11 @@ pub enum PhoneCommand {
     /// The glasses ask whether an utterance is the owner's: quantized features (base64) + voiceprint.
     VerifyGlasses { id: u32, frames: u32, feats: String, voiceprint: String },
 }
+
+/// An onboarding line in Sora's voice: the binary is 24 kHz mono PCM16 (an app asset); empty = stop.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[derive(Deserialize, DartSignalBinary)]
+pub struct PhonePlay {}
 
 /// Snapshot of Sora on the phone, ~10×/s (the same fields the desktop's `UiView` has for its home page).
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
