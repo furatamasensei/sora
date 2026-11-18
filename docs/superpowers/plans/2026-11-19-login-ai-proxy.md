@@ -9,12 +9,12 @@ middleware, dan meneruskan permintaan ke provider dengan kunci server. Aplikasi 
 `core` `<P>_BASE_URL` = server dan `<P>_API_KEY` = token sesi.
 
 **Tech Stack:** Rust (axum, tokio, reqwest stream, jsonwebtoken), Flutter (google_sign_in, flutter_secure_storage),
-GitHub Actions + GHCR, Azure Container Apps (southeastasia).
+GitHub Actions + GHCR, Azure Container Apps (indonesiacentral).
 
 **Spec:** `docs/superpowers/specs/2026-11-19-login-ai-proxy-design.md`
 
 ## Global Constraints
-- Region `southeastasia`; Container Apps consumption, scale ke nol.
+- Region `indonesiacentral`; Container Apps consumption, scale ke nol.
 - Workflow: hanya push `main` pada `server/**`, `core/**`, `Cargo.lock`, file workflow; `workflow_dispatch`;
   `concurrency` cancel-in-progress; `timeout-minutes: 20`; `Swatinem/rust-cache`; binary dibangun di runner.
 - Tidak ada rahasia di APK atau repo. Token sesi berlaku 30 hari.
@@ -45,7 +45,7 @@ Modify `Cargo.toml` (workspace members).
 - [ ] Push, pastikan run hijau. Commit.
 
 ### Task 3: Azure Container Apps
-- [ ] Resource group `sorarin`, environment + app `sorarin-api` di `southeastasia`, ingress HTTPS, min 0 replika.
+- [ ] Resource group `sorarin`, environment + app `sorarin-api` di `indonesiacentral`, ingress HTTPS, min 0 replika.
 - [ ] Secret: kunci provider, `SESSION_SECRET` (acak), `GOOGLE_CLIENT_IDS`. `GET /health` → 200; `/v1/...` tanpa
       token → 401.
 

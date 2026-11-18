@@ -129,8 +129,10 @@ pub struct PhotoBlob {
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 #[derive(Deserialize, DartSignal)]
 pub enum PhoneCommand {
-    /// Settings (`env` = pasted .env; empty = use the saved one) and the phone's tools (JSON array).
+    /// Start Sora: `env` = the session's provider keys (`<P>_API_KEY=<token>` lines), the phone's tools (JSON array).
     Start { env: String, tools: String },
+    /// Signed in again after the session ran out: the new token for every provider call.
+    Session { token: String },
     /// The phone listens only while it is the nearest brain (not linked to the glasses).
     Ear { on: bool },
     /// The app is on screen (resumed); the mic closes while it isn't.
@@ -178,6 +180,8 @@ pub struct PhoneView {
     pub log: Vec<String>,
     /// Other brains heard on the LAN lately ("laptop", "kacamata").
     pub lan_peers: Vec<String>,
+    /// The server refused the session (expired or revoked): sign in again.
+    pub signed_out: bool,
 }
 
 /// Sora wants a phone tool run (messages, calls…); answer with `PhoneCommand::ToolResult`.

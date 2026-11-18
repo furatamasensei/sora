@@ -22,7 +22,7 @@ Pembayaran/langganan, database, desktop dan kacamata (menyusul dengan token yang
    - `.env` yang dibenamkan ke APK tinggal pengaturan tanpa rahasia (provider, model, kata panggilan);
      `<P>_BASE_URL` menunjuk ke server, `<P>_API_KEY` diisi token sesi saat jalan. `core` tidak perlu diubah.
      Kunci API dan password WiFi tidak lagi ikut ke APK.
-3. **Deploy**: Azure Container Apps (consumption, gratis dalam kuota bulanan), region Southeast Asia (Singapore),
+3. **Deploy**: Azure Container Apps (consumption, gratis dalam kuota bulanan), region Indonesia Central (Jakarta; Singapore diblokir kebijakan Azure for Students),
    scale ke nol saat sepi. Kunci provider dan rahasia JWT disimpan sebagai secret Container App. Image dibangun
    oleh GitHub Actions dan disimpan di GitHub Container Registry (gratis), bukan di laptop.
 4. **GitHub Actions hemat kuota**: satu workflow, jalan hanya saat push ke `main` yang menyentuh `server/**`,

@@ -28,6 +28,8 @@ pub struct Config {
     pub llm: Endpoint,
     pub stt: Stt,
     pub tavily: String,
+    /// `TAVILY_BASE_URL`, default Tavily itself; the phone points it at the Sorarin server.
+    pub tavily_url: String,
     pub lokasi: String,
     pub wake: String,
     /// Spoken replies: `TTS_PROVIDER=<P>` (or NONE) with `<P>_TTS_MODEL`, an audio-output chat model
@@ -73,9 +75,10 @@ pub fn parse_config(text: &str) -> Result<Config, Vec<String>> {
         "" | "NONE" => None,
         _ => Some(endpoint(tts_provider, "TTS_MODEL", &mut get)),
     };
+    let tavily_url = vars.get("TAVILY_BASE_URL").filter(|v| !v.is_empty()).unwrap_or(&"https://api.tavily.com").trim_end_matches('/').to_string();
     let voice = vars.get("TTS_VOICE").filter(|v| !v.is_empty()).unwrap_or(&"alloy").to_string();
     match (llm, stt) {
-        (Some(llm), Some(stt)) if missing.is_empty() => Ok(Config { llm, stt, tavily, lokasi, wake, tts, voice }),
+        (Some(llm), Some(stt)) if missing.is_empty() => Ok(Config { llm, stt, tavily, tavily_url, lokasi, wake, tts, voice }),
         _ => Err(missing),
     }
 }
@@ -101,5 +104,12 @@ mod tests {
         .unwrap();
         assert_eq!(c.tts.map(|e| e.model), Some("openai/gpt-audio-mini".into()));
         assert_eq!(c.voice, "alloy");
+        assert_eq!(c.tavily_url, "https://api.tavily.com");
+        // the phone sends web search through the Sorarin server; a later line wins (the session key appended)
+        let c = parse_config(&format!(
+            "{base}STT_PROVIDER=GROQ\nGROQ_BASE_URL=https://g/v1\nGROQ_API_KEY=k2\nGROQ_STT_MODEL=w\nTAVILY_BASE_URL=https://s/v1/tavily/\nTAVILY_API_KEY=session\n"
+        ))
+        .unwrap();
+        assert_eq!((c.tavily_url.as_str(), c.tavily.as_str()), ("https://s/v1/tavily", "session"));
     }
 }

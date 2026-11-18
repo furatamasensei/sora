@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInException, GoogleSignInExceptionCode;
 import 'package:material_ui/material_ui.dart';
 import 'package:notification_listener_service/notification_listener_service.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -18,6 +19,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'bridge.dart';
 import 'common.dart';
+import 'session.dart';
 import 'src/bindings/bindings.dart';
 import 'tools.dart';
 import 'voice_glow.dart';
@@ -46,6 +48,10 @@ class _PhoneHomeState extends State<PhoneHome> {
   StreamSubscription<Position>? _gps;
   int _verifyId = 0;
 
+  /// The signed-in session token (every AI call goes through the Sorarin server with it).
+  String? _session;
+  bool _signingIn = false;
+
   /// Onboarding starts Sora itself, at the voice step: granting the mic earlier must not start the recording.
   bool _holdStart = false;
 
@@ -56,7 +62,23 @@ class _PhoneHomeState extends State<PhoneHome> {
   DateTime _spoke = DateTime(0);
 
   /// Same rules as the desktop: new words or a voice show the transcript, it fades 4 s into silence.
+  /// The session is gone (signed out, or refused by the server): sign in again, then hand Sora the new token.
+  Future<void> _signInAgain() async {
+    if (_signingIn) return;
+    _signingIn = true;
+    await signOut();
+    if (!mounted) return;
+    final t = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const PopScope(canPop: false, child: _Login())),
+    );
+    _session = t;
+    if (t != null) PhoneCommandSession(token: t).sendSignalToRust();
+    _signingIn = false;
+  }
+
   void _onView(PhoneView n) {
+    if (n.signedOut) unawaited(_signInAgain());
     if (n.speakLevel > 0.02) _spoke = DateTime.now();
     final old = _v;
     final changed = n.heard.isNotEmpty && (old == null || n.heard != old.heard || n.heardId != old.heardId);
@@ -93,6 +115,14 @@ class _PhoneHomeState extends State<PhoneHome> {
   /// First use goes through onboarding (permissions each with its reason first: Google Play's prominent-disclosure
   /// rule). Starts once Bluetooth and the mic may be used.
   Future<void> _boot() async {
+    _session = await savedSession();
+    if (_session == null && mounted) {
+      // no way past the sign-in page: no back gesture, it only closes with a session
+      _session = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(builder: (_) => const PopScope(canPop: false, child: _Login())),
+      );
+    }
     await refreshPermissions();
     final prefs = await SharedPreferences.getInstance();
     final first = prefs.getBool('onboarded') != true;
@@ -155,11 +185,8 @@ class _PhoneHomeState extends State<PhoneHome> {
   }
 
   /// Foreground service (keeps working with the screen off), the glasses link and Sora's brain.
-  Future<void> start({String env = ''}) async {
-    if (_bridge != null) {
-      if (env.isNotEmpty) PhoneCommandStart(env: env, tools: jsonEncode(phoneTools)).sendSignalToRust();
-      return;
-    }
+  Future<void> start() async {
+    if (_bridge != null) return;
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(channelId: 'yui', channelName: 'Fenan tersambung'),
       iosNotificationOptions: const IOSNotificationOptions(),
@@ -184,7 +211,7 @@ class _PhoneHomeState extends State<PhoneHome> {
       PhoneCommandEar(on: !b.connected).sendSignalToRust();
     });
     _bridge = b;
-    PhoneCommandStart(env: env, tools: jsonEncode(phoneTools)).sendSignalToRust();
+    PhoneCommandStart(env: sessionEnv(_session!), tools: jsonEncode(phoneTools)).sendSignalToRust();
     PhoneCommandEar(on: !b.connected).sendSignalToRust();
     unawaited(b.start());
     if (await Permission.locationWhenInUse.isGranted) {
@@ -347,7 +374,6 @@ class _Settings extends StatefulWidget {
 class _SettingsState extends State<_Settings> {
   late PhoneView? _v = widget.home._v;
   late final StreamSubscription _sub;
-  final _env = TextEditingController();
 
   @override
   void initState() {
@@ -358,7 +384,6 @@ class _SettingsState extends State<_Settings> {
   @override
   void dispose() {
     _sub.cancel();
-    _env.dispose();
     super.dispose();
   }
 
@@ -404,24 +429,12 @@ class _SettingsState extends State<_Settings> {
                 value: v.speak,
                 onChanged: (on) => PhoneCommandSetSpeak(on: on).sendSignalToRust(),
               ),
-            TextField(
-              controller: _env,
-              minLines: 2,
-              maxLines: 4,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              decoration: const InputDecoration(hintText: 'Tempel isi .env (kunci API, kata panggilan…)'),
-            ),
             OutlinedButton(
               onPressed: () {
-                final env = _env.text;
-                if (env.trim().isEmpty) return;
-                _env.clear(); // saved by Rust in the app's private files; don't keep keys on screen
-                home.start(env: env);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Tersimpan. Berlaku saat app dibuka ulang bila asisten sudah berjalan.')),
-                );
+                Navigator.pop(context);
+                home._signInAgain();
               },
-              child: const Text('Simpan .env'),
+              child: const Text('Keluar'),
             ),
           ]),
           if (v != null)
@@ -810,6 +823,77 @@ class _PermissionsState extends State<_Permissions> {
             ),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Lanjut')),
         ],
+      ),
+    );
+  }
+}
+
+/// Sign-in page: the only way into the app; closes with the session token.
+class _Login extends StatefulWidget {
+  const _Login();
+
+  @override
+  State<_Login> createState() => _LoginState();
+}
+
+class _LoginState extends State<_Login> {
+  bool _busy = false;
+  String _error = '';
+
+  Future<void> _signIn() async {
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    try {
+      final token = await signInWithGoogle();
+      if (mounted) Navigator.pop(context, token);
+    } on GoogleSignInException catch (e) {
+      // closing Google's picker is not an error
+      final quiet = e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted;
+      if (mounted) setState(() => _error = quiet ? '' : 'Gagal masuk: ${e.description ?? e.code.name}');
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Gagal masuk: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
+          child: Column(
+            children: [
+              VoiceRing(state: VoiceRingState.idle, level: () => 0, size: 200),
+              const SizedBox(height: 40),
+              Text('Sora', style: t.headlineSmall),
+              const SizedBox(height: 12),
+              Text('Masuk untuk mulai memakai Sora.', style: t.bodyLarge, textAlign: TextAlign.center),
+              const Spacer(),
+              if (_error.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    _error,
+                    textAlign: TextAlign.center,
+                    style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+                  ),
+                ),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _busy ? null : _signIn,
+                  icon: const Icon(TablerIcons.brandGoogle, size: 20),
+                  label: Text(_busy ? 'Masuk…' : 'Masuk dengan Google'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -71,7 +71,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
         }
         "cari_web" => {
             // No `include_answer`: Tavily's own summary costs 2-4 s; our model summarises anyway (0.3 s without).
-            let v = post_json(http, "https://api.tavily.com/search", &cfg.tavily, &[], &json!({"query": arg("query"), "max_results": 5}))?;
+            let v = post_json(http, &format!("{}/search", cfg.tavily_url), &cfg.tavily, &[], &json!({"query": arg("query"), "max_results": 5}))?;
             let results: Vec<Value> = v["results"]
                 .as_array()
                 .into_iter()

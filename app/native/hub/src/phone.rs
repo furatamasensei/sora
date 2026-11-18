@@ -41,6 +41,7 @@ enum Cmd {
     StartEnroll,
     ForgetVoice,
     SetThreshold(f32),
+    Session(String),
 }
 
 pub fn start() {
@@ -83,6 +84,9 @@ pub fn start() {
                 }
                 PhoneCommand::ForgetVoice => {
                     let _ = cmd_tx.send(Cmd::ForgetVoice);
+                }
+                PhoneCommand::Session { token } => {
+                    let _ = cmd_tx.send(Cmd::Session(token));
                 }
                 PhoneCommand::SetThreshold { value } => {
                     let _ = cmd_tx.send(Cmd::SetThreshold(value));
@@ -150,6 +154,7 @@ fn snapshot(v: &PhoneView) -> PhoneView {
         reply: v.reply.clone(),
         log: v.log.clone(),
         lan_peers: v.lan_peers.clone(),
+        signed_out: v.signed_out,
     }
 }
 
@@ -176,6 +181,7 @@ fn with_view(f: impl FnOnce(&mut PhoneView)) {
             reply: String::new(),
             log: vec![],
             lan_peers: vec![],
+            signed_out: false,
         }));
     }
 }
@@ -242,27 +248,21 @@ enum Listen {
     Awake(Instant),
 }
 
-const BUILT_ENV: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../.env"));
+/// Provider settings without secrets; the keys are the session token the app passes in `Start`.
+const BUILT_ENV: &str = include_str!("../phone.env");
 
 fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx: Receiver<Cmd>) -> Result<(), String> {
     let dir = data_dir();
-    let saved = dir.join("sora.env");
-    // shortcut: the repo's .env (the same one the laptop, PC and glasses use) is baked in at build time,
-    // so a fresh install works with zero setup; a pasted one still wins. Not for builds shared with others.
-    let env = if env.trim().is_empty() {
-        std::fs::read_to_string(&saved).ok().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| BUILT_ENV.into())
-    } else {
-        std::fs::write(&saved, &env).map_err(|e| format!("simpan pengaturan: {e}"))?;
-        env
-    };
+    let _ = std::fs::remove_file(dir.join("sora.env")); // an older build kept pasted API keys here
+    let env = format!("{BUILT_ENV}\n{env}"); // later lines win: the session's keys
     let cfg = match yui_core::parse_config(&env) {
         Ok(c) => c,
         Err(m) => {
-            with_view(|v| v.ai_missing = if env.trim().is_empty() { vec!["isi .env (tempel di Pengaturan)".into()] } else { m.clone() });
+            with_view(|v| v.ai_missing = m.clone());
             return Err(format!("pengaturan kurang: {}", m.join(", ")));
         }
     };
-    let Stt::Api(stt_ep) = cfg.stt.clone() else { return Err("STT di HP harus lewat API (mis. GROQ), bukan LOCAL".into()) };
+    let Stt::Api(mut stt_ep) = cfg.stt.clone() else { return Err("STT di HP harus lewat API (mis. GROQ), bukan LOCAL".into()) };
     let vp_path = dir.join("voiceprint.json");
     let mut vp = std::fs::read_to_string(&vp_path).ok().and_then(|j| Voiceprint::from_json(&j));
     with_view(|v| {
@@ -294,6 +294,16 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         while let Ok(c) = cmd_rx.try_recv() {
             match c {
                 Cmd::StartEnroll => enroll = Some(vec![]),
+                Cmd::Session(t) => {
+                    // signed in again: every provider call carries the new session token
+                    agent.cfg.llm.key = t.clone();
+                    stt_ep.key = t.clone();
+                    if let Some(e) = agent.cfg.tts.as_mut() {
+                        e.key = t.clone();
+                    }
+                    agent.cfg.tavily = t;
+                    with_view(|v| v.signed_out = false);
+                }
                 Cmd::ForgetVoice => {
                     let _ = std::fs::remove_file(&vp_path);
                     vp = None;
@@ -393,6 +403,10 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             listen = match handle(&mut agent, &host, &http, &out, &mut stt, listen, u, &heard_seq) {
                 Ok(next) => next,
                 Err(e) => {
+                    // the server turned the session down (expired, revoked): the app asks for a sign-in
+                    if e.contains("HTTP 401") {
+                        with_view(|v| v.signed_out = true);
+                    }
                     log(format!("⚠ {e}"));
                     Listen::Idle
                 }
