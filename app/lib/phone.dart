@@ -19,6 +19,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'bridge.dart';
 import 'common.dart';
+import 'glasses.dart';
 import 'session.dart';
 import 'src/bindings/bindings.dart';
 import 'tools.dart';
@@ -299,6 +300,17 @@ class _PhoneHomeState extends State<PhoneHome> {
                 },
               ),
               ListTile(
+                leading: const Icon(TablerIcons.eyeglass),
+                title: const Text('Kacamata'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => GlassesPage(bridge: _bridge, signedOut: _signInAgain)),
+                  );
+                },
+              ),
+              ListTile(
                 leading: const Icon(TablerIcons.settings),
                 title: const Text('Pengaturan'),
                 onTap: () {
@@ -517,7 +529,7 @@ const _permClip = {
 const _required = {'Mikrofon', 'Bluetooth'};
 
 /// First use, one screen: Sora's orb stays put and speaks each step (prerecorded clips, no tokens);
-/// only the text and buttons below it slide. welcome → info → each missing permission → voice → done.
+/// only the text and buttons below it slide. welcome → info → each missing permission → voice → glasses → done.
 class _Onboarding extends StatefulWidget {
   const _Onboarding({required this.home});
   final _PhoneHomeState home;
@@ -533,6 +545,7 @@ class _OnboardingState extends State<_Onboarding> {
     for (final e in widget.home._link.perms.entries)
       if (!e.value) e.key,
     'voice',
+    'glasses', // after voice: that step started the Bluetooth link the camera preview comes over
     'done',
   ];
   int _i = 0;
@@ -582,6 +595,7 @@ class _OnboardingState extends State<_Onboarding> {
 
   Future<void> _enter() async {
     final step = _step;
+    if (step == 'glasses') return; // no clip recorded for it
     final clip = _permClip[step] ?? step;
     await _say(clip);
     // Sora's own voice must not end up in the recording: the mic opens only after she has finished.
@@ -663,6 +677,23 @@ class _OnboardingState extends State<_Onboarding> {
             ],
           ),
           actions: const [],
+        );
+      case 'glasses':
+        return _page(
+          t,
+          title: 'Punya kacamata Sorarin?',
+          body: body('Pasangkan sekarang supaya Sora ikut di kacamata. Bisa juga nanti lewat menu Kacamata.'),
+          actions: [
+            primary('Pasangkan', () async {
+              final home = widget.home;
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => PairingPage(bridge: home._bridge, signedOut: home._signInAgain)),
+              );
+              if (mounted) _next();
+            }),
+            TextButton(onPressed: _next, child: const Text('Lewati')),
+          ],
         );
       case 'done':
         return _page(

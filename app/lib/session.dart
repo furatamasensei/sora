@@ -97,6 +97,31 @@ Future<String> signInWithGoogle() async {
   }
 }
 
+/// A JSON call to the Sorarin server as the signed-in user: (HTTP status, decoded body or its raw text).
+/// No session at all counts as 401, like an expired one.
+Future<(int, dynamic)> api(String method, String path, {Object? body}) async {
+  final token = await savedSession();
+  if (token == null) return (401, null);
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+  try {
+    final req = await client.openUrl(method, Uri.parse('$sorarinServer$path'));
+    req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    if (body != null) {
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode(body));
+    }
+    final res = await req.close();
+    final text = await res.transform(utf8.decoder).join();
+    dynamic data = text;
+    try {
+      data = jsonDecode(text);
+    } catch (_) {} // not JSON (e.g. a proxy's error page): keep the text
+    return (res.statusCode, data);
+  } finally {
+    client.close();
+  }
+}
+
 Future<void> signOut() async {
   await _store.delete(key: 'session');
   await (await SharedPreferences.getInstance()).remove('profile');

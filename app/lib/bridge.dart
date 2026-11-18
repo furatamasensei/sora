@@ -3,7 +3,9 @@
 // BLE via flutter_reactive_ble (BSD): flutter_blue_plus 2.x needs a paid license for commercial use.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 
 final serviceUuid = Uuid.parse('5a1e0001-6c75-4a1d-9b2e-7975695f6869');
@@ -54,6 +56,9 @@ class Bridge {
   bool _running = false;
   final status = StreamController<String>.broadcast();
   bool get connected => _rx != null;
+
+  /// What unpaired glasses' camera sees, for aiming at the pairing QR: (width, height, 8-bit gray pixels).
+  final scan = ValueNotifier<(int, int, Uint8List)?>(null);
 
   /// Keeps looking for the glasses and reconnects whenever the link drops (out of range, restart).
   Future<void> start() async {
@@ -124,6 +129,7 @@ class Bridge {
             if (u.connectionState == DeviceConnectionState.disconnected) {
               if (!ready.isCompleted) ready.completeError('gagal terhubung');
               _rx = null;
+              scan.value = null;
               status.add('terputus, mencari lagi…');
             }
           },
@@ -183,6 +189,11 @@ class Bridge {
     try {
       m = jsonDecode(line) as Map<String, dynamic>;
     } catch (_) {
+      return;
+    }
+    if (m case {'t': 'scan', 'w': int w, 'h': int h, 'px': String px}) {
+      final g = base64Decode(px);
+      if (g.length == w * h) scan.value = (w, h, g);
       return;
     }
     if (m['t'] == 'voice') {
