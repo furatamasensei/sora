@@ -91,8 +91,8 @@ class VoiceFollower {
     for (var b = 0; b < 3; b++) {
       _bands[b] = _follow(_bands[b], _shape(_rawBands[b], threshold * 0.6), dt, attack, release * 1.15);
     }
-    final breathe = 0.5 + 0.5 * m.sin(_tau * clock / 6);
-    final lift = idle * breathe * (1 - p);
+    // idle holds the breath's midpoint: a breathing orb while silent reads as a bug
+    final lift = idle * 0.5 * (1 - p);
     out.level = _level + (1 - _level) * lift;
     for (var b = 0; b < 3; b++) {
       out.bands[b] = _bands[b] + (1 - _bands[b]) * lift * 0.6;
@@ -334,6 +334,9 @@ List<double> _fromLab(List<double> v) {
 
 // ---- painter (paintLight) ----
 
+/// The halo layer's resolution against the screen's.
+const _haloScale = 0.25;
+
 class _RingPainter extends CustomPainter {
   _RingPainter(this.ring) : super(repaint: ring._frame);
   final _VoiceRingState ring;
@@ -373,19 +376,35 @@ class _RingPainter extends CustomPainter {
       }
     }
 
-    // 1-2 · halo and bloom: wide faint strokes on their own softened layer
-    canvas.saveLayer(Offset.zero & size, Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6));
+    // 1-2 · halo and bloom: wide faint strokes on their own softened layer, drawn at a quarter of the
+    // resolution and scaled up. Full size these 42 wide translucent strokes cost ~10 ms of GPU a frame
+    // (measured: 48-86 fps instead of 120); the sigma-6 blur leaves no detail a quarter-size layer loses.
+    final px = ring._dpr * _haloScale;
+    final rec = ui.PictureRecorder();
+    final hc = Canvas(rec)
+      ..scale(px)
+      ..saveLayer(Offset.zero & size, Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6));
     // light theme: the library mutes halo (0.2) and bloom (0.6) and drops fringe and specular; the app keeps
     // them all for the glow of the dark look
     final haloK = f.halo * I / n;
     for (final (wk, ak) in const [(0.7, 0.045), (0.42, 0.075), (0.24, 0.11), (0.12, 0.16)]) {
-      pass(canvas, spectrum, null, (_) => f.r * wk, (_) => ak * haloK);
+      pass(hc, spectrum, null, (_) => f.r * wk, (_) => ak * haloK);
     }
     final bloomK = I;
     for (final (wk, ak) in const [(16.0, 0.05), (8.0, 0.11), (4.0, 0.2)]) {
-      pass(canvas, spectrum, null, (w) => w * wk, (a) => ak * bloomK * a);
+      pass(hc, spectrum, null, (w) => w * wk, (a) => ak * bloomK * a);
     }
-    canvas.restore();
+    hc.restore();
+    final pic = rec.endRecording();
+    final img = pic.toImageSync((size.width * px).ceil(), (size.height * px).ceil());
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Rect.fromLTWH(0, 0, img.width / px, img.height / px),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    img.dispose();
+    pic.dispose();
     // 3 · chromatic fringes either side of each ring (dark substrates only)
     if (f.fringe > 0) {
       for (final (scale, color, ak) in [
@@ -442,6 +461,7 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
   final _frame = ValueNotifier<int>(0);
   RingFrame? _last;
   bool _dark = false;
+  double _dpr = 1;
   Duration _prev = Duration.zero;
 
   @override
@@ -470,6 +490,7 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     _dark = Theme.of(context).brightness == Brightness.dark;
+    _dpr = MediaQuery.devicePixelRatioOf(context);
     return Semantics(
       label: switch (widget.state) {
         VoiceRingState.idle => 'Menunggu',

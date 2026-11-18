@@ -23,6 +23,9 @@ const FOLLOW_UP_FOR: Duration = Duration::from_secs(20);
 const CHUNK: usize = protocol::MIC_RATE as usize / 10; // 100 ms
 
 static EAR: AtomicBool = AtomicBool::new(false);
+/// The app is on screen. This phone's hotword DSP can't share the mic (concurrentCapture: false), so any
+/// open mic stream switches "Ok Google" off: the mic is held only while the app is in front.
+static FRONT: AtomicBool = AtomicBool::new(true);
 static SPEAK: AtomicBool = AtomicBool::new(true);
 /// Reply loudness (f32 bits) and when it was last set.
 static SPEAK_LEVEL: Mutex<(f32, Option<Instant>)> = Mutex::new((0.0, None));
@@ -67,6 +70,7 @@ pub fn start() {
                     }));
                 }
                 PhoneCommand::Ear { on } => EAR.store(on, Ordering::SeqCst),
+                PhoneCommand::Front { on } => FRONT.store(on, Ordering::SeqCst),
                 PhoneCommand::ToolResult { id, ok, text } => {
                     if let Some(tx) = TOOL_TX.get().and_then(|t| t.lock().ok()) {
                         let _ = tx.send((id, ok, text));
@@ -261,7 +265,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     let host = PhoneHost { dir, tools: serde_json::from_str(tools).unwrap_or_default(), tool_rx: Mutex::new(tool_rx), next_tool: AtomicU32::new(0), tz };
     let http = UreqHttp::new();
     let mut agent = Agent::new(cfg);
-    let mic = audio::Mic::open()?;
+    let mut mic: Option<audio::Mic> = None;
     let out = audio::Out;
     let lan = yui_core::claim::Lan::start("hp").map_err(log).ok();
     let (mut vad, mut listen, mut ear) = (Vad::default(), Listen::Idle, None);
@@ -293,7 +297,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             v.enroll_line = step.map_or(String::new(), |n| lines[n.min(ENROLL_TAKES - 1)].clone());
         });
         // Recording the voice needs the mic even while the glasses are the brain.
-        let on = EAR.load(Ordering::SeqCst) || enroll.is_some();
+        let on = FRONT.load(Ordering::SeqCst) && (EAR.load(Ordering::SeqCst) || enroll.is_some());
         if ear != Some(on) {
             ear = Some(on);
             with_view(|v| v.ear = on);
@@ -301,12 +305,18 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         }
         let peers = lan.as_ref().map(|l| l.devices()).unwrap_or_default();
         with_view(|v| v.lan_peers = peers);
-        let chunk = mic.read(CHUNK)?;
         if !on {
+            mic = None; // closed, not just ignored: an open stream alone blocks other apps' hotword
             (vad, listen) = (Vad::default(), Listen::Idle);
             with_view(|v| (v.listen, v.mic_level, v.mic_speaking) = ("idle".into(), 0.0, false));
+            std::thread::sleep(Duration::from_millis(100));
             continue;
         }
+        let m = match &mic {
+            Some(m) => m,
+            None => mic.insert(audio::Mic::open()?),
+        };
+        let chunk = m.read(CHUNK)?;
         if let Some(l) = &lan {
             l.tick();
         }
@@ -339,7 +349,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                     vp = Some(p);
                     enroll = None;
                 }
-                mic.drain();
+                m.drain();
                 vad = Vad::default();
                 continue;
             }
@@ -371,7 +381,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             };
             with_view(|v| (v.listen, v.activity) = (if matches!(listen, Listen::Awake(_)) { "awake" } else { "idle" }.into(), String::new()));
             // Heard while thinking/speaking is stale (and partly our own voice): start fresh.
-            mic.drain();
+            m.drain();
             vad = Vad::default();
         }
     }

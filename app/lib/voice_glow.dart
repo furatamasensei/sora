@@ -28,7 +28,7 @@ const _coreLight = 1.8;
 const _strokeOpacity = 1.2, _innerOpacity = 0.85, _bloomOpacity = 0.5, _shadowA = 0.08;
 const _saturation = 1.6, _brightness = 0.95, _hueRange = 40.0, _hueDuration = 8.5, _hueBase = 5.0, _strength = 0.8;
 // options defaults
-const _threshold = 0.015, _attack = 0.325, _release = 0.86, _breathe = 5.2;
+const _threshold = 0.015, _attack = 0.325, _release = 0.86;
 const _ceilingHalfWidth = 170.0, _ceilingHeight = 64.0;
 
 /// The seven lobes (x, w, h, band), pt for a ~350 pt host.
@@ -144,8 +144,8 @@ class GlowEngine {
       _bands[b] = follow(_bands[b], shape(rawBands[b], _threshold * 0.6), dt, _attack, _release * 1.15);
     }
     final span = 36.0 * 7 * _lobeSpacing;
-    final breathe = 0.5 + 0.5 * m.sin(2 * m.pi * _t / _breathe);
-    final eff = _level + (1 - _level) * _idle * breathe;
+    // idle holds the breath's midpoint: a breathing glow while silent reads as a bug
+    final eff = _level + (1 - _level) * _idle * 0.5;
     final f = GlowFrame()
       ..level = _level
       ..presence = _presence * _presence * (3 - 2 * _presence)
@@ -198,9 +198,21 @@ class _VoiceGlowState extends State<VoiceGlow> with SingleTickerProviderStateMix
     _ticker = createTicker((e) {
       final dt = (e - _prev).inMicroseconds / 1e6;
       _prev = e;
-      _frame = _engine.step(dt, level: widget.level(), active: widget.active());
+      final active = widget.active();
+      _frame = _engine.step(dt, level: widget.level(), active: active);
       _tick.value++;
+      // faded out: stop asking for frames (an idle ticker redraws every vsync); a rebuild restarts it
+      if (!active && !_engine.visible) _ticker.stop();
     })..start();
+  }
+
+  @override
+  void didUpdateWidget(VoiceGlow old) {
+    super.didUpdateWidget(old);
+    if (!_ticker.isActive && widget.active()) {
+      _prev = Duration.zero;
+      _ticker.start();
+    }
   }
 
   @override

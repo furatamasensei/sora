@@ -67,4 +67,19 @@ void main() {
     // library tuning: 7.3 px; the app's amplified tuning (deform 2.6, rate 2, sensitivity 1, zoom 0.4) gave 18.2
     expect(hi - lo, lessThan(8));
   });
+
+  test('silence holds the level still (no idle pulse)', () {
+    final f = VoiceFollower()..readSilence();
+    for (var i = 0; i < 60; i++) {
+      f.step(1 / 60, processing: false);
+    }
+    final levels = <double>[];
+    for (var i = 0; i < 600; i++) {
+      levels.add(f.step(1 / 60, processing: false).level);
+    }
+    final spread = levels.reduce(m2) - levels.reduce((a, b) => a < b ? a : b);
+    expect(spread, lessThan(1e-9));
+  });
 }
+
+double m2(double a, double b) => a > b ? a : b;

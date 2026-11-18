@@ -38,6 +38,7 @@ class _PhoneHomeState extends State<PhoneHome> {
   PhoneView? _v;
   final _link = _Link();
   final _subs = <StreamSubscription>[];
+  late final AppLifecycleListener _life;
   Bridge? _bridge;
   StreamSubscription<Position>? _gps;
   int _verifyId = 0;
@@ -62,6 +63,10 @@ class _PhoneHomeState extends State<PhoneHome> {
   @override
   void initState() {
     super.initState();
+    // Off screen the mic closes: held open it switches off "Ok Google" (this phone's DSP can't share it).
+    _life = AppLifecycleListener(
+      onStateChange: (s) => PhoneCommandFront(on: s == AppLifecycleState.resumed).sendSignalToRust(),
+    );
     _subs.add(PhoneView.rustSignalStream.listen((p) => setState(() => _onView(p.message))));
     _subs.add(
       PhoneToolCall.rustSignalStream.listen((p) async {
@@ -183,6 +188,7 @@ class _PhoneHomeState extends State<PhoneHome> {
 
   @override
   void dispose() {
+    _life.dispose();
     for (final s in _subs) {
       s.cancel();
     }

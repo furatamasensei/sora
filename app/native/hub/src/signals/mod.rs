@@ -133,6 +133,8 @@ pub enum PhoneCommand {
     Start { env: String, tools: String },
     /// The phone listens only while it is the nearest brain (not linked to the glasses).
     Ear { on: bool },
+    /// The app is on screen (resumed); the mic closes while it isn't.
+    Front { on: bool },
     ToolResult { id: u32, ok: bool, text: String },
     StartEnroll,
     ForgetVoice,

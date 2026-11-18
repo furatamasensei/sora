@@ -82,10 +82,9 @@ void main() {
 
   vec4 col = vec4(0.0);
   for (int i = 6; i >= 0; i--) {
-    int o = i * 8;
-    float d = ellipseDistance(position, vec2(uLobes[o], uLobes[o + 1]), vec2(uLobes[o + 2], uLobes[o + 3]));
-    float a = uLobes[o + 7] * max(0.0, 1.0 - d / fadeStop);
-    if (a > 0.0) col = srcOver(vec4(uLobes[o + 4], uLobes[o + 5], uLobes[o + 6], 1.0) * a, col);
+    float d = ellipseDistance(position, vec2(uLobes[i * 8], uLobes[i * 8 + 1]), vec2(uLobes[i * 8 + 2], uLobes[i * 8 + 3]));
+    float a = uLobes[i * 8 + 7] * max(0.0, 1.0 - d / fadeStop);
+    if (a > 0.0) col = srcOver(vec4(uLobes[i * 8 + 4], uLobes[i * 8 + 5], uLobes[i * 8 + 6], 1.0) * a, col);
   }
 
   if (uHasHi > 0.5) {
