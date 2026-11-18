@@ -24,11 +24,25 @@ Future<void> main() async {
     // Our own title bar (desktop.dart) replaces the OS one.
     WindowManager.instance.getCurrent()?.titleBarStyle = TitleBarStyle.hidden;
   }
+  _loadTheme();
   runApp(const YuiApp());
 }
 
-/// Light or dark, switched from the desktop's bottom bar.
+/// Light or dark, switched from the desktop's bottom bar; kept in ~/esp32-checker/theme like the hub's files.
 final themeMode = ValueNotifier(ThemeMode.light);
+final _themeFile = File('${Platform.environment['HOME'] ?? '.'}/esp32-checker/theme');
+
+void _loadTheme() {
+  try {
+    if (_themeFile.readAsStringSync().trim() == 'dark') themeMode.value = ThemeMode.dark;
+  } catch (_) {} // no file yet: light
+  themeMode.addListener(() {
+    try {
+      _themeFile.parent.createSync(recursive: true);
+      _themeFile.writeAsStringSync(themeMode.value.name);
+    } catch (_) {}
+  });
+}
 
 /// The desktop UI is shrunk into its island pill (no window frame then: the pill draws its own shape).
 final islandMode = ValueNotifier(false);
