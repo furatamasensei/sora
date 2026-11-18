@@ -81,7 +81,6 @@ fn apply(hub: &mut Hub, c: UiCommand) {
         UiCommand::ForgetVoice => hub.forget_voice(),
         UiCommand::SetThreshold { value } => hub.set_threshold(value),
         UiCommand::Look { secs } => hub.look(secs as u64),
-        UiCommand::SendConfig => hub.send_config(),
         UiCommand::ReloadEnv => hub.reload_env(),
         UiCommand::WifiScan => hub.wifi_scan(),
         UiCommand::WifiConnect { ssid, password } => hub.wifi_connect(ssid, password),

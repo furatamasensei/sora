@@ -43,16 +43,9 @@ pub fn host_alive() -> bool {
     now_ms().wrapping_sub(HOST_SEEN_MS.load(Ordering::Relaxed)) < HOST_TIMEOUT_MS
 }
 
-/// Stores the standalone settings sent by the app. Err = what is still missing (nothing stored then).
-pub fn save_config(nvs: &EspDefaultNvsPartition, env: &str) -> Result<(), String> {
-    if let Err(missing) = yui_core::parse_config(env) {
-        return Err(format!("pengaturan kurang: {}", missing.join(", ")));
-    }
-    if !env.lines().any(|l| l.trim_start().starts_with("WIFI_SSID=") && l.trim().len() > "WIFI_SSID=".len()) {
-        return Err("pengaturan kurang: WIFI_SSID".into());
-    }
-    let n = EspNvs::new(nvs.clone(), NVS_NS, true).map_err(|e| e.to_string())?;
-    n.set_str("env", env).map_err(|e| format!("NVS: {e}"))
+/// True when pairing stored a device token.
+pub fn paired(nvs: &EspDefaultNvsPartition) -> bool {
+    EspNvs::new(nvs.clone(), NVS_NS, false).is_ok_and(|n| n.str_len("dev_token").is_ok_and(|l| l.is_some()))
 }
 
 /// Stores the owner's voiceprint sent by the app (empty = forget it).
@@ -223,12 +216,7 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
             let (free, min) = unsafe { (heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)) };
             send(&tx, &Response::Log(format!("[yui] RAM internal bebas {free} B (terendah {min} B)")));
         }
-        if crate::RELOAD.swap(false, Ordering::Relaxed) {
-            agent = None; // new settings from the app: reload them, reconnect WiFi
-            wifi_ok = false;
-            last_try = None;
-        }
-        // Settings (re-read whenever the app may have sent new ones).
+        // Settings.
         if agent.is_none() {
             let mut buf = vec![0u8; 4000];
             let stored = EspNvs::new(nvs.clone(), NVS_NS, true).ok().and_then(|n| n.get_str("env", &mut buf).ok().flatten().map(String::from));

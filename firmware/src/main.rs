@@ -34,8 +34,6 @@ const FW_VERSION: &str = concat!("assistant-fw ", env!("CARGO_PKG_VERSION"), " (
 static WATCH: AtomicBool = AtomicBool::new(false);
 /// Phone tool calls coming from the app, run by the phone worker thread.
 static PHONE_Q: std::sync::OnceLock<std::sync::mpsc::SyncSender<(u32, String, String)>> = std::sync::OnceLock::new();
-/// Settings changed (`SetConfig`): the standalone engine reloads them.
-static RELOAD: AtomicBool = AtomicBool::new(false);
 static MIC: AtomicBool = AtomicBool::new(false);
 
 /// One full-resolution frame kept on the board.
@@ -418,6 +416,9 @@ fn spawn_mic(
 
 impl Board {
     fn handle(&mut self, req: Request) -> Response {
+        if !engine::paired(&self.nvs) && !matches!(req, Request::Ping(_) | Request::GetInfo) {
+            return Response::Error("kacamata belum dipasangkan".into());
+        }
         match req {
             Request::Ping(n) => Response::Pong(n),
             Request::GetInfo => Response::Info(self.info()),
@@ -489,13 +490,6 @@ impl Board {
                 Ok(()) => Response::Ok,
                 Err(e) => Response::Error(e),
             },
-            Request::SetConfig(env) => match engine::save_config(&self.nvs, &env) {
-                Ok(()) => {
-                    RELOAD.store(true, Ordering::Relaxed);
-                    Response::Log("pengaturan mandiri tersimpan di kacamata".into())
-                }
-                Err(e) => Response::Error(e),
-            },
         }
     }
 
@@ -527,6 +521,7 @@ impl Board {
                 ip: (*IP.lock().unwrap()).map(|ip| std::net::Ipv4Addr::from(ip).to_string()),
                 phone: phone::device(),
                 location: phone::location(),
+                paired: engine::paired(&self.nvs),
                 ble_mac: {
                     let mut m = [0u8; 6];
                     sys::esp_read_mac(m.as_mut_ptr(), sys::esp_mac_type_t_ESP_MAC_BT);

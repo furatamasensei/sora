@@ -19,7 +19,6 @@ pub enum UiCommand {
     ForgetVoice,
     SetThreshold { value: f32 },
     Look { secs: u32 },
-    SendConfig,
     ReloadEnv,
     WifiScan,
     WifiConnect { ssid: String, password: String },

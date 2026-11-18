@@ -385,17 +385,6 @@ impl Hub {
         self.cam_wake_for(Duration::from_secs(secs));
     }
 
-    /// Copies .env (keys, WiFi, time zone) to the glasses so they can run on their own.
-    pub fn send_config(&mut self) {
-        match std::fs::read_to_string(assistant::ENV_PATH) {
-            Ok(t) => {
-                self.send(Request::SetConfig(t));
-                self.log("pengaturan dikirim ke kacamata");
-            }
-            Err(e) => self.notice = Some(format!("baca .env gagal: {e}")),
-        }
-    }
-
     /// Re-reads .env (after the user filled in missing keys).
     pub fn reload_env(&mut self) {
         self.ai = assistant::load_config().map(|c| assistant::Assistant::spawn(c, self.notify.clone()));
@@ -669,6 +658,9 @@ impl Hub {
                 }
                 if i.phone.is_some() {
                     self.send(Request::ExtraTools); // refresh what the phone offers
+                }
+                if !i.paired {
+                    self.notice = Some("Kacamata belum dipasangkan. Pasangkan lewat HP.".into());
                 }
                 self.info = Some(i);
             }

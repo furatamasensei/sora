@@ -42,9 +42,6 @@ pub enum Request {
     WifiDisconnect,
     BleScan { seconds: u8 },
     BleAdvertise(bool),
-    /// Settings for running standalone (`KEY=value` lines: provider keys, WIFI_SSID/WIFI_PASSWORD,
-    /// TZ_OFFSET/TZ_NAME…), stored in the glasses' NVS. Answer: `Ok` or `Error(missing keys)`.
-    SetConfig(String),
     /// Tools the connected phone offers (OpenAI function specs as a JSON array). Answer: `ExtraTools`.
     ExtraTools,
     /// Run a phone tool through the glasses (when the app is the brain). Answer: `Ok` now, then
@@ -76,6 +73,8 @@ pub struct DeviceInfo {
     pub phone: Option<String>,
     /// Latest GPS fix from the phone: (lat, lon).
     pub location: Option<(f64, f64)>,
+    /// Glasses hold a device token; unpaired ones answer only `Ping` and `GetInfo`.
+    pub paired: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -211,6 +210,12 @@ mod tests {
         let mut bad = wire.clone();
         bad[3] ^= 0x10;
         assert_eq!(decode::<Response>(&bad[..bad.len() - 1]), None);
+    }
+
+    #[test]
+    fn info_roundtrip_has_paired() {
+        let msg = Response::Info(DeviceInfo { paired: true, ..Default::default() });
+        assert_eq!(decode::<Response>(&encode(&msg)[..encode(&msg).len() - 1]), Some(msg));
     }
 
     #[test]

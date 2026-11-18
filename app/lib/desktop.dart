@@ -642,10 +642,6 @@ class _SettingsState extends State<_Settings> {
                           onPressed: () => UiCommandReloadEnv().sendSignalToRust(),
                           child: const Text('Muat ulang .env'),
                         ),
-                        OutlinedButton(
-                          onPressed: () => UiCommandSendConfig().sendSignalToRust(),
-                          child: const Text('Kirim config ke kacamata'),
-                        ),
                       ],
                     ),
                   ]),

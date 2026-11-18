@@ -865,7 +865,6 @@ impl App {
                 }
             }
         });
-        let mut send_cfg = false;
         if let Ok(a) = &self.ai {
             let stt = match &a.cfg.stt {
                 assistant::Stt::Local(_) => "LOCAL (Whisper di PC)".to_string(),
@@ -875,30 +874,12 @@ impl App {
             ui.label(RichText::new(format!("LLM: {} · {}  |  STT: {stt}  |  TTS: {tts}   (ganti di .env)", a.cfg.llm.provider, a.cfg.llm.model)).weak().small());
             ui.label(RichText::new(format!("Biaya sesi ini: ${:.4} (≈ Rp{:.0}) · Tavily {} pencarian · Groq STT gratis (kuota)", self.usd, self.usd * 16_500.0, self.searches)).small());
             let standalone = self.info.as_ref().map(|i| i.assistant.clone()).unwrap_or_default();
-            send_cfg = ui
-                .horizontal(|ui| {
-                    let b = ui.small_button("📤 Kirim pengaturan ke kacamata").on_hover_text(
-                        "Supaya Yui tetap jalan tanpa laptop/HP: key provider, WIFI_SSID/WIFI_PASSWORD dan zona waktu dari .env \
-                         disimpan di kacamata. Kacamata mengambil alih ±5 detik setelah app ini ditutup.",
-                    );
-                    ui.label(RichText::new(format!("Mode mandiri: {standalone}")).weak().small());
-                    b.clicked()
-                })
-                .inner;
+            ui.label(RichText::new(format!("Mode mandiri: {standalone}")).weak().small());
             if a.cfg.tts.is_some() {
                 let mut on = a.speak.load(std::sync::atomic::Ordering::Relaxed);
                 if ui.checkbox(&mut on, "🔊 Balas dengan suara (untuk perintah suara)").changed() {
                     a.speak.store(on, std::sync::atomic::Ordering::Relaxed);
                 }
-            }
-        }
-        if send_cfg {
-            match std::fs::read_to_string(assistant::ENV_PATH) {
-                Ok(t) => {
-                    self.send(Request::SetConfig(t));
-                    self.log("pengaturan dikirim ke kacamata");
-                }
-                Err(e) => self.notice = Some(format!("baca .env gagal: {e}")),
             }
         }
         ui.label(RichText::new("Kirim otomatis setelah jeda 0,8 s. Bicara saat asisten menjawab = memotong («stop» / «gak jadi» = berhenti saja). Setelah dijawab, bisa langsung lanjut bicara 20 s tanpa kata panggilan. Tombol BOOT = bangunkan tanpa kata panggilan.").weak().small());

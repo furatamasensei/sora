@@ -1,4 +1,4 @@
-//! Send one request and print replies: `cargo run --example cmd -- /dev/ttyACM0 <adv-on|adv-off|ble-scan|wifi-scan|info|photo|setconfig FILE|listen SECS|extra-tools|extra-call NAME JSON> [secs]`
+//! Send one request and print replies: `cargo run --example cmd -- /dev/ttyACM0 <adv-on|adv-off|ble-scan|wifi-scan|info|photo|listen SECS|extra-tools|extra-call NAME JSON> [secs]`
 //! `photo`: assistant camera path (UXGA watch, mark, fetch + save to SD); writes JPEGs to cwd.
 use protocol::*;
 use std::io::{Read, Write};
@@ -13,10 +13,9 @@ fn main() {
         Some("wifi-scan") => Request::WifiScan,
         Some("extra-tools") => Request::ExtraTools,
         Some("extra-call") => Request::ExtraCall { id: 1, name: a[3].clone(), args: a.get(4).cloned().unwrap_or("{}".into()) },
-        Some("setconfig") => Request::SetConfig(std::fs::read_to_string(&a[3]).expect("file .env")),
         _ => Request::GetInfo,
     };
-    let secs: u64 = if a.get(2).is_some_and(|s| s == "setconfig") { 3 } else if a.get(2).is_some_and(|s| s == "extra-call") { 8 } else { a.get(3).and_then(|s| s.parse().ok()).unwrap_or(3) };
+    let secs: u64 = if a.get(2).is_some_and(|s| s == "extra-call") { 8 } else { a.get(3).and_then(|s| s.parse().ok()).unwrap_or(3) };
     let mut port = serialport::new(&a[1], BAUD).timeout(Duration::from_millis(50)).open().expect("open port");
     let _ = port.write_request_to_send(false);
     let _ = port.write_data_terminal_ready(false);
