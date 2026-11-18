@@ -119,6 +119,8 @@ pub struct AiView {
     pub standalone: String,
 }
 
+const UNPAIRED_NOTICE: &str = "Kacamata belum dipasangkan. Pasangkan lewat HP.";
+
 impl Default for AiView {
     fn default() -> Self {
         Self {
@@ -503,6 +505,10 @@ impl Hub {
     }
 
     fn send(&mut self, r: Request) {
+        // Unpaired glasses answer only Ping/GetInfo; anything else would just earn an error.
+        if self.info.as_ref().is_some_and(|i| !i.paired) && !matches!(r, Request::Ping(_) | Request::GetInfo) {
+            return;
+        }
         let Some(l) = self.link.as_mut() else { return };
         if let Err(e) = l.send(&r) {
             self.log(format!("kirim gagal: {e}"));
@@ -659,8 +665,11 @@ impl Hub {
                 if i.phone.is_some() {
                     self.send(Request::ExtraTools); // refresh what the phone offers
                 }
-                if !i.paired {
-                    self.notice = Some("Kacamata belum dipasangkan. Pasangkan lewat HP.".into());
+                let was_unpaired = self.info.as_ref().is_some_and(|o| !o.paired);
+                if !i.paired && !was_unpaired {
+                    self.notice = Some(UNPAIRED_NOTICE.into());
+                } else if i.paired && was_unpaired && self.notice.as_deref() == Some(UNPAIRED_NOTICE) {
+                    self.notice = None;
                 }
                 self.info = Some(i);
             }
@@ -711,6 +720,7 @@ impl Hub {
                     let _ = a.photo.send(Ok((jpeg, saved)));
                 }
             }
+            Response::Error(e) if e == "kacamata belum dipasangkan" => {} // already shown once via Info.paired
             Response::Error(e) => {
                 self.log(format!("error dari board: {e}"));
                 self.notice = Some(e);
