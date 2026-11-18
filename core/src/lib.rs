@@ -5,6 +5,7 @@ pub mod agent;
 pub mod claim;
 pub mod config;
 pub mod net;
+pub mod pairing;
 pub mod speech;
 pub mod text;
 pub mod time;
