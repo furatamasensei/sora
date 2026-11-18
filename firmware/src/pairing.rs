@@ -103,9 +103,11 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
             failed = Some((text, Instant::now()));
             continue;
         };
-        log(format!("QR terbaca: WiFi {}", qr.ssid));
-        status("wifi", &format!("QR terbaca, menyambung WiFi {}…", qr.ssid));
-        match claim(board, &qr) {
+        log(format!("QR terbaca: WiFi {} (password {} karakter)", qr.ssid, qr.password.chars().count()));
+        status("wifi", &format!("QR terbaca, menyambung WiFi {} (Bluetooth diputus sebentar)…", qr.ssid));
+        std::thread::sleep(Duration::from_millis(300)); // let the status reach the phone first
+        phone_link(false);
+        match claim(board, &qr, &log) {
             Ok(token) => {
                 if let Err(e) = store(nvs, &qr, &token) {
                     log(format!("gagal menyimpan: {e}"));
@@ -120,6 +122,7 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
                 unsafe { esp_idf_svc::sys::esp_restart() }
             }
             Err((state, e)) => {
+                phone_link(true);
                 status(state, &e);
                 log(e);
                 failed = Some((text, Instant::now()));
@@ -227,6 +230,29 @@ fn thumbnail(px: &[u8], w: usize, h: usize, out: &mut [u8]) {
     }
 }
 
+/// Phone link off (on = false) or back on while joining WiFi and claiming. Measured 2026-11-19: with the phone's BLE
+/// connection up, 5/5 HTTPS requests failed after 18-30 s; dropped, 5/5 succeeded in 0.5-3 s. A later claim with the link
+/// dropped still failed once, so BLE as the cause is belum terbukti; dropping it costs nothing here.
+fn phone_link(on: bool) {
+    use std::sync::atomic::Ordering;
+    crate::BEACON.store(on, Ordering::Relaxed);
+    let server = esp32_nimble::BLEDevice::take().get_server();
+    server.advertise_on_disconnect(on);
+    if on {
+        // the phone shows failures only once it is back: give it a moment to reconnect
+        let t = Instant::now();
+        while server.connected_count() == 0 && t.elapsed() < Duration::from_secs(15) {
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        return;
+    }
+    let hs: Vec<u16> = server.connections().map(|c| c.conn_handle()).collect();
+    for h in hs {
+        let _ = server.disconnect(h);
+    }
+    std::thread::sleep(Duration::from_secs(1));
+}
+
 /// Pairing progress for the phone's pairing screen, as `{"t":"pair","s":<state>,"m":<message>}`.
 /// States: wifi, wifi_gagal, server, ditolak, gagal, berhasil. Never put the WiFi password in it.
 fn status(s: &str, m: &str) {
@@ -235,17 +261,31 @@ fn status(s: &str, m: &str) {
 }
 
 /// Joins the QR's WiFi and claims the glasses; the device token on success, (status state, reason) otherwise.
-fn claim(board: &Arc<Mutex<Board>>, qr: &Qr) -> Result<String, (&'static str, String)> {
-    match board.lock().unwrap().wifi_connect(&qr.ssid, &qr.password) {
+fn claim(board: &Arc<Mutex<Board>>, qr: &Qr, log: &dyn Fn(String)) -> Result<String, (&'static str, String)> {
+    let t = Instant::now();
+    let w = board.lock().unwrap().wifi_connect(&qr.ssid, &qr.password);
+    log(format!("wifi_connect {} ms", t.elapsed().as_millis()));
+    match w {
         WifiStatus::Connected { .. } => {}
         WifiStatus::Failed(e) => return Err(("wifi_gagal", format!("WiFi {} gagal: {e}", qr.ssid))),
         other => return Err(("wifi_gagal", format!("WiFi {} gagal: {other:?}", qr.ssid))),
     }
-    status("server", "WiFi tersambung, menghubungi server…");
     let body = serde_json::json!({"code": qr.code, "device_id": device_id()}).to_string();
-    let (code, resp) = EspHttp
-        .send("POST", &format!("{SERVER}/devices/claim"), &[("Content-Type", "application/json")], body.as_bytes())
-        .map_err(|e| ("gagal", format!("server tidak terjangkau: {e}")))?;
+    let t = Instant::now();
+    // shortcut: retried for up to 3 min. Right after joining WiFi, TLS handshakes here failed (-0x7280) for minutes
+    // and then worked; why is belum terbukti. The failures are in the handshake, before the code is sent.
+    let mut n = 0;
+    let r = loop {
+        n += 1;
+        let a = Instant::now();
+        let r = EspHttp.send("POST", &format!("{SERVER}/devices/claim"), &[("Content-Type", "application/json")], body.as_bytes());
+        log(format!("klaim #{n} {} ms (+{} s sejak WiFi): {}", a.elapsed().as_millis(), t.elapsed().as_secs(), if r.is_ok() { "ok" } else { "gagal" }));
+        if r.is_ok() || t.elapsed() > Duration::from_secs(180) {
+            break r;
+        }
+        std::thread::sleep(Duration::from_secs(5));
+    };
+    let (code, resp) = r.map_err(|e| ("gagal", format!("server tidak terjangkau: {e}")))?;
     let v: serde_json::Value = serde_json::from_slice(&resp).unwrap_or_default();
     match (code, v["token"].as_str(), v["error"].as_str()) {
         (200, Some(t), _) => Ok(t.to_string()),

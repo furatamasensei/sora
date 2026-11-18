@@ -545,6 +545,16 @@ impl Board {
             let modem = self.modem.take().ok_or_else(|| anyhow::anyhow!("modem sudah dipakai"))?;
             let mut w = BlockingWifi::wrap(EspWifi::new(modem, self.sysloop.clone(), Some(self.nvs.clone()))?, self.sysloop.clone())?;
             w.set_configuration(&Configuration::Client(ClientConfiguration::default()))?;
+            // Disconnect reason codes (201 no AP found, 15 4-way handshake timeout, 2 auth expired, ...) for
+            // association failures; subscribed once, kept for the life of the WiFi driver.
+            std::mem::forget(self.sysloop.subscribe::<esp_idf_svc::wifi::WifiEvent, _>(|e| {
+                if let esp_idf_svc::wifi::WifiEvent::StaDisconnected(d) = e {
+                    let mut r = WIFI_REASONS.lock().unwrap();
+                    if r.len() < 8 {
+                        r.push(d.reason());
+                    }
+                }
+            })?);
             w.start()?;
             self.wifi = Some(w);
         }
@@ -557,6 +567,8 @@ impl Board {
             Err(e) => return WifiStatus::Failed(e.to_string()),
         };
         let _ = wifi.disconnect();
+        WIFI_REASONS.lock().unwrap().clear();
+        let why = || format!("[alasan putus WiFi: {:?}] {}", WIFI_REASONS.lock().unwrap(), net::diag());
         let (Ok(ssid_h), Ok(pass_h)) = (ssid.try_into(), password.try_into()) else {
             return WifiStatus::Failed("SSID maks 32 karakter, password maks 64".into());
         };
@@ -570,10 +582,10 @@ impl Board {
             return WifiStatus::Failed(e.to_string());
         }
         if let Err(e) = wifi.connect() {
-            return WifiStatus::Failed(format!("gagal asosiasi (password salah / sinyal lemah?): {e}"));
+            return WifiStatus::Failed(format!("gagal asosiasi (password salah / sinyal lemah?): {e} {}", why()));
         }
         if let Err(e) = wifi.wait_netif_up() {
-            return WifiStatus::Failed(format!("tidak dapat IP (DHCP): {e}"));
+            return WifiStatus::Failed(format!("tidak dapat IP (DHCP): {e} {}", why()));
         }
         let ip = wifi.wifi().sta_netif().get_ip_info();
         let mut ap: sys::wifi_ap_record_t = unsafe { core::mem::zeroed() };
@@ -650,8 +662,10 @@ fn ble_scan(seconds: u8) -> Response {
 
 /// WiFi address once connected (set by the engine), advertised in the beacon and reported in `Info`.
 static IP: Mutex<Option<[u8; 4]>> = Mutex::new(None);
-/// Presence beacon on (default). Off only on request; the app then can't tell when the glasses leave.
-static BEACON: AtomicBool = AtomicBool::new(true);
+/// WiFi disconnect reason codes since the last `wifi_connect`.
+static WIFI_REASONS: Mutex<Vec<u16>> = Mutex::new(Vec::new());
+/// Presence beacon on (default). Off on request, and while pairing joins WiFi (the BLE link starves it).
+pub static BEACON: AtomicBool = AtomicBool::new(true);
 
 /// Presence beacon: the app judges "near the computer" by how well it hears this (RSSI), and finds the
 /// glasses' IP in it to connect over WiFi. The payload changes every second (counter) because BlueZ only

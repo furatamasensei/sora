@@ -100,7 +100,7 @@ pub fn capture_idf_log() {
     unsafe { esp_idf_svc::sys::esp_log_set_vprintf(Some(capture)) };
 }
 
-fn diag() -> String {
+pub fn diag() -> String {
     use esp_idf_svc::sys::*;
     let (free, big) = unsafe { (heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)) };
     let mut ap: wifi_ap_record_t = Default::default();
