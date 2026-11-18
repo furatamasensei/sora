@@ -43,7 +43,7 @@ impl EncoderCallback for Pixel {
     }
 }
 
-pub fn spawn(pin: impl OutputPin + 'static) -> anyhow::Result<()> {
+pub fn spawn(log: crate::Tx, pin: impl OutputPin + 'static) -> anyhow::Result<()> {
     let mut tx = TxChannelDriver::new(
         pin,
         &TxChannelConfig {
@@ -54,7 +54,10 @@ pub fn spawn(pin: impl OutputPin + 'static) -> anyhow::Result<()> {
     )?;
     std::thread::Builder::new().stack_size(3 * 1024).spawn(move || {
         // Not Send, so built here.
-        let Ok(mut enc) = SimpleEncoder::with_config(Pixel, &Default::default()) else { return };
+        let mut enc = match SimpleEncoder::with_config(Pixel, &Default::default()) {
+            Ok(e) => e,
+            Err(e) => return crate::send(&log, &protocol::Response::Log(format!("LED gagal init: {e}"))),
+        };
         let (mut lit, mut last) = (false, None);
         loop {
             let s = STATE.load(Ordering::Relaxed);
@@ -64,11 +67,13 @@ pub fn spawn(pin: impl OutputPin + 'static) -> anyhow::Result<()> {
                 _ => false,
             };
             if last != Some((s, want)) {
-                let _ = tx.send_and_wait(&mut enc, &[if want { DIM } else { [0; 3] }], &Default::default());
-                last = Some((s, want));
+                // A failed frame leaves `last` unchanged so it is retried.
+                if tx.send_and_wait(&mut enc, &[if want { DIM } else { [0; 3] }], &Default::default()).is_ok() {
+                    last = Some((s, want));
+                }
             }
             lit = want;
-            std::thread::sleep(Duration::from_millis(if s == 2 { 500 } else { 100 }));
+            std::thread::sleep(Duration::from_millis(if s == 2 { 250 } else { 100 }));
         }
     })?;
     Ok(())

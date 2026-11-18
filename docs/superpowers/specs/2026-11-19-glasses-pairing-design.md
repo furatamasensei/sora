@@ -46,7 +46,7 @@ ke akun pemilik kacamata.
 - Kunci provider tidak lagi dari `.env` (`send_config`). `<P>_BASE_URL` menunjuk ke server Sorarin, dan
   `<P>_API_KEY` diisi token kacamata, sama seperti di HP. `core` tidak perlu diubah.
 - LED WS2812 di GPIO48 (sudah diuji menyala, 2026-11-19), selalu putih: mati = off, redup menyala terus =
-  on dan sudah dipasangkan, berkedip = pairing.
+  on dan sudah dipasangkan, berkedip 2× per detik = pairing.
 
 ## Aplikasi
 - Halaman "Kacamata" di drawer: status (belum ada / tersambung sejak …), tombol "Pasangkan" (membuka QR) dan

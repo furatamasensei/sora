@@ -22,7 +22,7 @@
 - `device_id` = the glasses' WiFi STA MAC as `AABBCCDDEEFF` (uppercase hex, no separators).
 - QR payload: JSON `{"s": ssid, "p": password, "c": code}`.
 - NVS keys (namespace `yui`, ≤ 15 characters): `wifi_ssid`, `wifi_pass`, `dev_token`. The old `env` key is deleted at boot.
-- LED: always white. Off = off, dim solid (≈ 8/255) = on and paired, blinking 500 ms on / 500 ms off = pairing.
+- LED: always white. Off = off, dim solid (≈ 8/255) = on and paired, blinking 250 ms on / 250 ms off (2× per second) = pairing.
 - Unpaired glasses answer only `Ping` and `GetInfo`. Every other request gets `Response::Error("kacamata belum dipasangkan")`.
 - The glasses build their env as `phone.env` (shared: `app/native/hub/phone.env`) + `WIFI_SSID`/`WIFI_PASSWORD` + `<P>_API_KEY=<device token>` for OPENROUTER, GROQ, OPENCODE, TAVILY.
 - New R2 secrets on the server: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
@@ -141,7 +141,7 @@
 - Modify: `firmware/src/main.rs` (`mod led;`, `led::spawn(p.rmt.channel0, p.pins.gpio48)` before `psram_stacks(true)`; initial state from `engine::paired`)
 
 **Interfaces:**
-- Produces: `pub enum Led { Off, On, Pairing }`, `pub fn set(state: Led)` (stored in a static `AtomicU8`), `pub fn spawn(channel, pin) -> anyhow::Result<()>`: a 3 KB-stack thread that redraws on change and toggles every 500 ms in `Pairing`.
+- Produces: `pub enum Led { Off, On, Pairing }`, `pub fn set(state: Led)` (stored in a static `AtomicU8`), `pub fn spawn(channel, pin) -> anyhow::Result<()>`: a 3 KB-stack thread that redraws on change and toggles every 250 ms in `Pairing`.
 - Encoding: WS2812 GRB, timings T0H 350 ns / T0L 800 ns / T1H 700 ns / T1L 600 ns, reset > 280 µs, through `TxChannelDriver` + `SimpleEncoder`, as in `esp-idf-hal-0.47.0/examples/rmt_simple_encoder.rs` (proven on this board, 2026-11-19). White dim = `(8, 8, 8)`.
 
 - [ ] **Step 1: Build** with `cd firmware && . ~/export-esp.sh && cargo build --release`. Expected: compiles.
