@@ -38,3 +38,8 @@ esp_idf_sdkconfig_defaults = ["sdkconfig.defaults"]
 remote_component = { name = "espressif/esp32-camera", version = "^2" }
 bindings_header = "src/bindings.h"
 bindings_module = "camera"
+
+[patch.crates-io]
+# rqrr 0.11.0 with every f64 turned into f32 (sed): the S3 has no f64 FPU. On a real QR frame detect+decode
+# went 4416 -> 1093 ms on the board (grouping 1927 -> 275 ms, locate 1911 -> 260 ms), same 47-byte decode.
+rqrr = { path = "vendor/rqrr" }
