@@ -42,7 +42,8 @@ class _GlassesPageState extends State<GlassesPage> {
   }
 
   void _signedOut() {
-    Navigator.pop(context);
+    // this route only: a 401 racing the pairing page's own may already have pushed the login page on top
+    Navigator.removeRoute(context, ModalRoute.of(context)!);
     widget.signedOut();
   }
 
@@ -118,7 +119,7 @@ class _GlassesPageState extends State<GlassesPage> {
                 context,
                 MaterialPageRoute(builder: (_) => PairingPage(bridge: widget.bridge, signedOut: widget.signedOut)),
               );
-              await _load();
+              if (await savedSession() != null) await _load(); // signed out on the pairing page: login is up
             },
             child: const Text('Pasangkan kacamata'),
           ),
@@ -150,8 +151,10 @@ class _PairingPageState extends State<PairingPage> {
   String? _payload;
   String _error = '';
   bool _busy = false;
-  int _since = 0;
-  Timer? _poll;
+
+  /// paired_at per glasses id when the code was made: a new id or a newer pairing is ours.
+  Map<String, dynamic> _before = {};
+  Timer? _poll, _expiry;
 
   @override
   void initState() {
@@ -166,6 +169,7 @@ class _PairingPageState extends State<PairingPage> {
   @override
   void dispose() {
     _poll?.cancel();
+    _expiry?.cancel();
     _ssid.dispose();
     _pass.dispose();
     super.dispose();
@@ -173,7 +177,9 @@ class _PairingPageState extends State<PairingPage> {
 
   void _signedOut() {
     _poll?.cancel();
-    Navigator.pop(context);
+    _expiry?.cancel();
+    // this route only: the login page may already be on top
+    Navigator.removeRoute(context, ModalRoute.of(context)!);
     widget.signedOut();
   }
 
@@ -186,14 +192,24 @@ class _PairingPageState extends State<PairingPage> {
       final (st, b) = await api('POST', '/devices/pair-code');
       if (!mounted) return;
       if (st == 401) return _signedOut();
-      if (st == 200 && b is Map && b['code'] is String) {
-        // shortcut: phone clock minus a minute for skew; compare against the server's list if that misfires
-        _since = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 60;
-        setState(() => _payload = pairingPayload(_ssid.text.trim(), _pass.text, b['code'] as String));
-        _poll = Timer.periodic(const Duration(seconds: 2), (_) => _check());
-      } else {
-        setState(() => _error = _refusal(st, b));
-      }
+      if (st != 200 || b is! Map || b['code'] is! String) return setState(() => _error = _refusal(st, b));
+      // the glasses can't pair before the QR shows, so this snapshot is from before any claim
+      final (st2, list) = await api('GET', '/devices');
+      if (!mounted) return;
+      if (st2 == 401) return _signedOut();
+      if (st2 != 200 || list is! List) return setState(() => _error = _refusal(st2, list));
+      _before = {for (final d in list) if (d is Map) '${d['id']}': d['paired_at']};
+      setState(() => _payload = pairingPayload(_ssid.text.trim(), _pass.text, b['code'] as String));
+      _poll = Timer.periodic(const Duration(seconds: 2), (_) => _check());
+      _expiry = Timer(Duration(seconds: (b['expires_in'] as num?)?.toInt() ?? 600), () {
+        _poll?.cancel();
+        if (mounted) {
+          setState(() {
+            _payload = null;
+            _error = 'Kode kedaluwarsa, buat lagi';
+          });
+        }
+      });
     } catch (e) {
       if (mounted) setState(() => _error = 'Gagal membuat kode: $e');
     } finally {
@@ -206,8 +222,9 @@ class _PairingPageState extends State<PairingPage> {
       final (st, b) = await api('GET', '/devices');
       if (!mounted || _poll?.isActive != true) return;
       if (st == 401) return _signedOut();
-      if (st == 200 && b is List && b.any((d) => d is Map && ((d['paired_at'] as num?) ?? 0) >= _since)) {
+      if (st == 200 && b is List && b.any((d) => d is Map && _before['${d['id']}'] != d['paired_at'])) {
         _poll?.cancel();
+        _expiry?.cancel();
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kacamata tersambung')));
         Navigator.pop(context, true);
       }
@@ -219,50 +236,65 @@ class _PairingPageState extends State<PairingPage> {
     final t = Theme.of(context).textTheme;
     final c = Theme.of(context).colorScheme;
     final payload = _payload;
+    // One screen, no scrolling: the QR and what the glasses see stay in view together while aiming.
     return Scaffold(
       appBar: AppBar(title: const Text('Pasangkan kacamata')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-        children: [
-          if (payload == null) ...[
-            TextField(controller: _ssid, decoration: const InputDecoration(labelText: 'Nama WiFi')),
-            TextField(
-              controller: _pass,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'Kata sandi WiFi'),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: _busy ? null : _make, child: Text(_busy ? 'Membuat…' : 'Buat QR')),
-            const SizedBox(height: 16),
-            // where the QR will be; the server's refusal shows here meanwhile
-            AspectRatio(
-              aspectRatio: 1,
-              child: Container(
-                alignment: Alignment.center,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
-                child: Text(
-                  _error.isEmpty ? 'QR muncul di sini' : _error,
-                  textAlign: TextAlign.center,
-                  style: t.bodyMedium?.copyWith(color: _error.isEmpty ? null : c.error),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (payload == null) ...[
+              TextField(controller: _ssid, decoration: const InputDecoration(labelText: 'Nama WiFi')),
+              TextField(
+                controller: _pass,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Kata sandi WiFi'),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: _busy ? null : _make, child: Text(_busy ? 'Membuat…' : 'Buat QR')),
+              const SizedBox(height: 16),
+            ],
+            // the QR as big as the space allows, square; the placeholder (or the server's refusal) holds its place
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, box) => Center(
+                  child: SizedBox.square(
+                    dimension: box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight,
+                    child: payload != null
+                        // white all around: the quiet zone the scanner needs, in the dark theme too
+                        ? Container(
+                            color: Colors.white,
+                            padding: const EdgeInsets.all(16),
+                            child: QrImageView(data: payload, backgroundColor: Colors.white, padding: EdgeInsets.zero),
+                          )
+                        : Container(
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: c.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              _error.isEmpty ? 'QR muncul di sini' : _error,
+                              textAlign: TextAlign.center,
+                              style: t.bodyMedium?.copyWith(color: _error.isEmpty ? null : c.error),
+                            ),
+                          ),
+                  ),
                 ),
               ),
             ),
-          ] else ...[
-            // white all around: the quiet zone the scanner needs, in the dark theme too
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.all(16),
-              child: QrImageView(data: payload, backgroundColor: Colors.white),
-            ),
-            const SizedBox(height: 12),
-            Text('Arahkan kacamata ke QR ini', style: t.bodyLarge, textAlign: TextAlign.center),
+            if (payload != null) ...[
+              const SizedBox(height: 8),
+              Text('Arahkan kacamata ke QR ini', style: t.bodyLarge, textAlign: TextAlign.center),
+            ],
+            const SizedBox(height: 16),
+            Text('Yang dilihat kacamata', style: t.titleSmall),
+            const SizedBox(height: 8),
+            SizedBox(height: 140, child: _CameraView(widget.bridge)),
           ],
-          const SizedBox(height: 24),
-          Text('Yang dilihat kacamata', style: t.titleMedium),
-          const SizedBox(height: 8),
-          _CameraView(widget.bridge),
-        ],
+        ),
       ),
     );
   }
@@ -275,13 +307,16 @@ class _CameraView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const waiting = Text('Menunggu kacamata… dekatkan HP ke kacamata');
     final b = bridge;
-    if (b == null) return waiting;
+    // no link without the Bluetooth and mic permissions (the home screen starts it only with both)
+    if (b == null) return const Text('Bluetooth atau izin belum aktif');
     return ValueListenableBuilder(
       valueListenable: b.scan,
-      builder: (_, s, _) =>
-          s == null ? waiting : AspectRatio(aspectRatio: s.$1 / s.$2, child: CustomPaint(painter: _Gray(s))),
+      builder: (_, s, _) => s == null
+          ? const Text('Menunggu kacamata… dekatkan HP ke kacamata')
+          : Center(
+              child: AspectRatio(aspectRatio: s.$1 / s.$2, child: CustomPaint(painter: _Gray(s))),
+            ),
     );
   }
 }
