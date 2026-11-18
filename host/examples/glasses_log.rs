@@ -22,9 +22,10 @@ fn main() {
         d.push::<Response>(&buf[..n], |m| match m {
             Some(Response::Log(s)) => println!("{:6.1}s log: {s}", t0.elapsed().as_secs_f32()),
             Some(Response::Info(i)) => println!(
-                "{:6.1}s info: up {} ms, reset {}, paired {}, assistant: {}",
+                "{:6.1}s info: up {} ms, {} °C, reset {}, paired {}, assistant: {}",
                 t0.elapsed().as_secs_f32(),
                 i.uptime_ms,
+                i.temp_c.map_or("-".into(), |t| format!("{t:.0}")),
                 i.reset_reason,
                 i.paired,
                 i.assistant

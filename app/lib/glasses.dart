@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -159,6 +160,7 @@ class _PairingPageState extends State<PairingPage> {
   @override
   void initState() {
     super.initState();
+    widget.bridge?.pairStatus.addListener(_buzz);
     // Android names the WiFi only with the location permission (onboarding asks for it), in quotes.
     NetworkInfo().getWifiName().then((n) {
       final s = n?.replaceAll('"', '');
@@ -166,8 +168,15 @@ class _PairingPageState extends State<PairingPage> {
     }, onError: (_) {});
   }
 
+  /// Buzz when the glasses have read the QR ("wifi" is their first state after a scan) and when pairing succeeds.
+  void _buzz() {
+    final s = widget.bridge?.pairStatus.value?.$1;
+    if (s == 'wifi' || s == 'berhasil') HapticFeedback.heavyImpact();
+  }
+
   @override
   void dispose() {
+    widget.bridge?.pairStatus.removeListener(_buzz);
     _poll?.cancel();
     _expiry?.cancel();
     _ssid.dispose();
