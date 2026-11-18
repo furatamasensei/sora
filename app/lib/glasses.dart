@@ -174,6 +174,18 @@ class _PairingPageState extends State<PairingPage> {
     if (s == 'wifi' || s == 'berhasil') HapticFeedback.heavyImpact();
   }
 
+  /// After a failed attempt: back to the form (fix the WiFi password, new code), the glasses keep scanning.
+  void _reset(Bridge b) {
+    _poll?.cancel();
+    _expiry?.cancel();
+    b.pairStatus.value = null;
+    b.scan.value = null; // the frame from before the attempt is stale
+    setState(() {
+      _payload = null;
+      _error = '';
+    });
+  }
+
   @override
   void dispose() {
     widget.bridge?.pairStatus.removeListener(_buzz);
@@ -305,18 +317,25 @@ class _PairingPageState extends State<PairingPage> {
             if (widget.bridge case final b?)
               ValueListenableBuilder(
                 valueListenable: b.pairStatus,
-                builder: (_, p, _) => p == null
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
+                builder: (_, p, _) {
+                  if (p == null) return const SizedBox.shrink();
+                  final failed = const {'wifi_gagal', 'ditolak', 'gagal'}.contains(p.$1);
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Column(
+                      children: [
+                        Text(
                           p.$2,
                           textAlign: TextAlign.center,
-                          style: t.bodySmall?.copyWith(
-                            color: const {'wifi_gagal', 'ditolak', 'gagal'}.contains(p.$1) ? c.error : null,
-                          ),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.bodySmall?.copyWith(color: failed ? c.error : null),
                         ),
-                      ),
+                        if (failed) TextButton(onPressed: () => _reset(b), child: const Text('Coba lagi')),
+                      ],
+                    ),
+                  );
+                },
               ),
           ],
         ),
