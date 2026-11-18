@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use yui_core::pairing::{parse_qr, Qr, SERVER};
 use yui_core::Http;
 use base64::Engine;
+use esp_idf_svc::hal::task::thread::{MallocCap, ThreadSpawnConfiguration};
 
 /// The WiFi STA MAC as `AABBCCDDEEFF`.
 pub fn device_id() -> String {
@@ -47,20 +48,7 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
         };
         no_frame = 0;
         let (w, h, t0) = (f.width() as usize, f.height() as usize, now_us());
-        let mut img = rqrr::PreparedImage::prepare_from_greyscale(w, h, |x, y| f.data()[y * w + x]);
-        let grids = img.detect_grids();
-        let mut text = None;
-        let mut dec = String::from("-");
-        for g in &grids {
-            match g.decode() {
-                Ok((_, t)) => {
-                    dec = format!("ok, {} byte", t.len()); // length only: the payload holds the WiFi password
-                    text = Some(t);
-                    break;
-                }
-                Err(e) => dec = format!("gagal: {e}"),
-            }
-        }
+        let (ngrids, text, dec) = scan_qr(f.data(), w, h);
         if last_scan.elapsed() >= Duration::from_secs(2) {
             last_scan = Instant::now();
             let (mut n, mut sum, mut sq) = (0f32, 0f32, 0f32);
@@ -72,7 +60,7 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
             }
             let mean = sum / n.max(1.0);
             let sd = (sq / n.max(1.0) - mean * mean).max(0.0).sqrt();
-            send(tx, &Response::Log(format!("[scan] frame {w}x{h}, terang rata2 {mean:.0}, kontras {sd:.0}, grid QR {}, decode {dec}", grids.len())));
+            send(tx, &Response::Log(format!("[scan] frame {w}x{h}, terang rata2 {mean:.0}, kontras {sd:.0}, grid QR {ngrids}, decode {dec}")));
         }
         let preview = last_thumb.elapsed() >= Duration::from_millis(500) && crate::phone::device().is_some();
         if preview {
@@ -120,6 +108,43 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
             }
         }
     }
+}
+
+/// Finds and decodes a QR: (grids found, text, decode status). Runs on its own short-lived thread
+/// with a PSRAM stack: rqrr's decode alone has a ~26 KB stack frame and overflowed the engine thread's
+/// 24 KB (heap corruption, crash in the GDMA ISR); 48 KB overflowed too. This code must never touch flash/NVS.
+fn scan_qr(px: &[u8], w: usize, h: usize) -> (usize, Option<String>, String) {
+    let work = move || {
+        let mut img = rqrr::PreparedImage::prepare_from_greyscale(w, h, |x, y| px[y * w + x]);
+        let grids = img.detect_grids();
+        let (mut text, mut dec) = (None, String::from("-"));
+        for g in &grids {
+            match g.decode() {
+                Ok((_, t)) => {
+                    dec = format!("ok, {} byte", t.len()); // length only: the payload holds the WiFi password
+                    text = Some(t);
+                    break;
+                }
+                Err(e) => dec = format!("gagal: {e}"),
+            }
+        }
+        (grids.len(), text, dec)
+    };
+    std::thread::scope(|s| {
+        let _ = ThreadSpawnConfiguration {
+            name: Some(c"qrscan"), // so a stack overflow report names this task
+            stack_alloc_caps: MallocCap::Spiram | MallocCap::Cap8bit,
+            ..Default::default()
+        }
+        .set();
+        // Measured 2026-11-19: a real QR decode used ~71 KB of this stack (24,784 B of 96 KB left).
+        let h = std::thread::Builder::new().stack_size(96 * 1024).spawn_scoped(s, work);
+        let _ = ThreadSpawnConfiguration::default().set();
+        match h {
+            Ok(h) => h.join().unwrap_or_else(|_| (0, None, "thread QR panik".into())),
+            Err(e) => (0, None, format!("thread QR gagal: {e}")),
+        }
+    })
 }
 
 /// Size of the scan thumbnail sent to the phone.
