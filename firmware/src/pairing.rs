@@ -90,19 +90,23 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
             continue;
         };
         log(format!("QR terbaca: WiFi {}", qr.ssid));
+        status("wifi", &format!("QR terbaca, menyambung WiFi {}…", qr.ssid));
         match claim(board, &qr) {
             Ok(token) => {
                 if let Err(e) = store(nvs, &qr, &token) {
                     log(format!("gagal menyimpan: {e}"));
+                    status("gagal", &format!("Gagal menyimpan: {e}"));
                     failed = Some((text, Instant::now()));
                     continue;
                 }
                 log("kacamata terpasang ke akun, mulai ulang".into());
+                status("berhasil", "Berhasil! Kacamata terpasang ke akun, memulai ulang…");
                 led::set(Led::On);
                 std::thread::sleep(Duration::from_millis(200)); // let the log and LED frame go out
                 unsafe { esp_idf_svc::sys::esp_restart() }
             }
-            Err(e) => {
+            Err((state, e)) => {
+                status(state, &e);
                 log(e);
                 failed = Some((text, Instant::now()));
             }
@@ -166,19 +170,30 @@ fn thumbnail(px: &[u8], w: usize, h: usize, out: &mut [u8]) {
     }
 }
 
-/// Joins the QR's WiFi and claims the glasses; the device token on success, the reason otherwise.
-fn claim(board: &Arc<Mutex<Board>>, qr: &Qr) -> Result<String, String> {
+/// Pairing progress for the phone's pairing screen, as `{"t":"pair","s":<state>,"m":<message>}`.
+/// States: wifi, wifi_gagal, server, ditolak, gagal, berhasil. Never put the WiFi password in it.
+fn status(s: &str, m: &str) {
+    // send_line isn't serialized against other senders; safe here only because unpaired glasses make no phone calls
+    let _ = crate::phone::send_line(&serde_json::json!({"t": "pair", "s": s, "m": m}).to_string());
+}
+
+/// Joins the QR's WiFi and claims the glasses; the device token on success, (status state, reason) otherwise.
+fn claim(board: &Arc<Mutex<Board>>, qr: &Qr) -> Result<String, (&'static str, String)> {
     match board.lock().unwrap().wifi_connect(&qr.ssid, &qr.password) {
         WifiStatus::Connected { .. } => {}
-        other => return Err(format!("WiFi {} gagal: {other:?}", qr.ssid)),
+        WifiStatus::Failed(e) => return Err(("wifi_gagal", format!("WiFi {} gagal: {e}", qr.ssid))),
+        other => return Err(("wifi_gagal", format!("WiFi {} gagal: {other:?}", qr.ssid))),
     }
+    status("server", "WiFi tersambung, menghubungi server…");
     let body = serde_json::json!({"code": qr.code, "device_id": device_id()}).to_string();
-    let (status, resp) = EspHttp.send("POST", &format!("{SERVER}/devices/claim"), &[("Content-Type", "application/json")], body.as_bytes())?;
+    let (code, resp) = EspHttp
+        .send("POST", &format!("{SERVER}/devices/claim"), &[("Content-Type", "application/json")], body.as_bytes())
+        .map_err(|e| ("gagal", format!("server tidak terjangkau: {e}")))?;
     let v: serde_json::Value = serde_json::from_slice(&resp).unwrap_or_default();
-    match (status, v["token"].as_str(), v["error"].as_str()) {
+    match (code, v["token"].as_str(), v["error"].as_str()) {
         (200, Some(t), _) => Ok(t.to_string()),
-        (_, _, Some(e)) => Err(format!("klaim ditolak ({status}): {e}")),
-        _ => Err(format!("klaim gagal: HTTP {status}")),
+        (_, _, Some(e)) => Err(("ditolak", format!("klaim ditolak ({code}): {e}"))),
+        _ => Err(("gagal", format!("klaim gagal: HTTP {code}"))),
     }
 }
 
