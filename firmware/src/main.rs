@@ -2,6 +2,7 @@
 //! UART0 (CH343, 2 Mbaud). WiFi and BLE are kept for upcoming device-to-device links.
 mod camera;
 mod engine;
+mod led;
 mod net;
 mod phone;
 
@@ -160,6 +161,8 @@ fn main() -> anyhow::Result<()> {
         if let Err(e) = phone::init() {
             send(&tx, &Response::Log(format!("jembatan HP gagal: {e}")));
         }
+        led::set(if engine::paired(&nvs) { led::Led::On } else { led::Led::Pairing });
+        led::spawn(p.pins.gpio48)?;
         // Threads that never touch flash get PSRAM stacks: internal RAM is the scarce part (WiFi, BLE, TLS).
         psram_stacks(true)?;
         let mic_ok = spawn_mic(&tx, p.i2s0, p.pins.gpio41, p.pins.gpio14, p.pins.gpio42)?;
