@@ -74,16 +74,20 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
             let sd = (sq / n.max(1.0) - mean * mean).max(0.0).sqrt();
             send(tx, &Response::Log(format!("[scan] frame {w}x{h}, terang rata2 {mean:.0}, kontras {sd:.0}, grid QR {}, decode {dec}", grids.len())));
         }
-        if last_thumb.elapsed() >= Duration::from_millis(500) && crate::phone::device().is_some() {
+        let preview = last_thumb.elapsed() >= Duration::from_millis(500) && crate::phone::device().is_some();
+        if preview {
             last_thumb = Instant::now();
             thumbnail(f.data(), w, h, &mut thumb);
+        }
+        drop(f); // the camera's only frame buffer: free it before the ~100 ms send
+        if preview {
             line.clear();
             line.push_str(&format!(r#"{{"t":"scan","w":{TW},"h":{TH},"px":""#));
             base64::engine::general_purpose::STANDARD.encode_string(&thumb, &mut line);
             line.push_str("\"}");
+            // send_line isn't serialized against other senders; safe here only because unpaired glasses make no phone calls
             let _ = crate::phone::send_line(&line);
         }
-        drop(f);
         if timed < 3 {
             timed += 1;
             log(format!("pindai {w}x{h}: {} ms", (now_us() - t0) / 1000));

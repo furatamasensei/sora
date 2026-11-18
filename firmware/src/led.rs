@@ -1,4 +1,5 @@
-//! White status LED (WS2812 on GPIO48): off, steady (paired) or blinking (waiting to be paired).
+//! White status LED (WS2812 on GPIO48): off, dim steady (paired) or a bright aircraft-strobe double flash
+//! (waiting to be paired).
 use esp_idf_svc::hal::gpio::OutputPin;
 use esp_idf_svc::hal::rmt::config::{MemoryAccess, TxChannelConfig};
 use esp_idf_svc::hal::rmt::encoder::simple_encoder::{EncoderCallback, NotEnoughSpace, SimpleEncoder, SymbolBuffer};
@@ -17,6 +18,9 @@ pub enum Led {
 static STATE: AtomicU8 = AtomicU8::new(Led::Off as u8);
 const RES: Hertz = Hertz(10_000_000); // 1 tick = 0.1 us
 const DIM: [u8; 3] = [8, 8, 8]; // GRB
+const BRIGHT: [u8; 3] = [255, 255, 255];
+/// Pairing: (lit, ms) steps of the double flash.
+const STROBE: [(bool, u64); 4] = [(true, 80), (false, 120), (true, 80), (false, 1000)];
 
 pub fn set(state: Led) {
     STATE.store(state as u8, Ordering::Relaxed);
@@ -58,22 +62,24 @@ pub fn spawn(log: crate::Tx, pin: impl OutputPin + 'static) -> anyhow::Result<()
             Ok(e) => e,
             Err(e) => return crate::send(&log, &protocol::Response::Log(format!("LED gagal init: {e}"))),
         };
-        let (mut lit, mut last) = (false, None);
+        let (mut step, mut last) = (0, None);
         loop {
-            let s = STATE.load(Ordering::Relaxed);
-            let want = match s {
-                1 => true,
-                2 => !lit,
-                _ => false,
+            let (color, ms) = match STATE.load(Ordering::Relaxed) {
+                1 => (DIM, 100),
+                2 => {
+                    let (lit, ms) = STROBE[step];
+                    step = (step + 1) % STROBE.len();
+                    (if lit { BRIGHT } else { [0; 3] }, ms)
+                }
+                _ => ([0; 3], 100),
             };
-            if last != Some((s, want)) {
+            if last != Some(color) {
                 // A failed frame leaves `last` unchanged so it is retried.
-                if tx.send_and_wait(&mut enc, &[if want { DIM } else { [0; 3] }], &Default::default()).is_ok() {
-                    last = Some((s, want));
+                if tx.send_and_wait(&mut enc, &[color], &Default::default()).is_ok() {
+                    last = Some(color);
                 }
             }
-            lit = want;
-            std::thread::sleep(Duration::from_millis(if s == 2 { 250 } else { 100 }));
+            std::thread::sleep(Duration::from_millis(ms));
         }
     })?;
     Ok(())
