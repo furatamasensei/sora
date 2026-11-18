@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use yui_core::pairing::{parse_qr, Qr, SERVER};
 use yui_core::Http;
+use base64::Engine;
 
 /// The WiFi STA MAC as `AABBCCDDEEFF`.
 pub fn device_id() -> String {
@@ -30,7 +31,9 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
     let mut failed: Option<(String, Instant)> = None;
     let mut timed = 0;
     let (mut last_scan, mut no_frame) = (Instant::now(), 0u32);
-        loop {
+    // The camera's view for the phone's pairing screen (aiming); buffers made once, a frame allocates nothing.
+    let (mut thumb, mut line, mut last_thumb) = (vec![0u8; TW * TH], String::with_capacity(6600), Instant::now());
+    loop {
         std::thread::sleep(Duration::from_millis(300));
         if !cam {
             continue; // shortcut: no camera, no pairing; nothing else to do until it is repaired
@@ -71,6 +74,15 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
             let sd = (sq / n.max(1.0) - mean * mean).max(0.0).sqrt();
             send(tx, &Response::Log(format!("[scan] frame {w}x{h}, terang rata2 {mean:.0}, kontras {sd:.0}, grid QR {}, decode {dec}", grids.len())));
         }
+        if last_thumb.elapsed() >= Duration::from_millis(500) && crate::phone::device().is_some() {
+            last_thumb = Instant::now();
+            thumbnail(f.data(), w, h, &mut thumb);
+            line.clear();
+            line.push_str(&format!(r#"{{"t":"scan","w":{TW},"h":{TH},"px":""#));
+            base64::engine::general_purpose::STANDARD.encode_string(&thumb, &mut line);
+            line.push_str("\"}");
+            let _ = crate::phone::send_line(&line);
+        }
         drop(f);
         if timed < 3 {
             timed += 1;
@@ -102,6 +114,25 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
                 log(e);
                 failed = Some((text, Instant::now()));
             }
+        }
+    }
+}
+
+/// Size of the scan thumbnail sent to the phone.
+const TW: usize = 80;
+const TH: usize = 60;
+
+/// Box-averages a `w`x`h` gray frame down to `TW`x`TH`.
+fn thumbnail(px: &[u8], w: usize, h: usize, out: &mut [u8]) {
+    let (bw, bh) = (w / TW, h / TH);
+    for ty in 0..TH {
+        for tx in 0..TW {
+            let mut sum = 0u32;
+            for y in ty * bh..(ty + 1) * bh {
+                let row = y * w + tx * bw;
+                sum += px[row..row + bw].iter().map(|&p| p as u32).sum::<u32>();
+            }
+            out[ty * TW + tx] = (sum / (bw * bh).max(1) as u32) as u8;
         }
     }
 }

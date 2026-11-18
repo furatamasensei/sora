@@ -5,6 +5,7 @@
 //! phone → glasses (write `RX`):  {"t":"hello","device":"Pixel 8","tools":[…]}  {"t":"result","id":7,"ok":true,"text":"…"}
 //!                                {"t":"loc","lat":-7.6,"lon":111.9}
 //! glasses → phone (notify `TX`): {"t":"call","id":7,"name":"telepon","args":{…}}
+//!                                {"t":"scan","w":80,"h":60,"px":"<base64 gray>"}  (unpaired: what the camera sees)
 //!
 //! Without a phone connected none of these tools are offered, so the glasses never wait on one.
 use esp32_nimble::utilities::mutex::Mutex as NimbleMutex;
@@ -182,7 +183,7 @@ pub fn verify(pcm: &[i16], voiceprint: &str) -> Result<std::sync::mpsc::Receiver
 }
 
 /// One JSON line as notifications no bigger than the negotiated MTU allows.
-fn send_line(line: &str) -> Result<(), String> {
+pub fn send_line(line: &str) -> Result<(), String> {
     let ch = TX_CHAR.get().ok_or("jembatan HP belum siap")?;
     let mtu = with(|s| s.mtu).max(23);
     let mut data = line.as_bytes().to_vec();
