@@ -10,8 +10,9 @@ import 'package:nativeapi/nativeapi.dart' as na;
 import 'package:window_manager/window_manager.dart';
 
 import 'src/bindings/bindings.dart';
+import 'common.dart';
 import 'island.dart';
-import 'main.dart' show islandMode, themeMode;
+import 'main.dart' show islandMode;
 import 'voice_glow.dart';
 import 'voice_ring.dart';
 
@@ -302,7 +303,7 @@ class _DesktopHomeState extends State<DesktopHome> {
       overflow: TextOverflow.ellipsis,
       style: style?.copyWith(color: color),
     );
-    if (shimmer) label = _Shimmer(key: ValueKey('shimmer $text'), child: label);
+    if (shimmer) label = Shimmer(key: ValueKey('shimmer $text'), child: label);
     final animated = AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: label);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -331,10 +332,10 @@ class _DesktopHomeState extends State<DesktopHome> {
           children: [
             const _TitleBar(),
             Expanded(
-              child: _OrbWithText(
+              child: OrbWithText(
                 orb: VoiceRing(state: VoiceRingState.listening, level: _voice),
                 children: [
-                  if (_showHeard) _Transcript(v.heard, v.heardId),
+                  if (_showHeard) Transcript(v.heard, v.heardId),
                   Text(
                     'Rekam suara ${v.enrollStep}/${v.enrollTotal}: ucapkan',
                     style: Theme.of(context).textTheme.bodyLarge,
@@ -360,7 +361,7 @@ class _DesktopHomeState extends State<DesktopHome> {
                     child: VoiceGlow(level: _micLevel, active: _talking),
                   ),
                 ),
-                _OrbWithText(
+                OrbWithText(
                   orb: VoiceRing(
                     state: switch (v?.listen) {
                       // the reply playing: speaking, not processing (its fast spin on top of the voice jittered)
@@ -375,7 +376,7 @@ class _DesktopHomeState extends State<DesktopHome> {
                     level: _voice,
                   ),
                   children: [
-                    if (v != null && _showHeard) _Transcript(v.heard, v.heardId),
+                    if (v != null && _showHeard) Transcript(v.heard, v.heardId),
                     if (v != null && v.aiMissing.isNotEmpty)
                       Text('Asisten mati: isi ${v.aiMissing.join(', ')} di ${v.envPath}', textAlign: TextAlign.center),
                   ],
@@ -422,7 +423,7 @@ class _DesktopHomeState extends State<DesktopHome> {
                           ),
                         ),
                       ),
-                      const _ThemeSwitch(),
+                      const ThemeSwitch(),
                     ],
                   ),
                 ),
@@ -432,10 +433,10 @@ class _DesktopHomeState extends State<DesktopHome> {
                   child: Row(
                     spacing: 21,
                     children: [
-                      _Device(icon: TablerIcons.deviceMobile, label: 'HP', on: v?.phoneLinked ?? false),
+                      DeviceIcon(icon: TablerIcons.deviceMobile, label: 'HP', on: v?.phoneLinked ?? false),
                       // This app is the desktop, so it's online whenever it's drawing.
-                      const _Device(icon: TablerIcons.deviceDesktop, label: 'Komputer', on: true),
-                      _Device(
+                      const DeviceIcon(icon: TablerIcons.deviceDesktop, label: 'Komputer', on: true),
+                      DeviceIcon(
                         icon: TablerIcons.eyeglass,
                         label: 'Kacamata',
                         on: v?.linkState == 'ok',
@@ -449,137 +450,6 @@ class _DesktopHomeState extends State<DesktopHome> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// The orb with its text below, centred as one group: when text appears it pushes the orb up, and the orb
-/// glides back to dead centre when it goes (height animated, text cross-faded).
-class _OrbWithText extends StatelessWidget {
-  const _OrbWithText({required this.orb, required this.children});
-  final Widget orb;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        orb,
-        AnimatedSize(
-          duration: const Duration(milliseconds: 400),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: SizedBox(
-            width: 350,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: children.isEmpty
-                  ? const SizedBox(key: ValueKey('none'), width: 350)
-                  : Padding(
-                      key: const ValueKey('text'),
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Column(spacing: 16, children: children),
-                    ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// What speech-to-text hears, live while talking: plain text, 24 px, weight 500, centred, at most 350 px
-/// wide. A new utterance pushes the previous one up and out (fade up); live partials of the same one
-/// update in place.
-class _Transcript extends StatelessWidget {
-  const _Transcript(this.text, this.id);
-  final String text;
-  final int id;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 350),
-    child: AnimatedSwitcher(
-      duration: const Duration(milliseconds: 350),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (current, previous) =>
-          Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [...previous, ?current]),
-      transitionBuilder: (child, anim) {
-        // in from below; the outgoing one plays the animation in reverse, so it rises on its way out
-        final incoming = child.key == ValueKey(id);
-        final slide = Tween(begin: Offset(0, incoming ? 0.6 : -0.6), end: Offset.zero).animate(anim);
-        return FadeTransition(
-          opacity: anim,
-          child: SlideTransition(position: slide, child: child),
-        );
-      },
-      child: Text(
-        text,
-        key: ValueKey(id),
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500),
-      ),
-    ),
-  );
-}
-
-/// Light/dark switch with the theme's icon (sun or moon) in its thumb.
-class _ThemeSwitch extends StatelessWidget {
-  const _ThemeSwitch();
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Tooltip(
-      message: dark ? 'Mode gelap' : 'Mode terang',
-      child: Switch(
-        value: dark,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        thumbIcon: WidgetStatePropertyAll(Icon(dark ? TablerIcons.moon : TablerIcons.sun)),
-        onChanged: (on) => themeMode.value = on ? ThemeMode.dark : ThemeMode.light,
-      ),
-    );
-  }
-}
-
-/// A light sweeping across the text, for "Sora is working on it" lines.
-class _Shimmer extends StatefulWidget {
-  const _Shimmer({super.key, required this.child});
-  final Widget child;
-
-  @override
-  State<_Shimmer> createState() => _ShimmerState();
-}
-
-class _ShimmerState extends State<_Shimmer> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final base = cs.onSurfaceVariant, light = cs.primary;
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, child) => ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (bounds) {
-          final t = _c.value * 2 - 0.5; // the highlight travels from just before the start to past the end
-          return LinearGradient(
-            colors: [base, light, base],
-            stops: [(t - 0.25).clamp(0.0, 1.0), t.clamp(0.0, 1.0), (t + 0.25).clamp(0.0, 1.0)],
-          ).createShader(bounds);
-        },
-        child: child,
-      ),
-      child: widget.child,
     );
   }
 }
@@ -619,25 +489,6 @@ class _WinButton extends StatelessWidget {
   // Never takes keyboard focus, like OS caption buttons: otherwise minimize stays highlighted after restore.
   Widget build(BuildContext context) => ExcludeFocus(
     child: IconButton(tooltip: tooltip, iconSize: 16, icon: Icon(icon), onPressed: onTap),
-  );
-}
-
-/// Device icon: full opacity = connected, faded = not.
-class _Device extends StatelessWidget {
-  const _Device({required this.icon, required this.label, required this.on, this.detail});
-  final IconData icon;
-  final String label;
-  final bool on;
-  final String? detail;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: '$label: ${on ? 'terhubung' : 'tidak terhubung'}${detail == null ? '' : ' ($detail)'}',
-    child: AnimatedOpacity(
-      opacity: on ? 1 : 0.3,
-      duration: const Duration(milliseconds: 200),
-      child: Icon(icon, size: 20),
-    ),
   );
 }
 

@@ -55,6 +55,16 @@ pub fn save_config(nvs: &EspDefaultNvsPartition, env: &str) -> Result<(), String
     n.set_str("env", env).map_err(|e| format!("NVS: {e}"))
 }
 
+/// Stores the owner's voiceprint sent by the app (empty = forget it).
+pub fn save_voiceprint(nvs: &EspDefaultNvsPartition, json: &str) -> Result<(), String> {
+    let mut n = EspNvs::new(nvs.clone(), NVS_NS, true).map_err(|e| e.to_string())?;
+    if json.is_empty() {
+        return n.remove("vp").map(|_| ()).map_err(|e| format!("NVS: {e}"));
+    }
+    yui_core::voice::Voiceprint::from_json(json).ok_or("voiceprint rusak")?;
+    n.set_str("vp", json).map_err(|e| format!("NVS: {e}"))
+}
+
 fn env_var<'a>(env: &'a str, key: &str) -> Option<&'a str> {
     env.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == key).map(|(_, v)| v.trim().trim_matches('"'))
 }
@@ -203,7 +213,16 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
     let mut listen = Listen::Idle;
     let mut cam_until: Option<Instant> = None;
     let mut mark_id = 1_000_000u32; // apart from the app's ids
+    let mut lan: Option<yui_core::claim::Lan> = None;
+    let mut health = Instant::now();
     loop {
+        // Internal RAM over time: running out of it once broke every HTTPS upload (TLS "Failed to allocate").
+        if health.elapsed() > Duration::from_secs(600) {
+            health = Instant::now();
+            use esp_idf_svc::sys::{heap_caps_get_free_size, heap_caps_get_minimum_free_size, MALLOC_CAP_INTERNAL};
+            let (free, min) = unsafe { (heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)) };
+            send(&tx, &Response::Log(format!("[yui] RAM internal bebas {free} B (terendah {min} B)")));
+        }
         if crate::RELOAD.swap(false, Ordering::Relaxed) {
             agent = None; // new settings from the app: reload them, reconnect WiFi
             wifi_ok = false;
@@ -253,6 +272,9 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
                         *crate::IP.lock().unwrap() = Some(addr.octets());
                     }
                     set_status(format!("siap (mandiri) via WiFi {ssid}, IP {ip}: ucapkan \"{}\"", a.cfg.wake));
+                    if lan.is_none() {
+                        lan = yui_core::claim::Lan::start("kacamata").map_err(|e| send(&tx, &Response::Log(format!("[yui] {e}")))).ok();
+                    }
                     send(&tx, &Response::Log(format!("[yui] mandiri aktif via WiFi {ssid}")));
                 }
                 other => {
@@ -267,6 +289,9 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
         }
         set_status(format!("mandiri via WiFi: ucapkan \"{}\"", a.cfg.wake));
         LISTEN.store(true, Ordering::Relaxed);
+        if let Some(l) = &lan {
+            l.tick();
+        }
         let Ok(chunk) = mic_rx.recv_timeout(Duration::from_millis(200)) else {
             tick(&mut listen, &mut cam_until, &vad);
             continue;
@@ -279,6 +304,18 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
         }
         tick(&mut listen, &mut cam_until, &vad);
         for u in done {
+            // The laptop or the phone may have heard it too: the clearest one answers.
+            if let (Listen::Idle, Some(l)) = (listen, &lan) {
+                let (score, end, at) = (yui_core::claim::clarity(&u.pcm, vad.noise()), yui_core::claim::ended_ms(u.tail_secs), Instant::now());
+                if l.claim(score, end) {
+                    std::thread::sleep(yui_core::claim::WINDOW);
+                    h.event(Event::Log(l.verdict(score, end)));
+                    if l.beaten(score, end, at) {
+                        h.event(Event::Log("🤝 perangkat lain mendengar lebih jelas, dia yang menjawab".into()));
+                        continue;
+                    }
+                }
+            }
             mark_id += 1;
             let mark = board.lock().unwrap().mark(mark_id, (u.tail_secs * 1000.0) as u32).then_some(mark_id);
             match handle(a, &h, &out, listen, u, mark) {
@@ -325,11 +362,29 @@ fn tick(listen: &mut Listen, cam_until: &mut Option<Instant>, vad: &Vad) {
 
 fn handle(agent: &mut Agent, host: &Arc<FwHost>, out: &I2sOut, listen: Listen, u: Utterance, mark: Option<u32>) -> Result<Listen, String> {
     let Stt::Api(stt_ep) = agent.cfg.stt.clone() else { return Err("STT harus lewat API".into()) };
+    // Owner check like the apps', with the model on the linked phone: asked before STT, read after it.
+    let vp = host.load("vp").and_then(|j| yui_core::voice::Voiceprint::from_json(&j).map(|v| (v, j)));
+    let check = vp.as_ref().map(|(_, j)| crate::phone::verify(&u.pcm, j));
     let mut stt = |pcm: &[i16], prompt: Option<&str>| speech::transcribe(&EspHttp, &stt_ep, pcm, prompt);
     let heard = match listen {
         Listen::Idle => hear_wake(&mut stt, &**host, &agent.cfg.wake, &u.pcm)?,
         Listen::Awake(_) => hear_command(&mut stt, &**host, &agent.cfg, &u.pcm)?,
     };
+    if heard != Heard::NotWake {
+        match (check, &vp) {
+            (Some(Ok(rx)), Some((v, _))) => match rx.recv_timeout(Duration::from_secs(4)).map(|(ok, t)| if ok { t.parse::<f32>().map_err(|e| e.to_string()) } else { Err(t) }) {
+                Ok(Ok(score)) if score >= v.threshold => host.event(Event::Log(format!("suara: skor {score:.2} (ambang {:.2}) → pemilik", v.threshold))),
+                Ok(Ok(score)) => {
+                    host.event(Event::Log(format!("suara: skor {score:.2} (ambang {:.2}) → bukan pemilik, diabaikan", v.threshold)));
+                    return Ok(listen);
+                }
+                Ok(Err(e)) => host.event(Event::Log(format!("cek suara pemilik gagal ({e}), tetap dijawab"))),
+                Err(_) => host.event(Event::Log("cek suara pemilik: HP tidak menjawab, tetap dijawab".into())),
+            },
+            (Some(Err(e)), _) => host.event(Event::Log(format!("tanpa cek suara pemilik: {e}"))),
+            _ => host.event(Event::Log("tanpa cek suara pemilik: belum direkam (rekam di app laptop)".into())),
+        }
+    }
     let text = match heard {
         Heard::NotWake => return Ok(listen),
         Heard::WakeOnly => {

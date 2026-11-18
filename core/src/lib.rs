@@ -2,13 +2,17 @@
 //! WiFi/4G) and the companion apps (laptop, phone). Everything platform-specific comes in through two
 //! traits: [`Http`] (the network stack) and [`Host`] (camera, storage, clock, sound, status).
 pub mod agent;
+pub mod claim;
 pub mod config;
 pub mod net;
 pub mod speech;
 pub mod text;
 pub mod time;
 pub mod tools;
+#[cfg(feature = "ureq")]
+pub mod ureq_http;
 pub mod vad;
+pub mod voice;
 
 pub use agent::Agent;
 pub use config::{parse_config, Config, Endpoint, Stt};

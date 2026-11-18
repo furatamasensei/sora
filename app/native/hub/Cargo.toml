@@ -23,5 +23,12 @@ tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
 
 # The computer side of Yui (link, presence, voice, assistant). On Android the app is the phone
 # companion and talks Bluetooth from Dart, so the hub stays empty there.
+[target.'cfg(target_os = "android")'.dependencies]
+ndk = { version = "0.9", default-features = false, features = ["audio"] }
+protocol = { path = "../../../protocol" }
+serde_json = "1.0.154"
+yui-core = { path = "../../../core", features = ["ureq", "tract"] }
+base64 = "0.23"
+
 [target.'cfg(not(target_os = "android"))'.dependencies]
 yui-host = { path = "../../../host" }

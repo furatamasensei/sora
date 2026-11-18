@@ -134,8 +134,8 @@ pub fn location() -> Option<(f64, f64)> {
     with(|s| s.location)
 }
 
-/// Runs a phone tool and waits for its answer (the phone may need to show a dialog or start an app).
-pub fn call(name: &str, args: &Value, timeout: Duration) -> Result<String, String> {
+/// Sends `msg` with a fresh `id`; the phone's `result` for that id arrives on the returned channel.
+fn request(mut msg: Value) -> Result<(u32, std::sync::mpsc::Receiver<(bool, String)>), String> {
     let (tx, rx) = sync_channel(1);
     let id = with(|s| {
         s.next_id = s.next_id.wrapping_add(1);
@@ -146,7 +146,17 @@ pub fn call(name: &str, args: &Value, timeout: Duration) -> Result<String, Strin
         with(|s| s.pending.remove(&id));
         return Err("HP tidak terhubung".into());
     }
-    send_line(&json!({"t": "call", "id": id, "name": name, "args": args}).to_string())?;
+    msg["id"] = id.into();
+    if let Err(e) = send_line(&msg.to_string()) {
+        with(|s| s.pending.remove(&id));
+        return Err(e);
+    }
+    Ok((id, rx))
+}
+
+/// Runs a phone tool and waits for its answer (the phone may need to show a dialog or start an app).
+pub fn call(name: &str, args: &Value, timeout: Duration) -> Result<String, String> {
+    let (id, rx) = request(json!({"t": "call", "name": name, "args": args}))?;
     match rx.recv_timeout(timeout) {
         Ok((true, text)) => Ok(text),
         Ok((false, text)) => Err(text),
@@ -155,6 +165,20 @@ pub fn call(name: &str, args: &Value, timeout: Duration) -> Result<String, Strin
             Err("HP tidak menjawab".into())
         }
     }
+}
+
+/// Owner check on the phone (it runs the voice model; the glasses can't): sends the features of the
+/// utterance's first 1.5 s part, quantized, with the voiceprint. The phone's result text is the similarity.
+pub fn verify(pcm: &[i16], voiceprint: &str) -> Result<std::sync::mpsc::Receiver<(bool, String)>, String> {
+    use base64::Engine;
+    use yui_core::voice;
+    let first = voice::parts(pcm).into_iter().next().ok_or("ucapan kosong")?;
+    let (f, n) = voice::features(first);
+    if n < voice::MIN_FRAMES {
+        return Err("ucapan terlalu pendek".into());
+    }
+    let b64 = base64::engine::general_purpose::STANDARD.encode(voice::quantize(&f));
+    request(json!({"t": "voice", "n": n, "f": b64, "vp": voiceprint})).map(|(_, rx)| rx)
 }
 
 /// One JSON line as notifications no bigger than the negotiated MTU allows.

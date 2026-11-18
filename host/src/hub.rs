@@ -3,7 +3,7 @@
 use crate::assistant::{self, Job, Next, Out};
 use crate::link::{self, Event, Link};
 use crate::presence::{self, Presence};
-use crate::{speaker, Notify};
+use crate::{ears, speaker, Notify};
 use protocol::*;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
@@ -177,7 +177,14 @@ pub struct Hub {
     chat: Vec<ChatItem>,
     ai_status: Option<String>,
     listen: Listen,
-    vad: Vad,
+    /// One VAD per ear ([`ears::GLASSES`], [`ears::LAPTOP`]); `pick` answers a sentence heard by both once.
+    ears: [Vad; 2],
+    pick: ears::Pick,
+    laptop_mic: Option<std::sync::mpsc::Receiver<Vec<i16>>>,
+    /// Claims with the other brains on the LAN (glasses on their own, phone) so one "hey sora" is answered once.
+    lan: Option<yui_core::claim::Lan>,
+    /// Utterance waiting for rival claims: (audio, frame mark, our score, speech end in Unix ms, claimed at).
+    claim_wait: Option<(Vec<i16>, Option<u32>, f32, i64, Instant)>,
     /// Noise cancelling for the meter/circle (level + RNNoise voice probability).
     nr: crate::denoise::Denoiser,
     /// Last 3 s of the always-on mic stream (meter + waveform).
@@ -238,7 +245,11 @@ impl Hub {
             chat: vec![],
             ai_status: None,
             listen: Listen::Idle,
-            vad: Vad::default(),
+            ears: Default::default(),
+            pick: Default::default(),
+            laptop_mic: None,
+            lan: None,
+            claim_wait: None,
             nr: Default::default(),
             live: VecDeque::new(),
             last_audio: None,
@@ -259,6 +270,17 @@ impl Hub {
             notice: None,
             started: Instant::now(),
         };
+        match crate::mic::spawn(hub.notify.clone()) {
+            Ok(rx) => {
+                hub.laptop_mic = Some(rx);
+                hub.log("🎙 mic laptop aktif (telinga kedua)");
+            }
+            Err(e) => hub.log(format!("mic laptop tidak tersedia: {e}")),
+        }
+        match yui_core::claim::Lan::start("laptop") {
+            Ok(l) => hub.lan = Some(l),
+            Err(e) => hub.log(e),
+        }
         if !hub.port.is_empty() {
             let p = hub.port.clone();
             hub.connect(p);
@@ -276,6 +298,7 @@ impl Hub {
                 self.log(format!("terhubung ke {} @ {} baud", self.port, BAUD));
                 self.link = Some(l);
                 self.send(Request::GetInfo);
+                self.send_voiceprint();
                 self.ping();
             }
             Err(e) => {
@@ -463,7 +486,7 @@ impl Hub {
             ai,
             chat: self.chat.clone(),
             cam_awake: self.cam_awake(),
-            mic: MicView { speaking: self.vad.speaking(), voice: self.nr.voice, rms, level: ((rms.max(1.0).log10() - 1.5) / 3.0).clamp(0.0, 1.0), wave },
+            mic: MicView { speaking: self.speaking(), voice: self.nr.voice, rms, level: ((rms.max(1.0).log10() - 1.5) / 3.0).clamp(0.0, 1.0), wave },
             aps: self.aps.clone(),
             wifi_scanning: self.wifi_scanning,
             wifi: self.wifi.clone(),
@@ -498,6 +521,12 @@ impl Hub {
         }
     }
 
+    /// The owner's voiceprint (enrolled from the glasses' mic) to the glasses, for their own owner check.
+    fn send_voiceprint(&mut self) {
+        let json = speaker::load_voiceprint().map(|v| v.to_json()).unwrap_or_default();
+        self.send(Request::SetVoiceprint(json));
+    }
+
     fn ping(&mut self) {
         self.ping_seq += 1;
         self.ping_sent.insert(self.ping_seq, Instant::now());
@@ -524,6 +553,29 @@ impl Hub {
         }
         for e in ai_events {
             self.ai_event(e);
+        }
+        let laptop: Vec<Vec<i16>> = self.laptop_mic.as_ref().map(|m| m.try_iter().collect()).unwrap_or_default();
+        for s in laptop {
+            self.on_audio(ears::LAPTOP, s);
+        }
+        if let Some((ear, u)) = self.pick.expire(Instant::now()) {
+            self.on_utterance(ear, u);
+        }
+        if let Some(l) = &self.lan {
+            l.tick();
+        }
+        if self.claim_wait.as_ref().is_some_and(|w| w.4.elapsed() >= yui_core::claim::WINDOW) {
+            let (pcm, photo, score, end, at) = self.claim_wait.take().unwrap();
+            if let Some(v) = self.lan.as_ref().map(|l| l.verdict(score, end)) {
+                self.log(v);
+            }
+            if self.lan.as_ref().is_some_and(|l| l.beaten(score, end, at)) {
+                self.log("🤝 perangkat lain mendengar lebih jelas, dia yang menjawab");
+                self.listen = Listen::Idle;
+                self.pending = None; // what followed belongs to that conversation too
+            } else if let Ok(a) = &self.ai {
+                a.send(Job::Wake { pcm, mark: photo });
+            }
         }
         for e in events {
             match e {
@@ -569,7 +621,7 @@ impl Hub {
                 self.cam_watch(); // idempotent; brings the camera back after a board reset
             }
         }
-        if self.vad.speaking() {
+        if self.speaking() {
             self.cam_until = self.cam_until.map(|t| t.max(Instant::now() + CAM_IDLE));
         }
         if self.cam_until.is_some_and(|t| Instant::now() > t) {
@@ -577,7 +629,7 @@ impl Hub {
             self.send(Request::CamWatch(false));
         }
         if let Listen::Awake(until) = self.listen {
-            if self.vad.speaking() {
+            if self.speaking() {
                 self.listen = Listen::Awake(until.max(Instant::now() + LISTEN_FOR));
             } else if Instant::now() > until {
                 self.listen = Listen::Idle;
@@ -650,40 +702,7 @@ impl Hub {
             Response::Audio(b) => {
                 self.last_audio = Some(Instant::now());
                 let s: Vec<i16> = b.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
-                if assistant::speak_level() > 0.0 {
-                    self.last_spoken = Some(Instant::now());
-                }
-                // Denoised audio feeds only the meter: RNNoise also dims this mic's voice, which kept the
-                // VAD (and so the wake word) from ever triggering. Whisper copes with the raw noise.
-                self.live.extend(self.nr.push(&s));
-                while self.live.len() > MIC_RATE as usize * 3 {
-                    self.live.pop_front();
-                }
-                if self.ai.is_ok() {
-                    let was = self.vad.speaking();
-                    let done = self.vad.push(&s);
-                    // Wake the camera the moment speech starts: it's ready in ~0.15 s, well before the
-                    // utterance ends, which is when the photo is taken.
-                    if !was && (self.vad.speaking() || !done.is_empty()) {
-                        assistant::NEW_UTTERANCE.store(true, std::sync::atomic::Ordering::SeqCst);
-                        self.cam_wake_for(CAM_IDLE);
-                    }
-                    // Barge-in: 1.5 s into speech while it's answering, ask whose voice it is, so a
-                    // "stop / bukan itu…" cuts the reply off without waiting for the sentence to end.
-                    if !self.vad.speaking() {
-                        self.barge_early = false;
-                    } else if self.listen == Listen::Busy && !self.barge_early && self.vad.current().len() >= speaker::PART {
-                        self.barge_early = true;
-                        self.barge_id += 1;
-                        let (id, pcm) = (self.barge_id, self.vad.current().to_vec());
-                        if let Ok(a) = &self.ai {
-                            a.check_barge(id, pcm);
-                        }
-                    }
-                    for u in done {
-                        self.on_utterance(u);
-                    }
-                }
+                self.on_audio(ears::GLASSES, s);
             }
             // BOOT button = "wake" without saying the wake word (like tapping the mic icon).
             Response::Button(true) => {
@@ -738,13 +757,67 @@ impl Hub {
 
     /// Keep the camera awake for at least `d`; starts it if it was asleep (sensor standby saves battery).
     fn cam_wake_for(&mut self, d: Duration) {
+        if self.passive() {
+            return; // any request would pull the away glasses out of standalone
+        }
         if self.cam_until.is_none() {
             self.cam_watch();
         }
         self.cam_until = Some(self.cam_until.unwrap_or(Instant::now()).max(Instant::now() + d));
     }
 
-    fn on_utterance(&mut self, u: Utterance) {
+    fn speaking(&self) -> bool {
+        self.ears.iter().any(Vad::speaking)
+    }
+
+    /// Mic audio from one ear (the glasses' stream, or the laptop's own mic).
+    fn on_audio(&mut self, ear: usize, s: Vec<i16>) {
+        if assistant::speak_level() > 0.0 {
+            self.last_spoken = Some(Instant::now());
+        }
+        // The meter shows the glasses' mic; the laptop's only while the glasses send nothing.
+        if ear == ears::GLASSES || self.last_audio.is_none_or(|t| t.elapsed() > Duration::from_millis(1500)) {
+            // Denoised audio feeds only the meter: RNNoise also dims this mic's voice, which kept the
+            // VAD (and so the wake word) from ever triggering. Whisper copes with the raw noise.
+            self.live.extend(self.nr.push(&s));
+            while self.live.len() > MIC_RATE as usize * 3 {
+                self.live.pop_front();
+            }
+        }
+        if self.ai.is_err() {
+            return;
+        }
+        let was = self.speaking();
+        let done = self.ears[ear].push(&s);
+        // Wake the camera the moment speech starts: it's ready in ~0.15 s, well before the
+        // utterance ends, which is when the photo is taken.
+        if !was && (self.speaking() || !done.is_empty()) {
+            assistant::NEW_UTTERANCE.store(true, std::sync::atomic::Ordering::SeqCst);
+            self.cam_wake_for(CAM_IDLE);
+        }
+        // Barge-in: 1.5 s into speech while it's answering, ask whose voice it is, so a
+        // "stop / bukan itu…" cuts the reply off without waiting for the sentence to end.
+        if !self.speaking() {
+            self.barge_early = false;
+        } else if self.listen == Listen::Busy && !self.barge_early && self.ears[ear].current().len() >= speaker::PART {
+            self.barge_early = true;
+            self.barge_id += 1;
+            let (id, pcm) = (self.barge_id, self.ears[ear].current().to_vec());
+            if let Ok(a) = &self.ai {
+                a.check_barge(id, pcm);
+            }
+        }
+        for u in done {
+            let score = ears::clarity(&u.pcm, self.ears[ear].noise());
+            let other = self.ears[1 - ear].speaking();
+            for (e, u) in self.pick.offer(ear, u, score, other, Instant::now()) {
+                self.on_utterance(e, u);
+            }
+        }
+    }
+
+    fn on_utterance(&mut self, ear: usize, u: Utterance) {
+
         // No human voice in it (noise, a knock): Whisper turns those into "Terima kasih." Measured on the
         // mic's own clips: real speech 46–95 % voice, the "Terima kasih." hallucinations mostly 0–33 %.
         // The reply itself, heard back through the mic: with no voiceprint to tell it from the owner it was
@@ -760,17 +833,28 @@ impl Hub {
             self.log(format!("🔇 diabaikan: bukan suara orang ({:.0}% suara)", share * 100.0));
             return;
         }
+        if ear == ears::LAPTOP {
+            self.log("🎙 didengar lewat mic laptop");
+        }
         if let (Some(_), Ok(a)) = (self.enroll, &self.ai) {
             a.send(Job::Enroll(u.pcm));
             return;
         }
         let photo = self.mark_at(u.tail_secs);
+        if self.listen == Listen::Idle && self.ai.is_ok() {
+            // Tell the other brains how clearly we heard it; wait for theirs only if there are any.
+            let (score, end) = (ears::clarity(&u.pcm, self.ears[ear].noise()), yui_core::claim::ended_ms(u.tail_secs));
+            self.listen = Listen::Checking;
+            if self.lan.as_ref().is_some_and(|l| l.claim(score, end)) {
+                self.claim_wait = Some((u.pcm, photo, score, end, Instant::now()));
+            } else if let Ok(a) = &self.ai {
+                a.send(Job::Wake { pcm: u.pcm, mark: photo });
+            }
+            return;
+        }
         let Ok(a) = &self.ai else { return };
         match self.listen {
-            Listen::Idle => {
-                a.send(Job::Wake { pcm: u.pcm, mark: photo });
-                self.listen = Listen::Checking;
-            }
+            Listen::Idle => unreachable!("handled above"),
             Listen::Checking => self.pending = Some((u.pcm, photo)),
             Listen::Awake(_) => {
                 a.send(Job::Command { pcm: u.pcm, mark: photo });
@@ -864,6 +948,7 @@ impl Hub {
                     self.start_enroll();
                 }
                 self.voice = t;
+                self.send_voiceprint(); // enrolled, re-thresholded or forgotten: the glasses follow
             }
             Out::Barge { id, owner } => {
                 if owner {

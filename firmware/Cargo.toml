@@ -18,6 +18,7 @@ debug = true
 
 [dependencies]
 anyhow = "1.0.104"
+base64 = "0.23"
 esp-idf-hal = "0.47"
 esp-idf-svc = "0.53.0"
 esp32-nimble = "0.13.0"

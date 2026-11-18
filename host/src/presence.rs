@@ -100,7 +100,19 @@ async fn scan(seen: Arc<Mutex<Seen>>, notify: crate::Notify) -> Result<(), Strin
     let mut events = central.events().await.map_err(|e| e.to_string())?;
     central.start_scan(ScanFilter::default()).await.map_err(|e| format!("scan Bluetooth: {e}"))?;
     seen.lock().unwrap().scanning = true;
-    while let Some(ev) = events.next().await {
+    let mut tick = tokio::time::interval(LOST_AFTER);
+    loop {
+        let ev = tokio::select! {
+            ev = events.next() => match ev { Some(ev) => ev, None => break },
+            _ = tick.tick() => {
+                // BlueZ can drop discovery on its own (seen: "Wrong size of start discovery return parameters"
+                // after a BT mouse reconnect) and never resumes; restart it while the beacon is silent.
+                if seen.lock().unwrap().last.is_none_or(|t| t.elapsed() >= LOST_AFTER) {
+                    let _ = central.start_scan(ScanFilter::default()).await;
+                }
+                continue;
+            }
+        };
         let id = match ev {
             CentralEvent::DeviceDiscovered(id) | CentralEvent::DeviceUpdated(id) | CentralEvent::ManufacturerDataAdvertisement { id, .. } => id,
             _ => continue,

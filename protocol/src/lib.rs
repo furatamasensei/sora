@@ -50,6 +50,9 @@ pub enum Request {
     /// Run a phone tool through the glasses (when the app is the brain). Answer: `Ok` now, then
     /// `ExtraResult` with the same `id` when the phone replies.
     ExtraCall { id: u32, name: String, args: String },
+    /// The owner's voiceprint (`yui_core::voice::Voiceprint` JSON, enrolled from the glasses' mic), so the
+    /// glasses on their own can check who is speaking (through a linked phone). Empty = forget it.
+    SetVoiceprint(String),
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]

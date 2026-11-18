@@ -8,6 +8,12 @@ description = "Yui assistant logic shared by the glasses firmware and the compan
 base64 = "0.23.1"
 protocol = { version = "0.1.0", path = "../protocol" }
 serde_json = "1.0.154"
+ureq = { version = "3.5.2", optional = true }
+tract-onnx = { version = "0.23", optional = true }
+
+[features]
+ureq = ["dep:ureq"]
+tract = ["dep:tract-onnx"]
 
 [dev-dependencies]
 ureq = "3.5.2"

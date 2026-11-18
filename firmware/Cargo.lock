@@ -197,6 +197,7 @@ name = "checker-fw"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64",
  "embuild",
  "esp-idf-hal",
  "esp-idf-svc",

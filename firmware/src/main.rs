@@ -137,6 +137,7 @@ fn main() -> anyhow::Result<()> {
     let (utx, urx) = uart.into_split();
     let tx: Tx = Arc::new(Link { uart: Mutex::new(utx), tcp: Mutex::new(None) });
     send(&tx, &Response::Log(format!("{FW_VERSION} boot")));
+    net::capture_idf_log();
     // Anything after the UART is up reports its failure there; a bare `?` used to end main silently
     // and leave the board alive but deaf.
     let r = (|| -> anyhow::Result<()> {
@@ -483,6 +484,10 @@ impl Board {
             Request::ExtraCall { id, name, args } => match PHONE_Q.get().map(|q| q.try_send((id, name, args))) {
                 Some(Ok(())) => Response::Ok,
                 _ => Response::ExtraResult { id, ok: false, text: "antrean HP penuh".into() },
+            },
+            Request::SetVoiceprint(json) => match engine::save_voiceprint(&self.nvs, &json) {
+                Ok(()) => Response::Ok,
+                Err(e) => Response::Error(e),
             },
             Request::SetConfig(env) => match engine::save_config(&self.nvs, &env) {
                 Ok(()) => {

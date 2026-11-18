@@ -19,6 +19,10 @@ typedef ToolRunner = Future<String> Function(
   Map<String, dynamic> args,
 );
 
+/// Owner check for the glasses (they can't run the voice model): (frames, base64 features, voiceprint
+/// JSON) -> (ok, similarity or error).
+typedef VoiceCheck = Future<(bool, String)> Function(int frames, String feats, String voiceprint);
+
 /// True for the glasses' beacon: name "Yui" or manufacturer data 0xFFFF + 'Y' (see protocol BEACON_TAG).
 bool isYui(DiscoveredDevice d) {
   final m = d.manufacturerData;
@@ -32,12 +36,14 @@ class Bridge {
     required this.tools,
     required this.run,
     required this.log,
+    this.verify,
   });
 
   final String deviceName;
   final List<Map<String, dynamic>> tools;
   final ToolRunner run;
   final void Function(String) log;
+  final VoiceCheck? verify;
 
   final _ble = FlutterReactiveBle();
   StreamSubscription<ConnectionStateUpdate>? _conn;
@@ -177,6 +183,14 @@ class Bridge {
     try {
       m = jsonDecode(line) as Map<String, dynamic>;
     } catch (_) {
+      return;
+    }
+    if (m['t'] == 'voice') {
+      final v = verify;
+      final (ok, text) = v == null
+          ? (false, 'cek suara tidak tersedia di HP ini')
+          : await v(m['n'] as int? ?? 0, m['f'] as String? ?? '', m['vp'] as String? ?? '');
+      await send({'t': 'result', 'id': m['id'], 'ok': ok, 'text': text});
       return;
     }
     if (m['t'] != 'call') return;

@@ -5,8 +5,10 @@
 pub mod assistant;
 pub mod browser;
 pub mod denoise;
+pub mod ears;
 pub mod hub;
 pub mod link;
+pub mod mic;
 pub mod presence;
 pub mod speaker;
 

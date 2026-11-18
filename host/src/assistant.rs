@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 use yui_core::agent::{Heard, hear_command, hear_wake};
 pub use yui_core::{Config, Stt};
-use yui_core::{Agent, Event, Host, Http, Photo, speech};
+use yui_core::voice::Embed;
+use yui_core::{Agent, Event, Host, Photo, speech};
 
 /// shortcut: one fixed .env at the repo root (works for `cargo run` and the ~/.local/bin copy on this machine);
 /// move to a config dir if the app is ever shipped to other machines.
@@ -40,19 +41,7 @@ pub enum Job {
     SetThreshold(f32),
 }
 
-pub const ENROLL_TAKES: usize = 5;
-
-/// What the owner reads aloud for each enrollment take.
-pub fn enroll_lines(wake: &str) -> [String; ENROLL_TAKES] {
-    [
-        // A lone short word is hard for Whisper to catch; "hai sora" is still the wake phrase.
-        format!("hai {wake}"),
-        format!("{wake}, ini apa?"),
-        format!("{wake}, cari kafe terdekat"),
-        format!("{wake}, terjemahkan tulisan ini"),
-        format!("{wake}, gimana cuaca hari ini?"),
-    ]
-}
+pub use yui_core::voice::{enroll_lines, ENROLL_TAKES};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Next {
@@ -146,7 +135,7 @@ impl Assistant {
         let (shown, sysinfo, speak_w) = (cfg.clone(), host.sysinfo.clone(), speak.clone());
         let (phone_tools, location) = (host.phone_tools.clone(), host.location.clone());
         std::thread::spawn(move || {
-            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::Voiceprint::load(), takes: vec![], speak: speak_w };
+            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w };
             // Load models up front so the first "yui …" isn't lost to a multi-second model load.
             if let Stt::Local(path) = &w.agent.cfg.stt {
                 let path = path.clone();
@@ -197,7 +186,7 @@ fn spawn_guard(emit: Emit, cancel: Arc<AtomicBool>) -> Sender<(u64, Vec<i16>)> {
         let Ok(mut s) = speaker::Speaker::load() else { return };
         for (id, pcm) in rx {
             // Re-read each time: enrollment / threshold changes happen in the worker.
-            let owner = match speaker::Voiceprint::load() {
+            let owner = match speaker::load_voiceprint() {
                 Some(vp) => !s.owner_parts(&pcm, &vp).0.is_empty(),
                 None => false, // without a voiceprint its own voice would interrupt it
             };
@@ -374,52 +363,7 @@ fn store_dir() -> std::path::PathBuf {
     d
 }
 
-#[derive(Clone)]
-pub struct UreqHttp(ureq::Agent);
-
-impl UreqHttp {
-    pub fn new() -> Self {
-        Self(ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(90))).http_status_as_error(false).build().into())
-    }
-
-    fn request(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<ureq::http::Response<ureq::Body>, String> {
-        let r = if method == "GET" {
-            let mut req = self.0.get(url);
-            for (k, v) in headers {
-                req = req.header(*k, *v);
-            }
-            req.call()
-        } else {
-            let mut req = self.0.post(url);
-            for (k, v) in headers {
-                req = req.header(*k, *v);
-            }
-            req.send(body)
-        };
-        r.map_err(|e| e.to_string())
-    }
-}
-
-impl Http for UreqHttp {
-    fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
-        let mut r = self.request(method, url, headers, body)?;
-        let status = r.status().as_u16();
-        let bytes = r.body_mut().with_config().limit(20 << 20).read_to_vec().map_err(|e| e.to_string())?;
-        Ok((status, bytes))
-    }
-
-    fn stream_lines(&self, url: &str, headers: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
-        use std::io::BufRead;
-        let mut r = self.request("POST", url, headers, body)?;
-        let status = r.status().as_u16();
-        for l in std::io::BufReader::new(r.body_mut().as_reader()).lines() {
-            if !line(&l.map_err(|e| e.to_string())?) {
-                break;
-            }
-        }
-        Ok(status)
-    }
-}
+pub use yui_core::ureq_http::UreqHttp;
 
 /// Yui's "hmm?" when called by name (like Siri's "uh-huh"), in the configured voice. Made once by the
 /// audio model and cached as raw 24 kHz PCM, so it plays instantly; until then the hub beeps.
@@ -593,7 +537,7 @@ impl Worker {
                 self.emit(Out::Enrolled(self.takes.len()));
                 if self.takes.len() == ENROLL_TAKES {
                     let v = speaker::Voiceprint::enroll(&std::mem::take(&mut self.takes));
-                    v.save()?;
+                    speaker::save_voiceprint(&v)?;
                     self.emit(Out::Log(format!("suara pemilik tersimpan, ambang {:.2}", v.threshold)));
                     self.emit(Out::Voice(Some(v.threshold)));
                     self.voice = Some(v);
@@ -601,7 +545,7 @@ impl Worker {
                 return Ok(Next::Idle);
             }
             Job::ForgetVoice => {
-                speaker::Voiceprint::forget();
+                speaker::forget_voiceprint();
                 self.voice = None;
                 self.emit(Out::Voice(None));
                 return Ok(Next::Idle);
@@ -609,7 +553,8 @@ impl Worker {
             Job::SetThreshold(t) => {
                 if let Some(v) = &mut self.voice {
                     v.threshold = t;
-                    v.save()?;
+                    speaker::save_voiceprint(v)?;
+                    self.emit(Out::Voice(Some(t))); // the hub passes it on to the glasses
                 }
                 return Ok(Next::Idle);
             }

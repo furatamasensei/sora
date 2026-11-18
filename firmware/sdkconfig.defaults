@@ -9,6 +9,9 @@ CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
 # TLS buffers in PSRAM: WiFi + BLE + an HTTPS session don't fit internal RAM together otherwise
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+# Hardware AES needs a DMA bounce buffer in internal RAM per write; with ~7 KB internal left it failed
+# ("esp-aes: Failed to allocate memory" -> TLS write error -> STT upload ESP_FAIL). Software AES uses PSRAM.
+CONFIG_MBEDTLS_HARDWARE_AES=n
 # Internal RAM ran out (88 B min free) with WiFi + BLE + HTTPS: send everything over 1 KB to PSRAM
 # (default 16 KB), fewer static WiFi RX buffers, and keep WiFi/LWIP code out of IRAM (same SRAM pool).
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=1024

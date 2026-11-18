@@ -30,6 +30,11 @@ pub struct Vad {
 }
 
 impl Vad {
+    /// Adapted background level (frame RMS).
+    pub fn noise(&self) -> f32 {
+        self.noise
+    }
+
     pub fn speaking(&self) -> bool {
         self.in_speech
     }

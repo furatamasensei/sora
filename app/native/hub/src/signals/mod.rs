@@ -122,3 +122,71 @@ pub struct BlePiece {
 pub struct PhotoBlob {
     pub id: u32,
 }
+
+// ---------------- phone: Sora's own ear and brain (Android, native/hub/src/phone.rs) ----------------
+
+/// Everything the phone UI can ask of Sora on the phone (mirrors the desktop's `UiCommand`).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[derive(Deserialize, DartSignal)]
+pub enum PhoneCommand {
+    /// Settings (`env` = pasted .env; empty = use the saved one) and the phone's tools (JSON array).
+    Start { env: String, tools: String },
+    /// The phone listens only while it is the nearest brain (not linked to the glasses).
+    Ear { on: bool },
+    ToolResult { id: u32, ok: bool, text: String },
+    StartEnroll,
+    ForgetVoice,
+    SetThreshold { value: f32 },
+    SetSpeak { on: bool },
+    /// The glasses ask whether an utterance is the owner's: quantized features (base64) + voiceprint.
+    VerifyGlasses { id: u32, frames: u32, feats: String, voiceprint: String },
+}
+
+/// Snapshot of Sora on the phone, ~10×/s (the same fields the desktop's `UiView` has for its home page).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[derive(Serialize, RustSignal)]
+pub struct PhoneView {
+    /// .env variables still missing; non-empty = assistant off.
+    pub ai_missing: Vec<String>,
+    /// "idle" / "awake" / "busy".
+    pub listen: String,
+    pub wake: String,
+    pub providers: String,
+    pub has_tts: bool,
+    pub speak: bool,
+    /// Owner voiceprint threshold, or negative = not enrolled.
+    pub voice: f32,
+    pub enroll_step: u32,
+    pub enroll_total: u32,
+    pub enroll_line: String,
+    /// Listening on the phone's own mic (not linked to the glasses, or recording the voice).
+    pub ear: bool,
+    pub mic_speaking: bool,
+    pub mic_level: f32,
+    pub heard: String,
+    pub heard_id: u32,
+    pub speak_level: f32,
+    pub activity: String,
+    pub reply: String,
+    pub log: Vec<String>,
+    /// Other brains heard on the LAN lately ("laptop", "kacamata").
+    pub lan_peers: Vec<String>,
+}
+
+/// Sora wants a phone tool run (messages, calls…); answer with `PhoneCommand::ToolResult`.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[derive(Serialize, RustSignal)]
+pub struct PhoneToolCall {
+    pub id: u32,
+    pub name: String,
+    pub args: String,
+}
+
+/// Answer to `VerifyGlasses`: ok + similarity as text, or the error.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[derive(Serialize, RustSignal)]
+pub struct PhoneVerdict {
+    pub id: u32,
+    pub ok: bool,
+    pub text: String,
+}

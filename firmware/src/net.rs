@@ -28,7 +28,7 @@ fn start(c: &mut EspHttpConnection, method: &str, url: &str, headers: &[(&str, &
     c.initiate_request(m, url, &h).map_err(|e| format!("{url}: {e}"))?;
     let mut off = 0;
     while off < body.len() {
-        off += c.write(&body[off..]).map_err(|e| format!("{url}: kirim: {e}"))?;
+        off += c.write(&body[off..]).map_err(|e| format!("{url}: kirim: {e} [{off}/{} B] {}", body.len(), diag()))?;
     }
     c.initiate_response().map_err(|e| format!("{url}: {e}"))?;
     Ok(c.status())
@@ -72,4 +72,39 @@ impl yui_core::Http for EspHttp {
         }
         Ok(status)
     }
+}
+
+// ESP-IDF logs go nowhere (CONFIG_ESP_CONSOLE_NONE): keep their tail to attach to HTTP errors (found the
+// internal-RAM exhaustion behind the STT upload ESP_FAIL).
+static IDF_LOG: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+unsafe extern "C" {
+    fn vsnprintf(buf: *mut core::ffi::c_char, n: usize, fmt: *const core::ffi::c_char, ap: esp_idf_svc::sys::va_list) -> core::ffi::c_int;
+}
+
+unsafe extern "C" fn capture(fmt: *const core::ffi::c_char, ap: esp_idf_svc::sys::va_list) -> core::ffi::c_int {
+    let mut b = [0u8; 200];
+    let n = vsnprintf(b.as_mut_ptr() as _, b.len(), fmt, ap);
+    let len = b.iter().position(|&c| c == 0).unwrap_or(b.len());
+    if let Ok(mut s) = IDF_LOG.try_lock() {
+        s.push_str(&String::from_utf8_lossy(&b[..len]));
+        while s.len() > 800 {
+            let cut = s.char_indices().nth(100).map_or(s.len(), |(i, _)| i);
+            s.drain(..cut);
+        }
+    }
+    n
+}
+
+pub fn capture_idf_log() {
+    unsafe { esp_idf_svc::sys::esp_log_set_vprintf(Some(capture)) };
+}
+
+fn diag() -> String {
+    use esp_idf_svc::sys::*;
+    let (free, big) = unsafe { (heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)) };
+    let mut ap: wifi_ap_record_t = Default::default();
+    let rssi = if unsafe { esp_wifi_sta_get_ap_info(&mut ap) } == 0 { ap.rssi as i32 } else { 0 };
+    let log = IDF_LOG.lock().map(|mut s| std::mem::take(&mut *s)).unwrap_or_default();
+    format!("heap {free} max {big} rssi {rssi} log: {}", log.replace('\n', " | "))
 }
