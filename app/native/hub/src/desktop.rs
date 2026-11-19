@@ -1,6 +1,6 @@
 //! Owns the [`Hub`] on its own thread: applies UI commands, polls, and sends `UiView` snapshots.
-use crate::signals::{ApPiece, BlePiece, ChatPiece, PhotoBlob, ScanBlob, UiCommand, UiView};
-use rinf::{DartSignal, RustSignal, RustSignalBinary};
+use crate::signals::{ApPiece, BlePiece, ChatPiece, PhonePlay, PhotoBlob, ScanBlob, UiCommand, UiView};
+use rinf::{DartSignal, DartSignalBinary, RustSignal, RustSignalBinary};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::sync::mpsc;
@@ -30,6 +30,16 @@ pub fn start() {
         let receiver = UiCommand::get_dart_signal_receiver();
         while let Some(pack) = receiver.recv().await {
             let _ = tx.send(Msg::Cmd(pack.message));
+        }
+    });
+    // Onboarding clips (the same signal the phone plays them with), straight to the speaker.
+    tokio::spawn(async move {
+        let receiver = PhonePlay::get_dart_signal_receiver();
+        while let Some(pack) = receiver.recv().await {
+            if GEN.load(Ordering::SeqCst) != generation {
+                return; // a hot restart's newer start owns playback
+            }
+            yui_host::assistant::play_clip(pack.binary);
         }
     });
     *HUB.lock().unwrap() = Some(std::thread::spawn(move || {

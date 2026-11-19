@@ -429,6 +429,61 @@ pub fn speak_level() -> f32 {
     g.1.front().filter(|&&(t, _)| t <= now).map_or(0.0, |&(_, l)| l)
 }
 
+/// Queues the loudness of `pcm` (24 kHz mono i16) on the play clock, for `speak_level`.
+fn queue_levels(pcm: &[u8]) {
+    let mut g = SPOKEN.lock().unwrap();
+    let now = Instant::now();
+    let mut at = g.0.filter(|&c| c > now).unwrap_or(now);
+    for block in pcm.chunks(2400) {
+        // 1200 samples of 24 kHz i16 = 50 ms
+        let n = (block.len() / 2).max(1) as f32;
+        let rms = (block.chunks_exact(2).map(|c| f32::from(i16::from_le_bytes([c[0], c[1]])).powi(2)).sum::<f32>() / n).sqrt();
+        g.1.push_back((at, ((rms.max(1.0).log10() - 1.5) / 3.0).clamp(0.0, 1.0)));
+        at += Duration::from_secs_f32(n / 24_000.0);
+    }
+    g.0 = Some(at);
+}
+
+/// Bumped by each `play_clip`: the clip playing stops once it no longer matches.
+static CLIP_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// A prerecorded clip (onboarding, 24 kHz mono PCM16) on the PC speaker, at its own loudness. A new clip
+/// stops the one playing; an empty one only stops it.
+pub fn play_clip(pcm: Vec<u8>) {
+    let id = CLIP_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    spoken_reset();
+    if pcm.is_empty() {
+        return;
+    }
+    std::thread::spawn(move || {
+        use std::io::Write;
+        let Ok(mut child) = std::process::Command::new("aplay")
+            .args(["-q", "-t", "raw", "-f", "S16_LE", "-r", "24000", "-c", "1"])
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+        else {
+            return; // no aplay: the clip's text still shows
+        };
+        let current = || CLIP_GEN.load(Ordering::SeqCst) == id;
+        for part in pcm.chunks(4800) {
+            if !current() {
+                break;
+            }
+            queue_levels(part);
+            if child.stdin.as_mut().is_none_or(|s| s.write_all(part).is_err()) {
+                break;
+            }
+        }
+        drop(child.stdin.take());
+        while matches!(child.try_wait(), Ok(None)) {
+            if !current() {
+                let _ = child.kill();
+            }
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    });
+}
+
 fn spoken_reset() {
     *SPOKEN.lock().unwrap() = (None, std::collections::VecDeque::new());
 }
@@ -443,19 +498,7 @@ impl yui_core::Sink for AplaySink {
             .flat_map(|c| i16::from_le_bytes([c[0], c[1]]).saturating_mul(2).to_le_bytes())
             .collect();
         let pcm = &boosted[..];
-        {
-            let mut g = SPOKEN.lock().unwrap();
-            let now = Instant::now();
-            let mut at = g.0.filter(|&c| c > now).unwrap_or(now);
-            for block in pcm.chunks(2400) {
-                // 1200 samples of 24 kHz i16 = 50 ms
-                let n = (block.len() / 2).max(1) as f32;
-                let rms = (block.chunks_exact(2).map(|c| f32::from(i16::from_le_bytes([c[0], c[1]])).powi(2)).sum::<f32>() / n).sqrt();
-                g.1.push_back((at, ((rms.max(1.0).log10() - 1.5) / 3.0).clamp(0.0, 1.0)));
-                at += Duration::from_secs_f32(n / 24_000.0);
-            }
-            g.0 = Some(at);
-        }
+        queue_levels(pcm);
         self.0.stdin.as_mut().is_some_and(|s| s.write_all(pcm).is_ok())
     }
 

@@ -159,7 +159,7 @@ pub enum PhoneCommand {
 }
 
 /// An onboarding line in Sora's voice: the binary is 24 kHz mono PCM16 (an app asset); empty = stop.
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+/// Played by the phone's speaker on Android, by the computer's on desktop.
 #[derive(Deserialize, DartSignalBinary)]
 pub struct PhonePlay {}
 

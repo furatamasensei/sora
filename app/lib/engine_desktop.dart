@@ -1,0 +1,302 @@
+// Sora on a computer: the Rust hub (native/hub/src/desktop.rs) is the brain and the USB/WiFi link to the glasses;
+// this engine turns its `UiView` into the shared `SoraView` and adds the computer's own settings sections.
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+
+import 'engine.dart';
+import 'glasses.dart' show PairFeed;
+import 'src/bindings/bindings.dart';
+
+/// The unpaired glasses over USB, for the pairing page (the hub forwards their `Scan`/`PairStatus`).
+class _UsbFeed implements PairFeed {
+  @override
+  final scan = ValueNotifier<(int, int, Uint8List)?>(null);
+  @override
+  final pairStatus = ValueNotifier<(String, String)?>(null);
+}
+
+class DesktopEngine extends Engine {
+  DesktopEngine() {
+    _subs.add(
+      UiView.rustSignalStream.listen((p) {
+        final n = p.message;
+        if (n.pairSeq != 0 && n.pairSeq != raw?.pairSeq) _feed.pairStatus.value = (n.pairState, n.pairText);
+        raw = n;
+        _view = SoraView.fromDesktop(n);
+        notifyListeners();
+      }),
+    );
+    _subs.add(PhotoBlob.rustSignalStream.listen((p) => photos[p.message.id] = p.binary));
+    _subs.add(ScanBlob.rustSignalStream.listen((p) => _feed.scan.value = (p.message.w, p.message.h, p.binary)));
+  }
+
+  final _subs = <StreamSubscription>[];
+  final _feed = _UsbFeed();
+
+  /// The hub's whole snapshot, for the computer's own settings sections.
+  UiView? raw;
+  SoraView? _view;
+  bool _started = false;
+
+  /// Chat photos by id (the hub sends each once).
+  final photos = <int, Uint8List>{};
+
+  @override
+  SoraView? get view => _view;
+
+  @override
+  List<DeviceStatus> get devices {
+    final v = raw;
+    return [
+      DeviceStatus(icon: TablerIcons.deviceMobile, label: 'HP', on: v?.phoneLinked ?? false),
+      // This app is the computer, so it's online whenever it's drawing.
+      const DeviceStatus(icon: TablerIcons.deviceDesktop, label: 'Komputer', on: true),
+      DeviceStatus(
+        icon: TablerIcons.eyeglass,
+        label: 'Kacamata',
+        on: v?.linkState == 'ok',
+        detail: v?.presenceRssi == null ? null : '${v!.presenceRssi!.round()} dBm',
+      ),
+    ];
+  }
+
+  @override
+  PairFeed? get pairFeed => _feed;
+
+  @override
+  Map<String, bool> get permissions => const {};
+
+  @override
+  bool get hasPermissionsPage => false;
+
+  @override
+  Future<void> refreshPermissions() async {}
+
+  @override
+  Future<void> grant(String name) async {}
+
+  /// The hub runs from app start (rinf's main); signing in changes nothing for it.
+  @override
+  Future<void> start(String session) async {
+    _started = true;
+    notifyListeners();
+  }
+
+  @override
+  bool get started => _started;
+
+  @override
+  void session(String token) {}
+
+  @override
+  String get linkText => raw?.linkText ?? '';
+
+  @override
+  void startEnroll() => UiCommandStartEnroll().sendSignalToRust();
+  @override
+  void forgetVoice() => UiCommandForgetVoice().sendSignalToRust();
+  @override
+  void setThreshold(double v) => UiCommandSetThreshold(value: v).sendSignalToRust();
+  @override
+  void setSpeak(bool on) => UiCommandSetSpeak(on: on).sendSignalToRust();
+  @override
+  void play(Uint8List pcm) => PhonePlay().sendSignalToRust(pcm);
+  @override
+  void clearNotice() => UiCommandClearNotice().sendSignalToRust();
+
+  @override
+  List<SettingsSection> get extraSettings => [
+    SettingsSection('Kacamata lewat USB / WiFi', (c) => _UsbSection(this)),
+    SettingsSection('Asisten di komputer', (c) => _AssistantSection(this)),
+    SettingsSection('WiFi kacamata', (c) => _WifiSection(this)),
+    SettingsSection('Bluetooth kacamata', (c) => _BleSection(this)),
+  ];
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+}
+
+class _UsbSection extends StatefulWidget {
+  const _UsbSection(this.e);
+  final DesktopEngine e;
+
+  @override
+  State<_UsbSection> createState() => _UsbSectionState();
+}
+
+class _UsbSectionState extends State<_UsbSection> {
+  String? _port;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = widget.e.raw;
+    if (v == null) return const SizedBox.shrink();
+    final port = _port ?? (v.port.isNotEmpty ? v.port : v.ports.firstOrNull);
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        if (v.infoText.isNotEmpty) Text(v.infoText),
+        if (v.infoHint.isNotEmpty) Text(v.infoHint, style: small),
+        Text(v.presenceText),
+        if (v.presenceHint.isNotEmpty) Text(v.presenceHint, style: small),
+        if (v.corrupt > 0) Text('${v.corrupt} paket rusak', style: small),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            DropdownButton<String>(
+              value: v.ports.contains(port) ? port : null,
+              hint: const Text('Port'),
+              items: [for (final p in v.ports) DropdownMenuItem(value: p, child: Text(p))],
+              onChanged: (p) => setState(() => _port = p),
+            ),
+            IconButton(
+              tooltip: 'Muat ulang port',
+              icon: const Icon(TablerIcons.refresh),
+              onPressed: () => UiCommandRefreshPorts().sendSignalToRust(),
+            ),
+            if (v.connected)
+              OutlinedButton(onPressed: () => UiCommandDisconnect().sendSignalToRust(), child: const Text('Putuskan'))
+            else
+              FilledButton(
+                onPressed: port == null ? null : () => UiCommandConnect(port: port).sendSignalToRust(),
+                child: const Text('Sambungkan'),
+              ),
+            OutlinedButton(onPressed: () => UiCommandResetBoard().sendSignalToRust(), child: const Text('Reset board')),
+            OutlinedButton(
+              onPressed: () => UiCommandLook(secs: 10).sendSignalToRust(),
+              child: Text(v.camAwake ? 'Kamera aktif' : 'Nyalakan kamera 10 dtk'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _AssistantSection extends StatelessWidget {
+  const _AssistantSection(this.e);
+  final DesktopEngine e;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = e.raw;
+    if (v == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        if (v.costText.isNotEmpty) Text(v.costText),
+        if (v.standalone.isNotEmpty)
+          Text('Mode mandiri kacamata: ${v.standalone}', style: Theme.of(context).textTheme.bodySmall),
+        OutlinedButton(onPressed: () => UiCommandReloadEnv().sendSignalToRust(), child: const Text('Muat ulang .env')),
+      ],
+    );
+  }
+}
+
+class _WifiSection extends StatelessWidget {
+  const _WifiSection(this.e);
+  final DesktopEngine e;
+
+  Future<void> _connect(BuildContext context, String ssid) async {
+    final pass = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(ssid),
+        content: TextField(
+          controller: pass,
+          obscureText: true,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Password'),
+          onSubmitted: (_) => Navigator.pop(c, true),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sambungkan')),
+        ],
+      ),
+    );
+    if (ok == true) UiCommandWifiConnect(ssid: ssid, password: pass.text).sendSignalToRust();
+    pass.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = e.raw;
+    if (v == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        if (v.wifiText.isNotEmpty) Text(v.wifiText),
+        Wrap(
+          spacing: 8,
+          children: [
+            OutlinedButton(
+              onPressed: v.wifiScanning ? null : () => UiCommandWifiScan().sendSignalToRust(),
+              child: Text(v.wifiScanning ? 'Memindai…' : 'Pindai WiFi'),
+            ),
+            OutlinedButton(
+              onPressed: () => UiCommandWifiDisconnect().sendSignalToRust(),
+              child: const Text('Putuskan WiFi'),
+            ),
+          ],
+        ),
+        for (final ap in v.aps)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(TablerIcons.wifi),
+            title: Text(ap.ssid.isEmpty ? '(tersembunyi)' : ap.ssid),
+            subtitle: Text('${ap.rssi} dBm · ch ${ap.channel} · ${ap.auth} · ${ap.bssid}'),
+            onTap: ap.ssid.isEmpty ? null : () => _connect(context, ap.ssid),
+          ),
+      ],
+    );
+  }
+}
+
+class _BleSection extends StatelessWidget {
+  const _BleSection(this.e);
+  final DesktopEngine e;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = e.raw;
+    if (v == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Advertise'),
+          value: v.bleAdv,
+          onChanged: (on) => UiCommandBleAdvertise(on: on).sendSignalToRust(),
+        ),
+        OutlinedButton(
+          onPressed: v.bleScanning ? null : () => UiCommandBleScan().sendSignalToRust(),
+          child: Text(v.bleScanning ? 'Memindai…' : 'Pindai Bluetooth'),
+        ),
+        for (final d in v.ble)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(TablerIcons.bluetooth),
+            title: Text(d.name.isEmpty ? d.addr : d.name),
+            subtitle: Text('${d.addr} · ${d.rssi} dBm'),
+          ),
+      ],
+    );
+  }
+}
