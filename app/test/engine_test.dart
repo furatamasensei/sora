@@ -1,11 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:universal_ble/universal_ble.dart' show AvailabilityState;
 import 'package:yui_companion/engine.dart';
+import 'package:yui_companion/engine_desktop.dart' show desktopCapabilities;
+import 'package:yui_companion/engine_phone.dart' show phoneCapabilities;
 import 'package:yui_companion/src/bindings/bindings.dart';
 
-UiView _ui({double micVoice = 0, bool micSpeaking = false, List<String> aiMissing = const [], String notice = ''}) => UiView(
-  mics: const [],
+UiView _ui({
+  double micVoice = 0,
+  bool micSpeaking = false,
+  List<String> aiMissing = const [],
+  String notice = '',
+  List<String> mics = const [],
+  List<String> cameras = const [],
+}) => UiView(
+  mics: mics,
   speakers: const [],
-  cameras: const [],
+  cameras: cameras,
   unpaired: false,
   pairSeq: 0,
   pairState: '',
@@ -99,5 +109,29 @@ void main() {
     expect(v.signedOut, false);
     expect(v.notice, 'n');
     expect(SoraView.fromDesktop(_ui(micVoice: 0.4, micSpeaking: true)).userVoice, false);
+  });
+
+  test('desktop_capabilities_from_view', () {
+    final c = {for (final x in desktopCapabilities(_ui(cameras: ['Webcam X']), AvailabilityState.unsupported)) x.name: x.state};
+    expect(c['Mikrofon'], CapState.absent);
+    expect(c['Speaker'], CapState.absent);
+    expect(c['Kamera'], CapState.ready);
+    expect(c['Bluetooth'], CapState.absent);
+    final on = {for (final x in desktopCapabilities(_ui(mics: ['default']), AvailabilityState.poweredOff)) x.name: x.state};
+    expect(on['Mikrofon'], CapState.ready);
+    expect(on['Bluetooth'], CapState.off);
+    expect(desktopCapabilities(null, AvailabilityState.unknown).map((x) => x.name), contains('Mikrofon'));
+  });
+
+  test('phone_capabilities_from_permissions', () {
+    final c = {
+      for (final x in phoneCapabilities({'Mikrofon': true, 'Bluetooth': false, 'Kontak': false}, AvailabilityState.poweredOff))
+        x.name: x.state,
+    };
+    expect(c['Mikrofon'], CapState.ready);
+    expect(c['Bluetooth'], CapState.needsPermission); // not granted yet: the permission comes first
+    expect(c['Kontak'], CapState.needsPermission);
+    final granted = {for (final x in phoneCapabilities({'Bluetooth': true}, AvailabilityState.poweredOff)) x.name: x.state};
+    expect(granted['Bluetooth'], CapState.off);
   });
 }

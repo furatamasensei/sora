@@ -4,7 +4,6 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'engine.dart';
 import 'home.dart' show wideLayout;
-import 'onboarding.dart' show why;
 
 /// A page's content kept to a readable width on a wide screen, as on a phone below it.
 class Readable extends StatelessWidget {
@@ -117,7 +116,8 @@ class SettingsPage extends StatelessWidget {
   );
 }
 
-/// The permissions page: each one with its reason, asked for only when the user taps.
+/// Devices & permissions, the same page everywhere: every capability this device could have, what it is for, and
+/// where it stands (not on this device / switched off / needs permission / ready). Asks only when the user taps.
 class PermissionsPage extends StatefulWidget {
   const PermissionsPage({super.key, required this.engine});
   final Engine engine;
@@ -133,50 +133,66 @@ class _PermissionsState extends State<PermissionsPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final perms = widget.engine.permissions;
-    // These two open a system settings screen instead of a dialog, so "all" leaves them to their own button.
-    const settingsScreens = {'Baca notifikasi (pesan)', 'Tampil di atas app lain'};
-    final missing = [
-      for (final e in perms.entries)
-        if (!e.value && !settingsScreens.contains(e.key)) e.key,
-    ];
-    return Scaffold(
-      appBar: AppBar(title: const Text('Izin')),
-      body: Readable(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-          children: [
-            Text(
-              'Sora butuh izin berikut untuk bekerja. Izin yang tidak kamu berikan hanya mematikan fitur terkait.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            for (final e in perms.entries)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  e.value ? TablerIcons.circleCheck : TablerIcons.alertCircle,
-                  color: e.value ? Colors.green : Colors.orange,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.engine,
+    builder: (context, _) {
+      final caps = widget.engine.capabilities;
+      final small = Theme.of(context).textTheme.bodySmall;
+      // These two open a system settings screen instead of a dialog, so "all" leaves them to their own button.
+      const settingsScreens = {'Baca notifikasi (pesan)', 'Tampil di atas app lain'};
+      final missing = [
+        for (final c in caps)
+          if (c.state == CapState.needsPermission && !settingsScreens.contains(c.name)) c.name,
+      ];
+      return Scaffold(
+        appBar: AppBar(title: const Text('Perangkat & izin')),
+        body: Readable(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+            children: [
+              Text(
+                'Yang dipakai Sora di perangkat ini. Yang tidak ada atau tidak diizinkan hanya mematikan fitur terkait.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              for (final c in caps)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(switch (c.state) {
+                    CapState.ready => TablerIcons.circleCheck,
+                    CapState.absent => TablerIcons.circleMinus,
+                    _ => TablerIcons.alertCircle,
+                  }, color: switch (c.state) {
+                    CapState.ready => Colors.green,
+                    CapState.absent => Colors.grey,
+                    _ => Colors.orange,
+                  }),
+                  title: Text(c.name),
+                  subtitle: Text(switch (c.state) {
+                    CapState.absent => 'Tidak ada di perangkat ini. ${c.why}',
+                    CapState.off => 'Mati: nyalakan di pengaturan perangkat. ${c.why}',
+                    CapState.denied => 'Ditolak: izinkan di pengaturan perangkat. ${c.why}',
+                    _ => c.why,
+                  }, style: c.state == CapState.ready ? null : small),
+                  trailing: c.state == CapState.needsPermission || c.state == CapState.denied
+                      ? TextButton(onPressed: () => _grant(c.name), child: const Text('Izinkan'))
+                      : null,
                 ),
-                title: Text(e.key),
-                subtitle: Text(why[e.key] ?? ''),
-                trailing: e.value ? null : TextButton(onPressed: () => _grant(e.key), child: const Text('Izinkan')),
-              ),
-            const SizedBox(height: 16),
-            if (missing.isNotEmpty)
-              FilledButton(
-                onPressed: () async {
-                  for (final name in missing) {
-                    await _grant(name);
-                  }
-                },
-                child: const Text('Izinkan semua'),
-              ),
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Lanjut')),
-          ],
+              const SizedBox(height: 16),
+              if (missing.isNotEmpty)
+                FilledButton(
+                  onPressed: () async {
+                    for (final name in missing) {
+                      await _grant(name);
+                    }
+                  },
+                  child: const Text('Izinkan semua'),
+                ),
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Lanjut')),
+            ],
+          ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 }

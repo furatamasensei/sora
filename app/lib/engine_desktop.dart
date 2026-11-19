@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import 'package:universal_ble/universal_ble.dart' show AvailabilityState, UniversalBle;
+
 import 'bridge.dart';
 import 'engine.dart';
 import 'glasses.dart' show PairFeed;
@@ -20,6 +22,20 @@ class _UsbFeed implements PairFeed {
   final pairStatus = ValueNotifier<(String, String)?>(null);
 }
 
+/// A computer's capabilities from the hub's enumeration and the Bluetooth adapter; no OS permission dialogs here
+/// (macOS asks by itself the first time the mic or camera opens).
+List<Capability> desktopCapabilities(UiView? v, AvailabilityState bt) => [
+  capability('Mikrofon', present: v?.mics.isNotEmpty ?? false),
+  capability('Speaker', present: v?.speakers.isNotEmpty ?? false),
+  capability('Kamera', present: v?.cameras.isNotEmpty ?? false),
+  capability(
+    'Bluetooth',
+    present: bt != AvailabilityState.unsupported,
+    on: bt == AvailabilityState.poweredOn,
+    granted: bt == AvailabilityState.unauthorized ? false : null,
+  ),
+];
+
 class DesktopEngine extends Engine {
   DesktopEngine() {
     _subs.add(
@@ -29,6 +45,18 @@ class DesktopEngine extends Engine {
         raw = n;
         publish(SoraView.fromDesktop(n));
       }),
+    );
+    _subs.add(
+      UniversalBle.availabilityStream.listen((s) {
+        _bt = s;
+        notifyListeners();
+      }),
+    );
+    unawaited(
+      UniversalBle.getBluetoothAvailabilityState().then((s) {
+        _bt = s;
+        notifyListeners();
+      }, onError: (_) {}),
     );
     _subs.add(PhotoBlob.rustSignalStream.listen((p) => photos[p.message.id] = p.binary));
     _subs.add(ScanBlob.rustSignalStream.listen((p) => _feed.scan.value = (p.message.w, p.message.h, p.binary)));
@@ -40,6 +68,7 @@ class DesktopEngine extends Engine {
   /// The Bluetooth companion link, like the phone's (no tools to lend: this computer is its own brain).
   Bridge? _bridge;
   String _btStatus = '';
+  AvailabilityState _bt = AvailabilityState.unknown;
 
   /// The hub's whole snapshot, for the computer's own settings sections.
   UiView? raw;
@@ -72,10 +101,7 @@ class DesktopEngine extends Engine {
   PairFeed? get pairFeed => _feed;
 
   @override
-  Map<String, bool> get permissions => const {};
-
-  @override
-  bool get hasPermissionsPage => false;
+  List<Capability> get capabilities => desktopCapabilities(raw, _bt);
 
   @override
   Future<void> refreshPermissions() async {}
@@ -122,7 +148,9 @@ class DesktopEngine extends Engine {
   ].join('\n');
 
   @override
-  String get blocked => '';
+  String get blocked => raw != null && raw!.mics.isEmpty
+      ? 'Komputer ini tidak punya mikrofon: Sora tidak bisa mendengar di sini. Ketik pesan, atau pakai kacamata.'
+      : '';
 
   @override
   bool get glassesListening => false;

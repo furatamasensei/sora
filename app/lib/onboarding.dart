@@ -210,7 +210,7 @@ class _OnboardingState extends State<Onboarding> {
         return _page(
           t,
           title: name,
-          body: body(_denied ? 'Izin ini wajib. Aktifkan di pengaturan HP, lalu kembali ke sini.' : why[name] ?? ''),
+          body: body(_denied ? 'Izin ini wajib. Aktifkan di pengaturan HP, lalu kembali ke sini.' : capabilityWhy[name] ?? ''),
           actions: [
             primary(_denied ? 'Buka pengaturan HP' : 'Izinkan', _grant),
             if (!_required.contains(name)) TextButton(onPressed: _next, child: const Text('Lewati')),
@@ -296,16 +296,4 @@ class _OnboardingState extends State<Onboarding> {
   }
 }
 
-/// Why Sora needs each permission, shown before the system's own dialog (onboarding and the permissions page).
-const why = {
-  'Mikrofon': 'Mendengar panggilan "Sora" dan perintahmu.',
-  'Bluetooth': 'Tersambung ke kacamata.',
-  'Lokasi': 'Mencari tempat terdekat dan memandu jalan.',
-  'Notifikasi app': 'Menampilkan bahwa Sora sedang aktif di latar belakang.',
-  'Baca notifikasi (pesan)': 'Membacakan pesan yang masuk saat kamu minta.',
-  'Kontak': 'Menemukan orang yang kamu sebut untuk ditelepon atau dikirimi pesan.',
-  'Telepon': 'Menelepon saat kamu minta.',
-  'Kalender': 'Membaca dan menambah agenda saat kamu minta.',
-  'Tampil di atas app lain': 'Membuka Maps, musik, atau telepon saat HP di saku.',
-};
 

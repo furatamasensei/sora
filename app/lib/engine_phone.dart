@@ -13,12 +13,27 @@ import 'package:notification_listener_service/notification_listener_service.dart
 import 'package:permission_handler/permission_handler.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import 'package:universal_ble/universal_ble.dart' show AvailabilityState, UniversalBle;
+
 import 'bridge.dart';
 import 'engine.dart';
 import 'glasses.dart' show PairFeed;
 import 'session.dart';
 import 'src/bindings/bindings.dart';
 import 'tools.dart';
+
+/// A phone's capabilities: its permissions, plus whether Bluetooth is switched on once it may be used.
+List<Capability> phoneCapabilities(Map<String, bool> perms, AvailabilityState bt) => [
+  for (final e in perms.entries)
+    e.key == 'Bluetooth'
+        ? capability(
+            'Bluetooth',
+            present: bt != AvailabilityState.unsupported,
+            on: bt == AvailabilityState.poweredOn || bt == AvailabilityState.unknown,
+            granted: e.value,
+          )
+        : capability(e.key, granted: e.value),
+];
 
 class PhoneEngine extends Engine {
   PhoneEngine() {
@@ -67,11 +82,10 @@ class PhoneEngine extends Engine {
   @override
   PairFeed? get pairFeed => _bridge;
 
-  @override
-  Map<String, bool> get permissions => _perms;
+  AvailabilityState _bt = AvailabilityState.unknown;
 
   @override
-  bool get hasPermissionsPage => true;
+  List<Capability> get capabilities => phoneCapabilities(_perms, _bt);
 
   @override
   Future<void> refreshPermissions() async {
@@ -89,6 +103,9 @@ class PhoneEngine extends Engine {
     _perms
       ..clear()
       ..addAll(p);
+    try {
+      _bt = await UniversalBle.getBluetoothAvailabilityState();
+    } catch (_) {} // before the Bluetooth permission some phones refuse even this
     notifyListeners();
   }
 

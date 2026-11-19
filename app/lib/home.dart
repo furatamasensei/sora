@@ -100,7 +100,7 @@ class SoraHomeState extends State<SoraHome> {
       );
       engine.holdStart = false;
       await prefs.setBool('onboarded', true);
-    } else if (mounted && engine.setupSteps.isNotEmpty && engine.hasPermissionsPage) {
+    } else if (mounted && engine.setupSteps.isNotEmpty) {
       // shortcut: later launches reopen it while anything is missing; remember "Lanjut" if that nags
       await Navigator.push(context, MaterialPageRoute(builder: (_) => PermissionsPage(engine: engine)));
     }
@@ -137,15 +137,14 @@ class SoraHomeState extends State<SoraHome> {
         child: SafeArea(
           child: ListView(
             children: [
-              if (engine.hasPermissionsPage)
-                ListTile(
-                  leading: const Icon(TablerIcons.shieldCheck),
-                  title: const Text('Izin'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _push(PermissionsPage(engine: engine));
-                  },
-                ),
+              ListTile(
+                leading: const Icon(TablerIcons.shieldCheck),
+                title: const Text('Perangkat & izin'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _push(PermissionsPage(engine: engine));
+                },
+              ),
               ListTile(
                 leading: const Icon(TablerIcons.eyeglass),
                 title: const Text('Kacamata'),

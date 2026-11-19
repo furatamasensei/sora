@@ -119,6 +119,56 @@ class SoraView {
   );
 }
 
+/// Where one capability (a piece of hardware, or what the OS lets Sora use) stands on this device.
+enum CapState {
+  /// The hardware isn't there (a desktop without a webcam): nothing to ask for.
+  absent,
+
+  /// There but switched off (Bluetooth off).
+  off,
+  needsPermission,
+  denied,
+  ready,
+}
+
+@immutable
+class Capability {
+  const Capability(this.name, this.state, this.why);
+  final String name;
+  final CapState state;
+
+  /// What Sora uses it for.
+  final String why;
+}
+
+/// What Sora uses each capability for (the onboarding text, and the devices & permissions page).
+const capabilityWhy = {
+  'Mikrofon': 'Mendengar panggilan "Sora" dan perintahmu.',
+  'Speaker': 'Membacakan jawaban Sora.',
+  'Kamera': 'Melihat yang kamu tunjukkan saat kacamata tidak tersambung.',
+  'Bluetooth': 'Tersambung ke kacamata.',
+  'Lokasi': 'Mencari tempat terdekat dan memandu jalan.',
+  'Notifikasi app': 'Menampilkan bahwa Sora sedang aktif di latar belakang.',
+  'Baca notifikasi (pesan)': 'Membacakan pesan yang masuk saat kamu minta.',
+  'Kontak': 'Menemukan orang yang kamu sebut untuk ditelepon atau dikirimi pesan.',
+  'Telepon': 'Menelepon saat kamu minta.',
+  'Kalender': 'Membaca dan menambah agenda saat kamu minta.',
+  'Tampil di atas app lain': 'Membuka Maps, musik, atau telepon saat HP di saku.',
+};
+
+/// A capability from whether the hardware is there and whether it may be used.
+Capability capability(String name, {bool present = true, bool on = true, bool? granted}) => Capability(
+  name,
+  !present
+      ? CapState.absent
+      : granted == false
+      ? CapState.needsPermission
+      : !on
+      ? CapState.off
+      : CapState.ready,
+  capabilityWhy[name] ?? '',
+);
+
 /// One device in the row at the bottom of the home page.
 @immutable
 class DeviceStatus {
@@ -199,14 +249,17 @@ abstract class Engine extends ChangeNotifier {
   /// The unpaired glasses for the pairing page (null: no way to hear them, e.g. Bluetooth off).
   PairFeed? get pairFeed;
 
-  /// Permissions by name, in the order they are explained; empty where the platform asks none.
-  Map<String, bool> get permissions;
+  /// Every capability this device could have, checked (never assumed), in the order they are explained.
+  List<Capability> get capabilities;
 
-  /// The missing permissions, in onboarding order.
+  /// Granted (or needing no grant) by name, for the capabilities that are there.
+  Map<String, bool> get permissions => {
+    for (final c in capabilities)
+      if (c.state != CapState.absent) c.name: c.state != CapState.needsPermission && c.state != CapState.denied,
+  };
+
+  /// The permissions still to ask for, in onboarding order (hardware that isn't there is never asked about).
   List<String> get setupSteps => [for (final e in permissions.entries) if (!e.value) e.key];
-
-  /// The menu has a permissions page.
-  bool get hasPermissionsPage;
   Future<void> refreshPermissions();
   Future<void> grant(String name);
 
