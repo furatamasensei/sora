@@ -1,0 +1,230 @@
+// Sora on a phone: Rust (native/hub/src/phone.rs) is the ear and brain while the phone is away from the glasses;
+// this engine draws from its `PhoneView`, keeps the Bluetooth link to the glasses (bridge.dart), lends them the
+// phone's tools, runs the voice check for them, and owns Android's permissions and foreground service.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_contacts/flutter_contacts.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:notification_listener_service/notification_listener_service.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+
+import 'bridge.dart';
+import 'engine.dart';
+import 'glasses.dart' show PairFeed;
+import 'session.dart';
+import 'src/bindings/bindings.dart';
+import 'tools.dart';
+
+class PhoneEngine extends Engine {
+  PhoneEngine() {
+    // Off screen the mic closes: held open it switches off "Ok Google" (this phone's DSP can't share it).
+    _life = AppLifecycleListener(
+      onStateChange: (s) => PhoneCommandFront(on: s == AppLifecycleState.resumed).sendSignalToRust(),
+    );
+    _subs.add(
+      PhoneView.rustSignalStream.listen((p) {
+        _raw = p.message;
+        _view = SoraView.fromPhone(p.message);
+        notifyListeners();
+      }),
+    );
+    _subs.add(
+      PhoneToolCall.rustSignalStream.listen((p) async {
+        final c = p.message;
+        try {
+          final text = await runPhoneTool(c.name, (jsonDecode(c.args) as Map).cast<String, dynamic>());
+          PhoneCommandToolResult(id: c.id, ok: true, text: text).sendSignalToRust();
+        } catch (e) {
+          PhoneCommandToolResult(id: c.id, ok: false, text: '$e').sendSignalToRust();
+        }
+      }),
+    );
+  }
+
+  final _subs = <StreamSubscription>[];
+  late final AppLifecycleListener _life;
+  PhoneView? _raw;
+  SoraView? _view;
+  Bridge? _bridge;
+  StreamSubscription<Position>? _gps;
+  int _verifyId = 0;
+  String _status = 'belum mulai';
+  bool _connected = false;
+  String? _session;
+  final _perms = <String, bool>{};
+
+  @override
+  SoraView? get view => _view;
+
+  @override
+  List<DeviceStatus> get devices => [
+    // This app is the phone, so it's online whenever it's drawing.
+    const DeviceStatus(icon: TablerIcons.deviceMobile, label: 'HP', on: true),
+    DeviceStatus(icon: TablerIcons.deviceDesktop, label: 'Komputer', on: _raw?.lanPeers.contains('laptop') ?? false),
+    DeviceStatus(icon: TablerIcons.eyeglass, label: 'Kacamata', on: _connected, detail: _status),
+  ];
+
+  @override
+  PairFeed? get pairFeed => _bridge;
+
+  @override
+  Map<String, bool> get permissions => _perms;
+
+  @override
+  bool get hasPermissionsPage => true;
+
+  @override
+  Future<void> refreshPermissions() async {
+    final p = {
+      'Mikrofon': await Permission.microphone.isGranted,
+      'Bluetooth': await Permission.bluetoothConnect.isGranted && await Permission.bluetoothScan.isGranted,
+      'Lokasi': await Permission.locationWhenInUse.isGranted,
+      'Notifikasi app': await Permission.notification.isGranted,
+      'Baca notifikasi (pesan)': await NotificationListenerService.isPermissionGranted(),
+      'Kontak': await Permission.contacts.isGranted,
+      'Telepon': await Permission.phone.isGranted,
+      'Kalender': await Permission.calendarFullAccess.isGranted,
+      'Tampil di atas app lain': await Permission.systemAlertWindow.isGranted,
+    };
+    _perms
+      ..clear()
+      ..addAll(p);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> grant(String name) async {
+    switch (name) {
+      case 'Mikrofon':
+        await Permission.microphone.request();
+      case 'Bluetooth':
+        await [Permission.bluetoothScan, Permission.bluetoothConnect].request();
+      case 'Lokasi':
+        await Permission.locationWhenInUse.request();
+      case 'Notifikasi app':
+        await Permission.notification.request();
+      case 'Baca notifikasi (pesan)':
+        await NotificationListenerService.requestPermission();
+      case 'Kontak':
+        await FlutterContacts.permissions.request(PermissionType.read);
+      case 'Telepon':
+        await Permission.phone.request();
+      case 'Kalender':
+        await Permission.calendarFullAccess.request();
+      case 'Tampil di atas app lain':
+        // Needed to open Maps / music / the dialer while the phone is in a pocket (background start).
+        await FlutterForegroundTask.openSystemAlertWindowSettings();
+    }
+    await refreshPermissions();
+    final s = _session;
+    if (s != null && _bridge == null && !holdStart && _perms['Mikrofon'] == true && _perms['Bluetooth'] == true) {
+      await start(s);
+    }
+  }
+
+  /// Foreground service (keeps working with the screen off), the glasses link and Sora's brain. Needs the mic and
+  /// Bluetooth; without them it only remembers the session for when they are granted.
+  @override
+  Future<void> start(String session) async {
+    _session = session;
+    if (_bridge != null || _perms['Mikrofon'] != true || _perms['Bluetooth'] != true) return;
+    FlutterForegroundTask.init(
+      androidNotificationOptions: AndroidNotificationOptions(channelId: 'yui', channelName: 'Fenan tersambung'),
+      iosNotificationOptions: const IOSNotificationOptions(),
+      foregroundTaskOptions: ForegroundTaskOptions(eventAction: ForegroundTaskEventAction.nothing(), allowWakeLock: true),
+    );
+    await FlutterForegroundTask.startService(
+      serviceTypes: [
+        ForegroundServiceTypes.connectedDevice,
+        ForegroundServiceTypes.location,
+        ForegroundServiceTypes.microphone,
+      ],
+      notificationTitle: 'Fenan',
+      notificationText: 'Sora siap',
+    );
+    final b = Bridge(deviceName: 'HP Android', tools: phoneTools, run: runPhoneTool, log: (_) {}, verify: _verify);
+    // Linked to the glasses = they (or the laptop through them) are the brain; otherwise the phone listens.
+    b.status.stream.listen((s) {
+      _status = s;
+      _connected = b.connected;
+      notifyListeners();
+      PhoneCommandEar(on: !b.connected).sendSignalToRust();
+    });
+    _bridge = b;
+    notifyListeners();
+    PhoneCommandStart(env: sessionEnv(session), tools: jsonEncode(phoneTools)).sendSignalToRust();
+    PhoneCommandEar(on: !b.connected).sendSignalToRust();
+    unawaited(b.start());
+    if (await Permission.locationWhenInUse.isGranted) {
+      _gps = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 50),
+      ).listen((p) => b.sendLocation(p.latitude, p.longitude));
+    }
+  }
+
+  @override
+  bool get started => _bridge != null;
+
+  @override
+  void session(String token) {
+    _session = token;
+    PhoneCommandSession(token: token).sendSignalToRust();
+  }
+
+  /// The glasses' owner check, run by the voice model in Rust.
+  Future<(bool, String)> _verify(int frames, String feats, String vp) async {
+    final id = ++_verifyId;
+    final answer = PhoneVerdict.rustSignalStream.map((p) => p.message).firstWhere((v) => v.id == id);
+    PhoneCommandVerifyGlasses(id: id, frames: frames, feats: feats, voiceprint: vp).sendSignalToRust();
+    try {
+      final v = await answer.timeout(const Duration(seconds: 5));
+      return (v.ok, v.text);
+    } on TimeoutException {
+      return (false, 'model suara HP tidak menjawab');
+    }
+  }
+
+  @override
+  String get linkText => _connected
+      ? '$_status\nKacamata (atau laptop lewat kacamata) yang mendengarkan; HP meminjamkan tools-nya dan memeriksa suara pemilik untuk kacamata.'
+      : '$_status\nHP sendiri yang mendengarkan "${_raw?.wake ?? 'sora'}" sampai kacamata dekat lagi.';
+
+  @override
+  String get blocked => _perms.isNotEmpty && (_perms['Mikrofon'] != true || _perms['Bluetooth'] != true)
+      ? 'Izinkan mikrofon dan Bluetooth di menu Izin.'
+      : '';
+
+  @override
+  bool get glassesListening => _connected && _view != null && !_view!.ear;
+
+  @override
+  void startEnroll() => PhoneCommandStartEnroll().sendSignalToRust();
+  @override
+  void forgetVoice() => PhoneCommandForgetVoice().sendSignalToRust();
+  @override
+  void setThreshold(double v) => PhoneCommandSetThreshold(value: v).sendSignalToRust();
+  @override
+  void setSpeak(bool on) => PhoneCommandSetSpeak(on: on).sendSignalToRust();
+  @override
+  void play(Uint8List pcm) => PhonePlay().sendSignalToRust(pcm);
+  @override
+  void clearNotice() {}
+
+  @override
+  List<SettingsSection> get extraSettings => const [];
+
+  @override
+  void dispose() {
+    _life.dispose();
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _gps?.cancel();
+    super.dispose();
+  }
+}

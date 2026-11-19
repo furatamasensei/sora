@@ -95,6 +95,12 @@ class DesktopEngine extends Engine {
   String get linkText => raw?.linkText ?? '';
 
   @override
+  String get blocked => '';
+
+  @override
+  bool get glassesListening => false;
+
+  @override
   void startEnroll() => UiCommandStartEnroll().sendSignalToRust();
   @override
   void forgetVoice() => UiCommandForgetVoice().sendSignalToRust();

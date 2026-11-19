@@ -157,6 +157,15 @@ abstract class Engine extends ChangeNotifier {
   Future<void> refreshPermissions();
   Future<void> grant(String name);
 
+  /// Onboarding starts Sora itself at its voice step: a permission granted earlier must not start it first.
+  bool holdStart = false;
+
+  /// Why Sora can't start yet, for the home page ('' = nothing missing).
+  String get blocked;
+
+  /// The glasses hear for this device right now (its own mic is closed meanwhile).
+  bool get glassesListening;
+
   /// Starts Sora (and the link to the glasses) with the signed-in session; once.
   Future<void> start(String session);
   bool get started;
