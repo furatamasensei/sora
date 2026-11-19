@@ -156,7 +156,6 @@ fn snapshot(v: &View) -> UiView {
         mics: v.devices.mics.clone(),
         speakers: v.devices.speakers.clone(),
         cameras: v.devices.cameras.clone(),
-        unpaired: alive && v.info.as_ref().is_some_and(|i| !i.paired),
         pair_seq: v.pair.as_ref().map_or(0, |p| p.0),
         pair_state: v.pair.as_ref().map_or(String::new(), |p| p.1.clone()),
         pair_text: v.pair.as_ref().map_or(String::new(), |p| p.2.clone()),

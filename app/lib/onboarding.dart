@@ -1,5 +1,6 @@
 // First use, on every device: Sora's orb stays put and speaks each step (prerecorded clips, no tokens); only the
 // text and buttons below it slide. welcome → info → each missing permission (the engine's) → voice → glasses → done.
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -25,8 +26,9 @@ const _permClip = {
   'Tampil di atas app lain': 'overlay',
 };
 
-/// Sora can't work without these, so onboarding has no "Lewati" for them.
-const _required = {'Mikrofon', 'Bluetooth'};
+/// A phone can't work without these, so onboarding has no "Lewati" for them. A computer asks for no permission
+/// itself (macOS asks when the mic opens) and reaches the glasses over USB/WiFi too, so none is required there.
+final _required = Platform.isAndroid ? const {'Mikrofon', 'Bluetooth'} : const <String>{};
 
 /// First use, one screen: Sora's orb stays put and speaks each step (prerecorded clips, no tokens);
 /// only the text and buttons below it slide. welcome → info → each missing permission → voice → glasses → done.
@@ -42,7 +44,8 @@ class _OnboardingState extends State<Onboarding> {
   Engine get _engine => widget.home.engine;
   late final List<String> _steps = [
     'welcome',
-    'info',
+    // nothing to ask for (a computer, usually): no "a few permissions first" step
+    if (widget.home.engine.setupSteps.isNotEmpty) 'info',
     ...widget.home.engine.setupSteps,
     'voice',
     'glasses', // after voice: that step started the Bluetooth link the camera preview comes over
@@ -99,7 +102,7 @@ class _OnboardingState extends State<Onboarding> {
   Future<void> _enter() async {
     final step = _step;
     if (step == 'glasses') return; // no clip recorded for it
-    final clip = _permClip[step] ?? step;
+    final clip = _permClip[step] ?? (step == 'welcome' && !Platform.isAndroid ? 'welcome_pc' : step);
     await _say(clip);
     // Sora's own voice must not end up in the recording: the mic opens only after she has finished.
     if (step == 'voice' && mounted && _step == 'voice') {
@@ -139,28 +142,31 @@ class _OnboardingState extends State<Onboarding> {
     }
   }
 
-  Widget _page(TextTheme t, {required String title, required Widget body, required List<Widget> actions}) =>
-      Column(
-        key: ValueKey(_i),
-        children: [
-          Text(title, style: t.headlineSmall, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          body,
-          const Spacer(),
-          ...actions,
-        ],
-      );
+  Widget _page(TextTheme t, {required String title, required Widget body, required List<Widget> actions}) => Column(
+    key: ValueKey(_i),
+    children: [
+      Text(title, style: t.headlineSmall, textAlign: TextAlign.center),
+      const SizedBox(height: 12),
+      body,
+      const Spacer(),
+      ...actions,
+    ],
+  );
 
   Widget _content(TextTheme t) {
     Text body(String s) => Text(s, textAlign: TextAlign.center, style: t.bodyLarge);
-    Widget primary(String label, VoidCallback onTap) =>
-        SizedBox(width: double.infinity, child: FilledButton(onPressed: onTap, child: Text(label)));
+    Widget primary(String label, VoidCallback onTap) => SizedBox(
+      width: double.infinity,
+      child: FilledButton(onPressed: onTap, child: Text(label)),
+    );
     switch (_step) {
       case 'welcome':
         return _page(
           t,
           title: 'Hai, aku Sora',
-          body: body('Asisten suara di kacamata dan HP-mu. Panggil "Sora", lalu bilang yang kamu mau.'),
+          body: body(
+            'Asisten suara di kacamata dan ${Platform.isAndroid ? 'HP-mu' : 'komputermu'}. Panggil "Sora", lalu bilang yang kamu mau.',
+          ),
           actions: [primary('Mulai', _next)],
         );
       case 'info':
@@ -175,12 +181,7 @@ class _OnboardingState extends State<Onboarding> {
         final recording = v != null && v.enrollStep > 0;
         final blocked = _engine.voiceBlocked;
         if (!recording && blocked.isNotEmpty) {
-          return _page(
-            t,
-            title: 'Kenalan dengan suaramu',
-            body: body(blocked),
-            actions: [primary('Lanjut', _next)],
-          );
+          return _page(t, title: 'Kenalan dengan suaramu', body: body(blocked), actions: [primary('Lanjut', _next)]);
         }
         return _page(
           t,
@@ -204,7 +205,9 @@ class _OnboardingState extends State<Onboarding> {
               final home = widget.home;
               await Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => PairingPage(bridge: home.engine.pairFeed, signedOut: home.signInAgain)),
+                MaterialPageRoute(
+                  builder: (_) => PairingPage(bridge: home.engine.pairFeed, signedOut: home.signInAgain),
+                ),
               );
               if (mounted) _next();
             }),
@@ -223,7 +226,9 @@ class _OnboardingState extends State<Onboarding> {
         return _page(
           t,
           title: name,
-          body: body(_denied ? 'Izin ini wajib. Aktifkan di pengaturan HP, lalu kembali ke sini.' : capabilityWhy[name] ?? ''),
+          body: body(
+            _denied ? 'Izin ini wajib. Aktifkan di pengaturan HP, lalu kembali ke sini.' : capabilityWhy[name] ?? '',
+          ),
           actions: [
             primary(_denied ? 'Buka pengaturan HP' : 'Izinkan', _grant),
             if (!_required.contains(name)) TextButton(onPressed: _next, child: const Text('Lewati')),
@@ -308,5 +313,3 @@ class _OnboardingState extends State<Onboarding> {
     );
   }
 }
-
-

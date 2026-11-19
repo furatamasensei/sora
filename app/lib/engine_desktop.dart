@@ -1,6 +1,7 @@
 // Sora on a computer: the Rust hub (native/hub/src/desktop.rs) is the brain and the USB/WiFi link to the glasses;
 // this engine turns its `UiView` into the shared `SoraView` and adds the computer's own settings sections.
 import 'dart:async';
+import 'dart:io' show Platform, Process;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -123,8 +124,13 @@ class DesktopEngine extends Engine {
   @override
   Future<void> refreshPermissions() async {}
 
+  /// The only permission a computer can lack is macOS's Bluetooth: its System Settings pane grants it.
   @override
-  Future<void> grant(String name) async {}
+  Future<void> grant(String name) async {
+    if (name == 'Bluetooth' && Platform.isMacOS) {
+      await Process.run('open', ['x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth']);
+    }
+  }
 
   /// The hub runs from app start (rinf's main); signing in changes nothing for it.
   @override
@@ -172,10 +178,8 @@ class DesktopEngine extends Engine {
   void session(String token) {}
 
   @override
-  String get linkText => [
-    if (raw != null) 'USB/WiFi: ${raw!.linkText}',
-    if (_btStatus.isNotEmpty) 'Bluetooth: $_btStatus',
-  ].join('\n');
+  String get linkText =>
+      [if (raw != null) 'USB/WiFi: ${raw!.linkText}', if (_btStatus.isNotEmpty) 'Bluetooth: $_btStatus'].join('\n');
 
   @override
   String get voiceBlocked => desktopVoiceBlocker(raw);

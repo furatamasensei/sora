@@ -1,11 +1,13 @@
 //! The computer's own camera (any brand, any OS: nokhwa picks V4L2, Media Foundation or AVFoundation), as a JPEG.
 use nokhwa::pixel_format::RgbFormat;
-use nokhwa::utils::{CameraIndex, RequestedFormat, RequestedFormatType};
+use nokhwa::utils::{RequestedFormat, RequestedFormatType};
 
-/// One photo from the first camera. Errs (no hang) when there is none or another app holds it.
+/// One photo from the first camera listed (the one `devices` shows, which need not be index 0: /dev/video2…).
+/// Errs (no hang) when there is none or another app holds it.
 pub fn capture() -> Result<Vec<u8>, String> {
     let fmt = RequestedFormat::new::<RgbFormat>(RequestedFormatType::AbsoluteHighestResolution);
-    let mut cam = nokhwa::Camera::new(CameraIndex::Index(0), fmt).map_err(|e| format!("webcam tidak bisa dibuka: {e}"))?;
+    let first = nokhwa::query(nokhwa::utils::ApiBackend::Auto).ok().and_then(|c| c.first().map(|i| i.index().clone()));
+    let mut cam = nokhwa::Camera::new(first.ok_or("tidak ada webcam")?, fmt).map_err(|e| format!("webcam tidak bisa dibuka: {e}"))?;
     cam.open_stream().map_err(|e| format!("webcam sedang dipakai aplikasi lain atau tidak bisa dipakai: {e}"))?;
     // the first frames come before auto-exposure settles (dark or green): keep the fifth
     let mut frame = None;

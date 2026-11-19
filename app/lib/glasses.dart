@@ -322,7 +322,8 @@ class _PairingPageState extends State<PairingPage> {
         ),
       ),
     );
-    final view = <Widget>[
+    // `wide`: the layout's own width decides, not the window's (the padding takes 48 px of it)
+    List<Widget> view(bool wide) => [
       if (payload != null) ...[
         const SizedBox(height: 8),
         Text('Arahkan kacamata ke QR ini', style: t.bodyLarge, textAlign: TextAlign.center),
@@ -331,7 +332,7 @@ class _PairingPageState extends State<PairingPage> {
       Text('Yang dilihat kacamata', style: t.titleSmall),
       const SizedBox(height: 8),
       // bigger beside the QR on a wide screen, where there is room
-      SizedBox(height: MediaQuery.sizeOf(context).width >= wideLayout ? 320 : 140, child: _CameraView(widget.bridge)),
+      SizedBox(height: wide ? 320 : 140, child: _CameraView(widget.bridge)),
       if (widget.bridge case final b?)
         ValueListenableBuilder(
           valueListenable: b.pairStatus,
@@ -375,12 +376,12 @@ class _PairingPageState extends State<PairingPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisAlignment: MainAxisAlignment.center,
-                        children: view,
+                        children: view(true),
                       ),
                     ),
                   ],
                 )
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr, ...view]),
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr, ...view(false)]),
         ),
       ),
     );

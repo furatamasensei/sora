@@ -16,7 +16,6 @@ UiView _ui({
   mics: mics,
   speakers: const [],
   cameras: cameras,
-  unpaired: false,
   pairSeq: 0,
   pairState: '',
   pairText: '',

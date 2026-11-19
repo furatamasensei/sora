@@ -208,7 +208,7 @@ class PhoneEngine extends Engine {
 
   @override
   String get blocked => _perms.isNotEmpty && (_perms['Mikrofon'] != true || _perms['Bluetooth'] != true)
-      ? 'Izinkan mikrofon dan Bluetooth di menu Izin.'
+      ? 'Izinkan mikrofon dan Bluetooth di menu Perangkat & izin.'
       : '';
 
   @override

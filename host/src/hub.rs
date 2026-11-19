@@ -226,6 +226,8 @@ pub struct Hub {
     scan: Option<(u32, u16, u16, Arc<Vec<u8>>)>,
     devices: Arc<std::sync::Mutex<crate::devices::Devices>>,
     mic_tried: Option<Instant>,
+    /// The last reason the laptop mic failed to open: retried every 5 s, logged only when it changes.
+    mic_err: Option<String>,
     pair: Option<(u32, String, String)>,
 }
 
@@ -286,6 +288,7 @@ impl Hub {
             scan: None,
             pair: None,
             mic_tried: None,
+            mic_err: None,
         };
         hub.open_laptop_mic();
         match yui_core::claim::Lan::start("laptop") {
@@ -661,9 +664,14 @@ impl Hub {
         match crate::mic::spawn(self.notify.clone()) {
             Ok(rx) => {
                 self.laptop_mic = Some(rx);
+                self.mic_err = None;
                 self.log("🎙 mic laptop aktif (telinga kedua)");
             }
-            Err(e) => self.log(format!("mic laptop tidak tersedia: {e}")),
+            Err(e) if self.mic_err.as_ref() == Some(&e) => {}
+            Err(e) => {
+                self.log(format!("mic laptop tidak tersedia: {e}"));
+                self.mic_err = Some(e);
+            }
         }
     }
 

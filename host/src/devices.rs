@@ -33,12 +33,13 @@ fn camera_names() -> Vec<String> {
 }
 
 /// Probes every 5 s on its own thread (enumeration can take ~100 ms); `notify` when something was plugged or
-/// unplugged.
+/// unplugged. The thread ends once the returned handle is dropped (a hot restart builds a new hub).
 pub fn watch(notify: crate::Notify) -> Arc<Mutex<Devices>> {
-    let seen = Arc::new(Mutex::new(probe()));
-    let out = seen.clone();
+    let out = Arc::new(Mutex::new(probe()));
+    let weak = Arc::downgrade(&out);
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(5));
+        let Some(seen) = weak.upgrade() else { return };
         let now = probe();
         let mut g = seen.lock().unwrap();
         if *g != now {

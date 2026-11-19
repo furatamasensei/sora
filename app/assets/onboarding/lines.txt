@@ -1,6 +1,7 @@
 # Sora's onboarding lines: name=text. Regenerate the clips after editing: ./generate.sh
 # No "Sora" after the permission steps: by then the mic is on and she would wake on her own voice.
 welcome=Hai, aku Sora! Asisten suara di kacamata dan HP-mu. Panggil namaku, lalu bilang aja yang kamu mau.
+welcome_pc=Hai, aku Sora! Asisten suara di kacamata dan komputermu. Panggil namaku, lalu bilang aja yang kamu mau.
 info=Biar aku bisa bantu, aku butuh beberapa izin dulu ya. Aku jelasin satu per satu.
 mic=Izin mikrofon, supaya aku bisa dengar kamu memanggil dan memberi perintah.
 bluetooth=Izin Bluetooth, supaya aku bisa tersambung ke kacamatamu.

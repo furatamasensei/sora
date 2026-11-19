@@ -99,7 +99,9 @@ class SoraHomeState extends State<SoraHome> {
       // no back gesture: the last step's button is the only way to the home screen
       await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => PopScope(canPop: false, child: Onboarding(home: this))),
+        MaterialPageRoute(
+          builder: (_) => PopScope(canPop: false, child: Onboarding(home: this)),
+        ),
       );
       engine.holdStart = false;
       await prefs.setBool('onboarded', true);
@@ -172,7 +174,9 @@ class SoraHomeState extends State<SoraHome> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: IgnorePointer(child: VoiceGlow(level: engine.micLevel, active: () => engine.addressed)),
+              child: IgnorePointer(
+                child: VoiceGlow(level: engine.micLevel, active: () => engine.addressed),
+              ),
             ),
             OrbWithText(
               orb: VoiceRing(state: engine.ringState, level: engine.voiceLevel, size: size),
@@ -280,37 +284,45 @@ class _LoginPageState extends State<LoginPage> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
-              child: Column(
-                children: [
-                  VoiceRing(state: VoiceRingState.idle, level: () => 0, size: orbSize(context)),
-                  const SizedBox(height: 40),
-                  Text('Sora', style: t.headlineSmall),
-                  const SizedBox(height: 12),
-                  Text('Masuk untuk mulai memakai Sora.', style: t.bodyLarge, textAlign: TextAlign.center),
-                  const Spacer(),
-                  if (_error.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        _error,
-                        textAlign: TextAlign.center,
-                        style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
-                      ),
-                    ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _busy ? null : _signIn,
-                      icon: const Icon(TablerIcons.brandGoogle, size: 20),
-                      label: Text(_busy ? 'Masuk…' : 'Masuk dengan Google'),
+            // a short window scrolls instead of overflowing; a tall one still pins the button to the bottom
+            child: CustomScrollView(
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
+                    child: Column(
+                      children: [
+                        VoiceRing(state: VoiceRingState.idle, level: () => 0, size: orbSize(context)),
+                        const SizedBox(height: 40),
+                        Text('Sora', style: t.headlineSmall),
+                        const SizedBox(height: 12),
+                        Text('Masuk untuk mulai memakai Sora.', style: t.bodyLarge, textAlign: TextAlign.center),
+                        const Spacer(),
+                        if (_error.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              _error,
+                              textAlign: TextAlign.center,
+                              style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+                            ),
+                          ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: _busy ? null : _signIn,
+                            icon: const Icon(TablerIcons.brandGoogle, size: 20),
+                            label: Text(_busy ? 'Masuk…' : 'Masuk dengan Google'),
+                          ),
+                        ),
+                        // a computer signs in in the browser: closing that tab must not leave this waiting
+                        if (_busy && signInCancellable) TextButton(onPressed: cancelSignIn, child: const Text('Batal')),
+                      ],
                     ),
                   ),
-                  // a computer signs in in the browser: closing that tab must not leave this waiting
-                  if (_busy && signInCancellable) TextButton(onPressed: cancelSignIn, child: const Text('Batal')),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

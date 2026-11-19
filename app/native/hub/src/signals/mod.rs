@@ -34,8 +34,6 @@ pub struct UiView {
     pub mics: Vec<String>,
     pub speakers: Vec<String>,
     pub cameras: Vec<String>,
-    /// The connected glasses aren't paired to an account yet: the UI offers pairing.
-    pub unpaired: bool,
     /// Pairing progress from the glasses; a new `pair_seq` = a new message (same text may repeat).
     pub pair_seq: u32,
     pub pair_state: String,
