@@ -129,10 +129,16 @@ class _DesktopChromeState extends State<DesktopChrome> {
     if (mounted) _syncIsland();
   }
 
+  /// Every snapshot: the island follows what Sora does (its text and ring), and comes or goes.
+  void _onEngine() {
+    _syncIsland();
+    if (_island && mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
-    widget.engine.addListener(_syncIsland);
+    widget.engine.addListener(_onEngine);
     _winListener = na.WindowManager.instance.addListener((e) {
       if (!mounted) return;
       if (e is na.WindowFocusedEvent) _focused = true;
@@ -143,7 +149,7 @@ class _DesktopChromeState extends State<DesktopChrome> {
 
   @override
   void dispose() {
-    widget.engine.removeListener(_syncIsland);
+    widget.engine.removeListener(_onEngine);
     _calm?.cancel();
     if (_winListener != null) na.WindowManager.instance.removeListener(_winListener!);
     super.dispose();

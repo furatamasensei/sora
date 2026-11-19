@@ -68,6 +68,7 @@ Future<Profile?> profile() async {
   final prefs = await SharedPreferences.getInstance();
   final saved = Profile.fromJson(prefs.getString('profile'));
   if (saved != null) return saved;
+  if (!Platform.isAndroid) return null; // no Google Sign-In plugin on a computer: the browser sign-in saved it
   try {
     final a = await (await _google()).attemptLightweightAuthentication();
     if (a == null) return null;
@@ -132,7 +133,8 @@ Future<(int, dynamic)> api(String method, String path, {Object? body}) async {
 Future<void> signOut() async {
   await _store.delete(key: 'session');
   await (await SharedPreferences.getInstance()).remove('profile');
-  await (await _google()).signOut(); // next sign-in shows the account picker again
+  // next sign-in shows the account picker again (the computer's browser sign-in asks every time anyway)
+  if (Platform.isAndroid) await (await _google()).signOut();
 }
 
 /// What Sora's settings need from the session: it is every provider's key (the server holds the real ones).
@@ -145,6 +147,14 @@ String sessionEnv(String token) =>
 const _desktopClientId = String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_ID');
 const _desktopClientSecret = String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_SECRET');
 
+HttpServer? _loopback;
+
+/// The sign-in waits for the browser (a computer): it can be called off.
+bool get signInCancellable => _loopback != null;
+
+/// Calls off a sign-in waiting for the browser; it then fails with "login dibatalkan".
+void cancelSignIn() => _loopback?.close(force: true);
+
 /// Google sign-in on a computer: the browser, back to a one-shot server on 127.0.0.1 (loopback + PKCE), the code
 /// traded for an ID token. Saves the profile like the phone's sign-in.
 Future<String> _desktopIdToken() async {
@@ -154,6 +164,7 @@ Future<String> _desktopIdToken() async {
   final (verifier, state) = (random(48), random(16));
   final challenge = base64Url.encode(sha256.convert(utf8.encode(verifier)).bytes).replaceAll('=', '');
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  _loopback = server;
   final redirect = 'http://127.0.0.1:${server.port}';
   try {
     final auth = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
@@ -167,7 +178,12 @@ Future<String> _desktopIdToken() async {
       'prompt': 'select_account',
     });
     if (!await launchUrl(auth)) throw 'browser tidak terbuka';
-    final req = await server.first.timeout(const Duration(minutes: 5), onTimeout: () => throw 'login tidak selesai dalam 5 menit');
+    final HttpRequest req;
+    try {
+      req = await server.first.timeout(const Duration(minutes: 5), onTimeout: () => throw 'login tidak selesai dalam 5 menit');
+    } on StateError {
+      throw 'login dibatalkan'; // cancelSignIn closed the server: no request will come
+    }
     final q = req.uri.queryParameters;
     req.response
       ..headers.contentType = ContentType.html
@@ -200,6 +216,7 @@ Future<String> _desktopIdToken() async {
       client.close();
     }
   } finally {
+    _loopback = null;
     await server.close(force: true);
   }
 }

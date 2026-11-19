@@ -28,7 +28,7 @@ bool isYui(BleDevice d) =>
     d.name == 'Yui' ||
     d.manufacturerDataList.any((m) => m.companyId == 0xFFFF && m.payload.isNotEmpty && m.payload[0] == 0x59);
 
-class Bridge implements PairFeed {
+class Bridge extends PairFeed {
   Bridge({
     required this.deviceName,
     required this.tools,
@@ -50,6 +50,10 @@ class Bridge implements PairFeed {
   int _mtu = 23;
   final _buf = <int>[];
   bool _running = false;
+  int _run = 0;
+
+  /// Between looks for the glasses (shorter in tests).
+  Duration retry = const Duration(seconds: 5);
   final status = StreamController<String>.broadcast();
   bool get connected => _linked;
 
@@ -66,14 +70,15 @@ class Bridge implements PairFeed {
   Future<void> start() async {
     if (_running) return;
     _running = true;
-    while (_running) {
+    final run = ++_run; // a stop then start while the old loop sleeps: only the newest loop keeps going
+    while (_running && run == _run) {
       try {
         if (!connected) await _connectOnce();
       } catch (e) {
         log('bluetooth: $e');
         await _drop();
       }
-      await Future.delayed(const Duration(seconds: 5));
+      await Future.delayed(retry);
     }
   }
 
@@ -91,9 +96,11 @@ class Bridge implements PairFeed {
     await _conn?.cancel();
     _notify = null;
     _conn = null;
+    _buf.clear(); // half a line from the old link
     if (dev != null) {
       try {
-        await UniversalBle.disconnect(dev);
+        // bounded: a link that is already gone may never confirm the disconnect
+        await UniversalBle.disconnect(dev).timeout(const Duration(seconds: 3));
       } catch (_) {} // already gone
     }
   }
@@ -128,10 +135,12 @@ class Bridge implements PairFeed {
     await UniversalBle.connect(id, timeout: const Duration(seconds: 20));
     _conn = UniversalBle.connectionStream(id).listen((up) {
       if (up) return;
-      _linked = false;
       scan.value = null;
       pairStatus.value = null;
       status.add('terputus, mencari lagi…');
+      // drop the notify listener too: the value stream is one broadcast for every device, so a listener left
+      // over doubled every chunk after the next connect and garbled each split line
+      unawaited(_drop());
     });
     await UniversalBle.discoverServices(id);
     try {

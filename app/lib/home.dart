@@ -63,17 +63,20 @@ class SoraHomeState extends State<SoraHome> {
   Future<void> signInAgain() async {
     if (_signingIn) return;
     _signingIn = true;
-    await signOut();
-    if (!mounted) return;
-    final t = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(builder: (_) => const PopScope(canPop: false, child: LoginPage())),
-    );
-    session = t;
-    if (t != null) engine.session(t);
-    final p = await profile();
-    if (mounted) setState(() => profile_ = p);
-    _signingIn = false;
+    try {
+      await signOut();
+      if (!mounted) return;
+      final t = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(builder: (_) => const PopScope(canPop: false, child: LoginPage())),
+      );
+      session = t;
+      if (t != null) engine.session(t);
+      final p = await profile();
+      if (mounted) setState(() => profile_ = p);
+    } finally {
+      _signingIn = false; // a failure here must not block every later sign-in
+    }
   }
 
   /// First use goes through onboarding (permissions each with its reason first: Google Play's prominent-disclosure
@@ -253,6 +256,8 @@ class _LoginPageState extends State<LoginPage> {
       _busy = true;
       _error = '';
     });
+    // the browser sign-in's "Batal" shows once it is waiting
+    Future<void>.delayed(const Duration(milliseconds: 300), () => mounted ? setState(() {}) : null);
     try {
       final token = await signInWithGoogle();
       if (mounted) Navigator.pop(context, token);
@@ -302,6 +307,8 @@ class _LoginPageState extends State<LoginPage> {
                       label: Text(_busy ? 'Masuk…' : 'Masuk dengan Google'),
                     ),
                   ),
+                  // a computer signs in in the browser: closing that tab must not leave this waiting
+                  if (_busy && signInCancellable) TextButton(onPressed: cancelSignIn, child: const Text('Batal')),
                 ],
               ),
             ),

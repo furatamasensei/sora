@@ -109,6 +109,8 @@ pub struct Output {
     queue: Mutex<VecDeque<f32>>,
     rate: u32,
     stop: AtomicBool,
+    /// The device errored (a headset unplugged mid-reply): nothing will drain the queue any more.
+    failed: Arc<AtomicBool>,
     resampler: Mutex<Resampler>,
 }
 
@@ -121,10 +123,14 @@ impl Output {
                 let d = cpal::default_host().default_output_device().ok_or("tidak ada speaker")?;
                 let cfg = d.default_output_config().map_err(|e| format!("speaker tidak bisa dipakai: {e}"))?;
                 let (rate, ch) = (cfg.sample_rate().0, cfg.channels() as usize);
-                let out = Arc::new(Output { queue: Mutex::new(VecDeque::new()), rate, stop: AtomicBool::new(false), resampler: Mutex::new(Resampler::new(24_000, rate)) });
+                let failed = Arc::new(AtomicBool::new(false));
+                let out = Arc::new(Output { queue: Mutex::new(VecDeque::new()), rate, stop: AtomicBool::new(false), failed: failed.clone(), resampler: Mutex::new(Resampler::new(24_000, rate)) });
                 let o = out.clone();
                 let next = move || o.queue.lock().unwrap().pop_front().unwrap_or(0.0);
-                let err = |e| eprintln!("speaker: {e}");
+                let err = move |e| {
+                    eprintln!("speaker: {e}");
+                    failed.store(true, Ordering::Relaxed);
+                };
                 let c: cpal::StreamConfig = cfg.config();
                 let s = match cfg.sample_format() {
                     cpal::SampleFormat::F32 => d.build_output_stream(&c, move |x: &mut [f32], _: &_| x.chunks_mut(ch).for_each(|f| f.fill(next())), err, None),
@@ -139,7 +145,7 @@ impl Output {
             match open() {
                 Ok((stream, out)) => {
                     let _ = tx.send(Ok(out.clone()));
-                    while !out.stop.load(Ordering::Relaxed) {
+                    while !out.stop.load(Ordering::Relaxed) && !out.failed.load(Ordering::Relaxed) {
                         std::thread::sleep(std::time::Duration::from_millis(20));
                     }
                     drop(stream);
@@ -159,9 +165,9 @@ impl Output {
         self.queue.lock().unwrap().extend(y);
     }
 
-    /// Still has sound queued.
+    /// Still has sound queued that the device will play (false once the device errored).
     pub fn playing(&self) -> bool {
-        !self.queue.lock().unwrap().is_empty()
+        !self.failed.load(Ordering::Relaxed) && !self.queue.lock().unwrap().is_empty()
     }
 
     /// Cuts the sound now and closes the device.

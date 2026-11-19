@@ -17,12 +17,15 @@ import 'settings.dart' show Readable;
 
 /// Where the pairing screen hears from the unpaired glasses: the phone over Bluetooth (bridge.dart), the
 /// computer over USB (desktop.dart).
-abstract interface class PairFeed {
+abstract class PairFeed {
   /// What the camera sees: (width, height, 8-bit gray pixels).
   ValueNotifier<(int, int, Uint8List)?> get scan;
 
   /// Latest pairing progress: (state, Indonesian message). States: wifi, wifi_gagal, server, ditolak, gagal, berhasil.
   ValueNotifier<(String, String)?> get pairStatus;
+
+  /// The pairing page is open (true) or closed: a link needed only for pairing comes and goes with it.
+  void watching(bool on) {}
 }
 
 /// What the pairing QR holds; the glasses read it with `yui_core::pairing::parse_qr`.
@@ -176,6 +179,7 @@ class _PairingPageState extends State<PairingPage> {
   void initState() {
     super.initState();
     widget.bridge?.pairStatus.addListener(_buzz);
+    widget.bridge?.watching(true);
     // Android names the WiFi only with the location permission (onboarding asks for it), in quotes.
     NetworkInfo().getWifiName().then((n) {
       final s = n?.replaceAll('"', '');
@@ -204,6 +208,7 @@ class _PairingPageState extends State<PairingPage> {
   @override
   void dispose() {
     widget.bridge?.pairStatus.removeListener(_buzz);
+    widget.bridge?.watching(false);
     _poll?.cancel();
     _expiry?.cancel();
     _ssid.dispose();

@@ -103,8 +103,12 @@ class _OnboardingState extends State<Onboarding> {
     await _say(clip);
     // Sora's own voice must not end up in the recording: the mic opens only after she has finished.
     if (step == 'voice' && mounted && _step == 'voice') {
+      // the brain's first snapshot says whether this device can record at all (a computer without a mic)
+      for (var i = 0; i < 50 && _engine.view == null && _engine.voiceBlocked.isNotEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
       // first use records afresh, even if an old voiceprint survived (an update over a dev install)
-      _engine.forgetVoice();
+      if (_engine.voiceBlocked.isEmpty) _engine.forgetVoice();
       await _engine.start(widget.home.session ?? '');
     }
   }
@@ -169,6 +173,15 @@ class _OnboardingState extends State<Onboarding> {
       case 'voice':
         final v = _v;
         final recording = v != null && v.enrollStep > 0;
+        final blocked = _engine.voiceBlocked;
+        if (!recording && blocked.isNotEmpty) {
+          return _page(
+            t,
+            title: 'Kenalan dengan suaramu',
+            body: body(blocked),
+            actions: [primary('Lanjut', _next)],
+          );
+        }
         return _page(
           t,
           title: 'Kenalan dengan suaramu',

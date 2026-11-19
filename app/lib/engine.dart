@@ -269,6 +269,10 @@ abstract class Engine extends ChangeNotifier {
   /// Why Sora can't start yet, for the home page ('' = nothing missing).
   String get blocked;
 
+  /// Why the owner's voice can't be recorded on this device now ('' = it can): no mic, or no assistant. The
+  /// onboarding then explains and moves on instead of waiting for a recording that never comes.
+  String get voiceBlocked => '';
+
   /// The glasses hear for this device right now (its own mic is closed meanwhile).
   bool get glassesListening;
 

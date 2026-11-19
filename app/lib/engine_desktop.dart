@@ -15,11 +15,19 @@ import 'src/bindings/bindings.dart';
 
 /// The unpaired glasses for the pairing page, from whichever link hears them: USB (the hub forwards their
 /// `Scan`/`PairStatus`) or Bluetooth (the same `Bridge` the phone uses).
-class _UsbFeed implements PairFeed {
+class _UsbFeed extends PairFeed {
+  _UsbFeed(this.onWatching);
+
+  /// The pairing page opened or closed.
+  final void Function(bool on) onWatching;
+
   @override
   final scan = ValueNotifier<(int, int, Uint8List)?>(null);
   @override
   final pairStatus = ValueNotifier<(String, String)?>(null);
+
+  @override
+  void watching(bool on) => onWatching(on);
 }
 
 /// A computer's capabilities from the hub's enumeration and the Bluetooth adapter; no OS permission dialogs here
@@ -35,6 +43,15 @@ List<Capability> desktopCapabilities(UiView? v, AvailabilityState bt) => [
     granted: bt == AvailabilityState.unauthorized ? false : null,
   ),
 ];
+
+/// Why this computer can't record the owner's voice now ('' = it can).
+String desktopVoiceBlocker(UiView? v) => v == null
+    ? 'Asisten belum siap.'
+    : v.mics.isEmpty
+    ? 'Komputer ini tidak punya mikrofon, jadi suaramu belum bisa direkam di sini.'
+    : v.aiMissing.isNotEmpty
+    ? 'Asisten mati: isi ${v.aiMissing.join(', ')} di ${v.envPath}, lalu rekam suara di Pengaturan.'
+    : '';
 
 class DesktopEngine extends Engine {
   DesktopEngine() {
@@ -63,7 +80,7 @@ class DesktopEngine extends Engine {
   }
 
   final _subs = <StreamSubscription>[];
-  final _feed = _UsbFeed();
+  late final _feed = _UsbFeed(_pairingOpen);
 
   /// The Bluetooth companion link, like the phone's (no tools to lend: this computer is its own brain).
   Bridge? _bridge;
@@ -131,8 +148,21 @@ class DesktopEngine extends Engine {
     // both links feed the one pairing view; a frame from either is the camera's
     b.scan.addListener(() => _feed.scan.value = b.scan.value ?? _feed.scan.value);
     b.pairStatus.addListener(() => _feed.pairStatus.value = b.pairStatus.value ?? _feed.pairStatus.value);
-    // Bridge waits out a missing or switched-off adapter by itself (says so in its status) and connects once on
-    unawaited(b.start());
+  }
+
+  /// The glasses take one Bluetooth companion; this computer lends them nothing over it (no tools, no voice check),
+  /// so it holds that slot only while the pairing page is open, never taking it from the phone otherwise.
+  void _pairingOpen(bool on) {
+    final b = _bridge;
+    if (b == null) return;
+    if (on) {
+      // waits out a missing or switched-off adapter by itself (says so in its status) and connects once on
+      unawaited(b.start());
+    } else {
+      unawaited(b.stop());
+      _btStatus = '';
+      notifyListeners();
+    }
   }
 
   @override
@@ -146,6 +176,9 @@ class DesktopEngine extends Engine {
     if (raw != null) 'USB/WiFi: ${raw!.linkText}',
     if (_btStatus.isNotEmpty) 'Bluetooth: $_btStatus',
   ].join('\n');
+
+  @override
+  String get voiceBlocked => desktopVoiceBlocker(raw);
 
   @override
   String get blocked => raw != null && raw!.mics.isEmpty

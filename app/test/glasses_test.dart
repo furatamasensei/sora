@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yui_companion/glasses.dart';
 
-class _Feed implements PairFeed {
+class _Feed extends PairFeed {
   @override
   final scan = ValueNotifier<(int, int, Uint8List)?>(null);
   @override

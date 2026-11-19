@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ble/universal_ble.dart' show AvailabilityState;
 import 'package:yui_companion/engine.dart';
-import 'package:yui_companion/engine_desktop.dart' show desktopCapabilities;
+import 'package:yui_companion/engine_desktop.dart' show desktopCapabilities, desktopVoiceBlocker;
 import 'package:yui_companion/engine_phone.dart' show phoneCapabilities;
 import 'package:yui_companion/src/bindings/bindings.dart';
 
@@ -133,5 +133,12 @@ void main() {
     expect(c['Kontak'], CapState.needsPermission);
     final granted = {for (final x in phoneCapabilities({'Bluetooth': true}, AvailabilityState.poweredOff)) x.name: x.state};
     expect(granted['Bluetooth'], CapState.off);
+  });
+
+  test('desktop_voice_step_needs_mic_and_assistant', () {
+    expect(desktopVoiceBlocker(_ui(mics: ['default'])), '');
+    expect(desktopVoiceBlocker(_ui()), contains('mikrofon'));
+    expect(desktopVoiceBlocker(_ui(mics: ['default'], aiMissing: ['GROQ_API_KEY'])), contains('GROQ_API_KEY'));
+    expect(desktopVoiceBlocker(null), isNotEmpty); // the hub hasn't spoken yet: don't wait on it forever
   });
 }
