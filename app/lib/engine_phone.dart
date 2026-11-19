@@ -29,8 +29,7 @@ class PhoneEngine extends Engine {
     _subs.add(
       PhoneView.rustSignalStream.listen((p) {
         _raw = p.message;
-        _view = SoraView.fromPhone(p.message);
-        notifyListeners();
+        publish(SoraView.fromPhone(p.message));
       }),
     );
     _subs.add(
@@ -49,7 +48,6 @@ class PhoneEngine extends Engine {
   final _subs = <StreamSubscription>[];
   late final AppLifecycleListener _life;
   PhoneView? _raw;
-  SoraView? _view;
   Bridge? _bridge;
   StreamSubscription<Position>? _gps;
   int _verifyId = 0;
@@ -57,9 +55,6 @@ class PhoneEngine extends Engine {
   bool _connected = false;
   String? _session;
   final _perms = <String, bool>{};
-
-  @override
-  SoraView? get view => _view;
 
   @override
   List<DeviceStatus> get devices => [
@@ -200,7 +195,7 @@ class PhoneEngine extends Engine {
       : '';
 
   @override
-  bool get glassesListening => _connected && _view != null && !_view!.ear;
+  bool get glassesListening => _connected && view != null && !view!.ear;
 
   @override
   void startEnroll() => PhoneCommandStartEnroll().sendSignalToRust();

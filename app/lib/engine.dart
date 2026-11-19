@@ -1,12 +1,14 @@
 // The one seam between the shared UI and the platform: an `Engine` turns its platform's Rust signals (PhoneView on
 // Android, UiView on a computer) into one `SoraView` and takes the UI's commands. Every page draws from an Engine;
 // nothing above it asks which platform it is on.
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
 import 'glasses.dart' show PairFeed;
 import 'src/bindings/bindings.dart';
+import 'voice_ring.dart' show VoiceRingState;
 
 /// What the home page, onboarding and settings show of Sora, the same on every platform.
 @immutable
@@ -138,7 +140,58 @@ class SettingsSection {
 }
 
 abstract class Engine extends ChangeNotifier {
-  SoraView? get view;
+  SoraView? _view;
+  DateTime _spoke = DateTime(0);
+  bool _showHeard = false;
+  Timer? _hideHeard;
+
+  SoraView? get view => _view;
+
+  /// The transcript shows: new words or a voice bring it up, it fades 4 s into silence.
+  bool get showHeard => _showHeard;
+
+  /// A new snapshot from Rust (~10×/s).
+  @protected
+  void publish(SoraView v) {
+    if (v.speakLevel > 0.02) _spoke = DateTime.now();
+    final old = _view;
+    final changed = v.heard.isNotEmpty && (old == null || v.heard != old.heard || v.heardId != old.heardId);
+    if (changed || (_showHeard && v.userVoice)) {
+      _showHeard = true;
+      _hideHeard?.cancel();
+      _hideHeard = Timer(const Duration(seconds: 4), () {
+        _showHeard = false;
+        notifyListeners();
+      });
+    }
+    _view = v;
+    notifyListeners();
+  }
+
+  /// Her reply is audible, or was within 0.8 s (through the pauses between words).
+  bool get speaking => DateTime.now().difference(_spoke) < const Duration(milliseconds: 800);
+
+  /// Sora listens to the user: after the wake word, or while recording the owner's voice. Otherwise the ring and
+  /// glow ignore the mic, so they don't look like they're always listening.
+  bool get addressed => _view != null && (_view!.listen == 'awake' || _view!.enrollStep > 0);
+
+  /// The user's voice alone, for the glow at the bottom edge.
+  double micLevel() => addressed && (_view?.userVoice ?? false) ? _view!.micLevel : 0.0;
+
+  /// What the ring moves with: the user's voice, or the reply at half strength (full TTS level bent the ring into
+  /// spasms).
+  double voiceLevel() => (micLevel() > 0.5 * (_view?.speakLevel ?? 0)) ? micLevel() : 0.5 * (_view?.speakLevel ?? 0);
+
+  /// Thinking, using a tool, or her reply still playing.
+  bool get working => _view?.listen == 'busy' || speaking;
+
+  VoiceRingState get ringState => switch (_view?.listen) {
+    _ when speaking => VoiceRingState.speaking,
+    'awake' => VoiceRingState.listening,
+    // 'checking' (is it the wake word?) stays idle: every passing voice flicked the ring into processing and back
+    'busy' => VoiceRingState.processing,
+    _ => VoiceRingState.idle,
+  };
 
   /// HP, Komputer, Kacamata, in that order.
   List<DeviceStatus> get devices;

@@ -12,7 +12,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'desktop.dart';
-import 'phone.dart';
+import 'engine.dart';
+import 'engine_desktop.dart';
+import 'engine_phone.dart';
+import 'home.dart';
 
 import 'package:window_manager/window_manager.dart';
 
@@ -45,8 +48,8 @@ void _loadTheme() {
   });
 }
 
-/// The desktop UI is shrunk into its island pill (no window frame then: the pill draws its own shape).
-final islandMode = ValueNotifier(false);
+/// The platform under the shared UI: Sora on the phone, or the hub on a computer.
+final Engine engine = Platform.isAndroid ? PhoneEngine() : DesktopEngine();
 
 class YuiApp extends StatelessWidget {
   const YuiApp({super.key});
@@ -69,34 +72,8 @@ class YuiApp extends StatelessWidget {
       scaffoldBackgroundColor: Colors.black,
       fontFamily: 'Inter',
     ),
-    // Phone = companion lending its tools to the glasses; computer = the hub with the voice chat.
-    // Frameless window: draws the border/shadow and native resize edges (Linux) the OS frame gave.
-    builder: Platform.isAndroid
-        ? null
-        : (context, child) {
-            // The frame draws its 1 px border in dividerColor, a bright line on the dark theme: transparent
-            // there, for the frame only (the app below keeps its own theme).
-            final t = Theme.of(context);
-            // Our own frame (window_manager's VirtualWindowFrame paints a BoxShadow under the whole window,
-            // which showed as a grey box around the island). Same widgets in both modes, so the app below is
-            // never remounted: the island just drops the border and the resize edges.
-            return ValueListenableBuilder(
-              valueListenable: islandMode,
-              builder: (context, island, _) => DragToResizeArea(
-                enableResizeEdges: island ? const [] : null,
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: island || t.brightness == Brightness.dark ? Colors.transparent : t.dividerColor,
-                    ),
-                    borderRadius: BorderRadius.circular(island ? 0 : 6),
-                  ),
-                  child: ClipRRect(borderRadius: BorderRadius.circular(island ? 0 : 6), child: child!),
-                ),
-              ),
-            );
-          },
-    home: Platform.isAndroid ? const PhoneHome() : const DesktopHome(),
+    // One UI everywhere; a computer wraps it in its own window frame, title bar and island.
+    builder: Platform.isAndroid ? null : (context, child) => DesktopChrome(engine: engine, child: child!),
+    home: SoraHome(engine: engine),
   );
 }

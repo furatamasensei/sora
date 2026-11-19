@@ -25,8 +25,7 @@ class DesktopEngine extends Engine {
         final n = p.message;
         if (n.pairSeq != 0 && n.pairSeq != raw?.pairSeq) _feed.pairStatus.value = (n.pairState, n.pairText);
         raw = n;
-        _view = SoraView.fromDesktop(n);
-        notifyListeners();
+        publish(SoraView.fromDesktop(n));
       }),
     );
     _subs.add(PhotoBlob.rustSignalStream.listen((p) => photos[p.message.id] = p.binary));
@@ -38,14 +37,10 @@ class DesktopEngine extends Engine {
 
   /// The hub's whole snapshot, for the computer's own settings sections.
   UiView? raw;
-  SoraView? _view;
   bool _started = false;
 
   /// Chat photos by id (the hub sends each once).
   final photos = <int, Uint8List>{};
-
-  @override
-  SoraView? get view => _view;
 
   @override
   List<DeviceStatus> get devices {

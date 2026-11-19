@@ -1,0 +1,377 @@
+// Sora's home on every device: sign-in, first-use onboarding, then the orb with its menu. What differs per platform
+// (permissions, the link to the glasses, the brain) comes from the `Engine`.
+import 'dart:async';
+
+import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInException, GoogleSignInExceptionCode;
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+
+import 'common.dart';
+import 'engine.dart';
+import 'glasses.dart';
+import 'onboarding.dart';
+import 'session.dart';
+import 'settings.dart';
+import 'voice_glow.dart';
+import 'voice_ring.dart';
+
+/// Wider than this, the layout is a computer's (bigger orb, pages kept to a readable width).
+const wideLayout = 720.0;
+
+/// The orb's size for this screen.
+double orbSize(BuildContext context) => MediaQuery.sizeOf(context).width >= wideLayout ? 240 : 200;
+
+class SoraHome extends StatefulWidget {
+  const SoraHome({super.key, required this.engine});
+  final Engine engine;
+
+  @override
+  State<SoraHome> createState() => SoraHomeState();
+}
+
+class SoraHomeState extends State<SoraHome> {
+  Engine get engine => widget.engine;
+
+  /// The signed-in session token (account calls go through the Sorarin server with it).
+  String? session;
+  Profile? profile_;
+  bool _signingIn = false;
+
+  /// False until onboarding (or the launch check) is done: the main screen never shows before it.
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    engine.addListener(_onView);
+    _boot();
+  }
+
+  @override
+  void dispose() {
+    engine.removeListener(_onView);
+    super.dispose();
+  }
+
+  void _onView() {
+    if (engine.view?.signedOut ?? false) unawaited(signInAgain());
+    if (mounted) setState(() {});
+  }
+
+  /// The session is gone (signed out, or refused by the server): sign in again, then hand Sora the new token.
+  Future<void> signInAgain() async {
+    if (_signingIn) return;
+    _signingIn = true;
+    await signOut();
+    if (!mounted) return;
+    final t = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const PopScope(canPop: false, child: LoginPage())),
+    );
+    session = t;
+    if (t != null) engine.session(t);
+    final p = await profile();
+    if (mounted) setState(() => profile_ = p);
+    _signingIn = false;
+  }
+
+  /// First use goes through onboarding (permissions each with its reason first: Google Play's prominent-disclosure
+  /// rule). Starts Sora once what it needs may be used.
+  Future<void> _boot() async {
+    session = await savedSession();
+    if (session == null && mounted) {
+      // no way past the sign-in page: no back gesture, it only closes with a session
+      session = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(builder: (_) => const PopScope(canPop: false, child: LoginPage())),
+      );
+    }
+    unawaited(profile().then((p) => mounted ? setState(() => profile_ = p) : null));
+    await engine.refreshPermissions();
+    final prefs = await SharedPreferences.getInstance();
+    final first = prefs.getBool('onboarded') != true;
+    if (mounted && first) {
+      engine.holdStart = true;
+      // no back gesture: the last step's button is the only way to the home screen
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => PopScope(canPop: false, child: Onboarding(home: this))),
+      );
+      engine.holdStart = false;
+      await prefs.setBool('onboarded', true);
+    } else if (mounted && engine.setupSteps.isNotEmpty && engine.hasPermissionsPage) {
+      // shortcut: later launches reopen it while anything is missing; remember "Lanjut" if that nags
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => PermissionsPage(engine: engine)));
+    }
+    if (mounted) setState(() => _ready = true);
+    if (session != null) await engine.start(session!);
+  }
+
+  void _push(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+  @override
+  Widget build(BuildContext context) {
+    final v = engine.view;
+    final t = Theme.of(context).textTheme;
+    final size = orbSize(context);
+    // Mandatory voice setup gets its own page: nothing else until the owner's voice is recorded.
+    if (v != null && v.enrollStep > 0 && v.aiMissing.isEmpty) {
+      return Scaffold(
+        body: SafeArea(
+          child: OrbWithText(
+            orb: VoiceRing(state: VoiceRingState.listening, level: engine.voiceLevel, size: size),
+            children: [
+              if (engine.showHeard) Transcript(v.heard, v.heardId),
+              Text('Rekam suara ${v.enrollStep}/${v.enrollTotal}: ucapkan', style: t.bodyLarge),
+              Text('"${v.enrollLine}"', style: t.titleLarge, textAlign: TextAlign.center),
+              if (!v.ear) Text('menyiapkan mikrofon…', style: t.bodySmall),
+            ],
+          ),
+        ),
+      );
+    }
+    if (!_ready) return const Scaffold();
+    return Scaffold(
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            children: [
+              if (engine.hasPermissionsPage)
+                ListTile(
+                  leading: const Icon(TablerIcons.shieldCheck),
+                  title: const Text('Izin'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _push(PermissionsPage(engine: engine));
+                  },
+                ),
+              ListTile(
+                leading: const Icon(TablerIcons.eyeglass),
+                title: const Text('Kacamata'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _push(GlassesPage(bridge: engine.pairFeed, signedOut: signInAgain));
+                },
+              ),
+              ListTile(
+                leading: const Icon(TablerIcons.settings),
+                title: const Text('Pengaturan'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _push(SettingsPage(engine: engine));
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(child: VoiceGlow(level: engine.micLevel, active: () => engine.addressed)),
+            ),
+            OrbWithText(
+              orb: VoiceRing(state: engine.ringState, level: engine.voiceLevel, size: size),
+              children: [
+                if (v != null && engine.showHeard) Transcript(v.heard, v.heardId),
+                if (v != null && v.listen == 'busy' && !engine.speaking && v.activity.isNotEmpty)
+                  Shimmer(child: Text(v.activity, style: t.bodyLarge)),
+                if (v != null && v.aiMissing.isNotEmpty) Text(v.aiHint, textAlign: TextAlign.center),
+                if (engine.blocked.isNotEmpty) Text(engine.blocked, textAlign: TextAlign.center),
+                if (v != null && v.aiMissing.isEmpty && engine.glassesListening)
+                  Text('Kacamata yang mendengarkan', style: t.bodySmall),
+              ],
+            ),
+            Positioned(
+              left: 8,
+              top: 8,
+              // Builder: openDrawer needs a context under this Scaffold
+              child: Builder(
+                builder: (ctx) => IconButton(
+                  tooltip: 'Menu',
+                  icon: const Icon(TablerIcons.menu2, size: 20),
+                  onPressed: () => Scaffold.of(ctx).openDrawer(),
+                ),
+              ),
+            ),
+            Positioned(
+              right: 8,
+              top: 8,
+              child: IconButton(
+                tooltip: 'Profil',
+                icon: Avatar(profile_, radius: 18),
+                onPressed: () => _push(ProfilePage(home: this)),
+              ),
+            ),
+            if (v != null && v.notice.isNotEmpty)
+              Positioned(
+                top: 56,
+                left: 16,
+                right: 16,
+                child: Card(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  child: ListTile(
+                    leading: const Icon(TablerIcons.alertCircle),
+                    title: Text(v.notice),
+                    trailing: IconButton(icon: const Icon(TablerIcons.x), onPressed: engine.clearNotice),
+                  ),
+                ),
+              ),
+            const Positioned(left: 24, bottom: 18, child: ThemeSwitch()),
+            Positioned(
+              right: 32,
+              bottom: 32,
+              child: Row(
+                spacing: 21,
+                children: [
+                  for (final d in engine.devices) DeviceIcon(icon: d.icon, label: d.label, on: d.on, detail: d.detail),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Sign-in page: the only way into the app; closes with the session token.
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  bool _busy = false;
+  String _error = '';
+
+  Future<void> _signIn() async {
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    try {
+      final token = await signInWithGoogle();
+      if (mounted) Navigator.pop(context, token);
+    } on GoogleSignInException catch (e) {
+      // closing Google's picker is not an error
+      final quiet = e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted;
+      if (mounted) setState(() => _error = quiet ? '' : 'Gagal masuk: ${e.description ?? e.code.name}');
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Gagal masuk: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
+              child: Column(
+                children: [
+                  VoiceRing(state: VoiceRingState.idle, level: () => 0, size: orbSize(context)),
+                  const SizedBox(height: 40),
+                  Text('Sora', style: t.headlineSmall),
+                  const SizedBox(height: 12),
+                  Text('Masuk untuk mulai memakai Sora.', style: t.bodyLarge, textAlign: TextAlign.center),
+                  const Spacer(),
+                  if (_error.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        _error,
+                        textAlign: TextAlign.center,
+                        style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+                      ),
+                    ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _busy ? null : _signIn,
+                      icon: const Icon(TablerIcons.brandGoogle, size: 20),
+                      label: Text(_busy ? 'Masuk…' : 'Masuk dengan Google'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The account's Google photo, or its initial while there is none.
+class Avatar extends StatelessWidget {
+  const Avatar(this.p, {super.key, required this.radius});
+  final Profile? p;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final photo = p?.photo;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: c.surfaceContainerHighest,
+      foregroundImage: photo == null ? null : NetworkImage(photo),
+      child: p == null
+          ? Icon(TablerIcons.user, size: radius)
+          : Text(p!.name.characters.first.toUpperCase(), style: TextStyle(fontSize: radius * 0.9)),
+    );
+  }
+}
+
+/// Profile: who is signed in, and signing out.
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({super.key, required this.home});
+  final SoraHomeState home;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = home.profile_;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profil')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(32, 24, 32, 32),
+            child: Column(
+              children: [
+                Avatar(p, radius: 44),
+                const SizedBox(height: 16),
+                if (p != null) Text(p.name, style: t.titleLarge, textAlign: TextAlign.center),
+                if (p != null) Text(p.email, style: t.bodyMedium, textAlign: TextAlign.center),
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      home.signInAgain();
+                    },
+                    child: const Text('Keluar'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
