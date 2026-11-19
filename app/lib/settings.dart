@@ -14,7 +14,10 @@ class Readable extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.topCenter,
-    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: wideLayout - 80), child: child),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: wideLayout - 80),
+      child: child,
+    ),
   );
 }
 
@@ -100,7 +103,10 @@ class SettingsPage extends StatelessWidget {
                       color: Theme.of(context).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: SelectableText(v.log.join('\n'), style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+                    child: SelectableText(
+                      v.log.join('\n'),
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                    ),
                   ),
                 ]),
             ],
@@ -131,42 +137,46 @@ class _PermissionsState extends State<PermissionsPage> {
     final perms = widget.engine.permissions;
     // These two open a system settings screen instead of a dialog, so "all" leaves them to their own button.
     const settingsScreens = {'Baca notifikasi (pesan)', 'Tampil di atas app lain'};
-    final missing = [for (final e in perms.entries) if (!e.value && !settingsScreens.contains(e.key)) e.key];
+    final missing = [
+      for (final e in perms.entries)
+        if (!e.value && !settingsScreens.contains(e.key)) e.key,
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('Izin')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-        children: [
-          Text(
-            'Sora butuh izin berikut untuk bekerja. Izin yang tidak kamu berikan hanya mematikan fitur terkait.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 16),
-          for (final e in perms.entries)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                e.value ? TablerIcons.circleCheck : TablerIcons.alertCircle,
-                color: e.value ? Colors.green : Colors.orange,
+      body: Readable(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+          children: [
+            Text(
+              'Sora butuh izin berikut untuk bekerja. Izin yang tidak kamu berikan hanya mematikan fitur terkait.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 16),
+            for (final e in perms.entries)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  e.value ? TablerIcons.circleCheck : TablerIcons.alertCircle,
+                  color: e.value ? Colors.green : Colors.orange,
+                ),
+                title: Text(e.key),
+                subtitle: Text(why[e.key] ?? ''),
+                trailing: e.value ? null : TextButton(onPressed: () => _grant(e.key), child: const Text('Izinkan')),
               ),
-              title: Text(e.key),
-              subtitle: Text(why[e.key] ?? ''),
-              trailing: e.value ? null : TextButton(onPressed: () => _grant(e.key), child: const Text('Izinkan')),
-            ),
-          const SizedBox(height: 16),
-          if (missing.isNotEmpty)
-            FilledButton(
-              onPressed: () async {
-                for (final name in missing) {
-                  await _grant(name);
-                }
-              },
-              child: const Text('Izinkan semua'),
-            ),
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Lanjut')),
-        ],
+            const SizedBox(height: 16),
+            if (missing.isNotEmpty)
+              FilledButton(
+                onPressed: () async {
+                  for (final name in missing) {
+                    await _grant(name);
+                  }
+                },
+                child: const Text('Izinkan semua'),
+              ),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Lanjut')),
+          ],
+        ),
       ),
     );
   }
 }
-

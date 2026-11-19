@@ -11,7 +11,9 @@ import 'package:network_info_plus/network_info_plus.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import 'home.dart' show wideLayout;
 import 'session.dart';
+import 'settings.dart' show Readable;
 
 /// Where the pairing screen hears from the unpaired glasses: the phone over Bluetooth (bridge.dart), the
 /// computer over USB (desktop.dart).
@@ -24,8 +26,7 @@ abstract interface class PairFeed {
 }
 
 /// What the pairing QR holds; the glasses read it with `yui_core::pairing::parse_qr`.
-String pairingPayload(String ssid, String password, String code) =>
-    jsonEncode({'s': ssid, 'p': password, 'c': code});
+String pairingPayload(String ssid, String password, String code) => jsonEncode({'s': ssid, 'p': password, 'c': code});
 
 String _refusal(int status, dynamic body) =>
     body is Map && body['error'] != null ? '${body['error']}' : 'server menolak ($status)';
@@ -106,35 +107,39 @@ class _GlassesPageState extends State<GlassesPage> {
     final devices = _devices;
     return Scaffold(
       appBar: AppBar(title: const Text('Kacamata')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-        children: [
-          if (_error.isNotEmpty)
-            Text(_error, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error))
-          else if (devices == null)
-            const Text('Memuat…')
-          else if (devices.isEmpty)
-            const Text('Belum ada kacamata'),
-          for (final d in devices ?? const [])
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(TablerIcons.eyeglass),
-              title: Text('Kacamata ${d['id']}'),
-              subtitle: Text('Tersambung sejak ${_date(d['paired_at'])}'),
-              trailing: TextButton(onPressed: () => _unpair('${d['id']}'), child: const Text('Lepas pasangan')),
+      body: Readable(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+          children: [
+            if (_error.isNotEmpty)
+              Text(_error, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error))
+            else if (devices == null)
+              const Text('Memuat…')
+            else if (devices.isEmpty)
+              const Text('Belum ada kacamata'),
+            for (final d in devices ?? const [])
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(TablerIcons.eyeglass),
+                title: Text('Kacamata ${d['id']}'),
+                subtitle: Text('Tersambung sejak ${_date(d['paired_at'])}'),
+                trailing: TextButton(onPressed: () => _unpair('${d['id']}'), child: const Text('Lepas pasangan')),
+              ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PairingPage(bridge: widget.bridge, signedOut: widget.signedOut),
+                  ),
+                );
+                if (await savedSession() != null) await _load(); // signed out on the pairing page: login is up
+              },
+              child: const Text('Pasangkan kacamata'),
             ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => PairingPage(bridge: widget.bridge, signedOut: widget.signedOut)),
-              );
-              if (await savedSession() != null) await _load(); // signed out on the pairing page: login is up
-            },
-            child: const Text('Pasangkan kacamata'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -148,12 +153,9 @@ String _date(dynamic secs) {
 /// WiFi name and password → a one-time code → the QR, with the glasses' camera view under it. Closes with
 /// true once the server lists glasses paired after the code was made.
 class PairingPage extends StatefulWidget {
-  const PairingPage({super.key, required this.bridge, required this.signedOut, this.keepOpen = false});
+  const PairingPage({super.key, required this.bridge, required this.signedOut});
   final PairFeed? bridge;
   final VoidCallback signedOut;
-
-  /// Stay up when signed out (the computer signs in in the browser): the camera view needs no account.
-  final bool keepOpen;
 
   @override
   State<PairingPage> createState() => _PairingPageState();
@@ -212,10 +214,6 @@ class _PairingPageState extends State<PairingPage> {
   void _signedOut() {
     _poll?.cancel();
     _expiry?.cancel();
-    if (widget.keepOpen) {
-      setState(() => _error = 'Belum login: login dulu, lalu buat QR lagi');
-      return widget.signedOut();
-    }
     // this route only: the login page may already be on top
     Navigator.removeRoute(context, ModalRoute.of(context)!);
     widget.signedOut();
@@ -236,7 +234,10 @@ class _PairingPageState extends State<PairingPage> {
       if (!mounted) return;
       if (st2 == 401) return _signedOut();
       if (st2 != 200 || list is! List) return setState(() => _error = _refusal(st2, list));
-      _before = {for (final d in list) if (d is Map) '${d['id']}': d['paired_at']};
+      _before = {
+        for (final d in list)
+          if (d is Map) '${d['id']}': d['paired_at'],
+      };
       setState(() => _payload = pairingPayload(_ssid.text.trim(), _pass.text, b['code'] as String));
       _poll = Timer.periodic(const Duration(seconds: 2), (_) => _check());
       _expiry = Timer(Duration(seconds: (b['expires_in'] as num?)?.toInt() ?? 600), () {
@@ -274,87 +275,107 @@ class _PairingPageState extends State<PairingPage> {
     final t = Theme.of(context).textTheme;
     final c = Theme.of(context).colorScheme;
     final payload = _payload;
-    // One screen, no scrolling: the QR and what the glasses see stay in view together while aiming.
+    final form = <Widget>[
+      if (payload == null) ...[
+        TextField(
+          controller: _ssid,
+          decoration: const InputDecoration(labelText: 'Nama WiFi'),
+        ),
+        TextField(
+          controller: _pass,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Kata sandi WiFi'),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: _busy ? null : _make, child: Text(_busy ? 'Membuat…' : 'Buat QR')),
+        const SizedBox(height: 16),
+      ],
+    ];
+    final qr = Expanded(
+      child: LayoutBuilder(
+        builder: (_, box) => Center(
+          child: SizedBox.square(
+            dimension: box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight,
+            child: payload != null
+                // white all around: the quiet zone the scanner needs, in the dark theme too
+                ? Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.all(16),
+                    child: QrImageView(data: payload, backgroundColor: Colors.white, padding: EdgeInsets.zero),
+                  )
+                : Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+                    child: Text(
+                      _error.isEmpty ? 'QR muncul di sini' : _error,
+                      textAlign: TextAlign.center,
+                      style: t.bodyMedium?.copyWith(color: _error.isEmpty ? null : c.error),
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+    final view = <Widget>[
+      if (payload != null) ...[
+        const SizedBox(height: 8),
+        Text('Arahkan kacamata ke QR ini', style: t.bodyLarge, textAlign: TextAlign.center),
+      ],
+      const SizedBox(height: 16),
+      Text('Yang dilihat kacamata', style: t.titleSmall),
+      const SizedBox(height: 8),
+      // bigger beside the QR on a wide screen, where there is room
+      SizedBox(height: MediaQuery.sizeOf(context).width >= wideLayout ? 320 : 140, child: _CameraView(widget.bridge)),
+      if (widget.bridge case final b?)
+        ValueListenableBuilder(
+          valueListenable: b.pairStatus,
+          builder: (_, p, _) {
+            if (p == null) return const SizedBox.shrink();
+            final failed = const {'wifi_gagal', 'ditolak', 'gagal'}.contains(p.$1);
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                children: [
+                  Text(
+                    p.$2,
+                    textAlign: TextAlign.center,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.bodySmall?.copyWith(color: failed ? c.error : null),
+                  ),
+                  if (failed) TextButton(onPressed: () => _reset(b), child: const Text('Coba lagi')),
+                ],
+              ),
+            );
+          },
+        ),
+    ];
+    // One screen, no scrolling: the QR and what the glasses see stay in view together while aiming. Wide (a
+    // computer): side by side; narrow (a phone): the camera view under the QR.
     return Scaffold(
       appBar: AppBar(title: const Text('Pasangkan kacamata')),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (payload == null) ...[
-              TextField(controller: _ssid, decoration: const InputDecoration(labelText: 'Nama WiFi')),
-              TextField(
-                controller: _pass,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Kata sandi WiFi'),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(onPressed: _busy ? null : _make, child: Text(_busy ? 'Membuat…' : 'Buat QR')),
-              const SizedBox(height: 16),
-            ],
-            // the QR as big as the space allows, square; the placeholder (or the server's refusal) holds its place
-            Expanded(
-              child: LayoutBuilder(
-                builder: (_, box) => Center(
-                  child: SizedBox.square(
-                    dimension: box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight,
-                    child: payload != null
-                        // white all around: the quiet zone the scanner needs, in the dark theme too
-                        ? Container(
-                            color: Colors.white,
-                            padding: const EdgeInsets.all(16),
-                            child: QrImageView(data: payload, backgroundColor: Colors.white, padding: EdgeInsets.zero),
-                          )
-                        : Container(
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: c.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              _error.isEmpty ? 'QR muncul di sini' : _error,
-                              textAlign: TextAlign.center,
-                              style: t.bodyMedium?.copyWith(color: _error.isEmpty ? null : c.error),
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            ),
-            if (payload != null) ...[
-              const SizedBox(height: 8),
-              Text('Arahkan kacamata ke QR ini', style: t.bodyLarge, textAlign: TextAlign.center),
-            ],
-            const SizedBox(height: 16),
-            Text('Yang dilihat kacamata', style: t.titleSmall),
-            const SizedBox(height: 8),
-            SizedBox(height: 140, child: _CameraView(widget.bridge)),
-            if (widget.bridge case final b?)
-              ValueListenableBuilder(
-                valueListenable: b.pairStatus,
-                builder: (_, p, _) {
-                  if (p == null) return const SizedBox.shrink();
-                  final failed = const {'wifi_gagal', 'ditolak', 'gagal'}.contains(p.$1);
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Column(
-                      children: [
-                        Text(
-                          p.$2,
-                          textAlign: TextAlign.center,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.bodySmall?.copyWith(color: failed ? c.error : null),
-                        ),
-                        if (failed) TextButton(onPressed: () => _reset(b), child: const Text('Coba lagi')),
-                      ],
+        child: LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= wideLayout
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 32,
+                  children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr]),
                     ),
-                  );
-                },
-              ),
-          ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: view,
+                      ),
+                    ),
+                  ],
+                )
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr, ...view]),
         ),
       ),
     );
@@ -376,7 +397,10 @@ class _CameraView extends StatelessWidget {
       builder: (_, s, _) => s == null
           ? const Text('Menunggu gambar dari kacamata…')
           : Center(
-              child: AspectRatio(aspectRatio: s.$1 / s.$2, child: CustomPaint(painter: _Gray(s))),
+              child: AspectRatio(
+                aspectRatio: s.$1 / s.$2,
+                child: CustomPaint(painter: _Gray(s)),
+              ),
             ),
     );
   }

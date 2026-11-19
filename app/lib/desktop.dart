@@ -248,7 +248,14 @@ class _DesktopChromeState extends State<DesktopChrome> {
                       maxHeight: _island ? _saved!.height : box.maxHeight,
                       child: Material(
                         color: t.scaffoldBackgroundColor,
-                        child: Column(children: [const _TitleBar(), Expanded(child: widget.child)]),
+                        // its own Overlay: the title bar sits above the navigator's, and its tooltips need one
+                        child: Overlay(
+                          initialEntries: [
+                            OverlayEntry(
+                              builder: (_) => Column(children: [const _TitleBar(), Expanded(child: widget.child)]),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -318,7 +325,11 @@ class _WinButton extends StatelessWidget {
   @override
   // Never takes keyboard focus, like OS caption buttons: otherwise minimize stays highlighted after restore.
   Widget build(BuildContext context) => ExcludeFocus(
-    child: IconButton(tooltip: tooltip, iconSize: 16, icon: Icon(icon), onPressed: onTap),
+    // a fixed square: outside the navigator's pages the button took the Row's unbounded width (measured 100000 px)
+    child: SizedBox.square(
+      dimension: 40,
+      child: IconButton(tooltip: tooltip, iconSize: 16, icon: Icon(icon), onPressed: onTap),
+    ),
   );
 }
 
