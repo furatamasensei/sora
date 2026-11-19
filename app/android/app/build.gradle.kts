@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.yui.yui_companion"
-    compileSdk = 37 // permission_handler + flutter_reactive_ble need it (backward compatible)
+    compileSdk = 37 // permission_handler needs it (backward compatible)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

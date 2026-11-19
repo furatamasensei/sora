@@ -1,21 +1,18 @@
 // Bluetooth link to the Yui glasses: finds them by their beacon, keeps a connection, offers this
 // phone's tools and answers the glasses' tool calls. Newline-delimited JSON (see firmware/src/phone.rs).
-// BLE via flutter_reactive_ble (BSD): flutter_blue_plus 2.x needs a paid license for commercial use.
+// BLE via universal_ble (BSD): one code on Android, Linux (BlueZ), Windows and macOS; flutter_blue_plus 2.x needs a
+// paid license for commercial use.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
-import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
+import 'package:universal_ble/universal_ble.dart';
 import 'glasses.dart' show PairFeed;
 
-final serviceUuid = Uuid.parse('5a1e0001-6c75-4a1d-9b2e-7975695f6869');
-final rxUuid = Uuid.parse(
-  '5a1e0002-6c75-4a1d-9b2e-7975695f6869',
-); // phone writes
-final txUuid = Uuid.parse(
-  '5a1e0003-6c75-4a1d-9b2e-7975695f6869',
-); // glasses notify
+const serviceUuid = '5a1e0001-6c75-4a1d-9b2e-7975695f6869';
+const rxUuid = '5a1e0002-6c75-4a1d-9b2e-7975695f6869'; // companion writes
+const txUuid = '5a1e0003-6c75-4a1d-9b2e-7975695f6869'; // glasses notify
 
 typedef ToolRunner = Future<String> Function(
   String name,
@@ -27,11 +24,9 @@ typedef ToolRunner = Future<String> Function(
 typedef VoiceCheck = Future<(bool, String)> Function(int frames, String feats, String voiceprint);
 
 /// True for the glasses' beacon: name "Yui" or manufacturer data 0xFFFF + 'Y' (see protocol BEACON_TAG).
-bool isYui(DiscoveredDevice d) {
-  final m = d.manufacturerData;
-  return d.name == 'Yui' ||
-      (m.length >= 3 && m[0] == 0xFF && m[1] == 0xFF && m[2] == 0x59);
-}
+bool isYui(BleDevice d) =>
+    d.name == 'Yui' ||
+    d.manufacturerDataList.any((m) => m.companyId == 0xFFFF && m.payload.isNotEmpty && m.payload[0] == 0x59);
 
 class Bridge implements PairFeed {
   Bridge({
@@ -48,15 +43,15 @@ class Bridge implements PairFeed {
   final void Function(String) log;
   final VoiceCheck? verify;
 
-  final _ble = FlutterReactiveBle();
-  StreamSubscription<ConnectionStateUpdate>? _conn;
-  StreamSubscription<List<int>>? _notify;
-  QualifiedCharacteristic? _rx;
+  StreamSubscription<bool>? _conn;
+  StreamSubscription<Uint8List>? _notify;
+  String? _dev;
+  bool _linked = false;
   int _mtu = 23;
   final _buf = <int>[];
   bool _running = false;
   final status = StreamController<String>.broadcast();
-  bool get connected => _rx != null;
+  bool get connected => _linked;
 
   /// What unpaired glasses' camera sees, for aiming at the pairing QR: (width, height, 8-bit gray pixels).
   @override
@@ -82,86 +77,71 @@ class Bridge implements PairFeed {
     }
   }
 
+  /// Stops looking and drops the link (the computer lost its Bluetooth adapter, or the app closes).
+  Future<void> stop() async {
+    _running = false;
+    await _drop();
+  }
+
   Future<void> _drop() async {
-    _rx = null;
+    final dev = _dev;
+    _linked = false;
+    _dev = null;
     await _notify?.cancel();
-    await _conn?.cancel(); // cancelling the connection stream disconnects
+    await _conn?.cancel();
     _notify = null;
     _conn = null;
+    if (dev != null) {
+      try {
+        await UniversalBle.disconnect(dev);
+      } catch (_) {} // already gone
+    }
   }
 
   Future<void> _connectOnce() async {
-    // Scanning before the plugin reports `ready` fails with "Bluetooth disabled (code 1)" even with
-    // Bluetooth on; wait for it, and say why when it isn't (permission, Bluetooth off, location off).
-    final st = await _ble.statusStream
-        .firstWhere((s) => s != BleStatus.unknown)
-        .timeout(
-          const Duration(seconds: 5),
-          onTimeout: () => BleStatus.unknown,
-        );
-    if (st != BleStatus.ready) {
+    // Say why when Bluetooth can't be used (permission, switched off, no adapter).
+    final st = await UniversalBle.getBluetoothAvailabilityState();
+    if (st != AvailabilityState.poweredOn) {
       status.add(switch (st) {
-        BleStatus.poweredOff => 'Bluetooth HP mati',
-        BleStatus.unauthorized => 'izin Bluetooth belum diberikan',
-        BleStatus.locationServicesDisabled =>
-          'lokasi HP mati (Android butuh ini untuk scan)',
-        BleStatus.unsupported => 'HP tidak mendukung Bluetooth LE',
-        _ => 'Bluetooth belum siap ($st)',
+        AvailabilityState.poweredOff => 'Bluetooth mati',
+        AvailabilityState.unauthorized => 'izin Bluetooth belum diberikan',
+        AvailabilityState.unsupported => 'perangkat ini tidak mendukung Bluetooth LE',
+        _ => 'Bluetooth belum siap (${st.name})',
       });
       return;
     }
     status.add('mencari kacamata…');
-    final DiscoveredDevice dev;
+    final BleDevice dev;
+    final found = UniversalBle.scanStream.firstWhere(isYui).timeout(const Duration(seconds: 12));
+    await UniversalBle.startScan();
     try {
-      dev = await _ble
-          .scanForDevices(withServices: [], scanMode: ScanMode.lowLatency)
-          .firstWhere(isYui)
-          .timeout(const Duration(seconds: 12));
+      dev = await found;
     } on TimeoutException {
       status.add('kacamata tidak terlihat');
       return;
+    } finally {
+      await UniversalBle.stopScan();
     }
     status.add('menghubungkan…');
-    final ready = Completer<void>();
-    _conn = _ble
-        .connectToDevice(
-          id: dev.id,
-          connectionTimeout: const Duration(seconds: 15),
-        )
-        .listen(
-          (u) {
-            if (u.connectionState == DeviceConnectionState.connected &&
-                !ready.isCompleted)
-              ready.complete();
-            if (u.connectionState == DeviceConnectionState.disconnected) {
-              if (!ready.isCompleted) ready.completeError('gagal terhubung');
-              _rx = null;
-              scan.value = null;
-              pairStatus.value = null;
-              status.add('terputus, mencari lagi…');
-            }
-          },
-          onError: (e) {
-            if (!ready.isCompleted) ready.completeError(e);
-            _rx = null;
-          },
-        );
-    await ready.future.timeout(const Duration(seconds: 20));
-    _mtu = await _ble.requestMtu(deviceId: dev.id, mtu: 512);
-    await _ble.discoverAllServices(dev.id);
-    final tx = QualifiedCharacteristic(
-      serviceId: serviceUuid,
-      characteristicId: txUuid,
-      deviceId: dev.id,
-    );
-    _notify = _ble
-        .subscribeToCharacteristic(tx)
-        .listen(_onBytes, onError: (e) => log('notify: $e'));
-    _rx = QualifiedCharacteristic(
-      serviceId: serviceUuid,
-      characteristicId: rxUuid,
-      deviceId: dev.id,
-    );
+    final id = dev.deviceId;
+    _dev = id;
+    await UniversalBle.connect(id, timeout: const Duration(seconds: 20));
+    _conn = UniversalBle.connectionStream(id).listen((up) {
+      if (up) return;
+      _linked = false;
+      scan.value = null;
+      pairStatus.value = null;
+      status.add('terputus, mencari lagi…');
+    });
+    await UniversalBle.discoverServices(id);
+    try {
+      _mtu = await UniversalBle.requestMtu(id, 512);
+    } catch (_) {
+      _mtu = 23; // the platform keeps its own (BlueZ negotiates it by itself)
+    }
+    _notify = UniversalBle.characteristicValueStream(id, txUuid).listen(_onBytes, onError: (e) => log('notify: $e'));
+    await UniversalBle.subscribeNotifications(id, serviceUuid, txUuid);
+    _linked = true;
     await send({'t': 'hello', 'device': deviceName, 'tools': tools});
     status.add('tersambung ke kacamata');
     log('tersambung (MTU $_mtu), ${tools.length} tools ditawarkan');
@@ -169,15 +149,12 @@ class Bridge implements PairFeed {
 
   /// One JSON line, split into writes the negotiated MTU allows.
   Future<void> send(Map<String, dynamic> msg) async {
-    final rx = _rx;
-    if (rx == null) return;
+    final dev = _dev;
+    if (dev == null || !_linked) return;
     final data = utf8.encode('${jsonEncode(msg)}\n');
     final n = _mtu - 3;
     for (var i = 0; i < data.length; i += n) {
-      await _ble.writeCharacteristicWithResponse(
-        rx,
-        value: data.sublist(i, i + n > data.length ? data.length : i + n),
-      );
+      await UniversalBle.write(dev, serviceUuid, rxUuid, data.sublist(i, i + n > data.length ? data.length : i + n));
     }
   }
 
