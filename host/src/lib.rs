@@ -3,6 +3,7 @@
 //! assistant (yui-core). A UI (Flutter via Rinf, or the old egui app) sends commands to [`hub::Hub`] and
 //! renders its [`hub::View`].
 pub mod assistant;
+pub mod audio;
 pub mod browser;
 pub mod denoise;
 pub mod devices;
@@ -12,6 +13,7 @@ pub mod link;
 pub mod mic;
 pub mod presence;
 pub mod speaker;
+pub mod webcam;
 
 /// Called from background threads when something new is ready (the UI then polls the hub).
 pub type Notify = std::sync::Arc<dyn Fn() + Send + Sync>;

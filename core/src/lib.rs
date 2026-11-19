@@ -51,6 +51,16 @@ pub trait Host: Sync {
     fn cancelled(&self) -> bool;
     /// The frame from the moment the current request ended; with `save`, also stored as that file name.
     fn photo(&self, save: Option<String>) -> Result<Photo, String>;
+    /// The cameras this device can take a photo with right now, in preference order ("kacamata": what the user
+    /// sees; "webcam": the computer's, facing the user). Empty = no camera: the camera tools aren't offered.
+    fn camera_sources(&self) -> Vec<&'static str> {
+        vec!["kacamata"]
+    }
+    /// `photo` from one of `camera_sources`.
+    fn photo_from(&self, save: Option<String>, source: &str) -> Result<Photo, String> {
+        let _ = source;
+        self.photo(save)
+    }
     /// Device status line for the model (battery, connection, temperature…).
     fn sysinfo(&self) -> String;
     /// Seconds since the Unix epoch, UTC offset in seconds and zone name ("WIB"); None = clock not set.

@@ -204,7 +204,8 @@ pub struct Hub {
     pending: Option<(Vec<i16>, Option<u32>)>,
     /// Ids for frames pinned on the board (`CamMark`).
     mark_id: u32,
-    chime: std::path::PathBuf,
+    /// The wake chime, 24 kHz mono PCM16.
+    chime: Vec<u8>,
     voice: Option<f32>,
     /// Last moment the spoken reply was audible on the speaker.
     last_spoken: Option<Instant>,
@@ -224,6 +225,7 @@ pub struct Hub {
     started: Instant,
     scan: Option<(u32, u16, u16, Arc<Vec<u8>>)>,
     devices: Arc<std::sync::Mutex<crate::devices::Devices>>,
+    mic_tried: Option<Instant>,
     pair: Option<(u32, String, String)>,
 }
 
@@ -268,7 +270,7 @@ impl Hub {
             cam_until: None,
             pending: None,
             mark_id: 0,
-            chime: write_chime(),
+            chime: chime(),
             voice: None,
             last_spoken: None,
             enroll: None,
@@ -283,14 +285,9 @@ impl Hub {
             started: Instant::now(),
             scan: None,
             pair: None,
+            mic_tried: None,
         };
-        match crate::mic::spawn(hub.notify.clone()) {
-            Ok(rx) => {
-                hub.laptop_mic = Some(rx);
-                hub.log("🎙 mic laptop aktif (telinga kedua)");
-            }
-            Err(e) => hub.log(format!("mic laptop tidak tersedia: {e}")),
-        }
+        hub.open_laptop_mic();
         match yui_core::claim::Lan::start("laptop") {
             Ok(l) => hub.lan = Some(l),
             Err(e) => hub.log(e),
@@ -564,9 +561,20 @@ impl Hub {
         for e in ai_events {
             self.ai_event(e);
         }
+        if let Ok(a) = &self.ai {
+            // the glasses' camera while they are linked and have one, then the computer's own (checked, not assumed)
+            let alive = self.last_rx.is_some_and(|t| t.elapsed() < Duration::from_secs(5));
+            let glasses = alive && self.info.as_ref().is_some_and(|i| i.camera_sensor.is_some());
+            let webcam = !self.devices.lock().unwrap().cameras.is_empty();
+            *a.cams.lock().unwrap() = [(glasses, "kacamata"), (webcam, "webcam")].into_iter().filter_map(|(ok, n)| ok.then_some(n)).collect();
+        }
         let laptop: Vec<Vec<i16>> = self.laptop_mic.as_ref().map(|m| m.try_iter().collect()).unwrap_or_default();
-        for s in laptop {
+        for s in laptop.into_iter().filter(|s| !s.is_empty()) {
             self.on_audio(ears::LAPTOP, s);
+        }
+        // a mic plugged in (or the first one granted) after start: open it then
+        if self.laptop_mic.is_none() && !self.devices.lock().unwrap().mics.is_empty() && self.mic_tried.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
+            self.open_laptop_mic();
         }
         if let Some((ear, u)) = self.pick.expire(Instant::now()) {
             self.on_utterance(ear, u);
@@ -644,6 +652,18 @@ impl Hub {
             } else if Instant::now() > until {
                 self.listen = Listen::Idle;
             }
+        }
+    }
+
+    /// The laptop's own mic, when it has one (checked, never assumed).
+    fn open_laptop_mic(&mut self) {
+        self.mic_tried = Some(Instant::now());
+        match crate::mic::spawn(self.notify.clone()) {
+            Ok(rx) => {
+                self.laptop_mic = Some(rx);
+                self.log("🎙 mic laptop aktif (telinga kedua)");
+            }
+            Err(e) => self.log(format!("mic laptop tidak tersedia: {e}")),
         }
     }
 
@@ -917,14 +937,8 @@ impl Hub {
     fn wake(&mut self, chime: bool) {
         if chime {
             let ack = self.ai.as_ref().ok().map(|a| assistant::ack_path(&a.cfg.voice)).filter(|p| p.exists());
-            let mut cmd = std::process::Command::new("aplay");
-            match &ack {
-                Some(p) => cmd.args(["-q", "-t", "raw", "-f", "S16_LE", "-r", "24000", "-c", "1"]).arg(p),
-                None => cmd.arg("-q").arg(&self.chime),
-            };
-            if let Err(e) = cmd.spawn() {
-                self.log(format!("bunyi gagal (aplay): {e}"));
-            }
+            // Sora's own "hm?" (24 kHz PCM) when recorded, else the two-tone chime; silent without a speaker
+            assistant::play_clip(ack.and_then(|p| std::fs::read(p).ok()).unwrap_or_else(|| self.chime.clone()));
         }
         self.listen = Listen::Awake(Instant::now() + if chime { LISTEN_FOR } else { FOLLOW_UP_FOR });
     }
@@ -1018,19 +1032,17 @@ pub fn out_dir() -> std::path::PathBuf {
     d
 }
 
-/// Two rising beeps, played when the wake word is recognised.
-fn write_chime() -> std::path::PathBuf {
+/// Two rising beeps, played when the wake word is recognised: 24 kHz mono PCM16 for the speaker.
+fn chime() -> Vec<u8> {
+    const RATE: usize = 24_000;
     let tone = |hz: f32, ms: usize| {
-        (0..MIC_RATE as usize * ms / 1000).map(move |i| {
-            let n = MIC_RATE as usize * ms / 1000;
-            let fade = (i.min(n - i) as f32 / 160.0).min(1.0);
-            ((i as f32 * hz * std::f32::consts::TAU / MIC_RATE as f32).sin() * 9000.0 * fade) as i16
+        let n = RATE * ms / 1000;
+        (0..n).map(move |i| {
+            let fade = (i.min(n - i) as f32 / 240.0).min(1.0);
+            ((i as f32 * hz * std::f32::consts::TAU / RATE as f32).sin() * 9000.0 * fade) as i16
         })
     };
-    let pcm: Vec<u8> = tone(880.0, 90).chain(tone(1320.0, 120)).flat_map(i16::to_le_bytes).collect();
-    let p = out_dir().join("chime.wav");
-    let _ = std::fs::write(&p, wav(&pcm));
-    p
+    tone(880.0, 90).chain(tone(1320.0, 120)).flat_map(i16::to_le_bytes).collect()
 }
 
 /// One value from the repo's .env (for app-side settings like PRESENCE_RSSI).

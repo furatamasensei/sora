@@ -7527,6 +7527,7 @@ dependencies = [
  "btleplug",
  "cpal",
  "futures",
+ "image",
  "libc",
  "nnnoiseless",
  "nokhwa",

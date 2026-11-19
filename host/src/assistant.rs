@@ -1,5 +1,5 @@
 //! Desktop host for Yui's brain (`yui-core`): runs it on a worker thread and supplies what only the PC
-//! has — `ureq` networking, `aplay` speech output, local Whisper, the owner-voice model, and the board
+//! has — `ureq` networking, speech on the default speaker (cpal), local Whisper, the owner-voice model, and the board
 //! (camera, SD) reached through the GUI's serial link.
 use crate::speaker;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -104,6 +104,8 @@ pub struct Assistant {
     pub photo: Sender<PhotoReply>,
     /// Device status line from the GUI (board, chip temperature…), given to the model with the time.
     pub sysinfo: Arc<Mutex<String>>,
+    /// The cameras Sora may use right now (`Host::camera_sources`), kept current by the hub.
+    pub cams: Arc<Mutex<Vec<&'static str>>>,
     /// Tools of the phone connected to the glasses (refreshed by the GUI), its GPS fix, and the
     /// channel phone-tool results come back on.
     pub phone_tools: Arc<Mutex<Vec<serde_json::Value>>>,
@@ -130,9 +132,10 @@ impl Assistant {
             photo_rx: Mutex::new(photo_rx),
             mark: Mutex::new(None),
             sysinfo: Arc::new(Mutex::new(String::new())),
+            cams: Arc::new(Mutex::new(vec![])),
         });
         let guard = spawn_guard(emit, host.cancel.clone());
-        let (shown, sysinfo, speak_w) = (cfg.clone(), host.sysinfo.clone(), speak.clone());
+        let (shown, sysinfo, cams, speak_w) = (cfg.clone(), host.sysinfo.clone(), host.cams.clone(), speak.clone());
         let (phone_tools, location) = (host.phone_tools.clone(), host.location.clone());
         std::thread::spawn(move || {
             let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w };
@@ -163,7 +166,7 @@ impl Assistant {
                 w.emit(Out::Done(next));
             }
         });
-        Self { jobs, rx, cfg: shown, speak, guard, photo, sysinfo, phone_tools, location, extra }
+        Self { jobs, rx, cfg: shown, speak, guard, photo, sysinfo, cams, phone_tools, location, extra }
     }
 
     pub fn send(&self, j: Job) {
@@ -208,6 +211,7 @@ struct DeskHost {
     /// Board frame pinned when the current request finished being spoken/typed.
     mark: Mutex<Option<u32>>,
     sysinfo: Arc<Mutex<String>>,
+    cams: Arc<Mutex<Vec<&'static str>>>,
     phone_tools: Arc<Mutex<Vec<serde_json::Value>>>,
     location: Arc<Mutex<Option<(f64, f64)>>>,
     extra_rx: Mutex<Receiver<(u32, bool, String)>>,
@@ -236,6 +240,23 @@ impl Host for DeskHost {
         while rx.try_recv().is_ok() {} // drop a late answer to an earlier request
         self.emit.send(Out::NeedPhoto { mark, save });
         rx.recv_timeout(Duration::from_secs(10)).map_err(|_| "board tidak mengirim foto".to_string())?
+    }
+
+    fn camera_sources(&self) -> Vec<&'static str> {
+        self.cams.lock().unwrap().clone()
+    }
+
+    fn photo_from(&self, save: Option<String>, source: &str) -> Result<Photo, String> {
+        if source == "webcam" {
+            // the computer has no SD card: a photo asked to be saved goes to ~/esp32-checker/photos
+            let jpeg = crate::webcam::capture()?;
+            let saved = save.map(|name| {
+                let dir = crate::hub::out_dir().join("photos");
+                std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&name), &jpeg)).map(|_| dir.join(name).display().to_string()).map_err(|e| e.to_string())
+            });
+            return Ok((jpeg, saved));
+        }
+        self.photo(save)
     }
 
     fn sysinfo(&self) -> String {
@@ -398,21 +419,16 @@ impl yui_core::Sink for FileSink {
     }
 }
 
-/// Spoken replies on the PC speaker through `aplay` (24 kHz mono PCM from the audio model).
+/// Spoken replies on the computer's default speaker (24 kHz mono PCM from the audio model; any OS, see audio.rs).
 struct Aplay;
 
 impl yui_core::Speaker for Aplay {
     fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
-        let child = std::process::Command::new("aplay")
-            .args(["-q", "-t", "raw", "-f", "S16_LE", "-r", "24000", "-c", "1"])
-            .stdin(std::process::Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("aplay: {e}"))?;
-        Ok(Box::new(AplaySink(child)))
+        Ok(Box::new(AplaySink(crate::audio::Output::open()?)))
     }
 }
 
-struct AplaySink(std::process::Child);
+struct AplaySink(std::sync::Arc<crate::audio::Output>);
 
 /// Loudness of the reply as it plays: (when each 50 ms block plays, its 0..1 level). PCM arrives ahead
 /// of playback, so blocks are queued on a play clock, not stamped when written.
@@ -456,13 +472,8 @@ pub fn play_clip(pcm: Vec<u8>) {
         return;
     }
     std::thread::spawn(move || {
-        use std::io::Write;
-        let Ok(mut child) = std::process::Command::new("aplay")
-            .args(["-q", "-t", "raw", "-f", "S16_LE", "-r", "24000", "-c", "1"])
-            .stdin(std::process::Stdio::piped())
-            .spawn()
-        else {
-            return; // no aplay: the clip's text still shows
+        let Ok(out) = crate::audio::Output::open() else {
+            return; // no speaker: the clip's text still shows
         };
         let current = || CLIP_GEN.load(Ordering::SeqCst) == id;
         for part in pcm.chunks(4800) {
@@ -470,17 +481,16 @@ pub fn play_clip(pcm: Vec<u8>) {
                 break;
             }
             queue_levels(part);
-            if child.stdin.as_mut().is_none_or(|s| s.write_all(part).is_err()) {
-                break;
+            out.write(part);
+            // keep ~0.3 s queued ahead: a newer clip then cuts in quickly
+            while current() && out.queued_secs() > 0.3 {
+                std::thread::sleep(Duration::from_millis(20));
             }
         }
-        drop(child.stdin.take());
-        while matches!(child.try_wait(), Ok(None)) {
-            if !current() {
-                let _ = child.kill();
-            }
+        while current() && out.playing() {
             std::thread::sleep(Duration::from_millis(30));
         }
+        out.close();
     });
 }
 
@@ -490,7 +500,6 @@ fn spoken_reset() {
 
 impl yui_core::Sink for AplaySink {
     fn write(&mut self, pcm: &[u8]) -> bool {
-        use std::io::Write;
         // +6 dB: the audio model's replies peak around -12.7 dBFS (measured), ~9 dB under ordinary clips,
         // so they played noticeably quieter; clamped so a rare loud peak saturates instead of wrapping.
         let boosted: Vec<u8> = pcm
@@ -499,16 +508,16 @@ impl yui_core::Sink for AplaySink {
             .collect();
         let pcm = &boosted[..];
         queue_levels(pcm);
-        self.0.stdin.as_mut().is_some_and(|s| s.write_all(pcm).is_ok())
+        self.0.write(pcm);
+        true
     }
 
-    fn finish(mut self: Box<Self>, cancel: &dyn Fn() -> bool) {
-        drop(self.0.stdin.take());
-        // aplay keeps playing what it buffered; keep checking so an interruption still cuts it short.
-        while matches!(self.0.try_wait(), Ok(None)) {
+    fn finish(self: Box<Self>, cancel: &dyn Fn() -> bool) {
+        // the device keeps playing what is queued; keep checking so an interruption still cuts it short
+        while self.0.playing() {
             if cancel() {
-                let _ = self.0.kill();
                 spoken_reset();
+                break;
             }
             std::thread::sleep(Duration::from_millis(30));
         }
@@ -517,7 +526,7 @@ impl yui_core::Sink for AplaySink {
 
 impl Drop for AplaySink {
     fn drop(&mut self) {
-        let _ = self.0.kill(); // cancelled mid-stream: cut the sound now, not after the buffer
+        self.0.close(); // cancelled mid-stream: cut the sound now, not after the queue
     }
 }
 
