@@ -94,8 +94,9 @@ pengembang di Pengaturan (port, reset, WiFi/Bluetooth kacamata, log) tetap ada.
   lokasi) lewat protokol JSON-baris yang sudah ada (firmware/src/phone.rs). Tanpa perubahan firmware.
 - Desktop: Bluetooth ada dan menyala → `Bridge`; tidak ada → USB sebagai fallback untuk hal yang sama (pairing
   preview + status lewat `Scan`/`PairStatus`, sudah dibuat).
-- Kacamata melayani satu pendamping Bluetooth sekaligus; HP dan laptop berebut seperti sekarang (belum diukur;
-  dicatat, tidak diubah).
+- Kacamata melayani satu pendamping Bluetooth sekaligus. Komputer tidak meminjamkan apa pun lewat Bluetooth
+  (tanpa tool, tanpa cek suara), jadi ia memakai slot itu hanya selama halaman pairing terbuka dan tidak
+  merebutnya dari HP di luar itu (temuan review akhir).
 
 ### Kemampuan perangkat (framework universal)
 
