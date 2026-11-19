@@ -120,6 +120,10 @@ pub enum Response {
     Ok,
     Error(String),
     Log(String),
+    /// Unpaired glasses: what the camera sees while looking for the pairing QR, `w`x`h` 8-bit gray.
+    Scan { w: u16, h: u16, px: Vec<u8> },
+    /// Unpaired glasses: pairing progress (state as in firmware `pairing::status`, Indonesian text).
+    PairStatus { state: String, text: String },
 }
 
 /// Wrap `Response::Audio` bytes (mono i16 LE @ `MIC_RATE`) in a 44-byte WAV header.

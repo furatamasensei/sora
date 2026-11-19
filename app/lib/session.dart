@@ -2,10 +2,13 @@
 // is the only "key" the app ever holds (in the Android Keystore). The server checks it on every AI call.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const sorarinServer = 'https://sorarin-api.kindsmoke-5946e350.indonesiacentral.azurecontainerapps.io';
 
@@ -77,10 +80,14 @@ Future<Profile?> profile() async {
 
 /// Google's account picker, then the server's session token (saved). Throws with a message to show.
 Future<String> signInWithGoogle() async {
-  final account = await (await _google()).authenticate();
-  await _saveProfile(account);
-  final idToken = account.authentication.idToken;
-  if (idToken == null) throw 'Google tidak memberi token';
+  final String idToken;
+  if (Platform.isAndroid) {
+    final account = await (await _google()).authenticate();
+    await _saveProfile(account);
+    idToken = account.authentication.idToken ?? (throw 'Google tidak memberi token');
+  } else {
+    idToken = await _desktopIdToken();
+  }
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
   try {
     final req = await client.postUrl(Uri.parse('$sorarinServer/auth/google'));
@@ -131,3 +138,68 @@ Future<void> signOut() async {
 /// What Sora's settings need from the session: it is every provider's key (the server holds the real ones).
 String sessionEnv(String token) =>
     ['OPENROUTER', 'GROQ', 'OPENCODE', 'TAVILY'].map((p) => '${p}_API_KEY=$token').join('\n');
+
+/// The "Desktop app" OAuth client (same Google Cloud project as the Web one; its id must be in the server's
+/// GOOGLE_CLIENT_IDS), from app/.env via `--dart-define-from-file=.env`. Google treats an installed app's secret as not
+/// confidential.
+const _desktopClientId = String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_ID');
+const _desktopClientSecret = String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_SECRET');
+
+/// Google sign-in on a computer: the browser, back to a one-shot server on 127.0.0.1 (loopback + PKCE), the code
+/// traded for an ID token. Saves the profile like the phone's sign-in.
+Future<String> _desktopIdToken() async {
+  if (_desktopClientId.isEmpty) throw 'login desktop belum disiapkan (OAuth client Desktop belum ada)';
+  final rnd = Random.secure();
+  String random(int n) => base64Url.encode(List.generate(n, (_) => rnd.nextInt(256))).replaceAll('=', '');
+  final (verifier, state) = (random(48), random(16));
+  final challenge = base64Url.encode(sha256.convert(utf8.encode(verifier)).bytes).replaceAll('=', '');
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  final redirect = 'http://127.0.0.1:${server.port}';
+  try {
+    final auth = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
+      'client_id': _desktopClientId,
+      'redirect_uri': redirect,
+      'response_type': 'code',
+      'scope': 'openid email profile',
+      'code_challenge': challenge,
+      'code_challenge_method': 'S256',
+      'state': state,
+      'prompt': 'select_account',
+    });
+    if (!await launchUrl(auth)) throw 'browser tidak terbuka';
+    final req = await server.first.timeout(const Duration(minutes: 5), onTimeout: () => throw 'login tidak selesai dalam 5 menit');
+    final q = req.uri.queryParameters;
+    req.response
+      ..headers.contentType = ContentType.html
+      ..write('<p style="font-family:sans-serif">Login selesai, kembali ke aplikasi.</p>');
+    await req.response.close();
+    if (q['state'] != state) throw 'login ditolak (state tidak cocok)';
+    final code = q['code'] ?? (throw 'login dibatalkan: ${q['error'] ?? 'tanpa kode'}');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    try {
+      final r = await client.postUrl(Uri.parse('https://oauth2.googleapis.com/token'));
+      r.headers.contentType = ContentType('application', 'x-www-form-urlencoded');
+      r.write(Uri(queryParameters: {
+        'code': code,
+        'client_id': _desktopClientId,
+        'client_secret': _desktopClientSecret,
+        'redirect_uri': redirect,
+        'grant_type': 'authorization_code',
+        'code_verifier': verifier,
+      }).query);
+      final res = await r.close();
+      final body = jsonDecode(await res.transform(utf8.decoder).join()) as Map;
+      final idToken = body['id_token'] as String? ?? (throw 'Google menolak: ${body['error'] ?? res.statusCode}');
+      final c = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(idToken.split('.')[1])))) as Map;
+      await (await SharedPreferences.getInstance()).setString(
+        'profile',
+        Profile('${c['name'] ?? c['email']}', '${c['email']}', c['picture'] as String?).toJson(),
+      );
+      return idToken;
+    } finally {
+      client.close();
+    }
+  } finally {
+    await server.close(force: true);
+  }
+}

@@ -11,10 +11,20 @@ import 'package:window_manager/window_manager.dart';
 
 import 'src/bindings/bindings.dart';
 import 'common.dart';
+import 'glasses.dart';
+import 'session.dart';
 import 'island.dart';
 import 'main.dart' show islandMode;
 import 'voice_glow.dart';
 import 'voice_ring.dart';
+
+/// The unpaired glasses over USB, for the pairing screen (the hub forwards their `Scan`/`PairStatus`).
+class _UsbFeed implements PairFeed {
+  @override
+  final scan = ValueNotifier<(int, int, Uint8List)?>(null);
+  @override
+  final pairStatus = ValueNotifier<(String, String)?>(null);
+}
 
 class DesktopHome extends StatefulWidget {
   const DesktopHome({super.key});
@@ -28,6 +38,7 @@ class _DesktopHomeState extends State<DesktopHome> {
   UiView? _v;
   final _photos = <int, Uint8List>{};
   final _subs = <StreamSubscription>[];
+  final _feed = _UsbFeed();
 
   /// The transcript shows while there are new words or a voice, and fades 4 s into silence.
   bool _showHeard = false;
@@ -45,7 +56,17 @@ class _DesktopHomeState extends State<DesktopHome> {
       _hideHeard?.cancel();
       _hideHeard = Timer(const Duration(seconds: 4), () => mounted ? setState(() => _showHeard = false) : null);
     }
+    if (n.pairSeq != 0 && n.pairSeq != old?.pairSeq) _feed.pairStatus.value = (n.pairState, n.pairText);
     _v = n;
+  }
+
+  /// No session (or it ran out) on the Kacamata pages: Google in the browser, then back.
+  Future<void> _signIn() async {
+    try {
+      await signInWithGoogle();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Login gagal: $e')));
+    }
   }
 
   // ---- island: while Sora is working on something and her window is out of focus, the window turns into a
@@ -164,6 +185,7 @@ class _DesktopHomeState extends State<DesktopHome> {
       }),
     );
     _subs.add(PhotoBlob.rustSignalStream.listen((p) => setState(() => _photos[p.message.id] = p.binary)));
+    _subs.add(ScanBlob.rustSignalStream.listen((p) => _feed.scan.value = (p.message.w, p.message.h, p.binary)));
     _winListener = na.WindowManager.instance.addListener((e) {
       if (!mounted) return;
       if (e is na.WindowFocusedEvent) _focused = true;
@@ -352,6 +374,18 @@ class _DesktopHomeState extends State<DesktopHome> {
       drawer: Drawer(
         child: ListView(
           children: [
+            ListTile(
+              leading: const Icon(TablerIcons.eyeglass),
+              title: const Text('Kacamata'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  // straight to pairing: the camera view works before signing in
+                  MaterialPageRoute(builder: (_) => PairingPage(bridge: _feed, signedOut: _signIn, keepOpen: true)),
+                );
+              },
+            ),
             ListTile(
               leading: const Icon(TablerIcons.settings),
               title: const Text('Pengaturan'),

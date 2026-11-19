@@ -1,8 +1,9 @@
 // Pairing the glasses to this account: the phone shows a QR (WiFi + one-time code from the server), the
 // unpaired glasses read it with their camera and claim themselves (firmware/src/pairing.rs). While they
-// look, they send what their camera sees over Bluetooth (bridge.dart `scan`), so the user can aim.
+// look, they send what their camera sees (`PairFeed.scan`), so the user can aim.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
@@ -10,8 +11,17 @@ import 'package:network_info_plus/network_info_plus.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
-import 'bridge.dart';
 import 'session.dart';
+
+/// Where the pairing screen hears from the unpaired glasses: the phone over Bluetooth (bridge.dart), the
+/// computer over USB (desktop.dart).
+abstract interface class PairFeed {
+  /// What the camera sees: (width, height, 8-bit gray pixels).
+  ValueNotifier<(int, int, Uint8List)?> get scan;
+
+  /// Latest pairing progress: (state, Indonesian message). States: wifi, wifi_gagal, server, ditolak, gagal, berhasil.
+  ValueNotifier<(String, String)?> get pairStatus;
+}
 
 /// What the pairing QR holds; the glasses read it with `yui_core::pairing::parse_qr`.
 String pairingPayload(String ssid, String password, String code) =>
@@ -23,7 +33,7 @@ String _refusal(int status, dynamic body) =>
 /// The account's glasses: when they were paired, unpairing, and pairing new ones.
 class GlassesPage extends StatefulWidget {
   const GlassesPage({super.key, required this.bridge, required this.signedOut});
-  final Bridge? bridge;
+  final PairFeed? bridge;
 
   /// The session was refused: the caller signs in again.
   final VoidCallback signedOut;
@@ -138,9 +148,12 @@ String _date(dynamic secs) {
 /// WiFi name and password → a one-time code → the QR, with the glasses' camera view under it. Closes with
 /// true once the server lists glasses paired after the code was made.
 class PairingPage extends StatefulWidget {
-  const PairingPage({super.key, required this.bridge, required this.signedOut});
-  final Bridge? bridge;
+  const PairingPage({super.key, required this.bridge, required this.signedOut, this.keepOpen = false});
+  final PairFeed? bridge;
   final VoidCallback signedOut;
+
+  /// Stay up when signed out (the computer signs in in the browser): the camera view needs no account.
+  final bool keepOpen;
 
   @override
   State<PairingPage> createState() => _PairingPageState();
@@ -175,7 +188,7 @@ class _PairingPageState extends State<PairingPage> {
   }
 
   /// After a failed attempt: back to the form (fix the WiFi password, new code), the glasses keep scanning.
-  void _reset(Bridge b) {
+  void _reset(PairFeed b) {
     _poll?.cancel();
     _expiry?.cancel();
     b.pairStatus.value = null;
@@ -199,6 +212,10 @@ class _PairingPageState extends State<PairingPage> {
   void _signedOut() {
     _poll?.cancel();
     _expiry?.cancel();
+    if (widget.keepOpen) {
+      setState(() => _error = 'Belum login: login dulu, lalu buat QR lagi');
+      return widget.signedOut();
+    }
     // this route only: the login page may already be on top
     Navigator.removeRoute(context, ModalRoute.of(context)!);
     widget.signedOut();
@@ -347,7 +364,7 @@ class _PairingPageState extends State<PairingPage> {
 /// The glasses' latest scan thumbnail, blown up with hard pixel edges.
 class _CameraView extends StatelessWidget {
   const _CameraView(this.bridge);
-  final Bridge? bridge;
+  final PairFeed? bridge;
 
   @override
   Widget build(BuildContext context) {
@@ -357,7 +374,7 @@ class _CameraView extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: b.scan,
       builder: (_, s, _) => s == null
-          ? const Text('Menunggu kacamata… dekatkan HP ke kacamata')
+          ? const Text('Menunggu gambar dari kacamata…')
           : Center(
               child: AspectRatio(aspectRatio: s.$1 / s.$2, child: CustomPaint(painter: _Gray(s))),
             ),

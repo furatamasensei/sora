@@ -30,6 +30,12 @@ pub enum UiCommand {
 /// Snapshot of the whole UI, sent ~10×/s.
 #[derive(Serialize, RustSignal)]
 pub struct UiView {
+    /// The connected glasses aren't paired to an account yet: the UI offers pairing.
+    pub unpaired: bool,
+    /// Pairing progress from the glasses; a new `pair_seq` = a new message (same text may repeat).
+    pub pair_seq: u32,
+    pub pair_state: String,
+    pub pair_text: String,
     pub ports: Vec<String>,
     pub port: String,
     pub connected: bool,
@@ -120,6 +126,13 @@ pub struct BlePiece {
 #[derive(Serialize, RustSignalBinary)]
 pub struct PhotoBlob {
     pub id: u32,
+}
+
+/// Unpaired glasses' camera view (aiming at the pairing QR); the binary is `w`x`h` 8-bit gray.
+#[derive(Serialize, RustSignalBinary)]
+pub struct ScanBlob {
+    pub w: u32,
+    pub h: u32,
 }
 
 // ---------------- phone: Sora's own ear and brain (Android, native/hub/src/phone.rs) ----------------

@@ -57,6 +57,10 @@ pub struct ChatItem {
 /// Everything a UI shows, as plain data.
 #[derive(Clone, Debug, Default)]
 pub struct View {
+    /// Unpaired glasses' camera view: (sequence, w, h, gray pixels); a new sequence = a new frame.
+    pub scan: Option<(u32, u16, u16, Arc<Vec<u8>>)>,
+    /// Unpaired glasses' pairing progress: (sequence, state, text).
+    pub pair: Option<(u32, String, String)>,
     pub ports: Vec<String>,
     pub port: String,
     pub link: Option<LinkView>,
@@ -119,7 +123,7 @@ pub struct AiView {
     pub standalone: String,
 }
 
-const UNPAIRED_NOTICE: &str = "Kacamata belum dipasangkan. Pasangkan lewat HP.";
+const UNPAIRED_NOTICE: &str = "Kacamata belum dipasangkan. Pasangkan lewat menu Kacamata (HP atau komputer).";
 
 impl Default for AiView {
     fn default() -> Self {
@@ -216,6 +220,8 @@ pub struct Hub {
     log: VecDeque<String>,
     notice: Option<String>,
     started: Instant,
+    scan: Option<(u32, u16, u16, Arc<Vec<u8>>)>,
+    pair: Option<(u32, String, String)>,
 }
 
 impl Hub {
@@ -271,6 +277,8 @@ impl Hub {
             log: VecDeque::new(),
             notice: None,
             started: Instant::now(),
+            scan: None,
+            pair: None,
         };
         match crate::mic::spawn(hub.notify.clone()) {
             Ok(rx) => {
@@ -458,6 +466,8 @@ impl Hub {
             }
         };
         View {
+            scan: self.scan.clone(),
+            pair: self.pair.clone(),
             ports: self.ports.iter().cloned().chain(seen.ip.map(link::wifi_name)).collect(),
             port: self.port.clone(),
             link: self.link.as_ref().map(|l| LinkView { alive, wifi: l.is_wifi(), ping_ms: self.ping_ms, corrupt: self.corrupt }),
@@ -728,6 +738,15 @@ impl Hub {
                 self.ble_scanning = false;
             }
             Response::Log(s) => self.log(format!("[board] {s}")),
+            Response::Scan { w, h, px } => {
+                let n = self.scan.as_ref().map_or(0, |s| s.0) + 1;
+                self.scan = Some((n, w, h, Arc::new(px)));
+            }
+            Response::PairStatus { state, text } => {
+                self.log(format!("[pairing] {state}: {text}"));
+                let n = self.pair.as_ref().map_or(0, |p| p.0) + 1;
+                self.pair = Some((n, state, text));
+            }
         }
     }
 

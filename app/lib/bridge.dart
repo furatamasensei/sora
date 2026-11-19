@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
+import 'glasses.dart' show PairFeed;
 
 final serviceUuid = Uuid.parse('5a1e0001-6c75-4a1d-9b2e-7975695f6869');
 final rxUuid = Uuid.parse(
@@ -32,7 +33,7 @@ bool isYui(DiscoveredDevice d) {
       (m.length >= 3 && m[0] == 0xFF && m[1] == 0xFF && m[2] == 0x59);
 }
 
-class Bridge {
+class Bridge implements PairFeed {
   Bridge({
     required this.deviceName,
     required this.tools,
@@ -58,10 +59,12 @@ class Bridge {
   bool get connected => _rx != null;
 
   /// What unpaired glasses' camera sees, for aiming at the pairing QR: (width, height, 8-bit gray pixels).
+  @override
   final scan = ValueNotifier<(int, int, Uint8List)?>(null);
 
   /// Latest pairing progress from the glasses: (state, Indonesian message). States: wifi, wifi_gagal,
   /// server, ditolak, gagal, berhasil.
+  @override
   final pairStatus = ValueNotifier<(String, String)?>(null);
 
   /// Keeps looking for the glasses and reconnects whenever the link drops (out of range, restart).

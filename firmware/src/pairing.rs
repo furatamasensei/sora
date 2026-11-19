@@ -76,13 +76,17 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
             let sd = (sq / n.max(1.0) - mean * mean).max(0.0).sqrt();
             send(tx, &Response::Log(format!("[scan] frame {w}x{h}, terang rata2 {mean:.0}, kontras {sd:.0}, grid QR {ngrids}, decode {dec}")));
         }
-        let preview = last_thumb.elapsed() >= Duration::from_millis(500) && crate::phone::device().is_some();
+        let (phone, usb) = (crate::phone::device().is_some(), crate::engine::host_alive());
+        let preview = last_thumb.elapsed() >= Duration::from_millis(500) && (phone || usb);
         if preview {
             last_thumb = Instant::now();
             thumbnail(f.data(), w, h, &mut thumb);
         }
         drop(f); // the camera's only frame buffer: free it before the ~100 ms send
-        if preview {
+        if preview && usb {
+            send(tx, &Response::Scan { w: TW as u16, h: TH as u16, px: thumb.clone() });
+        }
+        if preview && phone {
             line.clear();
             line.push_str(&format!(r#"{{"t":"scan","w":{TW},"h":{TH},"px":""#));
             base64::engine::general_purpose::STANDARD.encode_string(&thumb, &mut line);
@@ -104,26 +108,26 @@ pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition,
             continue;
         };
         log(format!("QR terbaca: WiFi {} (password {} karakter)", qr.ssid, qr.password.chars().count()));
-        status("wifi", &format!("QR terbaca, menyambung WiFi {} (Bluetooth diputus sebentar)…", qr.ssid));
+        status(tx, "wifi", &format!("QR terbaca, menyambung WiFi {} (Bluetooth diputus sebentar)…", qr.ssid));
         std::thread::sleep(Duration::from_millis(300)); // let the status reach the phone first
         phone_link(false);
         match claim(board, &qr, &log) {
             Ok(token) => {
                 if let Err(e) = store(nvs, &qr, &token) {
                     log(format!("gagal menyimpan: {e}"));
-                    status("gagal", &format!("Gagal menyimpan: {e}"));
+                    status(tx, "gagal", &format!("Gagal menyimpan: {e}"));
                     failed = Some((text, Instant::now()));
                     continue;
                 }
                 log("kacamata terpasang ke akun, mulai ulang".into());
-                status("berhasil", "Berhasil! Kacamata terpasang ke akun, memulai ulang…");
+                status(tx, "berhasil", "Berhasil! Kacamata terpasang ke akun, memulai ulang…");
                 led::set(Led::On);
                 std::thread::sleep(Duration::from_millis(200)); // let the log and LED frame go out
                 unsafe { esp_idf_svc::sys::esp_restart() }
             }
             Err((state, e)) => {
                 phone_link(true);
-                status(state, &e);
+                status(tx, state, &e);
                 log(e);
                 failed = Some((text, Instant::now()));
             }
@@ -253,9 +257,10 @@ fn phone_link(on: bool) {
     std::thread::sleep(Duration::from_secs(1));
 }
 
-/// Pairing progress for the phone's pairing screen, as `{"t":"pair","s":<state>,"m":<message>}`.
+/// Pairing progress for the pairing screen: to the computer over USB, to the phone as `{"t":"pair","s":<state>,"m":<message>}`.
 /// States: wifi, wifi_gagal, server, ditolak, gagal, berhasil. Never put the WiFi password in it.
-fn status(s: &str, m: &str) {
+fn status(tx: &Tx, s: &str, m: &str) {
+    send(tx, &Response::PairStatus { state: s.into(), text: m.into() });
     // send_line isn't serialized against other senders; safe here only because unpaired glasses make no phone calls
     let _ = crate::phone::send_line(&serde_json::json!({"t": "pair", "s": s, "m": m}).to_string());
 }

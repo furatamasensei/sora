@@ -54,6 +54,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   qr_flutter: ^4.1.0
   network_info_plus: ^8.2.1
+  crypto: ^3.0.8
 dev_dependencies:
   flutter_test:
     sdk: flutter

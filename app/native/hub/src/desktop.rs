@@ -1,5 +1,5 @@
 //! Owns the [`Hub`] on its own thread: applies UI commands, polls, and sends `UiView` snapshots.
-use crate::signals::{ApPiece, BlePiece, ChatPiece, PhotoBlob, UiCommand, UiView};
+use crate::signals::{ApPiece, BlePiece, ChatPiece, PhotoBlob, ScanBlob, UiCommand, UiView};
 use rinf::{DartSignal, RustSignal, RustSignalBinary};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -36,7 +36,7 @@ pub fn start() {
         let mut hub = Hub::new(Arc::new(move || {
             let _ = wake.send(Msg::Wake);
         }));
-        let (mut sent_photos, mut last_view) = (Vec::<u32>::new(), Instant::now());
+        let (mut sent_photos, mut last_view, mut sent_scan) = (Vec::<u32>::new(), Instant::now(), 0u32);
         loop {
             match rx.recv_timeout(Duration::from_millis(30)) {
                 Ok(Msg::Cmd(c)) => apply(&mut hub, c),
@@ -60,6 +60,12 @@ pub fn start() {
                     sent_photos.push(id);
                     PhotoBlob { id }.send_signal_to_dart(jpeg.to_vec());
                 }
+            }
+            if let Some((n, w, h, px)) = &v.scan
+                && *n != sent_scan
+            {
+                sent_scan = *n;
+                ScanBlob { w: *w as u32, h: *h as u32 }.send_signal_to_dart(px.to_vec());
             }
             snapshot(&v).send_signal_to_dart();
         }
@@ -137,6 +143,10 @@ fn snapshot(v: &View) -> UiView {
             "Patokan: sinyal Bluetooth kacamata ≥ {:.0} dBm (PRESENCE_RSSI di .env) dan terdengar dalam 8 detik terakhir.",
             p.threshold
         ),
+        unpaired: alive && v.info.as_ref().is_some_and(|i| !i.paired),
+        pair_seq: v.pair.as_ref().map_or(0, |p| p.0),
+        pair_state: v.pair.as_ref().map_or(String::new(), |p| p.1.clone()),
+        pair_text: v.pair.as_ref().map_or(String::new(), |p| p.2.clone()),
         phone_linked: alive && v.info.as_ref().is_some_and(|i| i.phone.is_some()),
         info_text,
         info_hint,
