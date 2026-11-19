@@ -76,6 +76,8 @@ pub struct View {
     pub ble: Vec<BleDevice>,
     pub ble_scanning: bool,
     pub ble_adv: bool,
+    /// The computer's own mics, speakers and cameras right now.
+    pub devices: crate::devices::Devices,
     pub log: Vec<String>,
     pub notice: Option<String>,
     /// What speech-to-text heard last.
@@ -221,6 +223,7 @@ pub struct Hub {
     notice: Option<String>,
     started: Instant,
     scan: Option<(u32, u16, u16, Arc<Vec<u8>>)>,
+    devices: Arc<std::sync::Mutex<crate::devices::Devices>>,
     pair: Option<(u32, String, String)>,
 }
 
@@ -229,6 +232,7 @@ impl Hub {
         let ports = link::list_ports();
         let port = ports.iter().find(|p| p.contains("ttyACM") || p.contains("ttyUSB")).cloned().unwrap_or_default();
         let mut hub = Self {
+            devices: crate::devices::watch(notify.clone()),
             presence: Presence::spawn(notify.clone(), env_var("PRESENCE_RSSI").and_then(|v| v.parse().ok()).unwrap_or(-85.0)),
             ai: assistant::load_config().map(|c| assistant::Assistant::spawn(c, notify.clone())),
             notify,
@@ -467,6 +471,7 @@ impl Hub {
         };
         View {
             scan: self.scan.clone(),
+            devices: self.devices.lock().unwrap().clone(),
             pair: self.pair.clone(),
             ports: self.ports.iter().cloned().chain(seen.ip.map(link::wifi_name)).collect(),
             port: self.port.clone(),

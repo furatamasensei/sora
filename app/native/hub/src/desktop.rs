@@ -153,6 +153,9 @@ fn snapshot(v: &View) -> UiView {
             "Patokan: sinyal Bluetooth kacamata ≥ {:.0} dBm (PRESENCE_RSSI di .env) dan terdengar dalam 8 detik terakhir.",
             p.threshold
         ),
+        mics: v.devices.mics.clone(),
+        speakers: v.devices.speakers.clone(),
+        cameras: v.devices.cameras.clone(),
         unpaired: alive && v.info.as_ref().is_some_and(|i| !i.paired),
         pair_seq: v.pair.as_ref().map_or(0, |p| p.0),
         pair_state: v.pair.as_ref().map_or(String::new(), |p| p.1.clone()),

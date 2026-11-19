@@ -30,6 +30,10 @@ pub enum UiCommand {
 /// Snapshot of the whole UI, sent ~10×/s.
 #[derive(Serialize, RustSignal)]
 pub struct UiView {
+    /// This computer's own microphones, speakers and cameras (enumerated, empty = none).
+    pub mics: Vec<String>,
+    pub speakers: Vec<String>,
+    pub cameras: Vec<String>,
     /// The connected glasses aren't paired to an account yet: the UI offers pairing.
     pub unpaired: bool,
     /// Pairing progress from the glasses; a new `pair_seq` = a new message (same text may repeat).

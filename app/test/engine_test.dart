@@ -3,6 +3,9 @@ import 'package:yui_companion/engine.dart';
 import 'package:yui_companion/src/bindings/bindings.dart';
 
 UiView _ui({double micVoice = 0, bool micSpeaking = false, List<String> aiMissing = const [], String notice = ''}) => UiView(
+  mics: const [],
+  speakers: const [],
+  cameras: const [],
   unpaired: false,
   pairSeq: 0,
   pairState: '',
