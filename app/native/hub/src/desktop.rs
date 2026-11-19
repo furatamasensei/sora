@@ -157,7 +157,8 @@ fn snapshot(v: &View) -> UiView {
         pair_seq: v.pair.as_ref().map_or(0, |p| p.0),
         pair_state: v.pair.as_ref().map_or(String::new(), |p| p.1.clone()),
         pair_text: v.pair.as_ref().map_or(String::new(), |p| p.2.clone()),
-        phone_linked: alive && v.info.as_ref().is_some_and(|i| i.phone.is_some()),
+        // the companion over Bluetooth may be this computer itself (app/lib/engine_desktop.dart names it so)
+        phone_linked: alive && v.info.as_ref().is_some_and(|i| i.phone.as_deref().is_some_and(|p| p != "Komputer")),
         info_text,
         info_hint,
         corrupt: v.link.as_ref().map_or(0, |l| l.corrupt),

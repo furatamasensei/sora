@@ -6,11 +6,13 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import 'bridge.dart';
 import 'engine.dart';
 import 'glasses.dart' show PairFeed;
 import 'src/bindings/bindings.dart';
 
-/// The unpaired glasses over USB, for the pairing page (the hub forwards their `Scan`/`PairStatus`).
+/// The unpaired glasses for the pairing page, from whichever link hears them: USB (the hub forwards their
+/// `Scan`/`PairStatus`) or Bluetooth (the same `Bridge` the phone uses).
 class _UsbFeed implements PairFeed {
   @override
   final scan = ValueNotifier<(int, int, Uint8List)?>(null);
@@ -35,6 +37,10 @@ class DesktopEngine extends Engine {
   final _subs = <StreamSubscription>[];
   final _feed = _UsbFeed();
 
+  /// The Bluetooth companion link, like the phone's (no tools to lend: this computer is its own brain).
+  Bridge? _bridge;
+  String _btStatus = '';
+
   /// The hub's whole snapshot, for the computer's own settings sections.
   UiView? raw;
   bool _started = false;
@@ -52,8 +58,12 @@ class DesktopEngine extends Engine {
       DeviceStatus(
         icon: TablerIcons.eyeglass,
         label: 'Kacamata',
-        on: v?.linkState == 'ok',
-        detail: v?.presenceRssi == null ? null : '${v!.presenceRssi!.round()} dBm',
+        on: v?.linkState == 'ok' || (_bridge?.connected ?? false),
+        detail: v?.presenceRssi != null
+            ? '${v!.presenceRssi!.round()} dBm'
+            : _btStatus.isEmpty
+            ? null
+            : _btStatus,
       ),
     ];
   }
@@ -76,8 +86,27 @@ class DesktopEngine extends Engine {
   /// The hub runs from app start (rinf's main); signing in changes nothing for it.
   @override
   Future<void> start(String session) async {
+    if (_started) return;
     _started = true;
     notifyListeners();
+    final b = Bridge(
+      deviceName: 'Komputer', // native/hub/src/desktop.rs keeps the HP icon off for this name
+      tools: const [],
+      run: (name, _) async => throw 'komputer tidak meminjamkan tool lewat Bluetooth',
+      log: (_) {},
+    );
+    _bridge = b;
+    _subs.add(
+      b.status.stream.listen((s) {
+        _btStatus = s;
+        notifyListeners();
+      }),
+    );
+    // both links feed the one pairing view; a frame from either is the camera's
+    b.scan.addListener(() => _feed.scan.value = b.scan.value ?? _feed.scan.value);
+    b.pairStatus.addListener(() => _feed.pairStatus.value = b.pairStatus.value ?? _feed.pairStatus.value);
+    // Bridge waits out a missing or switched-off adapter by itself (says so in its status) and connects once on
+    unawaited(b.start());
   }
 
   @override
@@ -87,7 +116,10 @@ class DesktopEngine extends Engine {
   void session(String token) {}
 
   @override
-  String get linkText => raw?.linkText ?? '';
+  String get linkText => [
+    if (raw != null) 'USB/WiFi: ${raw!.linkText}',
+    if (_btStatus.isNotEmpty) 'Bluetooth: $_btStatus',
+  ].join('\n');
 
   @override
   String get blocked => '';
@@ -118,6 +150,7 @@ class DesktopEngine extends Engine {
 
   @override
   void dispose() {
+    unawaited(_bridge?.stop());
     for (final s in _subs) {
       s.cancel();
     }
