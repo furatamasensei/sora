@@ -1,0 +1,180 @@
+// The one seam between the shared UI and the platform: an `Engine` turns its platform's Rust signals (PhoneView on
+// Android, UiView on a computer) into one `SoraView` and takes the UI's commands. Every page draws from an Engine;
+// nothing above it asks which platform it is on.
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'glasses.dart' show PairFeed;
+import 'src/bindings/bindings.dart';
+
+/// What the home page, onboarding and settings show of Sora, the same on every platform.
+@immutable
+class SoraView {
+  const SoraView({
+    required this.listen,
+    required this.heard,
+    required this.heardId,
+    required this.speakLevel,
+    required this.micLevel,
+    required this.userVoice,
+    required this.ear,
+    required this.enrollStep,
+    required this.enrollTotal,
+    required this.enrollLine,
+    required this.aiMissing,
+    required this.aiHint,
+    required this.activity,
+    required this.reply,
+    required this.voice,
+    required this.wake,
+    required this.providers,
+    required this.hasTts,
+    required this.speak,
+    required this.log,
+    required this.notice,
+    required this.signedOut,
+  });
+
+  /// idle / checking / awake / busy.
+  final String listen;
+  final String heard;
+  final int heardId;
+  final double speakLevel, micLevel;
+
+  /// The user's voice is heard right now (the glow rises with it).
+  final bool userVoice;
+
+  /// This device's own mic is open.
+  final bool ear;
+  final int enrollStep, enrollTotal;
+  final String enrollLine;
+  final List<String> aiMissing;
+
+  /// The whole sentence the home page shows while `aiMissing` isn't empty.
+  final String aiHint;
+  final String activity, reply;
+
+  /// Owner voiceprint threshold, negative = not recorded.
+  final double voice;
+  final String wake, providers;
+  final bool hasTts, speak;
+  final List<String> log;
+  final String notice;
+
+  /// The server refused the session: sign in again.
+  final bool signedOut;
+
+  factory SoraView.fromPhone(PhoneView v) => SoraView(
+    listen: v.listen,
+    heard: v.heard,
+    heardId: v.heardId,
+    speakLevel: v.speakLevel,
+    micLevel: v.micLevel,
+    userVoice: v.micSpeaking,
+    ear: v.ear,
+    enrollStep: v.enrollStep,
+    enrollTotal: v.enrollTotal,
+    enrollLine: v.enrollLine,
+    aiMissing: v.aiMissing,
+    aiHint: 'Asisten mati: ${v.aiMissing.join(', ')}',
+    activity: v.activity,
+    reply: v.reply,
+    voice: v.voice,
+    wake: v.wake,
+    providers: v.providers,
+    hasTts: v.hasTts,
+    speak: v.speak,
+    log: v.log,
+    notice: '',
+    signedOut: v.signedOut,
+  );
+
+  factory SoraView.fromDesktop(UiView v) => SoraView(
+    listen: v.listen,
+    heard: v.heard,
+    heardId: v.heardId,
+    speakLevel: v.speakLevel,
+    micLevel: v.micLevel,
+    // RNNoise's voice probability: the laptop mic hears keyboards and fans too
+    userVoice: v.micVoice > 0.5,
+    ear: true,
+    enrollStep: v.enrollStep,
+    enrollTotal: v.enrollTotal,
+    enrollLine: v.enrollLine,
+    aiMissing: v.aiMissing,
+    aiHint: 'Asisten mati: isi ${v.aiMissing.join(', ')} di ${v.envPath}',
+    activity: v.activity,
+    reply: v.reply,
+    voice: v.voice,
+    wake: v.wake,
+    providers: v.providers,
+    hasTts: v.hasTts,
+    speak: v.speak,
+    log: v.log,
+    notice: v.notice,
+    signedOut: false,
+  );
+}
+
+/// One device in the row at the bottom of the home page.
+@immutable
+class DeviceStatus {
+  const DeviceStatus({required this.icon, required this.label, required this.on, this.detail});
+  final IconData icon;
+  final String label;
+  final bool on;
+  final String? detail;
+}
+
+/// A platform's own part of the settings page, after the shared sections.
+@immutable
+class SettingsSection {
+  const SettingsSection(this.title, this.build);
+  final String title;
+
+  /// The section's rows; rebuilt whenever the engine notifies.
+  final WidgetBuilder build;
+}
+
+abstract class Engine extends ChangeNotifier {
+  SoraView? get view;
+
+  /// HP, Komputer, Kacamata, in that order.
+  List<DeviceStatus> get devices;
+
+  /// The unpaired glasses for the pairing page (null: no way to hear them, e.g. Bluetooth off).
+  PairFeed? get pairFeed;
+
+  /// Permissions by name, in the order they are explained; empty where the platform asks none.
+  Map<String, bool> get permissions;
+
+  /// The missing permissions, in onboarding order.
+  List<String> get setupSteps => [for (final e in permissions.entries) if (!e.value) e.key];
+
+  /// The menu has a permissions page.
+  bool get hasPermissionsPage;
+  Future<void> refreshPermissions();
+  Future<void> grant(String name);
+
+  /// Starts Sora (and the link to the glasses) with the signed-in session; once.
+  Future<void> start(String session);
+  bool get started;
+
+  /// Signed in again: the new session for every AI call.
+  void session(String token);
+
+  /// The link to the glasses, for the settings page's "Kacamata" section.
+  String get linkText;
+
+  void startEnroll();
+  void forgetVoice();
+  void setThreshold(double v);
+  void setSpeak(bool on);
+
+  /// An onboarding clip in Sora's voice (24 kHz mono PCM16); empty = stop.
+  void play(Uint8List pcm);
+  void clearNotice();
+
+  List<SettingsSection> get extraSettings;
+}
