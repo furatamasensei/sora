@@ -174,6 +174,10 @@ pub struct Hub {
     ping_seq: u32,
     last_poll: Instant,
     last_rx: Option<Instant>,
+    /// When the current link opened: until the board answers once, only GetInfo goes out.
+    connected_at: Option<Instant>,
+    /// The voiceprint already went out on this link (resent on the first Info, not at connect).
+    vp_sent: bool,
     corrupt: u32,
     /// Bluetooth presence of the glasses: the computer is the brain only while they're near.
     presence: Presence,
@@ -261,6 +265,8 @@ impl Hub {
             ping_seq: 0,
             last_poll: Instant::now(),
             last_rx: None,
+            connected_at: None,
+            vp_sent: false,
             corrupt: 0,
             near: presence::State::Unknown,
             last_wifi_try: None,
@@ -324,13 +330,15 @@ impl Hub {
     pub fn connect(&mut self, port: String) {
         self.port = port;
         self.link = None;
+        self.connected_at = None;
         match Link::open(&self.port, self.notify.clone()) {
             Ok(l) => {
                 self.log(format!("terhubung ke {} @ {} baud", self.port, BAUD));
                 self.link = Some(l);
+                // Only probe: the board may still be booting, and a full burst arrives as CRC garbage.
+                self.connected_at = Some(Instant::now());
+                self.vp_sent = false;
                 self.send(Request::GetInfo);
-                self.send_voiceprint();
-                self.ping();
             }
             Err(e) => {
                 self.log(format!("gagal konek: {e}"));
@@ -565,6 +573,11 @@ impl Hub {
         self.send(Request::SetVoiceprint(json));
     }
 
+    /// No reply on this link yet: the board may still be booting, so only GetInfo is safe.
+    fn awaiting_board(&self) -> bool {
+        self.connected_at.is_some_and(|c| self.last_rx.is_none_or(|t| t < c))
+    }
+
     fn ping(&mut self) {
         self.ping_seq += 1;
         self.ping_sent.insert(self.ping_seq, Instant::now());
@@ -661,13 +674,15 @@ impl Hub {
         if self.link.is_some() && !self.passive() && self.last_poll.elapsed() > Duration::from_secs(2) {
             self.last_poll = Instant::now();
             self.send(Request::GetInfo);
-            self.ping();
-            // Mic is always on; this also restarts it (and a watching camera) after a board reset or reconnect.
-            if self.last_audio.is_none_or(|t| t.elapsed() > Duration::from_millis(1500)) {
-                self.send(Request::Mic(true));
-            }
-            if self.cam_awake() {
-                self.cam_watch(); // idempotent; brings the camera back after a board reset
+            if !self.awaiting_board() {
+                self.ping();
+                // Mic is always on; this also restarts it (and a watching camera) after a board reset or reconnect.
+                if self.last_audio.is_none_or(|t| t.elapsed() > Duration::from_millis(1500)) {
+                    self.send(Request::Mic(true));
+                }
+                if self.cam_awake() {
+                    self.cam_watch(); // idempotent; brings the camera back after a board reset
+                }
             }
         }
         if self.speaking() {
@@ -743,6 +758,12 @@ impl Hub {
                     self.notice = None;
                 }
                 self.info = Some(i);
+                // First Info on this link: the board is up, so the voiceprint can go now (not while unpaired:
+                // `send` drops it, and it would never be retried).
+                if !self.vp_sent && self.info.as_ref().is_some_and(|i| i.paired) {
+                    self.vp_sent = true;
+                    self.send_voiceprint();
+                }
             }
             Response::WifiScan(aps) => {
                 self.wifi_scanning = false;
@@ -792,6 +813,11 @@ impl Hub {
                 }
             }
             Response::Error(e) if e == "kacamata belum dipasangkan" => {} // already shown once via Info.paired
+            // A corrupt request frame the board managed to answer: the link resyncs, no user-facing error.
+            Response::Error(e) if e == "frame rusak (CRC)" => {
+                self.corrupt += 1;
+                self.log("[board] frame rusak (CRC) — disinkronkan");
+            }
             Response::Error(e) => {
                 self.log(format!("error dari board: {e}"));
                 self.notice = Some(e);
