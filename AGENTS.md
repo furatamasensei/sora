@@ -6,3 +6,7 @@
   restore commands.
 - `main` is protected: commit on a branch, open a PR, merge through it. No direct pushes.
 - Scope checks while working: `agent-test`, `rtk tsc`, scoped lint. No full builds or suites from subagents.
+- Builds on this laptop (8 GB / 4 threads): **never `flutter run`** (its debug Rust build saturates the CPU,
+  overheats and OOMs the running app). Use `flutter build linux --release` and run
+  `app/build/linux/x64/release/bundle/yui_companion`. Cargo parallelism is capped at 2 in
+  `.cargo/config.toml` (debuginfo is off for dev profiles); do not override with `-j`.

@@ -6,3 +6,8 @@ exclude = ["firmware"]
 # Dependencies (nnnoiseless, tract, rustfft) unoptimised took ~16% CPU on the mic thread in debug runs.
 [profile.dev.package."*"]
 opt-level = 3
+
+# No debuginfo in dev builds: tract/zbus/btleplug with debuginfo=2 are what made `cargo check`/`test`
+# take minutes, fill RAM and saturate this 4-thread laptop. Backtraces lose line numbers only.
+[profile.dev]
+debug = 0
