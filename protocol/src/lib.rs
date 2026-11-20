@@ -50,6 +50,10 @@ pub enum Request {
     /// The owner's voiceprint (`yui_core::voice::Voiceprint` JSON, enrolled from the glasses' mic), so the
     /// glasses on their own can check who is speaking (through a linked phone). Empty = forget it.
     SetVoiceprint(String),
+    /// Reply audio for the glasses' I2S speaker: 24 kHz mono i16 little-endian, played as it arrives.
+    Say(Vec<u8>),
+    /// End of the reply clip: play out the DMA tail, then `Ok`.
+    SayEnd,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]

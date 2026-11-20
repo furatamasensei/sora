@@ -16,6 +16,8 @@ const LISTEN_FOR: Duration = Duration::from_secs(8);
 const FOLLOW_UP_FOR: Duration = Duration::from_secs(20);
 /// Share of an utterance RNNoise must hear as a voice before it's transcribed (see `on_utterance`).
 const MIN_VOICE_SHARE: f32 = 0.35;
+/// Wire chunks for a whole clip sent to the glasses (24 kHz mono PCM16): small enough for the board.
+const SAY_CHUNK: usize = 6 * 1024;
 /// The camera goes back to standby after this long without speech.
 const CAM_IDLE: Duration = Duration::from_secs(5);
 
@@ -213,6 +215,12 @@ pub struct Hub {
     voice_saved: u32,
     /// Last moment the spoken reply was audible on the speaker.
     last_spoken: Option<Instant>,
+    /// Laptop speaker used when the reply was routed to the glasses but the link died mid-answer.
+    local_say: Option<std::sync::Arc<crate::audio::Output>>,
+    /// dev log: temporary until the speaker amp is fitted — bytes of the clip being routed and where it went.
+    say_bytes: usize,
+    say_glasses: bool,
+    say_ack: bool,
     /// Some(takes recorded) while enrolling the owner's voice.
     enroll: Option<usize>,
     /// State to return to if a command turns out not to be the owner's voice.
@@ -280,6 +288,10 @@ impl Hub {
             voice: None,
             voice_saved: 0,
             last_spoken: None,
+            local_say: None,
+            say_bytes: 0,
+            say_glasses: false,
+            say_ack: false,
             enroll: None,
             resume: None,
             barge: None,
@@ -355,6 +367,7 @@ impl Hub {
         self.chat.push(ChatItem { kind: ChatKind::User, text: text.clone(), photo: None });
         let mark = self.mark_at(0.0);
         if let Ok(a) = &self.ai {
+            a.speak_on_glasses(self.link.is_some() && !self.passive());
             a.send(Job::Text { text, mark });
             self.listen = Listen::Busy;
         }
@@ -902,6 +915,10 @@ impl Hub {
             self.log(format!("🔇 diabaikan: bukan suara orang ({:.0}% suara)", share * 100.0));
             return;
         }
+        // The reply follows the winning ear: out of the glasses' speaker when they heard it and are linked.
+        if let Ok(a) = &self.ai {
+            a.speak_on_glasses(ear == ears::GLASSES && self.link.is_some() && !self.passive());
+        }
         if ear == ears::LAPTOP {
             self.log("🎙 didengar lewat mic laptop");
         }
@@ -960,10 +977,73 @@ impl Hub {
     fn wake(&mut self, chime: bool) {
         if chime {
             let ack = self.ai.as_ref().ok().map(|a| assistant::ack_path(&a.cfg.voice)).filter(|p| p.exists());
-            // Sora's own "hm?" (24 kHz PCM) when recorded, else the two-tone chime; silent without a speaker
-            assistant::play_clip(ack.and_then(|p| std::fs::read(p).ok()).unwrap_or_else(|| self.chime.clone()));
+            // Sora's own "hm?" (24 kHz PCM) when recorded, else the two-tone chime; silent without a speaker.
+            let clip = ack.and_then(|p| std::fs::read(p).ok()).unwrap_or_else(|| self.chime.clone());
+            // Same speaker as the reply: one speaker sounds, never both.
+            if self.link.is_some() && !self.passive() {
+                self.say_clip(&clip);
+            } else {
+                assistant::play_clip(clip);
+            }
         }
         self.listen = Listen::Awake(Instant::now() + if chime { LISTEN_FOR } else { FOLLOW_UP_FOR });
+    }
+
+    /// A reply chunk the worker routed to the glasses: out over the link now, or on this computer's
+    /// speaker if the link died mid-answer (never write to a dead link; the answer must still be heard).
+    fn say(&mut self, pcm: Vec<u8>) {
+        self.say_part(pcm, true, false);
+    }
+
+    /// `stamp` = this audio is Sora's reply, so the echo gate should cover it. The wake ack is not: it
+    /// plays before the command, and stamping it would drop that command when there is no voiceprint.
+    /// `ack` only labels the dev log line.
+    fn say_part(&mut self, pcm: Vec<u8>, stamp: bool, ack: bool) {
+        if stamp {
+            self.last_spoken = Some(Instant::now());
+        }
+        let to_glasses = self.link.is_some() && !self.passive();
+        // dev log: temporary until the speaker amp is fitted
+        self.say_bytes += pcm.len();
+        self.say_glasses = to_glasses;
+        self.say_ack |= ack;
+        if to_glasses {
+            self.send(Request::Say(pcm));
+            return;
+        }
+        if self.local_say.is_none() {
+            self.local_say = crate::audio::Output::open().ok();
+        }
+        if let Some(o) = &self.local_say {
+            o.write(&pcm);
+        }
+    }
+
+    /// A whole clip (24 kHz mono PCM16) to the glasses, split so each frame stays small on the wire.
+    fn say_clip(&mut self, pcm: &[u8]) {
+        for part in pcm.chunks(SAY_CHUNK) {
+            self.say_part(part.to_vec(), false, true);
+        }
+        self.say_end();
+    }
+
+    /// End of a clip: the board plays out its DMA tail; a local fallback keeps draining on its own thread.
+    fn say_end(&mut self) {
+        // dev log: temporary until the speaker amp is fitted
+        if self.say_bytes > 0 {
+            let audio_s = self.say_bytes as f32 / 48_000.0;
+            let to = if self.say_glasses { "kacamata" } else { "laptop" };
+            let line = if self.say_ack {
+                format!("🔈 ack {audio_s:.1} s → {to}")
+            } else {
+                format!("🔈 jawaban {audio_s:.1} s ({} B) → {to}", self.say_bytes)
+            };
+            self.log(line);
+            (self.say_bytes, self.say_ack, self.say_glasses) = (0, false, false);
+        }
+        if self.link.is_some() && !self.passive() {
+            self.send(Request::SayEnd);
+        }
     }
 
     fn ai_event(&mut self, e: Out) {
@@ -1050,6 +1130,8 @@ impl Hub {
                     self.enroll = (n < assistant::ENROLL_TAKES).then_some(n);
                 }
             }
+            Out::Say(pcm) => self.say(pcm),
+            Out::SayEnd => self.say_end(),
         }
     }
 }

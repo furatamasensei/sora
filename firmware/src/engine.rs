@@ -97,6 +97,17 @@ impl yui_core::Sink for I2sSink {
     }
 }
 
+/// Reply audio from the app (`Request::Say`): same 24 kHz mono PCM as the standalone TTS, played now.
+pub fn say(speaker: Option<&Speaker>, pcm: &[u8]) -> bool {
+    let Some(s) = speaker else { return false };
+    yui_core::Sink::write(&mut I2sSink(s.clone()), pcm)
+}
+
+/// `Request::SayEnd`: a little silence so the DMA ring plays out the tail instead of looping it.
+pub fn say_end(speaker: Option<&Speaker>) -> bool {
+    say(speaker, &[0u8; 24_000 / 20 * 2]) // 50 ms mono; I2sSink duplicates it to both slots
+}
+
 /// Two rising beeps when the wake word is recognised.
 fn chime(out: &I2sOut) {
     let Ok(mut s) = yui_core::Speaker::open(out) else { return };

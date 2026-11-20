@@ -80,6 +80,10 @@ pub enum Out {
     NeedPhoto { mark: u32, save: Option<String> },
     /// Run a phone tool through the glasses; answer on `Assistant::extra` with the same id.
     NeedExtra { id: u32, name: String, args: String },
+    /// Reply audio for the glasses' speaker (24 kHz mono PCM16), one chunk as it arrives.
+    Say(Vec<u8>),
+    /// The reply clip is over: let the glasses play out their DMA tail.
+    SayEnd,
 }
 
 pub type PhotoReply = Result<Photo, String>;
@@ -104,6 +108,8 @@ pub struct Assistant {
     pub cfg: Config,
     /// Speak replies to voice commands (GUI toggle; typed commands are never spoken).
     pub speak: Arc<AtomicBool>,
+    /// Play replies through the glasses' speaker instead of the laptop's (the hub routes by the winning ear).
+    pub glasses: Arc<AtomicBool>,
     guard: Sender<(u64, Vec<i16>)>,
     pub photo: Sender<PhotoReply>,
     /// Device status line from the GUI (board, chip temperature…), given to the model with the time.
@@ -123,6 +129,7 @@ impl Assistant {
         let (jobs, job_rx) = channel();
         let (out_tx, rx) = channel();
         let speak = Arc::new(AtomicBool::new(true));
+        let glasses = Arc::new(AtomicBool::new(false));
         let emit = Emit { out: out_tx, notify };
         let (photo, photo_rx) = channel();
         let (extra, extra_rx) = channel();
@@ -140,9 +147,10 @@ impl Assistant {
         });
         let guard = spawn_guard(emit, host.cancel.clone());
         let (shown, sysinfo, cams, speak_w) = (cfg.clone(), host.sysinfo.clone(), host.cams.clone(), speak.clone());
+        let glasses_w = glasses.clone();
         let (phone_tools, location) = (host.phone_tools.clone(), host.location.clone());
         std::thread::spawn(move || {
-            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w };
+            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w };
             // Load models up front so the first "yui …" isn't lost to a multi-second model load.
             if let Stt::Local(path) = &w.agent.cfg.stt {
                 let path = path.clone();
@@ -170,11 +178,16 @@ impl Assistant {
                 w.emit(Out::Done(next));
             }
         });
-        Self { jobs, rx, cfg: shown, speak, guard, photo, sysinfo, cams, phone_tools, location, extra }
+        Self { jobs, rx, cfg: shown, speak, glasses, guard, photo, sysinfo, cams, phone_tools, location, extra }
     }
 
     pub fn send(&self, j: Job) {
         let _ = self.jobs.send(j);
+    }
+
+    /// Play this job's reply on the glasses' I2S speaker instead of the laptop's (Mode A with a live link).
+    pub fn speak_on_glasses(&self, on: bool) {
+        self.glasses.store(on, Ordering::Relaxed);
     }
 
     /// Speech heard while the assistant is thinking or talking: if it is the owner's voice, the current
@@ -534,6 +547,36 @@ impl Drop for AplaySink {
     }
 }
 
+/// Where a job's reply is played: the computer's speaker, or the glasses' I2S through the hub.
+#[derive(Clone)]
+enum ReplyOut {
+    Laptop,
+    Glasses(Emit),
+}
+
+impl yui_core::Speaker for ReplyOut {
+    fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
+        match self {
+            Self::Laptop => yui_core::Speaker::open(&Aplay),
+            Self::Glasses(emit) => Ok(Box::new(GlassesSink(emit.clone()))),
+        }
+    }
+}
+
+/// Streams the reply to the hub as `Out::Say`, so it goes out of the glasses' speaker as it arrives.
+struct GlassesSink(Emit);
+
+impl yui_core::Sink for GlassesSink {
+    fn write(&mut self, pcm: &[u8]) -> bool {
+        self.0.send(Out::Say(pcm.to_vec()));
+        true
+    }
+
+    fn finish(self: Box<Self>, _cancel: &dyn Fn() -> bool) {
+        self.0.send(Out::SayEnd);
+    }
+}
+
 struct Worker {
     agent: Agent,
     host: Arc<DeskHost>,
@@ -543,6 +586,7 @@ struct Worker {
     voice: Option<speaker::Voiceprint>,
     takes: Vec<Vec<f32>>,
     speak: Arc<AtomicBool>,
+    glasses: Arc<AtomicBool>,
 }
 
 impl Worker {
@@ -658,6 +702,7 @@ impl Worker {
         };
         *self.host.mark.lock().unwrap() = mark;
         let voice = if spoken { self.voice_on() } else { None };
+        let out = if self.glasses.load(Ordering::Relaxed) { ReplyOut::Glasses(self.host.emit.clone()) } else { ReplyOut::Laptop };
         // The model's "let me check" line is spoken on its own thread while the tools run.
         let mut interim: Option<std::thread::JoinHandle<()>> = None;
         let (http, host) = (self.http.clone(), self.host.clone());
@@ -666,7 +711,8 @@ impl Worker {
         let reply = self.agent.ask(&self.http, &*self.host, text, &mut |line: &str| {
             if let (Some(e), None) = (&voice, &interim) {
                 let (http, host, e, v, line) = (http.clone(), host.clone(), e.clone(), tts_voice.clone(), line.to_string());
-                interim = Some(std::thread::spawn(move || speech::say(&http, &*host, &Aplay, &e, &v, &line)));
+                let out = out.clone();
+                interim = Some(std::thread::spawn(move || speech::say(&http, &*host, &out, &e, &v, &line)));
             }
         })?;
         if let Some(h) = interim {
@@ -675,7 +721,7 @@ impl Worker {
         if let (Some(reply), Some(e)) = (reply, &voice) {
             if !self.host.cancelled() && !MEDIA_STARTED.load(Ordering::SeqCst) {
                 self.emit(Out::Status("berbicara…".into()));
-                speech::say(&self.http, &*self.host, &Aplay, e, &self.agent.cfg.voice, &reply);
+                speech::say(&self.http, &*self.host, &out, e, &self.agent.cfg.voice, &reply);
             }
         }
         if self.host.cancelled() {

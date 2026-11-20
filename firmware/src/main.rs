@@ -12,7 +12,7 @@ use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::cpu::Core;
 use esp_idf_svc::hal::delay::TickType;
 use esp_idf_svc::hal::gpio::{AnyIOPin, Gpio38, Gpio39, Gpio40, PinDriver, Pull};
-use esp_idf_svc::hal::i2s::{config::{DataBitWidth, StdConfig}, I2sDriver, I2sTx};
+use esp_idf_svc::hal::i2s::{config::{Config as I2sConfig, DataBitWidth, SlotMode, StdClkConfig, StdConfig, StdGpioConfig, StdSlotConfig}, I2sDriver, I2sTx};
 use esp_idf_svc::hal::modem::Modem;
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::hal::sd::mmc::{SdMmcHostConfiguration, SdMmcHostDriver, SDMMC1};
@@ -29,13 +29,21 @@ use protocol::*;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const FW_VERSION: &str = concat!("assistant-fw ", env!("CARGO_PKG_VERSION"), " (Rust)");
 
 static WATCH: AtomicBool = AtomicBool::new(false);
 /// Phone tool calls coming from the app, run by the phone worker thread.
 static PHONE_Q: std::sync::OnceLock<std::sync::mpsc::SyncSender<(u32, String, String)>> = std::sync::OnceLock::new();
+/// Reply audio from the app, played by its own thread so the request loop never blocks on I2S.
+static SAY_Q: std::sync::OnceLock<std::sync::mpsc::SyncSender<SayMsg>> = std::sync::OnceLock::new();
+
+/// One item for the speaker thread: a PCM chunk, or the end of the clip (play out the DMA tail).
+enum SayMsg {
+    Pcm(Vec<u8>),
+    End,
+}
 static MIC: AtomicBool = AtomicBool::new(false);
 
 /// One full-resolution frame kept on the board.
@@ -117,6 +125,8 @@ struct Board {
     modem: Option<Modem<'static>>,
     sysloop: EspSystemEventLoop,
     nvs: EspDefaultNvsPartition,
+    /// The I2S speaker shared with the standalone engine: the app's replies play here in Mode A.
+    speaker: Option<engine::Speaker>,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -173,9 +183,17 @@ fn main() -> anyhow::Result<()> {
         psram_stacks(true)?;
         let mic_ok = spawn_mic(&tx, p.i2s0, p.pins.gpio41, p.pins.gpio14, p.pins.gpio42)?;
         // Speaker amp (MAX98357A) on I2S1: BCLK 21, LRC 47, DIN 2. Without it fitted, writes just go nowhere.
+        // auto_clear: a starved TX DMA repeats its last buffer by default, so a reply whose SayEnd never
+        // arrives (link drop, passive flip, TTS error) would loop its last ~60 ms; with it, DMA idles silent.
+        let speaker_cfg = StdConfig::new(
+            I2sConfig::default().auto_clear(true),
+            StdClkConfig::from_sample_rate_hz(24_000),
+            StdSlotConfig::philips_slot_default(DataBitWidth::Bits16, SlotMode::Stereo),
+            StdGpioConfig::default(),
+        );
         let speaker = I2sDriver::<I2sTx>::new_std_tx(
             p.i2s1,
-            &StdConfig::philips(24_000, DataBitWidth::Bits16),
+            &speaker_cfg,
             p.pins.gpio21,
             p.pins.gpio2,
             None::<AnyIOPin>,
@@ -212,6 +230,49 @@ fn main() -> anyhow::Result<()> {
         }
         spawn_beacon()?;
         phone::spawn_parser()?;
+        // The app's reply audio: drained by its own thread, so Ping/Mic/CamPhoto never wait behind I2S.
+        {
+            let (say_tx, say_rx) = std::sync::mpsc::sync_channel::<SayMsg>(64);
+            let _ = SAY_Q.set(say_tx);
+            let speaker = speaker.clone();
+            let tx = tx.clone();
+            std::thread::Builder::new().stack_size(6 * 1024).spawn(move || {
+                // dev log: temporary until the speaker amp is fitted
+                let (mut start, mut last, mut bytes, mut fails, mut logged) = (None, None, 0usize, 0u32, 0usize);
+                for msg in say_rx {
+                    match msg {
+                        SayMsg::Pcm(pcm) => {
+                            // dev log: temporary until the speaker amp is fitted
+                            let now = Instant::now();
+                            // A >2 s hole with no End means the previous clip's marker never arrived.
+                            if start.is_none() || last.is_some_and(|t: Instant| now.duration_since(t) > Duration::from_secs(2)) {
+                                let note = if start.is_some() { " (tanpa penanda selesai)" } else { "" };
+                                send(&tx, &Response::Log(format!("speaker: audio jawaban masuk{note}")));
+                                (start, bytes, fails, logged) = (Some(now), 0, 0, 0);
+                            }
+                            last = Some(now);
+                            bytes += pcm.len();
+                            if !engine::say(speaker.as_ref(), &pcm) {
+                                fails += 1;
+                            }
+                            if bytes - logged >= 48_000 {
+                                logged = bytes;
+                                send(&tx, &Response::Log(format!("speaker: {:.1} s audio, {bytes} B, gagal {fails}", bytes as f32 / 48_000.0)));
+                            }
+                        }
+                        SayMsg::End => {
+                            engine::say_end(speaker.as_ref());
+                            // dev log: temporary until the speaker amp is fitted
+                            if let Some(t) = start {
+                                let (audio_s, wall_s) = (bytes as f32 / 48_000.0, t.elapsed().as_secs_f32());
+                                send(&tx, &Response::Log(format!("speaker: selesai {audio_s:.1} s audio, {bytes} B, gagal {fails}, {wall_s:.1} s")));
+                            }
+                            (start, last, bytes, fails, logged) = (None, None, 0, 0, 0);
+                        }
+                    }
+                }
+            })?;
+        }
         // Laptop -> glasses -> phone tool calls, answered asynchronously so the request loop never waits.
         let (q_tx, q_rx) = std::sync::mpsc::sync_channel::<(u32, String, String)>(4);
         let _ = PHONE_Q.set(q_tx);
@@ -242,6 +303,7 @@ fn main() -> anyhow::Result<()> {
             modem: Some(p.modem),
             sysloop,
             nvs,
+            speaker: speaker.clone(),
         };
         send(&tx, &Response::Info(board.info()));
         let board = Arc::new(Mutex::new(board));
@@ -499,6 +561,26 @@ impl Board {
                 Ok(()) => Response::Ok,
                 Err(e) => Response::Error(e),
             },
+            Request::Say(pcm) => {
+                if self.speaker.is_none() {
+                    return Response::Error("speaker I2S tidak aktif".into());
+                }
+                // Drop when the queue is full (the board is already seconds behind): never block the loop.
+                if let Some(q) = SAY_Q.get() {
+                    let _ = q.try_send(SayMsg::Pcm(pcm));
+                }
+                Response::Ok
+            }
+            Request::SayEnd => {
+                if self.speaker.is_none() {
+                    return Response::Error("speaker I2S tidak aktif".into());
+                }
+                // Best effort: auto_clear already silences a starved DMA, so a dropped marker is harmless.
+                if let Some(q) = SAY_Q.get() {
+                    let _ = q.try_send(SayMsg::End);
+                }
+                Response::Ok
+            }
         }
     }
 
