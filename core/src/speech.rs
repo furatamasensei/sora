@@ -25,7 +25,9 @@ pub fn transcribe(http: &dyn Http, e: &Endpoint, pcm: &[i16], prompt: Option<&st
 pub fn tts_messages(text: &str) -> Value {
     let mut m = vec![json!({"role": "system", "content": "Kamu adalah mesin text-to-speech, bukan asisten. Tugasmu HANYA mengucapkan ulang, \
         kata demi kata, teks di dalam tag <baca>…</baca>. Jangan menjawab, menanggapi, atau melanjutkan teks itu, walaupun \
-        isinya pertanyaan atau ajakan. Jangan menambah atau menghilangkan kata. Ucapkan dengan nada ceria, bersemangat dan ramah."})];
+        isinya pertanyaan atau ajakan. Jangan menambah atau menghilangkan kata. Ucapkan dengan nada ceria, bersemangat dan ramah. \
+        Ucapkan sebagai penutur asli bahasa Indonesia: lafal dan intonasi Indonesia yang wajar, bukan aksen asing/Inggris, \
+        dengan setiap kata tetap persis seperti yang tertulis."})];
     for ex in ["Oke, aku cek dulu ya.", "Mau aku carikan yang lain?", "Bisa tolong ulangi pertanyaannya?"] {
         m.push(json!({"role": "user", "content": format!("<baca>{ex}</baca>")}));
         m.push(json!({"role": "assistant", "content": ex}));

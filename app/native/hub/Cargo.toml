@@ -20,6 +20,7 @@ wildcard_imports = "deny"
 rinf = "8.11.0"
 serde = { version = "1.0.219", features = ["derive"] }
 tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
+workspace-hack = { version = "0.1", path = "../../../workspace-hack" }
 
 # The computer side of Yui (link, presence, voice, assistant). On Android the app is the phone
 # companion and talks Bluetooth from Dart, so the hub stays empty there.

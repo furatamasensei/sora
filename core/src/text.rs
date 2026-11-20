@@ -70,6 +70,15 @@ pub fn is_stop(t: &str) -> bool {
             || words.windows(2).any(|p| p[1] == "jadi" && ["gak", "ga", "nggak", "enggak", "tidak", "ngga", "gk"].contains(&p[0])))
 }
 
+/// "umm…", "hmm": a hesitation, not a command. Every word must be one, so "ya" or "apa itu" is not filler.
+pub fn is_filler(text: &str) -> bool {
+    let t = text.to_lowercase();
+    let words: Vec<&str> = t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    const FILLER: [&str; 19] =
+        ["um", "umm", "uhm", "uh", "uhh", "er", "erm", "hmm", "hm", "ehm", "eh", "ehh", "anu", "em", "emm", "mm", "mmm", "eee", "hmmm"];
+    !words.is_empty() && words.iter().all(|w| FILLER.contains(w))
+}
+
 /// Replies are written for the screen (markdown, links); read aloud only the words.
 pub fn plain_for_speech(t: &str) -> String {
     t.lines()
@@ -137,6 +146,16 @@ mod tests {
         }
         for t in ["cari kafe yang sudah buka", "jadi gimana cuacanya", "ini apa?", "stop kontak di dekat sini ada di mana ya"] {
             assert!(!is_stop(t), "{t}");
+        }
+    }
+
+    #[test]
+    fn filler_words() {
+        for t in ["umm", "Hmm...", "umm, uhm"] {
+            assert!(is_filler(t), "{t}");
+        }
+        for t in ["stop", "ya", "apa itu", ""] {
+            assert!(!is_filler(t), "{t}");
         }
     }
 

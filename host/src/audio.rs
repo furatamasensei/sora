@@ -8,6 +8,71 @@ pub fn to_mono(frames: &[f32], channels: u16) -> Vec<f32> {
     frames.chunks_exact(c).map(|f| f.iter().sum::<f32>() / c as f32).collect()
 }
 
+/// Automatic level control right after capture: OS mic gain varies (a hot mic drives RMS near full scale and the
+/// voice gate rejects real speech as noise), so every consumer downstream gets one consistent level instead.
+/// The room is not normalized: only blocks clearly above the noise floor get a boost past 1, so hiss stays put.
+pub struct Agc {
+    /// Smoothed input RMS (~100 ms), tracked before the gain so the loop cannot feed back on itself.
+    rms: f32,
+    /// Slow minimum of the block RMS: the room, not the voice. Unset (≤ 0) until the first audible block.
+    floor: f32,
+    gain: f32,
+}
+
+impl Agc {
+    /// Target RMS in f32 full scale (~1800 of 32768).
+    const TARGET: f32 = 0.055;
+    const MIN_GAIN: f32 = 0.3;
+    const MAX_GAIN: f32 = 4.0;
+    /// A block this far above the floor is a voice: the only case where the gain may go past 1.
+    const VOICE_OVER_FLOOR: f32 = 3.0;
+    const RMS_TAU: f32 = 0.1;
+    const FLOOR_TAU: f32 = 2.0;
+    /// The floor follows the room only while the block is within this of it; anything clearer is a voice.
+    const FLOOR_HOLD: f32 = 1.5;
+    const ATTACK_TAU: f32 = 0.02;
+    const RELEASE_TAU: f32 = 0.5;
+
+    pub fn new() -> Self {
+        Self { rms: 0.0, floor: 0.0, gain: 1.0 }
+    }
+
+    /// Levels a block of 16 kHz audio in place, then soft-limits it so peaks stay under full scale.
+    pub fn process(&mut self, block: &mut [f32]) {
+        if block.is_empty() {
+            return;
+        }
+        let dt = block.len() as f32 / protocol::MIC_RATE as f32;
+        let block_rms = (block.iter().map(|v| v * v).sum::<f32>() / block.len() as f32).sqrt();
+        self.rms = pole(self.rms, block_rms, dt / Self::RMS_TAU);
+        if self.floor <= 0.0 || block_rms < self.floor {
+            // falls at once to a quieter block: that is the room
+            self.floor = block_rms;
+        } else if block_rms <= Self::FLOOR_HOLD * self.floor {
+            // the room got louder: follow it slowly, but stop at the first clear rise, which is a voice
+            self.floor = pole(self.floor, block_rms, dt / Self::FLOOR_TAU);
+        }
+        let voice = self.rms >= Self::VOICE_OVER_FLOOR * self.floor;
+        // cutting a hot signal is always allowed; boosting only what the room cannot explain
+        let wanted = if self.rms > 0.0 {
+            (Self::TARGET / self.rms).clamp(Self::MIN_GAIN, if voice { Self::MAX_GAIN } else { 1.0 })
+        } else {
+            1.0
+        };
+        // fast attack when cutting a hot signal, slow release when boosting: no pumping
+        let tau = if wanted < self.gain { Self::ATTACK_TAU } else { Self::RELEASE_TAU };
+        self.gain = pole(self.gain, wanted, dt / tau);
+        for v in block.iter_mut() {
+            *v = (*v * self.gain).tanh();
+        }
+    }
+}
+
+/// One-pole smoothing: moves `v` toward `to`, `steps` being the elapsed time in time constants.
+fn pole(v: f32, to: f32, steps: f32) -> f32 {
+    to + (v - to) * (-steps).exp()
+}
+
 /// Linear resampler that keeps its phase across calls (a stream arrives in pieces). Downsampling low-passes first
 /// (windowed sinc): what lies above the new Nyquist would otherwise fold back as audible noise (measured in the test).
 pub struct Resampler {
@@ -94,20 +159,24 @@ fn input_stream(d: &cpal::Device, cfg: &cpal::SupportedStreamConfig, mut f: impl
 
 /// The default mic as 16 kHz mono i16, `chunk` samples per send. The stream lives on its own thread (cpal streams
 /// can't move between threads on every OS) until the receiver is dropped.
-pub fn mic(chunk: usize, notify: crate::Notify) -> Result<std::sync::mpsc::Receiver<Vec<i16>>, String> {
+pub fn mic(chunk: usize, notify: crate::Notify) -> Result<(std::sync::mpsc::Receiver<Vec<i16>>, String), String> {
     let (tx, rx) = channel::<Vec<i16>>();
-    let (ready_tx, ready_rx) = channel::<Result<(), String>>();
+    let (ready_tx, ready_rx) = channel::<Result<String, String>>();
     std::thread::spawn(move || {
-        let open = || -> Result<cpal::Stream, String> {
+        let open = || -> Result<(cpal::Stream, String), String> {
             let d = cpal::default_host().default_input_device().ok_or("tidak ada mikrofon")?;
             let cfg = d.default_input_config().map_err(|e| format!("mikrofon tidak bisa dipakai: {e}"))?;
             let (rate, ch) = (cfg.sample_rate().0, cfg.channels());
+            let desc = format!("{} @ {rate} Hz {ch}ch", d.name().unwrap_or_else(|_| "tanpa nama".into()));
             let mut rs = Resampler::new(rate, protocol::MIC_RATE);
+            let mut agc = Agc::new();
             let mut acc: Vec<i16> = Vec::with_capacity(chunk);
             let tx: Sender<Vec<i16>> = tx.clone();
             let notify = notify.clone();
             let s = input_stream(&d, &cfg, move |x| {
-                for v in rs.process(&to_mono(x, ch)) {
+                let mut block = rs.process(&to_mono(x, ch));
+                agc.process(&mut block);
+                for v in block {
                     acc.push((v.clamp(-1.0, 1.0) * 32767.0) as i16);
                     if acc.len() == chunk {
                         let _ = tx.send(std::mem::replace(&mut acc, Vec::with_capacity(chunk)));
@@ -116,11 +185,11 @@ pub fn mic(chunk: usize, notify: crate::Notify) -> Result<std::sync::mpsc::Recei
                 }
             })?;
             s.play().map_err(|e| e.to_string())?;
-            Ok(s)
+            Ok((s, desc))
         };
         match open() {
-            Ok(stream) => {
-                let _ = ready_tx.send(Ok(()));
+            Ok((stream, desc)) => {
+                let _ = ready_tx.send(Ok(desc));
                 // a send fails once the hub dropped the receiver: probe with an empty chunk now and then
                 while tx.send(Vec::new()).is_ok() {
                     std::thread::sleep(std::time::Duration::from_secs(1));
@@ -132,8 +201,8 @@ pub fn mic(chunk: usize, notify: crate::Notify) -> Result<std::sync::mpsc::Recei
             }
         }
     });
-    ready_rx.recv().map_err(|_| "mikrofon: thread berhenti".to_string())??;
-    Ok(rx)
+    let desc = ready_rx.recv().map_err(|_| "mikrofon: thread berhenti".to_string())??;
+    Ok((rx, desc))
 }
 
 /// One sound being played: 24 kHz mono f32 queued here, pulled by the device at its own rate.
@@ -260,5 +329,70 @@ mod tests {
     fn to_mono_averages() {
         assert_eq!(to_mono(&[1.0, 0.0, 0.0, 1.0], 2), [0.5, 0.5]);
         assert_eq!(to_mono(&[0.3, 0.6], 1), [0.3, 0.6]);
+    }
+
+    fn rms(x: &[f32]) -> f32 {
+        (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
+    }
+
+    /// Runs `secs` of a 440 Hz tone at `amp` through `agc` in 256-sample blocks.
+    fn agc_tone_with(agc: &mut Agc, amp: f32, secs: f32) -> Vec<f32> {
+        let n = (protocol::MIC_RATE as f32 * secs) as usize;
+        (0..n)
+            .step_by(256)
+            .flat_map(|i| {
+                let mut b: Vec<f32> = (i..(i + 256).min(n))
+                    .map(|i| amp * (2.0 * std::f32::consts::PI * 440.0 * i as f32 / protocol::MIC_RATE as f32).sin())
+                    .collect();
+                agc.process(&mut b);
+                b
+            })
+            .collect()
+    }
+
+    fn agc_tone(amp: f32, secs: f32) -> Vec<f32> {
+        agc_tone_with(&mut Agc::new(), amp, secs)
+    }
+
+    /// A quiet voice (4× the floor) is lifted toward the target.
+    #[test]
+    fn agc_boosts_a_voice_above_the_floor() {
+        let mut agc = Agc::new();
+        agc_tone_with(&mut agc, 0.0057, 2.0); // the room: RMS ≈ 0.004
+        let voice = 0.024; // RMS ≈ 0.017, ~4× the floor
+        let out = agc_tone_with(&mut agc, voice, 2.0);
+        let (before, after) = (voice / 2f32.sqrt(), rms(&out[protocol::MIC_RATE as usize..])); // first second: settling
+        eprintln!("voice: rms {before:.4} -> {after:.4}");
+        assert!(after > 2.5 * before, "voice above the floor must be amplified ({before:.4} -> {after:.4})");
+        assert!((0.04..=0.07).contains(&after), "voice must land near the 0.055 target ({after:.4})");
+    }
+
+    /// Steady room noise is the floor: never boosted, whatever its level.
+    #[test]
+    fn agc_leaves_steady_noise_alone() {
+        let noise = 0.0113; // RMS ≈ 0.008, a hissy room well under the target
+        let out = agc_tone(noise, 3.0);
+        let before = noise / 2f32.sqrt();
+        let after = rms(&out[protocol::MIC_RATE as usize..]);
+        eprintln!("steady noise: rms {before:.4} -> {after:.4}");
+        assert!(after <= 1.05 * before, "noise must not be normalized ({before:.4} -> {after:.4})");
+    }
+
+    #[test]
+    fn agc_attenuates_a_hot_tone_without_clipping() {
+        let hot = 0.9;
+        let out = agc_tone(hot, 1.0);
+        let (before, after) = (hot / 2f32.sqrt(), rms(&out[protocol::MIC_RATE as usize / 2..]));
+        eprintln!("hot tone: rms {before:.4} -> {after:.4}, peak {:.4}", out.iter().fold(0.0f32, |m, v| m.max(v.abs())));
+        assert!(out.iter().all(|v| v.abs() < 1.0), "hot tone must never hit full scale");
+        assert!(after < 0.5 * before, "hot tone must be attenuated ({before:.4} -> {after:.4})");
+    }
+
+    #[test]
+    fn agc_leaves_silence_alone() {
+        let mut agc = Agc::new();
+        let mut block = vec![0.0; 8000];
+        agc.process(&mut block);
+        assert!(block.iter().all(|&v| v == 0.0), "digital silence must stay silent");
     }
 }

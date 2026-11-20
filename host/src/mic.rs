@@ -3,6 +3,6 @@ use std::sync::mpsc::Receiver;
 
 /// Opens the default mic; errs when the computer has none. An empty chunk now and then is the stream's keep-alive
 /// probe, not audio.
-pub fn spawn(notify: crate::Notify) -> Result<Receiver<Vec<i16>>, String> {
+pub fn spawn(notify: crate::Notify) -> Result<(Receiver<Vec<i16>>, String), String> {
     crate::audio::mic(protocol::MIC_RATE as usize / 10, notify)
 }

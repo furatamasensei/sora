@@ -21,6 +21,7 @@ tungstenite = "0.26"
 ureq = { version = "3.5.2", features = ["json"] }
 whisper-rs = "0.16.0"
 yui-core = { path = "../core", features = ["ureq"] }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 yui-core = { path = "../core", features = ["ureq", "tract"] }

@@ -72,7 +72,8 @@ pub fn hear_command(stt: Stt, host: &dyn Host, cfg: &Config, pcm: &[i16]) -> Res
     let hint = format!("{}, {}.", cfg.wake, cfg.lokasi);
     let t0 = Instant::now();
     let mut t = stt(pcm, Some(&hint))?;
-    host.event(Event::Log(format!("⏱ STT {:.1} s", t0.elapsed().as_secs_f32())));
+    let dengar: String = t.chars().take(120).collect();
+    host.event(Event::Log(format!("⏱ STT {:.1} s · dengar: {dengar}", t0.elapsed().as_secs_f32())));
     if t.is_empty() {
         return Err("tidak ada suara yang dikenali".into());
     }

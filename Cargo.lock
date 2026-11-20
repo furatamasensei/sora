@@ -1544,6 +1544,7 @@ dependencies = [
  "tokio",
  "ureq",
  "whisper-rs",
+ "workspace-hack",
  "yui-core",
 ]
 
@@ -2623,6 +2624,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "workspace-hack",
  "yui-core",
  "yui-host",
 ]
@@ -4642,6 +4644,7 @@ dependencies = [
  "crc",
  "postcard",
  "serde",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -5566,6 +5569,7 @@ dependencies = [
  "tokio-postgres-rustls",
  "tower",
  "webpki-roots",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -7598,6 +7602,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "workspace-hack"
+version = "0.1.0"
+dependencies = [
+ "arrayvec",
+ "base64 0.23.1",
+ "bytemuck",
+ "byteorder",
+ "cc",
+ "crc32fast",
+ "either",
+ "futures-channel",
+ "futures-task",
+ "futures-util",
+ "getrandom 0.2.17",
+ "getrandom 0.3.4",
+ "http",
+ "httparse",
+ "image",
+ "libc",
+ "log",
+ "memchr",
+ "ndarray",
+ "num-bigint",
+ "num-complex",
+ "num-integer",
+ "num-traits",
+ "once_cell",
+ "rustfft",
+ "rustls",
+ "rustls-pki-types",
+ "scopeguard",
+ "serde",
+ "serde_core",
+ "serde_json",
+ "simd-adler32",
+ "slab",
+ "smallvec",
+ "syn 2.0.119",
+ "syn 3.0.10",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "typenum",
+ "unicode-properties",
+ "ureq",
+ "zerocopy",
+]
+
+[[package]]
 name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7737,6 +7791,7 @@ dependencies = [
  "serde_json",
  "tract-onnx",
  "ureq",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -7759,6 +7814,7 @@ dependencies = [
  "tungstenite",
  "ureq",
  "whisper-rs",
+ "workspace-hack",
  "yui-core",
 ]
 

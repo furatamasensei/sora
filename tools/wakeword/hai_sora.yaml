@@ -1,0 +1,58 @@
+## openWakeWord training config for "hai sora" / "hey sora".
+## Run with: train.py --training_config hai_sora.yaml --generate_clips|--augment_clips|--train_model
+## Keys are exactly those read by openWakeWord's train.py; unknown keys are ignored silently,
+## so nothing accent-related is expressed here -- see the accent note below.
+
+model_name: "hai_sora"
+
+target_phrase:
+  - "hai sora"
+  - "hey sora"
+# "hi sora" is acoustically close to both; keep it out of custom_negative_phrases or the
+# model learns to suppress a near-miss we want to accept.
+
+custom_negative_phrases: []
+
+n_samples: 10000
+n_samples_val: 2000
+tts_batch_size: 50
+augmentation_batch_size: 16
+augmentation_rounds: 1
+
+piper_sample_generator_path: "./piper-sample-generator"
+output_dir: "./hai_sora_model"
+
+rir_paths:
+  - "./mit_rirs"
+background_paths:
+  - "./audioset_16k"
+  - "./fma"
+background_paths_duplication_rate:
+  - 1
+  - 1
+false_positive_validation_data_path: "./validation_set_features.npy"
+
+feature_data_files:
+  "ACAV100M_sample": "./openwakeword_features_ACAV100M_2000_hrs_16bit.npy"
+
+batch_n_per_class:
+  "ACAV100M_sample": 1024
+  "adversarial_negative": 50
+  "positive": 50
+
+model_type: "dnn"
+layer_size: 32
+
+steps: 30000
+max_negative_weight: 1500
+target_false_positives_per_hour: 0.2
+
+## Accent plan (see README). train.py calls piper-sample-generator's generate_samples()
+## without a `model=` argument, so the YAML cannot select voices. Its releases only ship
+## .pt voices for en_US (en_US-libritts_r-medium, 904 LibriTTS speakers; en-us-libritts-high)
+## plus de_DE / fr_FR / nl_NL medium (rhasspy/piper-sample-generator v2.0.0).
+## Dropped, no .pt voice exists: en_GB, id_ID, es_ES, pt_BR, hi_IN -- those are ONNX-only in
+## rhasspy/piper-voices, which generate_samples() cannot load (it torch.loads the model).
+## For those accents, pre-render clips with the `piper` CLI, resample to 16 kHz mono int16
+## into <output_dir>/<model_name>/positive_train/ before --generate_clips; train.py then
+## skips generation because the folder already holds >= 95% of n_samples clips.

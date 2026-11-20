@@ -14,6 +14,9 @@ use yui_core::vad::{Utterance, Vad};
 /// reply (longer: the user may still be reading it).
 const LISTEN_FOR: Duration = Duration::from_secs(8);
 const FOLLOW_UP_FOR: Duration = Duration::from_secs(20);
+/// A question this soon after the wake ack is trusted even when it sounds noisy: outdoors the laptop
+/// mic is too far from the enrolled voiceprint, and asking for the wake word again loses the question.
+const TRUST_AFTER_WAKE: Duration = Duration::from_secs(8);
 /// Share of an utterance RNNoise must hear as a voice before it's transcribed (see `on_utterance`).
 const MIN_VOICE_SHARE: f32 = 0.35;
 /// Wire chunks for a whole clip sent to the glasses (24 kHz mono PCM16): small enough for the board.
@@ -196,6 +199,21 @@ pub struct Hub {
     listen: Listen,
     /// One VAD per ear ([`ears::GLASSES`], [`ears::LAPTOP`]); `pick` answers a sentence heard by both once.
     ears: [Vad; 2],
+    /// openWakeWord detector per ear, when its models are installed (else the Whisper wake check only).
+    kws: [Option<crate::wake::WakeDetector>; 2],
+    /// Loaded lazily on that ear's first audio: a failing ear must not swallow the other's detector.
+    kws_failed: [bool; 2],
+    /// The ack already played for the phrase the detector just heard: the next utterance is a command.
+    kws_woke: bool,
+    /// When the wake ack played: its question is trusted for [`TRUST_AFTER_WAKE`] (see `on_utterance`).
+    wake_at: Option<Instant>,
+    /// Silero segmentation per ear: cuts utterances by speech probability, not by level (a steady hum
+    /// kept the energy VAD above its floor forever). `None` = model missing: `ears` cuts them instead.
+    seg: [Option<crate::silero::Segmenter>; 2],
+    /// How long the owner pauses mid-sentence; one rhythm shared by both ears.
+    seg_rhythm: std::sync::Arc<std::sync::Mutex<crate::silero::Rhythm>>,
+    /// One load attempt per ear: a missing model must not be retried for every chunk.
+    seg_tried: [bool; 2],
     pick: ears::Pick,
     laptop_mic: Option<std::sync::mpsc::Receiver<Vec<i16>>>,
     /// Claims with the other brains on the LAN (glasses on their own, phone) so one "hey sora" is answered once.
@@ -207,6 +225,8 @@ pub struct Hub {
     /// Last 3 s of the always-on mic stream (meter + waveform).
     live: VecDeque<i16>,
     last_audio: Option<Instant>,
+    /// The glasses' stream has been seen since the last link (diagnostic: `Mic(true)` produced audio).
+    glasses_audio: bool,
     /// The camera watches (wakes from standby) until then; it starts when speech starts.
     cam_until: Option<Instant>,
     /// Utterance that finished while the previous one was still being wake-checked.
@@ -225,11 +245,13 @@ pub struct Hub {
     say_bytes: usize,
     say_glasses: bool,
     say_ack: bool,
+    /// The glasses' speaker is playing a reply: `Out::Say` arrived and `Out::SayEnd` has not.
+    glasses_saying: bool,
     /// Some(takes recorded) while enrolling the owner's voice.
     enroll: Option<usize>,
     /// State to return to if a command turns out not to be the owner's voice.
     resume: Option<Listen>,
-    /// Speech heard while busy, waiting for the barge-in verdict: (id, audio, frame mark, owner?).
+    /// Speech heard while busy, waiting for the barge-in verdict: (id, audio, frame mark, stop?).
     barge: Option<(u64, Vec<i16>, Option<u32>, Option<bool>)>,
     barge_id: u64,
     /// The utterance in progress was already sent for an early barge-in check.
@@ -280,6 +302,13 @@ impl Hub {
             ai_status: None,
             listen: Listen::Idle,
             ears: Default::default(),
+            kws: [None, None],
+            kws_failed: [false, false],
+            kws_woke: false,
+            wake_at: None,
+            seg: [None, None],
+            seg_rhythm: Default::default(),
+            seg_tried: [false, false],
             pick: Default::default(),
             laptop_mic: None,
             lan: None,
@@ -287,6 +316,7 @@ impl Hub {
             nr: Default::default(),
             live: VecDeque::new(),
             last_audio: None,
+            glasses_audio: false,
             cam_until: None,
             pending: None,
             mark_id: 0,
@@ -298,6 +328,7 @@ impl Hub {
             say_bytes: 0,
             say_glasses: false,
             say_ack: false,
+            glasses_saying: false,
             enroll: None,
             resume: None,
             barge: None,
@@ -330,6 +361,7 @@ impl Hub {
     pub fn connect(&mut self, port: String) {
         self.port = port;
         self.link = None;
+        self.glasses_audio = false;
         self.connected_at = None;
         match Link::open(&self.port, self.notify.clone()) {
             Ok(l) => {
@@ -344,6 +376,24 @@ impl Hub {
                 self.log(format!("gagal konek: {e}"));
                 self.notice = Some(e);
             }
+        }
+    }
+
+    /// Reconnect in the background: a failure here is not the user's action, so no alert.
+    fn connect_auto(&mut self, port: String) {
+        self.port = port;
+        self.link = None;
+        self.glasses_audio = false;
+        self.connected_at = None;
+        match Link::open(&self.port, self.notify.clone()) {
+            Ok(l) => {
+                self.log(format!("terhubung ke {} @ {} baud", self.port, BAUD));
+                self.link = Some(l);
+                self.connected_at = Some(Instant::now());
+                self.vp_sent = false;
+                self.send(Request::GetInfo);
+            }
+            Err(e) => self.log(format!("gagal konek otomatis: {e}")),
         }
     }
 
@@ -634,6 +684,7 @@ impl Hub {
             if self.lan.as_ref().is_some_and(|l| l.beaten(score, end, at)) {
                 self.log("🤝 perangkat lain lebih dekat ke pengguna, dia yang menjawab");
                 self.listen = Listen::Idle;
+                self.wake_at = None;
                 self.pending = None; // what followed belongs to that conversation too
             } else if let Ok(a) = &self.ai {
                 a.send(Job::Wake { pcm, mark: photo });
@@ -646,6 +697,7 @@ impl Hub {
                 Event::Closed(e) => {
                     self.log(format!("koneksi putus: {e}"));
                     self.link = None;
+                    self.glasses_audio = false;
                 }
             }
         }
@@ -655,6 +707,7 @@ impl Hub {
                 presence::State::Away => {
                     self.log("🚶 kacamata di luar jangkauan Bluetooth → komputer mundur, Fenan jalan mandiri di kacamata");
                     self.listen = Listen::Idle;
+                    self.wake_at = None;
                     self.cam_until = None;
                 }
                 presence::State::Near => self.log("📶 kacamata dekat lagi → komputer jadi otak"),
@@ -666,8 +719,11 @@ impl Hub {
         if self.link.is_none() && !self.passive() && self.last_wifi_try.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
             self.last_wifi_try = Some(Instant::now());
             let usb = link::list_ports().into_iter().find(|p| p.contains("ttyACM") || p.contains("ttyUSB"));
-            if let Some(p) = usb.or_else(|| self.presence.seen().ip.map(link::wifi_name)) {
-                self.connect(p);
+            // A beacon older than 5 s means the board is off: its IP is stale, don't dial it.
+            let seen = self.presence.seen();
+            let fresh = seen.ip.filter(|_| seen.last.is_some_and(|t| t.elapsed() < Duration::from_secs(5)));
+            if let Some(p) = usb.or_else(|| fresh.map(link::wifi_name)) {
+                self.connect_auto(p);
             }
         }
         // Passive (glasses away): send nothing at all — any request would make them stand by again.
@@ -697,6 +753,8 @@ impl Hub {
                 self.listen = Listen::Awake(until.max(Instant::now() + LISTEN_FOR));
             } else if Instant::now() > until {
                 self.listen = Listen::Idle;
+                self.wake_at = None;
+                self.kws_woke = false;
             }
         }
     }
@@ -705,10 +763,10 @@ impl Hub {
     fn open_laptop_mic(&mut self) {
         self.mic_tried = Some(Instant::now());
         match crate::mic::spawn(self.notify.clone()) {
-            Ok(rx) => {
+            Ok((rx, desc)) => {
                 self.laptop_mic = Some(rx);
                 self.mic_err = None;
-                self.log("🎙 mic laptop aktif (telinga kedua)");
+                self.log(format!("🎙 mic laptop: {desc}"));
             }
             Err(e) if self.mic_err.as_ref() == Some(&e) => {}
             Err(e) => {
@@ -795,6 +853,10 @@ impl Hub {
             Response::Audio(b) => {
                 self.last_audio = Some(Instant::now());
                 let s: Vec<i16> = b.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+                if !self.glasses_audio {
+                    self.glasses_audio = true;
+                    self.log(format!("🎙 mic kacamata mengalir (peak {})", levels(&s).0));
+                }
                 self.on_audio(ears::GLASSES, s);
             }
             // BOOT button = "wake" without saying the wake word (like tapping the mic icon).
@@ -878,6 +940,19 @@ impl Hub {
         self.ears.iter().any(Vad::speaking)
     }
 
+    /// The reply is coming out of a speaker right now, so cutting it off discards something heard.
+    /// While it is still being thought up there is nothing to barge in on: the glasses flag covers
+    /// `Out::Say`..`Out::SayEnd`, the laptop its own loudness meter.
+    fn reply_audible(&self) -> bool {
+        self.glasses_saying || assistant::speak_level() > 0.0
+    }
+
+    /// While the reply plays on speakers, the mic hears Sora itself; the voiceprint is the only
+    /// separator (its own voice scores low against the owner). Any-speech trust made Sora cut itself.
+    fn trusted(&self) -> bool {
+        false
+    }
+
     /// Mic audio from one ear (the glasses' stream, or the laptop's own mic).
     fn on_audio(&mut self, ear: usize, s: Vec<i16>) {
         if assistant::speak_level() > 0.0 {
@@ -895,24 +970,66 @@ impl Hub {
         if self.ai.is_err() {
             return;
         }
+        // Wake word on the raw stream: the ack plays now, not after the utterance's tail and Whisper.
+        if self.kws[ear].is_none() && !self.kws_failed[ear] {
+            let telinga = if ear == ears::GLASSES { "kacamata" } else { "laptop" };
+            match crate::wake::WakeDetector::load() {
+                Ok(k) => {
+                    self.kws[ear] = Some(k);
+                    self.log(format!("👂 wake ONNX aktif (telinga {telinga})"));
+                }
+                Err(e) => {
+                    self.kws_failed[ear] = true;
+                    self.log(format!("👂 wake ONNX gagal (telinga {telinga}): {e}"));
+                }
+            }
+        }
+        let hit = self.kws[ear].as_mut().is_some_and(|k| k.push(&s));
+        if hit && !self.passive() && self.listen != Listen::Busy {
+            let score = self.kws[ear].as_ref().map_or(0.0, |k| k.score());
+            self.log(format!("👂 wake ONNX: {score:.2}"));
+            self.kws_woke = true;
+            // Queue the trust before the follow-up command so the worker's FIFO marks the owner.
+            if let Ok(a) = &self.ai {
+                a.send(Job::TrustOwner);
+            }
+            self.wake(true);
+        }
         let was = self.speaking();
-        let done = self.ears[ear].push(&s);
+        // Silero cuts the utterance (a level gate never closes over steady noise); the energy VAD
+        // still feeds `noise()`/clarity. No model: its cut is the only one.
+        if self.seg[ear].is_none() && !self.seg_tried[ear] {
+            self.seg_tried[ear] = true;
+            let telinga = if ear == ears::GLASSES { "kacamata" } else { "laptop" };
+            match crate::silero::Silero::load() {
+                Ok(v) => {
+                    self.seg[ear] = Some(crate::silero::Segmenter::sharing(v, std::sync::Arc::clone(&self.seg_rhythm)));
+                    self.log(format!("👂 Silero segmenter aktif (telinga {telinga})"));
+                }
+                Err(e) => self.log(format!("👂 Silero gagal (telinga {telinga}): {e}")),
+            }
+        }
+        let energy = self.ears[ear].push(&s);
+        let done = match &mut self.seg[ear] {
+            Some(g) => g.push(&s),
+            None => energy,
+        };
         // Wake the camera the moment speech starts: it's ready in ~0.15 s, well before the
         // utterance ends, which is when the photo is taken.
         if !was && (self.speaking() || !done.is_empty()) {
             assistant::NEW_UTTERANCE.store(true, std::sync::atomic::Ordering::SeqCst);
             self.cam_wake_for(CAM_IDLE);
         }
-        // Barge-in: 1.5 s into speech while it's answering, ask whose voice it is, so a
-        // "stop / bukan itu…" cuts the reply off without waiting for the sentence to end.
+        // Barge-in: 1.5 s into speech while it's answering, ask whose voice it is, so a "stop / bukan
+        // itu…" cuts the reply off without waiting for the sentence to end.
         if !self.speaking() {
             self.barge_early = false;
-        } else if self.listen == Listen::Busy && !self.barge_early && self.ears[ear].current().len() >= speaker::PART {
+        } else if self.listen == Listen::Busy && self.reply_audible() && !self.barge_early && self.ears[ear].current().len() >= speaker::PART {
             self.barge_early = true;
             self.barge_id += 1;
             let (id, pcm) = (self.barge_id, self.ears[ear].current().to_vec());
             if let Ok(a) = &self.ai {
-                a.check_barge(id, pcm);
+                a.check_barge(id, pcm, self.trusted());
             }
         }
         for u in done {
@@ -936,15 +1053,30 @@ impl Hub {
             self.log("🔇 diabaikan: suara Sora sendiri (gema)");
             return;
         }
-        let share = crate::denoise::voice_share(&u.pcm);
-        if share < MIN_VOICE_SHARE {
-            let telinga = if ear == ears::GLASSES { "kacamata" } else { "laptop" };
-            let detik = u.pcm.len() as f32 / MIC_RATE as f32;
-            self.log(format!(
-                "🔇 diabaikan: bukan suara orang ({:.0}% suara, telinga {telinga}, {detik:.1} s)",
-                share * 100.0
-            ));
-            return;
+        // The Silero segmenter already opened this utterance on 3 speech frames, so this only catches
+        // something the gate on a whole clip disagrees with; without the model the RNNoise share gate
+        // below stays the fallback.
+        let telinga = if ear == ears::GLASSES { "kacamata" } else { "laptop" };
+        let detik = u.pcm.len() as f32 / MIC_RATE as f32;
+        if let Some(v) = &mut self.seg[ear] {
+            let prob = v.prob(&u.pcm);
+            if prob < 0.5 {
+                let (peak, rms) = levels(&u.pcm);
+                self.log(format!(
+                    "🔇 diabaikan: bukan suara orang (VAD {prob:.2}, {telinga}, {detik:.1} s, peak {peak}, rms {rms})"
+                ));
+                return;
+            }
+        } else {
+            let share = crate::denoise::voice_share(&u.pcm);
+            if share < MIN_VOICE_SHARE {
+                let (peak, rms) = levels(&u.pcm);
+                self.log(format!(
+                    "🔇 diabaikan: bukan suara orang ({:.0}% suara, telinga {telinga}, {detik:.1} s, peak {peak}, rms {rms})",
+                    share * 100.0
+                ));
+                return;
+            }
         }
         // The reply follows the winning ear: out of the glasses' speaker when they heard it and are linked.
         if let Ok(a) = &self.ai {
@@ -957,8 +1089,22 @@ impl Hub {
             a.send(Job::Enroll(u.pcm));
             return;
         }
+        // How close this utterance's audio got to the wake threshold, per ear.
+        let max = self.kws[ear].as_mut().map(|k| k.take_max());
+        if let Some(max) = max {
+            self.log(format!("👂 skor wake maks {max:.2}"));
+        }
         let photo = self.mark_at(u.tail_secs);
         if self.listen == Listen::Idle && self.ai.is_ok() {
+            if std::mem::take(&mut self.kws_woke) {
+                // The detector already acked this phrase: skip the Whisper wake check, it's a command.
+                if let Ok(a) = &self.ai {
+                    a.send(Job::Command { pcm: u.pcm, mark: photo });
+                    self.resume = Some(Listen::Awake(Instant::now() + FOLLOW_UP_FOR));
+                    self.listen = Listen::Busy;
+                }
+                return;
+            }
             // Tell the other brains how clearly we heard it; wait for theirs only if there are any.
             let (score, end) = (ears::clarity(&u.pcm, self.ears[ear].noise()), yui_core::claim::ended_ms(u.tail_secs));
             self.listen = Listen::Checking;
@@ -970,21 +1116,39 @@ impl Hub {
             return;
         }
         let Ok(a) = &self.ai else { return };
+        let mut noisy = None;
         match self.listen {
             Listen::Idle => unreachable!("handled above"),
             Listen::Checking => self.pending = Some((u.pcm, photo)),
             Listen::Awake(_) => {
-                a.send(Job::Command { pcm: u.pcm, mark: photo });
+                // A noisy follow-up (another voice, TV) must say the wake word again: the voiceprint
+                // false-accepts there (0.64 seen), and the window is long enough to catch it all.
+                let score = ears::clarity(&u.pcm, self.ears[ear].noise());
+                let acked = std::mem::take(&mut self.kws_woke); // the detector already heard it
+                if !acked && needs_wake_word(score) && !trusted_after_wake(self.wake_at, Instant::now()) {
+                    noisy = Some(score);
+                    a.send(Job::Wake { pcm: u.pcm, mark: photo });
+                } else {
+                    a.send(Job::Command { pcm: u.pcm, mark: photo });
+                }
                 self.resume = Some(self.listen);
                 self.listen = Listen::Busy;
             }
-            // Spoken while it was answering: if it's the owner, the answer is cancelled and this becomes
-            // the next command (sent once the cancelled job has wound down, see `flush_barge`).
+            // Spoken while it was answering: if it is the owner, the answer is cancelled and this
+            // becomes the next command (sent once the cancelled job has wound down, see `flush_barge`).
             Listen::Busy => {
+                // Nothing is playing yet: this is the tail of the command just sent, not an interruption.
+                if !self.reply_audible() {
+                    self.log(format!("🔇 diabaikan saat Sora menjawab: {detik:.1} s"));
+                    return;
+                }
                 self.barge_id += 1;
-                a.check_barge(self.barge_id, u.pcm.clone());
+                a.check_barge(self.barge_id, u.pcm.clone(), self.trusted());
                 self.barge = Some((self.barge_id, u.pcm, photo, None));
             }
+        }
+        if let Some(score) = noisy {
+            self.log(format!("🌀 berisik (snr {score:.1}x): wake word wajib"));
         }
     }
 
@@ -1016,6 +1180,7 @@ impl Hub {
             } else {
                 assistant::play_clip(clip);
             }
+            self.wake_at = Some(Instant::now());
         }
         self.listen = Listen::Awake(Instant::now() + if chime { LISTEN_FOR } else { FOLLOW_UP_FOR });
     }
@@ -1097,6 +1262,7 @@ impl Hub {
                 match next {
                     Next::Idle => {
                         self.listen = Listen::Idle;
+                        self.wake_at = None;
                         // The queued utterance may itself be the wake word.
                         if let (Some((pcm, photo)), Ok(a)) = (pending, &self.ai) {
                             a.send(Job::Wake { pcm, mark: photo });
@@ -1131,7 +1297,11 @@ impl Hub {
             Out::VoiceSaved => self.voice_saved += 1,
             Out::Barge { id, owner } => {
                 if owner {
-                    self.log("⏹ dipotong oleh suara pemilik");
+                    self.log(format!(
+                        "⏹ dipotong oleh suara pemilik (level {:.2}, kacamata {})",
+                        assistant::speak_level(),
+                        self.glasses_saying
+                    ));
                 }
                 if let Some(b) = self.barge.as_mut().filter(|b| b.0 == id) {
                     b.3 = Some(owner);
@@ -1161,8 +1331,14 @@ impl Hub {
                     self.enroll = (n < assistant::ENROLL_TAKES).then_some(n);
                 }
             }
-            Out::Say(pcm) => self.say(pcm),
-            Out::SayEnd => self.say_end(),
+            Out::Say(pcm) => {
+                self.glasses_saying = true;
+                self.say(pcm);
+            }
+            Out::SayEnd => {
+                self.glasses_saying = false;
+                self.say_end();
+            }
         }
     }
 }
@@ -1186,6 +1362,24 @@ fn chime() -> Vec<u8> {
     tone(880.0, 90).chain(tone(1320.0, 120)).flat_map(i16::to_le_bytes).collect()
 }
 
+/// Follow-ups this quiet (SNR in multiples of the noise floor) are drowned by the room, so they need
+/// the wake word again; clear speech still goes straight through.
+fn needs_wake_word(snr: f32) -> bool {
+    snr < 4.0
+}
+
+/// Within [`TRUST_AFTER_WAKE`] of the wake ack, the question that follows is taken as-is.
+fn trusted_after_wake(wake_at: Option<Instant>, now: Instant) -> bool {
+    wake_at.is_some_and(|t| now.duration_since(t) < TRUST_AFTER_WAKE)
+}
+
+/// Peak and RMS of i16 PCM: tells a silent stream from one RNNoise merely scores as noise.
+fn levels(pcm: &[i16]) -> (u16, u32) {
+    let peak = pcm.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
+    let rms = (pcm.iter().map(|&s| (s as f64) * (s as f64)).sum::<f64>() / pcm.len().max(1) as f64).sqrt() as u32;
+    (peak, rms)
+}
+
 /// One value from the repo's .env (for app-side settings like PRESENCE_RSSI).
 fn env_var(key: &str) -> Option<String> {
     std::fs::read_to_string(assistant::ENV_PATH)
@@ -1200,4 +1394,25 @@ fn env_var(key: &str) -> Option<String> {
 pub fn fmt_uptime(ms: u64) -> String {
     let s = ms / 1000;
     format!("{}j {}m {}d", s / 3600, s / 60 % 60, s % 60)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn noisy_follow_up_needs_the_wake_word() {
+        assert!(needs_wake_word(2.5));
+        assert!(!needs_wake_word(7.0));
+        assert!(!needs_wake_word(4.0));
+    }
+
+    #[test]
+    fn the_question_right_after_the_wake_is_trusted() {
+        let at = Instant::now();
+        assert!(trusted_after_wake(Some(at), at));
+        assert!(trusted_after_wake(Some(at), at + Duration::from_secs(7)));
+        assert!(!trusted_after_wake(Some(at), at + Duration::from_secs(9)));
+        assert!(!trusted_after_wake(None, at));
+    }
 }

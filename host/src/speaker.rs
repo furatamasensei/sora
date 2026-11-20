@@ -12,8 +12,8 @@ pub struct Speaker {
 impl Speaker {
     pub fn load() -> Result<Self, String> {
         let err = |e: &dyn std::fmt::Display| format!("model suara gagal dimuat: {e}");
-        let env = ort::init().build().map_err(|e| err(&e))?;
-        let session = Session::builder(&env).map_err(|e| err(&e))?.commit_from_memory(MODEL).map_err(|e| err(&e))?;
+        let env = crate::ort_env()?;
+        let session = Session::builder(env).map_err(|e| err(&e))?.commit_from_memory(MODEL).map_err(|e| err(&e))?;
         Ok(Self { session })
     }
 }

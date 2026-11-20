@@ -31,6 +31,8 @@ pub enum Job {
     /// Utterance heard while idle: is it the wake word (optionally followed by a command)?
     Wake { pcm: Vec<i16>, mark: Option<u32> },
     Command { pcm: Vec<i16>, mark: Option<u32> },
+    /// The wake ONNX detector already heard the wake word: its follow-up needs no voiceprint.
+    TrustOwner,
     Text { text: String, mark: Option<u32> },
     Reset,
     /// One take of the owner's voice; after `ENROLL_TAKES` the voiceprint is saved.
@@ -110,7 +112,7 @@ pub struct Assistant {
     pub speak: Arc<AtomicBool>,
     /// Play replies through the glasses' speaker instead of the laptop's (the hub routes by the winning ear).
     pub glasses: Arc<AtomicBool>,
-    guard: Sender<(u64, Vec<i16>)>,
+    guard: Sender<(u64, Vec<i16>, bool)>,
     pub photo: Sender<PhotoReply>,
     /// Device status line from the GUI (board, chip temperature…), given to the model with the time.
     pub sysinfo: Arc<Mutex<String>>,
@@ -150,7 +152,7 @@ impl Assistant {
         let glasses_w = glasses.clone();
         let (phone_tools, location) = (host.phone_tools.clone(), host.location.clone());
         std::thread::spawn(move || {
-            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w };
+            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w, owner_ok_until: None };
             // Load models up front so the first "yui …" isn't lost to a multi-second model load.
             if let Stt::Local(path) = &w.agent.cfg.stt {
                 let path = path.clone();
@@ -171,11 +173,16 @@ impl Assistant {
             w.emit(Out::Voice(w.voice.as_ref().map(|v| v.threshold)));
             w.emit(Out::Done(Next::Idle));
             for job in job_rx {
+                // TrustOwner only opens the owner window: no Done, so the hub keeps the listen state
+                // the wake had just set.
+                let trust = matches!(job, Job::TrustOwner);
                 let next = w.run(job).unwrap_or_else(|e| {
                     w.emit(Out::Error(e));
                     Next::Idle
                 });
-                w.emit(Out::Done(next));
+                if !trust {
+                    w.emit(Out::Done(next));
+                }
             }
         });
         Self { jobs, rx, cfg: shown, speak, glasses, guard, photo, sysinfo, cams, phone_tools, location, extra }
@@ -190,25 +197,44 @@ impl Assistant {
         self.glasses.store(on, Ordering::Relaxed);
     }
 
-    /// Speech heard while the assistant is thinking or talking: if it is the owner's voice, the current
-    /// reply is cancelled at once (answer: `Out::Barge`). Its own voice from the speaker scores ≤0.22
-    /// against the owner voiceprint, so it can't interrupt itself.
-    pub fn check_barge(&self, id: u64, pcm: Vec<i16>) {
-        let _ = self.guard.send((id, pcm));
+    /// Speech heard while the reply is playing: if it is the owner's voice, the current reply is
+    /// cancelled at once (answer: `Out::Barge`). Its own voice from the speaker scores ≤0.22 against
+    /// the owner voiceprint, so it can't interrupt itself. `trusted` (the conversation started from a
+    /// KWS wake) skips the voiceprint: there the speaker is the owner.
+    pub fn check_barge(&self, id: u64, pcm: Vec<i16>, trusted: bool) {
+        let _ = self.guard.send((id, pcm, trusted));
     }
 }
 
 /// Barge-in checker on its own thread with its own voice model: the worker is busy (waiting on the LLM
 /// or playing audio) exactly when an interruption has to be noticed.
-fn spawn_guard(emit: Emit, cancel: Arc<AtomicBool>) -> Sender<(u64, Vec<i16>)> {
-    let (tx, rx) = channel::<(u64, Vec<i16>)>();
+fn spawn_guard(emit: Emit, cancel: Arc<AtomicBool>) -> Sender<(u64, Vec<i16>, bool)> {
+    let (tx, rx) = channel::<(u64, Vec<i16>, bool)>();
     std::thread::spawn(move || {
         let Ok(mut s) = speaker::Speaker::load() else { return };
-        for (id, pcm) in rx {
-            // Re-read each time: enrollment / threshold changes happen in the worker.
-            let owner = match speaker::load_voiceprint() {
-                Some(vp) => !s.owner_parts(&pcm, &vp).0.is_empty(),
-                None => false, // without a voiceprint its own voice would interrupt it
+        for (id, pcm, trusted) in rx {
+            let owner = if trusted {
+                emit.send(Out::Log("🗣 barge: trusted".into()));
+                true
+            } else {
+                // Re-read each time: enrollment / threshold changes happen in the worker.
+                match speaker::load_voiceprint() {
+                    Some(mut vp) => {
+                        // Stricter than a command: an "umm", "by the way" or the next question used to
+                        // cut the reply off. Capped so a loose enrolled threshold can't block barge.
+                        vp.threshold = (vp.threshold + 0.12).min(0.80);
+                        let scores = s.owner_parts(&pcm, &vp).1;
+                        let max = scores.iter().copied().fold(0.0, f32::max);
+                        let owner = max >= vp.threshold;
+                        emit.send(Out::Log(format!(
+                            "🗣 barge skor {max:.2} (ambang {:.2}) → {}",
+                            vp.threshold,
+                            if owner { "owner" } else { "bukan" }
+                        )));
+                        owner
+                    }
+                    None => false, // without a voiceprint its own voice would interrupt it
+                }
             };
             if owner {
                 cancel.store(true, Ordering::Relaxed);
@@ -412,12 +438,18 @@ fn store_dir() -> std::path::PathBuf {
 
 pub use yui_core::ureq_http::UreqHttp;
 
-/// Yui's "hmm?" when called by name (like Siri's "uh-huh"), in the configured voice. Made once by the
-/// audio model and cached as raw 24 kHz PCM, so it plays instantly; until then the hub beeps.
+/// Yui's greeting when called by name, in the configured voice. Made once by the audio model and
+/// cached as raw 24 kHz PCM, so it plays instantly; until then the hub beeps.
 pub fn ack_path(voice: &str) -> std::path::PathBuf {
-    crate::hub::out_dir().join(format!("ack-{voice}.pcm"))
+    // FNV-1a of text + style version keeps a reworded or restyled ack from being served the stale clip.
+    let h = format!("{ACK_TEXT}|{ACK_STYLE_VERSION}")
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+    crate::hub::out_dir().join(format!("ack-{voice}-{:08x}.pcm", h as u32))
 }
-const ACK_TEXT: &str = "Hmm?";
+const ACK_TEXT: &str = "Hi";
+/// Bump whenever the TTS style prompt changes, so the cached clip is regenerated.
+const ACK_STYLE_VERSION: u32 = 2;
 
 /// Collects the audio model's PCM into a file instead of playing it.
 struct ToFile(std::path::PathBuf);
@@ -611,6 +643,9 @@ struct Worker {
     takes: Vec<Vec<f32>>,
     speak: Arc<AtomicBool>,
     glasses: Arc<AtomicBool>,
+    /// The owner was verified when the wake was heard: their follow-up commands skip `owner_audio`
+    /// until then (outdoors the mic is too far from the enrolled voiceprint to pass again).
+    owner_ok_until: Option<Instant>,
 }
 
 impl Worker {
@@ -691,9 +726,20 @@ impl Worker {
                 }
                 return Ok(Next::Idle);
             }
+            Job::TrustOwner => {
+                self.owner_ok_until = Some(Instant::now() + Duration::from_secs(20));
+                self.emit(Out::Log("🔓 pemilik dipercaya (wake ONNX)".into()));
+                return Ok(Next::Idle);
+            }
             Job::Text { text, mark } => (text, mark),
             Job::Command { pcm, mark } => {
-                let Some(pcm) = self.owner_audio(pcm) else { return Ok(Next::Rejected) };
+                let pcm = if recently_verified(self.owner_ok_until, Instant::now()) {
+                    self.emit(Out::Log("suara: pemilik sudah diverifikasi saat wake".into()));
+                    pcm
+                } else {
+                    let Some(pcm) = self.owner_audio(pcm) else { return Ok(Next::Rejected) };
+                    pcm
+                };
                 self.emit(Out::Status("mengenali suara…".into()));
                 let (whisper, http, cfg) = (&self.whisper, &self.http, &self.agent.cfg);
                 let heard = hear_command(&mut |p, prompt| transcribe(whisper, http, cfg, p, prompt), &*self.host, cfg, &pcm)?;
@@ -701,6 +747,10 @@ impl Worker {
                 match heard {
                     Heard::WakeOnly => return Ok(Next::Listen { chime: true }),
                     Heard::Stop | Heard::NotWake => return Ok(Next::Listen { chime: false }),
+                    Heard::Command(t) if yui_core::text::is_filler(&t) => {
+                        self.emit(Out::Log("🤔 filler, tetap mendengarkan".into()));
+                        return Ok(Next::Listen { chime: false });
+                    }
                     Heard::Command(t) => {
                         self.emit(Out::Heard(t.clone()));
                         (t, mark)
@@ -709,6 +759,7 @@ impl Worker {
             }
             Job::Wake { pcm, mark } => {
                 let Some(pcm) = self.owner_audio(pcm) else { return Ok(Next::Idle) };
+                self.owner_ok_until = Some(Instant::now() + Duration::from_secs(20));
                 let (whisper, http, cfg) = (&self.whisper, &self.http, &self.agent.cfg);
                 let heard = hear_wake(&mut |p, prompt| transcribe(whisper, http, cfg, p, prompt), &*self.host, &cfg.wake, &pcm)?;
                 if heard != Heard::NotWake {
@@ -717,6 +768,10 @@ impl Worker {
                 match heard {
                     Heard::NotWake | Heard::Stop => return Ok(Next::Idle),
                     Heard::WakeOnly => return Ok(Next::Listen { chime: true }),
+                    Heard::Command(t) if yui_core::text::is_filler(&t) => {
+                        self.emit(Out::Log("🤔 filler, tetap mendengarkan".into()));
+                        return Ok(Next::Listen { chime: true });
+                    }
                     Heard::Command(t) => {
                         self.emit(Out::Heard(t.clone()));
                         (t, mark)
@@ -773,6 +828,11 @@ impl Worker {
         self.whisper = Some(w);
         Ok(())
     }
+}
+
+/// The owner's verdict from the wake still stands for their follow-up commands.
+fn recently_verified(until: Option<Instant>, now: Instant) -> bool {
+    until.is_some_and(|t| now < t)
 }
 
 /// Latest speech-to-text result, whatever it was for (wake, command, voice setup), for the UI.
@@ -885,6 +945,21 @@ mod speak_level_tests {
     }
 }
 
+
+#[cfg(test)]
+mod owner_trust {
+    use super::recently_verified;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn follow_up_skips_the_owner_check_only_inside_the_window() {
+        let now = Instant::now();
+        assert!(!recently_verified(None, now));
+        assert!(recently_verified(Some(now + Duration::from_secs(20)), now));
+        assert!(recently_verified(Some(now + Duration::from_secs(1)), now));
+        assert!(!recently_verified(Some(now), now));
+    }
+}
 
 #[cfg(test)]
 mod laptop_url_tests {

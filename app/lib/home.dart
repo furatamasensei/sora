@@ -286,6 +286,28 @@ class SoraHomeState extends State<SoraHome> {
                 ],
               ),
             ),
+            // full width bar: left+right, never a fixed width, or GTK reports the window as that wide
+            if (v != null)
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: 84, // clears the theme switch (bottom 18) and the device row (bottom 32)
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      v.log.take(6).join('\n'),
+                      maxLines: 6,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 10, height: 1.35, color: Colors.white70),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
