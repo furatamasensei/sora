@@ -10,6 +10,7 @@ cpal = "0.15"
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2"
+sonora = "0.3"
 nnnoiseless = { version = "0.5.2", default-features = false }
 nokhwa = { version = "0.10", features = ["input-native"] }
 ort = "2.0.0-rc.15"

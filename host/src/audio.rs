@@ -170,11 +170,13 @@ pub fn mic(chunk: usize, notify: crate::Notify) -> Result<(std::sync::mpsc::Rece
             let desc = format!("{} @ {rate} Hz {ch}ch", d.name().unwrap_or_else(|_| "tanpa nama".into()));
             let mut rs = Resampler::new(rate, protocol::MIC_RATE);
             let mut agc = Agc::new();
+            let mut aec = crate::aec::Aec::new();
             let mut acc: Vec<i16> = Vec::with_capacity(chunk);
             let tx: Sender<Vec<i16>> = tx.clone();
             let notify = notify.clone();
             let s = input_stream(&d, &cfg, move |x| {
                 let mut block = rs.process(&to_mono(x, ch));
+                aec.process(&mut block); // before the AGC: the canceller needs the echo's level as it was played
                 agc.process(&mut block);
                 for v in block {
                     acc.push((v.clamp(-1.0, 1.0) * 32767.0) as i16);
@@ -205,48 +207,99 @@ pub fn mic(chunk: usize, notify: crate::Notify) -> Result<(std::sync::mpsc::Rece
     Ok((rx, desc))
 }
 
-/// One sound being played: 24 kHz mono f32 queued here, pulled by the device at its own rate.
+/// One sound being played: 24 kHz mono PCM resampled to the device rate and queued here, mixed into the one
+/// speaker stream (`Device`) at the device's own pace.
 pub struct Output {
     queue: Mutex<VecDeque<f32>>,
     rate: u32,
-    stop: AtomicBool,
+    closed: AtomicBool,
     /// The device errored (a headset unplugged mid-reply): nothing will drain the queue any more.
     failed: Arc<AtomicBool>,
     resampler: Mutex<Resampler>,
 }
 
-impl Output {
-    /// Opens the default speaker. Errs when there is none (the reply then stays text).
-    pub fn open() -> Result<Arc<Output>, String> {
-        let (tx, rx) = channel::<Result<Arc<Output>, String>>();
+/// The app's single speaker stream, open from the first sound on. One continuous stream keeps the echo
+/// reference's delay fixed: a stream per sound shifted it each time and the canceller had to start over
+/// (measured: 3.8 dB in a new stream's first second vs 28 dB on one kept open).
+// shortcut: stays on the device that was default when it opened (reopened only after a device error); follow
+// default-device changes if users switch outputs mid-session.
+struct Device {
+    outs: Mutex<Vec<Arc<Output>>>,
+    rate: u32,
+    failed: Arc<AtomicBool>,
+}
+
+static DEVICE: Mutex<Option<Arc<Device>>> = Mutex::new(None);
+
+/// The next `frames` samples of every open output added up; closed outputs leave the list.
+fn mix(outs: &mut Vec<Arc<Output>>, frames: usize) -> Vec<f32> {
+    outs.retain(|o| !o.closed.load(Ordering::Relaxed));
+    let mut m = vec![0.0f32; frames];
+    for o in outs.iter() {
+        let mut q = o.queue.lock().unwrap();
+        let n = q.len().min(frames);
+        m.iter_mut().zip(q.drain(..n)).for_each(|(d, s)| *d += s);
+    }
+    m
+}
+
+impl Device {
+    /// The open speaker stream, opening the default device when there is none yet (or the last one errored).
+    fn get() -> Result<Arc<Device>, String> {
+        let mut g = DEVICE.lock().unwrap();
+        if let Some(d) = g.as_ref().filter(|d| !d.failed.load(Ordering::Relaxed)) {
+            return Ok(d.clone());
+        }
+        let d = Self::open()?;
+        *g = Some(d.clone());
+        Ok(d)
+    }
+
+    fn open() -> Result<Arc<Device>, String> {
+        let (tx, rx) = channel::<Result<Arc<Device>, String>>();
         std::thread::spawn(move || {
-            let open = || -> Result<(cpal::Stream, Arc<Output>), String> {
+            let open = || -> Result<(cpal::Stream, Arc<Device>), String> {
                 let d = cpal::default_host().default_output_device().ok_or("tidak ada speaker")?;
                 let cfg = d.default_output_config().map_err(|e| format!("speaker tidak bisa dipakai: {e}"))?;
                 let (rate, ch) = (cfg.sample_rate().0, cfg.channels() as usize);
                 let failed = Arc::new(AtomicBool::new(false));
-                let out = Arc::new(Output { queue: Mutex::new(VecDeque::new()), rate, stop: AtomicBool::new(false), failed: failed.clone(), resampler: Mutex::new(Resampler::new(24_000, rate)) });
-                let o = out.clone();
-                let next = move || o.queue.lock().unwrap().pop_front().unwrap_or(0.0);
+                let dev = Arc::new(Device { outs: Mutex::new(Vec::new()), rate, failed: failed.clone() });
+                let o = dev.clone();
+                // what the device is handed is the echo reference for the mic (`aec`)
+                let mut to_ref = Resampler::new(rate, protocol::MIC_RATE);
+                let mut play = move |frames: usize| -> Vec<f32> {
+                    let v = mix(&mut o.outs.lock().unwrap(), frames);
+                    crate::aec::push_render(&to_ref.process(&v));
+                    v
+                };
                 let err = move |e| {
                     eprintln!("speaker: {e}");
                     failed.store(true, Ordering::Relaxed);
                 };
                 let c: cpal::StreamConfig = cfg.config();
                 let s = match cfg.sample_format() {
-                    cpal::SampleFormat::F32 => d.build_output_stream(&c, move |x: &mut [f32], _: &_| x.chunks_mut(ch).for_each(|f| f.fill(next())), err, None),
-                    cpal::SampleFormat::I16 => d.build_output_stream(&c, move |x: &mut [i16], _: &_| x.chunks_mut(ch).for_each(|f| f.fill((next() * 32767.0) as i16)), err, None),
-                    cpal::SampleFormat::U16 => d.build_output_stream(&c, move |x: &mut [u16], _: &_| x.chunks_mut(ch).for_each(|f| f.fill((next() * 32767.0 + 32768.0) as u16)), err, None),
+                    cpal::SampleFormat::F32 => d.build_output_stream(&c, move |x: &mut [f32], _: &_| {
+                        let v = play(x.len() / ch);
+                        x.chunks_mut(ch).zip(v).for_each(|(f, s)| f.fill(s))
+                    }, err, None),
+                    cpal::SampleFormat::I16 => d.build_output_stream(&c, move |x: &mut [i16], _: &_| {
+                        let v = play(x.len() / ch);
+                        x.chunks_mut(ch).zip(v).for_each(|(f, s)| f.fill((s * 32767.0) as i16))
+                    }, err, None),
+                    cpal::SampleFormat::U16 => d.build_output_stream(&c, move |x: &mut [u16], _: &_| {
+                        let v = play(x.len() / ch);
+                        x.chunks_mut(ch).zip(v).for_each(|(f, s)| f.fill((s * 32767.0 + 32768.0) as u16))
+                    }, err, None),
                     other => return Err(format!("format speaker {other} tidak didukung")),
                 }
                 .map_err(|e| e.to_string())?;
                 s.play().map_err(|e| e.to_string())?;
-                Ok((s, out))
+                Ok((s, dev))
             };
             match open() {
-                Ok((stream, out)) => {
-                    let _ = tx.send(Ok(out.clone()));
-                    while !out.stop.load(Ordering::Relaxed) && !out.failed.load(Ordering::Relaxed) {
+                Ok((stream, dev)) => {
+                    let _ = tx.send(Ok(dev.clone()));
+                    while !dev.failed.load(Ordering::Relaxed) {
                         std::thread::sleep(std::time::Duration::from_millis(20));
                     }
                     drop(stream);
@@ -258,6 +311,21 @@ impl Output {
         });
         rx.recv().map_err(|_| "speaker: thread berhenti".to_string())?
     }
+}
+
+impl Output {
+    fn new(rate: u32, failed: Arc<AtomicBool>) -> Arc<Output> {
+        Arc::new(Output { queue: Mutex::new(VecDeque::new()), rate, closed: AtomicBool::new(false), failed, resampler: Mutex::new(Resampler::new(24_000, rate)) })
+    }
+
+    /// A new sound on the speaker stream. Errs when there is no speaker (the reply then stays text).
+    pub fn open() -> Result<Arc<Output>, String> {
+        let d = Device::get()?;
+        let o = Output::new(d.rate, d.failed.clone());
+        d.outs.lock().unwrap().push(o.clone());
+        Ok(o)
+    }
+
 
     /// Queues 24 kHz mono PCM16.
     pub fn write(&self, pcm: &[u8]) {
@@ -271,10 +339,10 @@ impl Output {
         !self.failed.load(Ordering::Relaxed) && !self.queue.lock().unwrap().is_empty()
     }
 
-    /// Cuts the sound now and closes the device.
+    /// Cuts the sound now and leaves the mix (the device stream stays open for the next sound).
     pub fn close(&self) {
         self.queue.lock().unwrap().clear();
-        self.stop.store(true, Ordering::Relaxed);
+        self.closed.store(true, Ordering::Relaxed);
     }
 
     /// Queued sound in seconds.
@@ -323,6 +391,21 @@ mod tests {
         eprintln!("1 kHz {speech:.3}, 12 kHz {alias:.4}");
         assert!(speech > 0.65, "speech band must pass ({speech})");
         assert!(alias < 0.707 * 0.03, "12 kHz must be ≥30 dB down ({alias})");
+    }
+
+    /// One device stream plays every open `Output`: their sound adds up, and a closed one leaves the mix.
+    #[test]
+    fn mix_sums_open_outputs_and_drops_closed() {
+        let failed = Arc::new(AtomicBool::new(false));
+        let (a, b) = (Output::new(24_000, failed.clone()), Output::new(24_000, failed));
+        a.queue.lock().unwrap().extend([0.1, 0.1, 0.1]);
+        b.queue.lock().unwrap().extend([0.2]);
+        let mut outs = vec![a.clone(), b.clone()];
+        let m = mix(&mut outs, 4);
+        assert!(m.iter().zip([0.3, 0.1, 0.1, 0.0]).all(|(x, y)| (x - y).abs() < 1e-6), "{m:?}");
+        a.close();
+        mix(&mut outs, 1);
+        assert_eq!(outs.len(), 1, "a closed output must leave the mix");
     }
 
     #[test]

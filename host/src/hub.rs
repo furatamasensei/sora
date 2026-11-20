@@ -258,8 +258,6 @@ pub struct Hub {
     barge_early: bool,
     /// An early barge-in cut the reply: the turn in progress is the owner's next command.
     barge_cut: bool,
-    /// The laptop mic is PipeWire's echo-cancelled source: it no longer hears Sora's own reply.
-    aec: bool,
     usd: f64,
     searches: u32,
     log: VecDeque<String>,
@@ -339,7 +337,6 @@ impl Hub {
             barge_id: 0,
             barge_early: false,
             barge_cut: false,
-            aec: false,
             usd: 0.0,
             searches: 0,
             log: VecDeque::new(),
@@ -772,8 +769,7 @@ impl Hub {
             Ok((rx, desc)) => {
                 self.laptop_mic = Some(rx);
                 self.mic_err = None;
-                self.aec = aec_default_source();
-                self.log(format!("🎙 mic laptop: {desc}{}", if self.aec { " (echo cancel)" } else { "" }));
+                self.log(format!("🎙 mic laptop: {desc}"));
             }
             Err(e) if self.mic_err.as_ref() == Some(&e) => {}
             Err(e) => {
@@ -955,10 +951,10 @@ impl Hub {
     }
 
     /// While the reply plays on speakers, a plain mic hears Sora itself and the voiceprint is the only
-    /// separator (any-speech trust made Sora cut itself). The echo-cancelled laptop mic doesn't hear the
-    /// reply (measured: ~75 dB → ~50 dB), so there any speech is the user; the glasses' mic has no AEC.
+    /// separator (any-speech trust made Sora cut itself). The laptop mic is echo-cancelled in the app
+    /// (`aec`, Silero > 0.5 on 0–1% of the reply's echo), so there any speech is the user; the glasses' mic has no AEC.
     fn trusted(&self, ear: usize) -> bool {
-        ear == ears::LAPTOP && self.aec
+        ear == ears::LAPTOP
     }
 
     /// Mic audio from one ear (the glasses' stream, or the laptop's own mic).
@@ -1431,15 +1427,6 @@ fn env_var(key: &str) -> Option<String> {
 pub fn fmt_uptime(ms: u64) -> String {
     let s = ms / 1000;
     format!("{}j {}m {}d", s / 3600, s / 60 % 60, s % 60)
-}
-
-/// The default input is PipeWire's echo-cancel source (see `host/linux/echo-cancel.conf`).
-/// shortcut: asks `wpctl` once when the mic opens, Linux/PipeWire only; elsewhere false (voiceprint barge).
-fn aec_default_source() -> bool {
-    std::process::Command::new("wpctl")
-        .args(["inspect", "@DEFAULT_AUDIO_SOURCE@"])
-        .output()
-        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("echo-cancel"))
 }
 
 #[cfg(test)]
