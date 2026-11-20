@@ -13,6 +13,11 @@ speech; the board is ears, eyes and storage. WiFi and BLE are kept for upcoming 
   (YouTube Music + media keys), Google Maps navigation, GPS. Build: `flutter build apk` (toolchain in
   ~/.local/opt, Android SDK in ~/Android/Sdk). BLE via flutter_reactive_ble (BSD; flutter_blue_plus 2.x
   needs a paid license for commercial use). Bridge test without a phone: `--example fake_phone`.
+## Reset to a new-user state
+
+Before testing sign-in, pairing, or onboarding from scratch, follow `docs/reset-state.md` (Android, desktop,
+board NVS, and the account's server settings). Do not re-derive the commands.
+
 - `protocol/` – shared wire format (postcard + CRC16 + COBS over UART0 @ 2 Mbaud)
 - `desktop/`  – app (tabs Asisten, WiFi, Bluetooth). Run: `esp32-checker` (installed in ~/.local/bin) or `cargo run --release -p desktop`
 - `firmware/` – esp-idf-svc firmware (ESP-IDF v5.5.5 in `firmware/.embuild`). Flash: `firmware/flash.sh [port]`
