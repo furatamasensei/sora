@@ -1,5 +1,5 @@
 //! Owns the [`Hub`] on its own thread: applies UI commands, polls, and sends `UiView` snapshots.
-use crate::signals::{ApPiece, BlePiece, ChatPiece, PhonePlay, PhotoBlob, ScanBlob, UiCommand, UiView};
+use crate::signals::{ApPiece, BlePiece, ChatPiece, PhonePlay, PhotoBlob, ScanBlob, UiCommand, UiView, VoiceprintSaved};
 use rinf::{DartSignal, DartSignalBinary, RustSignal, RustSignalBinary};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -47,6 +47,7 @@ pub fn start() {
             let _ = wake.send(Msg::Wake);
         }));
         let (mut sent_photos, mut last_view, mut sent_scan) = (Vec::<u32>::new(), Instant::now(), 0u32);
+        let mut sent_voice = 0u32;
         loop {
             match rx.recv_timeout(Duration::from_millis(30)) {
                 Ok(Msg::Cmd(c)) => apply(&mut hub, c),
@@ -77,6 +78,12 @@ pub fn start() {
                 sent_scan = *n;
                 ScanBlob { w: *w as u32, h: *h as u32 }.send_signal_to_dart(px.to_vec());
             }
+            // only saves made here (never the one loaded at start: a stale copy must not overwrite the account's)
+            if v.ai.voice_saved != sent_voice {
+                sent_voice = v.ai.voice_saved;
+                let json = yui_host::speaker::load_voiceprint().map(|p| p.to_json()).unwrap_or_default();
+                VoiceprintSaved { json }.send_signal_to_dart();
+            }
             snapshot(&v).send_signal_to_dart();
         }
     }));
@@ -96,6 +103,7 @@ fn apply(hub: &mut Hub, c: UiCommand) {
         UiCommand::StartEnroll => hub.start_enroll(),
         UiCommand::ForgetVoice => hub.forget_voice(),
         UiCommand::SetThreshold { value } => hub.set_threshold(value),
+        UiCommand::SetVoiceprint { json } => hub.set_voiceprint(&json),
         UiCommand::Look { secs } => hub.look(secs as u64),
         UiCommand::ReloadEnv => hub.reload_env(),
         UiCommand::WifiScan => hub.wifi_scan(),

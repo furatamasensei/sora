@@ -120,6 +120,8 @@ pub struct AiView {
     pub speak: Option<bool>,
     /// Owner voiceprint threshold (None = answers anyone).
     pub voice: Option<f32>,
+    /// Counts the voiceprint saves on this computer (`Out::VoiceSaved`): a change = send it to the account.
+    pub voice_saved: u32,
     /// While enrolling: (step 1-based, total, sentence to say).
     pub enroll: Option<(usize, usize, String)>,
     pub standalone: String,
@@ -140,6 +142,7 @@ impl Default for AiView {
             searches: 0,
             speak: None,
             voice: None,
+            voice_saved: 0,
             enroll: None,
             standalone: String::new(),
         }
@@ -207,6 +210,7 @@ pub struct Hub {
     /// The wake chime, 24 kHz mono PCM16.
     chime: Vec<u8>,
     voice: Option<f32>,
+    voice_saved: u32,
     /// Last moment the spoken reply was audible on the speaker.
     last_spoken: Option<Instant>,
     /// Some(takes recorded) while enrolling the owner's voice.
@@ -274,6 +278,7 @@ impl Hub {
             mark_id: 0,
             chime: chime(),
             voice: None,
+            voice_saved: 0,
             last_spoken: None,
             enroll: None,
             resume: None,
@@ -387,6 +392,15 @@ impl Hub {
         }
     }
 
+    /// The owner's voiceprint from the account (`Voiceprint::to_json`): no recording on this computer.
+    pub fn set_voiceprint(&mut self, json: &str) {
+        let Some(v) = speaker::Voiceprint::from_json(json) else { return self.log("voiceprint dari akun rusak") };
+        if let Ok(a) = &self.ai {
+            self.enroll = None;
+            a.send(Job::SetVoiceprint(v));
+        }
+    }
+
     pub fn set_threshold(&mut self, t: f32) {
         self.voice = Some(t);
         if let Ok(a) = &self.ai {
@@ -463,6 +477,7 @@ impl Hub {
                     searches: self.searches,
                     speak: a.cfg.tts.is_some().then(|| a.speak.load(std::sync::atomic::Ordering::Relaxed)),
                     voice: self.voice,
+                    voice_saved: self.voice_saved,
                     enroll: self.enroll.map(|n| (n + 1, lines.len(), lines[n.min(lines.len() - 1)].clone())),
                     standalone: self.info.as_ref().map(|i| i.assistant.clone()).unwrap_or_default(),
                     wake,
@@ -995,9 +1010,14 @@ impl Hub {
                 if t.is_none() && self.enroll.is_none() {
                     self.start_enroll();
                 }
+                // recorded, or one from the account arrived while the first-start recording waited
+                if t.is_some() {
+                    self.enroll = None;
+                }
                 self.voice = t;
                 self.send_voiceprint(); // enrolled, re-thresholded or forgotten: the glasses follow
             }
+            Out::VoiceSaved => self.voice_saved += 1,
             Out::Barge { id, owner } => {
                 if owner {
                     self.log("⏹ dipotong oleh suara pemilik");

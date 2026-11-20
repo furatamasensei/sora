@@ -39,6 +39,8 @@ pub enum Job {
     EnrollStart,
     ForgetVoice,
     SetThreshold(f32),
+    /// The owner's voiceprint from the account: saved and used instead of recording it here.
+    SetVoiceprint(speaker::Voiceprint),
 }
 
 pub use yui_core::voice::{enroll_lines, ENROLL_TAKES};
@@ -65,6 +67,8 @@ pub enum Out {
     Done(Next),
     /// Owner voiceprint threshold, None = not enrolled (assistant answers anyone).
     Voice(Option<f32>),
+    /// The voiceprint file was written here (recorded or re-thresholded; not one from the account).
+    VoiceSaved,
     /// Enrollment takes recorded so far.
     Enrolled(usize),
     /// Verdict on speech heard while busy (`Assistant::check_barge`): owner = the reply was cancelled.
@@ -590,6 +594,7 @@ impl Worker {
                 if self.takes.len() == ENROLL_TAKES {
                     let v = speaker::Voiceprint::enroll(&std::mem::take(&mut self.takes));
                     speaker::save_voiceprint(&v)?;
+                    self.emit(Out::VoiceSaved);
                     self.emit(Out::Log(format!("suara pemilik tersimpan, ambang {:.2}", v.threshold)));
                     self.emit(Out::Voice(Some(v.threshold)));
                     self.voice = Some(v);
@@ -602,10 +607,18 @@ impl Worker {
                 self.emit(Out::Voice(None));
                 return Ok(Next::Idle);
             }
+            Job::SetVoiceprint(v) => {
+                speaker::save_voiceprint(&v)?;
+                self.takes.clear();
+                self.emit(Out::Voice(Some(v.threshold)));
+                self.voice = Some(v);
+                return Ok(Next::Idle);
+            }
             Job::SetThreshold(t) => {
                 if let Some(v) = &mut self.voice {
                     v.threshold = t;
                     speaker::save_voiceprint(v)?;
+                    self.emit(Out::VoiceSaved);
                     self.emit(Out::Voice(Some(t))); // the hub passes it on to the glasses
                 }
                 return Ok(Next::Idle);
