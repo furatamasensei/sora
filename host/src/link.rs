@@ -95,11 +95,16 @@ impl Link {
 
     pub fn send(&mut self, req: &Request) -> Result<(), String> {
         let buf = protocol::encode(req);
-        match &mut self.conn {
-            Conn::Serial(p) => p.write_all(&buf),
-            Conn::Tcp(s) => s.write_all(&buf),
+        // The serial port's 50 ms write timeout truncates any frame the OS does not drain in time (ack,
+        // voiceprint); ~2 KB at 2 Mbaud takes ~10 ms, so write in chunks well under it.
+        let w = match &mut self.conn {
+            Conn::Serial(p) => p as &mut dyn Write,
+            Conn::Tcp(s) => s,
+        };
+        for part in buf.chunks(2048) {
+            w.write_all(part).map_err(|e| e.to_string())?;
         }
-        .map_err(|e| e.to_string())
+        Ok(())
     }
 
     /// Pulse EN via RTS (same as esptool's hard reset) so the firmware restarts. USB only.
