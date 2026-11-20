@@ -33,11 +33,8 @@ final _required = Platform.isAndroid ? const {'Mikrofon', 'Bluetooth'} : const <
 /// First use, one screen: Sora's orb stays put and speaks each step (prerecorded clips, no tokens);
 /// only the text and buttons below it slide. welcome → info → each missing permission → voice → glasses → done.
 class Onboarding extends StatefulWidget {
-  const Onboarding({super.key, required this.home, this.inherited = false});
+  const Onboarding({super.key, required this.home});
   final SoraHomeState home;
-
-  /// The owner's voiceprint came from the account (set up on another device): no voice step.
-  final bool inherited;
 
   @override
   State<Onboarding> createState() => _OnboardingState();
@@ -50,7 +47,7 @@ class _OnboardingState extends State<Onboarding> {
     // nothing to ask for (a computer, usually): no "a few permissions first" step
     if (widget.home.engine.setupSteps.isNotEmpty) 'info',
     ...widget.home.engine.setupSteps,
-    if (!widget.inherited) 'voice',
+    'voice',
     'glasses', // after voice: that step started the Bluetooth link the camera preview comes over
     'done',
   ];
@@ -104,11 +101,7 @@ class _OnboardingState extends State<Onboarding> {
 
   Future<void> _enter() async {
     final step = _step;
-    if (step == 'glasses') {
-      // the voice step normally starts Sora (and the Bluetooth link the camera preview comes over)
-      if (widget.inherited) await _engine.start(widget.home.session ?? '');
-      return; // no clip recorded for it
-    }
+    if (step == 'glasses') return; // no clip recorded for it
     final clip = _permClip[step] ?? (step == 'welcome' && !Platform.isAndroid ? 'welcome_pc' : step);
     await _say(clip);
     // Sora's own voice must not end up in the recording: the mic opens only after she has finished.

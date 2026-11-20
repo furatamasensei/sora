@@ -44,6 +44,10 @@ class SoraHomeState extends State<SoraHome> {
   /// False until onboarding (or the launch check) is done: the main screen never shows before it.
   bool _ready = false;
 
+  /// The account already set this device up (a voiceprint came from another device): show the sync screen
+  /// instead of onboarding while it is applied.
+  bool _syncing = false;
+
   @override
   void initState() {
     super.initState();
@@ -95,32 +99,39 @@ class SoraHomeState extends State<SoraHome> {
     }
     unawaited(profile().then((p) => mounted ? setState(() => profile_ = p) : null));
     await engine.refreshPermissions();
+    final prefs = await SharedPreferences.getInstance();
+    final first = prefs.getBool('onboarded') != true;
+    if (mounted && first && session != null) setState(() => _syncing = true);
     // set up on another device already: its voiceprint is used here, no recording again
     final synced = await pullSettings();
     final vp = synced?['voiceprint'];
     final inherited = vp is String && vp.isNotEmpty;
     if (inherited) engine.setVoiceprint(vp);
-    final prefs = await SharedPreferences.getInstance();
-    final first = prefs.getBool('onboarded') != true;
-    if (mounted && first) {
+    if (mounted && first && !inherited) {
+      setState(() => _syncing = false); // no account setup to bring over: the first-run flow takes over
       engine.holdStart = true;
       // no back gesture: the last step's button is the only way to the home screen
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => PopScope(canPop: false, child: Onboarding(home: this, inherited: inherited)),
+          builder: (_) => PopScope(canPop: false, child: Onboarding(home: this)),
         ),
       );
       engine.holdStart = false;
-      await prefs.setBool('onboarded', true);
     } else if (mounted && engine.setupSteps.isNotEmpty) {
       // shortcut: later launches reopen it while anything is missing; remember "Lanjut" if that nags
       await Navigator.push(context, MaterialPageRoute(builder: (_) => PermissionsPage(engine: engine)));
     }
+    if (first) await prefs.setBool('onboarded', true);
     if (mounted) setState(() => _ready = true);
     if (session != null) await engine.start(session!);
     final speak = synced?['speak'];
     if (speak is bool) engine.setSpeak(speak);
+    if (_syncing) {
+      // applying the account is often instant: keep the screen long enough to read, not a blink
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      if (mounted) setState(() => _syncing = false);
+    }
   }
 
   void _push(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
@@ -130,6 +141,26 @@ class SoraHomeState extends State<SoraHome> {
     final v = engine.view;
     final t = Theme.of(context).textTheme;
     final size = orbSize(context);
+    // The account was already set up on another device: no onboarding, just the sync screen while it is applied.
+    if (_syncing) {
+      return Scaffold(
+        body: SafeArea(
+          child: OrbWithText(
+            orb: VoiceRing(state: VoiceRingState.processing, level: engine.voiceLevel, size: size),
+            children: [
+              Text('Menyiapkan Sora dari akunmu…', style: t.bodyLarge),
+              SizedBox(
+                width: 220,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: const LinearProgressIndicator(minHeight: 3),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     // Mandatory voice setup gets its own page: nothing else until the owner's voice is recorded.
     if (v != null && v.enrollStep > 0 && v.aiMissing.isEmpty) {
       return Scaffold(
