@@ -18,6 +18,8 @@ pub enum UiCommand {
     StartEnroll,
     ForgetVoice,
     SetThreshold { value: f32 },
+    /// The owner's voiceprint from the account (`Voiceprint::to_json`): used instead of recording it here.
+    SetVoiceprint { json: String },
     Look { secs: u32 },
     ReloadEnv,
     WifiScan,
@@ -155,6 +157,8 @@ pub enum PhoneCommand {
     StartEnroll,
     ForgetVoice,
     SetThreshold { value: f32 },
+    /// The owner's voiceprint from the account (`Voiceprint::to_json`): used instead of recording it here.
+    SetVoiceprint { json: String },
     SetSpeak { on: bool },
     /// The glasses ask whether an utterance is the owner's: quantized features (base64) + voiceprint.
     VerifyGlasses { id: u32, frames: u32, feats: String, voiceprint: String },
@@ -214,4 +218,11 @@ pub struct PhoneVerdict {
     pub id: u32,
     pub ok: bool,
     pub text: String,
+}
+
+/// The owner's voiceprint was saved on this device (recorded or re-thresholded; `Voiceprint::to_json`, empty =
+/// forgotten): the app keeps the account's copy in step. Not sent for one that came from the account.
+#[derive(Serialize, RustSignal)]
+pub struct VoiceprintSaved {
+    pub json: String,
 }

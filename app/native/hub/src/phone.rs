@@ -3,7 +3,7 @@
 //! replies, and a `PhoneView` for the UI ~10×/s. It listens only while it is the nearest brain (`Ear`:
 //! not linked to the glasses, which — or the laptop through them — are the brain whenever in reach), and
 //! it runs the voice model for the glasses, which can't (`VerifyGlasses`).
-use crate::signals::{PhoneCommand, PhonePlay, PhoneToolCall, PhoneVerdict, PhoneView};
+use crate::signals::{PhoneCommand, PhonePlay, PhoneToolCall, PhoneVerdict, PhoneView, VoiceprintSaved};
 use rinf::{DartSignal, DartSignalBinary, RustSignal};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -41,6 +41,7 @@ enum Cmd {
     StartEnroll,
     ForgetVoice,
     SetThreshold(f32),
+    SetVoiceprint(String),
     Session(String),
 }
 
@@ -90,6 +91,9 @@ pub fn start() {
                 }
                 PhoneCommand::SetThreshold { value } => {
                     let _ = cmd_tx.send(Cmd::SetThreshold(value));
+                }
+                PhoneCommand::SetVoiceprint { json } => {
+                    let _ = cmd_tx.send(Cmd::SetVoiceprint(json));
                 }
                 PhoneCommand::SetSpeak { on } => {
                     SPEAK.store(on, Ordering::SeqCst);
@@ -308,13 +312,24 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                     let _ = std::fs::remove_file(&vp_path);
                     vp = None;
                     enroll = Some(vec![]);
+                    VoiceprintSaved { json: String::new() }.send_signal_to_dart();
                 }
                 Cmd::SetThreshold(t) => {
                     if let Some(p) = vp.as_mut() {
                         p.threshold = t;
                         let _ = std::fs::write(&vp_path, p.to_json());
+                        VoiceprintSaved { json: p.to_json() }.send_signal_to_dart();
                     }
                 }
+                // from the account: no VoiceprintSaved back (it is already there)
+                Cmd::SetVoiceprint(json) => match Voiceprint::from_json(&json) {
+                    Some(p) => {
+                        let _ = std::fs::write(&vp_path, p.to_json());
+                        vp = Some(p);
+                        enroll = None;
+                    }
+                    None => log("voiceprint dari akun rusak"),
+                },
             }
             with_view(|v| v.voice = vp.as_ref().map_or(-1.0, |p| p.threshold));
         }
@@ -372,6 +387,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 if takes.len() == ENROLL_TAKES {
                     let p = Voiceprint::enroll(takes);
                     let _ = std::fs::write(&vp_path, p.to_json());
+                    VoiceprintSaved { json: p.to_json() }.send_signal_to_dart();
                     log(format!("suara pemilik tersimpan, ambang {:.2}", p.threshold));
                     with_view(|v| v.voice = p.threshold);
                     vp = Some(p);
