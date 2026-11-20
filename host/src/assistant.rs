@@ -567,22 +567,37 @@ impl yui_core::Speaker for ReplyOut {
     fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
         match self {
             Self::Laptop => yui_core::Speaker::open(&Aplay),
-            Self::Glasses(emit) => Ok(Box::new(GlassesSink(emit.clone()))),
+            Self::Glasses(emit) => Ok(Box::new(GlassesSink {
+                emit: emit.clone(),
+                sent: Instant::now(),
+                bytes: 0,
+            })),
         }
     }
 }
 
 /// Streams the reply to the hub as `Out::Say`, so it goes out of the glasses' speaker as it arrives.
-struct GlassesSink(Emit);
+struct GlassesSink {
+    emit: Emit,
+    sent: Instant,
+    bytes: usize,
+}
 
 impl yui_core::Sink for GlassesSink {
     fn write(&mut self, pcm: &[u8]) -> bool {
-        self.0.send(Out::Say(pcm.to_vec()));
+        // 1.1x real time: a burst truncates a serial frame (the port's write timeout is 50 ms), so the board
+        // answers `frame rusak (CRC)` and its 64-chunk SAY_Q drops the rest of the reply.
+        let due = self.sent + Duration::from_secs_f64(self.bytes as f64 / 52_800.0);
+        if let Some(wait) = due.checked_duration_since(Instant::now()) {
+            std::thread::sleep(wait);
+        }
+        self.emit.send(Out::Say(pcm.to_vec()));
+        self.bytes += pcm.len();
         true
     }
 
     fn finish(self: Box<Self>, _cancel: &dyn Fn() -> bool) {
-        self.0.send(Out::SayEnd);
+        self.emit.send(Out::SayEnd);
     }
 }
 
