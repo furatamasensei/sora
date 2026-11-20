@@ -29,7 +29,7 @@ mengenali perangkat.
 
 ## Server
 - Kode: 32 byte acak (base64url), berlaku 120 detik, disimpan di `login-codes/<code>.json`
-  `{exp, approved: null | {sub, email, name, photo}}`. Kode itu satu-satunya rahasia, jadi panjang (tidak bisa ditebak).
+  `{exp, secret_hash}`; panjang supaya tidak bisa ditebak.
 - `approve` hanya untuk token sesi (bukan token kacamata), kode harus ada dan belum kedaluwarsa. **HP yang lebih
   dulu memindai menang** dan QR yang sudah dipindai tidak bisa dipindai lagi (pemilik): persetujuan ditulis ke
   `login-codes/<code>.approved.json` dengan `If-None-Match: *` (atomik di R2), HP berikutnya mendapat
