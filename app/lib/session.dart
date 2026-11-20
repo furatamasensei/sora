@@ -238,10 +238,11 @@ String? loginCodeFrom(String scanned) {
 class LoginCodeExpired implements Exception {}
 
 /// A call to the server without a session: (HTTP status, decoded body or null).
-Future<(int, Map?)> _publicCall(String method, String path) async {
+Future<(int, Map?)> _publicCall(String method, String path, {Map<String, String> headers = const {}}) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
   try {
     final req = await client.openUrl(method, Uri.parse('$sorarinServer$path'));
+    headers.forEach(req.headers.set);
     final res = await req.close();
     final text = await res.transform(utf8.decoder).join();
     Map? body;
@@ -254,17 +255,17 @@ Future<(int, Map?)> _publicCall(String method, String path) async {
   }
 }
 
-/// A fresh one-time code for the computer's QR.
-Future<String> newLoginCode() async {
+/// A fresh one-time code for the computer's QR, and the secret only this computer polls with (never in the QR).
+Future<(String, String)> newLoginCode() async {
   final (status, body) = await _publicCall('POST', '/auth/qr');
   if (status != 200 || body == null) throw body?['error'] ?? 'server menolak ($status)';
-  return body['code'] as String;
+  return (body['code'] as String, body['secret'] as String);
 }
 
 /// The session once the phone has approved [code] (saved, with the profile, like a Google sign-in); null while
 /// it waits. Throws [LoginCodeExpired] when the code has run out.
-Future<String?> pollLoginCode(String code) async {
-  final (status, body) = await _publicCall('GET', '/auth/qr/$code');
+Future<String?> pollLoginCode(String code, String secret) async {
+  final (status, body) = await _publicCall('GET', '/auth/qr/$code', headers: {'x-qr-secret': secret});
   if (status == 202) return null;
   if (status == 410) throw LoginCodeExpired();
   if (status != 200 || body == null) throw body?['error'] ?? 'server menolak ($status)';

@@ -17,7 +17,7 @@ class QrLoginPage extends StatefulWidget {
 }
 
 class _QrLoginPageState extends State<QrLoginPage> {
-  String? _code;
+  String? _code, _secret;
   String _error = '';
   bool _signingIn = false, _polling = false;
   Timer? _timer;
@@ -37,10 +37,11 @@ class _QrLoginPageState extends State<QrLoginPage> {
 
   Future<void> _newCode() async {
     try {
-      final code = await newLoginCode();
+      final (code, secret) = await newLoginCode();
       if (mounted) {
         setState(() {
           _code = code;
+          _secret = secret;
           _error = '';
         });
       }
@@ -55,7 +56,7 @@ class _QrLoginPageState extends State<QrLoginPage> {
     try {
       final code = _code;
       if (code == null) return await _newCode(); // the first one failed: keep trying
-      final token = await pollLoginCode(code);
+      final token = await pollLoginCode(code, _secret!);
       if (token == null || !mounted) return;
       setState(() => _signingIn = true);
       Navigator.pop(context, token);
@@ -129,10 +130,32 @@ class ScanLoginPage extends StatefulWidget {
   State<ScanLoginPage> createState() => _ScanLoginPageState();
 }
 
+/// Which scanned code the phone tries next: one at a time, and never again one that failed (its QR stays in front
+/// of the camera, so it would be retried every frame).
+class ScanGate {
+  final _failed = <String>{};
+  bool _busy = false, _done = false;
+
+  /// The code to approve now from the scanned values, or null (busy, done, failed before, or no login QR).
+  String? take(Iterable<String> scanned) {
+    if (_busy || _done) return null;
+    final code = scanned.map(loginCodeFrom).nonNulls.where((c) => !_failed.contains(c)).firstOrNull;
+    if (code != null) _busy = true;
+    return code;
+  }
+
+  void failed(String code) {
+    _failed.add(code);
+    _busy = false;
+  }
+
+  void done() => _done = true;
+}
+
 class _ScanLoginPageState extends State<ScanLoginPage> {
   final _scanner = MobileScannerController();
+  final _gate = ScanGate();
   String _status = 'Arahkan kamera ke QR di komputer';
-  bool _busy = false, _done = false;
 
   @override
   void dispose() {
@@ -141,28 +164,21 @@ class _ScanLoginPageState extends State<ScanLoginPage> {
   }
 
   Future<void> _onDetect(BarcodeCapture capture) async {
-    if (_busy || _done) return;
     // any other QR (WiFi, links) is ignored: the camera keeps looking
-    final code = capture.barcodes.map((b) => loginCodeFrom(b.rawValue ?? '')).nonNulls.firstOrNull;
+    final code = _gate.take(capture.barcodes.map((b) => b.rawValue ?? ''));
     if (code == null) return;
-    setState(() {
-      _busy = true;
-      _status = 'Menautkan…';
-    });
+    setState(() => _status = 'Menautkan…');
     try {
       await approveLoginCode(code);
+      _gate.done();
       await _scanner.stop();
       if (!mounted) return;
-      setState(() {
-        _done = true;
-        _status = 'Komputer sudah masuk';
-      });
+      setState(() => _status = 'Komputer sudah masuk');
       await Future<void>.delayed(const Duration(seconds: 1));
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted) setState(() => _status = 'Gagal: $e. Coba pindai lagi.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      _gate.failed(code);
+      if (mounted) setState(() => _status = 'Gagal: $e. Pindai kode baru di komputer.');
     }
   }
 
