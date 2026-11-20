@@ -12,6 +12,7 @@ pub mod hub;
 pub mod link;
 pub mod mic;
 pub mod presence;
+pub mod screen;
 pub mod speaker;
 pub mod webcam;
 

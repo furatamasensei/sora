@@ -260,13 +260,22 @@ impl Host for DeskHost {
     }
 
     fn camera_sources(&self) -> Vec<&'static str> {
-        self.cams.lock().unwrap().clone()
+        let mut cams = self.cams.lock().unwrap().clone();
+        if cfg!(target_os = "linux") {
+            cams.push("layar"); // the laptop's own screen is always there to capture
+        }
+        cams
     }
 
     fn photo_from(&self, save: Option<String>, source: &str) -> Result<Photo, String> {
-        if source == "webcam" {
+        let shot = match source {
+            "webcam" => Some(crate::webcam::capture()),
+            "layar" => Some(crate::screen::capture()),
+            _ => None,
+        };
+        if let Some(jpeg) = shot {
+            let jpeg = jpeg?;
             // the computer has no SD card: a photo asked to be saved goes to ~/esp32-checker/photos
-            let jpeg = crate::webcam::capture()?;
             let saved = save.map(|name| {
                 let dir = crate::hub::out_dir().join("photos");
                 std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&name), &jpeg)).map(|_| dir.join(name).display().to_string()).map_err(|e| e.to_string())

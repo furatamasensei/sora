@@ -215,7 +215,7 @@ impl Agent {
                         }
                         if let Some(j) = o.image {
                             host.event(Event::Photo(j.clone()));
-                            images.push(j);
+                            images.push((name.clone(), j));
                         }
                         o.text
                     }
@@ -224,10 +224,15 @@ impl Agent {
                 self.history.push(json!({"role": "tool", "tool_call_id": id, "content": result}));
             }
             // Tool messages can't carry images, so photos go in a user turn right after them.
-            for jpeg in images {
+            for (name, jpeg) in images {
                 let url = format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(jpeg));
+                let caption = if name == "lihat_layar" {
+                    "Tangkapan layar laptop saat tool dipanggil (hasil lihat_layar):"
+                } else {
+                    "Foto dari kamera (hasil lihat_kamera/ambil_foto):"
+                };
                 self.history.push(json!({"role": "user", "content": [
-                    {"type": "text", "text": "Foto dari kamera (hasil lihat_kamera/ambil_foto):"},
+                    {"type": "text", "text": caption},
                     {"type": "image_url", "image_url": {"url": url}}
                 ]}));
             }

@@ -21,7 +21,10 @@ pub fn specs(host: &dyn Host) -> Value {
     let f = |name: &str, desc: &str, params: Value| json!({"type": "function", "function": {"name": name, "description": desc, "parameters": params}});
     let q = |d: &str| json!({"type": "object", "properties": {"query": {"type": "string", "description": d}}, "required": ["query"]});
     let none = json!({"type": "object", "properties": {}});
-    let cams = host.camera_sources();
+    let mut cams = host.camera_sources();
+    // the screen is not a camera: it gets its own tool, never a `sumber` choice
+    let screen = cams.iter().any(|c| *c == "layar");
+    cams.retain(|c| *c != "layar");
     // which camera, only where there is a choice (a computer with the glasses linked and a webcam)
     let cam_params = if cams.len() > 1 {
         json!({"type": "object", "properties": {"sumber": {"type": "string", "enum": cams,
@@ -33,6 +36,9 @@ pub fn specs(host: &dyn Host) -> Value {
     if !cams.is_empty() {
         v.push(f("lihat_kamera", "Lihat foto kamera (1600x1200) yang diambil saat pengguna selesai bicara. Hanya untuk pertanyaan tentang benda/tulisan yang sedang ditunjukkan pengguna (\"ini apa\", \"baca/terjemahkan tulisan ini\"). Jangan dipakai untuk pertanyaan umum.", cam_params.clone()));
         v.push(f("ambil_foto", "Ambil foto saat pengguna selesai bicara dan SIMPAN ke kartu SD perangkat; fotonya juga dilampirkan. Pakai saat pengguna minta difoto/difotokan (\"foto ini\", \"fotoin\", \"jepret\").", cam_params));
+    }
+    if screen {
+        v.push(f("lihat_layar", "Tangkapan layar laptop saat tool ini dipanggil (beberapa detik setelah pengguna bicara). Untuk pertanyaan tentang error, kode, atau tulisan yang terlihat di layar komputer (\"ini error apa\").", none));
     }
     v.extend([
         f("cari_tempat", "Cari tempat di sekitar lokasi pengguna lewat OpenStreetMap.",
@@ -58,6 +64,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
     match name {
         "lihat_kamera" | "ambil_foto" => camera(host, name == "ambil_foto", &arg("sumber")),
+        "lihat_layar" => camera(host, false, "layar"),
         "cari_tempat" => {
             // With GPS: search a ~5 km box around the user; without: in the configured town.
             let (q, bbox) = match host.location() {
@@ -109,10 +116,14 @@ fn camera(host: &dyn Host, save: bool, source: &str) -> Result<ToolOut, String> 
     if jpeg.is_empty() {
         return Err("foto dari saat itu tidak tersedia (kamera belum siap)".into());
     }
-    let text = match saved {
-        None => "Foto berhasil diambil dan dilampirkan di pesan berikutnya.".to_string(),
-        Some(Ok(path)) => format!("Foto tersimpan di kartu SD ({path}) dan dilampirkan di pesan berikutnya."),
-        Some(Err(e)) => format!("Foto berhasil diambil tapi GAGAL disimpan ke kartu SD: {e}. Foto dilampirkan di pesan berikutnya."),
+    let text = if source == "layar" {
+        "Tangkapan layar laptop dilampirkan di pesan berikutnya.".to_string()
+    } else {
+        match saved {
+            None => "Foto berhasil diambil dan dilampirkan di pesan berikutnya.".to_string(),
+            Some(Ok(path)) => format!("Foto tersimpan di kartu SD ({path}) dan dilampirkan di pesan berikutnya."),
+            Some(Err(e)) => format!("Foto berhasil diambil tapi GAGAL disimpan ke kartu SD: {e}. Foto dilampirkan di pesan berikutnya."),
+        }
     };
     Ok(ToolOut { text, image: Some(jpeg), searches: 0 })
 }
@@ -225,6 +236,22 @@ pub(crate) mod tests {
         camera(&w, true, "").unwrap();
         assert_eq!(*h.shot_from.lock().unwrap(), ["webcam", "kacamata"]);
         assert_eq!(*w.shot_from.lock().unwrap(), ["webcam"]);
+    }
+
+    #[test]
+    fn screen_is_its_own_tool_not_a_camera() {
+        let h = FakeHost { cams: Some(vec!["kacamata", "webcam", "layar"]), ..Default::default() };
+        let s = specs(&h);
+        let names: Vec<&str> = s.as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"lihat_layar"));
+        let kamera = s.as_array().unwrap().iter().find(|t| t["function"]["name"] == "lihat_kamera").unwrap();
+        assert_eq!(kamera["function"]["parameters"]["properties"]["sumber"]["enum"], json!(["kacamata", "webcam"]));
+        assert_eq!(camera(&h, false, "layar").unwrap().text, "Tangkapan layar laptop dilampirkan di pesan berikutnya.");
+        assert_eq!(*h.shot_from.lock().unwrap(), ["layar"]);
+        // a glasses-only or webcam-only desktop has no screen tool
+        for cams in [vec!["kacamata"], vec!["webcam"], vec![]] {
+            assert!(!tool_names(&FakeHost { cams: Some(cams), ..Default::default() }).contains(&"lihat_layar".to_string()));
+        }
     }
 
     #[test]

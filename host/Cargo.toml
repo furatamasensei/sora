@@ -8,7 +8,7 @@ description = "Yui on a computer: link to the glasses, presence, voice pipeline 
 btleplug = "0.11"
 cpal = "0.15"
 futures = "0.3"
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2"
 nnnoiseless = { version = "0.5.2", default-features = false }
 nokhwa = { version = "0.10", features = ["input-native"] }
@@ -24,3 +24,7 @@ yui-core = { path = "../core", features = ["ureq"] }
 
 [dev-dependencies]
 yui-core = { path = "../core", features = ["ureq", "tract"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# xdg-desktop-portal screenshot (Wayland/GNOME); no gtk4/pipewire: zbus only.
+ashpd = { version = "0.14", default-features = false, features = ["screenshot", "tokio"] }
