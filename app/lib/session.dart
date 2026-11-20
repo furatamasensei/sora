@@ -220,3 +220,67 @@ Future<String> _desktopIdToken() async {
     await server.close(force: true);
   }
 }
+
+// Signing a computer in with the phone (like WhatsApp Web): the computer shows a one-time code as a QR, the
+// signed-in phone approves it, the computer's poll then gets its own session for the same account.
+
+const loginQrPrefix = 'sorarin-login:';
+final _loginCode = RegExp(r'^[A-Za-z0-9_-]{43}$');
+
+/// The code in a scanned Sorarin login QR, or null for any other QR.
+String? loginCodeFrom(String scanned) {
+  if (!scanned.startsWith(loginQrPrefix)) return null;
+  final code = scanned.substring(loginQrPrefix.length);
+  return _loginCode.hasMatch(code) ? code : null;
+}
+
+/// The computer's code has run out: make a new one.
+class LoginCodeExpired implements Exception {}
+
+/// A call to the server without a session: (HTTP status, decoded body or null).
+Future<(int, Map?)> _publicCall(String method, String path) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+  try {
+    final req = await client.openUrl(method, Uri.parse('$sorarinServer$path'));
+    final res = await req.close();
+    final text = await res.transform(utf8.decoder).join();
+    Map? body;
+    try {
+      body = jsonDecode(text) as Map;
+    } catch (_) {} // not JSON (e.g. a proxy's error page)
+    return (res.statusCode, body);
+  } finally {
+    client.close();
+  }
+}
+
+/// A fresh one-time code for the computer's QR.
+Future<String> newLoginCode() async {
+  final (status, body) = await _publicCall('POST', '/auth/qr');
+  if (status != 200 || body == null) throw body?['error'] ?? 'server menolak ($status)';
+  return body['code'] as String;
+}
+
+/// The session once the phone has approved [code] (saved, with the profile, like a Google sign-in); null while
+/// it waits. Throws [LoginCodeExpired] when the code has run out.
+Future<String?> pollLoginCode(String code) async {
+  final (status, body) = await _publicCall('GET', '/auth/qr/$code');
+  if (status == 202) return null;
+  if (status == 410) throw LoginCodeExpired();
+  if (status != 200 || body == null) throw body?['error'] ?? 'server menolak ($status)';
+  final token = body['token'] as String;
+  final (name, email) = ('${body['name'] ?? ''}', '${body['email']}');
+  await (await SharedPreferences.getInstance())
+      .setString('profile', Profile(name.isEmpty ? email : name, email, body['photo'] as String?).toJson());
+  await _store.write(key: 'session', value: token);
+  return token;
+}
+
+/// The phone approves a computer's code: that computer signs in to this account.
+Future<void> approveLoginCode(String code) async {
+  final p = await profile();
+  final (status, body) =
+      await api('POST', '/auth/qr/approve', body: {'code': code, 'name': p?.name ?? '', 'photo': p?.photo});
+  if (status == 401) throw 'sesi HP habis, masuk lagi dulu';
+  if (status != 204) throw (body is Map ? body['error'] : null) ?? 'server menolak ($status)';
+}

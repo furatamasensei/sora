@@ -1,6 +1,7 @@
 // Sora's home on every device: sign-in, first-use onboarding, then the orb with its menu. What differs per platform
 // (permissions, the link to the glasses, the brain) comes from the `Engine`.
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInException, GoogleSignInExceptionCode;
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import 'common.dart';
 import 'engine.dart';
 import 'glasses.dart';
 import 'onboarding.dart';
+import 'qr_login.dart';
 import 'session.dart';
 import 'settings.dart';
 import 'voice_glow.dart';
@@ -276,6 +278,12 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  /// The computer's other way in: the signed-in phone scans a QR.
+  Future<void> _qr() async {
+    final token = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const QrLoginPage()));
+    if (token != null && mounted) Navigator.pop(context, token);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -318,6 +326,17 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         // a computer signs in in the browser: closing that tab must not leave this waiting
                         if (_busy && signInCancellable) TextButton(onPressed: cancelSignIn, child: const Text('Batal')),
+                        if (!Platform.isAndroid) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _busy ? null : _qr,
+                              icon: const Icon(TablerIcons.qrcode, size: 20),
+                              label: const Text('Masuk dengan QR'),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
