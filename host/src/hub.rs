@@ -938,7 +938,12 @@ impl Hub {
         }
         let share = crate::denoise::voice_share(&u.pcm);
         if share < MIN_VOICE_SHARE {
-            self.log(format!("🔇 diabaikan: bukan suara orang ({:.0}% suara)", share * 100.0));
+            let telinga = if ear == ears::GLASSES { "kacamata" } else { "laptop" };
+            let detik = u.pcm.len() as f32 / MIC_RATE as f32;
+            self.log(format!(
+                "🔇 diabaikan: bukan suara orang ({:.0}% suara, telinga {telinga}, {detik:.1} s)",
+                share * 100.0
+            ));
             return;
         }
         // The reply follows the winning ear: out of the glasses' speaker when they heard it and are linked.
