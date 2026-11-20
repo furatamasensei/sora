@@ -397,14 +397,14 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 vad = Vad::default();
                 continue;
             }
-            // The laptop or the glasses may have heard it too: the clearest one answers.
+            // The laptop or the glasses may have heard it too: the nearest one answers.
             if let (Listen::Idle, Some(l)) = (listen, &lan) {
                 let (score, end, at) = (yui_core::claim::clarity(&u.pcm, noise), yui_core::claim::ended_ms(u.tail_secs), Instant::now());
                 if l.claim(score, end) {
                     std::thread::sleep(yui_core::claim::WINDOW);
                     log(l.verdict(score, end));
                     if l.beaten(score, end, at) {
-                        log("🤝 perangkat lain mendengar lebih jelas, dia yang menjawab");
+                        log("🤝 perangkat lain lebih dekat ke pengguna, dia yang menjawab");
                         continue;
                     }
                 }

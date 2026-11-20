@@ -606,7 +606,7 @@ impl Hub {
                 self.log(v);
             }
             if self.lan.as_ref().is_some_and(|l| l.beaten(score, end, at)) {
-                self.log("🤝 perangkat lain mendengar lebih jelas, dia yang menjawab");
+                self.log("🤝 perangkat lain lebih dekat ke pengguna, dia yang menjawab");
                 self.listen = Listen::Idle;
                 self.pending = None; // what followed belongs to that conversation too
             } else if let Ok(a) = &self.ai {

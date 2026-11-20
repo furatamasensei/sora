@@ -330,14 +330,14 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
         }
         tick(&mut listen, &mut cam_until, &vad);
         for u in done {
-            // The laptop or the phone may have heard it too: the clearest one answers.
+            // The laptop or the phone may have heard it too: the nearest one answers.
             if let (Listen::Idle, Some(l)) = (listen, &lan) {
                 let (score, end, at) = (yui_core::claim::clarity(&u.pcm, vad.noise()), yui_core::claim::ended_ms(u.tail_secs), Instant::now());
                 if l.claim(score, end) {
                     std::thread::sleep(yui_core::claim::WINDOW);
                     h.event(Event::Log(l.verdict(score, end)));
                     if l.beaten(score, end, at) {
-                        h.event(Event::Log("🤝 perangkat lain mendengar lebih jelas, dia yang menjawab".into()));
+                        h.event(Event::Log("🤝 perangkat lain lebih dekat ke pengguna, dia yang menjawab".into()));
                         continue;
                     }
                 }

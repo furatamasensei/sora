@@ -1,6 +1,7 @@
 //! Several brains can hear the same "hey sora": the laptop (its mic and the glasses'), the glasses on
-//! their own, the phone. Each tells the others on the LAN how clearly it heard an utterance; only the
-//! clearest answers. A brain waits for rival claims only when it has heard another brain lately.
+//! their own, the phone. Each claims an utterance on the LAN; the device nearest the user answers (the
+//! glasses, then the phone, then the laptop), and clarity only decides between two of the same kind. A
+//! brain waits for rival claims only when it has heard another brain lately.
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -30,7 +31,8 @@ pub fn ended_ms(tail_secs: f32) -> i64 {
     now - (tail_secs * 1000.0) as i64
 }
 
-/// Tie-break: the glasses (mic at the mouth), then the phone, then the laptop.
+/// Primary key: the glasses (mic at the mouth), then the phone, then the laptop. Loudness is not
+/// comparable across devices (a desk mic's AGC always beats a phone in hand), so priority decides first.
 fn rank(device: &str) -> u8 {
     match device {
         "kacamata" => 3,
@@ -100,11 +102,16 @@ impl Claims {
         best.iter().map(|(d, s)| format!("{d} {s:.1}")).collect::<Vec<_>>().join(", ")
     }
 
-    /// The sentence that ended at `end`, which we claimed at `claimed`, is someone else's to answer: they
-    /// heard it more clearly (ties: by [`rank`]), or claimed it more than [`WINDOW`] before us, so they
-    /// have already gone ahead without seeing our claim.
+    /// The sentence that ended at `end`, which we claimed at `claimed`, is someone else's to answer: their
+    /// device is nearer the user ([`rank`]), or the same kind and they heard it more clearly (equal clarity:
+    /// by device name, so exactly one of two equal-rank equal-score devices answers), or they claimed it more
+    /// than [`WINDOW`] before us, so they have already gone ahead without seeing our claim.
     pub fn beaten(&self, me: &str, score: f32, end: i64, claimed: Instant) -> bool {
-        self.same(end).any(|c| c.score > score || (c.score == score && rank(&c.dev) > rank(me)) || c.got + WINDOW < claimed)
+        let mine = rank(me);
+        self.same(end).any(|c| {
+            let theirs = rank(&c.dev);
+            theirs > mine || (theirs == mine && (c.score > score || (c.score == score && c.dev.as_str() > me))) || c.got + WINDOW < claimed
+        })
     }
 }
 
@@ -229,10 +236,47 @@ mod tests {
     #[test]
     fn clearer_rival_wins_same_sentence_only() {
         let (mut c, t) = (Claims::default(), Instant::now());
-        c.heard(&format!("sora-claim hp 5.000 {}", END + 200), "laptop", t);
+        c.heard(&format!("sora-claim pc 5.000 {}", END + 200), "laptop", t);
         assert!(c.beaten("laptop", 3.0, END, t));
         assert!(!c.beaten("laptop", 6.0, END, t));
         assert!(!c.beaten("laptop", 3.0, END + 2000, t)); // a later sentence
+    }
+
+    #[test]
+    fn closer_device_wins_even_when_less_clear() {
+        // The phone in hand hears it quieter than the laptop's AGC'd desk mic, and still answers.
+        let (mut c, t) = (Claims::default(), Instant::now());
+        c.heard(&format!("sora-claim hp 1.000 {END}"), "laptop", t);
+        assert!(c.beaten("laptop", 9.0, END, t));
+    }
+
+    #[test]
+    fn glasses_beat_everyone_regardless_of_clarity() {
+        let (mut c, t) = (Claims::default(), Instant::now());
+        c.heard(&format!("sora-claim hp 8.000 {END}"), "kacamata", t);
+        c.heard(&format!("sora-claim laptop 9.000 {END}"), "kacamata", t);
+        assert!(!c.beaten("kacamata", 1.0, END, t));
+    }
+
+    #[test]
+    fn same_kind_still_uses_clarity() {
+        let (mut c, t) = (Claims::default(), Instant::now());
+        c.heard(&format!("sora-claim pc 9.000 {END}"), "laptop", t);
+        assert!(c.beaten("laptop", 3.0, END, t));
+        let mut d = Claims::default();
+        d.heard(&format!("sora-claim pc 1.000 {END}"), "laptop", t);
+        assert!(!d.beaten("laptop", 3.0, END, t));
+    }
+
+    #[test]
+    fn equal_rank_and_score_goes_by_name_once() {
+        // Two rank-1 devices at the same 3-decimal score: the name decides, so exactly one answers.
+        let (mut c, t) = (Claims::default(), Instant::now());
+        c.heard(&format!("sora-claim pc 5.123 {END}"), "lp", t);
+        assert!(c.beaten("lp", 5.123, END, t));
+        let mut d = Claims::default();
+        d.heard(&format!("sora-claim lp 5.123 {END}"), "pc", t);
+        assert!(!d.beaten("pc", 5.123, END, t));
     }
 
     #[test]
