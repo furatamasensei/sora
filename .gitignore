@@ -7,3 +7,4 @@ host/models/*.bin
 *.apk
 # Android Gradle output
 app/android/build/
+.neon
