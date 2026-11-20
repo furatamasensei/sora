@@ -229,9 +229,13 @@ pub struct Segmenter {
     rhythm: Arc<Mutex<Rhythm>>,
     /// The long-turn warning is once per turn, not per frame.
     warned: bool,
+    /// This turn just cut Sora off: wait longer before ending it (see [`Segmenter::hold`]).
+    patient: bool,
 }
 
 impl Segmenter {
+
+
     pub fn new(vad: Silero) -> Self {
         Self::sharing(vad, Arc::new(Mutex::new(Rhythm::default())))
     }
@@ -248,12 +252,29 @@ impl Segmenter {
             cal: Calibration::new(),
             rhythm,
             warned: false,
+            patient: false,
         }
     }
 
     /// Speech probability of a finished clip (the post-hoc gate); the live state is untouched.
     pub fn prob(&mut self, pcm: &[i16]) -> f32 {
         self.vad.speech_prob(pcm)
+    }
+
+    /// Inside a turn right now (it opened and has not ended yet).
+    pub fn speaking(&self) -> bool {
+        self.in_speech
+    }
+
+    /// The turn in progress just interrupted the reply: people pause right after cutting in ("eh…
+    /// maksud gua…"); measured, the turn ended 0.2 s after the cut and the rest became a second turn.
+    pub fn hold(&mut self) {
+        self.patient = self.in_speech;
+    }
+
+    /// The turn in progress so far, pre-roll included.
+    pub fn current(&self) -> &[i16] {
+        &self.pcm
     }
 
     /// Feed mic audio (16 kHz mono); returns the turns that just ended.
@@ -312,7 +333,13 @@ impl Segmenter {
         self.silence_run += 1;
         let need = {
             let rhythm = self.rhythm.lock().unwrap();
-            let grace = if self.turn_looks_complete() { 0 } else { (GRACE_MS / FRAME_MS).round() as usize };
+            let grace = if self.patient {
+                (MAX_QUIET_MS / FRAME_MS).round() as usize
+            } else if self.turn_looks_complete() {
+                0
+            } else {
+                (GRACE_MS / FRAME_MS).round() as usize
+            };
             rhythm.quiet_frames() + grace
         };
         if self.silence_run < need {
@@ -323,6 +350,7 @@ impl Segmenter {
         self.speech_run = 0;
         self.silence_run = 0;
         self.warned = false;
+        self.patient = false;
         let pcm = std::mem::replace(&mut self.pcm, Vec::with_capacity(16_000 * 5));
         Some(Utterance { pcm, tail_secs: tail as f32 * FRAME_MS / 1000.0 })
     }
@@ -540,7 +568,7 @@ mod tests {
         for _ in 0..600 {
             cal.push(0.02);
         }
-        assert!((cal.start - 0.50).abs() < 0.01, "start {}", cal.start);
+        assert!((cal.start - START_MIN).abs() < 0.01, "start {}", cal.start);
         assert!((cal.end - 0.25).abs() < 0.01, "end {}", cal.end);
     }
 

@@ -256,6 +256,10 @@ pub struct Hub {
     barge_id: u64,
     /// The utterance in progress was already sent for an early barge-in check.
     barge_early: bool,
+    /// An early barge-in cut the reply: the turn in progress is the owner's next command.
+    barge_cut: bool,
+    /// The laptop mic is PipeWire's echo-cancelled source: it no longer hears Sora's own reply.
+    aec: bool,
     usd: f64,
     searches: u32,
     log: VecDeque<String>,
@@ -334,6 +338,8 @@ impl Hub {
             barge: None,
             barge_id: 0,
             barge_early: false,
+            barge_cut: false,
+            aec: false,
             usd: 0.0,
             searches: 0,
             log: VecDeque::new(),
@@ -766,7 +772,8 @@ impl Hub {
             Ok((rx, desc)) => {
                 self.laptop_mic = Some(rx);
                 self.mic_err = None;
-                self.log(format!("🎙 mic laptop: {desc}"));
+                self.aec = aec_default_source();
+                self.log(format!("🎙 mic laptop: {desc}{}", if self.aec { " (echo cancel)" } else { "" }));
             }
             Err(e) if self.mic_err.as_ref() == Some(&e) => {}
             Err(e) => {
@@ -947,10 +954,11 @@ impl Hub {
         self.glasses_saying || assistant::speak_level() > 0.0
     }
 
-    /// While the reply plays on speakers, the mic hears Sora itself; the voiceprint is the only
-    /// separator (its own voice scores low against the owner). Any-speech trust made Sora cut itself.
-    fn trusted(&self) -> bool {
-        false
+    /// While the reply plays on speakers, a plain mic hears Sora itself and the voiceprint is the only
+    /// separator (any-speech trust made Sora cut itself). The echo-cancelled laptop mic doesn't hear the
+    /// reply (measured: ~75 dB → ~50 dB), so there any speech is the user; the glasses' mic has no AEC.
+    fn trusted(&self, ear: usize) -> bool {
+        ear == ears::LAPTOP && self.aec
     }
 
     /// Mic audio from one ear (the glasses' stream, or the laptop's own mic).
@@ -1022,14 +1030,28 @@ impl Hub {
         }
         // Barge-in: 1.5 s into speech while it's answering, ask whose voice it is, so a "stop / bukan
         // itu…" cuts the reply off without waiting for the sentence to end.
-        if !self.speaking() {
+        // Trusted (echo-cancelled): Silero's open turn decides, 0.6 s in (pre-roll included), no voiceprint.
+        let trusted = self.trusted(ear);
+        let seg = self.seg[ear].as_ref().filter(|_| trusted);
+        let speaking = seg.map_or_else(|| self.speaking(), |g| g.speaking());
+        let (heard, need) = match seg {
+            Some(g) => (g.current().len(), MIC_RATE as usize * 6 / 10),
+            None => (self.ears[ear].current().len(), speaker::PART),
+        };
+        if !speaking {
             self.barge_early = false;
-        } else if self.listen == Listen::Busy && self.reply_audible() && !self.barge_early && self.ears[ear].current().len() >= speaker::PART {
+        } else if self.listen == Listen::Busy && self.reply_audible() && !self.barge_early && heard >= need {
             self.barge_early = true;
             self.barge_id += 1;
-            let (id, pcm) = (self.barge_id, self.ears[ear].current().to_vec());
+            let pcm = match self.seg[ear].as_ref().filter(|_| trusted) {
+                Some(g) => g.current().to_vec(),
+                None => self.ears[ear].current().to_vec(),
+            };
             if let Ok(a) = &self.ai {
-                a.check_barge(id, pcm, self.trusted());
+                a.check_barge(self.barge_id, pcm, trusted);
+            }
+            if let Some(g) = self.seg[ear].as_mut().filter(|_| trusted) {
+                g.hold();
             }
         }
         for u in done {
@@ -1095,6 +1117,13 @@ impl Hub {
             self.log(format!("👂 skor wake maks {max:.2}"));
         }
         let photo = self.mark_at(u.tail_secs);
+        // The words that cut the reply off: the owner is already proven, so no noise or voiceprint gate;
+        // sent once the cancelled job has wound down (`flush_barge`).
+        if std::mem::take(&mut self.barge_cut) {
+            self.barge = Some((0, u.pcm, photo, Some(true)));
+            self.flush_barge();
+            return;
+        }
         if self.listen == Listen::Idle && self.ai.is_ok() {
             if std::mem::take(&mut self.kws_woke) {
                 // The detector already acked this phrase: skip the Whisper wake check, it's a command.
@@ -1143,7 +1172,7 @@ impl Hub {
                     return;
                 }
                 self.barge_id += 1;
-                a.check_barge(self.barge_id, u.pcm.clone(), self.trusted());
+                a.check_barge(self.barge_id, u.pcm.clone(), self.trusted(ear));
                 self.barge = Some((self.barge_id, u.pcm, photo, None));
             }
         }
@@ -1297,6 +1326,14 @@ impl Hub {
             Out::VoiceSaved => self.voice_saved += 1,
             Out::Barge { id, owner } => {
                 if owner {
+                    // The cut-in was the owner: its words are the next command, not a voiceprint retry
+                    // (seen: rejected at 0.27 once the 8 s wake window had passed).
+                    if let Ok(a) = &self.ai {
+                        a.send(Job::TrustOwner);
+                    }
+                    // Cut early, mid-turn: the rest of that turn is the command (a finished turn's
+                    // verdict is matched in `self.barge` below instead).
+                    self.barge_cut = self.barge.as_ref().is_none_or(|b| b.0 != id);
                     self.log(format!(
                         "⏹ dipotong oleh suara pemilik (level {:.2}, kacamata {})",
                         assistant::speak_level(),
@@ -1394,6 +1431,15 @@ fn env_var(key: &str) -> Option<String> {
 pub fn fmt_uptime(ms: u64) -> String {
     let s = ms / 1000;
     format!("{}j {}m {}d", s / 3600, s / 60 % 60, s % 60)
+}
+
+/// The default input is PipeWire's echo-cancel source (see `host/linux/echo-cancel.conf`).
+/// shortcut: asks `wpctl` once when the mic opens, Linux/PipeWire only; elsewhere false (voiceprint barge).
+fn aec_default_source() -> bool {
+    std::process::Command::new("wpctl")
+        .args(["inspect", "@DEFAULT_AUDIO_SOURCE@"])
+        .output()
+        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("echo-cancel"))
 }
 
 #[cfg(test)]
