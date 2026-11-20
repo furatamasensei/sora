@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
@@ -115,6 +116,69 @@ class _QrLoginPageState extends State<QrLoginPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The phone's side: scans a computer's QR and signs that computer in to this account.
+class ScanLoginPage extends StatefulWidget {
+  const ScanLoginPage({super.key});
+
+  @override
+  State<ScanLoginPage> createState() => _ScanLoginPageState();
+}
+
+class _ScanLoginPageState extends State<ScanLoginPage> {
+  final _scanner = MobileScannerController();
+  String _status = 'Arahkan kamera ke QR di komputer';
+  bool _busy = false, _done = false;
+
+  @override
+  void dispose() {
+    _scanner.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onDetect(BarcodeCapture capture) async {
+    if (_busy || _done) return;
+    // any other QR (WiFi, links) is ignored: the camera keeps looking
+    final code = capture.barcodes.map((b) => loginCodeFrom(b.rawValue ?? '')).nonNulls.firstOrNull;
+    if (code == null) return;
+    setState(() {
+      _busy = true;
+      _status = 'Menautkan…';
+    });
+    try {
+      await approveLoginCode(code);
+      await _scanner.stop();
+      if (!mounted) return;
+      setState(() {
+        _done = true;
+        _status = 'Komputer sudah masuk';
+      });
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) setState(() => _status = 'Gagal: $e. Coba pindai lagi.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tautkan komputer')),
+      body: Column(
+        children: [
+          Expanded(child: MobileScanner(controller: _scanner, onDetect: _onDetect)),
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(_status, textAlign: TextAlign.center, style: t.bodyLarge),
+          ),
+        ],
       ),
     );
   }

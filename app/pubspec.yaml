@@ -55,6 +55,7 @@ dependencies:
   network_info_plus: ^8.2.1
   crypto: ^3.0.8
   universal_ble: ^3.1.0
+  mobile_scanner: ^7.5.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -160,6 +160,15 @@ class SoraHomeState extends State<SoraHome> {
                   _push(GlassesPage(bridge: engine.pairFeed, signedOut: signInAgain));
                 },
               ),
+              if (Platform.isAndroid)
+                ListTile(
+                  leading: const Icon(TablerIcons.deviceDesktop),
+                  title: const Text('Tautkan komputer'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _push(const ScanLoginPage());
+                  },
+                ),
               ListTile(
                 leading: const Icon(TablerIcons.settings),
                 title: const Text('Pengaturan'),
