@@ -30,7 +30,12 @@ mengenali perangkat.
 ## Server
 - Kode: 32 byte acak (base64url), berlaku 120 detik, disimpan di `login-codes/<code>.json`
   `{exp, approved: null | {sub, email, name, photo}}`. Kode itu satu-satunya rahasia, jadi panjang (tidak bisa ditebak).
-- `approve` hanya untuk token sesi (bukan token kacamata), kode harus ada, belum kedaluwarsa, belum disetujui.
+- `approve` hanya untuk token sesi (bukan token kacamata), kode harus ada dan belum kedaluwarsa. **HP yang lebih
+  dulu memindai menang** dan QR yang sudah dipindai tidak bisa dipindai lagi (pemilik): persetujuan ditulis ke
+  `login-codes/<code>.approved.json` dengan `If-None-Match: *` (atomik di R2), HP berikutnya mendapat
+  `400 "QR sudah dipindai HP lain"`.
+- Polling butuh rahasia `x-qr-secret` dari `POST /auth/qr` yang tidak ada di QR (hash-nya disimpan), jadi orang
+  yang hanya melihat layar tidak bisa mengambil sesinya.
 - `GET` yang mendapati kode sudah disetujui menerbitkan sesi baru untuk `sub`/`email` itu dan **menghapus kode**
   (sekali pakai). Nama dan foto dari HP hanya untuk profil di desktop (bukan rahasia).
 
