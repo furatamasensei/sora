@@ -291,6 +291,9 @@ abstract class Engine extends ChangeNotifier {
   void setThreshold(double v);
   void setSpeak(bool on);
 
+  /// The owner's voiceprint from the account (`Voiceprint::to_json`): used instead of recording it here.
+  void setVoiceprint(String json);
+
   /// An onboarding clip in Sora's voice (24 kHz mono PCM16); empty = stop.
   void play(Uint8List pcm);
   void clearNotice();

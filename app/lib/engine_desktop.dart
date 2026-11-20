@@ -12,6 +12,7 @@ import 'package:universal_ble/universal_ble.dart' show AvailabilityState, Univer
 import 'bridge.dart';
 import 'engine.dart';
 import 'glasses.dart' show PairFeed;
+import 'settings_sync.dart';
 import 'src/bindings/bindings.dart';
 
 /// The unpaired glasses for the pairing page, from whichever link hears them: USB (the hub forwards their
@@ -76,6 +77,7 @@ class DesktopEngine extends Engine {
         notifyListeners();
       }, onError: (_) {}),
     );
+    _subs.add(VoiceprintSaved.rustSignalStream.listen((p) => pushSettings({'voiceprint': p.message.json})));
     _subs.add(PhotoBlob.rustSignalStream.listen((p) => photos[p.message.id] = p.binary));
     _subs.add(ScanBlob.rustSignalStream.listen((p) => _feed.scan.value = (p.message.w, p.message.h, p.binary)));
   }
@@ -199,7 +201,13 @@ class DesktopEngine extends Engine {
   @override
   void setThreshold(double v) => UiCommandSetThreshold(value: v).sendSignalToRust();
   @override
-  void setSpeak(bool on) => UiCommandSetSpeak(on: on).sendSignalToRust();
+  void setSpeak(bool on) {
+    UiCommandSetSpeak(on: on).sendSignalToRust();
+    pushSettings({'speak': on});
+  }
+
+  @override
+  void setVoiceprint(String json) => UiCommandSetVoiceprint(json: json).sendSignalToRust();
   @override
   void play(Uint8List pcm) => PhonePlay().sendSignalToRust(pcm);
   @override

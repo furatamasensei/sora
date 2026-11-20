@@ -18,6 +18,7 @@ import 'package:universal_ble/universal_ble.dart' show AvailabilityState, Univer
 import 'bridge.dart';
 import 'engine.dart';
 import 'glasses.dart' show PairFeed;
+import 'settings_sync.dart';
 import 'session.dart';
 import 'src/bindings/bindings.dart';
 import 'tools.dart';
@@ -47,6 +48,7 @@ class PhoneEngine extends Engine {
         publish(SoraView.fromPhone(p.message));
       }),
     );
+    _subs.add(VoiceprintSaved.rustSignalStream.listen((p) => pushSettings({'voiceprint': p.message.json})));
     _subs.add(
       PhoneToolCall.rustSignalStream.listen((p) async {
         final c = p.message;
@@ -221,7 +223,13 @@ class PhoneEngine extends Engine {
   @override
   void setThreshold(double v) => PhoneCommandSetThreshold(value: v).sendSignalToRust();
   @override
-  void setSpeak(bool on) => PhoneCommandSetSpeak(on: on).sendSignalToRust();
+  void setSpeak(bool on) {
+    PhoneCommandSetSpeak(on: on).sendSignalToRust();
+    pushSettings({'speak': on});
+  }
+
+  @override
+  void setVoiceprint(String json) => PhoneCommandSetVoiceprint(json: json).sendSignalToRust();
   @override
   void play(Uint8List pcm) => PhonePlay().sendSignalToRust(pcm);
   @override

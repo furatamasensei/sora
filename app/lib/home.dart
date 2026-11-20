@@ -15,6 +15,7 @@ import 'onboarding.dart';
 import 'qr_login.dart';
 import 'session.dart';
 import 'settings.dart';
+import 'settings_sync.dart';
 import 'voice_glow.dart';
 import 'voice_ring.dart';
 
@@ -94,6 +95,11 @@ class SoraHomeState extends State<SoraHome> {
     }
     unawaited(profile().then((p) => mounted ? setState(() => profile_ = p) : null));
     await engine.refreshPermissions();
+    // set up on another device already: its voiceprint is used here, no recording again
+    final synced = await pullSettings();
+    final vp = synced?['voiceprint'];
+    final inherited = vp is String && vp.isNotEmpty;
+    if (inherited) engine.setVoiceprint(vp);
     final prefs = await SharedPreferences.getInstance();
     final first = prefs.getBool('onboarded') != true;
     if (mounted && first) {
@@ -102,7 +108,7 @@ class SoraHomeState extends State<SoraHome> {
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => PopScope(canPop: false, child: Onboarding(home: this)),
+          builder: (_) => PopScope(canPop: false, child: Onboarding(home: this, inherited: inherited)),
         ),
       );
       engine.holdStart = false;
@@ -113,6 +119,8 @@ class SoraHomeState extends State<SoraHome> {
     }
     if (mounted) setState(() => _ready = true);
     if (session != null) await engine.start(session!);
+    final speak = synced?['speak'];
+    if (speak is bool) engine.setSpeak(speak);
   }
 
   void _push(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
