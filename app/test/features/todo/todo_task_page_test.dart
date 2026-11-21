@@ -65,12 +65,24 @@ void main() {
         reason: 'subtasks hang on tree lines like the list page rows');
     expect(find.ancestor(of: find.byType(AddTaskCard), matching: find.byType(TreeBranch)), findsOneWidget, reason: 'the add row too');
     expect(find.widgetWithText(AttachmentChip, 'brief.pdf'), findsOneWidget, reason: 'the same chip as the list');
-    for (final tip in ['Ubah', 'Atur tenggat', 'Tag', 'Lampiran', 'Hapus']) {
-      expect(find.byTooltip(tip), findsOneWidget, reason: tip);
+    // only delete stays in the app bar; everything else is tapped where it shows
+    expect(find.byTooltip('Hapus'), findsOneWidget);
+    for (final tip in ['Ubah', 'Atur tenggat', 'Tag', 'Lampiran']) {
+      expect(find.byTooltip(tip), findsNothing, reason: tip);
     }
-    await t.tap(find.byTooltip('Lampiran'));
+    await t.tap(find.text('kerja'));
+    await t.tap(find.text('Tenggat'));
+    await t.tap(find.text('Lampiran'));
     await t.tap(find.text('brief.pdf'));
-    expect(calls, ['attach proyek', 'open brief.pdf']);
+    expect(calls, ['tags proyek', 'due proyek', 'attach proyek', 'open brief.pdf']);
+  });
+
+  testWidgets('with no tags yet, the "Tag" chip adds them', (t) async {
+    final (cubit, calls) = await open(t);
+    await cubit.setTagsAt(['proyek'], const []);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tag'));
+    expect(calls, ['tags proyek']);
   });
 
   testWidgets('a subtask opens its own page', (t) async {
@@ -83,10 +95,11 @@ void main() {
 
   testWidgets('rename keeps the page on the renamed task', (t) async {
     final (cubit, _) = await open(t);
-    await t.tap(find.byTooltip('Ubah'));
+    // a tap on the title edits it in place; Enter applies
+    await t.tap(find.text('proyek'));
     await t.pumpAndSettle();
-    await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'proyek baru');
-    await t.tap(find.text('Simpan'));
+    await t.enterText(find.widgetWithText(TextField, 'proyek'), 'proyek baru');
+    await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
     expect(cubit.state.items.single.text, 'proyek baru');
     expect(find.text('proyek baru'), findsOneWidget);

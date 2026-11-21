@@ -7,6 +7,7 @@ import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
 import '../bloc/todo_list_cubit.dart';
 import '../data/todo_item.dart';
+import 'widgets/add_chip.dart';
 import 'widgets/add_task_card.dart';
 import 'widgets/attachment_chip.dart';
 import 'widgets/creator_chip.dart';
@@ -71,13 +72,10 @@ class _TaskState extends State<_Task> {
     });
   }
 
-  Future<void> _rename(TodoItem item) async {
-    final to = await askText(context, title: 'Ubah tugas', action: 'Simpan', initial: item.text);
-    final t = to?.trim() ?? '';
-    if (!mounted || t.isEmpty || t == item.text) return;
-    final renamed = [..._path.sublist(0, _path.length - 1), t];
-    setState(() => _path = renamed); // before the cubit emits, so the page finds it under its new name
-    await _cubit.renameAt([..._path.sublist(0, _path.length - 1), item.text], t);
+  Future<void> _rename(TodoItem item, String t) async {
+    final parent = _path.sublist(0, _path.length - 1);
+    setState(() => _path = [...parent, t]); // before the cubit emits, so the page finds it under its new name
+    await _cubit.renameAt([...parent, item.text], t);
   }
 
   Future<void> _delete(TodoItem item) async {
@@ -99,21 +97,6 @@ class _TaskState extends State<_Task> {
       return Scaffold(
         appBar: AppBar(
           actions: [
-            IconButton(tooltip: 'Ubah', icon: const Icon(TablerIcons.pencil), onPressed: () => _rename(item)),
-            if (item.due == null)
-              IconButton(tooltip: 'Atur tenggat', icon: const Icon(TablerIcons.calendarEvent), onPressed: () => _actions.pickDue(_path, item))
-            else
-              PopupMenuButton<bool>(
-                tooltip: 'Tenggat',
-                icon: const Icon(TablerIcons.calendarEvent),
-                onSelected: (clear) => clear ? _actions.clearDue(_path) : _actions.pickDue(_path, item),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: false, child: Text('Ubah tenggat')),
-                  PopupMenuItem(value: true, child: Text('Hapus tenggat')),
-                ],
-              ),
-            IconButton(tooltip: 'Tag', icon: const Icon(Icons.sell_outlined), onPressed: () => _actions.tags(_path, item)),
-            IconButton(tooltip: 'Lampiran', icon: const Icon(TablerIcons.paperclip), onPressed: () => _actions.attach(_path)),
             IconButton(tooltip: 'Hapus', icon: const Icon(TablerIcons.trash), onPressed: () => _delete(item)),
           ],
         ),
@@ -162,16 +145,34 @@ class _TaskState extends State<_Task> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
+        // every piece shown is where it is changed: title, deadline, tags, attachments; "+" chips add what is missing
         TaskHeader(
           title: item.text,
           done: done,
           onToggle: () => _actions.toggle(_path, item),
+          onRename: (t) => _rename(item, t),
           chips: [
             CreatorChip(by: item.by),
-            if (item.due != null) DueChips(due: item.due!, hasTime: item.dueHasTime, done: item.done),
-            for (final t in item.tags) TagChip(t, color: widget.args.tags[t]),
+            if (item.due == null)
+              AddChip(icon: TablerIcons.calendarEvent, label: 'Tenggat', onTap: () => _actions.pickDue(_path, item))
+            else
+              PopupMenuButton<bool>(
+                tooltip: 'Tenggat',
+                onSelected: (clear) => clear ? _actions.clearDue(_path) : _actions.pickDue(_path, item),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: false, child: Text('Ubah tenggat')),
+                  PopupMenuItem(value: true, child: Text('Hapus tenggat')),
+                ],
+                child: DueChips(due: item.due!, hasTime: item.dueHasTime, done: item.done),
+              ),
+            if (item.tags.isEmpty)
+              AddChip(icon: Icons.sell_outlined, label: 'Tag', onTap: () => _actions.tags(_path, item))
+            else
+              for (final t in item.tags)
+                GestureDetector(onTap: () => _actions.tags(_path, item), child: TagChip(t, color: widget.args.tags[t])),
             for (final a in item.attachments)
               AttachmentChip(a, onTap: () => _actions.openAttachment(a), onLongPress: () => _actions.removeAttachment(_path, a)),
+            AddChip(icon: TablerIcons.paperclip, label: 'Lampiran', onTap: () => _actions.attach(_path)),
           ],
         ),
         // subtasks nest one level: only a top-level task has them; the same tiles as in the list
