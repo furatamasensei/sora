@@ -101,6 +101,11 @@ Future<String?> _searchSong(String query) async {
 
 const _media = MethodChannel('yui/media');
 const _calendar = MethodChannel('yui/calendar');
+const _alarm = MethodChannel('yui/alarm');
+
+/// ISO weekdays (Monday = 1 … Sunday = 7) → java.util.Calendar numbers (Sunday = 1), as AlarmClock.EXTRA_DAYS wants.
+List<int> alarmDays(List<int> isoDays) =>
+    isoDays.where((d) => d >= 1 && d <= 7).map((d) => d % 7 + 1).toSet().toList();
 
 Map<String, dynamic> _fn(
   String name,
@@ -150,6 +155,27 @@ final List<Map<String, dynamic>> phoneTools = [
       'lokasi': _s('Opsional: tempat.'),
     },
     ['judul', 'mulai', 'selesai'],
+  ),
+  _fn(
+    'pasang_alarm',
+    'Pasang alarm di app Jam HP (berbunyi walau HP terkunci). Untuk "bangunin aku jam 5", "alarm jam 7 tiap hari kerja".',
+    {
+      'jam': {'type': 'integer', 'description': '0-23, waktu lokal.'},
+      'menit': {'type': 'integer', 'description': '0-59.'},
+      'label': _s('Opsional: nama alarm.'),
+      'hari': {
+        'type': 'array',
+        'items': {'type': 'integer', 'minimum': 1, 'maximum': 7},
+        'description': 'Opsional: hari berulang, ISO (1 = Senin … 7 = Minggu). Kosong = sekali saja.',
+      },
+    },
+    ['jam', 'menit'],
+  ),
+  _fn(
+    'pengingat',
+    'Buat pengingat: notifikasi di HP pada waktu tertentu (tersimpan di kalender). Untuk "ingetin aku …", termasuk "10 menit lagi" (hitung dari jam sekarang).',
+    {'isi': _s('Apa yang diingatkan.'), 'waktu': _s('Kapan, ISO 8601 lokal, mis. 2026-11-21T15:30.')},
+    ['isi', 'waktu'],
   ),
   _fn(
     'putar_musik',
@@ -268,6 +294,25 @@ Future<String> runPhoneTool(String name, Map<String, dynamic> a) async {
         'location': arg('lokasi'),
       });
       return 'Acara "${arg('judul')}" ditambahkan ke kalender $name.';
+    case 'pasang_alarm':
+      final h = (a['jam'] as num).toInt(), m = (a['menit'] as num).toInt();
+      if (h < 0 || h > 23 || m < 0 || m > 59) throw 'jam/menit tidak valid';
+      final days = alarmDays(
+        ((a['hari'] as List?) ?? const []).whereType<num>().map((d) => d.toInt()).toList(),
+      );
+      await _alarm.invokeMethod('set', {'hour': h, 'minute': m, 'label': arg('label'), 'days': days});
+      final hhmm = '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+      return 'Alarm $hhmm dipasang${days.isEmpty ? '' : ' (berulang)'} di app Jam.';
+    case 'pengingat':
+      final at = DateTime.parse(arg('waktu'));
+      final name = await _calendar.invokeMethod<String>('add', {
+        'title': arg('isi'),
+        'start': at.millisecondsSinceEpoch,
+        'end': at.add(const Duration(minutes: 5)).millisecondsSinceEpoch,
+        'location': '',
+        'remindMinutes': 0,
+      });
+      return 'Pengingat "${arg('isi')}" dipasang ${arg('waktu')} (kalender $name).';
     case 'putar_musik':
       final id = await _searchSong(arg('cari'));
       final uri = Uri.parse(

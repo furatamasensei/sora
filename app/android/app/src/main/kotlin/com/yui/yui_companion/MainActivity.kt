@@ -3,7 +3,9 @@ package com.yui.yui_companion
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
+import android.provider.AlarmClock
 import android.provider.CalendarContract
 import java.util.TimeZone
 import android.os.SystemClock
@@ -34,6 +36,25 @@ class MainActivity : FlutterActivity() {
             am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, key, 0))
             result.success(true)
         }
+        // Alarms go to the phone's own Clock app (rings on the lock screen); SKIP_UI keeps it out of sight.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yui/alarm").setMethodCallHandler { call, result ->
+            try {
+                val i = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                    putExtra(AlarmClock.EXTRA_HOUR, call.argument<Int>("hour")!!)
+                    putExtra(AlarmClock.EXTRA_MINUTES, call.argument<Int>("minute")!!)
+                    putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                    call.argument<String>("label")?.takeIf { it.isNotEmpty() }?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it) }
+                    call.argument<List<Int>>("days")?.takeIf { it.isNotEmpty() }?.let { putExtra(AlarmClock.EXTRA_DAYS, ArrayList(it)) }
+                }
+                if (i.resolveActivity(packageManager) == null) throw Exception("tidak ada app Jam yang menerima alarm")
+                // No NEW_TASK: the Clock's handler stacks on Sora's task and finishing it returns to Sora
+                // (with NEW_TASK it joined the Clock's task and left the alarm list in front).
+                startActivity(i)
+                result.success(true)
+            } catch (e: Exception) {
+                result.error("alarm", e.message, null)
+            }
+        }
         // Calendar straight from Android's CalendarContract (covers Google Calendar accounts synced to the
         // phone); the device_calendar plugin no longer builds with current Gradle.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yui/calendar").setMethodCallHandler { call, result ->
@@ -41,7 +62,8 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "events" -> result.success(events(call.argument<Long>("from")!!, call.argument<Long>("to")!!))
                     "add" -> result.success(
-                        add(call.argument<String>("title")!!, call.argument<Long>("start")!!, call.argument<Long>("end")!!, call.argument<String>("location") ?: "")
+                        add(call.argument<String>("title")!!, call.argument<Long>("start")!!, call.argument<Long>("end")!!, call.argument<String>("location") ?: "",
+                            call.argument<Int>("remindMinutes"))
                     )
                     else -> result.notImplemented()
                 }
@@ -68,8 +90,8 @@ class MainActivity : FlutterActivity() {
         return out
     }
 
-    /** Adds to the primary writable calendar; returns its name. */
-    private fun add(title: String, start: Long, end: Long, location: String): String {
+    /** Adds to the primary writable calendar, with a notification [remindMinutes] before when given; returns its name. */
+    private fun add(title: String, start: Long, end: Long, location: String, remindMinutes: Int?): String {
         val cols = arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.IS_PRIMARY)
         val where = "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ${CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR}"
         var id = -1L
@@ -91,7 +113,15 @@ class MainActivity : FlutterActivity() {
             put(CalendarContract.Events.EVENT_LOCATION, location)
             put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
         }
-        contentResolver.insert(CalendarContract.Events.CONTENT_URI, v) ?: throw Exception("gagal menyimpan acara")
+        val event = contentResolver.insert(CalendarContract.Events.CONTENT_URI, v) ?: throw Exception("gagal menyimpan acara")
+        if (remindMinutes != null) {
+            val r = ContentValues().apply {
+                put(CalendarContract.Reminders.EVENT_ID, ContentUris.parseId(event))
+                put(CalendarContract.Reminders.MINUTES, remindMinutes)
+                put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+            }
+            contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, r) ?: throw Exception("gagal memasang pengingat")
+        }
         return name
     }
 }
