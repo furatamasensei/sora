@@ -14,6 +14,7 @@ import 'widgets/due_chips.dart';
 import 'widgets/tag_chip.dart';
 import 'widgets/task_header.dart';
 import 'widgets/todo_item_tile.dart';
+import 'widgets/tree_branch.dart';
 
 /// What the list card does for a task, shared with its page so both behave the same (pickers, confirms, undo).
 class TodoTaskActions {
@@ -124,37 +125,40 @@ class _TaskState extends State<_Task> {
   /// The subtask being edited in place (long press), by its text.
   String? _editing;
 
+  /// A subtask row exactly like the list page's rows: on the tree line (28) with its card at 40, swipe to remove.
   Widget _subTile(TodoItem parent, TodoItem c, int index) {
     final path = [..._path, c.text];
-    return Padding(
+    return TreeBranch(
       key: ValueKey('s:${c.text}'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: TodoItemTile(
-        item: c,
-        index: index,
-        tagColors: widget.args.tags,
-        editing: _editing == c.text,
-        onToggle: () => _cubit.toggleAt(path),
-        onTap: () => context.push('/todo/task', extra: (cubit: _cubit, path: path, tags: widget.args.tags, actions: _actions)),
-        onEditMode: () => setState(() => _editing = _editing == c.text ? null : c.text),
-        onRename: (t) {
-          setState(() => _editing = null);
-          _cubit.renameAt(path, t);
-        },
-        onOpenAttachment: _actions.openAttachment,
-        onRemoveAttachment: (a) => _actions.removeAttachment(path, a),
+      first: index == 0,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4),
+        child: Dismissible(
+          key: ValueKey('d:${c.text}'),
+          onDismissed: (_) => _actions.remove(path, c),
+          background: Card(margin: EdgeInsets.zero, color: Theme.of(context).colorScheme.errorContainer),
+          child: TodoItemTile(
+            item: c,
+            index: index,
+            tagColors: widget.args.tags,
+            editing: _editing == c.text,
+            onToggle: () => _cubit.toggleAt(path),
+            onTap: () => context.push('/todo/task', extra: (cubit: _cubit, path: path, tags: widget.args.tags, actions: _actions)),
+            onEditMode: () => setState(() => _editing = _editing == c.text ? null : c.text),
+            onRename: (t) {
+              setState(() => _editing = null);
+              _cubit.renameAt(path, t);
+            },
+            onOpenAttachment: _actions.openAttachment,
+            onRemoveAttachment: (a) => _actions.removeAttachment(path, a),
+          ),
+        ),
       ),
     );
   }
 
   Widget _body(BuildContext context, TodoItem item) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
     final done = item.children.isEmpty ? item.done : item.done && item.children.every((c) => c.done);
-    Widget section(String title) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
-      child: Text(title, style: theme.textTheme.labelLarge?.copyWith(color: muted)),
-    );
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
@@ -172,7 +176,6 @@ class _TaskState extends State<_Task> {
         ),
         // subtasks nest one level: only a top-level task has them; the same tiles as in the list
         if (_path.length == 1) ...[
-          section('Subtask'),
           ReorderableListView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -182,12 +185,18 @@ class _TaskState extends State<_Task> {
               for (final (ci, c) in item.children.indexed) _subTile(item, c, ci),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: AddTaskCard(
-              tags: widget.args.tags,
-              hint: 'Subtask…',
-              onSubmit: (text, due, withTime, tags) => _cubit.addSub(item, text, due: due, withTime: withTime, tags: tags),
+          // the add row ends the branch, as on the list page
+          TreeBranch(
+            first: item.children.isEmpty,
+            last: true,
+            bottom: 8,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 8),
+              child: AddTaskCard(
+                tags: widget.args.tags,
+                hint: 'Subtask…',
+                onSubmit: (text, due, withTime, tags) => _cubit.addSub(item, text, due: due, withTime: withTime, tags: tags),
+              ),
             ),
           ),
         ],
