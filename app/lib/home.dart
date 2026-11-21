@@ -14,6 +14,7 @@ import 'glasses.dart';
 import 'onboarding.dart';
 import 'qr_login.dart';
 import 'session.dart';
+import 'lists.dart';
 import 'settings.dart';
 import 'settings_sync.dart';
 import 'voice_glow.dart';
@@ -189,6 +190,14 @@ class SoraHomeState extends State<SoraHome> {
                 onTap: () {
                   Navigator.pop(context);
                   _push(PermissionsPage(engine: engine));
+                },
+              ),
+              ListTile(
+                leading: const Icon(TablerIcons.list),
+                title: const Text('Daftar & catatan'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _push(const ListsPage());
                 },
               ),
               ListTile(

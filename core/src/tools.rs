@@ -53,6 +53,22 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
     Value::Array(v)
 }
 
+/// A list item added or moved to a due time (not a date alone) also gets a calendar reminder then, when the calendar
+/// is reachable; the reply says whether it did.
+fn remind_due(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value, out: String) -> String {
+    let due = args["due"].as_str().unwrap_or("").trim();
+    let act = args["action"].as_str().unwrap_or("");
+    if !matches!(act, "add" | "update") || !due.contains('T') || crate::calendar::calendar_url(cfg).is_none() {
+        return out;
+    }
+    let mut reply: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
+    let title = args[if act == "add" { "item" } else { "new_text" }].as_str().filter(|t| !t.trim().is_empty());
+    let title = title.map(str::to_string).or_else(|| reply["to"].as_str().map(|s| s.split(" (due").next().unwrap_or(s).to_string()));
+    let ok = title.is_some_and(|t| crate::calendar::run(cfg, http, host, &json!({"action": "remind", "title": t, "start": due})).is_ok());
+    reply["reminder"] = json!(ok);
+    reply.to_string()
+}
+
 /// Lookups that only touch the network: safe to run side by side.
 pub fn is_network(name: &str) -> bool {
     name == "cari_tempat" || name == "cari_web"
@@ -100,7 +116,8 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
         "daftar" => {
             let url = crate::lists::notes_url(cfg);
             let sync = url.as_deref().map(|url| crate::lists::NotesSync { http, url, key: &cfg.llm.key });
-            crate::lists::run(sync, host, &arg("action"), &arg("list"), &arg("item"), &arg("new_text")).map(ToolOut::text)
+            let out = crate::lists::run_args(sync, host, args)?;
+            Ok(ToolOut::text(remind_due(cfg, http, host, args, out)))
         }
         _ => host.run_extra(name, args).map(ToolOut::text),
     }
@@ -234,6 +251,37 @@ pub(crate) mod tests {
         let out = camera(&FakeHost::default(), true, "").unwrap();
         assert!(out.text.contains("/sdcard/DCIM/IMG_20261117_031522.jpg"), "{}", out.text);
         assert!(out.image.is_some());
+    }
+
+    /// The Sorarin server for `/notes` and `/calendar/events`: records "METHOD url".
+    #[derive(Default)]
+    struct Srv(Mutex<Vec<String>>);
+
+    impl Http for Srv {
+        fn send(&self, method: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            self.0.lock().unwrap().push(format!("{method} {url} {}", String::from_utf8_lossy(body)));
+            let reply = if url.ends_with("/notes") { json!({}) } else { json!({"id": "e9", "summary": "x"}) };
+            Ok((200, reply.to_string().into_bytes()))
+        }
+        fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn a_due_time_on_a_list_item_also_reminds() {
+        let mut cfg = own_keys();
+        cfg.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
+        let (srv, h) = (Srv::default(), FakeHost::default());
+        let out = run(&cfg, &srv, &h, "daftar", &json!({"action": "add", "list": "todo", "item": "bayar listrik", "due": "2026-11-25T09:00"})).unwrap();
+        let r: Value = serde_json::from_str(&out.text).unwrap();
+        assert_eq!(r["reminder"], json!(true));
+        let cal: Vec<String> = srv.0.lock().unwrap().iter().filter(|l| l.contains("/calendar/events")).cloned().collect();
+        assert_eq!(cal.len(), 1);
+        assert!(cal[0].starts_with("POST ") && cal[0].contains("bayar listrik") && cal[0].contains("2026-11-25T09:00:00+07:00"), "{}", cal[0]);
+        // a date alone is a deadline, not a moment to ring at
+        let out = run(&cfg, &srv, &h, "daftar", &json!({"action": "add", "list": "todo", "item": "pajak", "due": "2026-12-31"})).unwrap();
+        assert!(!out.text.contains("reminder"));
     }
 
     /// A device with its own provider keys (not the Sorarin server).
