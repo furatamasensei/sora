@@ -44,12 +44,7 @@ pub fn specs(host: &dyn Host) -> Value {
         f("cari_tempat", "Cari tempat di sekitar lokasi pengguna lewat OpenStreetMap.",
             q("Jenis tempat dalam bahasa Inggris, mis. 'cafe', 'mosque', 'pharmacy', 'fuel', 'restaurant', atau nama tempat.")),
         f("cari_web", "Cari informasi terkini di web.", q("Kata kunci pencarian.")),
-        f("daftar", "Kelola daftar milik pengguna yang tersimpan di perangkat (daftar belanja, catatan, to-do). Untuk \"masukin ini ke daftar belanja\" dengan benda di kamera: lihat_kamera dulu, lalu tambah nama bendanya.",
-            json!({"type": "object", "properties": {
-                "aksi": {"type": "string", "enum": ["tambah", "lihat", "hapus", "kosongkan"]},
-                "nama": {"type": "string", "description": "Nama daftar, mis. 'belanja', 'catatan', 'todo'. Default 'belanja'."},
-                "item": {"type": "string", "description": "Isi yang ditambah/dihapus (untuk tambah/hapus)."}
-            }, "required": ["aksi"]})),
+        crate::lists::spec(),
     ]);
     v.extend(host.extra_tools());
     Value::Array(v)
@@ -98,7 +93,11 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
                 .collect();
             Ok(ToolOut { text: json!({"hasil": results}).to_string(), image: None, searches: 1 })
         }
-        "daftar" => list(host, &arg("aksi"), &arg("nama"), &arg("item")).map(ToolOut::text),
+        "daftar" => {
+            let url = crate::lists::notes_url(cfg);
+            let sync = url.as_deref().map(|url| crate::lists::NotesSync { http, url, key: &cfg.llm.key });
+            crate::lists::run(sync, host, &arg("action"), &arg("list"), &arg("item"), &arg("new_text")).map(ToolOut::text)
+        }
         _ => host.run_extra(name, args).map(ToolOut::text),
     }
 }
@@ -129,34 +128,6 @@ fn camera(host: &dyn Host, save: bool, source: &str) -> Result<ToolOut, String> 
 }
 
 /// Named lists kept on the device itself, so they work without a phone.
-fn list(host: &dyn Host, aksi: &str, nama: &str, item: &str) -> Result<String, String> {
-    let nama = if nama.is_empty() { "belanja".to_string() } else { nama.to_lowercase() };
-    let key: String = format!("daftar_{nama}").chars().filter(|c| c.is_alphanumeric() || *c == '_').collect();
-    let mut items: Vec<String> = host.load(&key).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-    let reply = match aksi {
-        "tambah" if !item.is_empty() => {
-            items.push(item.to_string());
-            format!("\"{item}\" ditambahkan ke daftar {nama}. Isi sekarang: {}", items.join(", "))
-        }
-        "hapus" => {
-            let before = items.len();
-            let low = item.to_lowercase();
-            items.retain(|i| !i.to_lowercase().contains(&low) || low.is_empty());
-            if items.len() == before { format!("\"{item}\" tidak ada di daftar {nama}.") } else { format!("\"{item}\" dihapus dari daftar {nama}.") }
-        }
-        "kosongkan" => {
-            items.clear();
-            format!("Daftar {nama} dikosongkan.")
-        }
-        "lihat" => {
-            return Ok(if items.is_empty() { format!("Daftar {nama} kosong.") } else { format!("Daftar {nama}: {}", items.join(", ")) });
-        }
-        _ => return Err("aksi daftar harus tambah/lihat/hapus/kosongkan (tambah butuh item)".into()),
-    };
-    host.store(&key, &serde_json::to_string(&items).unwrap_or_default())?;
-    Ok(reply)
-}
-
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -252,19 +223,6 @@ pub(crate) mod tests {
         for cams in [vec!["kacamata"], vec!["webcam"], vec![]] {
             assert!(!tool_names(&FakeHost { cams: Some(cams), ..Default::default() }).contains(&"lihat_layar".to_string()));
         }
-    }
-
-    #[test]
-    fn lists_persist_through_the_host() {
-        let h = FakeHost::default();
-        assert_eq!(list(&h, "lihat", "", "").unwrap(), "Daftar belanja kosong.");
-        list(&h, "tambah", "Belanja", "susu").unwrap();
-        list(&h, "tambah", "belanja", "Telur ayam").unwrap();
-        assert_eq!(list(&h, "lihat", "belanja", "").unwrap(), "Daftar belanja: susu, Telur ayam");
-        assert!(list(&h, "hapus", "belanja", "telur").unwrap().contains("dihapus"));
-        assert_eq!(list(&h, "lihat", "belanja", "").unwrap(), "Daftar belanja: susu");
-        assert!(list(&h, "tambah", "belanja", "").is_err());
-        assert_eq!(h.kv.lock().unwrap()["daftar_belanja"], "[\"susu\"]");
     }
 
     #[test]
