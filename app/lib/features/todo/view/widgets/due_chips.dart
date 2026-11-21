@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import 'info_chip.dart';
+
 import 'tag_chip.dart';
 
 /// A task's deadline as two small chips like the creator chip: the day ("3 hari lagi") and, when it has one,
@@ -26,22 +28,7 @@ class DueChips extends StatelessWidget {
 
   static String _time(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-  Widget _chip(BuildContext context, IconData icon, String text, Color? color) {
-    final scheme = Theme.of(context).colorScheme;
-    final fg = color ?? scheme.onSurfaceVariant;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(5, 2, 7, 2),
-      decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(999)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: fg),
-          const SizedBox(width: 3),
-          Text(text, style: TextStyle(fontSize: 10, height: 1.2, color: fg, fontWeight: color == null ? null : FontWeight.w600)),
-        ],
-      ),
-    );
-  }
+  Widget _chip(BuildContext context, IconData icon, String text, Color? color) => InfoChip(icon: icon, text: text, color: color);
 
   @override
   Widget build(BuildContext context) {
