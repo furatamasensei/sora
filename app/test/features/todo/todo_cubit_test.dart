@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -17,6 +19,9 @@ MockRepo fakeRepo(TodoLists server, {bool failSaves = false, TodoLists? cache}) 
   final r = MockRepo();
   when(r.cached).thenAnswer((_) async => cache);
   when(r.order).thenAnswer((_) async => const []);
+  when(r.cachedOrder).thenAnswer((_) async => const []);
+  when(r.cachedTags).thenAnswer((_) async => const <String, String>{});
+  when(r.cachedMeta).thenAnswer((_) async => const <String, TodoMeta>{});
   when(r.tags).thenAnswer((_) async => const <String, String>{});
   when(r.meta).thenAnswer((_) async => const <String, TodoMeta>{});
   when(() => r.saveMeta(any())).thenAnswer((_) async => true);
@@ -61,6 +66,26 @@ void main() {
       act: (c) => c.load(),
       expect: () => [const TodoListsState(status: LoadStatus.failed)],
     );
+
+    test('re-opening: the first shown state already has the arranged order, meta and tag colours', () async {
+      final r = fakeRepo({'a': [susu], 'b': [telur]}, cache: {'a': [susu], 'b': [telur]});
+      // what the last visit learned, kept on the device
+      when(r.cachedOrder).thenAnswer((_) async => const ['b', 'a']);
+      when(r.cachedTags).thenAnswer((_) async => const {'kerja': '#64B5F6'});
+      when(r.cachedMeta).thenAnswer((_) async => const {'b': TodoMeta(tags: ['kerja'])});
+      // the network answers late
+      when(r.order).thenAnswer((_) => Future.delayed(const Duration(milliseconds: 50), () => const ['b', 'a']));
+      when(r.tags).thenAnswer((_) => Future.delayed(const Duration(milliseconds: 50), () => const {'kerja': '#64B5F6'}));
+      when(r.meta).thenAnswer((_) => Future.delayed(const Duration(milliseconds: 50), () => const {'b': TodoMeta(tags: ['kerja'])}));
+      final c = TodoListsCubit(r);
+      final first = c.stream.firstWhere((s) => s.status == LoadStatus.ready);
+      unawaited(c.load());
+      final s = await first;
+      expect(s.visible.map((e) => e.key), ['b', 'a'], reason: 'no jump when the order arrives');
+      expect(s.meta['b']?.tags, ['kerja'], reason: 'chips there from the start');
+      expect(s.tags['kerja'], '#64B5F6', reason: 'colours there from the start');
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    });
 
     test('empty lists are hidden', () {
       const s = TodoListsState(lists: {'belanja': [susu, TodoItem('roti')], 'todo': [TodoItem('beli susu ibu')], 'kosong': []});

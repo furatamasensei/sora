@@ -71,8 +71,18 @@ class TodoListsCubit extends Cubit<TodoListsState> {
     unawaited(_repo.order().then((o) => isClosed || o.isEmpty ? null : emit(state.copyWith(order: o))));
     unawaited(_repo.tags().then((t) => isClosed || t == state.tags ? null : emit(state.copyWith(tags: t))));
     unawaited(_repo.meta().then((m) => isClosed || m == state.meta ? null : emit(state.copyWith(meta: m))));
-    final cached = await _repo.cached();
-    if (cached != null && !isClosed) emit(state.copyWith(lists: cached, status: LoadStatus.ready, stale: true));
+    // the last known order, chips and colours come with the cached lists, so nothing jumps when the network answers
+    final (cached, order, tags, meta) = (await _repo.cached(), await _repo.cachedOrder(), await _repo.cachedTags(), await _repo.cachedMeta());
+    if (cached != null && !isClosed) {
+      emit(state.copyWith(
+        lists: cached,
+        status: LoadStatus.ready,
+        stale: true,
+        order: state.order.isEmpty ? order : null,
+        tags: state.tags.isEmpty ? tags : null,
+        meta: state.meta.isEmpty ? meta : null,
+      ));
+    }
     final fresh = await _repo.fetch();
     if (isClosed) return;
     if (fresh == null) {

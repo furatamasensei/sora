@@ -42,8 +42,15 @@ class TodoRepository {
   }
 
   /// The lists' order as the user arranged it (in the account's settings, so every device has it); empty when none.
-  Future<List<String>> order() async {
-    final r = await _api.get('/settings');
+  Future<List<String>> order() async => _order(await _api.get('/settings'));
+
+  /// [order], [tags] and [meta] as the last visit saw them (disk cache, no network), so a page reopens without its
+  /// lists jumping into place or their chips popping in.
+  Future<List<String>> cachedOrder() async => _order(await _api.get('/settings', cachedOnly: true));
+  Future<Map<String, String>> cachedTags() async => _tags(await _api.get('/settings', cachedOnly: true)) ?? <String, String>{};
+  Future<Map<String, TodoMeta>> cachedMeta() async => _meta(await _api.get('/settings', cachedOnly: true));
+
+  static List<String> _order(ApiResponse r) {
     final o = r.ok && r.data is Map ? (r.data as Map)['todo_order'] : null;
     return o is List ? [for (final n in o) '$n'] : const [];
   }
@@ -54,8 +61,9 @@ class TodoRepository {
   /// The account's tags and their colours (name -> `#RRGGBB`), from its settings; empty when none.
   Future<Map<String, String>> tags() async => await _settingsTags() ?? <String, String>{};
 
-  Future<Map<String, String>?> _settingsTags() async {
-    final r = await _api.get('/settings');
+  Future<Map<String, String>?> _settingsTags() async => _tags(await _api.get('/settings'));
+
+  static Map<String, String>? _tags(ApiResponse r) {
     if (!r.ok) return null;
     final o = r.data is Map ? (r.data as Map)['todo_tags'] : null;
     return o is Map ? {for (final e in o.entries) '${e.key}': '${e.value}'} : <String, String>{};
@@ -80,8 +88,9 @@ class TodoRepository {
   }
 
   /// Each parent list's own deadline and tags, from the account's settings; empty when none.
-  Future<Map<String, TodoMeta>> meta() async {
-    final r = await _api.get('/settings');
+  Future<Map<String, TodoMeta>> meta() async => _meta(await _api.get('/settings'));
+
+  static Map<String, TodoMeta> _meta(ApiResponse r) {
     final o = r.ok && r.data is Map ? (r.data as Map)['todo_meta'] : null;
     return o is Map ? {for (final e in o.entries) '${e.key}': TodoMeta.fromJson(e.value)} : <String, TodoMeta>{};
   }
