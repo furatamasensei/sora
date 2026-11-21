@@ -35,8 +35,10 @@ class TaskHeader extends StatelessWidget {
             ],
           ),
         ),
+        // bottom 4 + the first row's top 4 = the 8 between task cards; the first row's tree line reaches up 4, so it
+        // starts right under the chips instead of running into them
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Wrap(spacing: 6, runSpacing: 6, children: chips),
         ),
       ],
