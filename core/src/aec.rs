@@ -5,6 +5,7 @@
 use std::collections::VecDeque;
 use sonora::config::EchoCanceller;
 use sonora::{AudioProcessing, Config, StreamConfig};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 /// Reference queued at most this long (16 kHz samples). What the mic hasn't taken by then is dropped: a
@@ -17,7 +18,18 @@ static REF: Mutex<VecDeque<f32>> = Mutex::new(VecDeque::new());
 /// 10 ms at 16 kHz: the frame the canceller works in.
 const FRAME: usize = protocol::MIC_RATE as usize / 100;
 
-/// Appends what the speaker stream just played (16 kHz mono; every sound is already mixed into it, `audio::Device`).
+/// 10 ms frames of audible reference the current canceller has had (see `warmed`).
+static HEARD: AtomicUsize = AtomicUsize::new(0);
+/// ~3 s of the speaker: before that the canceller hasn't converged (measured on the phone: the first reply's
+/// first second went 4918 → 2413 RMS; replies after ~2 s of sound started 16 dB down).
+const WARM_FRAMES: usize = 300;
+
+/// The canceller has heard enough of the speaker to trust the mic over the reply (barge-in on any speech).
+pub fn warmed() -> bool {
+    HEARD.load(Ordering::Relaxed) >= WARM_FRAMES
+}
+
+/// Appends what the speaker stream just played (16 kHz mono; the app mixes every sound into one speaker stream first).
 pub fn push_render(x: &[f32]) {
     let mut r = REF.lock().unwrap_or_else(|e| e.into_inner());
     r.extend(x);
@@ -45,6 +57,7 @@ impl Aec {
         // voiceprint (measured with PipeWire's copy, 0.63 → 0.38)
         let cfg = Config { echo_canceller: Some(EchoCanceller { enforce_high_pass_filtering: false, ..Default::default() }), ..Default::default() };
         let sc = StreamConfig::new(protocol::MIC_RATE, 1);
+        HEARD.store(0, Ordering::Relaxed);
         Self { apm: AudioProcessing::builder().config(cfg).capture_config(sc).render_config(sc).build(), pending: Vec::with_capacity(FRAME) }
     }
 
@@ -56,6 +69,9 @@ impl Aec {
         let (mut r, mut o, mut sink) = ([0.0f32; FRAME], [0.0f32; FRAME], [0.0f32; FRAME]);
         for m in self.pending[..whole].chunks_exact(FRAME) {
             next_frame(&mut r);
+            if r.iter().map(|v| v * v).sum::<f32>() > 1e-5 * FRAME as f32 {
+                HEARD.fetch_add(1, Ordering::Relaxed);
+            }
             let ok = self.apm.process_render_f32(&[&r], &mut [&mut sink]).is_ok() && self.apm.process_capture_f32(&[m], &mut [&mut o]).is_ok();
             block.extend_from_slice(if ok { &o } else { m }); // a failed frame passes through unchanged
         }
@@ -125,6 +141,29 @@ mod tests {
         eprintln!("tone {a:.1} dB -> {b:.1} dB");
         assert!(out.len() + 160 > tone.len(), "output must keep pace");
         assert!((a - b).abs() <= 1.0, "speech with nothing playing must pass ({a:.1} -> {b:.1})");
+    }
+
+    /// Barge-in trusts the cancelled mic only after the canceller has heard the speaker: on the phone the first
+    /// reply's first second still leaked (4918 → 2413 RMS) while later replies started at 16 dB.
+    #[test]
+    fn warms_up_after_3s_of_reference() {
+        let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        REF.lock().unwrap().clear();
+        let mut aec = Aec::new();
+        let feed = |aec: &mut Aec, secs: f32, amp: f32| {
+            for r in noise((16_000.0 * secs) as usize, amp).chunks(160) {
+                push_render(r);
+                aec.process(&mut r.to_vec());
+            }
+        };
+        feed(&mut aec, 5.0, 0.0);
+        assert!(!warmed(), "silence on the speaker teaches the canceller nothing");
+        feed(&mut aec, 2.0, 0.1);
+        assert!(!warmed(), "2 s of reference is not enough");
+        feed(&mut aec, 1.5, 0.1);
+        assert!(warmed(), "3 s of reference is");
+        let _fresh = Aec::new();
+        assert!(!warmed(), "a new canceller starts over");
     }
 
     #[test]

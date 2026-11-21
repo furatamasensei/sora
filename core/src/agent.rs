@@ -94,16 +94,32 @@ pub struct Agent {
     session: String,
     /// Run independent web lookups on parallel threads (off on the glasses: TLS needs big stacks).
     pub parallel: bool,
+    /// When this conversation began (see `SESSION_MAX`).
+    started: Instant,
 }
+
+/// One conversation lasts at most this long, like ChatGPT's voice mode; the next turn then starts a fresh one.
+/// It also ends when Sora goes back to waiting for the wake word: the hosts call `reset` on the next wake.
+const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now() }
     }
 
     pub fn reset(&mut self) {
         self.history.clear();
         self.session = new_session();
+        self.started = Instant::now();
+    }
+
+    /// Starts over when the conversation is older than `SESSION_MAX`; true when it did.
+    fn expire_session(&mut self) -> bool {
+        let over = self.started.elapsed() > SESSION_MAX;
+        if over {
+            self.reset();
+        }
+        over
     }
 
     fn system_prompt(&self, host: &dyn Host) -> String {
@@ -156,6 +172,9 @@ impl Agent {
         messages.extend(self.history.iter().cloned());
         let llm = &self.cfg.llm;
         let body = json!({"model": llm.model, "messages": messages, "tools": tools::specs(host)});
+        for l in request_lines("LLM", &llm.model, &messages) {
+            host.event(Event::Log(l));
+        }
         // OpenCode Go requires the session header; other providers ignore unknown headers.
         let v = post_json(http, &format!("{}/chat/completions", llm.url), &llm.key, &[("x-opencode-session", &self.session)], &body)?;
         if let Some(usd) = v["usage"]["cost"].as_f64() {
@@ -168,6 +187,9 @@ impl Agent {
     /// history is rolled back then, so no tool call is left unanswered). `interim` gets the short "let me
     /// check" line the model writes before slow tools, to speak it while they run.
     pub fn ask(&mut self, http: &dyn Http, host: &dyn Host, text: String, interim: &mut dyn FnMut(&str)) -> Result<Option<String>, String> {
+        if self.expire_session() {
+            host.event(Event::Log("🆕 percakapan baru (sesi sudah 1 jam)".into()));
+        }
         let mark = self.history.len();
         self.history.push(json!({"role": "user", "content": text}));
         let mut said_interim = false;
@@ -276,8 +298,58 @@ fn new_session() -> String {
     format!("yui-{:x}", t.as_nanos())
 }
 
+/// What is sent to a model, one line per message (content cut at 240 chars), for the device log: the provider's
+/// request log otherwise is the only place to see what a model was actually given.
+pub fn request_lines(label: &str, model: &str, messages: &[Value]) -> Vec<String> {
+    let mut out = vec![format!("📤 {label} {model}: {} pesan", messages.len())];
+    for m in messages {
+        let content = match &m["content"] {
+            Value::String(t) => t.clone(),
+            Value::Array(parts) => parts
+                .iter()
+                .map(|p| p["text"].as_str().map_or_else(|| format!("[{}]", p["type"].as_str().unwrap_or("?")), str::to_string))
+                .collect::<Vec<_>>()
+                .join(" "),
+            other => other.to_string(),
+        };
+        let calls = m["tool_calls"].as_array().map_or(String::new(), |c| format!(" +{} tool call", c.len()));
+        let mut line = format!("  [{}] {}{calls}", m["role"].as_str().unwrap_or("?"), content.replace('\n', " ⏎ "));
+        if line.chars().count() > 250 {
+            line = line.chars().take(249).collect::<String>() + "…";
+        }
+        out.push(line);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
+
+    /// Like ChatGPT's voice mode, one conversation lasts at most an hour; the next turn starts a fresh one.
+    #[test]
+    fn a_conversation_older_than_an_hour_starts_over() {
+        let mut a = Agent::new(cfg());
+        a.history.push(json!({"role": "user", "content": "tadi"}));
+        assert!(!a.expire_session());
+        assert_eq!(a.history.len(), 1, "a fresh conversation keeps its turns");
+        a.started -= Duration::from_secs(3601);
+        assert!(a.expire_session());
+        assert!(a.history.is_empty(), "after an hour the old turns are gone");
+    }
+
+    #[test]
+    fn request_lines_show_each_role_and_cut_long_content() {
+        let msgs = [
+            json!({"role": "system", "content": "x".repeat(500)}),
+            json!({"role": "user", "content": "<baca>Halo</baca>"}),
+            json!({"role": "user", "content": [{"type": "text", "text": "foto:"}, {"type": "image_url", "image_url": {"url": "data:..."}}]}),
+        ];
+        let l = request_lines("TTS", "openai/gpt-audio-mini", &msgs);
+        assert_eq!(l[0], "📤 TTS openai/gpt-audio-mini: 3 pesan");
+        assert!(l[1].starts_with("  [system] xxx") && l[1].ends_with('…') && l[1].chars().count() < 260, "{}", l[1]);
+        assert_eq!(l[2], "  [user] <baca>Halo</baca>");
+        assert_eq!(l[3], "  [user] foto: [image_url]");
+    }
     use super::*;
     use crate::tools::tests::FakeHost;
 

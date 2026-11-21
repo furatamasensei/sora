@@ -40,7 +40,6 @@ num-traits = { version = "0.2", features = ["i128", "libm"] }
 once_cell = { version = "1" }
 rustfft = { version = "6", features = ["wasm_simd"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
-rustls-pki-types = { version = "1", features = ["std"] }
 scopeguard = { version = "1" }
 serde = { version = "1", features = ["alloc", "derive"] }
 serde_core = { version = "1", features = ["alloc"] }
@@ -54,7 +53,7 @@ tokio-util = { version = "0.7", features = ["codec"] }
 tracing = { version = "0.1", features = ["log"] }
 typenum = { version = "1", default-features = false, features = ["const-generics"] }
 unicode-properties = { version = "0.1" }
-ureq = { version = "3", features = ["json", "native-tls", "socks-proxy"] }
+ureq = { version = "3", features = ["json", "socks-proxy"] }
 zerocopy = { version = "0.8", default-features = false, features = ["derive", "simd"] }
 
 [build-dependencies]
@@ -71,14 +70,13 @@ memchr = { version = "2" }
 num-traits = { version = "0.2", features = ["i128", "libm"] }
 once_cell = { version = "1" }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
-rustls-pki-types = { version = "1", features = ["std"] }
 serde = { version = "1", features = ["alloc", "derive"] }
 serde_core = { version = "1", features = ["alloc"] }
 serde_json = { version = "1", features = ["raw_value"] }
 simd-adler32 = { version = "0.3" }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
 syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full", "visit-mut"] }
-ureq = { version = "3", features = ["json", "native-tls", "socks-proxy"] }
+ureq = { version = "3", features = ["json", "socks-proxy"] }
 zerocopy = { version = "0.8", default-features = false, features = ["derive", "simd"] }
 
 ### END HAKARI SECTION

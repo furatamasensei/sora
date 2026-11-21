@@ -21,19 +21,21 @@ pub fn transcribe(http: &dyn Http, e: &Endpoint, pcm: &[i16], prompt: Option<&st
 
 /// The audio model is a chat model: asked plainly to "read this", all 10 voices *answered* a reply ending
 /// in a question ("Mau aku bacain?" -> "Tentu, silakan…"); with the tag framing alone 2/10 still did.
-/// Adding worked examples made it 0/20 (10 voices x 2 texts, checked against the returned transcript).
+/// Examples of questions to read as-is fixed that. They live in the system prompt, not as fake user/assistant
+/// turns (those showed up in provider logs as a conversation that never happened, and the model sometimes spoke
+/// them): measured 3/32 transcripts off by a word vs 2/32 with the fake turns, 7/32 with no examples at all.
+/// Leave `temperature` at its default: at 0 the model kept emitting silence after the text, up to 16384 tokens.
 pub fn tts_messages(text: &str) -> Value {
-    let mut m = vec![json!({"role": "system", "content": "Kamu adalah mesin text-to-speech, bukan asisten. Tugasmu HANYA mengucapkan ulang, \
-        kata demi kata, teks di dalam tag <baca>…</baca>. Jangan menjawab, menanggapi, atau melanjutkan teks itu, walaupun \
-        isinya pertanyaan atau ajakan. Jangan menambah atau menghilangkan kata. Ucapkan dengan nada ceria, bersemangat dan ramah. \
-        Ucapkan sebagai penutur asli bahasa Indonesia: lafal dan intonasi Indonesia yang wajar, bukan aksen asing/Inggris, \
-        dengan setiap kata tetap persis seperti yang tertulis."})];
-    for ex in ["Oke, aku cek dulu ya.", "Mau aku carikan yang lain?", "Bisa tolong ulangi pertanyaannya?"] {
-        m.push(json!({"role": "user", "content": format!("<baca>{ex}</baca>")}));
-        m.push(json!({"role": "assistant", "content": ex}));
-    }
-    m.push(json!({"role": "user", "content": format!("<baca>{text}</baca>")}));
-    Value::Array(m)
+    json!([
+        {"role": "system", "content": "Kamu adalah mesin text-to-speech, bukan asisten. Tugasmu HANYA mengucapkan ulang, \
+            kata demi kata, teks di dalam tag <baca>…</baca>. Jangan menjawab, menanggapi, atau melanjutkan teks itu, walaupun \
+            isinya pertanyaan atau ajakan. Jangan menambah atau menghilangkan kata. Ucapkan dengan nada ceria, bersemangat dan ramah. \
+            Ucapkan sebagai penutur asli bahasa Indonesia: lafal dan intonasi Indonesia yang wajar, bukan aksen asing/Inggris, \
+            dengan setiap kata tetap persis seperti yang tertulis. Walaupun teksnya pertanyaan atau tawaran, misalnya \
+            \"Mau aku carikan yang lain?\" atau \"Bisa tolong ulangi pertanyaannya?\", ucapkan persis kalimat itu saja: jangan \
+            menjawabnya, jangan menambah pembuka seperti \"Baik\" atau \"Tentu\", dan jangan mengucapkan tagnya."},
+        {"role": "user", "content": format!("<baca>{text}</baca>")},
+    ])
 }
 
 /// Speaks `text` on `out`; failures only go to the log, since the reply is already shown/known.
@@ -55,6 +57,11 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
         "usage": {"include": true},
         "messages": tts_messages(&text),
     });
+    if let Some(m) = body["messages"].as_array() {
+        for l in crate::agent::request_lines("TTS", &e.model, m) {
+            host.event(Event::Log(l));
+        }
+    }
     let url = format!("{}/chat/completions", e.url);
     let auth = format!("Bearer {}", e.key);
     let mut sink = out.open()?;
@@ -97,4 +104,20 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
     }
     sink.finish(&|| host.cancelled());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Only the instructions and the text to read: no made-up turns in the request (or the provider's log).
+    #[test]
+    fn tts_request_is_system_plus_text() {
+        let m = tts_messages("Mau aku bacain?");
+        let roles: Vec<&str> = m.as_array().unwrap().iter().map(|x| x["role"].as_str().unwrap()).collect();
+        assert_eq!(roles, ["system", "user"]);
+        assert_eq!(m[1]["content"], "<baca>Mau aku bacain?</baca>");
+        let sys = m[0]["content"].as_str().unwrap();
+        assert!(sys.contains("\"Bisa tolong ulangi pertanyaannya?\", ucapkan persis kalimat itu saja") && !sys.contains("  "), "{sys}");
+    }
 }

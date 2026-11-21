@@ -952,9 +952,10 @@ impl Hub {
 
     /// While the reply plays on speakers, a plain mic hears Sora itself and the voiceprint is the only
     /// separator (any-speech trust made Sora cut itself). The laptop mic is echo-cancelled in the app
-    /// (`aec`, Silero > 0.5 on 0–1% of the reply's echo), so there any speech is the user; the glasses' mic has no AEC.
+    /// (`yui_core::aec`, Silero > 0.5 on 0–1% of the reply's echo), so there any speech is the user; the glasses' mic has no AEC.
+    /// Not before the canceller has heard ~3 s of the speaker (`aec::warmed`): until then the voiceprint decides.
     fn trusted(&self, ear: usize) -> bool {
-        ear == ears::LAPTOP
+        ear == ears::LAPTOP && yui_core::aec::warmed()
     }
 
     /// Mic audio from one ear (the glasses' stream, or the laptop's own mic).
@@ -1121,6 +1122,9 @@ impl Hub {
             return;
         }
         if self.listen == Listen::Idle && self.ai.is_ok() {
+            if let Ok(a) = &self.ai {
+                a.new_session();
+            }
             if std::mem::take(&mut self.kws_woke) {
                 // The detector already acked this phrase: skip the Whisper wake check, it's a command.
                 if let Ok(a) = &self.ai {

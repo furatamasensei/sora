@@ -4,6 +4,8 @@
 mod signals;
 #[cfg(not(target_os = "android"))]
 mod desktop;
+#[cfg(any(target_os = "android", test))]
+mod barge;
 #[cfg(target_os = "android")]
 mod phone;
 

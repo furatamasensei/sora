@@ -19,10 +19,14 @@ use yui_core::{speech, Agent, Event, Host, Photo, Stt};
 
 const MODEL: &[u8] = include_bytes!("../../../../host/models/wespeaker_en_voxceleb_resnet34.onnx");
 const LISTEN_FOR: Duration = Duration::from_secs(8);
-const FOLLOW_UP_FOR: Duration = Duration::from_secs(20);
+/// The conversation stays open this long after Sora's last reply, no wake word needed (like ChatGPT's voice mode).
+/// It also closes on "udah"/"stop", on "makasih", and after an hour (`Agent`).
+const FOLLOW_UP_FOR: Duration = Duration::from_secs(300);
 const CHUNK: usize = protocol::MIC_RATE as usize / 10; // 100 ms
 
 static EAR: AtomicBool = AtomicBool::new(false);
+/// The owner spoke over the reply: what `PhoneHost::cancelled` reports, so the agent and the speech stop.
+static CANCEL: AtomicBool = AtomicBool::new(false);
 /// The app is on screen. This phone's hotword DSP can't share the mic (concurrentCapture: false), so any
 /// open mic stream switches "Ok Google" off: the mic is held only while the app is in front.
 static FRONT: AtomicBool = AtomicBool::new(true);
@@ -46,6 +50,8 @@ enum Cmd {
 }
 
 pub fn start() {
+    // a panic on a worker thread otherwise vanishes on Android (stderr goes nowhere)
+    std::panic::set_hook(Box::new(|i| logcat(&format!("PANIC {i}"))));
     let (cmd_tx, cmd_rx) = channel::<Cmd>();
     let (tool_tx, tool_rx) = channel();
     let _ = TOOL_TX.set(Mutex::new(tool_tx));
@@ -195,12 +201,26 @@ fn log(s: impl Into<String>) {
     let s = s.into();
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let line = format!("{:02}:{:02}:{:02}  {s}", (t / 3600 + 7) % 24, t / 60 % 60, t % 60); // shortcut: WIB clock for the log only
+    logcat(&s);
     with_view(|v| {
         v.log.push(line);
         if v.log.len() > 200 {
             v.log.remove(0);
         }
     });
+}
+
+#[link(name = "log")]
+unsafe extern "C" {
+    fn __android_log_write(prio: i32, tag: *const std::ffi::c_char, text: *const std::ffi::c_char) -> i32;
+}
+
+/// The same line in logcat (tag `sora`), so a USB-connected computer can follow it: `adb logcat -s sora`.
+fn logcat(s: &str) {
+    if let Ok(t) = std::ffi::CString::new(s.replace('\0', "")) {
+        // SAFETY: both are NUL-terminated C strings that outlive the call; 4 = ANDROID_LOG_INFO.
+        unsafe { __android_log_write(4, c"sora".as_ptr(), t.as_ptr()) };
+    }
 }
 
 /// Loudness on the desktop meter's log scale (0..1).
@@ -294,6 +314,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     // Like the desktop: no voiceprint yet = the voice setup comes first.
     let mut enroll: Option<Vec<Vec<f32>>> = vp.is_none().then(Vec::new);
     let heard_seq = Arc::new(AtomicU32::new(0));
+    let mut pending: Option<Utterance> = None;
     loop {
         while let Ok(c) = cmd_rx.try_recv() {
             match c {
@@ -355,7 +376,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             std::thread::sleep(Duration::from_millis(100));
             continue;
         }
-        let m = match &mic {
+        let m = match &mut mic {
             Some(m) => m,
             None => mic.insert(audio::Mic::open()?),
         };
@@ -378,7 +399,10 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             (v.mic_level, v.mic_speaking) = (lv, sp);
             v.listen = if awake { "awake".into() } else { "idle".into() };
         });
-        for u in done {
+        // The words that cut Sora off come first: already the owner's, so no claim and no voiceprint check.
+        let cut_in = pending.take();
+        let trusted = cut_in.is_some();
+        for u in cut_in.into_iter().chain(done) {
             if let Some(takes) = enroll.as_mut() {
                 match enroll_take(&http, &stt_ep, &lines[takes.len().min(ENROLL_TAKES - 1)], &u.pcm, &heard_seq) {
                     Ok(e) => takes.push(e),
@@ -398,7 +422,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 continue;
             }
             // The laptop or the glasses may have heard it too: the nearest one answers.
-            if let (Listen::Idle, Some(l)) = (listen, &lan) {
+            if let (Listen::Idle, Some(l), false) = (listen, &lan, trusted) {
                 let (score, end, at) = (yui_core::claim::clarity(&u.pcm, noise), yui_core::claim::ended_ms(u.tail_secs), Instant::now());
                 if l.claim(score, end) {
                     std::thread::sleep(yui_core::claim::WINDOW);
@@ -410,13 +434,26 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 }
             }
             // Owner check before STT, like the desktop: strangers' speech never leaves the phone.
-            let pcm = match owner_audio(u.pcm, vp.as_ref()) {
+            let pcm = match if trusted {
+                Some(u.pcm)
+            } else if matches!(listen, Listen::Awake(_)) {
+                owner_follow_up(u.pcm, vp.as_ref())
+            } else {
+                owner_audio(u.pcm, vp.as_ref())
+            } {
                 Some(p) => p,
                 None => continue,
             };
             let mut stt = |pcm: &[i16], prompt: Option<&str>| speech::transcribe(&http, &stt_ep, pcm, prompt);
             let u = Utterance { pcm, tail_secs: u.tail_secs };
-            listen = match handle(&mut agent, &host, &http, &out, &mut stt, listen, u, &heard_seq) {
+            CANCEL.store(false, Ordering::SeqCst);
+            let (result, cut) = std::thread::scope(|sc| {
+                let h = sc.spawn(|| handle(&mut agent, &host, &http, &out, &mut stt, listen, u, &heard_seq));
+                let cut = barge_watch(m, || h.is_finished());
+                (h.join().unwrap_or_else(|_| Err("jawaban berhenti mendadak".into())), cut)
+            });
+            pending = cut;
+            listen = match result {
                 Ok(next) => next,
                 Err(e) => {
                     // the server turned the session down (expired, revoked): the app asks for a sign-in
@@ -433,6 +470,17 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             vad = Vad::default();
         }
     }
+}
+
+/// A follow-up in the open conversation: all of `pcm` when its best part sounds like the owner (or there is no
+/// voiceprint / model yet), else None.
+fn owner_follow_up(pcm: Vec<i16>, vp: Option<&Voiceprint>) -> Option<Vec<i16>> {
+    let (Some(v), Some(m)) = (vp, MODEL_READY.get()) else { return Some(pcm) };
+    let scores = m.lock().ok()?.owner_parts(&pcm, v).1;
+    let ok = crate::barge::owner_follow_up(&scores, v.threshold);
+    let sc: Vec<String> = scores.iter().map(|x| format!("{x:.2}")).collect();
+    log(format!("suara lanjutan: skor [{}] (ambang {:.2}) → {}", sc.join(" "), v.threshold, if ok { "pemilik" } else { "bukan pemilik" }));
+    ok.then_some(pcm)
 }
 
 /// The owner's parts of `pcm` (all of it without a voiceprint or before the model has loaded).
@@ -460,7 +508,43 @@ fn enroll_take(http: &UreqHttp, stt: &yui_core::Endpoint, line: &str, pcm: &[i16
     MODEL_READY.get().ok_or("model suara belum siap, ulangi sebentar lagi")?.lock().map_err(|e| e.to_string())?.embed(pcm)
 }
 
-// shortcut: same flow as firmware/src/engine.rs `handle` (no camera, no barge-in); move both into yui-core
+/// While Sora thinks and speaks (until `finished`), keeps reading the echo-cancelled mic: speech over the
+/// audible reply cuts it (`CANCEL`) and that utterance comes back as the next command.
+fn barge_watch(m: &mut audio::Mic, finished: impl Fn() -> bool) -> Option<Utterance> {
+    let mut v = Vad::default();
+    let mut until = None;
+    // Sora has started speaking in this turn; and whether the utterance in progress began after that.
+    let (mut reply_began, mut begun_over_reply) = (false, false);
+    while !finished() || until.is_some_and(|t| Instant::now() < t) {
+        let Ok(chunk) = m.read(CHUNK) else { break };
+        // Only speech that starts once the canceller has converged counts: an utterance opened on the cold
+        // canceller's leak stayed open until it warmed and then cut at once.
+        if !yui_core::aec::warmed() {
+            v = Vad::default();
+            continue;
+        }
+        let was_speaking = v.speaking();
+        let done = v.push(&chunk);
+        reply_began |= speak_level() > 0.0;
+        if v.speaking() && !was_speaking {
+            begun_over_reply = reply_began;
+        }
+        if until.is_none() && crate::barge::cut_in(speak_level() > 0.0, begun_over_reply, v.voiced()) {
+            CANCEL.store(true, Ordering::SeqCst);
+            until = Some(Instant::now() + LISTEN_FOR);
+            v.hold(); // the owner keeps talking: a short pause must not end the command
+            log(format!("⏹ dipotong oleh suara pengguna (level balasan {:.2})", speak_level()));
+        }
+        if until.is_some() {
+            if let Some(u) = done.into_iter().next() {
+                return Some(u);
+            }
+        }
+    }
+    None
+}
+
+// shortcut: same flow as firmware/src/engine.rs `handle` (no camera); move both into yui-core
 // once a third copy would be needed.
 #[allow(clippy::too_many_arguments)]
 fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out, stt: yui_core::agent::Stt, listen: Listen, u: Utterance, seq: &AtomicU32) -> Result<Listen, String> {
@@ -468,17 +552,26 @@ fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
         Listen::Idle => hear_wake(stt, host, &agent.cfg.wake, &u.pcm)?,
         Listen::Awake(_) => hear_command(stt, host, &agent.cfg, &u.pcm)?,
     };
+    // Woken from waiting for the wake word: the last conversation is over, like closing ChatGPT's voice mode.
+    if matches!(listen, Listen::Idle) && heard != Heard::NotWake {
+        agent.reset();
+        log("🆕 percakapan baru");
+    }
     let text = match heard {
         Heard::NotWake => return Ok(listen),
         Heard::WakeOnly => {
             chime(out);
             return Ok(Listen::Awake(Instant::now() + LISTEN_FOR));
         }
-        Heard::Stop => return Ok(Listen::Awake(Instant::now() + FOLLOW_UP_FOR)),
+        Heard::Stop => {
+            log("👋 percakapan selesai");
+            return Ok(Listen::Idle);
+        }
         Heard::Command(t) => t,
     };
     set_heard(&text, seq);
     log(format!("perintah: {text}"));
+    let thanks = crate::barge::is_thanks(&text);
     with_view(|v| (v.listen, v.activity) = ("busy".into(), "Berpikir…".into()));
     let (tts, voice) = (agent.cfg.tts.clone().filter(|_| SPEAK.load(Ordering::SeqCst)), agent.cfg.voice.clone());
     let reply = agent.ask(http, host, text, &mut |line| {
@@ -491,10 +584,14 @@ fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
             speech::say(http, host, out, e, &voice, &r);
         }
     }
+    if thanks {
+        log("👋 percakapan selesai");
+        return Ok(Listen::Idle);
+    }
     Ok(Listen::Awake(Instant::now() + FOLLOW_UP_FOR))
 }
 
-/// Plays a prerecorded clip in 100 ms pieces (so the orb follows it) until a newer `PhonePlay` arrives.
+/// Plays a prerecorded clip until a newer `PhonePlay` arrives (the orb follows the speaker stream's level).
 fn play(pcm: &[u8], id: u32) {
     let current = || PLAY_GEN.load(Ordering::SeqCst) == id;
     let Ok(mut s) = yui_core::Speaker::open(&audio::Out) else { return };
@@ -547,7 +644,7 @@ impl Host for PhoneHost {
     }
 
     fn cancelled(&self) -> bool {
-        false // shortcut: no barge-in on the phone yet (speaker right next to the mic needs echo cancelling)
+        CANCEL.load(Ordering::SeqCst)
     }
 
     fn photo(&self, _save: Option<String>) -> Result<Photo, String> {
@@ -596,89 +693,171 @@ impl Host for PhoneHost {
 
 /// Mic in and speaker out through AAudio (NDK), no JNI needed.
 mod audio {
-    use ndk::audio::{AudioDirection, AudioError, AudioFormat, AudioStream, AudioStreamBuilder};
+    use crate::barge::{mix, Queue};
+    use ndk::audio::{AudioCallbackResult, AudioDirection, AudioFormat, AudioStream, AudioStreamBuilder};
+    use std::ffi::c_void;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+    use std::sync::{Arc, Mutex};
+    use yui_core::resample::Resampler;
     use yui_core::{Sink, Speaker};
 
-    /// Frames moved. ndk 0.9's read/write turn every non-zero return into an error, so a successful
-    /// count (seen on the phone: "__Unknown(1600)") comes back as `Err(__Unknown(n))` with n > 0.
-    fn frames(r: Result<u32, AudioError>) -> Result<usize, AudioError> {
-        match r {
-            Err(AudioError::__Unknown(n)) if n > 0 => Ok(n as usize),
-            r => r.map(|n| n as usize),
-        }
-    }
+    /// Replies, the chime and the onboarding clips are all 24 kHz mono PCM16.
+    const OUT_RATE: u32 = 24_000;
 
-    fn stream(dir: AudioDirection, rate: i32) -> Result<AudioStream, String> {
-        // AAudio's default input preset is already VOICE_RECOGNITION.
-        let b = AudioStreamBuilder::new().map_err(|e| format!("AAudio: {e}"))?.direction(dir).sample_rate(rate).channel_count(1).format(AudioFormat::PCM_I16);
-        let s = b.open_stream().map_err(|e| format!("AAudio buka: {e}"))?;
-        s.request_start().map_err(|e| format!("AAudio mulai: {e}"))?;
-        Ok(s)
+    /// The phone's mic, echo-cancelled in AAudio's own callback: the canceller then takes mic and reference in
+    /// real time, whatever the brain thread is doing (pulled from that thread, every pause in reading — STT, the
+    /// voice check, a drain — shifted the mic against the reference and the reply's start leaked: measured
+    /// 3652 → 1682 RMS, over the VAD's 1200, so Sora cut itself off).
+    pub struct Mic {
+        _stream: AudioStream,
+        rx: Receiver<Vec<i16>>,
+        /// Cancelled samples received but not handed out yet.
+        held: Vec<i16>,
     }
-
-    pub struct Mic(AudioStream);
 
     impl Mic {
         pub fn open() -> Result<Self, String> {
-            stream(AudioDirection::Input, protocol::MIC_RATE as i32).map(Self).map_err(|e| format!("mic HP: {e} (izin mikrofon?)"))
+            let (tx, rx) = channel::<Vec<i16>>();
+            let mut aec = yui_core::aec::Aec::new();
+            let mut cb = move |_: &AudioStream, data: *const c_void, frames: i32| {
+                // SAFETY: AAudio hands `frames` mono i16 frames (the format requested below).
+                let b = unsafe { std::slice::from_raw_parts(data.cast::<i16>(), frames.max(0) as usize) };
+                let mut x: Vec<f32> = b.iter().map(|&v| v as f32 / 32768.0).collect();
+                aec.process(&mut x); // whole 10 ms frames; the rest waits for the next callback
+                let _ = tx.send(x.iter().map(|v| (v.clamp(-1.0, 1.0) * 32767.0) as i16).collect());
+                AudioCallbackResult::Continue
+            };
+            // AAudio's default input preset is already VOICE_RECOGNITION.
+            let s = AudioStreamBuilder::new()
+                .map_err(|e| format!("AAudio: {e}"))?
+                .direction(AudioDirection::Input)
+                .sample_rate(protocol::MIC_RATE as i32)
+                .channel_count(1)
+                .format(AudioFormat::PCM_I16)
+                .data_callback(Box::new(move |s, d, n| cb(s, d as *const c_void, n)))
+                .open_stream()
+                .map_err(|e| format!("mic HP: AAudio buka: {e} (izin mikrofon?)"))?;
+            s.request_start().map_err(|e| format!("mic HP: AAudio mulai: {e}"))?;
+            Ok(Self { _stream: s, rx, held: Vec::new() })
         }
 
         /// Blocks until `n` samples (or what came within 1 s) arrived.
-        pub fn read(&self, n: usize) -> Result<Vec<i16>, String> {
-            let mut b = vec![0i16; n];
-            // SAFETY: `b` holds `n` mono i16 frames.
-            let got = frames(unsafe { self.0.read(b.as_mut_ptr().cast(), n as i32, 1_000_000_000) }).map_err(|e| format!("mic HP: {e}"))?;
-            b.truncate(got);
-            Ok(b)
+        pub fn read(&mut self, n: usize) -> Result<Vec<i16>, String> {
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(1);
+            while self.held.len() < n {
+                match self.rx.recv_timeout(until.saturating_duration_since(std::time::Instant::now())) {
+                    Ok(c) => self.held.extend(c),
+                    Err(RecvTimeoutError::Timeout) => break,
+                    Err(RecvTimeoutError::Disconnected) => return Err("mic HP: stream berhenti".into()),
+                }
+            }
+            let k = n.min(self.held.len());
+            Ok(self.held.drain(..k).collect())
         }
 
         /// Throws away what was buffered (our own reply, speech heard while busy).
-        pub fn drain(&self) {
-            let mut b = vec![0i16; 1600];
-            // SAFETY: as in `read`; zero timeout returns what is already there.
-            while frames(unsafe { self.0.read(b.as_mut_ptr().cast(), b.len() as i32, 0) }).is_ok_and(|n| n > 0) {}
+        pub fn drain(&mut self) {
+            while self.rx.try_recv().is_ok() {}
+            self.held.clear();
         }
+    }
+
+    /// The phone's one speaker stream, open from the first sound on (on its own thread: an AAudio stream can't
+    /// move between threads). Every sound is mixed into it, so the echo reference's delay stays fixed: a stream
+    /// per sound made the canceller start over each time (measured on the laptop, #14).
+    struct Device {
+        outs: Arc<Mutex<Vec<Arc<Queue>>>>,
+        failed: Arc<AtomicBool>,
+    }
+
+    static DEVICE: Mutex<Option<Device>> = Mutex::new(None);
+
+    /// The open stream's sounds, opening the stream when there is none yet (or the last one errored).
+    fn device() -> Result<Arc<Mutex<Vec<Arc<Queue>>>>, String> {
+        let mut g = DEVICE.lock().map_err(|e| e.to_string())?;
+        if let Some(d) = g.as_ref().filter(|d| !d.failed.load(Ordering::Relaxed)) {
+            return Ok(d.outs.clone());
+        }
+        let (outs, failed) = (Arc::new(Mutex::new(Vec::<Arc<Queue>>::new())), Arc::new(AtomicBool::new(false)));
+        let (tx, rx) = channel::<Result<(), String>>();
+        let (o, f, f2) = (outs.clone(), failed.clone(), failed.clone());
+        std::thread::spawn(move || {
+            let mut to_ref = Resampler::new(OUT_RATE, protocol::MIC_RATE);
+            let cb = move |_: &AudioStream, data: *mut c_void, frames: i32| {
+                let m = mix(&mut o.lock().unwrap_or_else(|e| e.into_inner()), frames.max(0) as usize);
+                // SAFETY: AAudio hands a buffer of `frames` mono i16 frames (the format requested below).
+                unsafe { std::ptr::copy_nonoverlapping(m.as_ptr(), data.cast::<i16>(), m.len()) };
+                let x: Vec<f32> = m.iter().map(|&v| v as f32 / 32768.0).collect();
+                yui_core::aec::push_render(&to_ref.process(&x));
+                super::set_speak_level(super::level(&m));
+                AudioCallbackResult::Continue
+            };
+            let open = || -> Result<AudioStream, String> {
+                let s = AudioStreamBuilder::new()
+                    .map_err(|e| format!("AAudio: {e}"))?
+                    .direction(AudioDirection::Output)
+                    .sample_rate(OUT_RATE as i32)
+                    .channel_count(1)
+                    .format(AudioFormat::PCM_I16)
+                    .data_callback(Box::new(cb))
+                    .error_callback(Box::new(move |_, e| {
+                        super::log(format!("speaker HP: {e}"));
+                        f2.store(true, Ordering::Relaxed);
+                    }))
+                    .open_stream()
+                    .map_err(|e| format!("AAudio buka: {e}"))?;
+                s.request_start().map_err(|e| format!("AAudio mulai: {e}"))?;
+                Ok(s)
+            };
+            match open() {
+                Ok(stream) => {
+                    let _ = tx.send(Ok(()));
+                    while !f.load(Ordering::Relaxed) {
+                        std::thread::sleep(std::time::Duration::from_millis(50));
+                    }
+                    drop(stream);
+                }
+                Err(e) => {
+                    let _ = tx.send(Err(e));
+                }
+            }
+        });
+        rx.recv().map_err(|_| "speaker HP: thread berhenti".to_string())??;
+        *g = Some(Device { outs: outs.clone(), failed });
+        Ok(outs)
     }
 
     pub struct Out;
 
     impl Speaker for Out {
         fn open(&self) -> Result<Box<dyn Sink>, String> {
-            Ok(Box::new(OutSink(stream(AudioDirection::Output, 24_000)?)))
+            let q = Arc::new(Queue::default());
+            device()?.lock().map_err(|e| e.to_string())?.push(q.clone());
+            Ok(Box::new(OutSink(q)))
         }
     }
 
-    struct OutSink(AudioStream);
-
-    impl OutSink {
-        fn put(&self, pcm: &[u8]) -> bool {
-            let s: Vec<i16> = pcm.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
-            let mut off = 0;
-            while off < s.len() {
-                // SAFETY: the slice from `off` holds `s.len() - off` frames.
-                match frames(unsafe { self.0.write(s[off..].as_ptr().cast(), (s.len() - off) as i32, 1_000_000_000) }) {
-                    Ok(n) if n > 0 => off += n,
-                    _ => return false,
-                }
-            }
-            true
-        }
-    }
+    /// One sound on the speaker stream; dropped (finished or cancelled) it leaves the mix.
+    struct OutSink(Arc<Queue>);
 
     impl Sink for OutSink {
         fn write(&mut self, pcm: &[u8]) -> bool {
-            let s: Vec<i16> = pcm.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
-            super::set_speak_level(super::level(&s));
-            self.put(pcm)
+            self.0.q.lock().unwrap_or_else(|e| e.into_inner()).extend(pcm.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])));
+            true
         }
 
-        fn finish(self: Box<Self>, _cancel: &dyn Fn() -> bool) {
-            // Push the buffer's worth of silence so the tail plays out, then wait for it.
-            let frames = self.0.buffer_size_in_frames().max(2400) as usize;
-            self.put(&vec![0u8; frames * 2]);
-            std::thread::sleep(std::time::Duration::from_millis(frames as u64 * 1000 / 24_000));
-            let _ = self.0.request_stop();
-            super::set_speak_level(0.0);
+        fn finish(self: Box<Self>, cancel: &dyn Fn() -> bool) {
+            // the stream keeps playing what is queued; keep checking so an interruption still cuts it short
+            while !self.0.q.lock().unwrap_or_else(|e| e.into_inner()).is_empty() && !cancel() {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+            }
+        }
+    }
+
+    impl Drop for OutSink {
+        fn drop(&mut self) {
+            self.0.close();
         }
     }
 }

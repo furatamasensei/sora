@@ -6,6 +6,7 @@ use std::collections::VecDeque;
 const FRAME: usize = MIC_RATE as usize / 50; // 20 ms
 const START_FRAMES: usize = 4; // 80 ms of voice opens an utterance
 const END_FRAMES: usize = 40; // 800 ms of silence closes it (submit)
+const HELD_END_FRAMES: usize = 75; // 1.5 s for a held turn (`hold`)
 const KEEP_TAIL_FRAMES: usize = 10; // keep 200 ms of the trailing silence so the last word isn't clipped
 const PRE_ROLL: usize = MIC_RATE as usize * 3 / 10; // 300 ms before the trigger, catches the first syllable
 const MAX: usize = MIC_RATE as usize * 15;
@@ -27,6 +28,7 @@ pub struct Vad {
     voiced_run: usize,
     silent_run: usize,
     voiced_total: usize,
+    held: bool,
 }
 
 impl Vad {
@@ -37,6 +39,16 @@ impl Vad {
 
     pub fn speaking(&self) -> bool {
         self.in_speech
+    }
+
+    /// The turn in progress waits for a longer pause before it ends (the owner cut Sora off and keeps talking).
+    pub fn hold(&mut self) {
+        self.held = self.in_speech;
+    }
+
+    /// Samples of actual voice in the utterance in progress (no pre-roll or pauses; 0 when silent).
+    pub fn voiced(&self) -> usize {
+        if self.in_speech { self.voiced_total * FRAME } else { 0 }
     }
 
     /// Speech so far of the utterance in progress (empty when silent).
@@ -88,11 +100,13 @@ impl Vad {
         }
         self.speech.extend_from_slice(f);
         self.voiced_total += voiced as usize;
-        if self.silent_run < END_FRAMES && self.speech.len() < MAX {
+        let end = if self.held { HELD_END_FRAMES } else { END_FRAMES };
+        if self.silent_run < end && self.speech.len() < MAX {
             return None;
         }
         let tail = self.silent_run;
         self.in_speech = false;
+        self.held = false;
         self.silent_run = 0;
         self.voiced_run = 0;
         let mut pcm = std::mem::take(&mut self.speech);
@@ -142,5 +156,22 @@ mod tests {
         let u = v.push(&tone(S * 16));
         assert_eq!(u.len(), 1);
         assert!(u[0].pcm.len() <= MAX + FRAME);
+    }
+
+    /// After cutting Sora off the owner keeps talking: a 1 s pause must not end that turn (seen on the phone:
+    /// "Ayo, sora" went out alone and the rest of the sentence came as a second command).
+    #[test]
+    fn held_turn_survives_a_pause() {
+        let mut v = Vad::default();
+        v.push(&noise(S));
+        v.push(&tone(S));
+        v.hold();
+        assert!(v.push(&noise(S)).is_empty(), "a 1 s pause ends a normal turn, not a held one");
+        v.push(&tone(S));
+        let u = v.push(&noise(S * 2));
+        assert_eq!(u.len(), 1, "one turn with both halves");
+        assert!(u[0].pcm.len() > S * 3, "{}", u[0].pcm.len());
+        v.push(&tone(S));
+        assert_eq!(v.push(&noise(S)).len(), 1, "the next turn ends at the normal pause again");
     }
 }

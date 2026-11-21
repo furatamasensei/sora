@@ -123,6 +123,8 @@ pub struct Assistant {
     pub phone_tools: Arc<Mutex<Vec<serde_json::Value>>>,
     pub location: Arc<Mutex<Option<(f64, f64)>>>,
     pub extra: Sender<(u32, bool, String)>,
+    /// Set by `new_session`: the worker starts the next voice turn on an empty history.
+    fresh: Arc<AtomicBool>,
 }
 
 impl Assistant {
@@ -148,11 +150,12 @@ impl Assistant {
             cams: Arc::new(Mutex::new(vec![])),
         });
         let guard = spawn_guard(emit, host.cancel.clone());
+        let fresh = Arc::new(AtomicBool::new(false));
         let (shown, sysinfo, cams, speak_w) = (cfg.clone(), host.sysinfo.clone(), host.cams.clone(), speak.clone());
-        let glasses_w = glasses.clone();
+        let (glasses_w, fresh_w) = (glasses.clone(), fresh.clone());
         let (phone_tools, location) = (host.phone_tools.clone(), host.location.clone());
         std::thread::spawn(move || {
-            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w, owner_ok_until: None };
+            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w, owner_ok_until: None, fresh: fresh_w };
             // Load models up front so the first "yui …" isn't lost to a multi-second model load.
             if let Stt::Local(path) = &w.agent.cfg.stt {
                 let path = path.clone();
@@ -185,11 +188,17 @@ impl Assistant {
                 }
             }
         });
-        Self { jobs, rx, cfg: shown, speak, glasses, guard, photo, sysinfo, cams, phone_tools, location, extra }
+        Self { jobs, rx, cfg: shown, speak, glasses, guard, photo, sysinfo, cams, phone_tools, location, extra, fresh }
     }
 
     pub fn send(&self, j: Job) {
         let _ = self.jobs.send(j);
+    }
+
+    /// Sora was waiting for the wake word: the conversation is over, the next voice turn starts a new one
+    /// (like closing ChatGPT's voice mode).
+    pub fn new_session(&self) {
+        self.fresh.store(true, Ordering::Relaxed);
     }
 
     /// Play this job's reply on the glasses' I2S speaker instead of the laptop's (Mode A with a live link).
@@ -646,6 +655,7 @@ struct Worker {
     /// The owner was verified when the wake was heard: their follow-up commands skip `owner_audio`
     /// until then (outdoors the mic is too far from the enrolled voiceprint to pass again).
     owner_ok_until: Option<Instant>,
+    fresh: Arc<AtomicBool>,
 }
 
 impl Worker {
@@ -669,6 +679,10 @@ impl Worker {
         let spoken = matches!(job, Job::Wake { .. } | Job::Command { .. });
         if matches!(job, Job::Wake { .. } | Job::Command { .. } | Job::Text { .. }) {
             self.host.cancel.store(false, Ordering::Relaxed); // a stale barge-in must not kill the new request
+            if self.fresh.swap(false, Ordering::Relaxed) {
+                self.agent.reset();
+                self.emit(Out::Log("🆕 percakapan baru".into()));
+            }
         }
         let (text, mark) = match job {
             Job::Reset => {

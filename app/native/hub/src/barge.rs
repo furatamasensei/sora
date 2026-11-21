@@ -1,0 +1,100 @@
+//! The phone's barge-in pieces that don't touch AAudio, so they test on the computer too.
+
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+/// One sound waiting for the speaker stream (24 kHz mono): a reply, the chime, an onboarding clip.
+#[derive(Default)]
+pub struct Queue {
+    pub q: Mutex<VecDeque<i16>>,
+    closed: AtomicBool,
+}
+
+impl Queue {
+    /// Cuts the sound now; it leaves the mix on the next callback.
+    pub fn close(&self) {
+        self.closed.store(true, Ordering::Relaxed);
+        self.q.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+}
+
+/// The next `frames` samples of every open sound added up (clipped to i16); closed sounds leave the list.
+pub fn mix(outs: &mut Vec<Arc<Queue>>, frames: usize) -> Vec<i16> {
+    outs.retain(|o| !o.closed.load(Ordering::Relaxed));
+    let mut m = vec![0i32; frames];
+    for o in outs.iter() {
+        let mut q = o.q.lock().unwrap_or_else(|e| e.into_inner());
+        let n = q.len().min(frames);
+        m.iter_mut().zip(q.drain(..n)).for_each(|(d, s)| *d += s as i32);
+    }
+    m.into_iter().map(|v| v.clamp(i16::MIN as i32, i16::MAX as i32) as i16).collect()
+}
+
+/// Speech over Sora's reply cuts it once it has 0.3 s of voice (not counting the pre-roll or pauses: a 100 ms leak
+/// of the reply must not do it) and only if it began while Sora was already talking (a sound in the room that
+/// started before the reply is not a cut-in). With nothing playing it is an ordinary turn.
+pub fn cut_in(reply_audible: bool, begun_over_reply: bool, voiced_samples: usize) -> bool {
+    reply_audible && begun_over_reply && voiced_samples >= protocol::MIC_RATE as usize * 3 / 10
+}
+
+/// A follow-up in an open conversation counts when its best part sounds like the owner; then the whole utterance
+/// goes on (dropping its low-scoring parts cut sentences in half: seen [0.30 0.63] → only the end transcribed).
+/// Measured today: the owner's utterances 34/35 pass at 0.44, other voices (Sora's clips, echo) 0/40, max 0.28.
+pub fn owner_follow_up(scores: &[f32], threshold: f32) -> bool {
+    scores.iter().any(|&s| s >= threshold)
+}
+
+/// "makasih", "terima kasih Sora": the owner is done; after the reply the conversation closes.
+pub fn is_thanks(text: &str) -> bool {
+    let t = text.to_lowercase();
+    let w: Vec<&str> = t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    w.len() <= 4 && (w.iter().any(|x| ["makasih", "makasi", "thanks", "thank", "trims"].contains(x)) || w.windows(2).any(|p| p == ["terima", "kasih"]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn mix_sums_and_drops_closed() {
+        let (a, b) = (Arc::new(Queue::default()), Arc::new(Queue::default()));
+        a.q.lock().unwrap().extend([1000, 1000, 1000]);
+        b.q.lock().unwrap().extend([2000, 32_000]);
+        let mut outs = vec![a.clone(), b.clone()];
+        assert_eq!(mix(&mut outs, 4), [3000, i16::MAX, 1000, 0], "summed, clipped, zeros once empty");
+        a.close();
+        mix(&mut outs, 1);
+        assert_eq!(outs.len(), 1, "a closed sound leaves the mix");
+        assert!(a.q.lock().unwrap().is_empty(), "closing cuts what was queued");
+    }
+
+    /// Seen on the phone: a 100 ms leak of the reply opened the VAD and the pre-roll plus silence made up the rest
+    /// of the 0.6 s; a sound in the room that began before Sora spoke cut it the moment it did.
+    #[test]
+    fn cut_needs_300ms_of_voice_begun_over_the_reply() {
+        let v = protocol::MIC_RATE as usize * 3 / 10;
+        assert!(cut_in(true, true, v));
+        assert!(!cut_in(true, true, protocol::MIC_RATE as usize / 10), "a 100 ms leak is not speech");
+        assert!(!cut_in(true, false, v * 5), "speech that began before the reply is not a cut-in");
+        assert!(!cut_in(false, true, v * 5), "nothing playing: an ordinary turn, not a barge-in");
+    }
+
+    #[test]
+    fn follow_up_passes_on_its_best_part() {
+        assert!(owner_follow_up(&[0.30, 0.63], 0.44), "the owner's sentence with a weak first part");
+        assert!(!owner_follow_up(&[0.20, 0.15, 0.20, 0.15, 0.26], 0.44), "Sora's clip from the laptop speaker");
+        assert!(!owner_follow_up(&[], 0.44));
+    }
+
+    #[test]
+    fn thanks_closes_but_a_question_with_it_does_not() {
+        for t in ["Makasih.", "Oke, terima kasih.", "makasih Sora", "Thanks!"] {
+            assert!(is_thanks(t), "{t}");
+        }
+        for t in ["Makasih, terus kalau mobil gimana caranya?", "Kalau mobil gimana?", "Terima"] {
+            assert!(!is_thanks(t), "{t}");
+        }
+    }
+}
