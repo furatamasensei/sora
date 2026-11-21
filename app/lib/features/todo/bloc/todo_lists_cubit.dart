@@ -64,7 +64,12 @@ class TodoListsState extends Equatable {
 
 /// The overview of all to-do lists: shows what is known at once, then the server's copy.
 class TodoListsCubit extends Cubit<TodoListsState> {
-  TodoListsCubit(this._repo) : super(const TodoListsState());
+  /// Starts from what the repository already knows (the prefetch), so the page's first frame has data: no loading.
+  TodoListsCubit(this._repo) : super(_first(_repo));
+  static TodoListsState _first(TodoRepository r) {
+    final s = r.snapshot;
+    return s == null ? const TodoListsState() : TodoListsState(lists: s.lists, status: LoadStatus.ready, order: s.order, tags: s.tags, meta: s.meta);
+  }
   final TodoRepository _repo;
 
   Future<void> load() async {

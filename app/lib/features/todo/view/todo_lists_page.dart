@@ -78,7 +78,6 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
                 ),
           header: Column(
             children: [
-              if (s.status == LoadStatus.loading) const LinearProgressIndicator(),
               if (s.status == LoadStatus.failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
               if (s.status == LoadStatus.ready && !s.hasAny(done: done))
                 done

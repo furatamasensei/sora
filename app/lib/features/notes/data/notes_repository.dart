@@ -8,6 +8,9 @@ class NotesRepository {
   final ApiClient _api;
   Memos? _memory;
 
+  /// The notes known in memory, for a page's first frame; null before anything is known.
+  Memos? get snapshot => _memory == null ? null : {..._memory!};
+
   Future<Memos?> cached() async {
     if (_memory != null) return {..._memory!};
     final r = await _api.get('/memos', cachedOnly: true);
@@ -22,7 +25,14 @@ class NotesRepository {
     return (memos: {...m}, stale: r.fromCache);
   }
 
-  Future<void> prefetch() async => fetch();
+  /// Warms memory so the page opens with data and no loading: the disk cache at once (offline too), then the network.
+  Future<void> prefetch() async {
+    if (_memory == null) {
+      final r = await _api.get('/memos', cachedOnly: true);
+      if (r.ok) _memory ??= _parse(r.data);
+    }
+    await fetch();
+  }
 
   /// Saves one note; null deletes it.
   Future<bool> save(String id, Memo? memo) async {

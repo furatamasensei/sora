@@ -36,7 +36,10 @@ class NotesState extends Equatable {
 
 /// The notes page: shows what is known at once, saves and deletes optimistically (rolled back when the save fails).
 class NotesCubit extends Cubit<NotesState> {
-  NotesCubit(this._repo, {DateTime Function()? clock}) : _clock = clock ?? DateTime.now, super(const NotesState());
+  /// Starts from what the repository already knows (the prefetch), so the page's first frame has data: no loading.
+  NotesCubit(this._repo, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now,
+      super(_repo.snapshot == null ? const NotesState() : NotesState(memos: _repo.snapshot!, status: LoadStatus.ready));
   final NotesRepository _repo;
   final DateTime Function() _clock;
 

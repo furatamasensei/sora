@@ -11,6 +11,16 @@ class TodoRepository {
   final ApiClient _api;
   TodoLists? _memory;
 
+  /// The account's settings as last seen (order, tag colours, list meta live there).
+  Map<String, Object?>? _settings;
+
+  /// Everything a to-do page needs for its first frame, from memory; null before anything is known.
+  ({TodoLists lists, List<String> order, Map<String, String> tags, Map<String, TodoMeta> meta})? get snapshot {
+    final m = _memory;
+    if (m == null) return null;
+    return (lists: _copy(m), order: _orderOf(_settings), tags: _tagsOf(_settings) ?? <String, String>{}, meta: _metaOf(_settings));
+  }
+
   /// What is known now without waiting: memory, else the disk cache; null when neither has anything.
   Future<TodoLists?> cached() async {
     if (_memory != null) return _copy(_memory!);
@@ -27,8 +37,29 @@ class TodoRepository {
     return (lists: _copy(lists), stale: r.fromCache);
   }
 
-  /// Warms memory and the cache so a page opens with data.
-  Future<void> prefetch() async => fetch();
+  /// Warms memory so a page opens with data and no loading: the disk cache at once (offline too), then the network.
+  Future<void> prefetch() async {
+    if (_memory == null) {
+      final r = await _api.get('/notes', cachedOnly: true);
+      if (r.ok) _memory ??= _parse(r.data);
+    }
+    if (_settings == null) {
+      final r = await _api.get('/settings', cachedOnly: true);
+      if (r.ok && r.data is Map) _settings ??= Map<String, Object?>.from(r.data as Map);
+    }
+    await Future.wait([fetch(), _fetchSettings()]);
+  }
+
+  /// The settings from the network (kept in memory), else the cached copy; null when neither has them.
+  Future<Map<String, Object?>?> _fetchSettings() async {
+    final r = await _api.get('/settings');
+    if (!r.ok || r.data is! Map) return null;
+    final m = Map<String, Object?>.from(r.data as Map);
+    if (!r.fromCache) _settings = m;
+    return m;
+  }
+
+  void _remember(String key, Object value) => _settings = {...?_settings, key: value};
 
   /// Applies `change` to the latest copy of list `name` and saves it; the saved list, or null on failure.
   Future<List<TodoItem>?> update(String name, List<TodoItem> Function(List<TodoItem>) change) async {
@@ -42,35 +73,50 @@ class TodoRepository {
   }
 
   /// The lists' order as the user arranged it (in the account's settings, so every device has it); empty when none.
-  Future<List<String>> order() async => _order(await _api.get('/settings'));
+  Future<List<String>> order() async => _orderOf(await _fetchSettings());
 
-  /// [order], [tags] and [meta] as the last visit saw them (disk cache, no network), so a page reopens without its
-  /// lists jumping into place or their chips popping in.
-  Future<List<String>> cachedOrder() async => _order(await _api.get('/settings', cachedOnly: true));
-  Future<Map<String, String>> cachedTags() async => _tags(await _api.get('/settings', cachedOnly: true)) ?? <String, String>{};
-  Future<Map<String, TodoMeta>> cachedMeta() async => _meta(await _api.get('/settings', cachedOnly: true));
+  /// [order], [tags] and [meta] as last seen: memory, else the disk cache (no network).
+  Future<Map<String, Object?>?> _cachedSettings() async {
+    if (_settings != null) return _settings;
+    final r = await _api.get('/settings', cachedOnly: true);
+    return r.ok && r.data is Map ? Map<String, Object?>.from(r.data as Map) : null;
+  }
 
-  static List<String> _order(ApiResponse r) {
-    final o = r.ok && r.data is Map ? (r.data as Map)['todo_order'] : null;
+  Future<List<String>> cachedOrder() async => _orderOf(await _cachedSettings());
+  Future<Map<String, String>> cachedTags() async => _tagsOf(await _cachedSettings()) ?? <String, String>{};
+  Future<Map<String, TodoMeta>> cachedMeta() async => _metaOf(await _cachedSettings());
+
+  static List<String> _orderOf(Map<String, Object?>? s) {
+    final o = s?['todo_order'];
     return o is List ? [for (final n in o) '$n'] : const [];
   }
 
   /// Saves the lists' order; false when it did not reach the server.
-  Future<bool> saveOrder(List<String> names) async => (await _api.send('PUT', '/settings', body: {'todo_order': names})).ok;
+  Future<bool> saveOrder(List<String> names) async {
+    final ok = (await _api.send('PUT', '/settings', body: {'todo_order': names})).ok;
+    if (ok) _remember('todo_order', names);
+    return ok;
+  }
 
   /// The account's tags and their colours (name -> `#RRGGBB`), from its settings; empty when none.
   Future<Map<String, String>> tags() async => await _settingsTags() ?? <String, String>{};
 
-  Future<Map<String, String>?> _settingsTags() async => _tags(await _api.get('/settings'));
+  Future<Map<String, String>?> _settingsTags() async {
+    final m = await _fetchSettings();
+    return m == null ? null : _tagsOf(m) ?? <String, String>{};
+  }
 
-  static Map<String, String>? _tags(ApiResponse r) {
-    if (!r.ok) return null;
-    final o = r.data is Map ? (r.data as Map)['todo_tags'] : null;
-    return o is Map ? {for (final e in o.entries) '${e.key}': '${e.value}'} : <String, String>{};
+  static Map<String, String>? _tagsOf(Map<String, Object?>? s) {
+    final o = s?['todo_tags'];
+    return o is Map ? {for (final e in o.entries) '${e.key}': '${e.value}'} : null;
   }
 
   /// Saves the tag colours; false when it did not reach the server.
-  Future<bool> saveTags(Map<String, String> tags) async => (await _api.send('PUT', '/settings', body: {'todo_tags': tags})).ok;
+  Future<bool> saveTags(Map<String, String> tags) async {
+    final ok = (await _api.send('PUT', '/settings', body: {'todo_tags': tags})).ok;
+    if (ok) _remember('todo_tags', tags);
+    return ok;
+  }
 
   /// Removes a tag from the account's colours and from every list's items (one save); false on failure.
   Future<bool> deleteTag(String name) async {
@@ -88,19 +134,25 @@ class TodoRepository {
   }
 
   /// Each parent list's own deadline and tags, from the account's settings; empty when none.
-  Future<Map<String, TodoMeta>> meta() async => _meta(await _api.get('/settings'));
+  Future<Map<String, TodoMeta>> meta() async => _metaOf(await _fetchSettings());
 
-  static Map<String, TodoMeta> _meta(ApiResponse r) {
-    final o = r.ok && r.data is Map ? (r.data as Map)['todo_meta'] : null;
+  static Map<String, TodoMeta> _metaOf(Map<String, Object?>? s) {
+    final o = s?['todo_meta'];
     return o is Map ? {for (final e in o.entries) '${e.key}': TodoMeta.fromJson(e.value)} : <String, TodoMeta>{};
   }
 
   /// Saves the parent lists' deadlines and tags; false when it did not reach the server.
-  Future<bool> saveMeta(Map<String, TodoMeta> meta) async => (await _api.send('PUT', '/settings', body: {
-    'todo_meta': {for (final e in meta.entries) if (!e.value.isEmpty) e.key: e.value.toJson()},
-  })).ok;
+  Future<bool> saveMeta(Map<String, TodoMeta> meta) async {
+    final body = {for (final e in meta.entries) if (!e.value.isEmpty) e.key: e.value.toJson()};
+    final ok = (await _api.send('PUT', '/settings', body: {'todo_meta': body})).ok;
+    if (ok) _remember('todo_meta', body);
+    return ok;
+  }
 
-  void forget() => _memory = null;
+  void forget() {
+    _memory = null;
+    _settings = null;
+  }
 
   static TodoLists _parse(Object? data) => data is Map
       ? {for (final e in data.entries) '${e.key}': [for (final i in (e.value as List? ?? const [])) TodoItem.fromJson(i)]}

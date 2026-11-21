@@ -51,7 +51,6 @@ class _NotesView extends StatelessWidget {
                 decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.search), hintText: 'Cari di catatan'),
               ),
               const SizedBox(height: 8),
-              if (s.status == LoadStatus.loading) const LinearProgressIndicator(),
               if (s.status == LoadStatus.failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
               if (s.status == LoadStatus.ready && s.memos.isEmpty)
                 const ListTile(title: Text('Belum ada catatan. Tulis di sini, atau minta Sora: "catat ide ini…".')),
