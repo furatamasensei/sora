@@ -35,7 +35,8 @@ pub fn activity(tool: &str) -> &'static str {
         "cari_tempat" => "Mencari tempat…",
         "cuaca" => "Mengecek cuaca…",
         "lihat_kamera" | "ambil_foto" | "lihat" => "Melihat lewat kamera…",
-        "daftar" | "hapus" | "kosongkan" => "Mengatur daftar…",
+        "daftar" => "Mengatur daftar…",
+        "kalender" => "Membuka kalender…",
         "buka_di_laptop" => "Membuka di laptop…",
         "putar_musik_laptop" => "Memutar musik…",
         "browser_lihat" => "Membaca halaman…",
@@ -171,7 +172,7 @@ impl Agent {
         let mut messages = vec![json!({"role": "system", "content": self.system_prompt(host)})];
         messages.extend(self.history.iter().cloned());
         let llm = &self.cfg.llm;
-        let body = json!({"model": llm.model, "messages": messages, "tools": tools::specs(host)});
+        let body = json!({"model": llm.model, "messages": messages, "tools": tools::specs(&self.cfg, host)});
         for l in request_lines("LLM", &llm.model, &messages) {
             host.event(Event::Log(l));
         }

@@ -3,6 +3,7 @@
 //! traits: [`Http`] (the network stack) and [`Host`] (camera, storage, clock, sound, status).
 #[cfg(feature = "aec")]
 pub mod aec;
+pub mod calendar;
 pub mod agent;
 pub mod claim;
 pub mod config;

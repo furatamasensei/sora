@@ -40,6 +40,37 @@ pub fn local(unix: i64, offset: i32) -> Tm {
     }
 }
 
+/// `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM[:SS]` read as a wall-clock time: (seconds as if it were UTC, date alone?).
+/// Format it back with offset 0. None for anything else.
+pub fn parse_local(s: &str) -> Option<(i64, bool)> {
+    let (date, time) = match s.split_once('T') {
+        Some((d, t)) => (d, Some(t)),
+        None => (s, None),
+    };
+    let mut d = date.split('-').map(|p| p.parse::<i64>().ok());
+    let (y, m, day) = (d.next()??, d.next()??, d.next()??);
+    if d.next().is_some() || !(1..=12).contains(&m) || !(1..=31).contains(&day) {
+        return None;
+    }
+    let secs = match time {
+        None => 0,
+        Some(t) => {
+            let p: Vec<i64> = t.split(':').map(|x| x.parse().ok()).collect::<Option<_>>()?;
+            match p[..] {
+                [h, mi] | [h, mi, _] if h < 24 && mi < 60 => h * 3600 + mi * 60 + p.get(2).copied().unwrap_or(0),
+                _ => return None,
+            }
+        }
+    };
+    // Howard Hinnant's days_from_civil.
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(((era * 146_097 + doe - 719_468) * 86_400 + secs, time.is_none()))
+}
+
 /// strftime subset: %A day name, %B month name (Indonesian), %d %m %Y %H %M %S, %Z zone, %% percent.
 pub fn format(unix: i64, offset: i32, zone: &str, fmt: &str) -> String {
     let t = local(unix, offset);
@@ -74,6 +105,20 @@ pub fn format(unix: i64, offset: i32, zone: &str, fmt: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parse_local_round_trips() {
+        for t in ["2026-11-21T15:30", "2000-02-29T00:00", "1999-12-31T23:59", "2026-03-01T08:05"] {
+            let (u, day) = parse_local(t).unwrap();
+            assert!(!day);
+            assert_eq!(format(u, 0, "", "%Y-%m-%dT%H:%M"), t);
+        }
+        assert_eq!(parse_local("2026-11-21"), Some((parse_local("2026-11-21T00:00").unwrap().0, true)));
+        assert_eq!(parse_local("2026-11-21T15:30:10").unwrap().0 - parse_local("2026-11-21T15:30").unwrap().0, 10);
+        for bad in ["besok", "2026-13-01", "2026-11-21T25:00", "2026-11-21T10", "2026-11-21-1"] {
+            assert!(parse_local(bad).is_none(), "{bad}");
+        }
+    }
 
     #[test]
     fn known_dates() {

@@ -17,7 +17,7 @@ impl ToolOut {
     }
 }
 
-pub fn specs(host: &dyn Host) -> Value {
+pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
     let f = |name: &str, desc: &str, params: Value| json!({"type": "function", "function": {"name": name, "description": desc, "parameters": params}});
     let q = |d: &str| json!({"type": "object", "properties": {"query": {"type": "string", "description": d}}, "required": ["query"]});
     let none = json!({"type": "object", "properties": {}});
@@ -46,6 +46,9 @@ pub fn specs(host: &dyn Host) -> Value {
         f("cari_web", "Cari informasi terkini di web.", q("Kata kunci pencarian.")),
         crate::lists::spec(),
     ]);
+    if crate::calendar::calendar_url(cfg).is_some() {
+        v.push(crate::calendar::spec());
+    }
     v.extend(host.extra_tools());
     Value::Array(v)
 }
@@ -93,6 +96,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
                 .collect();
             Ok(ToolOut { text: json!({"hasil": results}).to_string(), image: None, searches: 1 })
         }
+        "kalender" => crate::calendar::run(cfg, http, host, args).map(ToolOut::text),
         "daftar" => {
             let url = crate::lists::notes_url(cfg);
             let sync = url.as_deref().map(|url| crate::lists::NotesSync { http, url, key: &cfg.llm.key });
@@ -177,7 +181,7 @@ pub(crate) mod tests {
     }
 
     fn tool_names(h: &FakeHost) -> Vec<String> {
-        specs(h).as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap().to_string()).collect()
+        specs(&own_keys(), h).as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap().to_string()).collect()
     }
 
     #[test]
@@ -190,7 +194,7 @@ pub(crate) mod tests {
 
     #[test]
     fn sumber_param_only_with_two_sources() {
-        let param = |h: &FakeHost| specs(h)[0]["function"]["parameters"]["properties"]["sumber"].clone();
+        let param = |h: &FakeHost| specs(&own_keys(), h)[0]["function"]["parameters"]["properties"]["sumber"].clone();
         assert!(param(&FakeHost::default()).is_null());
         let two = FakeHost { cams: Some(vec!["kacamata", "webcam"]), ..Default::default() };
         assert_eq!(param(&two)["enum"], json!(["kacamata", "webcam"]));
@@ -212,7 +216,7 @@ pub(crate) mod tests {
     #[test]
     fn screen_is_its_own_tool_not_a_camera() {
         let h = FakeHost { cams: Some(vec!["kacamata", "webcam", "layar"]), ..Default::default() };
-        let s = specs(&h);
+        let s = specs(&own_keys(), &h);
         let names: Vec<&str> = s.as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
         assert!(names.contains(&"lihat_layar"));
         let kamera = s.as_array().unwrap().iter().find(|t| t["function"]["name"] == "lihat_kamera").unwrap();
@@ -232,10 +236,23 @@ pub(crate) mod tests {
         assert!(out.image.is_some());
     }
 
+    /// A device with its own provider keys (not the Sorarin server).
+    pub fn own_keys() -> Config {
+        crate::config::parse_config(
+            "LLM_PROVIDER=OPENROUTER\nOPENROUTER_BASE_URL=https://x\nOPENROUTER_API_KEY=k\nOPENROUTER_MODEL=m\nTAVILY_API_KEY=t\n\
+             LOKASI=a\nWAKE_WORD=w\nSTT_PROVIDER=GROQ\nGROQ_BASE_URL=https://g\nGROQ_API_KEY=k\nGROQ_STT_MODEL=s\n",
+        )
+        .unwrap()
+    }
+
     #[test]
     fn tool_specs() {
-        let names: Vec<String> =
-            specs(&FakeHost::default()).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect();
-        assert_eq!(names, ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "daftar"]);
+        let names = |c: &Config| -> Vec<String> {
+            specs(c, &FakeHost::default()).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
+        };
+        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "daftar"]);
+        let mut signed_in = own_keys();
+        signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
+        assert_eq!(names(&signed_in).last().unwrap(), "kalender", "the calendar only through the Sorarin server");
     }
 }

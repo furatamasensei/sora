@@ -100,7 +100,6 @@ Future<String?> _searchSong(String query) async {
 }
 
 const _media = MethodChannel('yui/media');
-const _calendar = MethodChannel('yui/calendar');
 const _alarm = MethodChannel('yui/alarm');
 
 /// ISO weekdays (Monday = 1 … Sunday = 7) → java.util.Calendar numbers (Sunday = 1), as AlarmClock.EXTRA_DAYS wants.
@@ -137,26 +136,6 @@ final List<Map<String, dynamic>> phoneTools = [
   ),
   _fn('telepon', 'Telepon seseorang dari kontak HP.', {'kontak': _s('Nama kontak.')}, ['kontak']),
   _fn(
-    'cek_kalender',
-    'Lihat acara di kalender HP pada rentang waktu tertentu (untuk "aku kosong nggak", "jadwalku besok").',
-    {
-      'mulai': _s('Awal rentang, ISO 8601 lokal, mis. 2026-11-21T00:00.'),
-      'selesai': _s('Akhir rentang, ISO 8601 lokal.'),
-    },
-    ['mulai', 'selesai'],
-  ),
-  _fn(
-    'tambah_acara',
-    'Tambah acara ke kalender HP.',
-    {
-      'judul': _s('Judul acara.'),
-      'mulai': _s('Mulai, ISO 8601 lokal.'),
-      'selesai': _s('Selesai, ISO 8601 lokal.'),
-      'lokasi': _s('Opsional: tempat.'),
-    },
-    ['judul', 'mulai', 'selesai'],
-  ),
-  _fn(
     'pasang_alarm',
     'Pasang alarm di app Jam HP (berbunyi walau HP terkunci). Untuk "bangunin aku jam 5", "alarm jam 7 tiap hari kerja".',
     {
@@ -170,12 +149,6 @@ final List<Map<String, dynamic>> phoneTools = [
       },
     },
     ['jam', 'menit'],
-  ),
-  _fn(
-    'pengingat',
-    'Buat pengingat: notifikasi di HP pada waktu tertentu (tersimpan di kalender). Untuk "ingetin aku …", termasuk "10 menit lagi" (hitung dari jam sekarang).',
-    {'isi': _s('Apa yang diingatkan.'), 'waktu': _s('Kapan, ISO 8601 lokal, mis. 2026-11-21T15:30.')},
-    ['isi', 'waktu'],
   ),
   _fn(
     'putar_musik',
@@ -265,35 +238,6 @@ Future<String> runPhoneTool(String name, Map<String, dynamic> a) async {
       final ok = await FlutterPhoneDirectCaller.callNumber(number) ?? false;
       if (!ok) throw 'gagal menelepon';
       return 'Menelepon ${c.displayName ?? arg('kontak')} ($number).';
-    case 'cek_kalender':
-      final from = DateTime.parse(arg('mulai')), to = DateTime.parse(arg('selesai'));
-      final rows =
-          await _calendar.invokeListMethod<Map>('events', {
-            'from': from.millisecondsSinceEpoch,
-            'to': to.millisecondsSinceEpoch,
-          }) ??
-          [];
-      String t(dynamic ms) =>
-          DateTime.fromMillisecondsSinceEpoch(ms as int).toIso8601String().substring(0, 16);
-      final events = rows
-          .map(
-            (e) => {
-              'judul': e['title'] ?? '(tanpa judul)',
-              'mulai': e['allDay'] == true ? '${t(e['begin']).substring(0, 10)} (seharian)' : t(e['begin']),
-              'selesai': t(e['end']),
-              if ((e['location'] ?? '').toString().isNotEmpty) 'lokasi': e['location'],
-            },
-          )
-          .toList();
-      return events.isEmpty ? 'Tidak ada acara di rentang itu (kosong).' : jsonEncode(events);
-    case 'tambah_acara':
-      final name = await _calendar.invokeMethod<String>('add', {
-        'title': arg('judul'),
-        'start': DateTime.parse(arg('mulai')).millisecondsSinceEpoch,
-        'end': DateTime.parse(arg('selesai')).millisecondsSinceEpoch,
-        'location': arg('lokasi'),
-      });
-      return 'Acara "${arg('judul')}" ditambahkan ke kalender $name.';
     case 'pasang_alarm':
       final h = (a['jam'] as num).toInt(), m = (a['menit'] as num).toInt();
       if (h < 0 || h > 23 || m < 0 || m > 59) throw 'jam/menit tidak valid';
@@ -303,16 +247,6 @@ Future<String> runPhoneTool(String name, Map<String, dynamic> a) async {
       await _alarm.invokeMethod('set', {'hour': h, 'minute': m, 'label': arg('label'), 'days': days});
       final hhmm = '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
       return 'Alarm $hhmm dipasang${days.isEmpty ? '' : ' (berulang)'} di app Jam.';
-    case 'pengingat':
-      final at = DateTime.parse(arg('waktu'));
-      final name = await _calendar.invokeMethod<String>('add', {
-        'title': arg('isi'),
-        'start': at.millisecondsSinceEpoch,
-        'end': at.add(const Duration(minutes: 5)).millisecondsSinceEpoch,
-        'location': '',
-        'remindMinutes': 0,
-      });
-      return 'Pengingat "${arg('isi')}" dipasang ${arg('waktu')} (kalender $name).';
     case 'putar_musik':
       final id = await _searchSong(arg('cari'));
       final uri = Uri.parse(

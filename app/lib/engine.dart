@@ -152,7 +152,7 @@ const capabilityWhy = {
   'Baca notifikasi (pesan)': 'Membacakan pesan yang masuk saat kamu minta.',
   'Kontak': 'Menemukan orang yang kamu sebut untuk ditelepon atau dikirimi pesan.',
   'Telepon': 'Menelepon saat kamu minta.',
-  'Kalender': 'Membaca dan menambah agenda saat kamu minta.',
+  'Kalender': 'Mengatur agenda Google Calendar-mu dari HP, laptop, atau kacamata.',
   'Tampil di atas app lain': 'Membuka Maps, musik, atau telepon saat HP di saku.',
 };
 

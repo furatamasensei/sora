@@ -99,7 +99,7 @@ class PhoneEngine extends Engine {
       'Baca notifikasi (pesan)': await NotificationListenerService.isPermissionGranted(),
       'Kontak': await Permission.contacts.isGranted,
       'Telepon': await Permission.phone.isGranted,
-      'Kalender': await Permission.calendarFullAccess.isGranted,
+      'Kalender': await calendarConnected(),
       'Tampil di atas app lain': await Permission.systemAlertWindow.isGranted,
     };
     _perms
@@ -129,7 +129,7 @@ class PhoneEngine extends Engine {
       case 'Telepon':
         await Permission.phone.request();
       case 'Kalender':
-        await Permission.calendarFullAccess.request();
+        await connectCalendar();
       case 'Tampil di atas app lain':
         // Needed to open Maps / music / the dialer while the phone is in a pocket (background start).
         await FlutterForegroundTask.openSystemAlertWindowSettings();

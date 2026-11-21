@@ -130,6 +130,22 @@ Future<(int, dynamic)> api(String method, String path, {Object? body}) async {
   }
 }
 
+/// Google Calendar for every device: the user lets the Sorarin server use their calendar once (it keeps the
+/// grant sealed); the phone, computers and glasses then reach it through the server.
+const _calendarScope = 'https://www.googleapis.com/auth/calendar.events';
+
+Future<bool> calendarConnected() async {
+  final (status, data) = await api('GET', '/calendar/status');
+  return status == 200 && data is Map && data['connected'] == true;
+}
+
+Future<bool> connectCalendar() async {
+  final grant = await (await _google()).authorizationClient.authorizeServer(const [_calendarScope]);
+  if (grant == null) return false;
+  final (status, _) = await api('POST', '/calendar/connect', body: {'code': grant.serverAuthCode});
+  return status == 200;
+}
+
 Future<void> signOut() async {
   await _store.delete(key: 'session');
   await (await SharedPreferences.getInstance()).remove('profile');
