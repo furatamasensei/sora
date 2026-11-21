@@ -1,0 +1,60 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+
+import '../../../core/widgets/dialogs.dart';
+import '../../../core/widgets/readable.dart';
+import '../bloc/todo_list_cubit.dart';
+import '../data/todo_item.dart';
+import 'widgets/todo_list_card.dart';
+
+/// What a list card hands its page.
+typedef TodoListPageArgs = ({
+  TodoListCubit cubit,
+  String name,
+  TodoMeta? meta,
+  Map<String, String> tags,
+  bool showDone,
+  ValueChanged<List<TodoItem>> onChanged,
+});
+
+/// One list as a page, like a task's: its header, then the very rows the card shows when open (the same widget).
+class TodoListPage extends StatelessWidget {
+  const TodoListPage({super.key, required this.args});
+  final TodoListPageArgs args;
+
+  Future<void> _delete(BuildContext context) async {
+    final ok = await confirm(context, title: 'Hapus daftar?', body: '"${args.name}" dan semua tugasnya akan dihapus.', action: 'Hapus');
+    if (ok) await args.cubit.deleteList();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      actions: [IconButton(tooltip: 'Hapus daftar', icon: const Icon(TablerIcons.trash), onPressed: () => _delete(context))],
+    ),
+    body: Readable(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 32),
+        child: BlocBuilder<TodoListCubit, TodoListState>(
+          bloc: args.cubit,
+          buildWhen: (a, b) => a.items != b.items,
+          builder: (context, s) => TodoListCard(
+            index: 0,
+            name: args.name,
+            items: s.items,
+            page: true,
+            cubit: args.cubit,
+            tags: args.tags,
+            meta: args.meta,
+            showDone: args.showDone,
+            onToggle: () {},
+            onChanged: args.onChanged,
+            onDeleted: () => context.pop(),
+          ),
+        ),
+      ),
+    ),
+  );
+}

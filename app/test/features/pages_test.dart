@@ -9,7 +9,9 @@ import 'package:yui_companion/features/notes/data/notes_repository.dart';
 import 'package:yui_companion/features/notes/view/note_editor_page.dart';
 import 'package:yui_companion/features/notes/view/notes_page.dart';
 import 'package:yui_companion/features/todo/data/todo_repository.dart';
+import 'package:yui_companion/features/todo/view/todo_list_page.dart';
 import 'package:yui_companion/features/todo/view/todo_lists_page.dart';
+import 'package:yui_companion/features/todo/view/todo_task_page.dart';
 
 import '../support/fake_server.dart';
 import 'auth/auth_repository_test.dart' show NoGoogle;
@@ -43,6 +45,8 @@ Future<Store> pump(WidgetTester t, String start) async {
     initialLocation: start,
     routes: [
       GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage()),
+      GoRoute(path: '/todo/list', builder: (_, s) => TodoListPage(args: s.extra! as TodoListPageArgs)),
+      GoRoute(path: '/todo/task', builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs)),
       GoRoute(path: '/notes', builder: (_, _) => const NotesPage()),
       GoRoute(path: '/notes/edit', builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs)),
     ],
@@ -67,7 +71,8 @@ void main() {
     expect(find.widgetWithText(AppBar, 'To-do'), findsOneWidget);
     final progress = t.widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator));
     expect((progress.value, progress.semanticsLabel), (0.5, '1 dari 2 selesai'));
-    await t.tap(find.text('belanja'));
+    // the ring opens the list in place, like a task's ring opens its subtasks
+    await t.tap(find.byType(CircularProgressIndicator));
     await t.pumpAndSettle();
     await t.enterText(find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Tambah…'), 'roti');
     await t.testTextInput.receiveAction(TextInputAction.done);
@@ -97,5 +102,33 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Belanja bulanan'), findsOneWidget);
     expect(store.memos.values.whereType<Map>().any((m) => m['title'] == 'Belanja bulanan' && m['body'] == 'beras 5kg'), isTrue);
+  });
+
+  testWidgets('to-do: a tap on a list opens its page, with the same tasks and add row', (t) async {
+    final store = await pump(t, '/todo');
+    await t.tap(find.text('belanja'));
+    await t.pumpAndSettle();
+    expect(find.byType(TodoListPage), findsOneWidget);
+    expect(find.text('susu'), findsOneWidget);
+    expect(find.byTooltip('Hapus daftar'), findsOneWidget);
+    await t.enterText(find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Tambah…'), 'roti');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(store.notes['belanja'], ['susu', {'text': 'telur', 'done': true}, 'roti']);
+    await t.tap(find.text('susu'));
+    await t.pumpAndSettle();
+    expect(find.byType(TodoTaskPage), findsOneWidget, reason: 'its tasks open their own page');
+  });
+
+  testWidgets('to-do: deleting a list from its page empties it and goes back', (t) async {
+    final store = await pump(t, '/todo');
+    await t.tap(find.text('belanja'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Hapus daftar'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Hapus'));
+    await t.pumpAndSettle();
+    expect(store.notes['belanja'], isEmpty);
+    expect(find.byType(TodoListPage), findsNothing);
   });
 }

@@ -22,6 +22,7 @@ import 'creator_chip.dart';
 import 'due_chips.dart';
 import 'marquee_text.dart';
 import 'tag_chip.dart';
+import 'task_header.dart';
 import 'todo_item_tile.dart';
 import 'tree_branch.dart';
 
@@ -39,7 +40,15 @@ class TodoListCard extends StatelessWidget {
     required this.onToggle,
     required this.onChanged,
     required this.onDeleted,
+    this.cubit,
+    this.page = false,
   });
+
+  /// The list's page shows the card's own cubit, not a second one.
+  final TodoListCubit? cubit;
+
+  /// On the list's page: a page header instead of the card, always open, never folding out of a tab.
+  final bool page;
 
   /// Its place in the tab, for the drag handle.
   final int index;
@@ -61,25 +70,31 @@ class TodoListCard extends StatelessWidget {
   final ValueChanged<List<TodoItem>> onChanged;
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (ctx) => TodoListCubit(repo: ctx.read<TodoRepository>(), calendar: ctx.read<CalendarRepository>(), name: name, items: items),
-    child: _Card(
+  Widget build(BuildContext context) {
+    final card = _Card(
       index: index,
       name: name,
       items: items,
-      expanded: expanded,
+      expanded: expanded || page,
+      page: page,
       showDone: showDone,
       tags: tags,
       meta: meta,
       onToggle: onToggle,
       onChanged: onChanged,
       onDeleted: onDeleted,
-    ),
-  );
+    );
+    if (cubit != null) return BlocProvider.value(value: cubit!, child: card);
+    return BlocProvider(
+      create: (ctx) => TodoListCubit(repo: ctx.read<TodoRepository>(), calendar: ctx.read<CalendarRepository>(), name: name, items: items),
+      child: card,
+    );
+  }
 }
 
 class _Card extends StatefulWidget {
   const _Card({
+    this.page = false,
     required this.index,
     required this.name,
     required this.items,
@@ -94,7 +109,7 @@ class _Card extends StatefulWidget {
   final int index;
   final String name;
   final List<TodoItem> items;
-  final bool expanded, showDone;
+  final bool expanded, showDone, page;
   final Map<String, String> tags;
   final TodoMeta? meta;
   final VoidCallback onToggle, onDeleted;
@@ -456,7 +471,7 @@ class _CardState extends State<_Card> {
       _follow(s.items);
       if (s.message != null) toast(context, s.message!);
     },
-    builder: (context, s) => ClipRect(
+    builder: (context, s) => widget.page ? _content(context, s) : ClipRect(
       child: AnimatedAlign(
         alignment: Alignment.topCenter,
         heightFactor: _here ? 1 : 0,
@@ -467,9 +482,27 @@ class _CardState extends State<_Card> {
     ),
   );
 
+  /// The list's page: the same rows as the card, under the page header.
+  void _openList() => context.push(
+    '/todo/list',
+    extra: (cubit: _cubit, name: widget.name, meta: widget.meta, tags: widget.tags, showDone: widget.showDone, onChanged: widget.onChanged),
+  );
+
   Widget _content(BuildContext context, TodoListState s) {
     return Column(
       children: [
+        if (widget.page)
+          TaskHeader(
+            title: widget.name,
+            done: s.items.isNotEmpty && s.items.every((i) => i.done),
+            onToggle: s.items.isEmpty ? null : () => _setAll(!s.items.every((i) => i.done), s.items.length),
+            chips: [
+              CreatorChip(by: widget.meta?.by),
+              if (widget.meta?.due != null) DueChips(due: widget.meta!.due!, hasTime: widget.meta!.dueHasTime),
+              for (final t in widget.meta?.tags ?? const <String>[]) TagChip(t, color: widget.tags[t]),
+            ],
+          )
+        else
         Card(
           // card edge at 16, under the back button
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -499,18 +532,29 @@ class _CardState extends State<_Card> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // keep the ring clear of the title and chips: the tile's own gap is tight for the check box
-                const SizedBox(width: 12),
-                SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(
-                    value: s.items.isEmpty ? 0 : s.items.where((i) => i.done).length / s.items.length,
-                    strokeWidth: 3,
-                    strokeCap: StrokeCap.round,
-                    color: _accent(s.items),
-                    // the count is not written out any more; screen readers still say it
-                    semanticsLabel: '${s.items.where((i) => i.done).length} dari ${s.items.length} selesai',
-                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                // the ring opens the list in place, like a task's ring; its target grows left (the 12 gap that keeps it
+                // clear of the title) and up/down only, so it stays where it was
+                Semantics(
+                  button: true,
+                  label: 'Buka atau tutup daftar',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onToggle,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 12, top: 15, bottom: 15),
+                      child: SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          value: s.items.isEmpty ? 0 : s.items.where((i) => i.done).length / s.items.length,
+                          strokeWidth: 3,
+                          strokeCap: StrokeCap.round,
+                          color: _accent(s.items),
+                          // the count is not written out any more; screen readers still say it
+                          semanticsLabel: '${s.items.where((i) => i.done).length} dari ${s.items.length} selesai',
+                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 // drags the list, like a task's handle
@@ -524,7 +568,7 @@ class _CardState extends State<_Card> {
                 ),
               ],
             ),
-            onTap: widget.onToggle,
+            onTap: _openList,
           ),
         ),
         // opening and closing slide (accordion)

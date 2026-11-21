@@ -12,6 +12,7 @@ import 'widgets/attachment_chip.dart';
 import 'widgets/creator_chip.dart';
 import 'widgets/due_chips.dart';
 import 'widgets/tag_chip.dart';
+import 'widgets/task_header.dart';
 import 'widgets/todo_item_tile.dart';
 
 /// What the list card does for a task, shared with its page so both behave the same (pickers, confirms, undo).
@@ -157,37 +158,17 @@ class _TaskState extends State<_Task> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 16, 0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Checkbox(shape: const CircleBorder(), value: done, onChanged: (_) => _actions.toggle(_path, item)),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    item.text,
-                    style: theme.textTheme.headlineSmall?.copyWith(decoration: done ? TextDecoration.lineThrough : null),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              CreatorChip(by: item.by),
-              if (item.due != null) DueChips(due: item.due!, hasTime: item.dueHasTime, done: item.done),
-              for (final t in item.tags) TagChip(t, color: widget.args.tags[t]),
-              for (final a in item.attachments)
-                AttachmentChip(a, onTap: () => _actions.openAttachment(a), onLongPress: () => _actions.removeAttachment(_path, a)),
-            ],
-          ),
+        TaskHeader(
+          title: item.text,
+          done: done,
+          onToggle: () => _actions.toggle(_path, item),
+          chips: [
+            CreatorChip(by: item.by),
+            if (item.due != null) DueChips(due: item.due!, hasTime: item.dueHasTime, done: item.done),
+            for (final t in item.tags) TagChip(t, color: widget.args.tags[t]),
+            for (final a in item.attachments)
+              AttachmentChip(a, onTap: () => _actions.openAttachment(a), onLongPress: () => _actions.removeAttachment(_path, a)),
+          ],
         ),
         // subtasks nest one level: only a top-level task has them; the same tiles as in the list
         if (_path.length == 1) ...[
