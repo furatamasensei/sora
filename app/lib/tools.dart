@@ -2,6 +2,7 @@
 // function spec (sent to the glasses on connect) plus its implementation. Results are short Indonesian
 // text the model turns into a spoken answer.
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
@@ -22,6 +23,81 @@ const messagingApps = {
   'jp.naver.line.android': 'LINE',
   'com.discord': 'Discord',
 };
+
+/// The song to play from a YouTube Music (InnerTube) search response, or null: the most-played one whose
+/// title is in [query] (so "negoro angin" picks the original over covers, not another hit by the same
+/// artist); if no title matches, YouTube Music's first result.
+String? mostPlayedSongId(Map<String, dynamic> resp, String query) {
+  String? first, best;
+  var bestPlays = -1.0;
+  final asked = _words(query);
+  String col(List cols, int i) =>
+      ((cols[i]['musicResponsiveListItemFlexColumnRenderer']?['text']?['runs'] as List?) ?? const [])
+          .map((x) => x['text'])
+          .join();
+  try {
+    final sections =
+        resp['contents']['tabbedSearchResultsRenderer']['tabs'][0]['tabRenderer']['content']['sectionListRenderer']['contents']
+            as List;
+    for (final s in sections) {
+      for (final item in (s['musicShelfRenderer']?['contents'] as List?) ?? const []) {
+        final r = item['musicResponsiveListItemRenderer'];
+        final id = r?['playlistItemData']?['videoId'];
+        if (id is! String) continue;
+        first ??= id;
+        final cols = (r['flexColumns'] as List?) ?? const [];
+        if (cols.isEmpty) continue;
+        final title = _words(col(cols, 0).replaceAll(RegExp(r'[(\[].*?[)\]]'), ''));
+        if (title.isEmpty || !asked.containsAll(title)) continue;
+        final plays = _plays(col(cols, cols.length - 1));
+        if (plays > bestPlays) (best, bestPlays) = (id, plays);
+      }
+    }
+  } catch (_) {}
+  return best ?? first;
+}
+
+Set<String> _words(String s) =>
+    s.toLowerCase().split(RegExp(r'[^\p{L}\p{N}]+', unicode: true)).where((w) => w.isNotEmpty).toSet();
+
+/// "133M plays" → 133e6; 0 when there is no count (English UI, `hl: en`).
+double _plays(String s) {
+  final m = RegExp(r'([\d.]+)\s*([KMB]?)\s+plays').firstMatch(s);
+  if (m == null) return 0;
+  return double.parse(m[1]!) * const {'': 1, 'K': 1e3, 'M': 1e6, 'B': 1e9}[m[2]]!;
+}
+
+/// Looks a song up on YouTube Music's web API (unofficial, no key); null on any failure.
+Future<String?> _searchSong(String query) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+  try {
+    final req = await client.postUrl(
+      Uri.parse('https://music.youtube.com/youtubei/v1/search?prettyPrint=false'),
+    );
+    req.headers
+      ..contentType = ContentType.json
+      ..set('Origin', 'https://music.youtube.com');
+    req.write(
+      jsonEncode({
+        'context': {
+          'client': {'clientName': 'WEB_REMIX', 'clientVersion': '1.20241127.01.00', 'hl': 'en', 'gl': 'ID'},
+        },
+        'query': query,
+        'params': 'EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D', // "Songs" filter
+      }),
+    );
+    final res = await req.close().timeout(const Duration(seconds: 8));
+    if (res.statusCode != 200) return null;
+    return mostPlayedSongId(
+      jsonDecode(await res.transform(utf8.decoder).join()) as Map<String, dynamic>,
+      query,
+    );
+  } catch (_) {
+    return null;
+  } finally {
+    client.close(force: true);
+  }
+}
 
 const _media = MethodChannel('yui/media');
 const _calendar = MethodChannel('yui/calendar');
@@ -51,18 +127,10 @@ final List<Map<String, dynamic>> phoneTools = [
   _fn(
     'balas_pesan',
     'Balas pesan dari seseorang lewat notifikasinya (WhatsApp/SMS/Telegram). Konfirmasi isi pesan ke pengguna dulu kalau ragu.',
-    {
-      'kontak': _s('Nama pengirim, seperti tampil di notifikasi.'),
-      'isi': _s('Isi balasan.'),
-    },
+    {'kontak': _s('Nama pengirim, seperti tampil di notifikasi.'), 'isi': _s('Isi balasan.')},
     ['kontak', 'isi'],
   ),
-  _fn(
-    'telepon',
-    'Telepon seseorang dari kontak HP.',
-    {'kontak': _s('Nama kontak.')},
-    ['kontak'],
-  ),
+  _fn('telepon', 'Telepon seseorang dari kontak HP.', {'kontak': _s('Nama kontak.')}, ['kontak']),
   _fn(
     'cek_kalender',
     'Lihat acara di kalender HP pada rentang waktu tertentu (untuk "aku kosong nggak", "jadwalku besok").',
@@ -123,20 +191,11 @@ Future<String> runPhoneTool(String name, Map<String, dynamic> a) async {
       final dari = arg('dari').toLowerCase();
       final msgs =
           all
-              .where(
-                (n) =>
-                    messagingApps.containsKey(n.packageName) &&
-                    n.content.isNotEmpty,
-              )
-              .where(
-                (n) => dari.isEmpty || n.title.toLowerCase().contains(dari),
-              )
+              .where((n) => messagingApps.containsKey(n.packageName) && n.content.isNotEmpty)
+              .where((n) => dari.isEmpty || n.title.toLowerCase().contains(dari))
               .toList()
             ..sort((x, y) => y.timestamp.compareTo(x.timestamp));
-      if (msgs.isEmpty)
-        return dari.isEmpty
-            ? 'Tidak ada pesan baru.'
-            : 'Tidak ada pesan baru dari $dari.';
+      if (msgs.isEmpty) return dari.isEmpty ? 'Tidak ada pesan baru.' : 'Tidak ada pesan baru dari $dari.';
       return jsonEncode(
         msgs
             .take(10)
@@ -145,9 +204,7 @@ Future<String> runPhoneTool(String name, Map<String, dynamic> a) async {
                 'dari': n.title,
                 'aplikasi': messagingApps[n.packageName],
                 'isi': n.content,
-                'jam': DateTime.fromMillisecondsSinceEpoch(n.timestamp)
-                    .toIso8601String()
-                    .substring(11, 16),
+                'jam': DateTime.fromMillisecondsSinceEpoch(n.timestamp).toIso8601String().substring(11, 16),
                 'bisa_dibalas': n.canReply,
               },
             )
@@ -177,15 +234,13 @@ Future<String> runPhoneTool(String name, Map<String, dynamic> a) async {
         filter: ContactFilter.name(arg('kontak')),
       );
       final c = contacts.where((c) => c.phones.isNotEmpty).firstOrNull;
-      if (c == null)
-        throw 'kontak "${arg('kontak')}" tidak ditemukan atau tidak punya nomor';
+      if (c == null) throw 'kontak "${arg('kontak')}" tidak ditemukan atau tidak punya nomor';
       final number = c.phones.first.normalizedNumber ?? c.phones.first.number;
       final ok = await FlutterPhoneDirectCaller.callNumber(number) ?? false;
       if (!ok) throw 'gagal menelepon';
       return 'Menelepon ${c.displayName ?? arg('kontak')} ($number).';
     case 'cek_kalender':
-      final from = DateTime.parse(arg('mulai')),
-          to = DateTime.parse(arg('selesai'));
+      final from = DateTime.parse(arg('mulai')), to = DateTime.parse(arg('selesai'));
       final rows =
           await _calendar.invokeListMethod<Map>('events', {
             'from': from.millisecondsSinceEpoch,
@@ -193,25 +248,18 @@ Future<String> runPhoneTool(String name, Map<String, dynamic> a) async {
           }) ??
           [];
       String t(dynamic ms) =>
-          DateTime.fromMillisecondsSinceEpoch(ms as int)
-              .toIso8601String()
-              .substring(0, 16);
+          DateTime.fromMillisecondsSinceEpoch(ms as int).toIso8601String().substring(0, 16);
       final events = rows
           .map(
             (e) => {
               'judul': e['title'] ?? '(tanpa judul)',
-              'mulai': e['allDay'] == true
-                  ? '${t(e['begin']).substring(0, 10)} (seharian)'
-                  : t(e['begin']),
+              'mulai': e['allDay'] == true ? '${t(e['begin']).substring(0, 10)} (seharian)' : t(e['begin']),
               'selesai': t(e['end']),
-              if ((e['location'] ?? '').toString().isNotEmpty)
-                'lokasi': e['location'],
+              if ((e['location'] ?? '').toString().isNotEmpty) 'lokasi': e['location'],
             },
           )
           .toList();
-      return events.isEmpty
-          ? 'Tidak ada acara di rentang itu (kosong).'
-          : jsonEncode(events);
+      return events.isEmpty ? 'Tidak ada acara di rentang itu (kosong).' : jsonEncode(events);
     case 'tambah_acara':
       final name = await _calendar.invokeMethod<String>('add', {
         'title': arg('judul'),
@@ -221,21 +269,23 @@ Future<String> runPhoneTool(String name, Map<String, dynamic> a) async {
       });
       return 'Acara "${arg('judul')}" ditambahkan ke kalender $name.';
     case 'putar_musik':
+      final id = await _searchSong(arg('cari'));
       final uri = Uri.parse(
-        'https://music.youtube.com/search?q=${Uri.encodeQueryComponent(arg('cari'))}',
+        id != null
+            ? 'https://music.youtube.com/watch?v=$id'
+            : 'https://music.youtube.com/search?q=${Uri.encodeQueryComponent(arg('cari'))}',
       );
       if (!await launchUrl(uri, mode: LaunchMode.externalApplication))
         throw 'tidak bisa membuka YouTube Music';
-      return 'YouTube Music dibuka dengan pencarian "${arg('cari')}". (Ketuk hasil untuk memutar; putar otomatis butuh integrasi resmi.)';
+      return id != null
+          ? 'Memutar "${arg('cari')}" di YouTube Music.'
+          : 'Lagu tidak ketemu otomatis; YouTube Music dibuka dengan pencarian "${arg('cari')}".';
     case 'kontrol_musik':
       await _media.invokeMethod('key', {'aksi': arg('aksi')});
       return 'Musik: ${arg('aksi')}.';
     case 'navigasi':
-      final mode =
-          {'jalan': 'w', 'motor': 'l', 'mobil': 'd'}[arg('moda')] ?? 'd';
-      final uri = Uri.parse(
-        'google.navigation:q=${Uri.encodeQueryComponent(arg('tujuan'))}&mode=$mode',
-      );
+      final mode = {'jalan': 'w', 'motor': 'l', 'mobil': 'd'}[arg('moda')] ?? 'd';
+      final uri = Uri.parse('google.navigation:q=${Uri.encodeQueryComponent(arg('tujuan'))}&mode=$mode');
       if (!await launchUrl(uri)) throw 'Google Maps tidak tersedia';
       return 'Navigasi ke ${arg('tujuan')} dimulai di Google Maps.';
   }
