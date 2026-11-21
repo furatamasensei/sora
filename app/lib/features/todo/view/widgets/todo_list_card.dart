@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
@@ -14,6 +15,7 @@ import '../../../calendar/data/calendar_repository.dart';
 import '../../bloc/todo_list_cubit.dart';
 import '../../data/todo_item.dart';
 import '../../data/todo_repository.dart';
+import '../todo_task_page.dart';
 import 'add_task_card.dart';
 import 'chip_row.dart';
 import 'creator_chip.dart';
@@ -283,25 +285,7 @@ class _CardState extends State<_Card> {
   }
 
   Future<void> _attachLink(List<String> path) async {
-    final text = TextEditingController();
-    final url = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Tambah link'),
-        content: TextField(
-          controller: text,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(hintText: 'https://…'),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          TextButton(onPressed: () => Navigator.pop(ctx, text.text), child: const Text('Tambah')),
-        ],
-      ),
-    );
-    text.dispose();
+    final url = await askText(context, title: 'Tambah link', action: 'Tambah', hint: 'https://…');
     if (!mounted || url == null || url.trim().isEmpty) return;
     final u = Uri.tryParse(url.trim());
     if (u == null || !(u.isScheme('https') || u.isScheme('http')) || u.host.isEmpty) {
@@ -331,6 +315,29 @@ class _CardState extends State<_Card> {
     if (!ok || !mounted) return;
     if (await _cubit.removeAttachmentAt(path, a) && a.id != null) await _repo.deleteAttachment(a.id!);
   }
+
+  /// The same pickers, confirms and undo as the list, for the task's page.
+  TodoTaskActions get _taskActions => TodoTaskActions(
+    toggle: (path, item) => item.children.isEmpty
+        ? _cubit.toggleAt(path).then((_) {})
+        : _setAllSub(item, !(item.done && item.children.every((c) => c.done))),
+    pickDue: _pickDueAt,
+    clearDue: (path) => _cubit.setDueAt(path, null),
+    tags: (path, item) async {
+      final chosen = await showTagSheet(context, tags: widget.tags, selected: item.tags.toSet());
+      if (chosen != null && mounted) await _cubit.setTagsAt(path, chosen.toList());
+    },
+    attach: _attach,
+    openAttachment: _openAttachment,
+    removeAttachment: _removeAttachment,
+    remove: (path, item) async {
+      final siblings = path.length == 1 ? _cubit.state.items : itemAt(_cubit.state.items, path.sublist(0, 1))?.children ?? const [];
+      _removeAt(item, path, siblings.indexWhere((i) => i.text == item.text).clamp(0, siblings.length));
+    },
+  );
+
+  void _openTask(List<String> path) =>
+      context.push('/todo/task', extra: (cubit: _cubit, path: path, tags: widget.tags, actions: _taskActions));
 
   /// Files kept on the server by a task and its subtasks.
   static Iterable<String> _fileIds(TodoItem i) => [
@@ -367,7 +374,7 @@ class _CardState extends State<_Card> {
             tagColors: widget.tags,
             editing: _editPath == key,
             onToggle: () => _cubit.toggleAt(path),
-            onTap: () => _actionsAt(path, child, index, canAddSub: false),
+            onTap: () => _openTask(path),
             onOpenAttachment: _openAttachment,
             onRemoveAttachment: (a) => _removeAttachment(path, a),
             onEditMode: () => setState(() => _editPath = _editPath == key ? null : key),
@@ -568,15 +575,14 @@ class _CardState extends State<_Card> {
                                               s.items[i],
                                               !(s.items[i].done && s.items[i].children.every((c) => c.done)),
                                             ),
-                                      // with subtasks it behaves like a list: tap folds, long press opens its actions
                                       onOpenAttachment: _openAttachment,
                                       onRemoveAttachment: (a) => _removeAttachment([s.items[i].text], a),
-                                      onTap: s.items[i].children.isEmpty
-                                          ? () => _actionsAt([s.items[i].text], s.items[i], i)
-                                          : () => setState(() {
-                                              final t = s.items[i].text;
-                                              if (!_openSubs.remove(t)) _openSubs.add(t);
-                                            }),
+                                      // a tap opens the task's page; the ring folds its subtasks
+                                      onTap: () => _openTask([s.items[i].text]),
+                                      onFold: () => setState(() {
+                                        final t = s.items[i].text;
+                                        if (!_openSubs.remove(t)) _openSubs.add(t);
+                                      }),
                                       onLongPress: s.items[i].children.isEmpty
                                           ? null
                                           : () => _actionsAt([s.items[i].text], s.items[i], i),

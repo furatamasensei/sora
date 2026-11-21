@@ -28,6 +28,7 @@ class TodoItemTile extends StatefulWidget {
     this.progressColor,
     this.progressLabel,
     this.onLongPress,
+    this.onFold,
     this.onOpenAttachment,
     this.onRemoveAttachment,
   });
@@ -49,6 +50,9 @@ class TodoItemTile extends StatefulWidget {
   final double? progress;
   final Color? progressColor;
   final String? progressLabel;
+
+  /// A tap on the progress ring shows or hides the subtasks.
+  final VoidCallback? onFold;
 
   /// A tap on an attachment chip opens it; a long press removes it.
   final ValueChanged<TodoAttachment>? onOpenAttachment, onRemoveAttachment;
@@ -127,20 +131,31 @@ class _TodoItemTileState extends State<TodoItemTile> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (widget.progress != null) ...[
-              const SizedBox(width: 8),
-              SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(
-                  value: widget.progress,
-                  strokeWidth: 3,
-                  strokeCap: StrokeCap.round,
-                  color: widget.progressColor,
-                  semanticsLabel: widget.progressLabel,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+            if (widget.progress != null)
+              // the ring folds the subtasks; its target grows left and up/down only (48 tall), so the ring stays
+              // where the list card's ring is
+              Semantics(
+                button: true,
+                label: 'Tampilkan atau sembunyikan subtask',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onFold,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8, top: 15, bottom: 15),
+                    child: SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(
+                        value: widget.progress,
+                        strokeWidth: 3,
+                        strokeCap: StrokeCap.round,
+                        color: widget.progressColor,
+                        semanticsLabel: widget.progressLabel,
+                        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ],
             if (widget.showHandle)
               ReorderableDragStartListener(
                 index: widget.index,

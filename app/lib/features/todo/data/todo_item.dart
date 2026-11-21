@@ -119,6 +119,15 @@ class TodoAttachment extends Equatable {
   List<Object?> get props => [id, url, name, mime];
 }
 
+/// The task at `path` (task text, then subtask text), or null when it is not there (any more).
+TodoItem? itemAt(List<TodoItem> items, List<String> path) {
+  if (path.isEmpty) return null;
+  for (final i in items) {
+    if (i.text == path.first) return path.length == 1 ? i : itemAt(i.children, path.sublist(1));
+  }
+  return null;
+}
+
 typedef TodoLists = Map<String, List<TodoItem>>;
 
 /// A parent list's own deadline and tags, kept in the account's settings so it follows every device.

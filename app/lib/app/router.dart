@@ -19,6 +19,7 @@ import '../features/onboarding/view/onboarding_page.dart';
 import '../features/settings/view/permissions_page.dart';
 import '../features/settings/view/settings_page.dart';
 import '../features/todo/view/todo_lists_page.dart';
+import '../features/todo/view/todo_task_page.dart';
 import 'app_cubit.dart';
 
 /// Where each phase lives; null: any page of the signed-in app.
@@ -62,6 +63,7 @@ GoRouter appRouter(AppCubit app) => GoRouter(
         GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
         GoRoute(path: 'link-computer', builder: (_, _) => const ScanLoginPage()),
         GoRoute(path: 'todo', builder: (_, _) => const TodoListsPage()),
+        GoRoute(path: 'todo/task', builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs)),
         GoRoute(path: 'notes', builder: (_, _) => const NotesPage()),
         GoRoute(path: 'notes/edit', builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs)),
         GoRoute(path: 'glasses', builder: (_, _) => const GlassesPage()),

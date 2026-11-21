@@ -1,0 +1,103 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:yui_companion/features/todo/bloc/todo_list_cubit.dart';
+import 'package:yui_companion/features/todo/data/todo_item.dart';
+import 'package:yui_companion/features/todo/view/todo_task_page.dart';
+
+import 'todo_cubit_test.dart' show MockCalendar, fakeRepo;
+
+void main() {
+  const pdf = TodoAttachment(id: 'f1', name: 'brief.pdf', mime: 'application/pdf');
+  final task = TodoItem('proyek', tags: const ['kerja'], attachments: const [pdf], children: const [TodoItem('desain')]);
+
+  Future<(TodoListCubit, List<String>)> open(WidgetTester t) async {
+    final server = {'b': [task]};
+    final cubit = TodoListCubit(repo: fakeRepo(server), calendar: MockCalendar(), name: 'b');
+    await cubit.load();
+    final calls = <String>[];
+    Future<void> rec(String s) async => calls.add(s);
+    final actions = TodoTaskActions(
+      toggle: (p, _) => rec('toggle ${p.join('/')}'),
+      pickDue: (p, _) => rec('due ${p.join('/')}'),
+      clearDue: (p) => rec('clear ${p.join('/')}'),
+      tags: (p, _) => rec('tags ${p.join('/')}'),
+      attach: (p) => rec('attach ${p.join('/')}'),
+      openAttachment: (a) => rec('open ${a.name}'),
+      removeAttachment: (p, a) => rec('unattach ${a.name}'),
+      remove: (p, _) async {
+        calls.add('remove ${p.join('/')}');
+        await cubit.removeAt(p);
+      },
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (c, _) => Scaffold(
+            body: TextButton(
+              onPressed: () => c.push('/todo/task', extra: (cubit: cubit, path: ['proyek'], tags: {'kerja': '#64B5F6'}, actions: actions)),
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+        GoRoute(path: '/todo/task', builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs)),
+      ],
+    );
+    await t.pumpWidget(MaterialApp.router(routerConfig: router));
+    await t.tap(find.text('buka'));
+    await t.pumpAndSettle();
+    return (cubit, calls);
+  }
+
+  testWidgets('shows the task, its attachment and subtasks; actions sit in the app bar', (t) async {
+    final (_, calls) = await open(t);
+    expect(find.text('proyek'), findsOneWidget);
+    expect(find.text('kerja'), findsOneWidget);
+    expect(find.text('brief.pdf'), findsOneWidget);
+    expect(find.text('desain'), findsOneWidget);
+    for (final tip in ['Ubah', 'Atur tenggat', 'Tag', 'Lampiran', 'Hapus']) {
+      expect(find.byTooltip(tip), findsOneWidget, reason: tip);
+    }
+    await t.tap(find.byTooltip('Lampiran'));
+    await t.tap(find.text('brief.pdf'));
+    expect(calls, ['attach proyek', 'open brief.pdf']);
+  });
+
+  testWidgets('a subtask opens its own page', (t) async {
+    await open(t);
+    await t.tap(find.text('desain'));
+    await t.pumpAndSettle();
+    expect(find.text('Subtask'), findsNothing, reason: 'subtasks nest one level');
+    expect(find.text('desain'), findsOneWidget);
+  });
+
+  testWidgets('rename keeps the page on the renamed task', (t) async {
+    final (cubit, _) = await open(t);
+    await t.tap(find.byTooltip('Ubah'));
+    await t.pumpAndSettle();
+    await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'proyek baru');
+    await t.tap(find.text('Simpan'));
+    await t.pumpAndSettle();
+    expect(cubit.state.items.single.text, 'proyek baru');
+    expect(find.text('proyek baru'), findsOneWidget);
+  });
+
+  testWidgets('delete asks, removes, and closes the page', (t) async {
+    final (cubit, calls) = await open(t);
+    await t.tap(find.byTooltip('Hapus'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hapus').last);
+    await t.pumpAndSettle();
+    expect(calls, ['remove proyek']);
+    expect(cubit.state.items, isEmpty);
+    expect(find.text('buka'), findsOneWidget);
+  });
+
+  testWidgets('a task removed elsewhere closes its page', (t) async {
+    final (cubit, _) = await open(t);
+    await cubit.removeAt(['proyek']);
+    await t.pumpAndSettle();
+    expect(find.text('buka'), findsOneWidget);
+  });
+}

@@ -41,4 +41,16 @@ void main() {
     };
     expect(TodoItem.fromJson(json).toJson(), json);
   });
+
+  test('itemAt finds a task or subtask by path; null when gone', () {
+    const items = [
+      TodoItem('a', children: [TodoItem('b')]),
+      TodoItem('c'),
+    ];
+    expect(itemAt(items, ['c'])?.text, 'c');
+    expect(itemAt(items, ['a', 'b'])?.text, 'b');
+    expect(itemAt(items, ['a', 'x']), isNull);
+    expect(itemAt(items, ['z']), isNull);
+    expect(itemAt(items, []), isNull);
+  });
 }
