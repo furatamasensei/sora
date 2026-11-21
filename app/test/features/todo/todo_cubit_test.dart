@@ -166,6 +166,31 @@ void main() {
       expect(TodoItem('y').toJson(), 'y', reason: 'the owner leaves no by field');
     });
 
+    test('a parent check marks its subtasks too', () async {
+      final server = {
+        'b': [
+          TodoItem('a', children: const [TodoItem('x'), TodoItem('y')]),
+        ],
+      };
+      final c = TodoListCubit(repo: fakeRepo(server), calendar: MockCalendar(), name: 'b');
+      await c.load();
+      await c.setAllSub(c.state.items.single, true);
+      expect(server['b']!.single.done, isTrue);
+      expect(server['b']!.single.children.every((e) => e.done), isTrue);
+    });
+
+    test('subtasks reorder within their parent', () async {
+      final server = {
+        'b': [
+          TodoItem('a', children: const [TodoItem('x'), TodoItem('y'), TodoItem('z')]),
+        ],
+      };
+      final c = TodoListCubit(repo: fakeRepo(server), calendar: MockCalendar(), name: 'b');
+      await c.load();
+      await c.reorderSub(c.state.items.single, 2, 0);
+      expect(server['b']!.single.children.map((e) => e.text), ['z', 'x', 'y']);
+    });
+
     test('subtasks nest one level and save', () async {
       final server = {'b': [susu]};
       final c = TodoListCubit(repo: fakeRepo(server), calendar: MockCalendar(), name: 'b');

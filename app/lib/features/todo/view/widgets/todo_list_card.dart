@@ -13,6 +13,7 @@ import 'add_task_card.dart';
 import 'chip_row.dart';
 import 'creator_chip.dart';
 import 'due_chips.dart';
+import 'marquee_text.dart';
 import 'tag_chip.dart';
 import 'todo_item_tile.dart';
 import 'tree_branch.dart';
@@ -98,12 +99,13 @@ class _Card extends StatefulWidget {
 
 class _CardState extends State<_Card> {
   /// The item being edited in place (by its text), if any.
-  String? _editing;
+  /// The item edited in place, by its path (see [TodoListCubit.changeAt]).
+  String? _editPath;
 
-  /// The subtask being edited in place (parent + child text).
-  String? _subEditing;
+  /// The task whose inline "Subtask…" card is open (the first one; once it has children the card stays).
+  String? _addingSub;
 
-  static String _subKey(TodoItem parent, TodoItem child) => '${parent.text}\u0000${child.text}';
+  static String _pathKey(List<String> path) => path.join('\u0000');
 
   TodoListCubit get _cubit => context.read<TodoListCubit>();
 
@@ -153,7 +155,7 @@ class _CardState extends State<_Card> {
     super.dispose();
   }
 
-  Future<void> _pickDue(TodoItem item) async {
+  Future<void> _pickDueAt(List<String> path, TodoItem item) async {
     final now = DateTime.now();
     final day = await showDatePicker(
       context: context,
@@ -164,101 +166,11 @@ class _CardState extends State<_Card> {
     if (day == null || !mounted) return;
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(item.due ?? now));
     final at = time == null ? day : DateTime(day.year, day.month, day.day, time.hour, time.minute);
-    await _cubit.setDue(item, at, withTime: time != null);
+    await _cubit.setDueAt(path, at, withTime: time != null);
   }
 
-  /// An item's tags: the shared picker.
-  Future<void> _pickTags(TodoItem item) async {
-    final chosen = await showTagSheet(context, tags: widget.tags, selected: item.tags.toSet());
-    if (chosen != null && mounted) await _cubit.setTags(item, chosen.toList());
-  }
-
-  Future<void> _pickDueSub(TodoItem parent, TodoItem child) async {
-    final now = DateTime.now();
-    final day = await showDatePicker(
-      context: context,
-      initialDate: child.due ?? now,
-      firstDate: DateTime(now.year - 1),
-      lastDate: DateTime(now.year + 10),
-    );
-    if (day == null || !mounted) return;
-    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(child.due ?? now));
-    final at = time == null ? day : DateTime(day.year, day.month, day.day, time.hour, time.minute);
-    await _cubit.setDueSub(parent, child, at, withTime: time != null);
-  }
-
-  /// A subtask's actions: edit, due date, tags, delete.
-  Future<void> _subActions(TodoItem parent, TodoItem child) async {
-    final pick = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(leading: const Icon(TablerIcons.pencil), title: const Text('Ubah'), onTap: () => Navigator.pop(ctx, 'edit')),
-            ListTile(
-              leading: const Icon(TablerIcons.calendarEvent),
-              title: Text(child.due == null ? 'Atur tenggat' : 'Ubah tenggat'),
-              onTap: () => Navigator.pop(ctx, 'due'),
-            ),
-            if (child.due != null)
-              ListTile(leading: const Icon(TablerIcons.calendarOff), title: const Text('Hapus tenggat'), onTap: () => Navigator.pop(ctx, 'clear')),
-            ListTile(leading: const Icon(Icons.sell_outlined), title: const Text('Tag'), onTap: () => Navigator.pop(ctx, 'tags')),
-            ListTile(leading: const Icon(TablerIcons.trash), title: const Text('Hapus subtask'), onTap: () => Navigator.pop(ctx, 'remove')),
-          ],
-        ),
-      ),
-    );
-    if (!mounted) return;
-    switch (pick) {
-      case 'edit':
-        setState(() => _subEditing = _subKey(parent, child));
-      case 'due':
-        await _pickDueSub(parent, child);
-      case 'clear':
-        await _cubit.setDueSub(parent, child, null);
-      case 'tags':
-        final chosen = await showTagSheet(context, tags: widget.tags, selected: child.tags.toSet());
-        if (chosen != null && mounted) await _cubit.setTagsSub(parent, child, chosen.toList());
-      case 'remove':
-        final ok = await confirm(context, title: 'Hapus subtask?', body: '"${child.text}" akan dihapus.', action: 'Hapus');
-        if (ok && mounted) await _cubit.removeSub(parent, child);
-    }
-  }
-
-  /// A small sheet with the same add card, for a task under [parent].
-  Future<void> _addSub(TodoItem parent) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.viewInsetsOf(ctx).bottom + 16),
-      child: AddTaskCard(
-        tags: widget.tags,
-        hint: 'Subtask…',
-        onSubmit: (text, due, withTime, tags) {
-          _cubit.addSub(parent, text, due: due, withTime: withTime, tags: tags);
-          Navigator.pop(ctx);
-        },
-      ),
-    ),
-  );
-
-  /// Swiped away: removed now, with a way to undo it.
-  void _removed(TodoItem item, int index) {
-    _cubit.remove(item);
-    final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    m.showSnackBar(
-      SnackBar(
-        content: Text('"${item.text}" dihapus'),
-        action: SnackBarAction(label: 'Urungkan', onPressed: () => _cubit.restore(item, index)),
-      ),
-    );
-  }
-
-  /// An item's actions: edit its text, set or clear its due date.
-  Future<void> _actions(TodoItem item) async {
+  /// A task's actions, at any depth: edit, due date, tags, subtask, delete.
+  Future<void> _actionsAt(List<String> path, TodoItem item, int index, {bool canAddSub = true}) async {
     final pick = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -275,7 +187,9 @@ class _CardState extends State<_Card> {
             if (item.due != null)
               ListTile(leading: const Icon(TablerIcons.calendarOff), title: const Text('Hapus tenggat'), onTap: () => Navigator.pop(ctx, 'clear')),
             ListTile(leading: const Icon(Icons.sell_outlined), title: const Text('Tag'), onTap: () => Navigator.pop(ctx, 'tags')),
-            ListTile(leading: const Icon(Icons.subdirectory_arrow_right), title: const Text('Subtask'), onTap: () => Navigator.pop(ctx, 'sub')),
+            if (canAddSub)
+              ListTile(leading: const Icon(Icons.subdirectory_arrow_right), title: const Text('Subtask'), onTap: () => Navigator.pop(ctx, 'sub')),
+            ListTile(leading: const Icon(TablerIcons.trash), title: const Text('Hapus'), onTap: () => Navigator.pop(ctx, 'remove')),
           ],
         ),
       ),
@@ -283,16 +197,102 @@ class _CardState extends State<_Card> {
     if (!mounted) return;
     switch (pick) {
       case 'edit':
-        setState(() => _editing = item.text);
+        setState(() => _editPath = _pathKey(path));
       case 'due':
-        await _pickDue(item);
+        await _pickDueAt(path, item);
       case 'clear':
-        await _cubit.setDue(item, null);
+        await _cubit.setDueAt(path, null);
       case 'tags':
-        await _pickTags(item);
+        final chosen = await showTagSheet(context, tags: widget.tags, selected: item.tags.toSet());
+        if (chosen != null && mounted) await _cubit.setTagsAt(path, chosen.toList());
       case 'sub':
-        await _addSub(item);
+        setState(() => _addingSub = item.text);
+      case 'remove':
+        final ok = await confirm(context, title: 'Hapus tugas?', body: '"${item.text}" akan dihapus.', action: 'Hapus');
+        if (ok && mounted) _removeAt(item, path, index);
     }
+  }
+
+  /// The same outline wash the [TreeBranch] rows use, for the trunk that runs beside children.
+  Color get _trunkColor => Color.alphaBlend(
+    Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+    Theme.of(context).scaffoldBackgroundColor,
+  );
+
+  /// A subtask: the same card, chips, actions and drag handle as a top-level task, on its own branch one
+  /// indent in (line 52, card 64 — both 12 in from the parent's line and card, like 28/40 at the root).
+  Widget _subTile(TodoItem parent, TodoItem child, int index, {required bool last}) {
+    final path = [parent.text, child.text];
+    final key = _pathKey(path);
+    return TreeBranch(
+      key: ValueKey('s:$key'),
+      last: last,
+      lineX: 52,
+      cardX: 64,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(64, 4, 16, 4),
+        child: Dismissible(
+          key: ValueKey('d:$key'),
+          onDismissed: (_) => _removeAt(child, path, index),
+          background: Card(margin: EdgeInsets.zero, color: Theme.of(context).colorScheme.errorContainer),
+          child: TodoItemTile(
+            item: child,
+            index: index,
+            tagColors: widget.tags,
+            editing: _editPath == key,
+            onToggle: () => _cubit.toggleAt(path),
+            onTap: () => _actionsAt(path, child, index, canAddSub: false),
+            onEditMode: () => setState(() => _editPath = _editPath == key ? null : key),
+            onRename: (t) {
+              setState(() => _editPath = null);
+              _cubit.renameAt(path, t);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The subtask add card, on the children's branch, so it reads as the last row of that family.
+  Widget _addSubTile(TodoItem parent, {required bool first}) => TreeBranch(
+    first: first,
+    last: true,
+    lineX: 52,
+    cardX: 64,
+    bottom: 8,
+    child: Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(64, 4, 16, 8),
+      child: AddTaskCard(
+        tags: widget.tags,
+        hint: 'Subtask…',
+        onSubmit: (text, due, withTime, tags) =>
+            _cubit.addSub(parent, text, due: due, withTime: withTime, tags: tags),
+      ),
+    ),
+  );
+
+  /// A task's check box marks all its subtasks too, like a list's (after asking).
+  Future<void> _setAllSub(TodoItem item, bool done) async {
+    final ok = await confirm(
+      context,
+      title: done ? 'Tandai semua subtask selesai?' : 'Tandai semua subtask belum selesai?',
+      body: '${item.children.length} subtask di "${item.text}" ikut berubah.',
+      action: 'Tandai',
+    );
+    if (ok) await _cubit.setAllSub(item, done);
+  }
+
+  /// Removed now, with a way to undo it back into its place.
+  void _removeAt(TodoItem item, List<String> path, int index) {
+    _cubit.removeAt(path);
+    final parent = path.sublist(0, path.length - 1);
+    final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    m.showSnackBar(
+      SnackBar(
+        content: Text('"${item.text}" dihapus'),
+        action: SnackBarAction(label: 'Urungkan', onPressed: () => _cubit.restoreAt(parent, item, index)),
+      ),
+    );
   }
 
   Future<void> _setAll(bool done, int count) async {
@@ -345,7 +345,7 @@ class _CardState extends State<_Card> {
               value: s.items.isNotEmpty && s.items.every((i) => i.done),
               onChanged: s.items.isEmpty ? null : (v) => _setAll(v ?? false, s.items.length),
             ),
-            title: Text(widget.name),
+            title: MarqueeText(widget.name),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 2),
               child: ChipRow(
@@ -359,6 +359,8 @@ class _CardState extends State<_Card> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // keep the ring clear of the title and chips: the tile's own gap is tight for the check box
+                const SizedBox(width: 12),
                 SizedBox.square(
                   dimension: 18,
                   child: CircularProgressIndicator(
@@ -402,59 +404,82 @@ class _CardState extends State<_Card> {
                       onReorderItem: _cubit.reorder,
                       children: [
                         for (var i = 0; i < s.items.length; i++)
-                          TreeBranch(
+                          Column(
                             key: ValueKey('$i:${s.items[i].text}'),
-                            first: i == 0,
-                            last: widget.showDone && i == s.items.length - 1, // else the new-task row is last
-                            child: Padding(
-                              // each item its own card, 24 in from the list's
-                              padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Dismissible(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TreeBranch(
+                                first: i == 0,
+                                last: widget.showDone && i == s.items.length - 1, // else the new-task row is last
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4),
+                                  child: Dismissible(
                                     key: ValueKey('d$i:${s.items[i].text}'),
-                                    onDismissed: (_) => _removed(s.items[i], i),
+                                    onDismissed: (_) => _removeAt(s.items[i], [s.items[i].text], i),
                                     background: Card(margin: EdgeInsets.zero, color: Theme.of(context).colorScheme.errorContainer),
                                     child: TodoItemTile(
                                       item: s.items[i],
                                       index: i,
                                       tagColors: widget.tags,
-                                      editing: _editing == s.items[i].text,
-                                      onToggle: () => _cubit.toggle(s.items[i]),
-                                      onTap: () => _actions(s.items[i]),
-                                      onEditMode: () => setState(() => _editing = _editing == s.items[i].text ? null : s.items[i].text),
+                                      editing: _editPath == _pathKey([s.items[i].text]),
+                                      // a task with subtasks behaves like a list: progress, fold, mark-all
+                                      progress: s.items[i].children.isEmpty
+                                          ? null
+                                          : s.items[i].children.where((c) => c.done).length / s.items[i].children.length,
+                                      progressColor: _accent(s.items[i].children),
+                                      progressLabel:
+                                          '${s.items[i].children.where((c) => c.done).length} dari ${s.items[i].children.length} subtask selesai',
+                                      onToggle: s.items[i].children.isEmpty
+                                          ? () => _cubit.toggleAt([s.items[i].text])
+                                          : () => _setAllSub(
+                                              s.items[i],
+                                              !(s.items[i].done && s.items[i].children.every((c) => c.done)),
+                                            ),
+                                      onTap: () => _actionsAt([s.items[i].text], s.items[i], i),
+                                      onEditMode: () => setState(() {
+                                        final k = _pathKey([s.items[i].text]);
+                                        _editPath = _editPath == k ? null : k;
+                                      }),
                                       onRename: (t) {
-                                        setState(() => _editing = null);
-                                        _cubit.rename(s.items[i], t);
+                                        setState(() => _editPath = null);
+                                        _cubit.renameAt([s.items[i].text], t);
                                       },
                                     ),
                                   ),
-                                  // one level of subtasks, indented under their task
-                                  for (final c in s.items[i].children)
-                                    Padding(
-                                      padding: const EdgeInsetsDirectional.only(start: 24, top: 4),
-                                      child: TodoItemTile(
-                                        item: c,
-                                        index: 0,
-                                        showHandle: false,
-                                        tagColors: widget.tags,
-                                        editing: _subEditing == _subKey(s.items[i], c),
-                                        onToggle: () => _cubit.toggleSub(s.items[i], c),
-                                        onTap: () => _subActions(s.items[i], c),
-                                        onEditMode: () => setState(() {
-                                          final k = _subKey(s.items[i], c);
-                                          _subEditing = _subEditing == k ? null : k;
-                                        }),
-                                        onRename: (t) {
-                                          setState(() => _subEditing = null);
-                                          _cubit.renameSub(s.items[i], c, t);
-                                        },
-                                      ),
-                                    ),
-                                ],
+                                ),
                               ),
-                            ),
+                              // the children hang from their own guide (52), 24 in from the task card (40);
+                              // the root trunk (28) keeps running beside them when a sibling or add row follows
+                              if (s.items[i].children.isNotEmpty)
+                                Stack(
+                                  children: [
+                                    if (!(widget.showDone && i == s.items.length - 1))
+                                      Positioned(
+                                        left: 28 - 0.75,
+                                        top: 0,
+                                        bottom: 0,
+                                        child: Container(width: 1.5, color: _trunkColor),
+                                      ),
+                                    Column(
+                                      children: [
+                                        ReorderableListView(
+                                          shrinkWrap: true,
+                                          physics: const NeverScrollableScrollPhysics(),
+                                          buildDefaultDragHandles: false,
+                                          onReorderItem: (from, to) => _cubit.reorderSub(s.items[i], from, to),
+                                          children: [
+                                            for (var ci = 0; ci < s.items[i].children.length; ci++)
+                                              _subTile(s.items[i], s.items[i].children[ci], ci, last: false),
+                                          ],
+                                        ),
+                                        _addSubTile(s.items[i], first: false),
+                                      ],
+                                    ),
+                                  ],
+                                )
+                              else if (_addingSub == s.items[i].text)
+                                _addSubTile(s.items[i], first: true),
+                            ],
                           ),
                       ],
                     ),

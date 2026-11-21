@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../data/todo_item.dart';
-import 'creator_chip.dart';
 import 'chip_row.dart';
+import 'creator_chip.dart';
 import 'due_chips.dart';
+import 'marquee_text.dart';
 import 'tag_chip.dart';
 
 /// One item under its list, in its own card: round check box like the list's, text (struck through when done) and due
@@ -22,6 +23,9 @@ class TodoItemTile extends StatefulWidget {
     required this.onRename,
     this.tagColors = const {},
     this.showHandle = true,
+    this.progress,
+    this.progressColor,
+    this.progressLabel,
   });
   final TodoItem item;
 
@@ -36,6 +40,11 @@ class TodoItemTile extends StatefulWidget {
 
   /// False for subtasks: only top-level tasks are dragged.
   final bool showHandle;
+
+  /// A task that owns subtasks shows their progress like a list does.
+  final double? progress;
+  final Color? progressColor;
+  final String? progressLabel;
 
   @override
   State<TodoItemTile> createState() => _TodoItemTileState();
@@ -70,7 +79,7 @@ class _TodoItemTileState extends State<TodoItemTile> {
         horizontalTitleGap: 1,
         leading: Checkbox(
           shape: const CircleBorder(),
-          value: item.done,
+          value: item.children.isEmpty ? item.done : item.done && item.children.every((c) => c.done),
           onChanged: (_) => widget.onToggle(),
           // a task closing in on its due date takes that colour: amber near, red on the day.
           // Only the unchecked ring uses it; a checked box keeps the normal fill.
@@ -88,7 +97,7 @@ class _TodoItemTileState extends State<TodoItemTile> {
                 onSubmitted: widget.onRename,
                 onTapOutside: (_) => widget.onEditMode(),
               )
-            : Text(item.text, style: item.done ? const TextStyle(decoration: TextDecoration.lineThrough) : null),
+            : MarqueeText(item.text, style: item.done ? const TextStyle(decoration: TextDecoration.lineThrough) : null),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 2),
           child: ChipRow(
@@ -99,16 +108,34 @@ class _TodoItemTileState extends State<TodoItemTile> {
             ],
           ),
         ),
-        trailing: widget.showHandle
-            ? ReorderableDragStartListener(
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.progress != null) ...[
+              const SizedBox(width: 8),
+              SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(
+                  value: widget.progress,
+                  strokeWidth: 3,
+                  strokeCap: StrokeCap.round,
+                  color: widget.progressColor,
+                  semanticsLabel: widget.progressLabel,
+                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                ),
+              ),
+            ],
+            if (widget.showHandle)
+              ReorderableDragStartListener(
                 index: widget.index,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   // a quiet handle: the same colour as the tree lines
                   child: Icon(TablerIcons.gripVertical, color: Theme.of(context).colorScheme.outlineVariant),
                 ),
-              )
-            : null,
+              ),
+          ],
+        ),
         onTap: widget.editing ? null : widget.onTap,
         onLongPress: widget.onEditMode,
       ),

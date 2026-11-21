@@ -91,7 +91,7 @@ class TodoListCubit extends Cubit<TodoListState> {
     if (!reminded && !isClosed) emit(state.copyWith(message: needCalendar));
   }
 
-  /// Adds one level of subtask under [parent].
+  /// A new subtask under [parent] (one level only).
   Future<void> addSub(TodoItem parent, String text, {DateTime? due, bool withTime = true, List<String> tags = const []}) async {
     final t = text.trim();
     if (t.isEmpty) return;
@@ -141,6 +141,90 @@ class TodoListCubit extends Cubit<TodoListState> {
         if (i.text == parent.text) i.copyWith(children: i.children.where((c) => c.text != child.text).toList()) else i,
     ];
     return _apply(put(state.items), put);
+  }
+
+  /// Changes the item at [path] (its own text last, ancestors' texts before it) on both copies.
+  static List<TodoItem> _changeAt(List<TodoItem> l, List<String> path, TodoItem Function(TodoItem) f) {
+    if (path.isEmpty) return l;
+    return [
+      for (final i in l)
+        if (i.text != path.first)
+          i
+        else if (path.length == 1)
+          f(i)
+        else
+          i.copyWith(children: _changeAt(i.children, path.sublist(1), f)),
+    ];
+  }
+
+  Future<bool> changeAt(List<String> path, TodoItem Function(TodoItem) f) =>
+      _apply(_changeAt(state.items, path, f), (l) => _changeAt(l, path, f));
+
+  Future<bool> toggleAt(List<String> path) => changeAt(path, (i) => i.copyWith(done: !i.done));
+
+  Future<void> renameAt(List<String> path, String to) async {
+    final t = to.trim();
+    if (t.isEmpty) return;
+    await changeAt(path, (i) => i.copyWith(text: t));
+  }
+
+  Future<void> setTagsAt(List<String> path, List<String> tags) => changeAt(path, (i) => i.copyWith(tags: tags));
+
+  Future<void> setDueAt(List<String> path, DateTime? at, {bool withTime = true}) async {
+    final ok = await changeAt(path, (i) => i.copyWith(due: () => at, dueHasTime: withTime));
+    if (!ok || at == null || !withTime) return;
+    final reminded = await _calendar.remind(path.last, at);
+    if (!reminded && !isClosed) emit(state.copyWith(message: needCalendar));
+  }
+
+  Future<void> removeAt(List<String> path) {
+    final parent = path.sublist(0, path.length - 1);
+    List<TodoItem> put(List<TodoItem> l) => parent.isEmpty
+        ? l.where((i) => i.text != path.last).toList()
+        : _changeAt(l, parent, (p) => p.copyWith(children: p.children.where((c) => c.text != path.last).toList()));
+    return _apply(put(state.items), put);
+  }
+
+  Future<void> restoreAt(List<String> parentPath, TodoItem item, int index) {
+    List<TodoItem> put(List<TodoItem> l) {
+      if (parentPath.isEmpty) return l.any((i) => i.text == item.text) ? l : ([...l]..insert(index.clamp(0, l.length), item));
+      return _changeAt(l, parentPath, (p) {
+        if (p.children.any((c) => c.text == item.text)) return p;
+        return p.copyWith(children: [...p.children]..insert(index.clamp(0, p.children.length), item));
+      });
+    }
+
+    return _apply(put(state.items), put);
+  }
+
+  /// Marks a task and all its subtasks (one level) done, or not done.
+  Future<void> setAllSub(TodoItem parent, bool done) {
+    List<TodoItem> put(List<TodoItem> l) => [
+      for (final i in l)
+        if (i.text == parent.text)
+          i.copyWith(done: done, children: [for (final c in i.children) c.copyWith(done: done)])
+        else
+          i,
+    ];
+    return _apply(put(state.items), put);
+  }
+
+  /// Moves a subtask within its own parent (positions as `onReorderItem` gives them).
+  Future<void> reorderSub(TodoItem parent, int from, int to) {
+    List<TodoItem> move(List<TodoItem> l) => [
+      for (final i in l)
+        if (i.text == parent.text)
+          i.copyWith(
+            children: () {
+              final out = [...i.children];
+              out.insert(to.clamp(0, out.length), out.removeAt(from));
+              return out;
+            }(),
+          )
+        else
+          i,
+    ];
+    return _apply(move(state.items), move);
   }
 
   Future<void> toggle(TodoItem item) =>
