@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yui_companion/features/todo/bloc/todo_list_cubit.dart';
 import 'package:yui_companion/features/todo/data/todo_item.dart';
 import 'package:yui_companion/features/todo/view/todo_task_page.dart';
+import 'package:yui_companion/features/todo/view/widgets/attachment_chip.dart';
+import 'package:yui_companion/features/todo/view/widgets/todo_item_tile.dart';
 
 import 'todo_cubit_test.dart' show MockCalendar, fakeRepo;
 
@@ -56,6 +58,8 @@ void main() {
     expect(find.text('kerja'), findsOneWidget);
     expect(find.text('brief.pdf'), findsOneWidget);
     expect(find.text('desain'), findsOneWidget);
+    expect(find.widgetWithText(TodoItemTile, 'desain'), findsOneWidget, reason: 'the same tile as the list');
+    expect(find.widgetWithText(AttachmentChip, 'brief.pdf'), findsOneWidget, reason: 'the same chip as the list');
     for (final tip in ['Ubah', 'Atur tenggat', 'Tag', 'Lampiran', 'Hapus']) {
       expect(find.byTooltip(tip), findsOneWidget, reason: tip);
     }

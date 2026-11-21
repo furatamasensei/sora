@@ -12,6 +12,7 @@ import 'widgets/attachment_chip.dart';
 import 'widgets/creator_chip.dart';
 import 'widgets/due_chips.dart';
 import 'widgets/tag_chip.dart';
+import 'widgets/todo_item_tile.dart';
 
 /// What the list card does for a task, shared with its page so both behave the same (pickers, confirms, undo).
 class TodoTaskActions {
@@ -119,6 +120,32 @@ class _TaskState extends State<_Task> {
     },
   );
 
+  /// The subtask being edited in place (long press), by its text.
+  String? _editing;
+
+  Widget _subTile(TodoItem parent, TodoItem c, int index) {
+    final path = [..._path, c.text];
+    return Padding(
+      key: ValueKey('s:${c.text}'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: TodoItemTile(
+        item: c,
+        index: index,
+        tagColors: widget.args.tags,
+        editing: _editing == c.text,
+        onToggle: () => _cubit.toggleAt(path),
+        onTap: () => context.push('/todo/task', extra: (cubit: _cubit, path: path, tags: widget.args.tags, actions: _actions)),
+        onEditMode: () => setState(() => _editing = _editing == c.text ? null : c.text),
+        onRename: (t) {
+          setState(() => _editing = null);
+          _cubit.renameAt(path, t);
+        },
+        onOpenAttachment: _actions.openAttachment,
+        onRemoveAttachment: (a) => _actions.removeAttachment(path, a),
+      ),
+    );
+  }
+
   Widget _body(BuildContext context, TodoItem item) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
@@ -157,30 +184,23 @@ class _TaskState extends State<_Task> {
               CreatorChip(by: item.by),
               if (item.due != null) DueChips(due: item.due!, hasTime: item.dueHasTime, done: item.done),
               for (final t in item.tags) TagChip(t, color: widget.args.tags[t]),
+              for (final a in item.attachments)
+                AttachmentChip(a, onTap: () => _actions.openAttachment(a), onLongPress: () => _actions.removeAttachment(_path, a)),
             ],
           ),
         ),
-        if (item.attachments.isNotEmpty) ...[
-          section('Lampiran'),
-          for (final a in item.attachments)
-            ListTile(
-              leading: Icon(attachmentIcon(a), color: muted),
-              title: Text(a.name, overflow: TextOverflow.ellipsis),
-              subtitle: a.isLink ? Text(a.url!, overflow: TextOverflow.ellipsis) : null,
-              onTap: () => _actions.openAttachment(a),
-              onLongPress: () => _actions.removeAttachment(_path, a),
-            ),
-        ],
-        // subtasks nest one level: only a top-level task has them
+        // subtasks nest one level: only a top-level task has them; the same tiles as in the list
         if (_path.length == 1) ...[
           section('Subtask'),
-          for (final c in item.children)
-            ListTile(
-              leading: Checkbox(shape: const CircleBorder(), value: c.done, onChanged: (_) => _cubit.toggleAt([..._path, c.text])),
-              title: Text(c.text, style: c.done ? const TextStyle(decoration: TextDecoration.lineThrough) : null),
-              trailing: c.attachments.isEmpty ? null : Icon(TablerIcons.paperclip, size: 16, color: muted),
-              onTap: () => context.push('/todo/task', extra: (cubit: _cubit, path: [..._path, c.text], tags: widget.args.tags, actions: _actions)),
-            ),
+          ReorderableListView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            onReorderItem: (from, to) => _cubit.reorderSub(item, from, to),
+            children: [
+              for (final (ci, c) in item.children.indexed) _subTile(item, c, ci),
+            ],
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: AddTaskCard(
