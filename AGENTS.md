@@ -6,11 +6,18 @@
   restore commands.
 - `main` is protected: commit on a branch, open a PR, merge through it. No direct pushes.
 - Scope checks while working: `agent-test`, `rtk tsc`, scoped lint. No full builds or suites from subagents.
-- Builds on this laptop (8 GB / 4 threads): **never `flutter run`** (its debug Rust build saturates the CPU,
-  overheats and OOMs the running app). Use `flutter build linux --release` and run
-  `app/build/linux/x64/release/bundle/yui_companion`. Cargo parallelism is capped at 2 in
-  `.cargo/config.toml` (debuginfo is off for dev profiles); do not override with `-j`.
-- Android APK (test phone is arm64): build only arm64 — all three ABIs triples the Rust build time:
+- Builds on this laptop (8 GB / 4 threads): to show app changes on the phone, keep one `flutter run -d <phone>`
+  attached and hot reload/restart Dart edits (an incremental arm64-only rebuild took 76 s). Cargo parallelism
+  is capped at 2 in `.cargo/config.toml` (debuginfo is off for dev profiles); do not override with `-j`.
+- **Before ANY build (`flutter run`, APK, cargo), re-read these build rules and apply them to that exact command.**
+  `flutter run` (debug) builds the Rust hub through cargokit, whose debug variant adds `android-x86` +
+  `android-x64` on top of the device ABI: 3 full Rust builds (25+ min, GBs of disk). This has happened
+  multiple times. Before `flutter run`, check the local cargokit patch is
+  in place: `rg -n patched ~/.pub-cache/hosted/pub.dev/rinf-8.11.0/cargokit/gradle/plugin.gradle` must
+  match (original in `plugin.gradle.orig`; re-apply after `flutter pub get` re-extracts rinf or rinf is
+  upgraded). Stop it and fix the patch if the log shows `Building hub for` anything but `aarch64-linux-android`.
+- Release APK, only when a release build itself is needed (otherwise `flutter run`). Test phone is arm64: build
+  only arm64 — all three ABIs triples the Rust build time:
   `cd app/android && JAVA_HOME=~/.local/opt/jdk-17 ./gradlew assembleRelease -Ptarget-platform=android-arm64
   -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease`
   (`flutter build apk` fails in `url_launcher`'s release lint, a lint crash on JDK 17; `JAVA_HOME` is unset in

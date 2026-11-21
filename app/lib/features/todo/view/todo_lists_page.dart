@@ -1,0 +1,118 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+
+import '../../../core/load_status.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/readable.dart';
+import '../bloc/todo_lists_cubit.dart';
+import '../data/todo_repository.dart';
+import 'widgets/add_task_card.dart';
+import 'widgets/todo_list_card.dart';
+
+/// All to-do lists, each a card that expands to its items.
+class TodoListsPage extends StatelessWidget {
+  const TodoListsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocProvider(create: (ctx) => TodoListsCubit(ctx.read<TodoRepository>())..load(), child: const _TodoListsView());
+}
+
+class _TodoListsView extends StatefulWidget {
+  const _TodoListsView();
+
+  @override
+  State<_TodoListsView> createState() => _TodoListsViewState();
+}
+
+class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProviderStateMixin {
+  /// The tabs: lists with something open, then fully done ones. Swiping or tapping switches.
+  late final _tabs = TabController(length: 2, vsync: this)..addListener(() => setState(() {}));
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('To-do'),
+      bottom: TabBar(
+        controller: _tabs,
+        tabs: const [
+          Tab(text: 'Belum selesai'),
+          Tab(text: 'Selesai'),
+        ],
+      ),
+    ),
+    body: BlocBuilder<TodoListsCubit, TodoListsState>(
+      builder: (context, s) => TabBarView(controller: _tabs, children: [_tab(context, s, done: false), _tab(context, s, done: true)]),
+    ),
+  );
+
+  /// One tab: the lists that are (not) fully done, in the arranged order (the others folded away); each list's handle drags it.
+  Widget _tab(BuildContext context, TodoListsState s, {required bool done}) {
+    final cubit = context.read<TodoListsCubit>();
+    // every list is in both tabs: each card folds itself in or out of a tab (animated) as it becomes (un)done
+    final lists = s.visible;
+    return RefreshIndicator(
+      onRefresh: cubit.load,
+      child: Readable(
+        child: ReorderableListView(
+          // 12 + the card's 4 margin = 16 below the tab bar, like the 16 at the sides
+          padding: const EdgeInsets.only(top: 12, bottom: 96),
+          buildDefaultDragHandles: false,
+          onReorderItem: (from, to) => cubit.reorder([for (final e in lists) e.key], from, to),
+          // the one row for a new parent list, below every card
+          footer: done
+              ? null
+              : AddTaskCard(
+                  tags: s.tags,
+                  hint: 'Daftar baru…',
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  onSubmit: (text, due, withTime, tags) =>
+                      cubit.create(text.toLowerCase(), due: due, withTime: withTime, tags: tags),
+                ),
+          header: Column(
+            children: [
+              if (s.status == LoadStatus.loading) const LinearProgressIndicator(),
+              if (s.status == LoadStatus.failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
+              if (s.status == LoadStatus.ready && !s.hasAny(done: done))
+                done
+                    ? const EmptyState(
+                        icon: TablerIcons.circleCheck,
+                        title: 'Belum ada yang selesai',
+                        body: 'Daftar yang semua tugasnya sudah dicentang muncul di sini.',
+                      )
+                    : const EmptyState(
+                        icon: TablerIcons.checklist,
+                        title: 'Tidak ada tugas tertunda',
+                        body: 'Minta Sora: "tambah susu ke daftar belanja".',
+                      ),
+            ],
+          ),
+          children: [
+            for (final (i, e) in lists.indexed)
+              TodoListCard(
+                key: ValueKey(e.key),
+                index: i,
+                name: e.key,
+                items: e.value,
+                tags: s.tags,
+                meta: s.meta[e.key],
+                expanded: e.key == s.open,
+                showDone: done,
+                onChanged: (items) => cubit.changed(e.key, items),
+                onToggle: () => cubit.toggle(e.key),
+                onDeleted: cubit.load,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

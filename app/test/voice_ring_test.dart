@@ -1,7 +1,6 @@
-import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/voice_ring.dart';
+import 'package:yui_companion/ui/voice/voice_ring.dart';
 
 void main() {
   test('ring frame: 6 closed rings of finite points near the box', () {

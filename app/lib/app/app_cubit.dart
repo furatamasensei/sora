@@ -1,0 +1,148 @@
+// The app's flow on every device: sign-in, the account's settings, first-use onboarding, then Sora. The router follows
+// `phase`; nothing else decides which top-level screen shows.
+import 'dart:async';
+
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../features/assistant/engine/engine.dart';
+import '../features/auth/data/auth_repository.dart';
+import '../features/auth/data/profile.dart';
+import '../features/notes/data/notes_repository.dart';
+import '../features/settings/data/settings_sync_repository.dart';
+import '../features/todo/data/todo_repository.dart';
+
+enum AppPhase {
+  /// Reading the saved session.
+  starting,
+  signedOut,
+
+  /// The account was already set up on another device: its settings are applied (no onboarding).
+  syncing,
+  onboarding,
+  ready,
+}
+
+class AppState extends Equatable {
+  const AppState({this.phase = AppPhase.starting, this.session, this.profile, this.askPermissions = false});
+  final AppPhase phase;
+
+  /// The signed-in session token (account calls go through the Sorarin server with it).
+  final String? session;
+  final Profile? profile;
+
+  /// A later launch with permissions still missing: home opens the permissions page once.
+  final bool askPermissions;
+
+  AppState copyWith({AppPhase? phase, String? Function()? session, Profile? Function()? profile, bool? askPermissions}) => AppState(
+    phase: phase ?? this.phase,
+    session: session != null ? session() : this.session,
+    profile: profile != null ? profile() : this.profile,
+    askPermissions: askPermissions ?? this.askPermissions,
+  );
+
+  @override
+  List<Object?> get props => [phase, session, profile, askPermissions];
+}
+
+/// Whether onboarding is done on this device.
+abstract interface class OnboardingFlag {
+  Future<bool> get done;
+  Future<void> setDone();
+}
+
+class PrefsOnboardingFlag implements OnboardingFlag {
+  const PrefsOnboardingFlag();
+  @override
+  Future<bool> get done async => (await SharedPreferences.getInstance()).getBool('onboarded') == true;
+  @override
+  Future<void> setDone() async => (await SharedPreferences.getInstance()).setBool('onboarded', true);
+}
+
+class AppCubit extends Cubit<AppState> {
+  AppCubit({
+    required this._auth,
+    required this._settings,
+    required this._todo,
+    required this._notes,
+    required this._engine,
+    this._onboarding = const PrefsOnboardingFlag(),
+    this.syncHold = const Duration(milliseconds: 900),
+  }) : super(const AppState());
+
+  final AuthRepository _auth;
+  final SettingsSyncRepository _settings;
+  final TodoRepository _todo;
+  final NotesRepository _notes;
+  final Engine _engine;
+  final OnboardingFlag _onboarding;
+
+  /// How long the sync screen stays at least: applying the account is often instant, a blink reads as a glitch.
+  final Duration syncHold;
+  Map<String, Object?>? _synced;
+
+  Future<void> start() async {
+    final t = await _auth.savedSession();
+    if (t == null) return emit(state.copyWith(phase: AppPhase.signedOut, session: () => null));
+    await _signedIn(t);
+  }
+
+  /// The login page got a session.
+  Future<void> signedIn(String token) => _signedIn(token);
+
+  Future<void> _signedIn(String token) async {
+    emit(state.copyWith(session: () => token));
+    unawaited(_auth.profile().then((p) => isClosed ? null : emit(state.copyWith(profile: () => p))));
+    if (_engine.started) {
+      // signed in again while Sora runs: just the new session for every AI call
+      _engine.session(token);
+      return _ready(askPermissions: false);
+    }
+    await _engine.refreshPermissions();
+    final first = !await _onboarding.done;
+    if (first) emit(state.copyWith(phase: AppPhase.syncing));
+    // set up on another device already: its voiceprint is used here, no recording again
+    _synced = await _settings.pull();
+    final vp = _synced?['voiceprint'];
+    final inherited = vp is String && vp.isNotEmpty;
+    if (inherited) _engine.setVoiceprint(vp);
+    if (first && !inherited) {
+      _engine.holdStart = true;
+      return emit(state.copyWith(phase: AppPhase.onboarding));
+    }
+    if (first) await Future<void>.delayed(syncHold);
+    await _ready(askPermissions: !first && _engine.setupSteps.isNotEmpty);
+  }
+
+  /// The last onboarding step's button.
+  Future<void> finishOnboarding() async {
+    _engine.holdStart = false;
+    await _ready(askPermissions: false);
+  }
+
+  /// Home opened the permissions page.
+  void permissionsAsked() => emit(state.copyWith(askPermissions: false));
+
+  Future<void> _ready({required bool askPermissions}) async {
+    await _onboarding.setDone();
+    if (isClosed) return;
+    emit(state.copyWith(phase: AppPhase.ready, askPermissions: askPermissions));
+    // data ready before its page opens
+    unawaited(_todo.prefetch());
+    unawaited(_notes.prefetch());
+    final t = state.session;
+    if (t != null && !_engine.started) await _engine.start(t);
+    final speak = _synced?['speak'];
+    if (speak is bool) _engine.setSpeak(speak);
+  }
+
+  /// The session is gone (signed out, or refused by the server): back to the login page.
+  Future<void> signOut() async {
+    if (state.phase == AppPhase.signedOut) return;
+    await _auth.signOut();
+    _todo.forget();
+    _notes.forget();
+    if (!isClosed) emit(state.copyWith(phase: AppPhase.signedOut, session: () => null, profile: () => null));
+  }
+}

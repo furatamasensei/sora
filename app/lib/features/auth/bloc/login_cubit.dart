@@ -1,0 +1,39 @@
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInException, GoogleSignInExceptionCode;
+
+import '../data/auth_repository.dart';
+
+class LoginState extends Equatable {
+  const LoginState({this.busy = false, this.error = '', this.token});
+  final bool busy;
+  final String error;
+
+  /// Set once signed in: the app takes it from here.
+  final String? token;
+
+  @override
+  List<Object?> get props => [busy, error, token];
+}
+
+class LoginCubit extends Cubit<LoginState> {
+  LoginCubit(this._auth) : super(const LoginState());
+  final AuthRepository _auth;
+
+  bool get cancellable => _auth.signInCancellable;
+  void cancel() => _auth.cancelSignIn();
+
+  Future<void> signIn() async {
+    emit(const LoginState(busy: true));
+    try {
+      final token = await _auth.signInWithGoogle();
+      if (!isClosed) emit(LoginState(token: token));
+    } on GoogleSignInException catch (e) {
+      // closing Google's picker is not an error
+      final quiet = e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted;
+      if (!isClosed) emit(LoginState(error: quiet ? '' : 'Gagal masuk: ${e.description ?? e.code.name}'));
+    } catch (e) {
+      if (!isClosed) emit(LoginState(error: 'Gagal masuk: $e'));
+    }
+  }
+}

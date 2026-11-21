@@ -1,0 +1,40 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Asks for one line of text; null when cancelled.
+Future<String?> askText(BuildContext context, {required String title, required String action, String initial = '', String? hint}) {
+  final c = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        decoration: InputDecoration(hintText: hint),
+        onSubmitted: (v) => Navigator.pop(ctx, v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(action)),
+      ],
+    ),
+  );
+}
+
+/// Asks to confirm something that can't be undone.
+Future<bool> confirm(BuildContext context, {required String title, required String body, String action = 'Hapus'}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+        ],
+      ),
+    ) ==
+    true;
+
+/// Shows a one-shot message.
+void toast(BuildContext context, String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));

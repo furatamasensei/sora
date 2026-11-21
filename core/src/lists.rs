@@ -52,12 +52,16 @@ pub fn spec() -> Value {
 }
 
 /// One list item. Stored as plain text when it is only text (what older builds read and write), else as
-/// `{"text", "done", "due"}`.
+/// `{"text", "done", "due", "tags", "by"}`; `by` is absent for the account's owner and `"sora"` for tasks the
+/// assistant added.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Item {
     pub text: String,
     pub done: bool,
     pub due: String,
+    pub tags: Vec<String>,
+    pub by: String,
+    pub sub: Vec<Item>,
 }
 
 impl Item {
@@ -68,13 +72,24 @@ impl Item {
                 text: o.get("text")?.as_str()?.to_string(),
                 done: o.get("done").and_then(Value::as_bool).unwrap_or(false),
                 due: o.get("due").and_then(Value::as_str).unwrap_or("").to_string(),
+                tags: o
+                    .get("tags")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .unwrap_or_default(),
+                by: o.get("by").and_then(Value::as_str).unwrap_or("").to_string(),
+                sub: o
+                    .get("sub")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Item::parse).collect())
+                    .unwrap_or_default(),
             }),
             _ => None,
         }
     }
 
     fn to_value(&self) -> Value {
-        if !self.done && self.due.is_empty() {
+        if !self.done && self.due.is_empty() && self.tags.is_empty() && self.by.is_empty() && self.sub.is_empty() {
             return json!(self.text);
         }
         let mut o = json!({"text": self.text});
@@ -84,12 +99,24 @@ impl Item {
         if !self.due.is_empty() {
             o["due"] = json!(self.due);
         }
+        if !self.tags.is_empty() {
+            o["tags"] = json!(self.tags);
+        }
+        if !self.by.is_empty() {
+            o["by"] = json!(self.by);
+        }
+        if !self.sub.is_empty() {
+            o["sub"] = json!(self.sub.iter().map(Item::to_value).collect::<Vec<_>>());
+        }
         o
     }
 
     /// How the model sees it.
     fn shown(&self) -> String {
         let mut s = if self.done { format!("[x] {}", self.text) } else { self.text.clone() };
+        for t in &self.tags {
+            s += &format!(" #{t}");
+        }
         if !self.due.is_empty() {
             s += &format!(" (due {})", self.due);
         }
@@ -205,7 +232,7 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
     let reply = match action.as_str() {
         "show" => return Ok(json!({"list": name, "items": shown(&cur)}).to_string()),
         "add" if !item.is_empty() => {
-            let mut it = Item { text: item.clone(), ..Default::default() };
+            let mut it = Item { text: item.clone(), by: "sora".into(), ..Default::default() };
             set_due(&mut it);
             cur.push(it);
             json!({"added": item, "list": name, "items": shown(&cur)})
@@ -306,7 +333,13 @@ mod tests {
         assert_eq!(r["items"], json!(["bayar listrik (due 2026-11-25T09:00)", "[x] beli kado"]));
         // stored compactly: plain text stays plain (older builds read it), the rest as objects
         let stored: Value = serde_json::from_str(&h.kv.lock().unwrap()["daftar"]).unwrap();
-        assert_eq!(stored["todo"], json!([{"text": "bayar listrik", "due": "2026-11-25T09:00"}, {"text": "beli kado", "done": true}]));
+        assert_eq!(
+            stored["todo"],
+            json!([
+                {"text": "bayar listrik", "due": "2026-11-25T09:00", "by": "sora"},
+                {"text": "beli kado", "done": true, "by": "sora"}
+            ])
+        );
         run(json!({"action": "uncheck", "list": "todo", "item": "beli kado"})).unwrap();
         run(json!({"action": "update", "list": "todo", "item": "1", "due": "none"})).unwrap();
         run(json!({"action": "update", "list": "todo", "item": "2", "due": "2026-11-24"})).unwrap();
@@ -314,6 +347,37 @@ mod tests {
         assert!(run(json!({"action": "add", "list": "todo", "item": "x", "due": "besok"})).unwrap_err().contains("YYYY-MM-DD"));
         assert!(run(json!({"action": "check", "list": "todo", "item": "9"})).is_err());
         assert!(run(json!({"action": "update", "list": "todo", "item": "1"})).is_err(), "nothing to change");
+    }
+
+    #[test]
+    fn tags_survive_a_rewrite() {
+        let v = json!({"text": "beli kopi", "done": true, "tags": ["kerja", "rumah"]});
+        let item: Item = Item::parse(&v).unwrap();
+        assert_eq!(item.tags, ["kerja", "rumah"]);
+        assert_eq!(item.to_value(), v);
+        assert!(item.shown().contains("#kerja"));
+        // nothing but a text: still stored plainly, and an empty tag list is not written
+        assert_eq!(Item::parse(&json!({"text": "x", "tags": []})).unwrap().to_value(), json!("x"));
+        // an assistant update elsewhere in the list keeps a task's tags
+        let h = FakeHost::default();
+        h.store("daftar", r#"{"todo":[{"text":"a","tags":["kerja"]}]}"#).unwrap();
+        run(None, &h, "add", "todo", "b", "").unwrap();
+        let stored: Value = serde_json::from_str(&h.kv.lock().unwrap()["daftar"]).unwrap();
+        assert_eq!(stored["todo"][0]["tags"], json!(["kerja"]));
+    }
+
+    #[test]
+    fn subtasks_survive_a_rewrite() {
+        let v = json!({"text": "proyek", "sub": [{"text": "bagian a", "done": true}, "bagian b"]});
+        let item = Item::parse(&v).unwrap();
+        assert_eq!(item.sub.len(), 2);
+        assert_eq!(item.to_value(), v);
+        // the assistant updating another item keeps the children
+        let h = FakeHost::default();
+        h.store("daftar", r#"{"todo":[{"text":"a","sub":["b"]},"c"]}"#).unwrap();
+        run(None, &h, "update", "todo", "c", "d").unwrap();
+        let stored: Value = serde_json::from_str(&h.kv.lock().unwrap()["daftar"]).unwrap();
+        assert_eq!(stored["todo"][0]["sub"], json!(["b"]));
     }
 
     #[test]
@@ -386,7 +450,13 @@ mod tests {
         assert_eq!(v(run(s, &glasses, "all_lists", "", "", ""))["lists"], json!({"belanja": 2, "todo": 1}));
         run(s, &glasses, "delete_list", "todo", "", "").unwrap();
         assert_eq!(v(run(s, &phone, "all_lists", "", "", ""))["lists"], json!({"belanja": 2}));
-        assert_eq!(srv.notes.lock().unwrap()["belanja"], json!(["susu", "telur ayam"]));
+        assert_eq!(
+            srv.notes.lock().unwrap()["belanja"],
+            json!([
+                {"text": "susu", "by": "sora"},
+                {"text": "telur ayam", "by": "sora"}
+            ])
+        );
     }
 
     #[test]

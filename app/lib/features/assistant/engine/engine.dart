@@ -1,0 +1,130 @@
+// The one seam between the shared UI and the platform: an `Engine` turns its platform's Rust signals (PhoneView on
+// Android, UiView on a computer) into one `SoraView` and takes the UI's commands. Every page draws from an Engine;
+// nothing above it asks which platform it is on.
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'package:yui_companion/features/glasses/data/pair_feed.dart';
+import 'package:yui_companion/ui/voice/voice_ring.dart' show VoiceRingState;
+
+import 'capability.dart';
+import 'device_status.dart';
+import 'sora_view.dart';
+
+export 'capability.dart';
+export 'device_status.dart';
+export 'sora_view.dart';
+
+abstract class Engine extends ChangeNotifier {
+  SoraView? _view;
+  DateTime _spoke = DateTime(0);
+  bool _showHeard = false;
+  Timer? _hideHeard;
+
+  SoraView? get view => _view;
+
+  /// The transcript shows: new words or a voice bring it up, it fades 4 s into silence.
+  bool get showHeard => _showHeard;
+
+  /// A new snapshot from Rust (~10×/s).
+  @protected
+  void publish(SoraView v) {
+    if (v.speakLevel > 0.02) _spoke = DateTime.now();
+    final old = _view;
+    final changed = v.heard.isNotEmpty && (old == null || v.heard != old.heard || v.heardId != old.heardId);
+    if (changed || (_showHeard && v.userVoice)) {
+      _showHeard = true;
+      _hideHeard?.cancel();
+      _hideHeard = Timer(const Duration(seconds: 4), () {
+        _showHeard = false;
+        notifyListeners();
+      });
+    }
+    _view = v;
+    notifyListeners();
+  }
+
+  /// Her reply is audible, or was within 0.8 s (through the pauses between words).
+  bool get speaking => DateTime.now().difference(_spoke) < const Duration(milliseconds: 800);
+
+  /// Sora listens to the user: after the wake word, or while recording the owner's voice. Otherwise the ring and
+  /// glow ignore the mic, so they don't look like they're always listening.
+  bool get addressed => _view != null && (_view!.listen == 'awake' || _view!.enrollStep > 0);
+
+  /// The user's voice alone, for the glow at the bottom edge.
+  double micLevel() => addressed && (_view?.userVoice ?? false) ? _view!.micLevel : 0.0;
+
+  /// What the ring moves with: the user's voice, or the reply at half strength (full TTS level bent the ring into
+  /// spasms).
+  double voiceLevel() => (micLevel() > 0.5 * (_view?.speakLevel ?? 0)) ? micLevel() : 0.5 * (_view?.speakLevel ?? 0);
+
+  /// Thinking, using a tool, or her reply still playing.
+  bool get working => _view?.listen == 'busy' || speaking;
+
+  VoiceRingState get ringState => switch (_view?.listen) {
+    _ when speaking => VoiceRingState.speaking,
+    'awake' => VoiceRingState.listening,
+    // 'checking' (is it the wake word?) stays idle: every passing voice flicked the ring into processing and back
+    'busy' => VoiceRingState.processing,
+    _ => VoiceRingState.idle,
+  };
+
+  /// HP, Komputer, Kacamata, in that order.
+  List<DeviceStatus> get devices;
+
+  /// The unpaired glasses for the pairing page (null: no way to hear them, e.g. Bluetooth off).
+  PairFeed? get pairFeed;
+
+  /// Every capability this device could have, checked (never assumed), in the order they are explained.
+  List<Capability> get capabilities;
+
+  /// Granted (or needing no grant) by name, for the capabilities that are there.
+  Map<String, bool> get permissions => {
+    for (final c in capabilities)
+      if (c.state != CapState.absent) c.name: c.state != CapState.needsPermission && c.state != CapState.denied,
+  };
+
+  /// The permissions still to ask for, in onboarding order (hardware that isn't there is never asked about).
+  List<String> get setupSteps => [for (final e in permissions.entries) if (!e.value) e.key];
+  Future<void> refreshPermissions();
+  Future<void> grant(String name);
+
+  /// Onboarding starts Sora itself at its voice step: a permission granted earlier must not start it first.
+  bool holdStart = false;
+
+  /// Why Sora can't start yet, for the home page ('' = nothing missing).
+  String get blocked;
+
+  /// Why the owner's voice can't be recorded on this device now ('' = it can): no mic, or no assistant. The
+  /// onboarding then explains and moves on instead of waiting for a recording that never comes.
+  String get voiceBlocked => '';
+
+  /// The glasses hear for this device right now (its own mic is closed meanwhile).
+  bool get glassesListening;
+
+  /// Starts Sora (and the link to the glasses) with the signed-in session; once.
+  Future<void> start(String session);
+  bool get started;
+
+  /// Signed in again: the new session for every AI call.
+  void session(String token);
+
+  /// The link to the glasses, for the settings page's "Kacamata" section.
+  String get linkText;
+
+  void startEnroll();
+  void forgetVoice();
+  void setThreshold(double v);
+  void setSpeak(bool on);
+
+  /// The owner's voiceprint from the account (`Voiceprint::to_json`): used instead of recording it here.
+  void setVoiceprint(String json);
+
+  /// An onboarding clip in Sora's voice (24 kHz mono PCM16); empty = stop.
+  void play(Uint8List pcm);
+  void clearNotice();
+
+  List<SettingsSection> get extraSettings;
+}

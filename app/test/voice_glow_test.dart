@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/voice_glow.dart';
+import 'package:yui_companion/ui/voice/voice_glow.dart';
 
 void main() {
   test('glow fades in while talking, rises with the level, fades out after', () {

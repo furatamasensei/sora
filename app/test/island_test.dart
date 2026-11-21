@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/island.dart';
+import 'package:yui_companion/ui/voice/island.dart';
 
 void main() {
   const wa = Rect.fromLTWH(0, 32, 1920, 1048); // the work area measured on this machine

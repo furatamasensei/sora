@@ -1,0 +1,65 @@
+// The composition root: every long-lived object is made here once and handed down (constructor injection, or the
+// widget tree's providers), so nothing reaches for a global.
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:http_cache_file_store/http_cache_file_store.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../core/network/api_client.dart';
+import '../core/storage/session_store.dart';
+import '../features/assistant/engine/desktop_engine.dart';
+import '../features/assistant/engine/engine.dart';
+import '../features/assistant/engine/phone_engine.dart';
+import '../features/assistant/phone_tools/phone_tools.dart';
+import '../features/auth/data/auth_repository.dart';
+import '../features/auth/data/google_auth.dart';
+import '../features/calendar/data/calendar_repository.dart';
+import '../features/glasses/data/glasses_repository.dart';
+import '../features/notes/data/notes_repository.dart';
+import '../features/settings/data/settings_sync_repository.dart';
+import '../features/todo/data/todo_repository.dart';
+
+class Services {
+  Services._({
+    required this.api,
+    required this.auth,
+    required this.calendar,
+    required this.settings,
+    required this.todo,
+    required this.notes,
+    required this.glasses,
+    required this.engine,
+  });
+
+  static Future<Services> create() async {
+    final cacheDir = '${(await getApplicationSupportDirectory()).path}/http_cache';
+    const sessions = SecureSessionStore();
+    final api = ApiClient(sessions: sessions, cacheStore: FileCacheStore(cacheDir));
+    final google = PlatformGoogleAuth();
+    final calendar = CalendarRepository(api: api, google: google);
+    final settings = SettingsSyncRepository(api);
+    return Services._(
+      api: api,
+      auth: AuthRepository(api: api, sessions: sessions, google: google),
+      calendar: calendar,
+      settings: settings,
+      todo: TodoRepository(api),
+      notes: NotesRepository(api),
+      glasses: GlassesRepository(api),
+      // the platform under the shared UI: Sora on the phone, or the hub on a computer
+      engine: Platform.isAndroid
+          ? PhoneEngine(settings: settings, calendar: calendar, tools: PhoneTools.all(dio: Dio()))
+          : DesktopEngine(settings: settings),
+    );
+  }
+
+  final ApiClient api;
+  final AuthRepository auth;
+  final CalendarRepository calendar;
+  final SettingsSyncRepository settings;
+  final TodoRepository todo;
+  final NotesRepository notes;
+  final GlassesRepository glasses;
+  final Engine engine;
+}

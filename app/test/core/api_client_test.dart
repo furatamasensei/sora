@@ -1,0 +1,129 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yui_companion/core/network/api_client.dart';
+import 'package:yui_companion/core/storage/session_store.dart';
+
+/// A session store in memory.
+class MemSessions implements SessionStore {
+  MemSessions([this.token]);
+  String? token;
+  @override
+  Future<String?> read() async => token;
+  @override
+  Future<void> write(String t) async => token = t;
+  @override
+  Future<void> clear() async => token = null;
+}
+
+/// Answers like the Sorarin server; `down` makes every request fail like no network.
+class FakeServer implements HttpClientAdapter {
+  final calls = <String>[];
+  bool down = false;
+  Map<String, Object?> notes = {
+    'belanja': ['susu'],
+  };
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? body, Future<void>? cancel) async {
+    calls.add('${o.method} ${o.path} ${o.headers['Authorization'] ?? '-'}');
+    if (down) throw DioException.connectionError(requestOptions: o, reason: 'offline');
+    if (o.headers['Authorization'] == null) return _json(401, {'error': 'login dulu'});
+    if (o.method == 'PUT') {
+      final text = await utf8.decodeStream(body!);
+      notes = {...notes, ...(jsonDecode(text) as Map).cast<String, Object?>()};
+    }
+    return _json(200, notes);
+  }
+
+  ResponseBody _json(int status, Object body) => ResponseBody.fromString(
+    jsonEncode(body),
+    status,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
+}
+
+void main() {
+  late FakeServer server;
+  late ApiClient api;
+
+  setUp(() {
+    server = FakeServer();
+    api = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: server);
+  });
+
+  test('every call carries the session; no session is a 401 without a request', () async {
+    final r = await api.get('/notes');
+    expect(r.status, 200);
+    expect(r.data, {'belanja': ['susu']});
+    expect(server.calls.single, 'GET /notes Bearer tok');
+    final anon = ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server);
+    expect((await anon.get('/notes')).status, 401);
+    expect(server.calls, hasLength(1), reason: 'nothing sent without a session');
+  });
+
+  test('a GET is cached: offline it returns the last good copy, marked stale', () async {
+    await api.get('/notes');
+    server.down = true;
+    final r = await api.get('/notes');
+    expect((r.status, r.fromCache), (200, true));
+    expect(r.data, {'belanja': ['susu']});
+  });
+
+  test('cachedOnly reads the cache without the network', () async {
+    expect((await api.get('/notes', cachedOnly: true)).status, 0, reason: 'nothing cached yet');
+    await api.get('/notes');
+    server.calls.clear();
+    final r = await api.get('/notes', cachedOnly: true);
+    expect(r.fromCache, isTrue);
+    expect(r.data, {'belanja': ['susu']});
+    expect(server.calls, isEmpty);
+  });
+
+  test('offline with nothing cached: status 0, no throw', () async {
+    server.down = true;
+    final r = await api.get('/notes');
+    expect((r.status, r.ok), (0, false));
+  });
+
+  test('writes send JSON and are never cached', () async {
+    final r = await api.send('PUT', '/notes', body: {'todo': ['a']});
+    expect(r.ok, isTrue);
+    expect(server.notes['todo'], ['a']);
+    server.down = true;
+    expect((await api.send('PUT', '/notes', body: {'x': []})).status, 0);
+  });
+
+  test('a refused session (401 from the server) tells the app once per reply', () async {
+    var refused = 0;
+    final anonServer = ApiClient(sessions: MemSessions('expired'), cacheStore: MemCacheStore(), adapter: _Refuses())
+      ..onUnauthorized = () => refused++;
+    expect((await anonServer.get('/notes')).status, 401);
+    expect((await anonServer.send('PUT', '/notes', body: {})).status, 401);
+    expect(refused, 2);
+  });
+
+  test('clearCache forgets the previous account', () async {
+    await api.get('/notes');
+    await api.clearCache();
+    server.down = true;
+    expect((await api.get('/notes')).status, 0);
+  });
+}
+
+class _Refuses implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? body, Future<void>? cancel) async =>
+      ResponseBody.fromString('{"error":"login dulu"}', 401, headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      });
+  @override
+  void close({bool force = false}) {}
+}

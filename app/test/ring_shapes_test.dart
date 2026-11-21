@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/ring_shapes.dart';
+import 'package:yui_companion/ui/voice/ring_shapes.dart';
 
 void main() {
   test('parses absolute, relative, H/V and arcs to the right bounds', () {

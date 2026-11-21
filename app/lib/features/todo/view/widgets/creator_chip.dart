@@ -1,0 +1,59 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../app/app_cubit.dart';
+import '../../../auth/data/profile.dart';
+import '../../../auth/view/widgets/avatar.dart';
+
+/// Who made a task or a list: the owner's photo and name, or Sora's orb and name.
+class CreatorChip extends StatelessWidget {
+  const CreatorChip({super.key, this.by});
+  final String? by;
+
+  @override
+  Widget build(BuildContext context) {
+    final sora = by == 'sora';
+    // the app always has AppCubit; tests that pump a page alone do not, so the avatar falls back to "Saya"
+    final profile = _profile(context);
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(4, 2, 7, 2),
+      decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(999)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (sora) const SoraOrb(size: 14) else Avatar(profile, radius: 7),
+          const SizedBox(width: 4),
+          Text(
+            sora ? 'Sora' : (profile?.name ?? 'Saya'),
+            style: TextStyle(fontSize: 10, height: 1.2, color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Profile? _profile(BuildContext context) {
+  try {
+    return context.select((AppCubit c) => c.state.profile);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Sora's orb, still: a tiny radial gradient instead of the animated ring, so a row costs no CPU.
+class SoraOrb extends StatelessWidget {
+  const SoraOrb({super.key, this.size = 16});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: const BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(colors: [Colors.white, Color(0xFF78E8D6), Color(0xFF4048FF)], stops: [0, 0.55, 1]),
+    ),
+  );
+}

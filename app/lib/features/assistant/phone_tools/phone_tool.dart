@@ -1,0 +1,30 @@
+/// One thing the phone lends Sora: an OpenAI function spec (sent to the glasses and the brain on connect) and its
+/// implementation. Results are short text the model turns into a spoken answer; a failure throws its reason.
+abstract class PhoneTool {
+  const PhoneTool();
+  String get name;
+  String get description;
+  Map<String, dynamic> get properties;
+  List<String> get required => const [];
+
+  Future<String> run(ToolArgs args);
+
+  Map<String, dynamic> get spec => {
+    'type': 'function',
+    'function': {
+      'name': name,
+      'description': '$description (dari HP)',
+      'parameters': {'type': 'object', 'properties': properties, 'required': required},
+    },
+  };
+}
+
+/// A string parameter's schema.
+Map<String, dynamic> stringParam(String d) => {'type': 'string', 'description': d};
+
+/// The model's arguments for one call.
+extension type ToolArgs(Map<String, dynamic> raw) {
+  /// A text argument, trimmed ('' when absent).
+  String text(String k) => (raw[k] ?? '').toString().trim();
+  Object? operator [](String k) => raw[k];
+}

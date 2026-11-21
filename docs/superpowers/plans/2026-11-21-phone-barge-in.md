@@ -9,7 +9,7 @@
 
 ## Global Constraints
 - No Android audio settings changed. AEC only (no NS/AGC/HPF).
-- No `flutter run` / `flutter install`; Android via `flutter build apk --release` + `adb install -r` (keeps data).
+- No `flutter install`; Android via `flutter run -d <phone>` (arm64 only, see AGENTS.md) or `adb install -r` (keeps data).
 
 ## Review Focus
 - Reply cancelled mid-TTS: queued sound cut at once (sink drop clears its queue).
@@ -34,4 +34,4 @@
 - [ ] `cargo check` android. Commit.
 
 ### Task 4: live on the phone
-- [ ] `flutter build apk --release`, `adb install -r`, logcat: AEC diag + a full reply with no self-cut + one interruption answered. PR.
+- [ ] `flutter run -d <phone>` + hot reload, logcat: AEC diag + a full reply with no self-cut + one interruption answered. PR.

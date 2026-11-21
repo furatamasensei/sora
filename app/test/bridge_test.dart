@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ble/universal_ble.dart';
-import 'package:yui_companion/bridge.dart';
+import 'package:yui_companion/features/assistant/engine/glasses_bridge.dart';
 
 void main() {
   bleTests();

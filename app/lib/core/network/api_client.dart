@@ -1,0 +1,120 @@
+// The one way the app talks to the Sorarin server: dio with the session token on every call and a disk cache for
+// reads. A GET is always asked of the network first; when that fails the last good copy is returned (marked
+// `fromCache`), and `cachedOnly` reads that copy without the network so a page can show data at once.
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
+
+import '../config.dart';
+import '../storage/session_store.dart';
+
+/// A server reply: `status` 0 means it never arrived (offline, timeout).
+class ApiResponse {
+  const ApiResponse(this.status, this.data, {this.fromCache = false});
+  final int status;
+  final Object? data;
+  final bool fromCache;
+
+  bool get ok => status >= 200 && status < 300;
+
+  /// The server's `{"error": …}`, or a fallback with the status.
+  String get error => (data is Map ? (data as Map)['error'] as String? : null) ?? (status == 0 ? 'tidak ada koneksi' : 'server menolak ($status)');
+}
+
+class ApiClient {
+  ApiClient({required this._sessions, required CacheStore cacheStore, HttpClientAdapter? adapter, String baseUrl = sorarinServer})
+    : _store = cacheStore,
+      _baseUrl = baseUrl,
+      _dio = Dio(
+        BaseOptions(
+          baseUrl: baseUrl,
+          connectTimeout: const Duration(seconds: 20),
+          receiveTimeout: const Duration(seconds: 30),
+          // every status comes back as a response; only a missing reply throws
+          validateStatus: (_) => true,
+        ),
+      ) {
+    if (adapter != null) _dio.httpClientAdapter = adapter;
+    _cache = CacheOptions(
+      store: cacheStore,
+      // the server sends no cache headers: keep every good GET, use it when the network fails
+      policy: CachePolicy.refreshForceCache,
+      hitCacheOnNetworkFailure: true,
+      maxStale: const Duration(days: 30),
+    );
+    _dio.interceptors.add(DioCacheInterceptor(options: _cache));
+  }
+
+  final SessionStore _sessions;
+  final CacheStore _store;
+
+  /// Called when the server refuses the session (expired, revoked): the app signs in again. Set once at startup.
+  void Function()? onUnauthorized;
+
+  ApiResponse _seen(ApiResponse r) {
+    if (r.status == 401) onUnauthorized?.call();
+    return r;
+  }
+  final String _baseUrl;
+  final Dio _dio;
+  late final CacheOptions _cache;
+
+  Future<Map<String, String>?> _auth() async {
+    final t = await _sessions.read();
+    return t == null ? null : {'Authorization': 'Bearer $t'};
+  }
+
+  /// A signed-in GET, cached. With `cachedOnly`, only the cached copy (status 0 when there is none).
+  Future<ApiResponse> get(String path, {bool cachedOnly = false}) async {
+    if (cachedOnly) return _cached(path);
+    final auth = await _auth();
+    if (auth == null) return const ApiResponse(401, null);
+    try {
+      final r = await _dio.get<Object?>(path, options: _cache.toOptions().copyWith(headers: auth));
+      final fromCache = r.extra[extraFromNetworkKey] == false;
+      return _seen(ApiResponse(r.statusCode ?? 0, r.data, fromCache: fromCache));
+    } on DioException {
+      return const ApiResponse(0, null);
+    }
+  }
+
+  /// A signed-in write (POST, PUT, PATCH, DELETE) with a JSON body; never cached.
+  Future<ApiResponse> send(String method, String path, {Object? body}) async {
+    final auth = await _auth();
+    if (auth == null) return const ApiResponse(401, null);
+    return _seen(await _request(method, path, body: body, headers: auth));
+  }
+
+  /// A call without a session (sign-in, the computer's QR login).
+  Future<ApiResponse> public(String method, String path, {Object? body, Map<String, String> headers = const {}}) =>
+      _request(method, path, body: body, headers: headers);
+
+  Future<ApiResponse> _request(String method, String path, {Object? body, required Map<String, String> headers}) async {
+    try {
+      final r = await _dio.request<Object?>(
+        path,
+        data: body,
+        options: _cache.copyWith(policy: CachePolicy.noCache).toOptions().copyWith(method: method, headers: headers),
+      );
+      return ApiResponse(r.statusCode ?? 0, r.data);
+    } on DioException {
+      return const ApiResponse(0, null);
+    }
+  }
+
+  Future<ApiResponse> _cached(String path) async {
+    final key = CacheOptions.defaultCacheKeyBuilder(url: Uri.parse('$_baseUrl$path'));
+    final hit = await _store.get(key);
+    final content = hit?.content;
+    if (hit == null || content == null) return const ApiResponse(0, null);
+    try {
+      return ApiResponse(hit.statusCode, jsonDecode(utf8.decode(content)), fromCache: true);
+    } catch (_) {
+      return const ApiResponse(0, null);
+    }
+  }
+
+  /// Forgets every cached reply (signing out: the next account must not see this one's data).
+  Future<void> clearCache() => _store.clean();
+}

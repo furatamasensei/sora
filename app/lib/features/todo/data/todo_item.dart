@@ -1,0 +1,122 @@
+import 'package:equatable/equatable.dart';
+
+/// One to-do item. On the server: plain text when it is only text (what older builds read), else
+/// `{"text", "done"?, "due"?, "tags"?, "by"?}` with `due` as local `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, the same as Sora
+/// writes; `tags` are names from the account's `todo_tags` colours; `by` is absent when the account's owner made it and
+/// `"sora"` when the assistant did.
+class TodoItem extends Equatable {
+  const TodoItem(this.text, {this.done = false, this.due, this.dueHasTime = true, this.tags = const [], this.by, this.children = const []});
+  final String text;
+  final bool done;
+  final DateTime? due;
+  final bool dueHasTime;
+  final List<String> tags;
+
+  /// `null` for the account's owner, `sora` for the assistant.
+  final String? by;
+
+  /// One level of subtasks.
+  final List<TodoItem> children;
+
+  factory TodoItem.fromJson(Object? v) {
+    if (v is Map) {
+      final d = '${v['due'] ?? ''}';
+      return TodoItem(
+        '${v['text'] ?? ''}',
+        done: v['done'] == true,
+        due: DateTime.tryParse(d),
+        dueHasTime: d.contains('T'),
+        tags: v['tags'] is List ? [for (final t in v['tags'] as List) '$t'] : const [],
+        by: v['by'] is String ? v['by'] as String : null,
+        children: v['sub'] is List ? [for (final c in v['sub'] as List) TodoItem.fromJson(c)] : const [],
+      );
+    }
+    return TodoItem('$v');
+  }
+
+  Object toJson() {
+    if (!done && due == null && tags.isEmpty && by == null && children.isEmpty) return text;
+    return {
+      'text': text,
+      if (done) 'done': true,
+      if (due != null) 'due': dueText,
+      if (tags.isNotEmpty) 'tags': tags,
+      if (by != null) 'by': by,
+      if (children.isNotEmpty) 'sub': [for (final c in children) c.toJson()],
+    };
+  }
+
+  String get dueText {
+    final d = due!;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final date = '${d.year}-${two(d.month)}-${two(d.day)}';
+    return dueHasTime ? '${date}T${two(d.hour)}:${two(d.minute)}' : date;
+  }
+
+  /// `dd/mm/yyyy[ hh:mm]` under the item.
+  String get dueLabel {
+    final d = due!;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)}/${d.year}${dueHasTime ? ' ${two(d.hour)}:${two(d.minute)}' : ''}';
+  }
+
+  TodoItem copyWith({String? text, bool? done, DateTime? Function()? due, bool? dueHasTime, List<String>? tags, String? by, List<TodoItem>? children}) => TodoItem(
+    text ?? this.text,
+    done: done ?? this.done,
+    due: due != null ? due() : this.due,
+    dueHasTime: dueHasTime ?? this.dueHasTime,
+    tags: tags ?? this.tags,
+    by: by ?? this.by,
+    children: children ?? this.children,
+  );
+
+  @override
+  List<Object?> get props => [text, done, due, dueHasTime, tags, by, children];
+}
+
+typedef TodoLists = Map<String, List<TodoItem>>;
+
+/// A parent list's own deadline and tags, kept in the account's settings so it follows every device.
+class TodoMeta extends Equatable {
+  const TodoMeta({this.due, this.dueHasTime = true, this.tags = const [], this.by});
+  final DateTime? due;
+  final bool dueHasTime;
+  final List<String> tags;
+
+  /// `null` for the account's owner, `sora` for the assistant.
+  final String? by;
+
+  bool get isEmpty => due == null && tags.isEmpty && by == null;
+
+  factory TodoMeta.fromJson(Object? v) {
+    if (v is! Map) return const TodoMeta();
+    final d = '${v['due'] ?? ''}';
+    return TodoMeta(
+      due: DateTime.tryParse(d),
+      dueHasTime: d.contains('T'),
+      tags: v['tags'] is List ? [for (final t in v['tags'] as List) '$t'] : const [],
+      by: v['by'] is String ? v['by'] as String : null,
+    );
+  }
+
+  Map<String, Object> toJson() {
+    final d = due;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return {
+      if (d != null) 'due': '${d.year}-${two(d.month)}-${two(d.day)}${dueHasTime ? 'T${two(d.hour)}:${two(d.minute)}' : ''}',
+      if (tags.isNotEmpty) 'tags': tags,
+      'by': ?by,
+    };
+  }
+
+  String get dueLabel {
+    final d = due!;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)}/${d.year}${dueHasTime ? ' ${two(d.hour)}:${two(d.minute)}' : ''}';
+  }
+
+  TodoMeta copyWith({List<String>? tags}) => TodoMeta(due: due, dueHasTime: dueHasTime, tags: tags ?? this.tags, by: by);
+
+  @override
+  List<Object?> get props => [due, dueHasTime, tags, by];
+}

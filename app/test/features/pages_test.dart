@@ -1,0 +1,101 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:yui_companion/core/network/api_client.dart';
+import 'package:yui_companion/features/auth/data/google_auth.dart';
+import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
+import 'package:yui_companion/features/notes/data/notes_repository.dart';
+import 'package:yui_companion/features/notes/view/note_editor_page.dart';
+import 'package:yui_companion/features/notes/view/notes_page.dart';
+import 'package:yui_companion/features/todo/data/todo_repository.dart';
+import 'package:yui_companion/features/todo/view/todo_lists_page.dart';
+
+import '../support/fake_server.dart';
+import 'auth/auth_repository_test.dart' show NoGoogle;
+
+/// The Sorarin server's `/notes` and `/memos`, merged per key like the real one.
+class Store {
+  final notes = <String, Object?>{
+    'belanja': ['susu', {'text': 'telur', 'done': true}],
+  };
+  final settings = <String, Object?>{};
+  final memos = <String, Object?>{
+    'a': {'title': 'Rapat', 'body': 'budget Q1', 'updated': 1},
+  };
+
+  (int, Object?) handle(String m, String p, Object? b) {
+    final store = switch (p) { '/notes' => notes, '/settings' => settings, _ => memos };
+    if (m == 'PUT') {
+      for (final e in (b as Map).entries) {
+        e.value == null ? store.remove(e.key) : store[e.key as String] = e.value;
+      }
+    }
+    return (200, store);
+  }
+}
+
+Future<Store> pump(WidgetTester t, String start) async {
+  final store = Store();
+  final ApiClient api = apiOn(ScriptedServer(store.handle));
+  final GoogleAuth google = NoGoogle();
+  final router = GoRouter(
+    initialLocation: start,
+    routes: [
+      GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage()),
+      GoRoute(path: '/notes', builder: (_, _) => const NotesPage()),
+      GoRoute(path: '/notes/edit', builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs)),
+    ],
+  );
+  await t.pumpWidget(
+    MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider(create: (_) => TodoRepository(api)),
+        RepositoryProvider(create: (_) => NotesRepository(api)),
+        RepositoryProvider(create: (_) => CalendarRepository(api: api, google: google)),
+      ],
+      child: MaterialApp.router(routerConfig: router),
+    ),
+  );
+  await t.pumpAndSettle();
+  return store;
+}
+
+void main() {
+  testWidgets('to-do: expand a list, add, check off', (t) async {
+    final store = await pump(t, '/todo');
+    expect(find.widgetWithText(AppBar, 'To-do'), findsOneWidget);
+    final progress = t.widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator));
+    expect((progress.value, progress.semanticsLabel), (0.5, '1 dari 2 selesai'));
+    await t.tap(find.text('belanja'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Tambah…'), 'roti');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(store.notes['belanja'], ['susu', {'text': 'telur', 'done': true}, 'roti']);
+    await t.tap(find.byType(Checkbox).at(1)); // 0 is the list's own (marks all, after asking)
+    await t.pumpAndSettle();
+    expect((store.notes['belanja'] as List).first, {'text': 'susu', 'done': true});
+    // long press edits in place, Enter applies
+    await t.longPress(find.text('telur'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'telur'), 'telur ayam');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect((store.notes['belanja'] as List)[1], {'text': 'telur ayam', 'done': true});
+    expect(find.text('telur ayam'), findsOneWidget);
+  });
+
+  testWidgets('notes: write a new one, it shows in the list and on the server', (t) async {
+    final store = await pump(t, '/notes');
+    expect(find.text('Rapat'), findsOneWidget);
+    await t.tap(find.byTooltip('Catatan baru'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), 'Belanja bulanan');
+    await t.enterText(find.byType(TextField).at(1), 'beras 5kg');
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('Belanja bulanan'), findsOneWidget);
+    expect(store.memos.values.whereType<Map>().any((m) => m['title'] == 'Belanja bulanan' && m['body'] == 'beras 5kg'), isTrue);
+  });
+}

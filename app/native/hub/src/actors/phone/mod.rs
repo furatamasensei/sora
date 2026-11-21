@@ -1,0 +1,455 @@
+//! Sora on the phone, the same assistant the desktop runs: its own mic and speaker (AAudio), wake word,
+//! owner voice check (the WeSpeaker model through tract), mandatory voice setup, STT, the agent, spoken
+//! replies, and a `PhoneView` for the UI ~10×/s. It listens only while it is the nearest brain (`Ear`:
+//! not linked to the glasses, which — or the laptop through them — are the brain whenever in reach), and
+//! it runs the voice model for the glasses, which can't (`VerifyGlasses`).
+use crate::signals::{PhoneCommand, PhonePlay, PhoneVerdict, PhoneView, VoiceprintSaved};
+use rinf::{DartSignal, DartSignalBinary, RustSignal};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use yui_core::agent::{hear_command, hear_wake, Heard};
+use yui_core::ureq_http::UreqHttp;
+use yui_core::vad::{Utterance, Vad};
+use yui_core::voice::{enroll_lines, Tract, Voiceprint, ENROLL_TAKES};
+use yui_core::{speech, Agent, Stt};
+
+mod audio;
+mod host;
+mod view;
+mod owner_voice;
+use view::{log, logcat, set_heard, snapshot, with_view};
+use owner_voice::{enroll_take, owner_audio, owner_follow_up, verify_glasses};
+use host::{PhoneHost};
+use audio::{chime, level, play, speak_level};
+
+const MODEL: &[u8] = include_bytes!("../../../../../../host/models/wespeaker_en_voxceleb_resnet34.onnx");
+const LISTEN_FOR: Duration = Duration::from_secs(8);
+/// The conversation stays open this long after Sora's last reply, no wake word needed (like ChatGPT's voice mode).
+/// It also closes on "udah"/"stop", on "makasih", and after an hour (`Agent`).
+const FOLLOW_UP_FOR: Duration = Duration::from_secs(300);
+const CHUNK: usize = protocol::MIC_RATE as usize / 10; // 100 ms
+
+static EAR: AtomicBool = AtomicBool::new(false);
+/// The owner spoke over the reply: what `PhoneHost::cancelled` reports, so the agent and the speech stop.
+static CANCEL: AtomicBool = AtomicBool::new(false);
+/// The app is on screen. This phone's hotword DSP can't share the mic (concurrentCapture: false), so any
+/// open mic stream switches "Ok Google" off: the mic is held only while the app is in front.
+static FRONT: AtomicBool = AtomicBool::new(true);
+static SPEAK: AtomicBool = AtomicBool::new(true);
+/// Bumped by each `PhonePlay`: a clip still playing stops once it no longer matches.
+static PLAY_GEN: AtomicU32 = AtomicU32::new(0);
+/// Reply loudness (f32 bits) and when it was last set.
+static SPEAK_LEVEL: Mutex<(f32, Option<Instant>)> = Mutex::new((0.0, None));
+static VIEW: Mutex<Option<PhoneView>> = Mutex::new(None);
+static TOOL_TX: OnceLock<Mutex<Sender<(u32, bool, String)>>> = OnceLock::new();
+/// The voice model, loaded once in the background (a few seconds).
+static MODEL_READY: OnceLock<Mutex<Tract>> = OnceLock::new();
+
+/// What the UI asks of the brain thread (it picks them up between mic chunks).
+enum Cmd {
+    StartEnroll,
+    ForgetVoice,
+    SetThreshold(f32),
+    SetVoiceprint(String),
+    Session(String),
+}
+
+pub fn start() {
+    // a panic on a worker thread otherwise vanishes on Android (stderr goes nowhere)
+    std::panic::set_hook(Box::new(|i| logcat(&format!("PANIC {i}"))));
+    let (cmd_tx, cmd_rx) = channel::<Cmd>();
+    let (tool_tx, tool_rx) = channel();
+    let _ = TOOL_TX.set(Mutex::new(tool_tx));
+    std::thread::spawn(|| match Tract::load(MODEL) {
+        Ok(t) => {
+            let _ = MODEL_READY.set(Mutex::new(t));
+        }
+        Err(e) => log(e),
+    });
+    tokio::spawn(async move {
+        let r = PhoneCommand::get_dart_signal_receiver();
+        let (mut brain, mut tool_rx) = (None::<std::thread::JoinHandle<()>>, Some(tool_rx));
+        let mut cmd_rx = Some(cmd_rx);
+        while let Some(p) = r.recv().await {
+            match p.message {
+                PhoneCommand::Start { env, tools } => {
+                    if brain.as_ref().is_some_and(|b| !b.is_finished()) {
+                        continue; // one brain per app run
+                    }
+                    let (Some(t), Some(c)) = (tool_rx.take(), cmd_rx.take()) else { continue };
+                    brain = Some(std::thread::spawn(move || {
+                        if let Err(e) = run(env, &tools, t, c) {
+                            log(format!("Sora di HP berhenti: {e}"));
+                            with_view(|v| v.listen = "idle".into());
+                        }
+                    }));
+                }
+                PhoneCommand::Ear { on } => EAR.store(on, Ordering::SeqCst),
+                PhoneCommand::Front { on } => FRONT.store(on, Ordering::SeqCst),
+                PhoneCommand::ToolResult { id, ok, text } => {
+                    if let Some(tx) = TOOL_TX.get().and_then(|t| t.lock().ok()) {
+                        let _ = tx.send((id, ok, text));
+                    }
+                }
+                PhoneCommand::StartEnroll => {
+                    let _ = cmd_tx.send(Cmd::StartEnroll);
+                }
+                PhoneCommand::ForgetVoice => {
+                    let _ = cmd_tx.send(Cmd::ForgetVoice);
+                }
+                PhoneCommand::Session { token } => {
+                    let _ = cmd_tx.send(Cmd::Session(token));
+                }
+                PhoneCommand::SetThreshold { value } => {
+                    let _ = cmd_tx.send(Cmd::SetThreshold(value));
+                }
+                PhoneCommand::SetVoiceprint { json } => {
+                    let _ = cmd_tx.send(Cmd::SetVoiceprint(json));
+                }
+                PhoneCommand::SetSpeak { on } => {
+                    SPEAK.store(on, Ordering::SeqCst);
+                    with_view(|v| v.speak = on);
+                }
+                PhoneCommand::VerifyGlasses { id, frames, feats, voiceprint } => {
+                    std::thread::spawn(move || {
+                        let r = verify_glasses(frames as usize, &feats, &voiceprint);
+                        let (ok, text) = match r {
+                            Ok(s) => (true, format!("{s:.3}")),
+                            Err(e) => (false, e),
+                        };
+                        log(format!("cek suara untuk kacamata: {text}"));
+                        PhoneVerdict { id, ok, text }.send_signal_to_dart();
+                    });
+                }
+            }
+        }
+    });
+    tokio::spawn(async {
+        let r = PhonePlay::get_dart_signal_receiver();
+        while let Some(p) = r.recv().await {
+            let id = PLAY_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+            with_view(|_| {}); // onboarding runs before Sora starts: the view (and the orb's level) must exist
+            if !p.binary.is_empty() {
+                std::thread::spawn(move || play(&p.binary, id));
+            }
+        }
+    });
+    // The view, ~10×/s: the reply's loudness changes every frame while it plays.
+    tokio::spawn(async {
+        loop {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let v = VIEW.lock().ok().and_then(|g| g.as_ref().map(snapshot));
+            if let Some(mut v) = v {
+                v.speak_level = speak_level();
+                v.send_signal_to_dart();
+            }
+        }
+    });
+}
+
+/// The app's private files dir (/data/data/<package>/files), without JNI: the package is the process name.
+fn data_dir() -> PathBuf {
+    let cmd = std::fs::read("/proc/self/cmdline").unwrap_or_default();
+    let name = String::from_utf8_lossy(cmd.split(|&b| b == 0).next().unwrap_or_default()).to_string();
+    let pkg = name.split(':').next().unwrap_or_default();
+    let d = if pkg.contains('.') { PathBuf::from(format!("/data/data/{pkg}/files")) } else { std::env::temp_dir().join("sora-phone") };
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+fn env_var<'a>(env: &'a str, key: &str) -> Option<&'a str> {
+    env.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == key).map(|(_, v)| v.trim().trim_matches('"'))
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Listen {
+    Idle,
+    Awake(Instant),
+}
+
+/// Provider settings without secrets; the keys are the session token the app passes in `Start`.
+const BUILT_ENV: &str = include_str!("../../../phone.env");
+
+fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx: Receiver<Cmd>) -> Result<(), String> {
+    let dir = data_dir();
+    let _ = std::fs::remove_file(dir.join("sora.env")); // an older build kept pasted API keys here
+    let env = format!("{BUILT_ENV}\n{env}"); // later lines win: the session's keys
+    let cfg = match yui_core::parse_config(&env) {
+        Ok(c) => c,
+        Err(m) => {
+            with_view(|v| v.ai_missing = m.clone());
+            return Err(format!("pengaturan kurang: {}", m.join(", ")));
+        }
+    };
+    let Stt::Api(mut stt_ep) = cfg.stt.clone() else { return Err("STT di HP harus lewat API (mis. GROQ), bukan LOCAL".into()) };
+    let vp_path = dir.join("voiceprint.json");
+    let mut vp = std::fs::read_to_string(&vp_path).ok().and_then(|j| Voiceprint::from_json(&j));
+    with_view(|v| {
+        v.ai_missing.clear();
+        v.wake = cfg.wake.clone();
+        v.providers = format!(
+            "LLM: {} · {}  |  STT: {} · {}  |  TTS: {}",
+            cfg.llm.provider,
+            cfg.llm.model,
+            stt_ep.provider,
+            stt_ep.model,
+            cfg.tts.as_ref().map_or("NONE".into(), |e| format!("{} · {}", e.provider, e.model))
+        );
+        v.has_tts = cfg.tts.is_some();
+        v.voice = vp.as_ref().map_or(-1.0, |p| p.threshold);
+    });
+    let tz = ((env_var(&env, "TZ_OFFSET").and_then(|v| v.parse::<f32>().ok()).unwrap_or(7.0) * 3600.0) as i32, env_var(&env, "TZ_NAME").unwrap_or("WIB").to_string());
+    let host = PhoneHost { dir, tools: serde_json::from_str(tools).unwrap_or_default(), tool_rx: Mutex::new(tool_rx), next_tool: AtomicU32::new(0), tz };
+    let http = UreqHttp::new();
+    let mut agent = Agent::new(cfg);
+    let mut mic: Option<audio::Mic> = None;
+    let out = audio::Out;
+    let lan = yui_core::claim::Lan::start("hp").map_err(log).ok();
+    let (mut vad, mut listen, mut ear) = (Vad::default(), Listen::Idle, None);
+    // Like the desktop: no voiceprint yet = the voice setup comes first.
+    let mut enroll: Option<Vec<Vec<f32>>> = vp.is_none().then(Vec::new);
+    let heard_seq = Arc::new(AtomicU32::new(0));
+    let mut pending: Option<Utterance> = None;
+    loop {
+        while let Ok(c) = cmd_rx.try_recv() {
+            match c {
+                Cmd::StartEnroll => enroll = Some(vec![]),
+                Cmd::Session(t) => {
+                    // signed in again: every provider call carries the new session token
+                    agent.cfg.llm.key = t.clone();
+                    stt_ep.key = t.clone();
+                    if let Some(e) = agent.cfg.tts.as_mut() {
+                        e.key = t.clone();
+                    }
+                    agent.cfg.tavily = t;
+                    with_view(|v| v.signed_out = false);
+                }
+                Cmd::ForgetVoice => {
+                    let _ = std::fs::remove_file(&vp_path);
+                    vp = None;
+                    enroll = Some(vec![]);
+                    VoiceprintSaved { json: String::new() }.send_signal_to_dart();
+                }
+                Cmd::SetThreshold(t) => {
+                    if let Some(p) = vp.as_mut() {
+                        p.threshold = t;
+                        let _ = std::fs::write(&vp_path, p.to_json());
+                        VoiceprintSaved { json: p.to_json() }.send_signal_to_dart();
+                    }
+                }
+                // from the account: no VoiceprintSaved back (it is already there)
+                Cmd::SetVoiceprint(json) => match Voiceprint::from_json(&json) {
+                    Some(p) => {
+                        let _ = std::fs::write(&vp_path, p.to_json());
+                        vp = Some(p);
+                        enroll = None;
+                    }
+                    None => log("voiceprint dari akun rusak"),
+                },
+            }
+            with_view(|v| v.voice = vp.as_ref().map_or(-1.0, |p| p.threshold));
+        }
+        let step = enroll.as_ref().map(|e| e.len());
+        let lines = enroll_lines(&agent.cfg.wake);
+        with_view(|v| {
+            v.enroll_step = step.map_or(0, |n| n as u32 + 1);
+            v.enroll_line = step.map_or(String::new(), |n| lines[n.min(ENROLL_TAKES - 1)].clone());
+        });
+        // Recording the voice needs the mic even while the glasses are the brain.
+        let on = FRONT.load(Ordering::SeqCst) && (EAR.load(Ordering::SeqCst) || enroll.is_some());
+        if ear != Some(on) {
+            ear = Some(on);
+            with_view(|v| v.ear = on);
+            log(if on { format!("🎙 HP mendengarkan: ucapkan \"{}\"", agent.cfg.wake) } else { "kacamata tersambung: dia (atau laptop lewat dia) yang jadi otak, HP diam".into() });
+        }
+        let peers = lan.as_ref().map(|l| l.devices()).unwrap_or_default();
+        with_view(|v| v.lan_peers = peers);
+        if !on {
+            mic = None; // closed, not just ignored: an open stream alone blocks other apps' hotword
+            (vad, listen) = (Vad::default(), Listen::Idle);
+            with_view(|v| (v.listen, v.mic_level, v.mic_speaking) = ("idle".into(), 0.0, false));
+            std::thread::sleep(Duration::from_millis(100));
+            continue;
+        }
+        let m = match &mut mic {
+            Some(m) => m,
+            None => mic.insert(audio::Mic::open()?),
+        };
+        let chunk = m.read(CHUNK)?;
+        if let Some(l) = &lan {
+            l.tick();
+        }
+        if let Listen::Awake(t) = listen {
+            if vad.speaking() {
+                listen = Listen::Awake(t.max(Instant::now() + LISTEN_FOR));
+            } else if Instant::now() > t {
+                listen = Listen::Idle;
+            }
+        }
+        let noise = vad.noise();
+        let done = vad.push(&chunk);
+        let (lv, sp) = (level(&chunk), vad.speaking());
+        let awake = matches!(listen, Listen::Awake(_));
+        with_view(|v| {
+            (v.mic_level, v.mic_speaking) = (lv, sp);
+            v.listen = if awake { "awake".into() } else { "idle".into() };
+        });
+        // The words that cut Sora off come first: already the owner's, so no claim and no voiceprint check.
+        let cut_in = pending.take();
+        let trusted = cut_in.is_some();
+        for u in cut_in.into_iter().chain(done) {
+            if let Some(takes) = enroll.as_mut() {
+                match enroll_take(&http, &stt_ep, &lines[takes.len().min(ENROLL_TAKES - 1)], &u.pcm, &heard_seq) {
+                    Ok(e) => takes.push(e),
+                    Err(e) => log(e),
+                }
+                if takes.len() == ENROLL_TAKES {
+                    let p = Voiceprint::enroll(takes);
+                    let _ = std::fs::write(&vp_path, p.to_json());
+                    VoiceprintSaved { json: p.to_json() }.send_signal_to_dart();
+                    log(format!("suara pemilik tersimpan, ambang {:.2}", p.threshold));
+                    with_view(|v| v.voice = p.threshold);
+                    vp = Some(p);
+                    enroll = None;
+                }
+                m.drain();
+                vad = Vad::default();
+                continue;
+            }
+            // The laptop or the glasses may have heard it too: the nearest one answers.
+            if let (Listen::Idle, Some(l), false) = (listen, &lan, trusted) {
+                let (score, end, at) = (yui_core::claim::clarity(&u.pcm, noise), yui_core::claim::ended_ms(u.tail_secs), Instant::now());
+                if l.claim(score, end) {
+                    std::thread::sleep(yui_core::claim::WINDOW);
+                    log(l.verdict(score, end));
+                    if l.beaten(score, end, at) {
+                        log("🤝 perangkat lain lebih dekat ke pengguna, dia yang menjawab");
+                        continue;
+                    }
+                }
+            }
+            // Owner check before STT, like the desktop: strangers' speech never leaves the phone.
+            let pcm = match if trusted {
+                Some(u.pcm)
+            } else if matches!(listen, Listen::Awake(_)) {
+                owner_follow_up(u.pcm, vp.as_ref())
+            } else {
+                owner_audio(u.pcm, vp.as_ref())
+            } {
+                Some(p) => p,
+                None => continue,
+            };
+            let mut stt = |pcm: &[i16], prompt: Option<&str>| speech::transcribe(&http, &stt_ep, pcm, prompt);
+            let u = Utterance { pcm, tail_secs: u.tail_secs };
+            CANCEL.store(false, Ordering::SeqCst);
+            let (result, cut) = std::thread::scope(|sc| {
+                let h = sc.spawn(|| handle(&mut agent, &host, &http, &out, &mut stt, listen, u, &heard_seq));
+                let cut = barge_watch(m, || h.is_finished());
+                (h.join().unwrap_or_else(|_| Err("jawaban berhenti mendadak".into())), cut)
+            });
+            pending = cut;
+            listen = match result {
+                Ok(next) => next,
+                Err(e) => {
+                    // the server turned the session down (expired, revoked): the app asks for a sign-in
+                    if e.contains("HTTP 401") {
+                        with_view(|v| v.signed_out = true);
+                    }
+                    log(format!("⚠ {e}"));
+                    Listen::Idle
+                }
+            };
+            with_view(|v| (v.listen, v.activity) = (if matches!(listen, Listen::Awake(_)) { "awake" } else { "idle" }.into(), String::new()));
+            // Heard while thinking/speaking is stale (and partly our own voice): start fresh.
+            m.drain();
+            vad = Vad::default();
+        }
+    }
+}
+
+/// While Sora thinks and speaks (until `finished`), keeps reading the echo-cancelled mic: speech over the
+/// audible reply cuts it (`CANCEL`) and that utterance comes back as the next command.
+fn barge_watch(m: &mut audio::Mic, finished: impl Fn() -> bool) -> Option<Utterance> {
+    let mut v = Vad::default();
+    let mut until = None;
+    // Sora has started speaking in this turn; and whether the utterance in progress began after that.
+    let (mut reply_began, mut begun_over_reply) = (false, false);
+    while !finished() || until.is_some_and(|t| Instant::now() < t) {
+        let Ok(chunk) = m.read(CHUNK) else { break };
+        // Only speech that starts once the canceller has converged counts: an utterance opened on the cold
+        // canceller's leak stayed open until it warmed and then cut at once.
+        if !yui_core::aec::warmed() {
+            v = Vad::default();
+            continue;
+        }
+        let was_speaking = v.speaking();
+        let done = v.push(&chunk);
+        reply_began |= speak_level() > 0.0;
+        if v.speaking() && !was_speaking {
+            begun_over_reply = reply_began;
+        }
+        if until.is_none() && crate::actors::barge::cut_in(speak_level() > 0.0, begun_over_reply, v.voiced()) {
+            CANCEL.store(true, Ordering::SeqCst);
+            until = Some(Instant::now() + LISTEN_FOR);
+            v.hold(); // the owner keeps talking: a short pause must not end the command
+            log(format!("⏹ dipotong oleh suara pengguna (level balasan {:.2})", speak_level()));
+        }
+        if until.is_some() {
+            if let Some(u) = done.into_iter().next() {
+                return Some(u);
+            }
+        }
+    }
+    None
+}
+
+// shortcut: same flow as firmware/src/engine.rs `handle` (no camera); move both into yui-core
+// once a third copy would be needed.
+#[allow(clippy::too_many_arguments)]
+fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out, stt: yui_core::agent::Stt, listen: Listen, u: Utterance, seq: &AtomicU32) -> Result<Listen, String> {
+    let heard = match listen {
+        Listen::Idle => hear_wake(stt, host, &agent.cfg.wake, &u.pcm)?,
+        Listen::Awake(_) => hear_command(stt, host, &agent.cfg, &u.pcm)?,
+    };
+    // Woken from waiting for the wake word: the last conversation is over, like closing ChatGPT's voice mode.
+    if matches!(listen, Listen::Idle) && heard != Heard::NotWake {
+        agent.reset();
+        log("🆕 percakapan baru");
+    }
+    let text = match heard {
+        Heard::NotWake => return Ok(listen),
+        Heard::WakeOnly => {
+            chime(out);
+            return Ok(Listen::Awake(Instant::now() + LISTEN_FOR));
+        }
+        Heard::Stop => {
+            log("👋 percakapan selesai");
+            return Ok(Listen::Idle);
+        }
+        Heard::Command(t) => t,
+    };
+    set_heard(&text, seq);
+    log(format!("perintah: {text}"));
+    let thanks = crate::actors::barge::is_thanks(&text);
+    with_view(|v| (v.listen, v.activity) = ("busy".into(), "Berpikir…".into()));
+    let (tts, voice) = (agent.cfg.tts.clone().filter(|_| SPEAK.load(Ordering::SeqCst)), agent.cfg.voice.clone());
+    let reply = agent.ask(http, host, text, &mut |line| {
+        if let Some(e) = &tts {
+            speech::say(http, host, out, e, &voice, line);
+        }
+    })?;
+    if let Some(r) = reply {
+        if let Some(e) = &tts {
+            speech::say(http, host, out, e, &voice, &r);
+        }
+    }
+    if thanks {
+        log("👋 percakapan selesai");
+        return Ok(Listen::Idle);
+    }
+    Ok(Listen::Awake(Instant::now() + FOLLOW_UP_FOR))
+}
+

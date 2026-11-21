@@ -33,5 +33,5 @@ On any search failure, fall back to today's search-page link.
 - [ ] Run `flutter test test/tools_music_test.dart` → FAIL.
 - [ ] Implement `mostPlayedSongId` (highest "N[KMB] plays", `hl: en`; first song on ties) and the HTTP call in `putar_musik`.
 - [ ] Run test → PASS; `dart analyze lib/tools.dart`.
-- [ ] Build arm64 APK, install with `adb install -r`, ask Sora for a song, confirm `PLAYING` in `dumpsys media_session`.
+- [ ] `flutter run -d <phone>`, ask Sora for a song, confirm `PLAYING` in `dumpsys media_session`.
 - [ ] Commit, PR.

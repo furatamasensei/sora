@@ -1,0 +1,117 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+
+import '../../data/todo_item.dart';
+import 'creator_chip.dart';
+import 'chip_row.dart';
+import 'due_chips.dart';
+import 'tag_chip.dart';
+
+/// One item under its list, in its own card: round check box like the list's, text (struck through when done) and due
+/// date. A tap opens its actions; a long press edits the text in place (Enter applies, a tap elsewhere cancels); the
+/// handle at the end drags it to reorder.
+class TodoItemTile extends StatefulWidget {
+  const TodoItemTile({
+    super.key,
+    required this.item,
+    required this.index,
+    required this.editing,
+    required this.onToggle,
+    required this.onTap,
+    required this.onEditMode,
+    required this.onRename,
+    this.tagColors = const {},
+    this.showHandle = true,
+  });
+  final TodoItem item;
+
+  /// Its place in the list, for the reorder handle.
+  final int index;
+  final bool editing;
+  final VoidCallback onToggle, onTap, onEditMode;
+  final ValueChanged<String> onRename;
+
+  /// Every known tag's colour, for the tags under the text.
+  final Map<String, String> tagColors;
+
+  /// False for subtasks: only top-level tasks are dragged.
+  final bool showHandle;
+
+  @override
+  State<TodoItemTile> createState() => _TodoItemTileState();
+}
+
+class _TodoItemTileState extends State<TodoItemTile> {
+  late final _text = TextEditingController(text: widget.item.text);
+
+  @override
+  void didUpdateWidget(TodoItemTile old) {
+    super.didUpdateWidget(old);
+    if (widget.editing && !old.editing) _text.text = widget.item.text; // each edit starts from the current text
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final due = item.done ? null : dueColor(item.due);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        // like the list's: check box at start 1, its box 16 inside the card
+        contentPadding: const EdgeInsetsDirectional.only(start: 1, end: 4),
+        // the box's 15 px inset on its right too: gap 1 leaves 16 between box and text, like the card's padding
+        horizontalTitleGap: 1,
+        leading: Checkbox(
+          shape: const CircleBorder(),
+          value: item.done,
+          onChanged: (_) => widget.onToggle(),
+          // a task closing in on its due date takes that colour: amber near, red on the day.
+          // Only the unchecked ring uses it; a checked box keeps the normal fill.
+          fillColor: due == null
+              ? null
+              : WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? due : Colors.transparent),
+          side: due == null ? null : BorderSide(color: due, width: 2),
+        ),
+        title: widget.editing
+            ? TextField(
+                controller: _text,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration.collapsed(hintText: 'Tugas'),
+                onSubmitted: widget.onRename,
+                onTapOutside: (_) => widget.onEditMode(),
+              )
+            : Text(item.text, style: item.done ? const TextStyle(decoration: TextDecoration.lineThrough) : null),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: ChipRow(
+            children: [
+              CreatorChip(by: item.by),
+              if (item.due != null) DueChips(due: item.due!, hasTime: item.dueHasTime, done: item.done),
+              for (final t in item.tags) TagChip(t, color: widget.tagColors[t]),
+            ],
+          ),
+        ),
+        trailing: widget.showHandle
+            ? ReorderableDragStartListener(
+                index: widget.index,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  // a quiet handle: the same colour as the tree lines
+                  child: Icon(TablerIcons.gripVertical, color: Theme.of(context).colorScheme.outlineVariant),
+                ),
+              )
+            : null,
+        onTap: widget.editing ? null : widget.onTap,
+        onLongPress: widget.onEditMode,
+      ),
+    );
+  }
+}

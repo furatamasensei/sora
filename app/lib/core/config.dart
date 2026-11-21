@@ -1,0 +1,15 @@
+// Fixed endpoints and OAuth client ids shared by the whole app.
+
+const sorarinServer = 'https://sorarin-api.kindsmoke-5946e350.indonesiacentral.azurecontainerapps.io';
+
+/// The Web OAuth client: Google puts it in the ID token's audience, which is what the server checks.
+const webClientId = '626188885958-v3t42ko9ges2j47lrph0b0kvb3dsjr6l.apps.googleusercontent.com';
+
+/// The "Desktop app" OAuth client (same Google Cloud project as the Web one; its id must be in the server's
+/// GOOGLE_CLIENT_IDS), from app/.env via `--dart-define-from-file=.env`. Google treats an installed app's secret as
+/// not confidential.
+const desktopClientId = String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_ID');
+const desktopClientSecret = String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_SECRET');
+
+/// Wider than this, the layout is a computer's (bigger orb, pages kept to a readable width).
+const wideLayout = 720.0;
