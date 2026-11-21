@@ -37,8 +37,8 @@ impl NotesSync<'_> {
 
 pub fn spec() -> Value {
     json!({"type": "function", "function": {"name": "daftar",
-        "description": "The user's own lists (shopping, notes, to-do, ideas… any name, any language), kept for them \
-            and shared by all their devices. Items show as text, \"[x] \" in front when done, \"(due …)\" after when \
+        "description": "The user's to-do and checklists (shopping, to-do, packing… any name, any language), kept for \
+            them and shared by all their devices. Free-text notes are `catatan`, not this. Items show as text, \"[x] \" in front when done, \"(due …)\" after when \
             they have a deadline. `show` before changing items by number. For \"put this on my shopping list\" about \
             something in view: look with the camera first, then add its name.",
         "parameters": {"type": "object", "properties": {

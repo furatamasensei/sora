@@ -48,6 +48,7 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
     ]);
     if crate::calendar::calendar_url(cfg).is_some() {
         v.push(crate::calendar::spec());
+        v.push(crate::memos::spec());
     }
     v.extend(host.extra_tools());
     Value::Array(v)
@@ -113,6 +114,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
             Ok(ToolOut { text: json!({"hasil": results}).to_string(), image: None, searches: 1 })
         }
         "kalender" => crate::calendar::run(cfg, http, host, args).map(ToolOut::text),
+        "catatan" => crate::memos::run(cfg, http, host, args).map(ToolOut::text),
         "daftar" => {
             let url = crate::lists::notes_url(cfg);
             let sync = url.as_deref().map(|url| crate::lists::NotesSync { http, url, key: &cfg.llm.key });
@@ -301,6 +303,6 @@ pub(crate) mod tests {
         assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "daftar"]);
         let mut signed_in = own_keys();
         signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
-        assert_eq!(names(&signed_in).last().unwrap(), "kalender", "the calendar only through the Sorarin server");
+        assert_eq!(names(&signed_in)[5..], ["kalender", "catatan"], "calendar and notes only through the Sorarin server");
     }
 }

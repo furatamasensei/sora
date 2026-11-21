@@ -193,11 +193,19 @@ class SoraHomeState extends State<SoraHome> {
                 },
               ),
               ListTile(
-                leading: const Icon(TablerIcons.list),
-                title: const Text('Daftar & catatan'),
+                leading: const Icon(TablerIcons.checklist),
+                title: const Text('To-do'),
                 onTap: () {
                   Navigator.pop(context);
                   _push(const ListsPage());
+                },
+              ),
+              ListTile(
+                leading: const Icon(TablerIcons.notes),
+                title: const Text('Catatan'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _push(const NotesPage());
                 },
               ),
               ListTile(

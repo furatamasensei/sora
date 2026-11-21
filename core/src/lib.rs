@@ -8,6 +8,7 @@ pub mod agent;
 pub mod claim;
 pub mod config;
 pub mod lists;
+pub mod memos;
 pub mod net;
 pub mod pairing;
 pub mod resample;

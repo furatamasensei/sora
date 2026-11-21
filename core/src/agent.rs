@@ -37,6 +37,7 @@ pub fn activity(tool: &str) -> &'static str {
         "lihat_kamera" | "ambil_foto" | "lihat" => "Melihat lewat kamera…",
         "daftar" => "Mengatur daftar…",
         "kalender" => "Membuka kalender…",
+        "catatan" => "Membuka catatan…",
         "buka_di_laptop" => "Membuka di laptop…",
         "putar_musik_laptop" => "Memutar musik…",
         "browser_lihat" => "Membaca halaman…",

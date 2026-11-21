@@ -22,6 +22,7 @@ class FakeNotes {
 List<String> texts(List<Item>? l) => [for (final i in l ?? <Item>[]) i.text];
 
 void main() {
+  notesTests();
   test('items read plain text and objects, and write plain text back when they are only text', () {
     final a = Item.fromJson('susu');
     final b = Item.fromJson({'text': 'kado', 'done': true, 'due': '2026-11-25T09:00'});
@@ -113,5 +114,98 @@ void main() {
     expect(n.data['todo']!.first.due, at);
     expect(n.reminders, ['bayar listrik @ ${at.toIso8601String()}']);
     expect(find.textContaining('25'), findsWidgets, reason: 'the due date shows under the item');
+  });
+}
+
+/// The account's notes as the server holds them (`/memos`).
+class FakeMemos {
+  final Map<String, Memo> data;
+  FakeMemos(this.data);
+  Future<Map<String, Memo>?> load() async => {for (final e in data.entries) e.key: e.value.copy()};
+  Future<bool> save(String id, Memo? m) async {
+    if (m == null) {
+      data.remove(id);
+    } else {
+      data[id] = m.copy();
+    }
+    return true;
+  }
+}
+
+void notesTests() {
+  test('a memo reads and writes the server shape', () {
+    final m = Memo.fromJson({'title': 'Ide', 'body': 'a\nb', 'pinned': true, 'updated': 5});
+    expect((m.title, m.body, m.pinned, m.updated), ('Ide', 'a\nb', true, 5));
+    expect(m.toJson(), {'title': 'Ide', 'body': 'a\nb', 'pinned': true, 'updated': 5});
+    expect(Memo.fromJson({'body': 'x'}).toJson(), {'body': 'x', 'updated': 0});
+  });
+
+  testWidgets('notes: pinned first, search, write a new one, edit, delete', (t) async {
+    final n = FakeMemos({
+      'a': Memo(title: 'Rapat', body: 'budget Q1\nhire', updated: 1),
+      'b': Memo(title: 'Ide', body: 'kacamata murah', updated: 2, pinned: true),
+      'c': Memo(body: 'nomor parkir B2', updated: 3),
+    });
+    await t.pumpWidget(MaterialApp(home: NotesPage(load: n.load, save: n.save)));
+    await t.pumpAndSettle();
+    final titles = t.widgetList<ListTile>(find.byType(ListTile)).map((l) => (l.title as Text).data).toList();
+    expect(titles, ['Ide', 'nomor parkir B2', 'Rapat'], reason: 'pinned on top, then newest; untitled shows its first line');
+
+    await t.enterText(find.byType(TextField), 'hire');
+    await t.pumpAndSettle();
+    expect(find.text('Rapat'), findsOneWidget);
+    expect(find.text('Ide'), findsNothing);
+    await t.enterText(find.byType(TextField), '');
+    await t.pumpAndSettle();
+
+    await t.tap(find.byTooltip('Catatan baru'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), 'Belanja bulanan');
+    await t.enterText(find.byType(TextField).at(1), 'beras 5kg\nminyak');
+    await t.pageBack();
+    await t.pumpAndSettle();
+    final added = n.data.values.firstWhere((m) => m.title == 'Belanja bulanan');
+    expect(added.body, 'beras 5kg\nminyak', reason: 'saved when leaving the editor');
+
+    await t.tap(find.text('Rapat'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(1), 'budget Q1\nhire 2 orang');
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(n.data['a']!.body, 'budget Q1\nhire 2 orang');
+
+    await t.tap(find.text('Rapat'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Hapus catatan'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hapus'));
+    await t.pumpAndSettle();
+    expect(n.data.containsKey('a'), isFalse);
+    expect(find.text('Rapat'), findsNothing);
+  });
+
+  testWidgets('an empty new note is not saved', (t) async {
+    final n = FakeMemos({});
+    await t.pumpWidget(MaterialApp(home: NotesPage(load: n.load, save: n.save)));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Catatan baru'));
+    await t.pumpAndSettle();
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(n.data, isEmpty);
+  });
+
+  testWidgets('to-do and notes are separate pages', (t) async {
+    final todo = FakeNotes({
+      'belanja': [Item('susu')],
+    });
+    await t.pumpWidget(MaterialApp(home: ListsPage(load: todo.load, save: todo.save, remind: todo.remind)));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'To-do'), findsOneWidget);
+    final notes = FakeMemos({'a': Memo(title: 'Ide', body: 'x', updated: 1)});
+    await t.pumpWidget(MaterialApp(home: NotesPage(load: notes.load, save: notes.save)));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Catatan'), findsOneWidget);
+    expect(find.text('belanja'), findsNothing);
   });
 }

@@ -1,6 +1,8 @@
-// The user's lists and notes (what Sora keeps with `daftar`), read and changed by hand: check items off, give them
-// a due date (with a calendar reminder when it has a time), reorder them, search across lists. They live on the
-// Sorarin server (`/notes`, sealed there), so the phone, computers and glasses all show the same.
+// To-do and notes, two pages, the same data Sora keeps (on the Sorarin server, sealed there, so the
+// phone, computers and glasses all show the same):
+// - To-do: checklists (Sora's `daftar`, `/notes`): check items off, due dates (a calendar reminder when it has a
+//   time), reorder, search across lists.
+// - Catatan: free-text notes (Sora's `catatan`, `/memos`): title + body of any length, pin, search.
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
@@ -158,10 +160,8 @@ class _ListsPageState extends State<ListsPage> {
           if (q.isNotEmpty && i.text.toLowerCase().contains(q)) (e.key, i),
     ];
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daftar & catatan'),
-        actions: [IconButton(tooltip: 'Daftar baru', icon: const Icon(TablerIcons.plus), onPressed: _create)],
-      ),
+      appBar: AppBar(title: const Text('To-do')),
+      floatingActionButton: FloatingActionButton(tooltip: 'Daftar baru', onPressed: _create, child: const Icon(TablerIcons.plus)),
       body: RefreshIndicator(
         onRefresh: _reload,
         child: Readable(
@@ -170,7 +170,7 @@ class _ListsPageState extends State<ListsPage> {
             children: [
               TextField(
                 onChanged: (v) => setState(() => _query = v),
-                decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.search), hintText: 'Cari di semua daftar'),
+                decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.search), hintText: 'Cari di semua to-do'),
               ),
               const SizedBox(height: 8),
               if (_failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
@@ -185,7 +185,7 @@ class _ListsPageState extends State<ListsPage> {
                   ),
               ] else ...[
                 if (_lists != null && lists.isEmpty)
-                  const ListTile(title: Text('Belum ada daftar. Buat di sini, atau minta Sora: "tambah susu ke daftar belanja".')),
+                  const ListTile(title: Text('Belum ada to-do. Buat di sini, atau minta Sora: "tambah susu ke daftar belanja".')),
                 for (final e in lists)
                   ListTile(
                     leading: const Icon(TablerIcons.list),
@@ -402,4 +402,224 @@ class _ListPageState extends State<ListPage> {
       ),
     );
   }
+}
+
+/// One free-text note. On the server: `{title?, body, pinned?, updated}` (`updated` in Unix seconds).
+class Memo {
+  Memo({this.title = '', this.body = '', this.pinned = false, this.updated = 0});
+  String title;
+  String body;
+  bool pinned;
+  int updated;
+
+  factory Memo.fromJson(Object? v) {
+    final m = v is Map ? v : const {};
+    return Memo(
+      title: '${m['title'] ?? ''}',
+      body: '${m['body'] ?? ''}',
+      pinned: m['pinned'] == true,
+      updated: (m['updated'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, Object> toJson() => {if (title.isNotEmpty) 'title': title, 'body': body, if (pinned) 'pinned': true, 'updated': updated};
+
+  Memo copy() => Memo(title: title, body: body, pinned: pinned, updated: updated);
+
+  /// The title, else the body's first line.
+  String get heading => title.isNotEmpty ? title : body.split('\n').first;
+}
+
+typedef LoadMemos = Future<Map<String, Memo>?> Function();
+typedef SaveMemo = Future<bool> Function(String id, Memo? memo);
+
+Future<Map<String, Memo>?> fetchMemos() async {
+  final (status, data) = await api('GET', '/memos');
+  if (status != 200 || data is! Map) return null;
+  return {for (final e in data.entries) '${e.key}': Memo.fromJson(e.value)};
+}
+
+/// Saves one note; null deletes it.
+Future<bool> putMemo(String id, Memo? memo) async => (await api('PUT', '/memos', body: {id: memo?.toJson()})).$1 == 200;
+
+class NotesPage extends StatefulWidget {
+  const NotesPage({super.key, this.load = fetchMemos, this.save = putMemo});
+  final LoadMemos load;
+  final SaveMemo save;
+
+  @override
+  State<NotesPage> createState() => _NotesPageState();
+}
+
+class _NotesPageState extends State<NotesPage> {
+  Map<String, Memo>? _memos;
+  bool _failed = false;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    final m = await widget.load();
+    if (!mounted) return;
+    setState(() {
+      _failed = m == null;
+      if (m != null) _memos = m;
+    });
+  }
+
+  Future<void> _open(String? id) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => NoteEditor(id: id, memo: id == null ? null : _memos?[id], save: widget.save)),
+    );
+    await _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = _query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final shown = (_memos ?? {}).entries.where((e) {
+      final hay = '${e.value.title} ${e.value.body}'.toLowerCase();
+      return words.every(hay.contains);
+    }).toList()
+      ..sort((a, b) => a.value.pinned != b.value.pinned ? (a.value.pinned ? -1 : 1) : b.value.updated.compareTo(a.value.updated));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Catatan')),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Catatan baru',
+        onPressed: () => _open(null),
+        child: const Icon(TablerIcons.pencilPlus),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _reload,
+        child: Readable(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+            children: [
+              TextField(
+                onChanged: (v) => setState(() => _query = v),
+                decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.search), hintText: 'Cari di catatan'),
+              ),
+              const SizedBox(height: 8),
+              if (_failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
+              if (_memos != null && _memos!.isEmpty)
+                const ListTile(title: Text('Belum ada catatan. Tulis di sini, atau minta Sora: "catat ide ini…".')),
+              if (_memos != null && _memos!.isNotEmpty && shown.isEmpty) const ListTile(title: Text('Tidak ada yang cocok.')),
+              for (final e in shown)
+                ListTile(
+                  leading: Icon(e.value.pinned ? TablerIcons.pinFilled : TablerIcons.note),
+                  title: Text(e.value.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(
+                    e.value.title.isNotEmpty ? e.value.body : e.value.body.split('\n').skip(1).join(' '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => _open(e.key),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Writes one note; it is saved when leaving the page (an empty new note is dropped).
+class NoteEditor extends StatefulWidget {
+  const NoteEditor({super.key, this.id, this.memo, this.save = putMemo});
+  final String? id;
+  final Memo? memo;
+  final SaveMemo save;
+
+  @override
+  State<NoteEditor> createState() => _NoteEditorState();
+}
+
+class _NoteEditorState extends State<NoteEditor> {
+  late final _title = TextEditingController(text: widget.memo?.title ?? '');
+  late final _body = TextEditingController(text: widget.memo?.body ?? '');
+  late bool _pinned = widget.memo?.pinned ?? false;
+  bool _deleted = false;
+
+  /// A new note's id, unique across devices: the time in milliseconds.
+  late final String _id = widget.id ?? 'n${DateTime.now().millisecondsSinceEpoch}';
+
+  Future<void> _saveIfChanged() async {
+    if (_deleted) return;
+    final (t, b) = (_title.text.trim(), _body.text.trimRight());
+    final old = widget.memo;
+    if (old == null && t.isEmpty && b.isEmpty) return;
+    if (old != null && old.title == t && old.body == b && old.pinned == _pinned) return;
+    final m = Memo(title: t, body: b, pinned: _pinned, updated: DateTime.now().millisecondsSinceEpoch ~/ 1000);
+    await widget.save(_id, m);
+  }
+
+  Future<void> _delete() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus catatan ini?'),
+        content: const Text('Terhapus di semua perangkat.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hapus')),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    _deleted = true;
+    if (widget.id != null) await widget.save(widget.id!, null);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) async {
+      if (didPop) return;
+      await _saveIfChanged();
+      if (context.mounted) Navigator.of(context).pop();
+    },
+    child: Scaffold(
+      appBar: AppBar(
+        actions: [
+          IconButton(
+            tooltip: _pinned ? 'Lepas sematan' : 'Sematkan',
+            icon: Icon(_pinned ? TablerIcons.pinFilled : TablerIcons.pin),
+            onPressed: () => setState(() => _pinned = !_pinned),
+          ),
+          if (widget.id != null) IconButton(tooltip: 'Hapus catatan', icon: const Icon(TablerIcons.trash), onPressed: _delete),
+        ],
+      ),
+      body: Readable(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              TextField(
+                controller: _title,
+                style: Theme.of(context).textTheme.titleLarge,
+                decoration: const InputDecoration(hintText: 'Judul', border: InputBorder.none),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _body,
+                  autofocus: widget.memo == null,
+                  maxLines: null,
+                  expands: true,
+                  keyboardType: TextInputType.multiline,
+                  textAlignVertical: TextAlignVertical.top,
+                  decoration: const InputDecoration(hintText: 'Tulis catatan…', border: InputBorder.none),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
