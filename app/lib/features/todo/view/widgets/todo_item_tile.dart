@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../data/todo_item.dart';
+import 'attachment_chip.dart';
 import 'chip_row.dart';
 import 'creator_chip.dart';
 import 'due_chips.dart';
@@ -26,6 +27,9 @@ class TodoItemTile extends StatefulWidget {
     this.progress,
     this.progressColor,
     this.progressLabel,
+    this.onLongPress,
+    this.onOpenAttachment,
+    this.onRemoveAttachment,
   });
   final TodoItem item;
 
@@ -45,6 +49,12 @@ class TodoItemTile extends StatefulWidget {
   final double? progress;
   final Color? progressColor;
   final String? progressLabel;
+
+  /// A tap on an attachment chip opens it; a long press removes it.
+  final ValueChanged<TodoAttachment>? onOpenAttachment, onRemoveAttachment;
+
+  /// Replaces the long press's in-place edit (a task with subtasks: tap folds, long press opens its actions).
+  final VoidCallback? onLongPress;
 
   @override
   State<TodoItemTile> createState() => _TodoItemTileState();
@@ -105,6 +115,12 @@ class _TodoItemTileState extends State<TodoItemTile> {
               CreatorChip(by: item.by),
               if (item.due != null) DueChips(due: item.due!, hasTime: item.dueHasTime, done: item.done),
               for (final t in item.tags) TagChip(t, color: widget.tagColors[t]),
+              for (final a in item.attachments)
+                AttachmentChip(
+                  a,
+                  onTap: () => widget.onOpenAttachment?.call(a),
+                  onLongPress: () => widget.onRemoveAttachment?.call(a),
+                ),
             ],
           ),
         ),
@@ -137,7 +153,7 @@ class _TodoItemTileState extends State<TodoItemTile> {
           ],
         ),
         onTap: widget.editing ? null : widget.onTap,
-        onLongPress: widget.onEditMode,
+        onLongPress: widget.onLongPress ?? widget.onEditMode,
       ),
     );
   }

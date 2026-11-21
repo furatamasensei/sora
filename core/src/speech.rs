@@ -19,6 +19,16 @@ pub fn transcribe(http: &dyn Http, e: &Endpoint, pcm: &[i16], prompt: Option<&st
     Ok(v["text"].as_str().unwrap_or("").trim().to_string())
 }
 
+/// `POST {base}/audio/transcriptions` with an audio file as it is (mp3, m4a, ogg, wav, webm…).
+pub fn transcribe_file(http: &dyn Http, e: &Endpoint, bytes: &[u8], filename: &str, mime: &str) -> Result<String, String> {
+    let url = format!("{}/audio/transcriptions", e.url);
+    let fields = [("model", e.model.as_str()), ("response_format", "json"), ("temperature", "0")];
+    let (ct, body) = multipart(&fields, ("file", filename, mime, bytes));
+    let auth = format!("Bearer {}", e.key);
+    let v = json_reply(&url, http.send("POST", &url, &[("Authorization", &auth), ("User-Agent", UA), ("Content-Type", &ct)], &body))?;
+    Ok(v["text"].as_str().unwrap_or("").trim().to_string())
+}
+
 /// The audio model is a chat model: asked plainly to "read this", all 10 voices *answered* a reply ending
 /// in a question ("Mau aku bacain?" -> "Tentu, silakan…"); with the tag framing alone 2/10 still did.
 /// Examples of questions to read as-is fixed that. They live in the system prompt, not as fake user/assistant

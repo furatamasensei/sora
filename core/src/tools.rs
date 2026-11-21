@@ -46,6 +46,9 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
         f("cari_web", "Cari informasi terkini di web.", q("Kata kunci pencarian.")),
         crate::lists::spec(),
     ]);
+    if crate::lists::notes_url(cfg).is_some() && host.reads_attachments() {
+        v.push(crate::attachments::spec());
+    }
     if crate::calendar::calendar_url(cfg).is_some() {
         v.push(crate::calendar::spec());
         v.push(crate::memos::spec());
@@ -76,6 +79,11 @@ pub fn is_network(name: &str) -> bool {
 }
 
 pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Value) -> Result<ToolOut, String> {
+    run_with(cfg, http, host, name, args, true)
+}
+
+/// `run`; without `remind`, a list item's due time sets no calendar reminder (a turn that read an attachment).
+pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Value, remind: bool) -> Result<ToolOut, String> {
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
     match name {
         "lihat_kamera" | "ambil_foto" => camera(host, name == "ambil_foto", &arg("sumber")),
@@ -115,11 +123,12 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
         }
         "kalender" => crate::calendar::run(cfg, http, host, args).map(ToolOut::text),
         "catatan" => crate::memos::run(cfg, http, host, args).map(ToolOut::text),
+        crate::attachments::TOOL => crate::attachments::run(cfg, http, host, args),
         "daftar" => {
             let url = crate::lists::notes_url(cfg);
             let sync = url.as_deref().map(|url| crate::lists::NotesSync { http, url, key: &cfg.llm.key });
             let out = crate::lists::run_args(sync, host, args)?;
-            Ok(ToolOut::text(remind_due(cfg, http, host, args, out)))
+            Ok(ToolOut::text(if remind { remind_due(cfg, http, host, args, out) } else { out }))
         }
         _ => host.run_extra(name, args).map(ToolOut::text),
     }
@@ -165,6 +174,8 @@ pub(crate) mod tests {
         /// None = the default sources (glasses only).
         pub cams: Option<Vec<&'static str>>,
         pub shot_from: Mutex<Vec<String>>,
+        /// A phone or computer (reads attachments), not the glasses.
+        pub reader: bool,
     }
 
     impl Host for FakeHost {
@@ -196,6 +207,9 @@ pub(crate) mod tests {
         fn store(&self, key: &str, value: &str) -> Result<(), String> {
             self.kv.lock().unwrap().insert(key.into(), value.into());
             Ok(())
+        }
+        fn reads_attachments(&self) -> bool {
+            self.reader
         }
     }
 
@@ -304,5 +318,12 @@ pub(crate) mod tests {
         let mut signed_in = own_keys();
         signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
         assert_eq!(names(&signed_in)[5..], ["kalender", "catatan"], "calendar and notes only through the Sorarin server");
+        let phone = |c: &Config| -> Vec<String> {
+            let h = FakeHost { reader: true, ..Default::default() };
+            specs(c, &h).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
+        };
+        assert!(phone(&signed_in).contains(&"baca_lampiran".to_string()), "a signed-in phone reads attachments");
+        assert!(!phone(&own_keys()).contains(&"baca_lampiran".to_string()), "attachments live on the Sorarin server");
+        assert!(!names(&signed_in).contains(&"baca_lampiran".to_string()), "not on the glasses");
     }
 }

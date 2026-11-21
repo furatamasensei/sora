@@ -1,6 +1,8 @@
 // The account's to-do lists on the Sorarin server (`/notes`; Sora's `daftar` writes the same). Reads come from
 // memory (prefetched at sign-in), then the disk cache, then the network; a change is applied to the server's latest
 // copy so one made meanwhile by Sora or another device is kept.
+import 'dart:typed_data';
+
 import '../../../core/network/api_client.dart';
 import 'todo_item.dart';
 
@@ -96,4 +98,16 @@ class TodoRepository {
       : {};
 
   static TodoLists _copy(TodoLists l) => {for (final e in l.entries) e.key: [...e.value]};
+
+  /// Stores a file on the server for a task; null when it was refused or the network is down.
+  Future<TodoAttachment?> uploadAttachment(String name, String mime, List<int> bytes) async {
+    final r = await _api.upload('/attachments', bytes, mime: mime, name: name);
+    final id = r.data is Map ? (r.data as Map)['id'] : null;
+    return r.ok && id is String ? TodoAttachment(id: id, name: name, mime: mime) : null;
+  }
+
+  Future<Uint8List?> downloadAttachment(TodoAttachment a) async => (await _api.download('/attachments/${a.id}')).$2;
+
+  /// Best effort: a file left behind only costs storage.
+  Future<void> deleteAttachment(String id) async => _api.send('DELETE', '/attachments/$id');
 }

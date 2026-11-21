@@ -63,6 +63,10 @@ impl Host for PhoneHost {
         std::fs::write(self.dir.join(format!("{key}.txt")), value).map_err(|e| e.to_string())
     }
 
+    fn reads_attachments(&self) -> bool {
+        true
+    }
+
     fn extra_tools(&self) -> Vec<Value> {
         self.tools.clone()
     }

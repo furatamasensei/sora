@@ -39,7 +39,7 @@ pub fn spec() -> Value {
     json!({"type": "function", "function": {"name": "daftar",
         "description": "The user's to-do and checklists (shopping, to-do, packing… any name, any language), kept for \
             them and shared by all their devices. Free-text notes are `catatan`, not this. Items show as text, \"[x] \" in front when done, \"(due …)\" after when \
-            they have a deadline. `show` before changing items by number. For \"put this on my shopping list\" about \
+            they have a deadline, \"📎 name (pdf|gambar|audio|link)\" for each attachment (read it with baca_lampiran). `show` before changing items by number. For \"put this on my shopping list\" about \
             something in view: look with the camera first, then add its name.",
         "parameters": {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["add", "show", "update", "check", "uncheck", "remove", "clear", "delete_list", "all_lists"],
@@ -62,6 +62,44 @@ pub struct Item {
     pub tags: Vec<String>,
     pub by: String,
     pub sub: Vec<Item>,
+    /// Attachments the app added; kept as they are on every rewrite.
+    pub att: Vec<Att>,
+}
+
+/// An item's attachment: a file on the Sorarin server (`id`, `mime`) or a link (`url`).
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Att {
+    pub id: String,
+    pub url: String,
+    pub name: String,
+    pub mime: String,
+}
+
+impl Att {
+    fn parse(v: &Value) -> Option<Att> {
+        let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        let a = Att { id: s("id"), url: s("url"), name: s("name"), mime: s("mime") };
+        (!a.id.is_empty() || !a.url.is_empty()).then_some(a)
+    }
+
+    fn to_value(&self) -> Value {
+        if self.url.is_empty() {
+            json!({"id": self.id, "name": self.name, "mime": self.mime})
+        } else {
+            json!({"url": self.url, "name": self.name})
+        }
+    }
+
+    /// `pdf`, `gambar`, `audio` or `link`, as the model sees it.
+    pub fn kind(&self) -> &'static str {
+        match self.mime.as_str() {
+            _ if !self.url.is_empty() => "link",
+            "application/pdf" => "pdf",
+            m if m.starts_with("image/") => "gambar",
+            m if m.starts_with("audio/") => "audio",
+            _ => "file",
+        }
+    }
 }
 
 impl Item {
@@ -83,13 +121,14 @@ impl Item {
                     .and_then(Value::as_array)
                     .map(|a| a.iter().filter_map(Item::parse).collect())
                     .unwrap_or_default(),
+                att: o.get("att").and_then(Value::as_array).map(|a| a.iter().filter_map(Att::parse).collect()).unwrap_or_default(),
             }),
             _ => None,
         }
     }
 
     fn to_value(&self) -> Value {
-        if !self.done && self.due.is_empty() && self.tags.is_empty() && self.by.is_empty() && self.sub.is_empty() {
+        if !self.done && self.due.is_empty() && self.tags.is_empty() && self.by.is_empty() && self.sub.is_empty() && self.att.is_empty() {
             return json!(self.text);
         }
         let mut o = json!({"text": self.text});
@@ -108,6 +147,9 @@ impl Item {
         if !self.sub.is_empty() {
             o["sub"] = json!(self.sub.iter().map(Item::to_value).collect::<Vec<_>>());
         }
+        if !self.att.is_empty() {
+            o["att"] = json!(self.att.iter().map(Att::to_value).collect::<Vec<_>>());
+        }
         o
     }
 
@@ -119,6 +161,9 @@ impl Item {
         }
         if !self.due.is_empty() {
             s += &format!(" (due {})", self.due);
+        }
+        for a in &self.att {
+            s += &format!(" 📎 {} ({})", a.name, a.kind());
         }
         s
     }
@@ -177,6 +222,21 @@ fn find(list: &[Item], which: &str) -> Result<usize, String> {
     list.iter()
         .position(|i| i.text.trim().to_lowercase() == w.to_lowercase())
         .ok_or_else(|| format!("no item \"{w}\" in the list; items: {}", shown(list)))
+}
+
+/// One item (or, with `sub`, one of its subtasks) from the up-to-date lists, for reading its attachments.
+pub fn find_item(sync: Option<NotesSync>, host: &dyn Host, list: &str, item: &str, sub: &str) -> Result<Item, String> {
+    let mut lists = load_lists(host)?;
+    if let Some(s) = &sync {
+        refresh(s, host, &mut lists)?;
+    }
+    let cur = items(&lists, &list.trim().to_lowercase());
+    let it = cur.get(find(&cur, item)?).cloned().unwrap_or_default();
+    if sub.trim().is_empty() {
+        return Ok(it);
+    }
+    let i = find(&it.sub, sub)?;
+    Ok(it.sub[i].clone())
 }
 
 /// Brings the local copy up to date: pending lists go up first, then the account's lists come down. Offline (or
@@ -378,6 +438,29 @@ mod tests {
         run(None, &h, "update", "todo", "c", "d").unwrap();
         let stored: Value = serde_json::from_str(&h.kv.lock().unwrap()["daftar"]).unwrap();
         assert_eq!(stored["todo"][0]["sub"], json!(["b"]));
+    }
+
+    #[test]
+    fn att_survives_a_rewrite() {
+        let att = json!([{"id": "a1", "name": "struk.jpg", "mime": "image/jpeg"}, {"url": "https://x.id/a", "name": "artikel"}]);
+        let h = FakeHost::default();
+        h.store("daftar", &json!({"todo": [{"text": "bayar", "att": att}, "c"]}).to_string()).unwrap();
+        run(None, &h, "check", "todo", "bayar", "").unwrap();
+        let stored: Value = serde_json::from_str(&h.kv.lock().unwrap()["daftar"]).unwrap();
+        assert_eq!(stored["todo"][0]["att"], att);
+        assert_eq!(stored["todo"][0]["done"], json!(true));
+    }
+
+    #[test]
+    fn listing_shows_attachments() {
+        let h = FakeHost::default();
+        let att = json!([{"id": "a1", "name": "struk.jpg", "mime": "image/jpeg"}, {"url": "https://x.id/a", "name": "artikel"},
+            {"id": "a2", "name": "kontrak", "mime": "application/pdf"}, {"id": "a3", "name": "rekaman", "mime": "audio/mp4"}]);
+        h.store("daftar", &json!({"todo": [{"text": "bayar", "att": att}]}).to_string()).unwrap();
+        assert_eq!(
+            v(run(None, &h, "show", "todo", "", ""))["items"],
+            json!(["bayar 📎 struk.jpg (gambar) 📎 artikel (link) 📎 kontrak (pdf) 📎 rekaman (audio)"])
+        );
     }
 
     #[test]

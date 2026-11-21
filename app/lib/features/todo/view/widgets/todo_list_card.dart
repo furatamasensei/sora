@@ -1,8 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/widgets/dialogs.dart';
 import '../../../calendar/data/calendar_repository.dart';
@@ -105,6 +110,9 @@ class _CardState extends State<_Card> {
   /// The task whose inline "Subtask…" card is open (the first one; once it has children the card stays).
   String? _addingSub;
 
+  /// Tasks whose subtasks are shown (by text); folded by default, so opening a list shows only its tasks.
+  final _openSubs = <String>{};
+
   static String _pathKey(List<String> path) => path.join('\u0000');
 
   TodoListCubit get _cubit => context.read<TodoListCubit>();
@@ -187,6 +195,7 @@ class _CardState extends State<_Card> {
             if (item.due != null)
               ListTile(leading: const Icon(TablerIcons.calendarOff), title: const Text('Hapus tenggat'), onTap: () => Navigator.pop(ctx, 'clear')),
             ListTile(leading: const Icon(Icons.sell_outlined), title: const Text('Tag'), onTap: () => Navigator.pop(ctx, 'tags')),
+            ListTile(leading: const Icon(TablerIcons.paperclip), title: const Text('Lampiran'), onTap: () => Navigator.pop(ctx, 'att')),
             if (canAddSub)
               ListTile(leading: const Icon(Icons.subdirectory_arrow_right), title: const Text('Subtask'), onTap: () => Navigator.pop(ctx, 'sub')),
             ListTile(leading: const Icon(TablerIcons.trash), title: const Text('Hapus'), onTap: () => Navigator.pop(ctx, 'remove')),
@@ -205,13 +214,130 @@ class _CardState extends State<_Card> {
       case 'tags':
         final chosen = await showTagSheet(context, tags: widget.tags, selected: item.tags.toSet());
         if (chosen != null && mounted) await _cubit.setTagsAt(path, chosen.toList());
+      case 'att':
+        await _attach(path);
       case 'sub':
-        setState(() => _addingSub = item.text);
+        setState(() {
+          _addingSub = item.text;
+          _openSubs.add(item.text);
+        });
       case 'remove':
         final ok = await confirm(context, title: 'Hapus tugas?', body: '"${item.text}" akan dihapus.', action: 'Hapus');
         if (ok && mounted) _removeAt(item, path, index);
     }
   }
+
+  TodoRepository get _repo => context.read<TodoRepository>();
+
+  /// What the server takes, by file extension (the picker gives names, not types).
+  static const _mimes = {
+    'pdf': 'application/pdf',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'webp': 'image/webp',
+    'mp3': 'audio/mpeg',
+    'm4a': 'audio/mp4',
+    'aac': 'audio/aac',
+    'ogg': 'audio/ogg',
+    'wav': 'audio/wav',
+    'webm': 'audio/webm',
+  };
+  static const _maxBytes = 10 * 1024 * 1024;
+
+  /// Adds a file (uploaded to the server) or a link to the task at `path`.
+  Future<void> _attach(List<String> path) async {
+    final kind = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(TablerIcons.file),
+              title: const Text('File'),
+              subtitle: const Text('PDF, gambar, audio · maks. 10 MB'),
+              onTap: () => Navigator.pop(ctx, 'file'),
+            ),
+            ListTile(leading: const Icon(TablerIcons.link), title: const Text('Link'), onTap: () => Navigator.pop(ctx, 'link')),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || kind == null) return;
+    if (kind == 'link') return _attachLink(path);
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: _mimes.keys.toList());
+    if (!mounted || picked.isEmpty) return;
+    final f = picked.first;
+    final mime = _mimes[f.extension?.toLowerCase()];
+    if (mime == null) return toast(context, 'Jenis file tidak didukung');
+    final size = await f.length();
+    if (!mounted) return;
+    if (size == null || size > _maxBytes) return toast(context, 'File terlalu besar (maks. 10 MB)');
+    toast(context, 'Mengunggah ${f.name}…');
+    final a = await _repo.uploadAttachment(f.name, mime, await f.readAsBytes());
+    if (!mounted) return;
+    if (a == null) return toast(context, 'Gagal mengunggah ${f.name}');
+    await _cubit.addAttachmentAt(path, a);
+  }
+
+  Future<void> _attachLink(List<String> path) async {
+    final text = TextEditingController();
+    final url = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tambah link'),
+        content: TextField(
+          controller: text,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(hintText: 'https://…'),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(ctx, text.text), child: const Text('Tambah')),
+        ],
+      ),
+    );
+    text.dispose();
+    if (!mounted || url == null || url.trim().isEmpty) return;
+    final u = Uri.tryParse(url.trim());
+    if (u == null || !(u.isScheme('https') || u.isScheme('http')) || u.host.isEmpty) {
+      return toast(context, 'Link harus diawali http:// atau https://');
+    }
+    await _cubit.addAttachmentAt(path, TodoAttachment(url: u.toString(), name: u.host));
+  }
+
+  /// A link opens in the browser; a file is downloaded to the temp folder and opened by the system.
+  Future<void> _openAttachment(TodoAttachment a) async {
+    if (a.isLink) {
+      if (!await launchUrl(Uri.parse(a.url!), mode: LaunchMode.externalApplication) && mounted) toast(context, 'Link tidak bisa dibuka');
+      return;
+    }
+    final bytes = await _repo.downloadAttachment(a);
+    if (!mounted) return;
+    if (bytes == null) return toast(context, 'Lampiran tidak bisa diambil');
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/${a.id}-${a.name.replaceAll(RegExp(r'[/\\]'), '_')}');
+    await file.writeAsBytes(bytes);
+    final r = await OpenFilex.open(file.path, type: a.mime);
+    if (r.type != ResultType.done && mounted) toast(context, 'Tidak ada aplikasi untuk membuka ${a.name}');
+  }
+
+  Future<void> _removeAttachment(List<String> path, TodoAttachment a) async {
+    final ok = await confirm(context, title: 'Hapus lampiran?', body: '"${a.name}" akan dihapus dari tugas ini.', action: 'Hapus');
+    if (!ok || !mounted) return;
+    if (await _cubit.removeAttachmentAt(path, a) && a.id != null) await _repo.deleteAttachment(a.id!);
+  }
+
+  /// Files kept on the server by a task and its subtasks.
+  static Iterable<String> _fileIds(TodoItem i) => [
+    for (final a in i.attachments)
+      if (a.id != null) a.id!,
+    for (final c in i.children) ..._fileIds(c),
+  ];
 
   /// The same outline wash the [TreeBranch] rows use, for the trunk that runs beside children.
   Color get _trunkColor => Color.alphaBlend(
@@ -242,6 +368,8 @@ class _CardState extends State<_Card> {
             editing: _editPath == key,
             onToggle: () => _cubit.toggleAt(path),
             onTap: () => _actionsAt(path, child, index, canAddSub: false),
+            onOpenAttachment: _openAttachment,
+            onRemoveAttachment: (a) => _removeAttachment(path, a),
             onEditMode: () => setState(() => _editPath = _editPath == key ? null : key),
             onRename: (t) {
               setState(() => _editPath = null);
@@ -287,12 +415,17 @@ class _CardState extends State<_Card> {
     _cubit.removeAt(path);
     final parent = path.sublist(0, path.length - 1);
     final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    m.showSnackBar(
+    final repo = _repo;
+    final closed = m.showSnackBar(
       SnackBar(
         content: Text('"${item.text}" dihapus'),
         action: SnackBarAction(label: 'Urungkan', onPressed: () => _cubit.restoreAt(parent, item, index)),
       ),
-    );
+    ).closed;
+    // its files go only once undo is no longer possible
+    closed.then((r) {
+      if (r != SnackBarClosedReason.action) _fileIds(item).forEach(repo.deleteAttachment);
+    });
   }
 
   Future<void> _setAll(bool done, int count) async {
@@ -435,7 +568,18 @@ class _CardState extends State<_Card> {
                                               s.items[i],
                                               !(s.items[i].done && s.items[i].children.every((c) => c.done)),
                                             ),
-                                      onTap: () => _actionsAt([s.items[i].text], s.items[i], i),
+                                      // with subtasks it behaves like a list: tap folds, long press opens its actions
+                                      onOpenAttachment: _openAttachment,
+                                      onRemoveAttachment: (a) => _removeAttachment([s.items[i].text], a),
+                                      onTap: s.items[i].children.isEmpty
+                                          ? () => _actionsAt([s.items[i].text], s.items[i], i)
+                                          : () => setState(() {
+                                              final t = s.items[i].text;
+                                              if (!_openSubs.remove(t)) _openSubs.add(t);
+                                            }),
+                                      onLongPress: s.items[i].children.isEmpty
+                                          ? null
+                                          : () => _actionsAt([s.items[i].text], s.items[i], i),
                                       onEditMode: () => setState(() {
                                         final k = _pathKey([s.items[i].text]);
                                         _editPath = _editPath == k ? null : k;
@@ -450,7 +594,7 @@ class _CardState extends State<_Card> {
                               ),
                               // the children hang from their own guide (52), 24 in from the task card (40);
                               // the root trunk (28) keeps running beside them when a sibling or add row follows
-                              if (s.items[i].children.isNotEmpty)
+                              if (s.items[i].children.isNotEmpty && _openSubs.contains(s.items[i].text))
                                 Stack(
                                   children: [
                                     if (!(widget.showDone && i == s.items.length - 1))
@@ -477,7 +621,7 @@ class _CardState extends State<_Card> {
                                     ),
                                   ],
                                 )
-                              else if (_addingSub == s.items[i].text)
+                              else if (s.items[i].children.isEmpty && _addingSub == s.items[i].text)
                                 _addSubTile(s.items[i], first: true),
                             ],
                           ),

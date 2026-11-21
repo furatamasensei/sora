@@ -1,0 +1,44 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yui_companion/features/todo/data/todo_item.dart';
+
+void main() {
+  test('attachments round-trip as `att`: a file and a link', () {
+    final json = {
+      'text': 'bayar',
+      'att': [
+        {'id': 'a1', 'name': 'struk.jpg', 'mime': 'image/jpeg'},
+        {'url': 'https://x.id/a', 'name': 'artikel'},
+      ],
+    };
+    final item = TodoItem.fromJson(json);
+    expect(item.attachments, hasLength(2));
+    expect(item.attachments[0].isLink, isFalse);
+    expect(item.attachments[1].isLink, isTrue);
+    expect(item.toJson(), json);
+  });
+
+  test('an item with only attachments is written as a map, not plain text', () {
+    const item = TodoItem('a', attachments: [TodoAttachment(url: 'https://x.id', name: 'x')]);
+    expect(item.toJson(), {
+      'text': 'a',
+      'att': [
+        {'url': 'https://x.id', 'name': 'x'},
+      ],
+    });
+  });
+
+  test('subtasks keep their attachments', () {
+    final json = {
+      'text': 'proyek',
+      'sub': [
+        {
+          'text': 'desain',
+          'att': [
+            {'id': 'a9', 'name': 'mockup.png', 'mime': 'image/png'},
+          ],
+        },
+      ],
+    };
+    expect(TodoItem.fromJson(json).toJson(), json);
+  });
+}

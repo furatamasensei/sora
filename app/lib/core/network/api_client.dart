@@ -2,6 +2,7 @@
 // reads. A GET is always asked of the network first; when that fails the last good copy is returned (marked
 // `fromCache`), and `cachedOnly` reads that copy without the network so a page can show data at once.
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
@@ -84,6 +85,31 @@ class ApiClient {
     final auth = await _auth();
     if (auth == null) return const ApiResponse(401, null);
     return _seen(await _request(method, path, body: body, headers: auth));
+  }
+
+  /// A signed-in upload of raw bytes (`POST`), never cached; the name goes URL-encoded in `X-Name`.
+  Future<ApiResponse> upload(String path, List<int> bytes, {required String mime, required String name}) async {
+    final auth = await _auth();
+    if (auth == null) return const ApiResponse(401, null);
+    final headers = {...auth, 'content-type': mime, 'x-name': Uri.encodeComponent(name), 'content-length': '${bytes.length}'};
+    return _seen(await _request('POST', path, body: Stream.value(bytes), headers: headers));
+  }
+
+  /// A signed-in download of raw bytes, never cached: (status, bytes); status 0 = no network.
+  Future<(int, Uint8List?)> download(String path) async {
+    final auth = await _auth();
+    if (auth == null) return (401, null);
+    try {
+      final r = await _dio.get<List<int>>(
+        path,
+        options: _cache.copyWith(policy: CachePolicy.noCache).toOptions().copyWith(headers: auth, responseType: ResponseType.bytes),
+      );
+      _seen(ApiResponse(r.statusCode ?? 0, null));
+      final ok = (r.statusCode ?? 0) >= 200 && (r.statusCode ?? 0) < 300;
+      return (r.statusCode ?? 0, ok && r.data != null ? Uint8List.fromList(r.data!) : null);
+    } on DioException {
+      return (0, null);
+    }
   }
 
   /// A call without a session (sign-in, the computer's QR login).

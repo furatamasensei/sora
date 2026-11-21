@@ -3,9 +3,18 @@ import 'package:equatable/equatable.dart';
 /// One to-do item. On the server: plain text when it is only text (what older builds read), else
 /// `{"text", "done"?, "due"?, "tags"?, "by"?}` with `due` as local `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, the same as Sora
 /// writes; `tags` are names from the account's `todo_tags` colours; `by` is absent when the account's owner made it and
-/// `"sora"` when the assistant did.
+/// `"sora"` when the assistant did; `att` lists its attachments ([TodoAttachment]).
 class TodoItem extends Equatable {
-  const TodoItem(this.text, {this.done = false, this.due, this.dueHasTime = true, this.tags = const [], this.by, this.children = const []});
+  const TodoItem(
+    this.text, {
+    this.done = false,
+    this.due,
+    this.dueHasTime = true,
+    this.tags = const [],
+    this.by,
+    this.children = const [],
+    this.attachments = const [],
+  });
   final String text;
   final bool done;
   final DateTime? due;
@@ -18,6 +27,9 @@ class TodoItem extends Equatable {
   /// One level of subtasks.
   final List<TodoItem> children;
 
+  /// Files on the Sorarin server and links (`att`).
+  final List<TodoAttachment> attachments;
+
   factory TodoItem.fromJson(Object? v) {
     if (v is Map) {
       final d = '${v['due'] ?? ''}';
@@ -29,13 +41,14 @@ class TodoItem extends Equatable {
         tags: v['tags'] is List ? [for (final t in v['tags'] as List) '$t'] : const [],
         by: v['by'] is String ? v['by'] as String : null,
         children: v['sub'] is List ? [for (final c in v['sub'] as List) TodoItem.fromJson(c)] : const [],
+        attachments: v['att'] is List ? [for (final a in v['att'] as List) if (a is Map) TodoAttachment.fromJson(a)] : const [],
       );
     }
     return TodoItem('$v');
   }
 
   Object toJson() {
-    if (!done && due == null && tags.isEmpty && by == null && children.isEmpty) return text;
+    if (!done && due == null && tags.isEmpty && by == null && children.isEmpty && attachments.isEmpty) return text;
     return {
       'text': text,
       if (done) 'done': true,
@@ -43,6 +56,7 @@ class TodoItem extends Equatable {
       if (tags.isNotEmpty) 'tags': tags,
       if (by != null) 'by': by,
       if (children.isNotEmpty) 'sub': [for (final c in children) c.toJson()],
+      if (attachments.isNotEmpty) 'att': [for (final a in attachments) a.toJson()],
     };
   }
 
@@ -60,7 +74,16 @@ class TodoItem extends Equatable {
     return '${two(d.day)}/${two(d.month)}/${d.year}${dueHasTime ? ' ${two(d.hour)}:${two(d.minute)}' : ''}';
   }
 
-  TodoItem copyWith({String? text, bool? done, DateTime? Function()? due, bool? dueHasTime, List<String>? tags, String? by, List<TodoItem>? children}) => TodoItem(
+  TodoItem copyWith({
+    String? text,
+    bool? done,
+    DateTime? Function()? due,
+    bool? dueHasTime,
+    List<String>? tags,
+    String? by,
+    List<TodoItem>? children,
+    List<TodoAttachment>? attachments,
+  }) => TodoItem(
     text ?? this.text,
     done: done ?? this.done,
     due: due != null ? due() : this.due,
@@ -68,10 +91,32 @@ class TodoItem extends Equatable {
     tags: tags ?? this.tags,
     by: by ?? this.by,
     children: children ?? this.children,
+    attachments: attachments ?? this.attachments,
   );
 
   @override
-  List<Object?> get props => [text, done, due, dueHasTime, tags, by, children];
+  List<Object?> get props => [text, done, due, dueHasTime, tags, by, children, attachments];
+}
+
+/// A task's attachment: a file kept on the Sorarin server (`id`, `mime`) or a link (`url`). Sora reads both.
+class TodoAttachment extends Equatable {
+  const TodoAttachment({this.id, this.url, required this.name, this.mime});
+  final String? id, url, mime;
+  final String name;
+
+  bool get isLink => url != null;
+
+  factory TodoAttachment.fromJson(Map v) => TodoAttachment(
+    id: v['id'] as String?,
+    url: v['url'] as String?,
+    name: '${v['name'] ?? ''}',
+    mime: v['mime'] as String?,
+  );
+
+  Map<String, Object> toJson() => isLink ? {'url': url!, 'name': name} : {'id': id!, 'name': name, 'mime': mime ?? ''};
+
+  @override
+  List<Object?> get props => [id, url, name, mime];
 }
 
 typedef TodoLists = Map<String, List<TodoItem>>;

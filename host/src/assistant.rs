@@ -343,6 +343,10 @@ impl Host for DeskHost {
         std::fs::write(store_dir().join(format!("{key}.json")), value).map_err(|e| e.to_string())
     }
 
+    fn reads_attachments(&self) -> bool {
+        true
+    }
+
     /// The laptop's own tools, plus whatever the phone connected to the glasses offers.
     fn extra_tools(&self) -> Vec<serde_json::Value> {
         let mut v = laptop_tools();

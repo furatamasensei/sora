@@ -5,6 +5,7 @@
 pub mod aec;
 pub mod calendar;
 pub mod agent;
+pub mod attachments;
 pub mod claim;
 pub mod config;
 pub mod lists;
@@ -81,6 +82,11 @@ pub trait Host: Sync {
     }
     fn run_extra(&self, name: &str, _args: &serde_json::Value) -> Result<String, String> {
         Err(format!("perangkat untuk {name} tidak terhubung"))
+    }
+    /// Can read to-do attachments (`baca_lampiran`): phones and computers. The glasses (8 MB PSRAM) cannot hold a
+    /// 10 MB file plus its base64.
+    fn reads_attachments(&self) -> bool {
+        false
     }
     /// The user's position (lat, lon), from the phone's GPS (later the glasses' own GNSS). None = unknown:
     /// fall back to the configured town.

@@ -206,6 +206,23 @@ void main() {
       expect(server['b']!.single.children, isEmpty);
     });
 
+    test('attachments add and remove at any depth, and save', () async {
+      final server = {
+        'b': [const TodoItem('proyek', children: [TodoItem('desain')])],
+      };
+      final c = TodoListCubit(repo: fakeRepo(server), calendar: MockCalendar(), name: 'b');
+      await c.load();
+      const pdf = TodoAttachment(id: 'f1', name: 'brief.pdf', mime: 'application/pdf');
+      const link = TodoAttachment(url: 'https://x.id', name: 'referensi');
+      await c.addAttachmentAt(['proyek'], pdf);
+      await c.addAttachmentAt(['proyek', 'desain'], link);
+      expect(server['b']!.single.attachments, [pdf]);
+      expect(server['b']!.single.children.single.attachments, [link]);
+      await c.removeAttachmentAt(['proyek'], pdf);
+      expect(server['b']!.single.attachments, isEmpty);
+      expect(server['b']!.single.children.single.attachments, [link], reason: 'the subtask keeps its own');
+    });
+
     test('add saves the chosen due and tags', () async {
       final server = {'b': <TodoItem>[]};
       final cal = MockCalendar();
