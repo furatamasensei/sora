@@ -58,11 +58,19 @@ class NotesRepository {
     return r.ok && id is String ? id : null;
   }
 
-  /// An image's bytes, fetched once per app run (files never change under an id); a failed fetch is tried again.
-  Future<Uint8List?> image(String id) => _images[id] ??= _api.download('/attachments/$id').then((r) {
-    if (r.$2 == null) _images.remove(id);
-    return r.$2;
-  });
+  /// An image's bytes by its src (`att:<id>`, fetched once per app run: files never change under an id; a failed fetch
+  /// is tried again), or `local:<key>`, an upload still going from this phone.
+  Future<Uint8List?> image(String src) =>
+      _images[src] ??
+      (src.startsWith('att:')
+          ? _images[src] = _api.download('/attachments/${src.substring(4)}').then((r) {
+              if (r.$2 == null) _images.remove(src);
+              return r.$2;
+            })
+          : Future.value());
+
+  /// Keeps an image's bytes under `src`: one just picked (shown before its upload ends), then under its `att:` id.
+  void remember(String src, Uint8List bytes) => _images[src] = Future.value(bytes);
 
   final _images = <String, Future<Uint8List?>>{};
 }

@@ -26,11 +26,29 @@ const _prefixes = <(String, Map<String, dynamic>)>[
 ];
 final _ordered = RegExp(r'^\d+\. ');
 
-/// An image in a note: a line of its own, `![name](att:<id>)`, the id of a file stored by `/attachments`.
-final _image = RegExp(r'^!\[[^\]]*\]\(att:([A-Za-z0-9_-]+)\)$', multiLine: true);
+/// An image in a note: a line of its own, `![name](<src>)`. `att:<id>` is a file stored by `/attachments`;
+/// `local:<key>` one still uploading from this phone (its bytes are in memory), replaced by its `att:` when done.
+final _image = RegExp(r'^!\[[^\]]*\]\(((?:att|local):[A-Za-z0-9_-]+)\)$', multiLine: true);
 
-/// The ids of a note's images, in order.
+/// The srcs of a note's images, in order.
 List<String> noteImages(String body) => [for (final m in _image.allMatches(body)) m[1]!];
+
+/// Where the image `src` sits in the editor's document, if it is still there.
+int? imageOffset(Delta doc, String src) {
+  var at = 0;
+  for (final op in doc.toList()) {
+    final d = op.data;
+    if (d is Map && d[BlockEmbed.imageType] == src) return at;
+    at += op.length!;
+  }
+  return null;
+}
+
+/// The body with image `src` pointed at `to`, or its line taken out when `to` is null.
+String replaceImage(String body, String src, String? to) => [
+  for (final l in body.split('\n'))
+    if (_image.firstMatch(l.trim())?[1] != src) l else if (to != null) '![]($to)',
+].join('\n');
 
 /// Whether a body line is an image (not text).
 bool isImageLine(String line) => _image.hasMatch(line.trim());
@@ -41,7 +59,7 @@ Delta markdownToDelta(String body) {
     final image = _image.firstMatch(line.trim());
     if (image != null) {
       delta
-        ..insert({BlockEmbed.imageType: 'att:${image[1]}'})
+        ..insert({BlockEmbed.imageType: image[1]!})
         ..insert('\n');
       continue;
     }
@@ -119,7 +137,7 @@ String deltaToMarkdown(Delta delta) {
   return out.join('\n').trimRight();
 }
 
-/// The image a line holds (`att:<id>`), if it is one.
+/// The image a line holds (its src), if it is one.
 String? _imageOf(Delta line) {
   for (final op in line.toList()) {
     final d = op.data;

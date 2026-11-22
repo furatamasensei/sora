@@ -97,7 +97,7 @@ class _NoteCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // the first image as the card's cover
-            if (noteImages(memo.body).firstOrNull case final id?) NoteImage(id, height: 140),
+            if (noteImages(memo.body).firstOrNull case final src?) NoteImage(src, height: 140),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(

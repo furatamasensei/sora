@@ -7,16 +7,16 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../data/notes_repository.dart';
 
-/// A note's image (an `/attachments` id), fetched once per app run: a spinner while it loads, a broken-photo icon
+/// A note's image by its src (`att:<id>`, or `local:<key>` while it uploads), fetched once per app run: a spinner while it loads, a broken-photo icon
 /// when it cannot. `height` crops it (a card's thumbnail); without, it shows whole at the full width.
 class NoteImage extends StatelessWidget {
-  const NoteImage(this.id, {super.key, this.height});
-  final String id;
+  const NoteImage(this.src, {super.key, this.height});
+  final String src;
   final double? height;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
-    future: context.read<NotesRepository>().image(id),
+    future: context.read<NotesRepository>().image(src),
     builder: (context, s) {
       final bytes = s.data;
       final broken = SizedBox(height: height ?? 160, child: Center(child: Icon(TablerIcons.photoOff, color: Theme.of(context).colorScheme.onSurfaceVariant)));
@@ -47,11 +47,9 @@ class NoteImageEmbed extends EmbedBuilder {
 
   @override
   Widget build(BuildContext context, EmbedContext embedContext) {
-    final src = embedContext.node.value.data as String;
-    if (!src.startsWith('att:')) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: ClipRRect(borderRadius: BorderRadius.circular(12), child: NoteImage(src.substring(4))),
+      child: ClipRRect(borderRadius: BorderRadius.circular(12), child: NoteImage(embedContext.node.value.data as String)),
     );
   }
 }

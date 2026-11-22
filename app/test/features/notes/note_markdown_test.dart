@@ -19,7 +19,12 @@ void main() {
     expect(markdownToPlain(md), 'sebelum\nsesudah');
     // text and an image on one editor line still save as two lines; an image's own newline adds no blank line
     expect(deltaToMarkdown(Delta()..insert('teks')..insert({'image': 'att:i'})..insert('\nlagi\n')), 'teks\n![](att:i)\nlagi');
-    expect(noteImages('a\n![](att:x1)\n![foto](att:y2)\n![](https://web/z.png)'), ['x1', 'y2']);
+    expect(noteImages('a\n![](att:x1)\n![foto](local:y2)\n![](https://web/z.png)'), ['att:x1', 'local:y2']);
+    // an upload placeholder becomes the stored image, or goes when the upload failed
+    expect(replaceImage('a\n![](local:p1)\nb', 'local:p1', 'att:9'), 'a\n![](att:9)\nb');
+    expect(replaceImage('a\n![](local:p1)\nb', 'local:p1', null), 'a\nb');
+    expect(imageOffset(Delta()..insert('ab\n')..insert({'image': 'local:p1'})..insert('\n'), 'local:p1'), 3);
+    expect(imageOffset(Delta()..insert('ab\n'), 'local:p1'), isNull);
   });
 
   test('a plain note keeps its lines', () {
