@@ -7,6 +7,7 @@ import '../../../core/load_status.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
+import '../data/memo.dart';
 import '../data/notes_repository.dart';
 
 /// Free-text notes: pinned first, then newest. The editor shares this page's cubit.
@@ -44,22 +45,75 @@ class _NotesView extends StatelessWidget {
         onRefresh: context.read<NotesCubit>().load,
         child: Readable(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
               if (s.status == LoadStatus.failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
               if (s.status == LoadStatus.ready && s.memos.isEmpty)
                 const ListTile(title: Text('Belum ada catatan. Tulis di sini, atau minta Sora: "catat ide ini…".')),
-              for (final e in s.shown)
-                ListTile(
-                  leading: Icon(e.value.pinned ? TablerIcons.pinFilled : TablerIcons.note),
-                  title: Text(e.value.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(e.value.preview, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  onTap: () => _open(context, e.key),
-                ),
+              // masonry: two columns, notes dealt left, right, left… so the order reads across
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final col in [0, 1]) ...[
+                    if (col == 1) const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          for (final (i, e) in s.shown.indexed)
+                            if (i % 2 == col)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: _NoteCard(memo: e.value, onTap: () => _open(context, e.key)),
+                              ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
         ),
       ),
     ),
   );
+}
+
+/// One note in the grid, in the to-do item's card: heading, then the body up to a few lines; a pin when pinned.
+class _NoteCard extends StatelessWidget {
+  const _NoteCard({required this.memo, required this.onTap});
+  final Memo memo;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: Text(memo.heading, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall)),
+                  if (memo.pinned) Padding(padding: const EdgeInsets.only(left: 8), child: Icon(TablerIcons.pinFilled, size: 16, color: scheme.primary)),
+                ],
+              ),
+              if (memo.preview.trim().isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(memo.preview, maxLines: 8, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
