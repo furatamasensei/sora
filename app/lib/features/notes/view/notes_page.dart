@@ -9,7 +9,7 @@ import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/notes_repository.dart';
 
-/// Free-text notes: pinned first, then newest; search in titles and bodies. The editor shares this page's cubit.
+/// Free-text notes: pinned first, then newest. The editor shares this page's cubit.
 class NotesPage extends StatelessWidget {
   const NotesPage({super.key});
 
@@ -46,15 +46,9 @@ class _NotesView extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
             children: [
-              TextField(
-                onChanged: context.read<NotesCubit>().search,
-                decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.search), hintText: 'Cari di catatan'),
-              ),
-              const SizedBox(height: 8),
               if (s.status == LoadStatus.failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
               if (s.status == LoadStatus.ready && s.memos.isEmpty)
                 const ListTile(title: Text('Belum ada catatan. Tulis di sini, atau minta Sora: "catat ide ini…".')),
-              if (s.memos.isNotEmpty && s.shown.isEmpty) const ListTile(title: Text('Tidak ada yang cocok.')),
               for (final e in s.shown)
                 ListTile(
                   leading: Icon(e.value.pinned ? TablerIcons.pinFilled : TablerIcons.note),

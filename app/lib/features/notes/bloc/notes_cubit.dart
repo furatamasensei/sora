@@ -6,32 +6,27 @@ import '../data/memo.dart';
 import '../data/notes_repository.dart';
 
 class NotesState extends Equatable {
-  const NotesState({this.memos = const {}, this.status = LoadStatus.loading, this.stale = false, this.query = '', this.message, this.messageId = 0});
+  const NotesState({this.memos = const {}, this.status = LoadStatus.loading, this.stale = false, this.message, this.messageId = 0});
   final Memos memos;
   final LoadStatus status;
   final bool stale;
-  final String query;
   final String? message;
   final int messageId;
 
-  /// Matching notes: pinned first, then newest; every query word must be in the title or body.
-  List<MapEntry<String, Memo>> get shown {
-    final words = query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    return memos.entries.where((e) => words.every('${e.value.title} ${e.value.body}'.toLowerCase().contains)).toList()
-      ..sort((a, b) => a.value.pinned != b.value.pinned ? (a.value.pinned ? -1 : 1) : b.value.updated.compareTo(a.value.updated));
-  }
+  /// Pinned first, then newest.
+  List<MapEntry<String, Memo>> get shown => memos.entries.toList()
+    ..sort((a, b) => a.value.pinned != b.value.pinned ? (a.value.pinned ? -1 : 1) : b.value.updated.compareTo(a.value.updated));
 
-  NotesState copyWith({Memos? memos, LoadStatus? status, bool? stale, String? query, String? message}) => NotesState(
+  NotesState copyWith({Memos? memos, LoadStatus? status, bool? stale, String? message}) => NotesState(
     memos: memos ?? this.memos,
     status: status ?? this.status,
     stale: stale ?? this.stale,
-    query: query ?? this.query,
     message: message,
     messageId: message == null ? messageId : messageId + 1,
   );
 
   @override
-  List<Object?> get props => [memos, status, stale, query, message, messageId];
+  List<Object?> get props => [memos, status, stale, message, messageId];
 }
 
 /// The notes page: shows what is known at once, saves and deletes optimistically (rolled back when the save fails).
@@ -56,8 +51,6 @@ class NotesCubit extends Cubit<NotesState> {
       emit(state.copyWith(memos: fresh.memos, status: LoadStatus.ready, stale: fresh.stale));
     }
   }
-
-  void search(String q) => emit(state.copyWith(query: q));
 
   /// A new note's id, unique across devices: the time in milliseconds.
   String newId() => 'n${_clock().millisecondsSinceEpoch}';

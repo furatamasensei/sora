@@ -32,12 +32,10 @@ void main() {
     expect((parkir.heading, rapat.preview), ('nomor parkir B2', 'budget Q1\nhire'));
   });
 
-  test('pinned first, then newest; search covers titles and bodies', () async {
-    final c = NotesCubit(repo())..search('');
+  test('pinned first, then newest', () async {
+    final c = NotesCubit(repo());
     await c.load();
     expect(c.state.shown.map((e) => e.value.heading), ['Ide', 'nomor parkir B2', 'Rapat']);
-    c.search('HIRE budget');
-    expect(c.state.shown.map((e) => e.key), ['a']);
   });
 
   blocTest<NotesCubit, NotesState>(
