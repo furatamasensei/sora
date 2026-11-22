@@ -1,3 +1,6 @@
+// flutter_quill's button styles are package:flutter's (deprecated) Material types
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as fm;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:go_router/go_router.dart';
@@ -137,7 +140,17 @@ class _EditorState extends State<_Editor> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: QuillSimpleToolbar(
                   controller: _body,
-                  config: const QuillSimpleToolbarConfig(
+                  config: QuillSimpleToolbarConfig(
+                    // an active format (bold on, a list…) shows as a primary-coloured icon, not a filled button
+                    buttonOptions: QuillSimpleToolbarButtonOptions(
+                      base: QuillToolbarBaseButtonOptions(
+                        iconTheme: QuillIconTheme(
+                          iconButtonSelectedData: IconButtonData(
+                            style: fm.IconButton.styleFrom(backgroundColor: Colors.transparent, foregroundColor: Theme.of(context).colorScheme.primary),
+                          ),
+                        ),
+                      ),
+                    ),
                     multiRowsDisplay: true,
                     showFontFamily: false,
                     showFontSize: false,

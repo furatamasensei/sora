@@ -1,4 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as fm;
 import 'package:flutter_quill/flutter_quill.dart' show Attribute, ChangeSource, QuillEditor, QuillRawEditor, QuillRawEditorState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,6 +114,10 @@ void main() {
     await t.pump();
     t.widget<QuillEditor>(find.byType(QuillEditor)).controller.updateSelection(const TextSelection(baseOffset: 0, extentOffset: 5), ChangeSource.local);
     await t.pump();
+    // an active format is a coloured icon, not a filled button
+    final bold = t.widget<fm.IconButton>(find.descendant(of: find.byTooltip('Bold'), matching: find.byType(fm.IconButton)));
+    expect(bold.style?.backgroundColor?.resolve({}), Colors.transparent);
+    expect(bold.style?.foregroundColor?.resolve({}), isNot(Colors.transparent));
     t.state<QuillRawEditorState>(find.byType(QuillRawEditor)).showToolbar();
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
