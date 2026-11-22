@@ -1,9 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_quill/flutter_quill.dart' show Attribute, QuillEditor;
+import 'package:flutter_quill/flutter_quill.dart' show Attribute, ChangeSource, QuillEditor, QuillRawEditor, QuillRawEditorState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yui_companion/app/flutter_material.dart';
 import 'package:yui_companion/core/network/api_client.dart';
 import 'package:yui_companion/features/auth/data/google_auth.dart';
 import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
@@ -61,7 +62,7 @@ Future<Store> pump(WidgetTester t, String start) async {
         RepositoryProvider(create: (_) => NotesRepository(api)),
         RepositoryProvider(create: (_) => CalendarRepository(api: api, google: google)),
       ],
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(routerConfig: router, localizationsDelegates: flutterMaterialDelegates, builder: (c, child) => withFlutterMaterial(c, child!)),
     ),
   );
   await t.pumpAndSettle();
@@ -106,6 +107,15 @@ void main() {
     t.widget<QuillEditor>(find.byType(QuillEditor)).controller
       ..replaceText(0, 0, 'beras 5kg', null)
       ..formatText(0, 5, Attribute.bold);
+    // its text-selection menu (copy, paste…) needs package:flutter's Material texts, above the page
+    await t.tap(find.byType(QuillEditor));
+    await t.pump();
+    t.widget<QuillEditor>(find.byType(QuillEditor)).controller.updateSelection(const TextSelection(baseOffset: 0, extentOffset: 5), ChangeSource.local);
+    await t.pump();
+    t.state<QuillRawEditorState>(find.byType(QuillRawEditor)).showToolbar();
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Copy'), findsOneWidget);
     await t.pageBack();
     await t.pumpAndSettle();
     expect(find.text('Belanja bulanan'), findsOneWidget);

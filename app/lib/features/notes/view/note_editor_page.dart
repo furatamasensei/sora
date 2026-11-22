@@ -1,6 +1,3 @@
-// flutter_quill still uses package:flutter's (deprecated) Material; its Theme has to come from there
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart' as fm;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:go_router/go_router.dart';
@@ -26,55 +23,7 @@ class NoteEditorPage extends StatelessWidget {
   Widget build(BuildContext context) => BlocProvider.value(
     value: args.cubit,
     // the editor's toolbar and dialogs need their texts; only this page uses them
-    // flutter_quill is built on package:flutter's Material, which the app (on material_ui) does not provide: without
-    // this it falls back to the light theme (its disabled undo/redo were dark on dark, i.e. invisible)
-    child: fm.Theme(
-      data: _flutterTheme(Theme.of(context)),
-      child: Localizations.override(
-        context: context,
-        delegates: const [FlutterQuillLocalizations.delegate],
-        child: _Editor(id: args.id),
-      ),
-    ),
-  );
-}
-
-/// The app's theme in package:flutter's Material types, for flutter_quill.
-fm.ThemeData _flutterTheme(ThemeData t) {
-  final c = t.colorScheme;
-  return fm.ThemeData(
-    fontFamily: 'Inter',
-    colorScheme: fm.ColorScheme(
-      brightness: c.brightness,
-      primary: c.primary,
-      onPrimary: c.onPrimary,
-      primaryContainer: c.primaryContainer,
-      onPrimaryContainer: c.onPrimaryContainer,
-      secondary: c.secondary,
-      onSecondary: c.onSecondary,
-      secondaryContainer: c.secondaryContainer,
-      onSecondaryContainer: c.onSecondaryContainer,
-      tertiary: c.tertiary,
-      onTertiary: c.onTertiary,
-      error: c.error,
-      onError: c.onError,
-      surface: c.surface,
-      onSurface: c.onSurface,
-      onSurfaceVariant: c.onSurfaceVariant,
-      surfaceContainerLowest: c.surfaceContainerLowest,
-      surfaceContainerLow: c.surfaceContainerLow,
-      surfaceContainer: c.surfaceContainer,
-      surfaceContainerHigh: c.surfaceContainerHigh,
-      surfaceContainerHighest: c.surfaceContainerHighest,
-      outline: c.outline,
-      outlineVariant: c.outlineVariant,
-      inverseSurface: c.inverseSurface,
-      onInverseSurface: c.onInverseSurface,
-      inversePrimary: c.inversePrimary,
-      shadow: c.shadow,
-      scrim: c.scrim,
-      surfaceTint: c.surfaceTint,
-    ),
+    child: _Editor(id: args.id),
   );
 }
 

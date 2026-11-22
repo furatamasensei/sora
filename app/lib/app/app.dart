@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/assistant/bloc/engine_cubit.dart';
 import '../features/desktop/desktop_chrome.dart';
 import 'app_cubit.dart';
+import 'flutter_material.dart';
 import 'router.dart';
 import 'services.dart';
 import 'theme.dart';
@@ -71,7 +72,8 @@ class _SoraAppState extends State<SoraApp> {
             darkTheme: darkTheme,
             routerConfig: _router,
             // One UI everywhere; a computer wraps it in its own window frame, title bar and island.
-            builder: Platform.isAndroid ? null : (context, child) => DesktopChrome(engine: s.engine, child: child!),
+            localizationsDelegates: flutterMaterialDelegates,
+            builder: (context, child) => withFlutterMaterial(context, Platform.isAndroid ? child! : DesktopChrome(engine: s.engine, child: child!)),
           ),
         ),
       ),
