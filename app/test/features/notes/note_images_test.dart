@@ -38,6 +38,8 @@ void main() {
     await repo.save('n1', Memo(body: 'x\n![]($src)'));
     expect(await repo.uploaded.first, (src, 'att:a1'));
     expect(tries, 3, reason: 'a failed upload is tried again, never dropped');
+    expect(identical(await repo.image('att:a1'), await repo.image(src)), isTrue,
+        reason: 'the same bytes object, so the shown image is not decoded again (it blinked)');
     expect((memos['n1']! as Map)['body'], 'x\n![](att:a1)', reason: 'the saved note gets the stored image');
     await repo.save('n1', Memo(body: 'x\n![]($src)'));
     expect((memos['n1']! as Map)['body'], 'x\n![](att:a1)', reason: 'a later save with the placeholder too');

@@ -103,7 +103,8 @@ class NotesRepository {
     final file = f.uri.pathSegments.last;
     final key = file.split('.').first;
     if (!_uploading.add(key)) return;
-    final bytes = await f.readAsBytes();
+    // the bytes already shown when they are in memory: a new copy would make the image decode (and blink) again
+    final bytes = await _images['local:$key'] ?? await f.readAsBytes();
     final mime = imageMimes[file.split('.').last] ?? 'application/octet-stream';
     for (var attempt = 0; ; attempt++) {
       final id = await uploadImage(file, mime, bytes);
