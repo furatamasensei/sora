@@ -9,6 +9,7 @@ import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
 import '../data/note_markdown.dart';
+import 'widgets/note_image.dart';
 import '../data/notes_repository.dart';
 
 /// Free-text notes: pinned first, then newest. The editor shares this page's cubit.
@@ -16,10 +17,7 @@ class NotesPage extends StatelessWidget {
   const NotesPage({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (ctx) => NotesCubit(ctx.read<NotesRepository>())..load(),
-    child: const _NotesView(),
-  );
+  Widget build(BuildContext context) => BlocProvider(create: (ctx) => NotesCubit(ctx.read<NotesRepository>())..load(), child: const _NotesView());
 }
 
 class _NotesView extends StatelessWidget {
@@ -95,24 +93,42 @@ class _NoteCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // the first image as the card's cover
+            if (noteImages(memo.body).firstOrNull case final id?) NoteImage(id, height: 140),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: Text(markdownToPlain(memo.heading), maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall)),
-                  if (memo.pinned) Padding(padding: const EdgeInsets.only(left: 8), child: Icon(TablerIcons.pinFilled, size: 16, color: scheme.primary)),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(markdownToPlain(memo.heading), maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall),
+                      ),
+                      if (memo.pinned)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Icon(TablerIcons.pinFilled, size: 16, color: scheme.primary),
+                        ),
+                    ],
+                  ),
+                  if (memo.preview.trim().isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text.rich(
+                      markdownToSpan(memo.preview, link: scheme.primary),
+                      maxLines: 8,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
                 ],
               ),
-              if (memo.preview.trim().isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text.rich(markdownToSpan(memo.preview, link: scheme.primary), maxLines: 8, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

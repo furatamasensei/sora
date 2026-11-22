@@ -8,8 +8,11 @@ import 'package:material_ui/material_ui.dart';
 /// markdown keeps. The formats scroll sideways under faded edges, heading picker first; undo and redo stay put on the
 /// right, outside the scrolling part, so nothing slides under them.
 class NoteToolbar extends StatelessWidget {
-  const NoteToolbar({super.key, required this.controller});
+  const NoteToolbar({super.key, required this.controller, required this.onImage});
   final QuillController controller;
+
+  /// The image button: pick one, store it, put it in the note.
+  final VoidCallback onImage;
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +65,13 @@ class NoteToolbar extends StatelessWidget {
                     QuillToolbarToggleCheckListButton(controller: controller, baseOptions: base),
                     toggle(Attribute.blockQuote),
                     QuillToolbarLinkStyleButton(controller: controller, baseOptions: base),
+                    QuillToolbarIconButton(
+                      tooltip: 'Gambar',
+                      icon: const Icon(Icons.image_outlined),
+                      isSelected: false,
+                      iconTheme: base.iconTheme,
+                      onPressed: onImage,
+                    ),
                   ],
                 ),
               ),

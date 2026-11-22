@@ -1,11 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as fm;
-import 'package:flutter_quill/flutter_quill.dart' show Attribute, ChangeSource, QuillEditor, QuillRawEditor, QuillRawEditorState;
+import 'package:flutter_quill/flutter_quill.dart' show Attribute, BlockEmbed, ChangeSource, QuillEditor, QuillRawEditor, QuillRawEditorState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yui_companion/features/notes/view/widgets/note_image.dart';
 import 'package:yui_companion/app/flutter_material.dart';
 import 'package:yui_companion/core/network/api_client.dart';
 import 'package:yui_companion/features/auth/data/google_auth.dart';
@@ -133,6 +134,24 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Belanja bulanan'), findsOneWidget);
     expect(store.memos.values.whereType<Map>().any((m) => m['title'] == 'Belanja bulanan' && m['body'] == '**beras** 5kg'), isTrue);
+  });
+
+  testWidgets('notes: an image in a note is saved as an attachment line and shows on its card', (t) async {
+    final store = await pump(t, '/notes');
+    await t.tap(find.byTooltip('Catatan baru'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Gambar'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(0), 'Foto');
+    t.widget<QuillEditor>(find.byType(QuillEditor)).controller
+      ..replaceText(0, 0, 'teks', null)
+      ..replaceText(4, 0, BlockEmbed.image('att:img1'), null);
+    await t.pump();
+    expect(find.byType(NoteImage), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    final body = store.memos.values.whereType<Map>().firstWhere((m) => m['title'] == 'Foto')['body'];
+    expect(body, 'teks\n![](att:img1)');
+    expect(find.byType(NoteImage), findsOneWidget, reason: 'the card shows the first image');
   });
 
   testWidgets('to-do: a tap on a list opens its page, with the same tasks and add row', (t) async {

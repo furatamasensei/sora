@@ -1,5 +1,7 @@
 // The account's free-text notes on the Sorarin server (`/memos`; Sora's `catatan` writes the same). Reads come from
 // memory (prefetched at sign-in), then the disk cache, then the network; each note is saved on its own.
+import 'dart:typed_data';
+
 import '../../../core/network/api_client.dart';
 import 'memo.dart';
 
@@ -48,4 +50,19 @@ class NotesRepository {
   void forget() => _memory = null;
 
   static Memos _parse(Object? data) => data is Map ? {for (final e in data.entries) '${e.key}': Memo.fromJson(e.value)} : {};
+
+  /// Stores an image for a note (`/attachments`, sealed per account); its id, or null when refused or offline.
+  Future<String?> uploadImage(String name, String mime, List<int> bytes) async {
+    final r = await _api.upload('/attachments', bytes, mime: mime, name: name);
+    final id = r.data is Map ? (r.data as Map)['id'] : null;
+    return r.ok && id is String ? id : null;
+  }
+
+  /// An image's bytes, fetched once per app run (files never change under an id); a failed fetch is tried again.
+  Future<Uint8List?> image(String id) => _images[id] ??= _api.download('/attachments/$id').then((r) {
+    if (r.$2 == null) _images.remove(id);
+    return r.$2;
+  });
+
+  final _images = <String, Future<Uint8List?>>{};
 }

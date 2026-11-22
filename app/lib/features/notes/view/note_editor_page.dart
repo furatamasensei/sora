@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,8 @@ import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
 import '../data/note_markdown.dart';
+import '../data/notes_repository.dart';
+import 'widgets/note_image.dart';
 import 'widgets/note_selection_menu.dart';
 import 'widgets/note_toolbar.dart';
 
@@ -24,7 +27,6 @@ class NoteEditorPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider.value(
     value: args.cubit,
-    // the editor's toolbar and dialogs need their texts; only this page uses them
     child: _Editor(id: args.id),
   );
 }
@@ -60,6 +62,29 @@ class _EditorState extends State<_Editor> {
       await _cubit.save(widget.id, Memo(title: _title.text.trim(), body: deltaToMarkdown(_body.document.toDelta()), pinned: _pinned));
     }
     if (mounted) context.pop();
+  }
+
+  static const _imageMimes = {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'gif': 'image/gif', 'webp': 'image/webp', 'heic': 'image/heic'};
+  static const _maxBytes = 10 * 1024 * 1024;
+
+  /// The system's image picker, the upload, then the image on its own line at the cursor.
+  // shortcut: an image taken out of a note stays stored on the server; delete unreferenced ids if storage matters.
+  Future<void> _addImage() async {
+    final picked = await FilePicker.pickFiles(type: FileType.image);
+    if (!mounted || picked.isEmpty) return;
+    final f = picked.first;
+    final mime = _imageMimes[f.extension?.toLowerCase()];
+    if (mime == null) return toast(context, 'Jenis gambar tidak didukung');
+    final size = await f.length();
+    if (!mounted) return;
+    if (size == null || size > _maxBytes) return toast(context, 'Gambar terlalu besar (maks. 10 MB)');
+    toast(context, 'Mengunggah ${f.name}…');
+    final id = await context.read<NotesRepository>().uploadImage(f.name, mime, await f.readAsBytes());
+    if (!mounted) return;
+    if (id == null) return toast(context, 'Gagal mengunggah ${f.name}');
+    final sel = _body.selection;
+    final at = sel.isValid ? sel.start : _body.document.length - 1;
+    _body.replaceText(at, sel.isValid ? sel.end - sel.start : 0, BlockEmbed.image('att:$id'), TextSelection.collapsed(offset: at + 1));
   }
 
   Future<void> _delete() async {
@@ -105,6 +130,7 @@ class _EditorState extends State<_Editor> {
                         config: QuillEditorConfig(
                           placeholder: 'Tulis catatan…',
                           contextMenuBuilder: noteSelectionMenu,
+                          embedBuilders: const [NoteImageEmbed()],
                           autoFocus: _old == null,
                           expands: true,
                           padding: const EdgeInsets.only(top: 8, bottom: 16),
@@ -121,7 +147,7 @@ class _EditorState extends State<_Editor> {
               ),
             ),
           ),
-          NoteToolbar(controller: _body),
+          NoteToolbar(controller: _body, onImage: _addImage),
         ],
       ),
     ),
