@@ -21,9 +21,8 @@ class TreeBranch extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
     painter: _Branch(
-      // half the outline colour over the page, made opaque: where strokes meet (the curve, the rows' joins) they
-      // would otherwise add up to a darker spot
-      color: Color.alphaBlend(Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5), Theme.of(context).scaffoldBackgroundColor),
+      // the app's one line colour (see the theme), the same as dividers
+      color: Theme.of(context).dividerColor,
       last: last,
       // the first row reaches up through the list card's bottom margin to touch it
       from: first ? -4 : 0,

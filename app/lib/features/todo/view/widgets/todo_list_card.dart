@@ -354,10 +354,7 @@ class _CardState extends State<_Card> {
   ];
 
   /// The same outline wash the [TreeBranch] rows use, for the trunk that runs beside children.
-  Color get _trunkColor => Color.alphaBlend(
-    Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
-    Theme.of(context).scaffoldBackgroundColor,
-  );
+  Color get _trunkColor => Theme.of(context).dividerColor;
 
   /// A subtask: the same card, chips, actions and drag handle as a top-level task, on its own branch one
   /// indent in (line 52, card 64 — both 12 in from the parent's line and card, like 28/40 at the root).
