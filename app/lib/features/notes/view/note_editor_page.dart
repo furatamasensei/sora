@@ -123,25 +123,38 @@ class _EditorState extends State<_Editor> {
             ),
           ),
           // full width, under the page's readable column, in the to-do cards' colour (a Material 3 card's default).
-          // Only what markdown can keep; wrapped onto a second row rather than scrolled, so every button shows on a phone.
+          // Only what markdown can keep, in one row that scrolls sideways; its edges fade so the cut-off buttons show
+          // there is more. (The toolbar's own scrolling row squeezes its arrow hints; its Wrap given unbounded width is
+          // one plain row.)
           ColoredBox(
             color: Theme.of(context).colorScheme.surfaceContainerLow,
-            child: QuillSimpleToolbar(
-              controller: _body,
-              config: QuillSimpleToolbarConfig(
-                multiRowsDisplay: true,
-                showFontFamily: false,
-                showFontSize: false,
-                showUnderLineButton: false,
-                showColorButton: false,
-                showBackgroundColorButton: false,
-                showClearFormat: false,
-                showCodeBlock: false,
-                showIndent: false,
-                showSearchButton: false,
-                showSubscript: false,
-                showSuperscript: false,
-                showDividers: false,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => const LinearGradient(
+                colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+                stops: [0, 0.06, 0.94, 1],
+              ).createShader(r),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: QuillSimpleToolbar(
+                  controller: _body,
+                  config: const QuillSimpleToolbarConfig(
+                    multiRowsDisplay: true,
+                    showFontFamily: false,
+                    showFontSize: false,
+                    showUnderLineButton: false,
+                    showColorButton: false,
+                    showBackgroundColorButton: false,
+                    showClearFormat: false,
+                    showCodeBlock: false,
+                    showIndent: false,
+                    showSearchButton: false,
+                    showSubscript: false,
+                    showSuperscript: false,
+                    showDividers: false,
+                  ),
+                ),
               ),
             ),
           ),
