@@ -136,6 +136,18 @@ TodoItem? itemAt(List<TodoItem> items, List<String> path) {
   return null;
 }
 
+/// The http(s) links written in a text (a task's description), in order, each once; punctuation that ends a
+/// sentence or closes a bracket is not part of a link.
+List<Uri> linksIn(String text) {
+  final out = <Uri>[];
+  for (final m in RegExp(r'https?://[^\s<>"]+', caseSensitive: false).allMatches(text)) {
+    final raw = m.group(0)!.replaceFirst(RegExp(r'[.,;:!?)\]}]+$'), '');
+    final u = Uri.tryParse(raw);
+    if (u != null && u.host.isNotEmpty && !out.contains(u)) out.add(u);
+  }
+  return out;
+}
+
 typedef TodoLists = Map<String, List<TodoItem>>;
 
 /// A parent list's own deadline and tags, kept in the account's settings so it follows every device.

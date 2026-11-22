@@ -280,28 +280,9 @@ class _CardState extends State<_Card> {
   };
   static const _maxBytes = 10 * 1024 * 1024;
 
-  /// Adds a file (uploaded to the server) or a link to the task at `path`.
+  /// Adds a file to the task at `path`: the system's file picker, then an upload to the server. (Links go in the
+  /// description; the task page shows them as cards.)
   Future<void> _attach(List<String> path) async {
-    final kind = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(TablerIcons.file),
-              title: const Text('File'),
-              subtitle: const Text('PDF, gambar, audio · maks. 10 MB'),
-              onTap: () => Navigator.pop(ctx, 'file'),
-            ),
-            ListTile(leading: const Icon(TablerIcons.link), title: const Text('Link'), onTap: () => Navigator.pop(ctx, 'link')),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || kind == null) return;
-    if (kind == 'link') return _attachLink(path);
     final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: _mimes.keys.toList());
     if (!mounted || picked.isEmpty) return;
     final f = picked.first;
@@ -315,16 +296,6 @@ class _CardState extends State<_Card> {
     if (!mounted) return;
     if (a == null) return toast(context, 'Gagal mengunggah ${f.name}');
     await _cubit.addAttachmentAt(path, a);
-  }
-
-  Future<void> _attachLink(List<String> path) async {
-    final url = await askText(context, title: 'Tambah link', action: 'Tambah', hint: 'https://…');
-    if (!mounted || url == null || url.trim().isEmpty) return;
-    final u = Uri.tryParse(url.trim());
-    if (u == null || !(u.isScheme('https') || u.isScheme('http')) || u.host.isEmpty) {
-      return toast(context, 'Link harus diawali http:// atau https://');
-    }
-    await _cubit.addAttachmentAt(path, TodoAttachment(url: u.toString(), name: u.host));
   }
 
   /// A link opens in the browser; a file is downloaded to the temp folder and opened by the system.

@@ -14,6 +14,7 @@ import 'widgets/add_task_card.dart';
 import 'widgets/attachment_grid.dart';
 import 'widgets/creator_chip.dart';
 import 'widgets/due_chips.dart';
+import 'widgets/link_card.dart';
 import 'widgets/tag_chip.dart';
 import 'widgets/task_header.dart';
 import 'widgets/todo_item_tile.dart';
@@ -187,6 +188,12 @@ class _TaskState extends State<_Task> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Description(text: item.desc, onSave: (d) => _cubit.setDescAt(_path, d)),
+              // links written in the description, as cards that open them
+              for (final u in linksIn(item.desc))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: LinkCard(u, onTap: () => _actions.openAttachment(TodoAttachment(url: u.toString(), name: u.host))),
+                ),
               Padding(
                 padding: const EdgeInsets.only(top: 8, bottom: 12),
                 child: AttachmentGrid(

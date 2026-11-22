@@ -60,4 +60,13 @@ void main() {
     expect(TodoItem.fromJson(json).toJson(), json);
     expect(const TodoItem('bayar').toJson(), 'bayar');
   });
+
+  test('links in a description: http(s) only, trailing punctuation dropped, each once', () {
+    expect(linksIn('cek https://x.id/a?b=1, lalu http://b.co. Lagi: https://x.id/a?b=1 dan ftp://no'), [
+      Uri.parse('https://x.id/a?b=1'),
+      Uri.parse('http://b.co'),
+    ]);
+    expect(linksIn('tanpa link'), isEmpty);
+    expect(linksIn('(lihat https://x.id/p)'), [Uri.parse('https://x.id/p')]);
+  });
 }

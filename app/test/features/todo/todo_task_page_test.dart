@@ -7,6 +7,7 @@ import 'package:yui_companion/features/todo/view/todo_task_page.dart';
 import 'package:yui_companion/features/todo/view/widgets/add_task_card.dart';
 import 'package:yui_companion/features/todo/view/widgets/attachment_chip.dart';
 import 'package:yui_companion/features/todo/view/widgets/attachment_grid.dart';
+import 'package:yui_companion/features/todo/view/widgets/link_card.dart';
 import 'package:yui_companion/features/todo/view/widgets/todo_item_tile.dart';
 import 'package:yui_companion/features/todo/view/widgets/tree_branch.dart';
 
@@ -153,5 +154,13 @@ void main() {
     expect(t.getTopLeft(desc).dx, card);
     expect(t.getTopLeft(find.byType(AttachmentGrid)).dx, card);
     expect(find.byKey(const ValueKey('trunk')), findsOneWidget, reason: 'the line runs on beside them, no gap above the first subtask');
+  });
+
+  testWidgets('links written in the description show as cards that open them', (t) async {
+    final (_, calls) = await open(t, item: const TodoItem('proyek', desc: 'referensi https://dribbble.com/shots/1 ya'));
+    expect(find.byType(LinkCard), findsOneWidget);
+    expect(find.text('dribbble.com'), findsOneWidget);
+    await t.tap(find.byType(LinkCard));
+    expect(calls, ['open dribbble.com']);
   });
 }
