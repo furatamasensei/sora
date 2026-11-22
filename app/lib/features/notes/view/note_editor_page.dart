@@ -144,6 +144,12 @@ class _EditorState extends State<_Editor> {
                     // an active format (bold on, a list…) shows as a primary-coloured icon, not a filled button; the others are
                     // dimmed, since primary and their usual grey are about as light
                     buttonOptions: QuillSimpleToolbarButtonOptions(
+                      // the heading picker's label as the app's button labels, in the available icons' colour (quill's own is a
+                      // 13 px body style)
+                      selectHeaderStyleDropdownButton: QuillToolbarSelectHeaderStyleDropdownButtonOptions(
+                        textStyle: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
+                      ),
                       base: QuillToolbarBaseButtonOptions(
                         iconTheme: QuillIconTheme(
                           iconButtonUnselectedData: IconButtonData(
