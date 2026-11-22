@@ -147,7 +147,11 @@ class _EditorState extends State<_Editor> {
                       base: QuillToolbarBaseButtonOptions(
                         iconTheme: QuillIconTheme(
                           iconButtonUnselectedData: IconButtonData(
-                            style: fm.IconButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
+                            // 100% active, 60% available, 20% unavailable (undo with nothing to undo)
+                            style: fm.IconButton.styleFrom(
+                              foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                              disabledForegroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.2),
+                            ),
                           ),
                           iconButtonSelectedData: IconButtonData(
                             style: fm.IconButton.styleFrom(
