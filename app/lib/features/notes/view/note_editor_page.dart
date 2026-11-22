@@ -141,12 +141,19 @@ class _EditorState extends State<_Editor> {
                 child: QuillSimpleToolbar(
                   controller: _body,
                   config: QuillSimpleToolbarConfig(
-                    // an active format (bold on, a list…) shows as a primary-coloured icon, not a filled button
+                    // an active format (bold on, a list…) shows as a primary-coloured icon, not a filled button; the others are
+                    // dimmed, since primary and their usual grey are about as light
                     buttonOptions: QuillSimpleToolbarButtonOptions(
                       base: QuillToolbarBaseButtonOptions(
                         iconTheme: QuillIconTheme(
+                          iconButtonUnselectedData: IconButtonData(
+                            style: fm.IconButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
+                          ),
                           iconButtonSelectedData: IconButtonData(
-                            style: fm.IconButton.styleFrom(backgroundColor: Colors.transparent, foregroundColor: Theme.of(context).colorScheme.primary),
+                            style: fm.IconButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              foregroundColor: Theme.of(context).colorScheme.primary,
+                            ),
                           ),
                         ),
                       ),
