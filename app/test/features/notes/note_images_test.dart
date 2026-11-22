@@ -58,4 +58,49 @@ void main() {
     await repo.prefetch();
     expect(await done, ('local:p7', 'att:a7'));
   });
+
+  test('images taken out of a note, or with the note, are deleted from the server', () async {
+    final deleted = <String>[];
+    final repo = NotesRepository(
+      apiOn(ScriptedServer((m, p, b) {
+        if (m == 'DELETE') deleted.add(p);
+        return (200, <String, Object?>{});
+      })),
+      pendingDir: () async => dir,
+      retryAfter: (_) => Duration.zero,
+    );
+    await repo.save('n1', const Memo(body: 'a\n![](att:x1)\n![](att:x2)'));
+    await repo.save('n1', const Memo(body: 'a\n![](att:x2)'));
+    await Future<void>.delayed(const Duration(milliseconds: 10)); // deleted in the background
+    expect(deleted, ['/attachments/x1']);
+    await repo.save('n1', null);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(deleted, ['/attachments/x1', '/attachments/x2']);
+  });
+
+  test('an image put in and taken out before the note was saved is not kept either', () async {
+    final deleted = <String>[];
+    var uploads = 0;
+    final repo = NotesRepository(
+      apiOn(ScriptedServer((m, p, b) {
+        if (m == 'DELETE') deleted.add(p);
+        if (p == '/attachments') return (200, {'id': 'u${++uploads}'});
+        return (200, <String, Object?>{});
+      })),
+      pendingDir: () async => dir,
+      retryAfter: (_) => Duration.zero,
+    );
+    // stored already, then dropped
+    final a = repo.addImage('a.png', bytes);
+    await repo.uploaded.first;
+    repo.discard(a);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(deleted, ['/attachments/u1']);
+    // dropped while it uploads: deleted as soon as it lands
+    final b = repo.addImage('b.png', bytes);
+    repo.discard(b);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(deleted.length + (uploads == 1 ? 1 : 0), 2, reason: 'never uploaded, or deleted once stored');
+    expect(dir.listSync(), isEmpty);
+  });
 }

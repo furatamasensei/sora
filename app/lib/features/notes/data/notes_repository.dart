@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../core/network/api_client.dart';
 import 'memo.dart';
+import 'note_markdown.dart';
 
 class NotesRepository {
   NotesRepository(this._api, {Future<Directory> Function()? pendingDir, Duration Function(int attempt)? retryAfter})
@@ -46,16 +47,21 @@ class NotesRepository {
   }
 
   /// Saves one note; null deletes it.
+  /// Saves one note; null deletes it. Images it no longer has (or all, with the note) are deleted from the server.
   Future<bool> save(String id, Memo? memo) async {
     memo = memo == null ? null : _withUploaded(memo);
+    final before = _stored(_memory?[id]);
     final ok = (await _api.send('PUT', '/memos', body: {id: memo?.toJson()})).ok;
     if (ok) {
       final m = {...?_memory};
       memo == null ? m.remove(id) : m[id] = memo;
       _memory = m;
+      before.difference(_stored(memo)).forEach(discard);
     }
     return ok;
   }
+
+  static Set<String> _stored(Memo? m) => m == null ? {} : {...noteImages(m.body).where((s) => s.startsWith('att:'))};
 
   void forget() => _memory = null;
 
@@ -107,7 +113,17 @@ class NotesRepository {
     final bytes = await _images['local:$key'] ?? await f.readAsBytes();
     final mime = imageMimes[file.split('.').last] ?? 'application/octet-stream';
     for (var attempt = 0; ; attempt++) {
+      if (_dropped.remove(key)) {
+        _uploading.remove(key);
+        await f.delete();
+        return;
+      }
       final id = await uploadImage(file, mime, bytes);
+      if (id != null && _dropped.remove(key)) {
+        _uploading.remove(key);
+        await f.delete();
+        return _deleteImage(id);
+      }
       if (id != null) {
         final (local, att) = ('local:$key', 'att:$id');
         remember(att, bytes);
@@ -123,6 +139,25 @@ class NotesRepository {
       }
       await Future<void>.delayed(_retryAfter(attempt));
     }
+  }
+
+  /// Uploads given up on before they were stored (the image left the note first).
+  final _dropped = <String>{};
+
+  /// An image out of every note: deleted from the server, or, still uploading, never kept. Best effort: one left
+  /// behind only costs storage.
+  void discard(String src) {
+    final att = src.startsWith('local:') ? _done[src] : src;
+    if (att != null) {
+      unawaited(_deleteImage(att.substring(4)));
+    } else if (_uploading.contains(src.substring(6)) || !_done.containsKey(src)) {
+      _dropped.add(src.substring(6));
+    }
+  }
+
+  Future<void> _deleteImage(String id) async {
+    _images.remove('att:$id');
+    await _api.send('DELETE', '/attachments/$id');
   }
 
   Memo _withUploaded(Memo m) {

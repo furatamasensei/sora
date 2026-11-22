@@ -68,7 +68,9 @@ class _EditorState extends State<_Editor> {
 
   Future<void> _leave() async {
     if (!_deleted) {
-      await _cubit.save(widget.id, Memo(title: _title.text.trim(), body: deltaToMarkdown(_body.document.toDelta()), pinned: _pinned));
+      final body = deltaToMarkdown(_body.document.toDelta());
+      _added.difference(noteImages(body).toSet()).forEach(_repo.discard); // put in, then taken out again
+      await _cubit.save(widget.id, Memo(title: _title.text.trim(), body: body, pinned: _pinned));
     }
     if (mounted) context.pop();
   }
@@ -77,7 +79,6 @@ class _EditorState extends State<_Editor> {
 
   /// The system's image picker, then the image on its own line at the cursor at once; it uploads behind the scenes
   /// and [_uploads] swaps in its stored src.
-  // shortcut: an image taken out of a note stays stored on the server; delete unreferenced ids if storage matters.
   Future<void> _addImage() async {
     final picked = await FilePicker.pickFiles(type: FileType.image);
     if (!mounted || picked.isEmpty) return;
@@ -89,6 +90,7 @@ class _EditorState extends State<_Editor> {
     final bytes = await f.readAsBytes();
     if (!mounted) return;
     final src = _repo.addImage(f.name, bytes);
+    _added.add(src);
     final sel = _body.selection;
     final at = sel.isValid ? sel.start : _body.document.length - 1;
     _body.replaceText(at, sel.isValid ? sel.end - sel.start : 0, BlockEmbed.image(src), TextSelection.collapsed(offset: at + 1));
@@ -96,8 +98,12 @@ class _EditorState extends State<_Editor> {
 
   late final NotesRepository _repo = context.read<NotesRepository>();
 
+  /// Images put in while this page is open (their stored src once uploaded), for those taken out before saving.
+  final _added = <String>{};
+
   /// An upload done while the note is open: its stored src replaces the placeholder in the editor.
   late final StreamSubscription<(String, String)> _uploads = _repo.uploaded.listen((u) {
+    if (_added.remove(u.$1)) _added.add(u.$2);
     final off = imageOffset(_body.document.toDelta(), u.$1);
     if (off != null) _body.replaceText(off, 1, BlockEmbed.image(u.$2), null);
   });
@@ -105,6 +111,7 @@ class _EditorState extends State<_Editor> {
   Future<void> _delete() async {
     if (!await confirm(context, title: 'Hapus catatan ini?', body: 'Terhapus di semua perangkat.')) return;
     _deleted = true;
+    _added.forEach(_repo.discard); // the saved ones go with the note
     await _cubit.delete(widget.id);
     if (mounted) context.pop();
   }
