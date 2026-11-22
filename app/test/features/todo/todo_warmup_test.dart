@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
 import 'package:yui_companion/features/todo/data/todo_repository.dart';
 import 'package:yui_companion/features/todo/view/todo_lists_page.dart';
+import 'package:yui_companion/features/todo/view/todo_task_page.dart';
+import 'package:yui_companion/features/todo/view/widgets/detail_sections.dart';
 import 'package:yui_companion/features/todo/view/widgets/todo_list_card.dart';
 
 import '../../support/fake_server.dart';
@@ -33,11 +35,14 @@ void main() {
     await t.runAsync(repo.prefetch);
     final before = calls.length;
     await t.pump();
-    expect(find.byType(TodoListCard, skipOffstage: false), findsOneWidget, reason: 'built offstage once');
+    expect(find.byType(TodoListCard, skipOffstage: false), findsNWidgets(2), reason: 'the overview card and a list page, offstage');
+    expect(find.byType(TodoTaskPage, skipOffstage: false), findsOneWidget, reason: 'a task page too');
+    expect(find.byType(DetailSections, skipOffstage: false), findsNWidgets(2));
     expect(find.byType(TodoListCard), findsNothing, reason: 'never shown');
     await t.pump();
     await t.pump();
     expect(find.byType(TodoListCard, skipOffstage: false), findsNothing, reason: 'then dropped');
+    expect(find.byType(TodoTaskPage, skipOffstage: false), findsNothing);
     expect(calls.length, before, reason: 'the warm-up loads nothing');
   });
 }
