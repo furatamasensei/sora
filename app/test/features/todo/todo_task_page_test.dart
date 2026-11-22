@@ -71,8 +71,8 @@ void main() {
       expect(find.byTooltip(tip), findsNothing, reason: tip);
     }
     await t.tap(find.text('kerja'));
-    await t.tap(find.text('+ Tenggat'));
-    await t.tap(find.text('+ Lampiran'));
+    await t.tap(find.text('Tenggat'));
+    await t.tap(find.text('Lampiran'));
     await t.tap(find.text('brief.pdf'));
     expect(calls, ['tags proyek', 'due proyek', 'attach proyek', 'open brief.pdf']);
   });
@@ -81,7 +81,7 @@ void main() {
     final (cubit, calls) = await open(t);
     await cubit.setTagsAt(['proyek'], const []);
     await t.pumpAndSettle();
-    await t.tap(find.text('+ Tag'));
+    await t.tap(find.text('Tag'));
     expect(calls, ['tags proyek']);
   });
 
