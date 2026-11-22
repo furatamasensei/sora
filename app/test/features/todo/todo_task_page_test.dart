@@ -165,4 +165,21 @@ void main() {
     await t.tap(find.byType(LinkCard));
     expect(calls, ['open dribbble.com']);
   });
+
+  testWidgets('the divider has the same gap above (from the add-subtask card) as below (to the eyebrow)', (t) async {
+    await open(t);
+    final above = t.getRect(find.byType(Divider)).top - t.getRect(find.byType(AddTaskCard)).bottom;
+    final below = t.getRect(find.text('Deskripsi Task')).top - t.getRect(find.byType(Divider)).bottom;
+    expect(above, below);
+  });
+
+  testWidgets('a subtask page: the same gap from the chips', (t) async {
+    await open(t);
+    await t.tap(find.text('desain'));
+    await t.pumpAndSettle();
+    final chips = find.byType(Wrap).first;
+    final above = t.getRect(find.byType(Divider)).top - t.getRect(chips).bottom;
+    final below = t.getRect(find.text('Deskripsi Task')).top - t.getRect(find.byType(Divider)).bottom;
+    expect(above, below);
+  });
 }

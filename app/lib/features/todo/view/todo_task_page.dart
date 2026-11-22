@@ -207,7 +207,8 @@ class _TaskState extends State<_Task> {
           ),
         ],
         // below the subtasks, across the page: what the task is about and what comes with it
-        const Divider(height: 24),
+        // 16 on both sides of the line: above, the add-subtask row already leaves 8 (a subtask's page: the header 4)
+        Padding(padding: EdgeInsets.only(top: _path.length == 1 ? 8 : 12, bottom: 16), child: const Divider(height: 1)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
