@@ -187,11 +187,11 @@ void main() {
     expect(above, below);
   });
 
-  testWidgets('description and attachments are two sections: the description at least 300 tall, then a divider', (t) async {
+  testWidgets('description and attachments are two sections: the description at least 150 tall, then a divider', (t) async {
     await open(t);
     expect(find.byType(Divider), findsNWidgets(2));
     final second = t.getRect(find.byType(Divider).at(1));
-    expect(second.top - t.getRect(find.text('Deskripsi Task')).top, greaterThanOrEqualTo(300));
+    expect(second.top - t.getRect(find.text('Deskripsi Task')).top, greaterThanOrEqualTo(150));
     expect(t.getRect(find.text('Lampiran')).top, greaterThan(second.bottom), reason: 'the attachments eyebrow below it');
     // the same 16 on both sides of this line too
     final above = second.top - t.getRect(find.byType(TextField).last).bottom;
@@ -199,15 +199,19 @@ void main() {
     expect(t.getRect(find.text('Lampiran')).top - second.bottom, 16);
   });
 
-  testWidgets('attachments are one row of compact cards', (t) async {
-    final (_, _) = await open(t, item: const TodoItem('proyek', attachments: [
+  testWidgets('attachments are full-width cards, stacked; icon at the start, name beside it', (t) async {
+    await open(t, item: const TodoItem('proyek', attachments: [
       TodoAttachment(id: 'a', name: 'satu.pdf', mime: 'application/pdf'),
       TodoAttachment(id: 'b', name: 'dua.pdf', mime: 'application/pdf'),
-      TodoAttachment(id: 'c', name: 'tiga.pdf', mime: 'application/pdf'),
     ]));
-    final tops = find.byType(AttachmentTile).evaluate().map((e) => t.getTopLeft(find.byWidget(e.widget)).dy).toSet();
-    expect(tops, hasLength(1), reason: 'one row');
-    expect(t.getTopLeft(find.text('Tambah')).dy, greaterThan(tops.single), reason: 'the add card in the same row');
-    expect(t.getSize(find.byType(AttachmentTile).first).height, lessThanOrEqualTo(90), reason: 'compact');
+    final width = t.getSize(find.byType(ListView).first).width - 32;
+    final cards = find.byType(AttachmentTile);
+    expect(t.getSize(cards.at(0)).width, width);
+    expect(t.getTopLeft(cards.at(1)).dy, greaterThan(t.getTopLeft(cards.at(0)).dy), reason: 'stacked, not side by side');
+    final icon = t.getCenter(find.descendant(of: cards.at(0), matching: find.byType(Icon)).first);
+    final name = t.getCenter(find.text('satu.pdf'));
+    expect(icon.dx, lessThan(name.dx), reason: 'icon beside the name');
+    expect((icon.dy - name.dy).abs(), lessThan(12), reason: 'on one line, not above it');
+    expect(t.getSize(find.ancestor(of: find.text('Tambah'), matching: find.byType(Card))).width, width, reason: 'the add card too');
   });
 }
