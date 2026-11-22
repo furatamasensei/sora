@@ -23,7 +23,11 @@ class NoteEditorPage extends StatelessWidget {
   Widget build(BuildContext context) => BlocProvider.value(
     value: args.cubit,
     // the editor's toolbar and dialogs need their texts; only this page uses them
-    child: Localizations.override(context: context, delegates: const [FlutterQuillLocalizations.delegate], child: _Editor(id: args.id)),
+    child: Localizations.override(
+      context: context,
+      delegates: const [FlutterQuillLocalizations.delegate],
+      child: _Editor(id: args.id),
+    ),
   );
 }
 
@@ -108,28 +112,24 @@ class _EditorState extends State<_Editor> {
                   ),
                 ),
               ),
-              // only what markdown can keep; on the to-do card's background
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                clipBehavior: Clip.antiAlias,
-                child: QuillSimpleToolbar(
-                    controller: _body,
-                    config: const QuillSimpleToolbarConfig(
-                      color: Colors.transparent,
-                      multiRowsDisplay: false,
-                      showFontFamily: false,
-                      showFontSize: false,
-                      showUnderLineButton: false,
-                      showColorButton: false,
-                      showBackgroundColorButton: false,
-                      showClearFormat: false,
-                      showCodeBlock: false,
-                      showIndent: false,
-                      showSearchButton: false,
-                      showSubscript: false,
-                      showSuperscript: false,
-                      showDividers: false,
-                  ),
+              // only what markdown can keep; in the to-do cards' colour (a Material 3 card's default)
+              QuillSimpleToolbar(
+                controller: _body,
+                config: QuillSimpleToolbarConfig(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  multiRowsDisplay: false,
+                  showFontFamily: false,
+                  showFontSize: false,
+                  showUnderLineButton: false,
+                  showColorButton: false,
+                  showBackgroundColorButton: false,
+                  showClearFormat: false,
+                  showCodeBlock: false,
+                  showIndent: false,
+                  showSearchButton: false,
+                  showSubscript: false,
+                  showSuperscript: false,
+                  showDividers: false,
                 ),
               ),
             ],
