@@ -247,15 +247,14 @@ class _FilterSheet extends StatelessWidget {
   };
   static const _by = {By.me: (TablerIcons.user, 'Saya'), By.sora: (TablerIcons.sparkles, 'Sora')};
 
-  /// A filter option: Material's chip at its default size, in the to-do chips' look (a pill without a border, the
-  /// same fills; a tag keeps its colour wash). A tap toggles it.
+  /// A filter option: Material's chip at its default size, in the to-do chips' look (a pill without a border, one
+  /// fill for every option; a tag shows its colour only as the dot). A tap toggles it.
   static Widget _option(
     BuildContext context, {
     required bool selected,
     required VoidCallback onTap,
     required String label,
     required Widget avatar,
-    Color? tint,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return FilterChip(
@@ -266,8 +265,8 @@ class _FilterSheet extends StatelessWidget {
       showCheckmark: false,
       shape: const StadiumBorder(),
       side: BorderSide.none,
-      backgroundColor: tint?.withValues(alpha: 0.16) ?? scheme.surfaceContainerHigh,
-      selectedColor: tint?.withValues(alpha: 0.45) ?? scheme.primaryContainer,
+      backgroundColor: scheme.surfaceContainerHigh,
+      selectedColor: scheme.primaryContainer,
     );
   }
 
@@ -302,7 +301,6 @@ class _FilterSheet extends StatelessWidget {
                     onTap: () => cubit.setFilter(f.copyWith(tags: f.tags.contains(t) ? ({...f.tags}..remove(t)) : {...f.tags, t})),
                     label: t,
                     avatar: CircleAvatar(backgroundColor: tagColor(s.tags[t]), radius: 5),
-                    tint: tagColor(s.tags[t]),
                   ),
               ]),
             section('Tenggat', [
