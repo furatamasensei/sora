@@ -180,33 +180,6 @@ class _TaskState extends State<_Task> {
                 GestureDetector(onTap: () => _actions.tags(_path, item), child: TagChip(t, color: widget.args.tags[t])),
           ],
         ),
-        _OnTrunk(
-          // a top-level task's subtasks hang below: its line runs on from the header beside these, which start where
-          // the subtask cards do (40)
-          trunk: _path.length == 1,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Description(text: item.desc, onSave: (d) => _cubit.setDescAt(_path, d)),
-              // links written in the description, as cards that open them
-              for (final u in linksIn(item.desc))
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: LinkCard(u, onTap: () => _actions.openAttachment(TodoAttachment(url: u.toString(), name: u.host))),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 12),
-                child: AttachmentGrid(
-                  attachments: item.attachments,
-                  preview: _actions.preview,
-                  onOpen: _actions.openAttachment,
-                  onRemove: (a) => _actions.removeAttachment(_path, a),
-                  onAdd: () => _actions.attach(_path),
-                ),
-              ),
-            ],
-          ),
-        ),
         // subtasks nest one level: only a top-level task has them; the same tiles as in the list
         if (_path.length == 1) ...[
           ReorderableListView(
@@ -233,12 +206,39 @@ class _TaskState extends State<_Task> {
             ),
           ),
         ],
+        // below the subtasks, across the page: what the task is about and what comes with it
+        const Divider(height: 24),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Description(text: item.desc, onSave: (d) => _cubit.setDescAt(_path, d)),
+              // links written in the description, as cards that open them
+              for (final u in linksIn(item.desc))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: LinkCard(u, onTap: () => _actions.openAttachment(TodoAttachment(url: u.toString(), name: u.host))),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 12),
+                child: AttachmentGrid(
+                  attachments: item.attachments,
+                  preview: _actions.preview,
+                  onOpen: _actions.openAttachment,
+                  onRemove: (a) => _actions.removeAttachment(_path, a),
+                  onAdd: () => _actions.attach(_path),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
 }
 
-/// The task's optional description: written in place under the title, saved when the field is left.
+/// The task's optional description: written in place below the subtasks, saved when the field is left.
 class _Description extends StatefulWidget {
   const _Description({required this.text, required this.onSave});
   final String text;
@@ -276,7 +276,7 @@ class _DescriptionState extends State<_Description> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12),
+    padding: const EdgeInsets.only(top: 4),
     child: TextField(
       controller: _text,
       focusNode: _focus,
@@ -288,33 +288,4 @@ class _DescriptionState extends State<_Description> {
       onTapOutside: (_) => _focus.unfocus(),
     ),
   );
-}
-
-/// The page's content between header and subtasks: on the tree line (x 28) with its left edge at the subtask cards'
-/// (40) when subtasks follow; else at the page's 16.
-class _OnTrunk extends StatelessWidget {
-  const _OnTrunk({required this.trunk, required this.child});
-  final bool trunk;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final padded = Padding(padding: EdgeInsetsDirectional.fromSTEB(trunk ? 40 : 16, 0, 16, 0), child: child);
-    if (!trunk) return padded;
-    final scheme = Theme.of(context).colorScheme;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // the same line as [TreeBranch] draws; it reaches up 4 under the chips, like the list page's first row
-        PositionedDirectional(
-          key: const ValueKey('trunk'),
-          start: 28 - 0.75,
-          top: -4,
-          bottom: 0,
-          child: Container(width: 1.5, color: Color.alphaBlend(scheme.outlineVariant.withValues(alpha: 0.5), Theme.of(context).scaffoldBackgroundColor)),
-        ),
-        padded,
-      ],
-    );
-  }
 }

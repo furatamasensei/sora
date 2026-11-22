@@ -147,13 +147,15 @@ void main() {
     expect(cubit.state.items.single.desc, 'pakai Figma');
   });
 
-  testWidgets('description and attachments sit on the subtasks\' trunk: their left edge is the subtask cards\'', (t) async {
+  testWidgets('reading order: title, chips, subtasks, then a full-width divider, description and attachments', (t) async {
     await open(t);
     final desc = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Tambahkan deskripsi…');
-    final card = t.getTopLeft(find.byType(TodoItemTile)).dx;
-    expect(t.getTopLeft(desc).dx, card);
-    expect(t.getTopLeft(find.byType(AttachmentGrid)).dx, card);
-    expect(find.byKey(const ValueKey('trunk')), findsOneWidget, reason: 'the line runs on beside them, no gap above the first subtask');
+    final y = [find.text('proyek'), find.text('kerja'), find.byType(TodoItemTile), find.byType(Divider), desc, find.byType(AttachmentGrid)]
+        .map((f) => t.getTopLeft(f.first).dy)
+        .toList();
+    expect(y, [...y]..sort(), reason: '$y');
+    final page = t.getSize(find.byType(ListView).first).width;
+    expect(t.getSize(find.byType(Divider)).width, page, reason: 'full width');
   });
 
   testWidgets('links written in the description show as cards that open them', (t) async {
