@@ -86,55 +86,62 @@ class _EditorState extends State<_Editor> {
           if (_old != null) IconButton(tooltip: 'Hapus catatan', icon: const Icon(TablerIcons.trash), onPressed: _delete),
         ],
       ),
-      body: Readable(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            children: [
-              TextField(
-                controller: _title,
-                style: Theme.of(context).textTheme.titleLarge,
-                decoration: const InputDecoration(hintText: 'Judul', border: InputBorder.none),
-              ),
-              Expanded(
-                child: QuillEditor.basic(
-                  controller: _body,
-                  config: QuillEditorConfig(
-                    placeholder: 'Tulis catatan…',
-                    autoFocus: _old == null,
-                    expands: true,
-                    padding: const EdgeInsets.only(top: 8, bottom: 16),
-                    // markdown marks as you type; flutter_quill flags these experimental
-                    // ignore: experimental_member_use
-                    characterShortcutEvents: standardCharactersShortcutEvents,
-                    // ignore: experimental_member_use
-                    spaceShortcutEvents: standardSpaceShorcutEvents,
-                  ),
+      body: Column(
+        children: [
+          Expanded(
+            child: Readable(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: _title,
+                      style: Theme.of(context).textTheme.titleLarge,
+                      decoration: const InputDecoration(hintText: 'Judul', border: InputBorder.none),
+                    ),
+                    Expanded(
+                      child: QuillEditor.basic(
+                        controller: _body,
+                        config: QuillEditorConfig(
+                          placeholder: 'Tulis catatan…',
+                          autoFocus: _old == null,
+                          expands: true,
+                          padding: const EdgeInsets.only(top: 8, bottom: 16),
+                          // markdown marks as you type; flutter_quill flags these experimental
+                          // ignore: experimental_member_use
+                          characterShortcutEvents: standardCharactersShortcutEvents,
+                          // ignore: experimental_member_use
+                          spaceShortcutEvents: standardSpaceShorcutEvents,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              // only what markdown can keep; in the to-do cards' colour (a Material 3 card's default)
-              QuillSimpleToolbar(
-                controller: _body,
-                config: QuillSimpleToolbarConfig(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  multiRowsDisplay: false,
-                  showFontFamily: false,
-                  showFontSize: false,
-                  showUnderLineButton: false,
-                  showColorButton: false,
-                  showBackgroundColorButton: false,
-                  showClearFormat: false,
-                  showCodeBlock: false,
-                  showIndent: false,
-                  showSearchButton: false,
-                  showSubscript: false,
-                  showSuperscript: false,
-                  showDividers: false,
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          // full width, under the page's readable column: only what markdown can keep, in the to-do cards' colour
+          // (a Material 3 card's default)
+          QuillSimpleToolbar(
+            controller: _body,
+            config: QuillSimpleToolbarConfig(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              multiRowsDisplay: false,
+              showFontFamily: false,
+              showFontSize: false,
+              showUnderLineButton: false,
+              showColorButton: false,
+              showBackgroundColorButton: false,
+              showClearFormat: false,
+              showCodeBlock: false,
+              showIndent: false,
+              showSearchButton: false,
+              showSubscript: false,
+              showSuperscript: false,
+              showDividers: false,
+            ),
+          ),
+        ],
       ),
     ),
   );
