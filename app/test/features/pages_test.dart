@@ -1,7 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as fm;
-import 'package:flutter_quill/flutter_quill.dart' show Attribute, BlockEmbed, ChangeSource, QuillEditor, QuillRawEditor, QuillRawEditorState;
+import 'package:flutter_quill/flutter_quill.dart' show Attribute, BlockEmbed, ChangeSource, Embed, QuillEditor, QuillRawEditor, QuillRawEditorState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
@@ -33,7 +33,10 @@ class Store {
     'a': {'title': 'Rapat', 'body': 'budget Q1', 'updated': 1},
   };
 
+  final deleted = <String>[];
+
   (int, Object?) handle(String m, String p, Object? b) {
+    if (m == 'DELETE') deleted.add(p);
     final store = switch (p) { '/notes' => notes, '/settings' => settings, _ => memos };
     if (m == 'PUT') {
       for (final e in (b as Map).entries) {
@@ -44,8 +47,8 @@ class Store {
   }
 }
 
-Future<Store> pump(WidgetTester t, String start) async {
-  final store = Store();
+Future<Store> pump(WidgetTester t, String start, {Store? store}) async {
+  store ??= Store();
   final ApiClient api = apiOn(ScriptedServer(store.handle));
   final GoogleAuth google = NoGoogle();
   final router = GoRouter(
@@ -152,6 +155,21 @@ void main() {
     final body = store.memos.values.whereType<Map>().firstWhere((m) => m['title'] == 'Foto')['body'];
     expect(body, 'teks\n![](att:img1)');
     expect(find.byType(NoteImage), findsOneWidget, reason: 'the card shows the first image');
+  });
+
+  testWidgets('notes: an image taken out in the editor is deleted from the server', (t) async {
+    final store = Store()..memos['p'] = {'title': 'Foto', 'body': 'teks\n![](att:old1)', 'updated': 2};
+    await pump(t, '/notes', store: store);
+    await t.tap(find.text('Foto'));
+    await t.pumpAndSettle();
+    final c = t.widget<QuillEditor>(find.byType(QuillEditor)).controller;
+    final at = c.document.toPlainText().indexOf(Embed.kObjectReplacementCharacter);
+    c.replaceText(at, 1, '', null);
+    await t.pump();
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect((store.memos['p']! as Map)['body'], isNot(contains('old1')));
+    expect(store.deleted, ['/attachments/old1']);
   });
 
   testWidgets('to-do: a tap on a list opens its page, with the same tasks and add row', (t) async {
