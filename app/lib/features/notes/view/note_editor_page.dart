@@ -87,6 +87,8 @@ class _EditorState extends State<_Editor> {
         ],
       ),
       body: Column(
+        // the toolbar's colour spans the screen
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             child: Readable(
@@ -120,25 +122,27 @@ class _EditorState extends State<_Editor> {
               ),
             ),
           ),
-          // full width, under the page's readable column: only what markdown can keep, in the to-do cards' colour
-          // (a Material 3 card's default)
-          QuillSimpleToolbar(
-            controller: _body,
-            config: QuillSimpleToolbarConfig(
-              color: Theme.of(context).colorScheme.surfaceContainerLow,
-              multiRowsDisplay: false,
-              showFontFamily: false,
-              showFontSize: false,
-              showUnderLineButton: false,
-              showColorButton: false,
-              showBackgroundColorButton: false,
-              showClearFormat: false,
-              showCodeBlock: false,
-              showIndent: false,
-              showSearchButton: false,
-              showSubscript: false,
-              showSuperscript: false,
-              showDividers: false,
+          // full width, under the page's readable column, in the to-do cards' colour (a Material 3 card's default).
+          // Only what markdown can keep; wrapped onto a second row rather than scrolled, so every button shows on a phone.
+          ColoredBox(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            child: QuillSimpleToolbar(
+              controller: _body,
+              config: QuillSimpleToolbarConfig(
+                multiRowsDisplay: true,
+                showFontFamily: false,
+                showFontSize: false,
+                showUnderLineButton: false,
+                showColorButton: false,
+                showBackgroundColorButton: false,
+                showClearFormat: false,
+                showCodeBlock: false,
+                showIndent: false,
+                showSearchButton: false,
+                showSubscript: false,
+                showSuperscript: false,
+                showDividers: false,
+              ),
             ),
           ),
         ],
