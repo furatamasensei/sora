@@ -21,22 +21,32 @@ Color? dueColor(DateTime? due) {
 
 /// A tag on a task: a coloured dot and its name, quiet enough to sit under the text.
 class TagChip extends StatelessWidget {
-  const TagChip(this.name, {super.key, this.color});
+  const TagChip(this.name, {super.key, this.color, this.selected = false});
   final String name;
   final String? color;
+
+  /// Chosen (a filter option): a stronger wash of its colour and bold text.
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final c = tagColor(color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: c.withValues(alpha: selected ? 0.45 : 0.16), borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
           const SizedBox(width: 4),
-          Text(name, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          Text(
+            name,
+            style: TextStyle(
+              fontSize: 11,
+              color: selected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
+              fontWeight: selected ? FontWeight.w600 : null,
+            ),
+          ),
         ],
       ),
     );

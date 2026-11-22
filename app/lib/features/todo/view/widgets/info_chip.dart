@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The one chip look under a task: icon and short text on a pill (date, time, attachment, "+ add").
 class InfoChip extends StatelessWidget {
-  const InfoChip({super.key, required this.icon, required this.text, this.color, this.maxTextWidth});
+  const InfoChip({super.key, required this.icon, required this.text, this.color, this.maxTextWidth, this.selected = false});
   final IconData icon;
   final String text;
 
@@ -12,10 +12,13 @@ class InfoChip extends StatelessWidget {
   /// Long names (files) are cut with an ellipsis.
   final double? maxTextWidth;
 
+  /// Chosen (a filter option): the primary container fill.
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fg = color ?? scheme.onSurfaceVariant;
+    final fg = color ?? (selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant);
     final label = Text(
       text,
       overflow: TextOverflow.ellipsis,
@@ -23,7 +26,7 @@ class InfoChip extends StatelessWidget {
     );
     return Container(
       padding: const EdgeInsets.fromLTRB(5, 2, 7, 2),
-      decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -12,6 +12,7 @@ import '../data/todo_filter.dart';
 import '../data/todo_repository.dart';
 import 'widgets/add_task_card.dart';
 import 'todo_task_page.dart';
+import 'widgets/info_chip.dart';
 import 'widgets/tag_chip.dart';
 import 'widgets/todo_list_card.dart';
 
@@ -240,8 +241,16 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
 class _FilterSheet extends StatelessWidget {
   const _FilterSheet();
 
-  static const _due = {Due.overdue: 'Terlambat', Due.today: 'Hari ini', Due.week: '7 hari ke depan'};
-  static const _by = {By.me: 'Saya', By.sora: 'Sora'};
+  static const _due = {
+    Due.overdue: (TablerIcons.alertTriangle, 'Terlambat'),
+    Due.today: (TablerIcons.calendarEvent, 'Hari ini'),
+    Due.week: (TablerIcons.calendarWeek, '7 hari ke depan'),
+  };
+  static const _by = {By.me: (TablerIcons.user, 'Saya'), By.sora: (TablerIcons.sparkles, 'Sora')};
+
+  /// A to-do chip as a filter option: tap toggles it.
+  static Widget _option({required bool selected, required VoidCallback onTap, required Widget child}) =>
+      Semantics(button: true, selected: selected, child: GestureDetector(onTap: onTap, child: child));
 
   @override
   Widget build(BuildContext context) => BlocBuilder<TodoListsCubit, TodoListsState>(
@@ -268,27 +277,26 @@ class _FilterSheet extends StatelessWidget {
             if (s.tags.isNotEmpty)
               section('Tag', [
                 for (final t in s.tags.keys)
-                  FilterChip(
-                    label: Text(t),
-                    avatar: CircleAvatar(backgroundColor: tagColor(s.tags[t]), radius: 5),
+                  _option(
                     selected: f.tags.contains(t),
-                    onSelected: (on) => cubit.setFilter(f.copyWith(tags: on ? {...f.tags, t} : ({...f.tags}..remove(t)))),
+                    onTap: () => cubit.setFilter(f.copyWith(tags: f.tags.contains(t) ? ({...f.tags}..remove(t)) : {...f.tags, t})),
+                    child: TagChip(t, color: s.tags[t], selected: f.tags.contains(t)),
                   ),
               ]),
             section('Tenggat', [
               for (final e in _due.entries)
-                ChoiceChip(
-                  label: Text(e.value),
+                _option(
                   selected: f.due == e.key,
-                  onSelected: (on) => cubit.setFilter(f.copyWith(due: on ? e.key : Due.any)),
+                  onTap: () => cubit.setFilter(f.copyWith(due: f.due == e.key ? Due.any : e.key)),
+                  child: InfoChip(icon: e.value.$1, text: e.value.$2, selected: f.due == e.key),
                 ),
             ]),
             section('Dibuat oleh', [
               for (final e in _by.entries)
-                ChoiceChip(
-                  label: Text(e.value),
+                _option(
                   selected: f.by == e.key,
-                  onSelected: (on) => cubit.setFilter(f.copyWith(by: on ? e.key : By.any)),
+                  onTap: () => cubit.setFilter(f.copyWith(by: f.by == e.key ? By.any : e.key)),
+                  child: InfoChip(icon: e.value.$1, text: e.value.$2, selected: f.by == e.key),
                 ),
             ]),
             Padding(
