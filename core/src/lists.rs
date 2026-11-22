@@ -27,11 +27,34 @@ pub struct NotesSync<'a> {
 }
 
 impl NotesSync<'_> {
-    fn call(&self, method: &str, body: Option<&Value>) -> Result<Value, String> {
+    fn send(&self, url: &str, method: &str, body: Option<&Value>) -> Result<(u16, Vec<u8>), String> {
         let auth = format!("Bearer {}", self.key);
         let h = [("Authorization", auth.as_str()), ("User-Agent", crate::net::UA), ("Content-Type", "application/json")];
         let body = body.map(|b| b.to_string().into_bytes()).unwrap_or_default();
-        crate::net::json_reply(self.url, self.http.send(method, self.url, &h, &body))
+        self.http.send(method, url, &h, &body)
+    }
+
+    fn call(&self, method: &str, body: Option<&Value>) -> Result<Value, String> {
+        crate::net::json_reply(self.url, self.send(self.url, method, body))
+    }
+
+    /// The account's settings next to `/notes` (tag colours `todo_tags`, the lists' own `todo_meta`), `{}` when it
+    /// has none yet; None when this device may not read them (glasses) or the server is out of reach.
+    fn settings(&self) -> Option<Map<String, Value>> {
+        match self.send(&self.settings_url(), "GET", None) {
+            Ok((200, b)) => serde_json::from_slice(&b).ok(),
+            Ok((404, _)) => Some(Map::new()),
+            _ => None,
+        }
+    }
+
+    /// Replaces the settings keys in `update`; the others stay.
+    fn put_settings(&self, update: Value) -> bool {
+        matches!(self.send(&self.settings_url(), "PUT", Some(&update)), Ok((200..=299, _)))
+    }
+
+    fn settings_url(&self) -> String {
+        format!("{}/settings", self.url.trim_end_matches("/notes"))
     }
 }
 
@@ -39,7 +62,8 @@ pub fn spec() -> Value {
     let step = json!({"type": "object", "properties": {
         "text": {"type": "string", "description": "Short, clear title: a few words, verb first (\"Sewa truk\", \"Bayar listrik\"), at most 60 characters."},
         "desc": {"type": "string", "description": "Every detail behind the title: how, where, who, amounts, links, notes, what the user said about it."},
-        "due": {"type": "string", "description": "Optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); with a time the user is also reminded then."}
+        "due": {"type": "string", "description": "Optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); with a time the user is also reminded then."},
+        "tags": {"type": "array", "items": {"type": "string"}, "description": "0-2 broad tags the user filters by (kerja, rumah, keuangan, penting)."}
     }, "required": ["text"]});
     let mut task = step.clone();
     task["properties"]["sub"] = json!({"type": "array", "items": step, "description": "Its subtasks: the steps of this task. One level only: a subtask has no subtasks."});
@@ -58,10 +82,23 @@ pub fn spec() -> Value {
             subtask cannot have its own subtasks, so when a step needs more detail write it in that subtask's `desc`, or make \
             the step a task of its own. Titles in one list (and subtasks in one task) are distinct. Use the list the user names; \
             a new plan without one gets a short list name after its goal. Adding steps to an existing task: `show`, then `add` \
-            with `parent`.",
+            with `parent`.\n\
+            Priority: put tasks in priority order, first what is most urgent or important (nearest deadline, what other tasks \
+            wait on), unless the user gave their own order; subtasks in the order they are done. To re-prioritise a list (or a \
+            task's subtasks) use ONE `reorder` call with the full new order.\n\
+            Due dates: set `due` only when the user gives or clearly implies a deadline; never invent one. Work dates out from \
+            the current date and time in your instructions (\"besok\" = tomorrow, a weekday name = its next coming day, \"lusa\" = \
+            the day after tomorrow). Add a time only when the user says one (\"jam 9\", \"jam 4 sore\" = 16:00), in their local \
+            24-hour time; a date alone means by the end of that day. A subtask is due no later than its task. A reply's \
+            `past_due` names items whose deadline has already passed: fix the date if you worked it out wrong.\n\
+            Tags: 0-2 per task, broad themes the user would filter by (kerja, rumah, keuangan, kesehatan); a priority the user \
+            names (penting, mendesak) is a tag too. Reuse the user's existing tags (`all_tags` when unsure) before making new \
+            ones; a tag is one or two words, never the list's own name. New tags get a colour by themselves; `color_tag`, \
+            `rename_tag` and `delete_tag` manage them across all lists.",
         "parameters": {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["add", "show", "update", "check", "uncheck", "remove", "clear", "delete_list", "all_lists"],
-                "description": "add items, show a list, update one item (text, desc and/or due), check/uncheck it as done (a task's check covers its subtasks), remove it, clear a list, delete a whole list, or name all lists."},
+            "action": {"type": "string", "enum": ["add", "show", "update", "check", "uncheck", "remove", "reorder", "clear", "delete_list", "all_lists",
+                "all_tags", "rename_tag", "delete_tag", "color_tag"],
+                "description": "add items, show a list, update one item (text, desc, due and/or tags), check/uncheck it as done (a task's check covers its subtasks), remove it, reorder a list's tasks (or with `item` its subtasks), clear a list, delete a whole list, name all lists; all_tags names the tags with their colours and use, rename_tag/delete_tag/color_tag change one tag everywhere."},
             "list": {"type": "string", "description": "List name as the user says it, in their language (e.g. 'shopping', 'belanja', '買い物'). Not needed for all_lists."},
             "items": {"type": "array", "items": task, "description": "add: the new tasks, with their subtasks."},
             "parent": {"type": "string", "description": "add: put `items` under this existing task (its number from show or exact title) as its subtasks."},
@@ -69,7 +106,12 @@ pub fn spec() -> Value {
             "sub": {"type": "string", "description": "update/check/uncheck/remove: a subtask of `item`, by its number within that task (1 = first) or its exact title."},
             "new_text": {"type": "string", "description": "update: the new short title."},
             "desc": {"type": "string", "description": "add (with `item`)/update: the details behind the title. \"none\" removes it on update."},
-            "due": {"type": "string", "description": "add (with `item`)/update: optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); with a time the user is also reminded then. \"none\" removes it."}
+            "due": {"type": "string", "description": "add (with `item`)/update: optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); with a time the user is also reminded then. \"none\" removes it."},
+            "tags": {"type": "array", "items": {"type": "string"}, "description": "add (with `item`)/update: the item's tags; on update the full new set ([] removes them all)."},
+            "order": {"type": "array", "items": {"type": "integer"}, "description": "reorder: every current number from show, in the new order (e.g. [3, 1, 2])."},
+            "tag": {"type": "string", "description": "rename_tag/delete_tag/color_tag: the tag."},
+            "new_tag": {"type": "string", "description": "rename_tag: its new name (an existing tag's name merges the two)."},
+            "color": {"type": "string", "enum": PALETTE.map(|(n, _)| n), "description": "color_tag: the new colour."}
         }, "required": ["action"]}}})
 }
 
@@ -101,8 +143,108 @@ fn check_new(siblings: &[Item], text: &str) -> Result<(), String> {
     }
 }
 
-/// One new item from the model, `{text, desc?, due?, sub?}`; `sub` only on a task, as the app nests one level.
-fn new_item(v: &Value, task: bool) -> Result<Item, String> {
+/// The app's tag colours, by the names the model uses.
+const PALETTE: [(&str, &str); 8] = [
+    ("red", "#E57373"),
+    ("orange", "#FFB74D"),
+    ("yellow", "#FFD54F"),
+    ("green", "#81C784"),
+    ("cyan", "#4DD0E1"),
+    ("blue", "#64B5F6"),
+    ("purple", "#9575CD"),
+    ("pink", "#F06292"),
+];
+
+/// A tag as one or two words fit a chip.
+const TAG_MAX: usize = 24;
+
+/// `tags` as given (an array of names), each under the spelling the account already uses for it.
+fn tags_of(v: &Value, known: &[String]) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = vec![];
+    for t in v.as_array().into_iter().flatten().filter_map(Value::as_str) {
+        let t = t.trim().trim_start_matches('#').trim();
+        if t.is_empty() {
+            continue;
+        }
+        if t.chars().count() > TAG_MAX {
+            return Err(format!("tag \"{t}\" is too long; a tag is one or two words (at most {TAG_MAX} characters)"));
+        }
+        let t = known.iter().find(|k| k.to_lowercase() == t.to_lowercase()).cloned().unwrap_or_else(|| t.to_string());
+        if !out.iter().any(|o| o.to_lowercase() == t.to_lowercase()) {
+            out.push(t);
+        }
+    }
+    Ok(out)
+}
+
+/// Every tag on the lists' items and subtasks, with how many carry it.
+fn used_tags(lists: &Lists) -> Vec<(String, usize)> {
+    let mut out: Vec<(String, usize)> = vec![];
+    for name in lists.keys() {
+        for it in items(lists, name) {
+            for t in it.tags.iter().chain(it.sub.iter().flat_map(|c| &c.tags)) {
+                match out.iter_mut().find(|(n, _)| n == t) {
+                    Some((_, c)) => *c += 1,
+                    None => out.push((t.clone(), 1)),
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Changes one tag on every item and subtask (`to` None removes it); the names of the lists that changed.
+fn retag(lists: &mut Lists, tag: &str, to: Option<&str>) -> Vec<String> {
+    let mut changed = vec![];
+    let names: Vec<String> = lists.keys().cloned().collect();
+    for name in names {
+        let mut cur = items(lists, &name);
+        let mut hit = false;
+        for it in &mut cur {
+            hit |= swap_tag(&mut it.tags, tag, to);
+            for c in &mut it.sub {
+                hit |= swap_tag(&mut c.tags, tag, to);
+            }
+        }
+        if hit {
+            lists.insert(name.clone(), to_json(&cur));
+            changed.push(name);
+        }
+    }
+    changed
+}
+
+/// Renames (or with `to` None removes) `tag` in one tag list, without doubling a name; whether it was there.
+fn swap_tag(tags: &mut Vec<String>, tag: &str, to: Option<&str>) -> bool {
+    let Some(i) = tags.iter().position(|t| t == tag) else { return false };
+    tags.remove(i);
+    if let Some(to) = to.filter(|to| !tags.iter().any(|t| t == to)) {
+        tags.insert(i, to.to_string());
+    }
+    true
+}
+
+/// A step that falls due after the task it belongs to (a date alone runs to the end of that day).
+fn due_after(step: &str, task: &str) -> bool {
+    if step.len() < 10 || task.len() < 10 {
+        return false;
+    }
+    step[..10] > task[..10] || (step.contains('T') && task.contains('T') && step > task)
+}
+
+fn check_step_due(task: &Item, step: &Item) -> Result<(), String> {
+    match due_after(&step.due, &task.due) {
+        true => Err(format!(
+            "subtask \"{}\" is due {}, after its task \"{}\" ({}); a step must be done by its task's deadline",
+            step.text, step.due, task.text, task.due
+        )),
+        false => Ok(()),
+    }
+}
+
+/// One new item from the model, `{text, desc?, due?, tags?, sub?}`; `sub` only on a task, as the app nests one
+/// level. `known` are the account's tags, whose spelling a new tag takes.
+fn new_item(v: &Value, task: bool, known: &[String]) -> Result<Item, String> {
     let s = |k: &str| v[k].as_str().unwrap_or("").trim().to_string();
     let (text, due) = (s("text"), s("due"));
     check_title(&text)?;
@@ -111,14 +253,15 @@ fn new_item(v: &Value, task: bool) -> Result<Item, String> {
     if !task && !steps.is_empty() {
         return Err(format!("\"{text}\" is a subtask: subtasks nest one level only; put its steps in its `desc` or make it a task"));
     }
-    let mut sub: Vec<Item> = vec![];
-    for c in steps {
-        let c = new_item(c, false)?;
-        check_new(&sub, &c.text)?;
-        sub.push(c);
-    }
     let due = if due == "none" { String::new() } else { due };
-    Ok(Item { text, desc: s("desc"), due, by: "sora".into(), sub, ..Default::default() })
+    let mut it = Item { text, desc: s("desc"), due, tags: tags_of(&v["tags"], known)?, by: "sora".into(), ..Default::default() };
+    for c in steps {
+        let c = new_item(c, false, known)?;
+        check_new(&it.sub, &c.text)?;
+        check_step_due(&it, &c)?;
+        it.sub.push(c);
+    }
+    Ok(it)
 }
 
 /// One list item. Stored as plain text when it is only text (what older builds read and write), else as
@@ -346,6 +489,123 @@ pub fn run(sync: Option<NotesSync>, host: &dyn Host, action: &str, list: &str, i
     run_args(sync, host, &json!({"action": action, "list": list, "item": item, "new_text": new_text}))
 }
 
+/// Saves `lists` on this device and sends the `names`d ones up; false when they stay pending (offline), to go
+/// with the next call that reaches the server.
+fn commit(sync: Option<&NotesSync>, host: &dyn Host, lists: &Lists, names: &[String]) -> Result<bool, String> {
+    save(host, LOCAL, Value::Object(lists.clone()))?;
+    let Some(s) = sync.filter(|_| !names.is_empty()) else { return Ok(true) };
+    let up: Lists = names.iter().map(|n| (n.clone(), lists.get(n).cloned().unwrap_or(json!([])))).collect();
+    if s.call("PUT", Some(&Value::Object(up))).is_ok() {
+        return Ok(true);
+    }
+    let mut pending = load_pending(host);
+    for n in names {
+        if !pending.contains(n) {
+            pending.push(n.clone());
+        }
+    }
+    save(host, PENDING, json!(pending))?;
+    Ok(false)
+}
+
+fn color_name(hex: &str) -> Option<&'static str> {
+    PALETTE.iter().find(|(_, h)| h.eq_ignore_ascii_case(hex)).map(|(n, _)| *n)
+}
+
+/// Gives each tag on `cur` that has no colour yet the palette colour the account uses least; the new ones by name.
+fn colour_new_tags(sync: &NotesSync, cur: &[Item]) -> Option<Map<String, Value>> {
+    let tagged: Vec<&String> = cur.iter().flat_map(|i| i.tags.iter().chain(i.sub.iter().flat_map(|c| &c.tags))).collect();
+    if tagged.is_empty() {
+        return None;
+    }
+    let settings = sync.settings()?;
+    let mut colors = settings.get("todo_tags").and_then(Value::as_object).cloned().unwrap_or_default();
+    let mut new = Map::new();
+    for t in tagged {
+        if colors.keys().any(|k| k.to_lowercase() == t.to_lowercase()) {
+            continue;
+        }
+        let uses = |hex: &str| colors.values().filter(|v| v.as_str().is_some_and(|c| c.eq_ignore_ascii_case(hex))).count();
+        let (name, hex) = PALETTE.iter().min_by_key(|(_, hex)| uses(hex)).copied().unwrap_or(PALETTE[0]);
+        colors.insert(t.clone(), json!(hex));
+        new.insert(t.clone(), json!(name));
+    }
+    (!new.is_empty() && sync.put_settings(json!({ "todo_tags": colors }))).then_some(new)
+}
+
+/// `all_tags`, `rename_tag`, `delete_tag`, `color_tag`: one tag across every list, its colour and the lists' own tags.
+fn tag_action(sync: Option<&NotesSync>, host: &dyn Host, lists: &mut Lists, action: &str, args: &Value) -> Result<String, String> {
+    let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
+    let mut settings = sync.and_then(NotesSync::settings);
+    let mut colors = settings.as_ref().and_then(|m| m.get("todo_tags")).and_then(Value::as_object).cloned().unwrap_or_default();
+    let used = used_tags(lists);
+    if action == "all_tags" {
+        let mut out = Map::new();
+        for (n, c) in &used {
+            out.insert(n.clone(), json!({"color": colors.get(n).and_then(Value::as_str).and_then(color_name), "tasks": c}));
+        }
+        for (n, v) in &colors {
+            out.entry(n.clone()).or_insert_with(|| json!({"color": v.as_str().and_then(color_name), "tasks": 0}));
+        }
+        return Ok(json!({ "tags": out }).to_string());
+    }
+    if sync.is_some() && settings.is_none() {
+        return Err("tag colours and names are managed from the phone app (or once back online); tagging tasks still works here".into());
+    }
+    let mut all: Vec<String> = used.into_iter().map(|(n, _)| n).collect();
+    all.extend(colors.keys().filter(|k| !all.contains(k)).cloned().collect::<Vec<_>>());
+    let want = arg("tag");
+    let want = want.trim_start_matches('#').trim();
+    let tag = all.iter().find(|t| t.to_lowercase() == want.to_lowercase()).cloned().ok_or(format!("no tag \"{want}\"; tags: {all:?}"))?;
+    let (to, reply) = match action {
+        "color_tag" => {
+            let c = arg("color").to_lowercase();
+            let names = PALETTE.map(|(n, _)| n);
+            let (_, hex) = PALETTE.iter().find(|(n, _)| *n == c).ok_or(format!("color must be one of {}", names.join(", ")))?;
+            colors.insert(tag.clone(), json!(hex));
+            (None, json!({"tag": tag, "color": c}))
+        }
+        "rename_tag" => {
+            let to = tags_of(&json!([arg("new_tag")]), &all)?.pop().ok_or("rename_tag needs `new_tag`")?;
+            (Some(Some(to.clone())), json!({"renamed_tag": tag, "to": to}))
+        }
+        "delete_tag" => (Some(None), json!({ "deleted_tag": tag })),
+        _ => return Err(format!("unknown action {action}")),
+    };
+    let mut reply = reply;
+    // rename or delete: every item, the colours and the lists' own tags (`todo_meta`)
+    if let Some(to) = &to {
+        let changed = retag(lists, &tag, to.as_deref());
+        if !commit(sync, host, lists, &changed)? {
+            reply["synced"] = json!(false);
+        }
+        if let Some(hex) = colors.remove(&tag) {
+            if let Some(to) = to {
+                colors.entry(to.clone()).or_insert(hex);
+            }
+        }
+        if let Some(Value::Object(meta)) = settings.as_mut().and_then(|m| m.get_mut("todo_meta")) {
+            for m in meta.values_mut() {
+                if let Some(tags) = m.get("tags").and_then(Value::as_array) {
+                    let mut tags: Vec<String> = tags.iter().filter_map(Value::as_str).map(str::to_string).collect();
+                    swap_tag(&mut tags, &tag, to.as_deref());
+                    m["tags"] = json!(tags);
+                }
+            }
+        }
+    }
+    if let (Some(s), Some(set)) = (sync, &settings) {
+        let mut update = json!({ "todo_tags": colors });
+        if let Some(meta) = set.get("todo_meta") {
+            update["todo_meta"] = meta.clone();
+        }
+        if !s.put_settings(update) {
+            reply["colors_saved"] = json!(false);
+        }
+    }
+    Ok(reply.to_string())
+}
+
 /// Runs one `daftar` call; the reply is JSON for the model to put into the user's words.
 pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Result<String, String> {
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
@@ -363,10 +623,14 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
             lists.iter().filter_map(|(n, v)| v.as_array().filter(|a| !a.is_empty()).map(|a| (n.clone(), json!(a.len())))).collect();
         return Ok(json!({"lists": names}).to_string());
     }
+    if matches!(action.as_str(), "all_tags" | "rename_tag" | "delete_tag" | "color_tag") {
+        return tag_action(sync.as_ref(), host, &mut lists, &action, args);
+    }
     let name = arg("list").to_lowercase();
     if name.is_empty() {
         return Err("`list` is required".into());
     }
+    let known: Vec<String> = used_tags(&lists).into_iter().map(|(n, _)| n).collect();
     let mut cur = items(&lists, &name);
     let edit = |field: &mut String, v: &str| match v {
         "" => {}
@@ -378,12 +642,16 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
         let i = find(cur, &item)?;
         Ok((i, if sub.is_empty() { None } else { Some(find(&cur[i].sub, &sub)?) }))
     };
+    // deadlines this call set that have already passed: most likely a date worked out wrong
+    let now = host.now().map(|(t, o, z)| crate::time::format(t, o, &z, "%Y-%m-%dT%H:%M"));
+    let passed = |d: &str| now.as_deref().is_some_and(|n| d.len() >= 10 && if d.contains('T') { d < n } else { d < &n[..10] });
+    let mut past: Vec<String> = vec![];
     let reply = match action.as_str() {
         "show" => return Ok(json!({"list": name, "items": shown(&cur)}).to_string()),
         "add" => {
             let new = match args["items"].as_array() {
                 Some(a) if !a.is_empty() => a.clone(),
-                _ if !item.is_empty() => vec![json!({"text": item, "desc": desc, "due": due})],
+                _ if !item.is_empty() => vec![json!({"text": item, "desc": desc, "due": due, "tags": args["tags"]})],
                 _ => return Err("add needs `items` or `item`".into()),
             };
             let parent = arg("parent");
@@ -391,7 +659,11 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
             let mut added = vec![];
             // a refused item returns before anything is saved: the call adds all of it or nothing
             for v in &new {
-                let it = new_item(v, p.is_none())?;
+                let it = new_item(v, p.is_none(), &known)?;
+                if let Some(p) = p {
+                    check_step_due(&cur[p], &it)?;
+                }
+                past.extend(std::iter::once(&it).chain(&it.sub).filter(|i| passed(&i.due)).map(|i| i.text.clone()));
                 let siblings = match p {
                     Some(p) => &mut cur[p].sub,
                     None => &mut cur,
@@ -402,7 +674,7 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
             }
             json!({"added": added, "list": name, "items": shown(&cur)})
         }
-        "update" if !new_text.is_empty() || !due.is_empty() || !desc.is_empty() => {
+        "update" if !new_text.is_empty() || !due.is_empty() || !desc.is_empty() || args["tags"].is_array() => {
             let (i, j) = locate(&cur)?;
             let t = match j {
                 Some(j) => &mut cur[i].sub[j],
@@ -414,7 +686,17 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
             }
             edit(&mut t.due, &due);
             edit(&mut t.desc, &desc);
+            if args["tags"].is_array() {
+                t.tags = tags_of(&args["tags"], &known)?;
+            }
+            if !due.is_empty() && passed(&t.due) {
+                past.push(t.text.clone());
+            }
             let to = t.shown();
+            let task = &cur[i];
+            for c in task.sub.iter().enumerate().filter(|(k, _)| j.is_none_or(|j| j == *k)).map(|(_, c)| c) {
+                check_step_due(task, c)?;
+            }
             json!({"updated": old, "to": to, "list": name, "items": shown(&cur)})
         }
         a @ ("check" | "uncheck") => {
@@ -439,6 +721,21 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
             };
             json!({"removed": gone.text, "list": name, "items": shown(&cur)})
         }
+        "reorder" => {
+            let order: Option<Vec<usize>> = args["order"]
+                .as_array()
+                .map(|a| a.iter().map(|v| v.as_u64().map(|n| n as usize).or_else(|| v.as_str()?.trim().parse().ok())).collect())
+                .unwrap_or_default();
+            let target = if item.is_empty() { &mut cur } else { &mut cur[find(&items(&lists, &name), &item)?].sub };
+            let n = target.len();
+            let mut sorted = order.clone().unwrap_or_default();
+            sorted.sort_unstable();
+            if sorted != (1..=n).collect::<Vec<_>>() {
+                return Err(format!("`order` must name every item 1..={n} exactly once, in the new order"));
+            }
+            *target = order.unwrap_or_default().iter().map(|&k| target[k - 1].clone()).collect();
+            json!({"reordered": name, "items": shown(&cur)})
+        }
         "clear" => {
             cur.clear();
             json!({"cleared": name})
@@ -447,26 +744,24 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
             cur.clear();
             json!({"deleted_list": name})
         }
-        "update" => return Err("update needs `item` and `new_text`, `desc` or `due`".into()),
+        "update" => return Err("update needs `item` and `new_text`, `desc`, `due` or `tags`".into()),
         _ => return Err(format!("unknown action {action}")),
     };
+    let mut reply = reply;
+    if !past.is_empty() {
+        reply["past_due"] = json!(past);
+    }
     // an empty list is a deleted one (the server keeps `name: []`, which no listing shows)
     if action == "delete_list" {
         lists.remove(&name);
     } else {
         lists.insert(name.clone(), to_json(&cur));
     }
-    save(host, LOCAL, Value::Object(lists.clone()))?;
-    let mut reply = reply;
-    if let Some(s) = &sync {
-        if s.call("PUT", Some(&json!({ name.as_str(): to_json(&cur) }))).is_err() {
-            let mut pending = load_pending(host);
-            if !pending.contains(&name) {
-                pending.push(name);
-            }
-            save(host, PENDING, json!(pending))?;
-            reply["synced"] = json!(false); // kept on this device, sent with the next call that reaches the server
-        }
+    if !commit(sync.as_ref(), host, &lists, std::slice::from_ref(&name))? {
+        reply["synced"] = json!(false);
+    }
+    if let Some(new) = sync.as_ref().filter(|_| matches!(action.as_str(), "add" | "update")).and_then(|s| colour_new_tags(s, &cur)) {
+        reply["new_tags"] = Value::Object(new);
     }
     Ok(reply.to_string())
 }
@@ -635,6 +930,129 @@ mod tests {
         let r = v(run(json!({"action": "remove", "list": "todo", "item": "1", "sub": "1"})));
         assert_eq!(r["items"], json!([{"task": "[x] Pajak", "sub": ["[x] Isi SPT"]}]));
         assert!(run(json!({"action": "check", "list": "todo", "item": "1", "sub": "5"})).is_err());
+    }
+
+    #[test]
+    fn tags_on_tasks_reuse_the_users_spelling() {
+        let h = FakeHost::default();
+        h.store("daftar", r##"{"rumah":[{"text":"Cuci mobil","tags":["Rumah"]}]}"##).unwrap();
+        let r = v(run_args(None, &h, &json!({"action": "add", "list": "todo", "items": [
+            {"text": "Kirim laporan", "tags": ["#kerja", "penting"], "sub": [{"text": "Cek angka", "tags": ["kerja"]}]},
+            {"text": "Sapu teras", "tags": ["rumah"]}
+        ]})));
+        assert_eq!(r["items"], json!([{"task": "Kirim laporan #kerja #penting", "sub": ["Cek angka #kerja"]}, "Sapu teras #Rumah"]));
+        run_args(None, &h, &json!({"action": "update", "list": "todo", "item": "1", "tags": ["kerja"]})).unwrap();
+        let r = v(run_args(None, &h, &json!({"action": "update", "list": "todo", "item": "2", "tags": []})));
+        assert_eq!(r["items"], json!([{"task": "Kirim laporan #kerja", "sub": ["Cek angka #kerja"]}, "Sapu teras"]));
+        let e = run_args(None, &h, &json!({"action": "add", "list": "todo", "items": [{"text": "x", "tags": ["urusan rumah tangga yang panjang sekali"]}]}));
+        assert!(e.unwrap_err().contains("tag"));
+    }
+
+    #[test]
+    fn reorder_by_priority_in_one_call() {
+        let h = FakeHost::default();
+        let run = |a: Value| run_args(None, &h, &a);
+        run(json!({"action": "add", "list": "todo", "items": [{"text": "a"}, {"text": "b", "sub": [{"text": "b1"}, {"text": "b2"}]}, {"text": "c"}]})).unwrap();
+        let r = v(run(json!({"action": "reorder", "list": "todo", "order": [3, 1, 2]})));
+        assert_eq!(r["items"], json!(["c", "a", {"task": "b", "sub": ["b1", "b2"]}]));
+        let r = v(run(json!({"action": "reorder", "list": "todo", "item": "b", "order": ["2", "1"]})));
+        assert_eq!(r["items"][2]["sub"], json!(["b2", "b1"]));
+        assert!(run(json!({"action": "reorder", "list": "todo", "order": [1, 2]})).unwrap_err().contains("every"));
+        assert!(run(json!({"action": "reorder", "list": "todo", "order": [1, 1, 2]})).is_err());
+    }
+
+    #[test]
+    fn a_step_is_due_by_its_task() {
+        let h = FakeHost::default();
+        let late = json!({"action": "add", "list": "todo", "items": [{"text": "Pindahan", "due": "2026-11-28", "sub": [{"text": "Sewa truk", "due": "2026-11-29"}]}]});
+        assert!(run_args(None, &h, &late).unwrap_err().contains("after its task"));
+        // the same day is fine: a date alone runs to the end of that day
+        let ok = json!({"action": "add", "list": "todo", "items": [{"text": "Pindahan", "due": "2026-11-28", "sub": [{"text": "Sewa truk", "due": "2026-11-28T08:00"}]}]});
+        run_args(None, &h, &ok).unwrap();
+        assert!(run_args(None, &h, &json!({"action": "update", "list": "todo", "item": "1", "sub": "1", "due": "2026-11-30"})).is_err());
+        assert!(run_args(None, &h, &json!({"action": "update", "list": "todo", "item": "1", "due": "2026-11-27"})).is_err(), "nor by moving the task");
+        let e = run_args(None, &h, &json!({"action": "add", "list": "todo", "parent": "1", "items": [{"text": "Kemas", "due": "2026-12-01"}]}));
+        assert!(e.unwrap_err().contains("after its task"));
+    }
+
+    #[test]
+    fn a_due_in_the_past_is_flagged() {
+        let h = FakeHost::default(); // its clock: see FakeHost::now
+        let now = h.now().map(|(t, o, z)| crate::time::format(t, o, &z, "%Y-%m-%d")).unwrap();
+        let r = v(run_args(None, &h, &json!({"action": "add", "list": "todo", "items": [{"text": "a", "due": "2020-01-01"}, {"text": "b", "due": now}]})));
+        assert_eq!(r["past_due"], json!(["a"]));
+    }
+
+    /// `/notes` and `/settings` of one account, merged per key like the Sorarin server; `glasses` gets 401 on settings.
+    #[derive(Default)]
+    struct Account {
+        notes: Mutex<Lists>,
+        settings: Mutex<Lists>,
+        glasses: bool,
+    }
+
+    impl Http for Account {
+        fn send(&self, method: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            let store = match url {
+                "https://srv/notes" => &self.notes,
+                "https://srv/settings" if self.glasses => return Ok((401, b"{}".to_vec())),
+                "https://srv/settings" => &self.settings,
+                _ => panic!("{url}"),
+            };
+            let mut n = store.lock().unwrap();
+            if method == "PUT" {
+                let Value::Object(u) = serde_json::from_slice(body).unwrap() else { panic!("object") };
+                n.extend(u);
+            }
+            Ok((200, Value::Object(n.clone()).to_string().into_bytes()))
+        }
+        fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn sora_manages_the_accounts_tags() {
+        let srv = Account::default();
+        srv.settings.lock().unwrap().insert("todo_tags".into(), json!({"kerja": "#E57373"}));
+        srv.settings.lock().unwrap().insert("todo_meta".into(), json!({"proyek": {"tags": ["kerja", "lama"]}}));
+        srv.settings.lock().unwrap().insert("voiceprint".into(), json!("VP"));
+        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok" });
+        let h = FakeHost::default();
+        let run = |a: Value| v(run_args(s, &h, &a));
+        // a new tag gets a palette colour the account does not use yet
+        let r = run(json!({"action": "add", "list": "todo", "items": [{"text": "Rapat", "tags": ["kerja"]}, {"text": "Bayar PBB", "tags": ["keuangan"]}]}));
+        assert_eq!(r["new_tags"], json!({"keuangan": "orange"}));
+        assert_eq!(srv.settings.lock().unwrap()["todo_tags"], json!({"kerja": "#E57373", "keuangan": "#FFB74D"}));
+        assert_eq!(
+            run(json!({"action": "all_tags"}))["tags"],
+            json!({"kerja": {"color": "red", "tasks": 1}, "keuangan": {"color": "orange", "tasks": 1}})
+        );
+        run(json!({"action": "color_tag", "tag": "Keuangan", "color": "green"}));
+        assert_eq!(srv.settings.lock().unwrap()["todo_tags"]["keuangan"], json!("#81C784"));
+        assert!(run_args(s, &h, &json!({"action": "color_tag", "tag": "keuangan", "color": "brown"})).unwrap_err().contains("red"));
+        // renaming reaches every list, the colours and the lists' own tags
+        run(json!({"action": "rename_tag", "tag": "kerja", "new_tag": "kantor"}));
+        assert_eq!(srv.notes.lock().unwrap()["todo"][0]["tags"], json!(["kantor"]));
+        assert_eq!(srv.settings.lock().unwrap()["todo_tags"], json!({"kantor": "#E57373", "keuangan": "#81C784"}));
+        assert_eq!(srv.settings.lock().unwrap()["todo_meta"]["proyek"]["tags"], json!(["kantor", "lama"]));
+        run(json!({"action": "delete_tag", "tag": "kantor"}));
+        assert_eq!(srv.notes.lock().unwrap()["todo"][0], json!({"text": "Rapat", "by": "sora"}));
+        assert_eq!(srv.settings.lock().unwrap()["todo_tags"], json!({"keuangan": "#81C784"}));
+        assert_eq!(srv.settings.lock().unwrap()["todo_meta"]["proyek"]["tags"], json!(["lama"]));
+        assert_eq!(srv.settings.lock().unwrap()["voiceprint"], json!("VP"), "other settings stay");
+        assert!(run_args(s, &h, &json!({"action": "delete_tag", "tag": "nope"})).is_err());
+    }
+
+    #[test]
+    fn glasses_tag_tasks_but_leave_colours_to_the_phone() {
+        let srv = Account { glasses: true, ..Default::default() };
+        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok" });
+        let h = FakeHost::default();
+        let r = v(run_args(s, &h, &json!({"action": "add", "list": "todo", "items": [{"text": "Rapat", "tags": ["kerja"]}]})));
+        assert_eq!(srv.notes.lock().unwrap()["todo"][0]["tags"], json!(["kerja"]));
+        assert!(r.get("new_tags").is_none());
+        assert!(run_args(s, &h, &json!({"action": "color_tag", "tag": "kerja", "color": "blue"})).unwrap_err().contains("phone"));
     }
 
     #[test]
