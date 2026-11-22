@@ -19,6 +19,42 @@ class TodoListsPage extends StatelessWidget {
       BlocProvider(create: (ctx) => TodoListsCubit(ctx.read<TodoRepository>())..load(), child: const _TodoListsView());
 }
 
+/// Builds the to-do page once, offstage, as soon as its data is in memory, then drops it: the first real open is
+/// then as quick as a later one (in a debug build the page's code is compiled on its first build, ~0.8 s measured;
+/// its fonts and icons load then too). No network: the warm-up cubit is never loaded.
+class TodoWarmup extends StatefulWidget {
+  const TodoWarmup({super.key});
+
+  @override
+  State<TodoWarmup> createState() => _TodoWarmupState();
+}
+
+class _TodoWarmupState extends State<TodoWarmup> {
+  bool _build = false, _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<TodoRepository>().warm.then((_) {
+      if (mounted) setState(() => _build = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_build || _done) return const SizedBox.shrink();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _done = true);
+    });
+    return Offstage(
+      child: TickerMode(
+        enabled: false,
+        child: BlocProvider(create: (ctx) => TodoListsCubit(ctx.read<TodoRepository>()), child: const _TodoListsView()),
+      ),
+    );
+  }
+}
+
 class _TodoListsView extends StatefulWidget {
   const _TodoListsView();
 
@@ -29,6 +65,7 @@ class _TodoListsView extends StatefulWidget {
 class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProviderStateMixin {
   /// The tabs: lists with something open, then fully done ones. Swiping or tapping switches.
   late final _tabs = TabController(length: 2, vsync: this)..addListener(() => setState(() {}));
+
 
   @override
   void dispose() {

@@ -1,6 +1,7 @@
 // The account's to-do lists on the Sorarin server (`/notes`; Sora's `daftar` writes the same). Reads come from
 // memory (prefetched at sign-in), then the disk cache, then the network; a change is applied to the server's latest
 // copy so one made meanwhile by Sora or another device is kept.
+import 'dart:async';
 import 'dart:typed_data';
 
 import '../../../core/network/api_client.dart';
@@ -10,6 +11,10 @@ class TodoRepository {
   TodoRepository(this._api);
   final ApiClient _api;
   TodoLists? _memory;
+
+  /// Completes once memory holds the lists (from disk or network): the to-do page can be warmed up then.
+  Future<void> get warm => _warm.future;
+  final _warm = Completer<void>();
 
   /// The account's settings as last seen (order, tag colours, list meta live there).
   Map<String, Object?>? _settings;
@@ -47,7 +52,9 @@ class TodoRepository {
       final r = await _api.get('/settings', cachedOnly: true);
       if (r.ok && r.data is Map) _settings ??= Map<String, Object?>.from(r.data as Map);
     }
+    if (_memory != null && !_warm.isCompleted) _warm.complete();
     await Future.wait([fetch(), _fetchSettings()]);
+    if (_memory != null && !_warm.isCompleted) _warm.complete();
   }
 
   /// The settings from the network (kept in memory), else the cached copy; null when neither has them.

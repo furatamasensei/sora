@@ -1,0 +1,43 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
+import 'package:yui_companion/features/todo/data/todo_repository.dart';
+import 'package:yui_companion/features/todo/view/todo_lists_page.dart';
+import 'package:yui_companion/features/todo/view/widgets/todo_list_card.dart';
+
+import '../../support/fake_server.dart';
+import '../auth/auth_repository_test.dart' show NoGoogle;
+
+void main() {
+  testWidgets('after the prefetch the to-do view is built once offstage (no network), then dropped', (t) async {
+    final calls = <String>[];
+    final api = apiOn(ScriptedServer((m, p, b) {
+      calls.add('$m $p');
+      return switch (p) {
+        '/notes' => (200, {'belanja': ['susu']}),
+        _ => (200, <String, Object?>{}),
+      };
+    }));
+    final repo = TodoRepository(api);
+    await t.pumpWidget(
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider.value(value: repo),
+          RepositoryProvider(create: (_) => CalendarRepository(api: api, google: NoGoogle())),
+        ],
+        child: const MaterialApp(home: Scaffold(body: Stack(children: [TodoWarmup()]))),
+      ),
+    );
+    expect(find.byType(TodoListCard, skipOffstage: false), findsNothing, reason: 'nothing before the prefetch');
+    await t.runAsync(repo.prefetch);
+    final before = calls.length;
+    await t.pump();
+    expect(find.byType(TodoListCard, skipOffstage: false), findsOneWidget, reason: 'built offstage once');
+    expect(find.byType(TodoListCard), findsNothing, reason: 'never shown');
+    await t.pump();
+    await t.pump();
+    expect(find.byType(TodoListCard, skipOffstage: false), findsNothing, reason: 'then dropped');
+    expect(calls.length, before, reason: 'the warm-up loads nothing');
+  });
+}

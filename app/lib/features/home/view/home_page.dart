@@ -17,6 +17,7 @@ import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../auth/view/widgets/avatar.dart';
 import 'widgets/enroll_view.dart';
+import '../../todo/view/todo_lists_page.dart';
 import 'widgets/home_drawer.dart';
 import 'widgets/log_overlay.dart';
 
@@ -97,6 +98,8 @@ class HomePage extends StatelessWidget {
                 if (v != null)
                   // clears the theme switch (bottom 18) and the device row (bottom 32)
                   Positioned(left: 8, right: 8, bottom: 84, child: LogOverlay(v.log)),
+                // the to-do page built once offstage, so its first open has no delay
+                const TodoWarmup(),
               ],
             ),
           ),
