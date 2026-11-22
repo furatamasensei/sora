@@ -8,3 +8,6 @@ host/models/*.bin
 # Android Gradle output
 app/android/build/
 .neon
+# Local tool state
+.cloudflare/
+.claude/settings.local.json
