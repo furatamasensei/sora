@@ -114,6 +114,12 @@ void main() {
     await t.pump();
     t.widget<QuillEditor>(find.byType(QuillEditor)).controller.updateSelection(const TextSelection(baseOffset: 0, extentOffset: 5), ChangeSource.local);
     await t.pump();
+    // heading picker first in the scrolling formats; undo and redo fixed on the right, outside them
+    expect(t.getTopLeft(find.text('Normal')).dx, lessThan(t.getTopLeft(find.byTooltip('Bold')).dx));
+    final screen = t.view.physicalSize.width / t.view.devicePixelRatio;
+    expect(t.getTopRight(find.byTooltip('Redo')).dx, greaterThan(screen - 60));
+    expect(t.getTopRight(find.byTooltip('Undo')).dx, lessThanOrEqualTo(t.getTopLeft(find.byTooltip('Redo')).dx));
+    expect(t.getTopRight(find.byType(SingleChildScrollView).last).dx, lessThanOrEqualTo(t.getTopLeft(find.byTooltip('Undo')).dx));
     // an active format is a coloured icon, not a filled button
     final bold = t.widget<fm.IconButton>(find.descendant(of: find.byTooltip('Bold'), matching: find.byType(fm.IconButton)));
     expect(bold.style?.backgroundColor?.resolve({}), Colors.transparent);

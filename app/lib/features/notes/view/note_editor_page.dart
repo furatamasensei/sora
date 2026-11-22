@@ -1,6 +1,3 @@
-// flutter_quill's button styles are package:flutter's (deprecated) Material types
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart' as fm;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +10,7 @@ import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
 import '../data/note_markdown.dart';
 import 'widgets/note_selection_menu.dart';
+import 'widgets/note_toolbar.dart';
 
 /// What the notes page hands the editor.
 typedef NoteEditorArgs = ({NotesCubit cubit, String id});
@@ -123,69 +121,7 @@ class _EditorState extends State<_Editor> {
               ),
             ),
           ),
-          // full width, under the page's readable column, in the to-do cards' colour (a Material 3 card's default).
-          // Only what markdown can keep, in one row that scrolls sideways; its edges fade so the cut-off buttons show
-          // there is more. (The toolbar's own scrolling row squeezes its arrow hints; its Wrap given unbounded width is
-          // one plain row.)
-          ColoredBox(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (r) => const LinearGradient(
-                colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
-                stops: [0, 0.06, 0.94, 1],
-              ).createShader(r),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: QuillSimpleToolbar(
-                  controller: _body,
-                  config: QuillSimpleToolbarConfig(
-                    // an active format (bold on, a list…) shows as a primary-coloured icon, not a filled button; the others are
-                    // dimmed, since primary and their usual grey are about as light
-                    buttonOptions: QuillSimpleToolbarButtonOptions(
-                      // the heading picker's label as the app's button labels, in the available icons' colour (quill's own is a
-                      // 13 px body style)
-                      selectHeaderStyleDropdownButton: QuillToolbarSelectHeaderStyleDropdownButtonOptions(
-                        textStyle: Theme.of(context).textTheme.labelLarge
-                            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
-                      ),
-                      base: QuillToolbarBaseButtonOptions(
-                        iconTheme: QuillIconTheme(
-                          iconButtonUnselectedData: IconButtonData(
-                            // 100% active, 60% available, 20% unavailable (undo with nothing to undo)
-                            style: fm.IconButton.styleFrom(
-                              foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                              disabledForegroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.2),
-                            ),
-                          ),
-                          iconButtonSelectedData: IconButtonData(
-                            style: fm.IconButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              foregroundColor: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    multiRowsDisplay: true,
-                    showFontFamily: false,
-                    showFontSize: false,
-                    showUnderLineButton: false,
-                    showColorButton: false,
-                    showBackgroundColorButton: false,
-                    showClearFormat: false,
-                    showCodeBlock: false,
-                    showIndent: false,
-                    showSearchButton: false,
-                    showSubscript: false,
-                    showSuperscript: false,
-                    showDividers: false,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          NoteToolbar(controller: _body),
         ],
       ),
     ),
