@@ -44,12 +44,6 @@ int? imageOffset(Delta doc, String src) {
   return null;
 }
 
-/// The body with image `src` pointed at `to`, or its line taken out when `to` is null.
-String replaceImage(String body, String src, String? to) => [
-  for (final l in body.split('\n'))
-    if (_image.firstMatch(l.trim())?[1] != src) l else if (to != null) '![]($to)',
-].join('\n');
-
 /// Whether a body line is an image (not text).
 bool isImageLine(String line) => _image.hasMatch(line.trim());
 
