@@ -147,4 +147,24 @@ void main() {
     await t.pumpAndSettle();
     expect((store.settings['todo_meta'] as Map)['belanja'], {'desc': 'tiap awal bulan'});
   });
+
+  testWidgets('to-do: the app bar filter narrows the lists; reset shows them again', (t) async {
+    await pump(t, '/todo');
+    expect(find.byTooltip('Filter'), findsOneWidget);
+    await t.tap(find.byTooltip('Filter'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Terlambat'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(10, 10)); // close the sheet
+    await t.pumpAndSettle();
+    expect(find.text('belanja'), findsNothing, reason: 'nothing in it is late');
+    expect(find.text('Tidak ada yang cocok dengan filter'), findsOneWidget);
+    expect(find.byTooltip('Filter (aktif)'), findsOneWidget);
+    await t.tap(find.byTooltip('Filter (aktif)'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Reset'));
+    await t.pumpAndSettle();
+    expect(find.text('belanja'), findsOneWidget);
+    expect(find.byTooltip('Filter'), findsOneWidget);
+  });
 }

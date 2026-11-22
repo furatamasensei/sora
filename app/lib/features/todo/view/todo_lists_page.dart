@@ -8,9 +8,11 @@ import '../../../core/widgets/readable.dart';
 import '../../calendar/data/calendar_repository.dart';
 import '../bloc/todo_list_cubit.dart';
 import '../bloc/todo_lists_cubit.dart';
+import '../data/todo_filter.dart';
 import '../data/todo_repository.dart';
 import 'widgets/add_task_card.dart';
 import 'todo_task_page.dart';
+import 'widgets/tag_chip.dart';
 import 'widgets/todo_list_card.dart';
 
 /// All to-do lists, each a card that expands to its items.
@@ -132,6 +134,17 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('To-do'),
+      actions: [
+        BlocSelector<TodoListsCubit, TodoListsState, bool>(
+          selector: (s) => s.filter.isActive,
+          builder: (context, active) => IconButton(
+            tooltip: active ? 'Filter (aktif)' : 'Filter',
+            icon: Icon(active ? TablerIcons.filterFilled : TablerIcons.filter),
+            color: active ? Theme.of(context).colorScheme.primary : null,
+            onPressed: () => _showFilter(context),
+          ),
+        ),
+      ],
       bottom: TabBar(
         controller: _tabs,
         tabs: const [
@@ -144,6 +157,16 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
       builder: (context, s) => TabBarView(controller: _tabs, children: [_tab(context, s, done: false), _tab(context, s, done: true)]),
     ),
   );
+
+  Future<void> _showFilter(BuildContext context) {
+    final cubit = context.read<TodoListsCubit>();
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => BlocProvider.value(value: cubit, child: const _FilterSheet()),
+    );
+  }
 
   /// One tab: the lists that are (not) fully done, in the arranged order (the others folded away); each list's handle drags it.
   Widget _tab(BuildContext context, TodoListsState s, {required bool done}) {
@@ -172,7 +195,13 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
             children: [
               if (s.status == LoadStatus.failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
               if (s.status == LoadStatus.ready && !s.hasAny(done: done))
-                done
+                s.filter.isActive
+                    ? const EmptyState(
+                        icon: TablerIcons.filterOff,
+                        title: 'Tidak ada yang cocok dengan filter',
+                        body: 'Ubah atau reset filter di kanan atas.',
+                      )
+                    : done
                     ? const EmptyState(
                         icon: TablerIcons.circleCheck,
                         title: 'Belum ada yang selesai',
@@ -207,3 +236,71 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
   }
 }
 
+/// The overview's filter: tags, deadline and maker as chips; each tap applies at once.
+class _FilterSheet extends StatelessWidget {
+  const _FilterSheet();
+
+  static const _due = {Due.overdue: 'Terlambat', Due.today: 'Hari ini', Due.week: '7 hari ke depan'};
+  static const _by = {By.me: 'Saya', By.sora: 'Sora'};
+
+  @override
+  Widget build(BuildContext context) => BlocBuilder<TodoListsCubit, TodoListsState>(
+    builder: (context, s) {
+      final cubit = context.read<TodoListsCubit>();
+      final f = s.filter;
+      final text = Theme.of(context).textTheme;
+      Widget section(String title, List<Widget> chips) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: text.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: chips),
+          ],
+        ),
+      );
+      return SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (s.tags.isNotEmpty)
+              section('Tag', [
+                for (final t in s.tags.keys)
+                  FilterChip(
+                    label: Text(t),
+                    avatar: CircleAvatar(backgroundColor: tagColor(s.tags[t]), radius: 5),
+                    selected: f.tags.contains(t),
+                    onSelected: (on) => cubit.setFilter(f.copyWith(tags: on ? {...f.tags, t} : ({...f.tags}..remove(t)))),
+                  ),
+              ]),
+            section('Tenggat', [
+              for (final e in _due.entries)
+                ChoiceChip(
+                  label: Text(e.value),
+                  selected: f.due == e.key,
+                  onSelected: (on) => cubit.setFilter(f.copyWith(due: on ? e.key : Due.any)),
+                ),
+            ]),
+            section('Dibuat oleh', [
+              for (final e in _by.entries)
+                ChoiceChip(
+                  label: Text(e.value),
+                  selected: f.by == e.key,
+                  onSelected: (on) => cubit.setFilter(f.copyWith(by: on ? e.key : By.any)),
+                ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(onPressed: f.isActive ? () => cubit.setFilter(const TodoFilter()) : null, child: const Text('Reset')),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}

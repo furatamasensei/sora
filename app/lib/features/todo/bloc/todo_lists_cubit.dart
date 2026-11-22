@@ -4,11 +4,12 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
+import '../data/todo_filter.dart';
 import '../data/todo_item.dart';
 import '../data/todo_repository.dart';
 
 class TodoListsState extends Equatable {
-  const TodoListsState({this.lists = const {}, this.status = LoadStatus.loading, this.stale = false, this.created, this.open, this.order = const [], this.tags = const {}, this.meta = const {}});
+  const TodoListsState({this.lists = const {}, this.status = LoadStatus.loading, this.stale = false, this.created, this.open, this.order = const [], this.tags = const {}, this.meta = const {}, this.filter = const TodoFilter()});
   final TodoLists lists;
   final LoadStatus status;
 
@@ -30,10 +31,14 @@ class TodoListsState extends Equatable {
   /// Each parent list's own deadline and tags.
   final Map<String, TodoMeta> meta;
 
+  /// What the overview is narrowed to (the app bar's filter).
+  final TodoFilter filter;
+
   /// Lists with something in them (an empty one is a deleted one), and the one just made.
   List<MapEntry<String, List<TodoItem>>> get visible {
+    final now = DateTime.now();
     final all = [
-      ...lists.entries.where((e) => e.value.isNotEmpty),
+      ...lists.entries.where((e) => e.value.isNotEmpty && filter.matchesList(e.value, meta[e.key], now)),
       if (created != null && (lists[created] ?? const []).isEmpty) MapEntry(created!, const <TodoItem>[]),
     ];
     int rank(String n) => order.contains(n) ? order.indexOf(n) : order.length;
@@ -46,7 +51,7 @@ class TodoListsState extends Equatable {
   /// Whether a tab has anything: fully done lists, else the ones with something open (a new empty list counts).
   bool hasAny({required bool done}) => visible.any((e) => allDone(e.value) == done);
 
-  TodoListsState copyWith({TodoLists? lists, LoadStatus? status, bool? stale, String? Function()? created, String? Function()? open, List<String>? order, Map<String, String>? tags, Map<String, TodoMeta>? meta}) =>
+  TodoListsState copyWith({TodoLists? lists, LoadStatus? status, bool? stale, String? Function()? created, String? Function()? open, List<String>? order, Map<String, String>? tags, Map<String, TodoMeta>? meta, TodoFilter? filter}) =>
       TodoListsState(
         lists: lists ?? this.lists,
         status: status ?? this.status,
@@ -56,10 +61,11 @@ class TodoListsState extends Equatable {
         order: order ?? this.order,
         tags: tags ?? this.tags,
         meta: meta ?? this.meta,
+        filter: filter ?? this.filter,
       );
 
   @override
-  List<Object?> get props => [lists, status, stale, created, open, order, tags, meta];
+  List<Object?> get props => [lists, status, stale, created, open, order, tags, meta, filter];
 }
 
 /// The overview of all to-do lists: shows what is known at once, then the server's copy.
@@ -96,6 +102,8 @@ class TodoListsCubit extends Cubit<TodoListsState> {
       emit(state.copyWith(lists: fresh.lists, status: LoadStatus.ready, stale: fresh.stale, created: () => null));
     }
   }
+
+  void setFilter(TodoFilter f) => emit(state.copyWith(filter: f));
 
   /// A list changed on its card: the page's copy follows (which tab it is in).
   void changed(String name, List<TodoItem> items) => emit(state.copyWith(lists: {...state.lists, name: items}));
