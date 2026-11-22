@@ -18,6 +18,10 @@ void main() {
   final task = TodoItem('proyek', tags: const ['kerja'], attachments: const [pdf], children: const [TodoItem('desain')]);
 
   Future<(TodoListCubit, List<String>)> open(WidgetTester t, {TodoItem? item}) async {
+    // a tall phone: the whole page is built (the list builds only what is on screen)
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     final server = {'b': [item ?? task]};
     final cubit = TodoListCubit(repo: fakeRepo(server), calendar: MockCalendar(), name: 'b');
     await cubit.load();
@@ -79,7 +83,7 @@ void main() {
     await t.tap(find.text('kerja'));
     await t.tap(find.text('Tenggat'));
     await t.tap(find.text('brief.pdf'));
-    await t.tap(find.text('Lampiran')); // the grid's add tile
+    await t.tap(find.text('Tambah')); // the attachments' add card
     expect(calls, ['tags proyek', 'due proyek', 'open brief.pdf', 'attach proyek']);
   });
 
@@ -155,7 +159,7 @@ void main() {
         .toList();
     expect(y, [...y]..sort(), reason: '$y');
     final page = t.getSize(find.byType(ListView).first).width;
-    expect(t.getSize(find.byType(Divider)).width, page, reason: 'full width');
+    expect(t.getSize(find.byType(Divider).first).width, page, reason: 'full width');
   });
 
   testWidgets('links written in the description show as cards that open them', (t) async {
@@ -168,8 +172,8 @@ void main() {
 
   testWidgets('the divider has the same gap above (from the add-subtask card) as below (to the eyebrow)', (t) async {
     await open(t);
-    final above = t.getRect(find.byType(Divider)).top - t.getRect(find.byType(AddTaskCard)).bottom;
-    final below = t.getRect(find.text('Deskripsi Task')).top - t.getRect(find.byType(Divider)).bottom;
+    final above = t.getRect(find.byType(Divider).first).top - t.getRect(find.byType(AddTaskCard)).bottom;
+    final below = t.getRect(find.text('Deskripsi Task')).top - t.getRect(find.byType(Divider).first).bottom;
     expect(above, below);
   });
 
@@ -178,8 +182,32 @@ void main() {
     await t.tap(find.text('desain'));
     await t.pumpAndSettle();
     final chips = find.byType(Wrap).first;
-    final above = t.getRect(find.byType(Divider)).top - t.getRect(chips).bottom;
-    final below = t.getRect(find.text('Deskripsi Task')).top - t.getRect(find.byType(Divider)).bottom;
+    final above = t.getRect(find.byType(Divider).first).top - t.getRect(chips).bottom;
+    final below = t.getRect(find.text('Deskripsi Task')).top - t.getRect(find.byType(Divider).first).bottom;
     expect(above, below);
+  });
+
+  testWidgets('description and attachments are two sections: the description at least 300 tall, then a divider', (t) async {
+    await open(t);
+    expect(find.byType(Divider), findsNWidgets(2));
+    final second = t.getRect(find.byType(Divider).at(1));
+    expect(second.top - t.getRect(find.text('Deskripsi Task')).top, greaterThanOrEqualTo(300));
+    expect(t.getRect(find.text('Lampiran')).top, greaterThan(second.bottom), reason: 'the attachments eyebrow below it');
+    // the same 16 on both sides of this line too
+    final above = second.top - t.getRect(find.byType(TextField).last).bottom;
+    expect(above, greaterThanOrEqualTo(16));
+    expect(t.getRect(find.text('Lampiran')).top - second.bottom, 16);
+  });
+
+  testWidgets('attachments are one row of compact cards', (t) async {
+    final (_, _) = await open(t, item: const TodoItem('proyek', attachments: [
+      TodoAttachment(id: 'a', name: 'satu.pdf', mime: 'application/pdf'),
+      TodoAttachment(id: 'b', name: 'dua.pdf', mime: 'application/pdf'),
+      TodoAttachment(id: 'c', name: 'tiga.pdf', mime: 'application/pdf'),
+    ]));
+    final tops = find.byType(AttachmentTile).evaluate().map((e) => t.getTopLeft(find.byWidget(e.widget)).dy).toSet();
+    expect(tops, hasLength(1), reason: 'one row');
+    expect(t.getTopLeft(find.text('Tambah')).dy, greaterThan(tops.single), reason: 'the add card in the same row');
+    expect(t.getSize(find.byType(AttachmentTile).first).height, lessThanOrEqualTo(90), reason: 'compact');
   });
 }

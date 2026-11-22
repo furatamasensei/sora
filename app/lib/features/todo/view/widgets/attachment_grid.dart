@@ -6,8 +6,8 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../data/todo_item.dart';
 import 'attachment_chip.dart';
 
-/// A task's attachments as cards (a preview over the file's icon and name), like mail attachments, and a last card
-/// to add one. A tap opens, a long press removes.
+/// A task's attachments as one row of compact cards (a preview over the file's icon and name), scrolling sideways,
+/// and a last card to add one. A tap opens, a long press removes.
 class AttachmentGrid extends StatelessWidget {
   const AttachmentGrid({
     super.key,
@@ -25,18 +25,24 @@ class AttachmentGrid extends StatelessWidget {
   final VoidCallback onAdd;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final a in attachments)
-        AttachmentTile(a, preview: preview, onTap: () => onOpen(a), onLongPress: () => onRemove(a)),
-      _AddTile(onTap: onAdd),
-    ],
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    // the page's 16 edge, and room to scroll past the last card
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final a in attachments) ...[
+          AttachmentTile(a, preview: preview, onTap: () => onOpen(a), onLongPress: () => onRemove(a)),
+          const SizedBox(width: 8),
+        ],
+        _AddTile(onTap: onAdd),
+      ],
+    ),
   );
 }
 
-const _tileWidth = 150.0, _previewHeight = 84.0;
+const _tileWidth = 112.0, _previewHeight = 56.0, _nameHeight = 26.0;
 
 class AttachmentTile extends StatelessWidget {
   const AttachmentTile(this.attachment, {super.key, required this.preview, required this.onTap, required this.onLongPress});
@@ -51,7 +57,7 @@ class AttachmentTile extends StatelessWidget {
     final image = !attachment.isLink && (attachment.mime ?? '').startsWith('image/');
     Widget fallback() => ColoredBox(
       color: scheme.surfaceContainerHigh,
-      child: Center(child: Icon(icon, size: 32, color: scheme.onSurfaceVariant)),
+      child: Center(child: Icon(icon, size: 24, color: scheme.onSurfaceVariant)),
     );
     return SizedBox(
       width: _tileWidth,
@@ -73,16 +79,19 @@ class AttachmentTile extends StatelessWidget {
                         builder: (_, s) => s.data == null ? fallback() : Image.memory(s.data!, fit: BoxFit.cover),
                       ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-                child: Row(
-                  children: [
-                    Icon(icon, size: 14, color: scheme.onSurfaceVariant),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(attachment.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelMedium),
-                    ),
-                  ],
+              SizedBox(
+                height: _nameHeight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      Icon(icon, size: 12, color: scheme.onSurfaceVariant),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(attachment.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelSmall),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -103,7 +112,7 @@ class _AddTile extends StatelessWidget {
     return SizedBox(
       width: _tileWidth,
       // the same height as an attachment card: preview + name row
-      height: _previewHeight + 30,
+      height: _previewHeight + _nameHeight,
       child: Card(
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
@@ -113,9 +122,9 @@ class _AddTile extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(TablerIcons.paperclip, color: scheme.onSurfaceVariant),
+              Icon(TablerIcons.paperclip, size: 20, color: scheme.onSurfaceVariant),
               const SizedBox(height: 4),
-              Text('Lampiran', style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              Text('Tambah', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
             ],
           ),
         ),

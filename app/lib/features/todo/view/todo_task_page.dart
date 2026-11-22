@@ -149,6 +149,10 @@ class _TaskState extends State<_Task> {
     );
   }
 
+  /// A section's small label (Deskripsi Task, Lampiran).
+  static Widget _eyebrow(BuildContext context, String text) =>
+      Text(text, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant));
+
   Widget _body(BuildContext context, TodoItem item) {
     final done = item.children.isEmpty ? item.done : item.done && item.children.every((c) => c.done);
     return ListView(
@@ -209,35 +213,41 @@ class _TaskState extends State<_Task> {
         // below the subtasks, across the page: what the task is about and what comes with it
         // 16 on both sides of the line: above, the add-subtask row already leaves 8 (a subtask's page: the header 4)
         Padding(padding: EdgeInsets.only(top: _path.length == 1 ? 8 : 12, bottom: 16), child: const Divider(height: 1)),
+        // the description: at least 300 tall, so there is room to write
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 300),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _eyebrow(context, 'Deskripsi Task'),
+                const SizedBox(height: 4),
+                _Description(text: item.desc, onSave: (d) => _cubit.setDescAt(_path, d)),
+                // links written in the description, as cards that open them
+                for (final u in linksIn(item.desc))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: LinkCard(u, onTap: () => _actions.openAttachment(TodoAttachment(url: u.toString(), name: u.host))),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider(height: 1)),
+        // the attachments: one row of compact cards
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // an eyebrow, so the free text below reads as the task's description
-              Text(
-                'Deskripsi Task',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 4),
-              _Description(text: item.desc, onSave: (d) => _cubit.setDescAt(_path, d)),
-              // links written in the description, as cards that open them
-              for (final u in linksIn(item.desc))
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: LinkCard(u, onTap: () => _actions.openAttachment(TodoAttachment(url: u.toString(), name: u.host))),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 12),
-                child: AttachmentGrid(
-                  attachments: item.attachments,
-                  preview: _actions.preview,
-                  onOpen: _actions.openAttachment,
-                  onRemove: (a) => _actions.removeAttachment(_path, a),
-                  onAdd: () => _actions.attach(_path),
-                ),
-              ),
-            ],
+          child: _eyebrow(context, 'Lampiran'),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 16),
+          child: AttachmentGrid(
+            attachments: item.attachments,
+            preview: _actions.preview,
+            onOpen: _actions.openAttachment,
+            onRemove: (a) => _actions.removeAttachment(_path, a),
+            onAdd: () => _actions.attach(_path),
           ),
         ),
       ],
