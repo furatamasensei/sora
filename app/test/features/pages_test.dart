@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_quill/flutter_quill.dart' show Attribute, QuillEditor;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
@@ -101,11 +102,14 @@ void main() {
     await t.tap(find.byTooltip('Catatan baru'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).at(0), 'Belanja bulanan');
-    await t.enterText(find.byType(TextField).at(1), 'beras 5kg');
+    // the body is a formatted editor, saved as markdown
+    t.widget<QuillEditor>(find.byType(QuillEditor)).controller
+      ..replaceText(0, 0, 'beras 5kg', null)
+      ..formatText(0, 5, Attribute.bold);
     await t.pageBack();
     await t.pumpAndSettle();
     expect(find.text('Belanja bulanan'), findsOneWidget);
-    expect(store.memos.values.whereType<Map>().any((m) => m['title'] == 'Belanja bulanan' && m['body'] == 'beras 5kg'), isTrue);
+    expect(store.memos.values.whereType<Map>().any((m) => m['title'] == 'Belanja bulanan' && m['body'] == '**beras** 5kg'), isTrue);
   });
 
   testWidgets('to-do: a tap on a list opens its page, with the same tasks and add row', (t) async {

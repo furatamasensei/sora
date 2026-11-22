@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_quill/flutter_quill.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
@@ -7,17 +8,23 @@ import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
+import '../data/note_markdown.dart';
 
 /// What the notes page hands the editor.
 typedef NoteEditorArgs = ({NotesCubit cubit, String id});
 
-/// Writes one note; it is saved when leaving the page (an empty new note is dropped).
+/// Writes one note, formatted as you type (markdown marks like `# `, `- `, `**…**` turn into the format; the toolbar
+/// too). Saved as markdown when leaving the page (an empty new note is dropped).
 class NoteEditorPage extends StatelessWidget {
   const NoteEditorPage({super.key, required this.args});
   final NoteEditorArgs args;
 
   @override
-  Widget build(BuildContext context) => BlocProvider.value(value: args.cubit, child: _Editor(id: args.id));
+  Widget build(BuildContext context) => BlocProvider.value(
+    value: args.cubit,
+    // the editor's toolbar and dialogs need their texts; only this page uses them
+    child: Localizations.override(context: context, delegates: const [FlutterQuillLocalizations.delegate], child: _Editor(id: args.id)),
+  );
 }
 
 class _Editor extends StatefulWidget {
@@ -32,7 +39,10 @@ class _EditorState extends State<_Editor> {
   late final NotesCubit _cubit = context.read<NotesCubit>();
   late final Memo? _old = _cubit.state.memos[widget.id];
   late final _title = TextEditingController(text: _old?.title ?? '');
-  late final _body = TextEditingController(text: _old?.body ?? '');
+  late final _body = QuillController(
+    document: Document.fromDelta(markdownToDelta(_old?.body ?? '')),
+    selection: const TextSelection.collapsed(offset: 0),
+  );
   late bool _pinned = _old?.pinned ?? false;
   bool _deleted = false;
 
@@ -45,7 +55,7 @@ class _EditorState extends State<_Editor> {
 
   Future<void> _leave() async {
     if (!_deleted) {
-      await _cubit.save(widget.id, Memo(title: _title.text.trim(), body: _body.text.trimRight(), pinned: _pinned));
+      await _cubit.save(widget.id, Memo(title: _title.text.trim(), body: deltaToMarkdown(_body.document.toDelta()), pinned: _pinned));
     }
     if (mounted) context.pop();
   }
@@ -83,14 +93,38 @@ class _EditorState extends State<_Editor> {
                 decoration: const InputDecoration(hintText: 'Judul', border: InputBorder.none),
               ),
               Expanded(
-                child: TextField(
+                child: QuillEditor.basic(
                   controller: _body,
-                  autofocus: _old == null,
-                  maxLines: null,
-                  expands: true,
-                  keyboardType: TextInputType.multiline,
-                  textAlignVertical: TextAlignVertical.top,
-                  decoration: const InputDecoration(hintText: 'Tulis catatan…', border: InputBorder.none),
+                  config: QuillEditorConfig(
+                    placeholder: 'Tulis catatan…',
+                    autoFocus: _old == null,
+                    expands: true,
+                    padding: const EdgeInsets.only(top: 8, bottom: 16),
+                    // markdown marks as you type; flutter_quill flags these experimental
+                    // ignore: experimental_member_use
+                    characterShortcutEvents: standardCharactersShortcutEvents,
+                    // ignore: experimental_member_use
+                    spaceShortcutEvents: standardSpaceShorcutEvents,
+                  ),
+                ),
+              ),
+              // only what markdown can keep
+              QuillSimpleToolbar(
+                controller: _body,
+                config: const QuillSimpleToolbarConfig(
+                  multiRowsDisplay: false,
+                  showFontFamily: false,
+                  showFontSize: false,
+                  showUnderLineButton: false,
+                  showColorButton: false,
+                  showBackgroundColorButton: false,
+                  showClearFormat: false,
+                  showCodeBlock: false,
+                  showIndent: false,
+                  showSearchButton: false,
+                  showSubscript: false,
+                  showSuperscript: false,
+                  showDividers: false,
                 ),
               ),
             ],

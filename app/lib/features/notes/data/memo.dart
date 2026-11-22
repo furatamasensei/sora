@@ -24,7 +24,7 @@ class Memo extends Equatable {
   String get heading => title.isNotEmpty ? title : body.split('\n').first;
 
   /// What shows under the heading.
-  String get preview => title.isNotEmpty ? body : body.split('\n').skip(1).join(' ');
+  String get preview => title.isNotEmpty ? body : body.split('\n').skip(1).join('\n');
 
   bool get isEmpty => title.trim().isEmpty && body.trim().isEmpty;
 

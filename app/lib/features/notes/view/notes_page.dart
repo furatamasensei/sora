@@ -8,6 +8,7 @@ import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
+import '../data/note_markdown.dart';
 import '../data/notes_repository.dart';
 
 /// Free-text notes: pinned first, then newest. The editor shares this page's cubit.
@@ -102,13 +103,13 @@ class _NoteCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: Text(memo.heading, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall)),
+                  Expanded(child: Text(markdownToPlain(memo.heading), maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall)),
                   if (memo.pinned) Padding(padding: const EdgeInsets.only(left: 8), child: Icon(TablerIcons.pinFilled, size: 16, color: scheme.primary)),
                 ],
               ),
               if (memo.preview.trim().isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text(memo.preview, maxLines: 8, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                Text.rich(markdownToSpan(memo.preview, link: scheme.primary), maxLines: 8, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
               ],
             ],
           ),
