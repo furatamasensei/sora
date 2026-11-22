@@ -152,7 +152,7 @@ typedef TodoLists = Map<String, List<TodoItem>>;
 
 /// A parent list's own deadline and tags, kept in the account's settings so it follows every device.
 class TodoMeta extends Equatable {
-  const TodoMeta({this.due, this.dueHasTime = true, this.tags = const [], this.by});
+  const TodoMeta({this.due, this.dueHasTime = true, this.tags = const [], this.by, this.desc = '', this.attachments = const []});
   final DateTime? due;
   final bool dueHasTime;
   final List<String> tags;
@@ -160,7 +160,11 @@ class TodoMeta extends Equatable {
   /// `null` for the account's owner, `sora` for the assistant.
   final String? by;
 
-  bool get isEmpty => due == null && tags.isEmpty && by == null;
+  /// The list's own description and attachments, like a task's.
+  final String desc;
+  final List<TodoAttachment> attachments;
+
+  bool get isEmpty => due == null && tags.isEmpty && by == null && desc.isEmpty && attachments.isEmpty;
 
   factory TodoMeta.fromJson(Object? v) {
     if (v is! Map) return const TodoMeta();
@@ -170,6 +174,8 @@ class TodoMeta extends Equatable {
       dueHasTime: d.contains('T'),
       tags: v['tags'] is List ? [for (final t in v['tags'] as List) '$t'] : const [],
       by: v['by'] is String ? v['by'] as String : null,
+      desc: v['desc'] is String ? v['desc'] as String : '',
+      attachments: v['att'] is List ? [for (final a in v['att'] as List) if (a is Map) TodoAttachment.fromJson(a)] : const [],
     );
   }
 
@@ -180,6 +186,8 @@ class TodoMeta extends Equatable {
       if (d != null) 'due': '${d.year}-${two(d.month)}-${two(d.day)}${dueHasTime ? 'T${two(d.hour)}:${two(d.minute)}' : ''}',
       if (tags.isNotEmpty) 'tags': tags,
       'by': ?by,
+      if (desc.isNotEmpty) 'desc': desc,
+      if (attachments.isNotEmpty) 'att': [for (final a in attachments) a.toJson()],
     };
   }
 
@@ -189,8 +197,15 @@ class TodoMeta extends Equatable {
     return '${two(d.day)}/${two(d.month)}/${d.year}${dueHasTime ? ' ${two(d.hour)}:${two(d.minute)}' : ''}';
   }
 
-  TodoMeta copyWith({List<String>? tags}) => TodoMeta(due: due, dueHasTime: dueHasTime, tags: tags ?? this.tags, by: by);
+  TodoMeta copyWith({DateTime? Function()? due, bool? dueHasTime, List<String>? tags, String? desc, List<TodoAttachment>? attachments}) => TodoMeta(
+    due: due != null ? due() : this.due,
+    dueHasTime: dueHasTime ?? this.dueHasTime,
+    tags: tags ?? this.tags,
+    by: by,
+    desc: desc ?? this.desc,
+    attachments: attachments ?? this.attachments,
+  );
 
   @override
-  List<Object?> get props => [due, dueHasTime, tags, by];
+  List<Object?> get props => [due, dueHasTime, tags, by, desc, attachments];
 }

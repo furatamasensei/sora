@@ -69,4 +69,17 @@ void main() {
     expect(linksIn('tanpa link'), isEmpty);
     expect(linksIn('(lihat https://x.id/p)'), [Uri.parse('https://x.id/p')]);
   });
+
+  test('a list\'s meta carries a description and attachments too', () {
+    final json = {
+      'desc': 'belanja bulanan',
+      'att': [
+        {'id': 'f1', 'name': 'struk.jpg', 'mime': 'image/jpeg'},
+      ],
+    };
+    final m = TodoMeta.fromJson(json);
+    expect((m.desc, m.attachments.single.name, m.isEmpty), ('belanja bulanan', 'struk.jpg', false));
+    expect(m.toJson(), json);
+    expect(m.copyWith(desc: '').copyWith(attachments: const []).isEmpty, isTrue);
+  });
 }

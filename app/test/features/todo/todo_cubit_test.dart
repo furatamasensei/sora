@@ -87,6 +87,17 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 80));
     });
 
+    test('a list\'s meta changes from its page: shown at once and saved', () async {
+      final r = fakeRepo({'b': [susu]});
+      final c = TodoListsCubit(r);
+      await c.load();
+      await c.setMeta('b', const TodoMeta(desc: 'tiap awal bulan'));
+      expect(c.state.meta['b']?.desc, 'tiap awal bulan');
+      verify(() => r.saveMeta({'b': const TodoMeta(desc: 'tiap awal bulan')})).called(1);
+      await c.setMeta('b', const TodoMeta());
+      expect(c.state.meta.containsKey('b'), isFalse, reason: 'an empty meta is dropped');
+    });
+
     test('empty lists are hidden', () {
       const s = TodoListsState(lists: {'belanja': [susu, TodoItem('roti')], 'todo': [TodoItem('beli susu ibu')], 'kosong': []});
       expect(s.visible.map((e) => e.key), ['belanja', 'todo']);

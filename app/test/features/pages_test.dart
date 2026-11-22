@@ -131,4 +131,20 @@ void main() {
     expect(store.notes['belanja'], isEmpty);
     expect(find.byType(TodoListPage), findsNothing);
   });
+
+  testWidgets('to-do: a list page has the same description and attachments sections as a task page', (t) async {
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final store = await pump(t, '/todo');
+    await t.tap(find.text('belanja'));
+    await t.pumpAndSettle();
+    expect(find.text('Deskripsi Task'), findsOneWidget);
+    expect(find.text('Lampiran'), findsOneWidget);
+    expect(find.text('Tambah'), findsOneWidget);
+    await t.enterText(find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Tambahkan deskripsi…'), 'tiap awal bulan');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
+    expect((store.settings['todo_meta'] as Map)['belanja'], {'desc': 'tiap awal bulan'});
+  });
 }

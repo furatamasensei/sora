@@ -11,10 +11,9 @@ import '../bloc/todo_list_cubit.dart';
 import '../data/todo_item.dart';
 import 'widgets/add_chip.dart';
 import 'widgets/add_task_card.dart';
-import 'widgets/attachment_grid.dart';
+import 'widgets/detail_sections.dart';
 import 'widgets/creator_chip.dart';
 import 'widgets/due_chips.dart';
-import 'widgets/link_card.dart';
 import 'widgets/tag_chip.dart';
 import 'widgets/task_header.dart';
 import 'widgets/todo_item_tile.dart';
@@ -149,10 +148,6 @@ class _TaskState extends State<_Task> {
     );
   }
 
-  /// A section's small label (Deskripsi Task, Lampiran).
-  static Widget _eyebrow(BuildContext context, String text) =>
-      Text(text, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant));
-
   Widget _body(BuildContext context, TodoItem item) {
     final done = item.children.isEmpty ? item.done : item.done && item.children.every((c) => c.done);
     return ListView(
@@ -210,99 +205,19 @@ class _TaskState extends State<_Task> {
             ),
           ),
         ],
-        // below the subtasks, across the page: what the task is about and what comes with it
-        // 16 on both sides of the line: above, the add-subtask row already leaves 8 (a subtask's page: the header 4)
-        Padding(padding: EdgeInsets.only(top: _path.length == 1 ? 8 : 12, bottom: 16), child: const Divider(height: 1)),
-        // the description: at least 150 tall, so there is room to write
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 150),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _eyebrow(context, 'Deskripsi Task'),
-                const SizedBox(height: 4),
-                _Description(text: item.desc, onSave: (d) => _cubit.setDescAt(_path, d)),
-                // links written in the description, as cards that open them
-                for (final u in linksIn(item.desc))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: LinkCard(u, onTap: () => _actions.openAttachment(TodoAttachment(url: u.toString(), name: u.host))),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider(height: 1)),
-        // the attachments: full-width compact cards
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _eyebrow(context, 'Lampiran'),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 16),
-          child: AttachmentGrid(
-            attachments: item.attachments,
-            preview: _actions.preview,
-            onOpen: _actions.openAttachment,
-            onRemove: (a) => _actions.removeAttachment(_path, a),
-            onAdd: () => _actions.attach(_path),
-          ),
+        // below the subtasks, across the page: what the task is about and what comes with it; above, the add-subtask
+        // row already leaves 8 (a subtask's page: the header 4)
+        DetailSections(
+          gapAbove: _path.length == 1 ? 8 : 12,
+          desc: item.desc,
+          onDesc: (d) => _cubit.setDescAt(_path, d),
+          attachments: item.attachments,
+          preview: _actions.preview,
+          onOpen: _actions.openAttachment,
+          onRemove: (a) => _actions.removeAttachment(_path, a),
+          onAdd: () => _actions.attach(_path),
         ),
       ],
     );
   }
-}
-
-/// The task's optional description: written in place below the subtasks, saved when the field is left.
-class _Description extends StatefulWidget {
-  const _Description({required this.text, required this.onSave});
-  final String text;
-  final ValueChanged<String> onSave;
-
-  @override
-  State<_Description> createState() => _DescriptionState();
-}
-
-class _DescriptionState extends State<_Description> {
-  late final _text = TextEditingController(text: widget.text);
-  final _focus = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    _focus.addListener(() {
-      if (!_focus.hasFocus && _text.text.trim() != widget.text) widget.onSave(_text.text);
-    });
-  }
-
-  @override
-  void didUpdateWidget(_Description old) {
-    super.didUpdateWidget(old);
-    // a change from elsewhere (Sora, another device) shows unless it is being typed here
-    if (widget.text != old.text && !_focus.hasFocus) _text.text = widget.text;
-  }
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 4),
-    child: TextField(
-      controller: _text,
-      focusNode: _focus,
-      minLines: 1,
-      maxLines: null,
-      keyboardType: TextInputType.multiline,
-      style: Theme.of(context).textTheme.bodyMedium,
-      decoration: const InputDecoration.collapsed(hintText: 'Tambahkan deskripsi…'),
-      onTapOutside: (_) => _focus.unfocus(),
-    ),
-  );
 }

@@ -110,6 +110,13 @@ class TodoListsCubit extends Cubit<TodoListsState> {
     return _repo.saveMeta(next);
   }
 
+  /// A list's own deadline, tags, description or attachments changed on its page: shown at once, saved to the account.
+  Future<bool> setMeta(String name, TodoMeta entry) {
+    final next = entry.isEmpty ? ({...state.meta}..remove(name)) : {...state.meta, name: entry};
+    emit(state.copyWith(meta: next));
+    return _repo.saveMeta(next);
+  }
+
   /// A new tag (or a new colour for an existing name).
   Future<bool> createTag(String name, String color) => _saveTags({...state.tags, name: color});
 

@@ -13,12 +13,15 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/widgets/dialogs.dart';
 import '../../../calendar/data/calendar_repository.dart';
 import '../../bloc/todo_list_cubit.dart';
+import '../../bloc/todo_lists_cubit.dart';
 import '../../data/todo_item.dart';
 import '../../data/todo_repository.dart';
 import '../todo_task_page.dart';
+import 'add_chip.dart';
 import 'add_task_card.dart';
 import 'chip_row.dart';
 import 'creator_chip.dart';
+import 'detail_sections.dart';
 import 'due_chips.dart';
 import 'marquee_text.dart';
 import 'tag_chip.dart';
@@ -42,7 +45,11 @@ class TodoListCard extends StatelessWidget {
     required this.onDeleted,
     this.cubit,
     this.page = false,
+    this.onMeta,
   });
+
+  /// On the list's page: its meta (deadline, tags, description, attachments) changed.
+  final ValueChanged<TodoMeta>? onMeta;
 
   /// The list's page shows the card's own cubit, not a second one.
   final TodoListCubit? cubit;
@@ -83,6 +90,7 @@ class TodoListCard extends StatelessWidget {
       onToggle: onToggle,
       onChanged: onChanged,
       onDeleted: onDeleted,
+      onMeta: onMeta,
     );
     if (cubit != null) return BlocProvider.value(value: cubit!, child: card);
     return BlocProvider(
@@ -95,6 +103,7 @@ class TodoListCard extends StatelessWidget {
 class _Card extends StatefulWidget {
   const _Card({
     this.page = false,
+    this.onMeta,
     required this.index,
     required this.name,
     required this.items,
@@ -110,6 +119,7 @@ class _Card extends StatefulWidget {
   final String name;
   final List<TodoItem> items;
   final bool expanded, showDone, page;
+  final ValueChanged<TodoMeta>? onMeta;
   final Map<String, String> tags;
   final TodoMeta? meta;
   final VoidCallback onToggle, onDeleted;
@@ -283,19 +293,77 @@ class _CardState extends State<_Card> {
   /// Adds a file to the task at `path`: the system's file picker, then an upload to the server. (Links go in the
   /// description; the task page shows them as cards.)
   Future<void> _attach(List<String> path) async {
+    final a = await _pickUpload();
+    if (a != null && mounted) await _cubit.addAttachmentAt(path, a);
+  }
+
+  /// The system file picker, then the upload; null when nothing was picked or it failed (it says why).
+  Future<TodoAttachment?> _pickUpload() async {
     final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: _mimes.keys.toList());
-    if (!mounted || picked.isEmpty) return;
+    if (!mounted || picked.isEmpty) return null;
     final f = picked.first;
     final mime = _mimes[f.extension?.toLowerCase()];
-    if (mime == null) return toast(context, 'Jenis file tidak didukung');
+    if (mime == null) {
+      toast(context, 'Jenis file tidak didukung');
+      return null;
+    }
     final size = await f.length();
-    if (!mounted) return;
-    if (size == null || size > _maxBytes) return toast(context, 'File terlalu besar (maks. 10 MB)');
+    if (!mounted) return null;
+    if (size == null || size > _maxBytes) {
+      toast(context, 'File terlalu besar (maks. 10 MB)');
+      return null;
+    }
     toast(context, 'Mengunggah ${f.name}…');
     final a = await _repo.uploadAttachment(f.name, mime, await f.readAsBytes());
-    if (!mounted) return;
-    if (a == null) return toast(context, 'Gagal mengunggah ${f.name}');
-    await _cubit.addAttachmentAt(path, a);
+    if (mounted && a == null) toast(context, 'Gagal mengunggah ${f.name}');
+    return a;
+  }
+
+  // --- the list's own deadline, tags, description and attachments (its page) ---
+
+  TodoMeta get _meta => widget.meta ?? const TodoMeta();
+  void _setMeta(TodoMeta m) => widget.onMeta?.call(m);
+
+  Future<void> _listDue({bool day = true, bool time = true}) async {
+    final now = DateTime.now();
+    final cur = _meta.due;
+    final d = cur ?? now;
+    var at = cur;
+    var hasTime = cur == null ? false : _meta.dueHasTime;
+    if (day) {
+      final picked = await showDatePicker(context: context, initialDate: d, firstDate: DateTime(now.year - 1), lastDate: DateTime(now.year + 10));
+      if (picked == null || !mounted) return;
+      at = hasTime ? DateTime(picked.year, picked.month, picked.day, d.hour, d.minute) : picked;
+    }
+    if (time) {
+      final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(at ?? d));
+      if (!mounted) return;
+      if (t != null) {
+        final base = at ?? d;
+        at = DateTime(base.year, base.month, base.day, t.hour, t.minute);
+        hasTime = true;
+      } else if (!day) {
+        return;
+      }
+    }
+    _setMeta(_meta.copyWith(due: () => at, dueHasTime: hasTime));
+  }
+
+  Future<void> _listTags() async {
+    final chosen = await showTagSheet(context, tags: widget.tags, selected: _meta.tags.toSet());
+    if (chosen != null && mounted) _setMeta(_meta.copyWith(tags: chosen.toList()));
+  }
+
+  Future<void> _listAttach() async {
+    final a = await _pickUpload();
+    if (a != null && mounted) _setMeta(_meta.copyWith(attachments: [..._meta.attachments, a]));
+  }
+
+  Future<void> _listUnattach(TodoAttachment a) async {
+    final ok = await confirm(context, title: 'Hapus lampiran?', body: '"${a.name}" akan dihapus dari daftar ini.', action: 'Hapus');
+    if (!ok || !mounted) return;
+    _setMeta(_meta.copyWith(attachments: _meta.attachments.where((x) => x != a).toList()));
+    if (a.id != null) await _repo.deleteAttachment(a.id!);
   }
 
   /// A link opens in the browser; a file is downloaded to the temp folder and opened by the system.
@@ -474,7 +542,14 @@ class _CardState extends State<_Card> {
   /// The list's page: the same rows as the card, under the page header.
   void _openList() => context.push(
     '/todo/list',
-    extra: (cubit: _cubit, name: widget.name, meta: widget.meta, tags: widget.tags, showDone: widget.showDone, onChanged: widget.onChanged),
+    extra: (
+      cubit: _cubit,
+      lists: context.read<TodoListsCubit>(),
+      name: widget.name,
+      tags: widget.tags,
+      showDone: widget.showDone,
+      onChanged: widget.onChanged,
+    ),
   );
 
   Widget _content(BuildContext context, TodoListState s) {
@@ -485,10 +560,23 @@ class _CardState extends State<_Card> {
             title: widget.name,
             done: s.items.isNotEmpty && s.items.every((i) => i.done),
             onToggle: s.items.isEmpty ? null : () => _setAll(!s.items.every((i) => i.done), s.items.length),
+            // the same tap points as a task's page
             chips: [
-              CreatorChip(by: widget.meta?.by),
-              if (widget.meta?.due != null) DueChips(due: widget.meta!.due!, hasTime: widget.meta!.dueHasTime),
-              for (final t in widget.meta?.tags ?? const <String>[]) TagChip(t, color: widget.tags[t]),
+              CreatorChip(by: _meta.by),
+              if (_meta.due == null)
+                AddChip(icon: TablerIcons.calendarEvent, label: 'Tenggat', onTap: _listDue)
+              else
+                DueChips(
+                  due: _meta.due!,
+                  hasTime: _meta.dueHasTime,
+                  onDay: () => _listDue(time: false),
+                  onTime: () => _listDue(day: false),
+                  onLongPress: () => _setMeta(_meta.copyWith(due: () => null)),
+                ),
+              if (_meta.tags.isEmpty)
+                AddChip(icon: Icons.sell_outlined, label: 'Tag', onTap: _listTags)
+              else
+                for (final t in _meta.tags) GestureDetector(onTap: _listTags, child: TagChip(t, color: widget.tags[t])),
             ],
           )
         else
@@ -684,6 +772,19 @@ class _CardState extends State<_Card> {
                   ],
                 ),
         ),
+        // the list's page: the same description and attachments as a task's page
+        if (widget.page)
+          DetailSections(
+            // the add row leaves 8 below it; in the done tab the last task row leaves 4
+            gapAbove: widget.showDone ? 12 : 8,
+            desc: _meta.desc,
+            onDesc: (d) => _setMeta(_meta.copyWith(desc: d.trim())),
+            attachments: _meta.attachments,
+            preview: _repo.preview,
+            onOpen: _openAttachment,
+            onRemove: _listUnattach,
+            onAdd: _listAttach,
+          ),
       ],
     );
   }
