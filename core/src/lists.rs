@@ -36,19 +36,89 @@ impl NotesSync<'_> {
 }
 
 pub fn spec() -> Value {
+    let step = json!({"type": "object", "properties": {
+        "text": {"type": "string", "description": "Short, clear title: a few words, verb first (\"Sewa truk\", \"Bayar listrik\"), at most 60 characters."},
+        "desc": {"type": "string", "description": "Every detail behind the title: how, where, who, amounts, links, notes, what the user said about it."},
+        "due": {"type": "string", "description": "Optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); with a time the user is also reminded then."}
+    }, "required": ["text"]});
+    let mut task = step.clone();
+    task["properties"]["sub"] = json!({"type": "array", "items": step, "description": "Its subtasks: the steps of this task. One level only: a subtask has no subtasks."});
     json!({"type": "function", "function": {"name": "daftar",
         "description": "The user's to-do and checklists (shopping, to-do, packing… any name, any language), kept for \
             them and shared by all their devices. Free-text notes are `catatan`, not this. Items show as text, \"[x] \" in front when done, \"(due …)\" after when \
-            they have a deadline, \"📎 name (pdf|gambar|audio|link)\" for each attachment (read it with baca_lampiran), \" — …\" for its description. `show` before changing items by number. For \"put this on my shopping list\" about \
-            something in view: look with the camera first, then add its name.",
+            they have a deadline, \"📎 name (pdf|gambar|audio|link)\" for each attachment (read it with baca_lampiran), \" — …\" for its description; \
+            a task with subtasks shows as {\"task\", \"sub\": [its subtasks]}. `show` before changing items by number. For \"put this on my shopping list\" about \
+            something in view: look with the camera first, then add its name.\n\
+            Making a to-do list or plan: build all of it in ONE `add` call with `items`, never item by item, then tell the user \
+            briefly what you made. Titles are short and clear, like a checklist line; everything else (how, where, amounts, \
+            options, the user's context) goes in `desc`, never in the title. Break a task into subtasks only when it takes \
+            several separate steps the user would tick off one by one; a one-step task stays single, and a few steps that are \
+            really one action are one task with the details in `desc`. Put each subtask under the task it is a step of (it \
+            must serve that task's goal), in the order they would be done. Subtasks nest ONE level only (task → subtask): a \
+            subtask cannot have its own subtasks, so when a step needs more detail write it in that subtask's `desc`, or make \
+            the step a task of its own. Titles in one list (and subtasks in one task) are distinct. Use the list the user names; \
+            a new plan without one gets a short list name after its goal. Adding steps to an existing task: `show`, then `add` \
+            with `parent`.",
         "parameters": {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["add", "show", "update", "check", "uncheck", "remove", "clear", "delete_list", "all_lists"],
-                "description": "add an item, show a list, update one item (text and/or due), check/uncheck it as done, remove it, clear a list, delete a whole list, or name all lists."},
+                "description": "add items, show a list, update one item (text, desc and/or due), check/uncheck it as done (a task's check covers its subtasks), remove it, clear a list, delete a whole list, or name all lists."},
             "list": {"type": "string", "description": "List name as the user says it, in their language (e.g. 'shopping', 'belanja', '買い物'). Not needed for all_lists."},
-            "item": {"type": "string", "description": "add: the text. Others: the item's number from show (1 = first) or its exact text."},
-            "new_text": {"type": "string", "description": "update: the item's new text."},
-            "due": {"type": "string", "description": "add/update: optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); with a time the user is also reminded then. \"none\" removes it."}
+            "items": {"type": "array", "items": task, "description": "add: the new tasks, with their subtasks."},
+            "parent": {"type": "string", "description": "add: put `items` under this existing task (its number from show or exact title) as its subtasks."},
+            "item": {"type": "string", "description": "add: one short title (instead of `items`). Others: the task's number from show (1 = first) or its exact title."},
+            "sub": {"type": "string", "description": "update/check/uncheck/remove: a subtask of `item`, by its number within that task (1 = first) or its exact title."},
+            "new_text": {"type": "string", "description": "update: the new short title."},
+            "desc": {"type": "string", "description": "add (with `item`)/update: the details behind the title. \"none\" removes it on update."},
+            "due": {"type": "string", "description": "add (with `item`)/update: optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); with a time the user is also reminded then. \"none\" removes it."}
         }, "required": ["action"]}}})
+}
+
+/// The longest title the app shows on one tidy line; details belong in `desc`.
+const TITLE_MAX: usize = 60;
+
+fn check_title(text: &str) -> Result<(), String> {
+    match text.chars().count() {
+        0 => Err("a task needs `text`".into()),
+        n if n > TITLE_MAX => Err(format!(
+            "title \"{text}\" is {n} characters; keep it short (at most {TITLE_MAX}, a few words) and put the details in `desc`"
+        )),
+        _ => Ok(()),
+    }
+}
+
+fn check_due(due: &str) -> Result<(), String> {
+    if !due.is_empty() && due != "none" && crate::time::parse_local(due).is_none() {
+        return Err(format!("due \"{due}\" must be YYYY-MM-DD or YYYY-MM-DDTHH:MM"));
+    }
+    Ok(())
+}
+
+/// A title not yet among `siblings` (the app tells tasks apart by title).
+fn check_new(siblings: &[Item], text: &str) -> Result<(), String> {
+    match siblings.iter().any(|i| i.text.trim().to_lowercase() == text.to_lowercase()) {
+        true => Err(format!("there is already a task \"{text}\" here; give it a distinct title")),
+        false => Ok(()),
+    }
+}
+
+/// One new item from the model, `{text, desc?, due?, sub?}`; `sub` only on a task, as the app nests one level.
+fn new_item(v: &Value, task: bool) -> Result<Item, String> {
+    let s = |k: &str| v[k].as_str().unwrap_or("").trim().to_string();
+    let (text, due) = (s("text"), s("due"));
+    check_title(&text)?;
+    check_due(&due)?;
+    let steps = v["sub"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if !task && !steps.is_empty() {
+        return Err(format!("\"{text}\" is a subtask: subtasks nest one level only; put its steps in its `desc` or make it a task"));
+    }
+    let mut sub: Vec<Item> = vec![];
+    for c in steps {
+        let c = new_item(c, false)?;
+        check_new(&sub, &c.text)?;
+        sub.push(c);
+    }
+    let due = if due == "none" { String::new() } else { due };
+    Ok(Item { text, desc: s("desc"), due, by: "sora".into(), sub, ..Default::default() })
 }
 
 /// One list item. Stored as plain text when it is only text (what older builds read and write), else as
@@ -189,7 +259,11 @@ fn to_json(items: &[Item]) -> Value {
 }
 
 fn shown(items: &[Item]) -> Value {
-    Value::Array(items.iter().map(|i| json!(i.shown())).collect())
+    let one = |i: &Item| match i.sub.is_empty() {
+        true => json!(i.shown()),
+        false => json!({"task": i.shown(), "sub": i.sub.iter().map(Item::shown).collect::<Vec<_>>()}),
+    };
+    Value::Array(items.iter().map(one).collect())
 }
 
 /// Lists that older builds kept one key per list (`daftar_<name>`), under the names their tool offered.
@@ -275,9 +349,10 @@ pub fn run(sync: Option<NotesSync>, host: &dyn Host, action: &str, list: &str, i
 /// Runs one `daftar` call; the reply is JSON for the model to put into the user's words.
 pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Result<String, String> {
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
-    let (action, item, new_text, due) = (arg("action"), arg("item"), arg("new_text"), arg("due"));
-    if !due.is_empty() && due != "none" && crate::time::parse_local(&due).is_none() {
-        return Err(format!("due \"{due}\" must be YYYY-MM-DD or YYYY-MM-DDTHH:MM"));
+    let (action, item, sub, new_text, due, desc) = (arg("action"), arg("item"), arg("sub"), arg("new_text"), arg("due"), arg("desc"));
+    check_due(&due)?;
+    if !new_text.is_empty() {
+        check_title(&new_text)?;
     }
     let mut lists = load_lists(host)?;
     if let Some(s) = &sync {
@@ -293,36 +368,75 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
         return Err("`list` is required".into());
     }
     let mut cur = items(&lists, &name);
-    let set_due = |i: &mut Item| match due.as_str() {
+    let edit = |field: &mut String, v: &str| match v {
         "" => {}
-        "none" => i.due.clear(),
-        d => i.due = d.to_string(),
+        "none" => field.clear(),
+        v => *field = v.to_string(),
+    };
+    // the task `item` and, with `sub`, one of its subtasks
+    let locate = |cur: &[Item]| -> Result<(usize, Option<usize>), String> {
+        let i = find(cur, &item)?;
+        Ok((i, if sub.is_empty() { None } else { Some(find(&cur[i].sub, &sub)?) }))
     };
     let reply = match action.as_str() {
         "show" => return Ok(json!({"list": name, "items": shown(&cur)}).to_string()),
-        "add" if !item.is_empty() => {
-            let mut it = Item { text: item.clone(), by: "sora".into(), ..Default::default() };
-            set_due(&mut it);
-            cur.push(it);
-            json!({"added": item, "list": name, "items": shown(&cur)})
-        }
-        "update" if !new_text.is_empty() || !due.is_empty() => {
-            let i = find(&cur, &item)?;
-            let old = cur[i].shown();
-            if !new_text.is_empty() {
-                cur[i].text = new_text.clone();
+        "add" => {
+            let new = match args["items"].as_array() {
+                Some(a) if !a.is_empty() => a.clone(),
+                _ if !item.is_empty() => vec![json!({"text": item, "desc": desc, "due": due})],
+                _ => return Err("add needs `items` or `item`".into()),
+            };
+            let parent = arg("parent");
+            let p = if parent.is_empty() { None } else { Some(find(&cur, &parent)?) };
+            let mut added = vec![];
+            // a refused item returns before anything is saved: the call adds all of it or nothing
+            for v in &new {
+                let it = new_item(v, p.is_none())?;
+                let siblings = match p {
+                    Some(p) => &mut cur[p].sub,
+                    None => &mut cur,
+                };
+                check_new(siblings, &it.text)?;
+                added.push(it.text.clone());
+                siblings.push(it);
             }
-            set_due(&mut cur[i]);
-            json!({"updated": old, "to": cur[i].shown(), "list": name, "items": shown(&cur)})
+            json!({"added": added, "list": name, "items": shown(&cur)})
+        }
+        "update" if !new_text.is_empty() || !due.is_empty() || !desc.is_empty() => {
+            let (i, j) = locate(&cur)?;
+            let t = match j {
+                Some(j) => &mut cur[i].sub[j],
+                None => &mut cur[i],
+            };
+            let old = t.shown();
+            if !new_text.is_empty() {
+                t.text = new_text.clone();
+            }
+            edit(&mut t.due, &due);
+            edit(&mut t.desc, &desc);
+            let to = t.shown();
+            json!({"updated": old, "to": to, "list": name, "items": shown(&cur)})
         }
         a @ ("check" | "uncheck") => {
-            let i = find(&cur, &item)?;
-            cur[i].done = a == "check";
-            json!({"item": cur[i].shown(), "list": name, "items": shown(&cur)})
+            let (i, j) = locate(&cur)?;
+            let done = a == "check";
+            let t = match j {
+                Some(j) => &mut cur[i].sub[j],
+                None => &mut cur[i],
+            };
+            t.done = done;
+            if j.is_none() {
+                // like the app: a task's tick covers its subtasks
+                t.sub.iter_mut().for_each(|c| c.done = done);
+            }
+            let shown_item = t.shown();
+            json!({"item": shown_item, "list": name, "items": shown(&cur)})
         }
         "remove" => {
-            let i = find(&cur, &item)?;
-            let gone = cur.remove(i);
+            let gone = match locate(&cur)? {
+                (i, Some(j)) => cur[i].sub.remove(j),
+                (i, None) => cur.remove(i),
+            };
             json!({"removed": gone.text, "list": name, "items": shown(&cur)})
         }
         "clear" => {
@@ -333,8 +447,7 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
             cur.clear();
             json!({"deleted_list": name})
         }
-        "add" => return Err("add needs `item`".into()),
-        "update" => return Err("update needs `item` and `new_text` or `due`".into()),
+        "update" => return Err("update needs `item` and `new_text`, `desc` or `due`".into()),
         _ => return Err(format!("unknown action {action}")),
     };
     // an empty list is a deleted one (the server keeps `name: []`, which no listing shows)
@@ -447,6 +560,81 @@ mod tests {
         run(None, &h, "update", "todo", "c", "d").unwrap();
         let stored: Value = serde_json::from_str(&h.kv.lock().unwrap()["daftar"]).unwrap();
         assert_eq!(stored["todo"][0]["sub"], json!(["b"]));
+    }
+
+    #[test]
+    fn a_whole_plan_in_one_call() {
+        let h = FakeHost::default();
+        let r = v(run_args(None, &h, &json!({"action": "add", "list": "pindahan", "items": [
+            {"text": "Sewa truk", "desc": "Engkel bak, Sabtu pagi, budget 800 rb", "due": "2026-11-28"},
+            {"text": "Kemas barang", "sub": [
+                {"text": "Beli kardus", "desc": "20 besar, 10 sedang"},
+                {"text": "Kemas dapur", "due": "2026-11-27T19:00"}
+            ]}
+        ]})));
+        assert_eq!(r["added"], json!(["Sewa truk", "Kemas barang"]));
+        assert_eq!(
+            r["items"],
+            json!([
+                "Sewa truk (due 2026-11-28) — Engkel bak, Sabtu pagi, budget 800 rb",
+                {"task": "Kemas barang", "sub": ["Beli kardus — 20 besar, 10 sedang", "Kemas dapur (due 2026-11-27T19:00)"]}
+            ])
+        );
+        let stored: Value = serde_json::from_str(&h.kv.lock().unwrap()["daftar"]).unwrap();
+        assert_eq!(
+            stored["pindahan"][1],
+            json!({"text": "Kemas barang", "by": "sora", "sub": [
+                {"text": "Beli kardus", "by": "sora", "desc": "20 besar, 10 sedang"},
+                {"text": "Kemas dapur", "due": "2026-11-27T19:00", "by": "sora"}
+            ]})
+        );
+        // steps for an existing task go under it with `parent`
+        let r = v(run_args(None, &h, &json!({"action": "add", "list": "pindahan", "parent": "2", "items": [{"text": "Kemas kamar"}]})));
+        assert_eq!(r["items"][1]["sub"][2], json!("Kemas kamar"));
+        assert!(run_args(None, &h, &json!({"action": "add", "list": "pindahan", "parent": "9", "item": "x"})).is_err());
+    }
+
+    #[test]
+    fn subtasks_nest_one_level_only() {
+        let h = FakeHost::default();
+        let deep = json!({"action": "add", "list": "todo", "items": [{"text": "a", "sub": [{"text": "b", "sub": [{"text": "c"}]}]}]});
+        assert!(run_args(None, &h, &deep).unwrap_err().contains("one level"));
+        run(None, &h, "add", "todo", "a", "").unwrap();
+        let under = json!({"action": "add", "list": "todo", "parent": "a", "items": [{"text": "b", "sub": [{"text": "c"}]}]});
+        assert!(run_args(None, &h, &under).unwrap_err().contains("one level"));
+        assert_eq!(v(run(None, &h, "show", "todo", "", ""))["items"], json!(["a"]), "a refused call changes nothing");
+    }
+
+    #[test]
+    fn titles_stay_short_and_unique() {
+        let h = FakeHost::default();
+        let long = "Telepon tukang AC untuk servis rutin dan tanyakan juga soal freon yang bocor";
+        let e = run(None, &h, "add", "todo", long, "").unwrap_err();
+        assert!(e.contains("desc"), "{e}");
+        let e = run_args(None, &h, &json!({"action": "add", "list": "todo", "items": [{"text": "a", "sub": [{"text": long}]}]})).unwrap_err();
+        assert!(e.contains("desc"), "{e}");
+        run(None, &h, "add", "todo", "Servis AC", "").unwrap();
+        assert!(run(None, &h, "update", "todo", "1", long).unwrap_err().contains("desc"));
+        // the app tells tasks apart by their title
+        assert!(run(None, &h, "add", "todo", "servis ac", "").unwrap_err().contains("already"));
+        assert!(run_args(None, &h, &json!({"action": "add", "list": "x", "items": [{"text": "b"}, {"text": "b"}]})).is_err());
+    }
+
+    #[test]
+    fn subtasks_are_changed_through_their_task() {
+        let h = FakeHost::default();
+        let run = |a: Value| run_args(None, &h, &a);
+        run(json!({"action": "add", "list": "todo", "items": [{"text": "Pajak", "sub": [{"text": "Unduh bukti potong"}, {"text": "Isi SPT"}]}]})).unwrap();
+        run(json!({"action": "update", "list": "todo", "item": "1", "sub": "2", "desc": "lewat DJP Online"})).unwrap();
+        let r = v(run(json!({"action": "check", "list": "todo", "item": "pajak", "sub": "unduh bukti potong"})));
+        assert_eq!(r["items"], json!([{"task": "Pajak", "sub": ["[x] Unduh bukti potong", "Isi SPT — lewat DJP Online"]}]));
+        // like the app: a task's tick covers its subtasks
+        let r = v(run(json!({"action": "check", "list": "todo", "item": "1"})));
+        assert_eq!(r["items"], json!([{"task": "[x] Pajak", "sub": ["[x] Unduh bukti potong", "[x] Isi SPT — lewat DJP Online"]}]));
+        run(json!({"action": "update", "list": "todo", "item": "1", "sub": "2", "desc": "none"})).unwrap();
+        let r = v(run(json!({"action": "remove", "list": "todo", "item": "1", "sub": "1"})));
+        assert_eq!(r["items"], json!([{"task": "[x] Pajak", "sub": ["[x] Isi SPT"]}]));
+        assert!(run(json!({"action": "check", "list": "todo", "item": "1", "sub": "5"})).is_err());
     }
 
     #[test]

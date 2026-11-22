@@ -62,13 +62,33 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
 fn remind_due(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value, out: String) -> String {
     let due = args["due"].as_str().unwrap_or("").trim();
     let act = args["action"].as_str().unwrap_or("");
-    if !matches!(act, "add" | "update") || !due.contains('T') || crate::calendar::calendar_url(cfg).is_none() {
+    if !matches!(act, "add" | "update") || crate::calendar::calendar_url(cfg).is_none() {
         return out;
     }
     let mut reply: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
-    let title = args[if act == "add" { "item" } else { "new_text" }].as_str().filter(|t| !t.trim().is_empty());
-    let title = title.map(str::to_string).or_else(|| reply["to"].as_str().map(|s| s.split(" (due").next().unwrap_or(s).to_string()));
-    let ok = title.is_some_and(|t| crate::calendar::run(cfg, http, host, &json!({"action": "remind", "title": t, "start": due})).is_ok());
+    // (title, due) of every item this call gave a due time: the one `item`, or each task and subtask of `items`
+    let mut ring: Vec<(Option<String>, String)> = vec![];
+    if due.contains('T') {
+        let title = args[if act == "add" { "item" } else { "new_text" }].as_str().filter(|t| !t.trim().is_empty());
+        let title = title.map(str::to_string).or_else(|| reply["to"].as_str().map(|s| s.split(" (due").next().unwrap_or(s).to_string()));
+        ring.push((title, due.to_string()));
+    }
+    if act == "add" {
+        let tasks = args["items"].as_array().into_iter().flatten();
+        for it in tasks.flat_map(|t| std::iter::once(t).chain(t["sub"].as_array().into_iter().flatten())) {
+            let d = it["due"].as_str().unwrap_or("").trim();
+            if d.contains('T') {
+                ring.push((it["text"].as_str().map(|t| t.trim().to_string()), d.to_string()));
+            }
+        }
+    }
+    if ring.is_empty() {
+        return out;
+    }
+    let ok = ring.into_iter().fold(true, |ok, (title, due)| {
+        let set = title.is_some_and(|t| crate::calendar::run(cfg, http, host, &json!({"action": "remind", "title": t, "start": due})).is_ok());
+        ok && set
+    });
     reply["reminder"] = json!(ok);
     reply.to_string()
 }
@@ -298,6 +318,17 @@ pub(crate) mod tests {
         // a date alone is a deadline, not a moment to ring at
         let out = run(&cfg, &srv, &h, "daftar", &json!({"action": "add", "list": "todo", "item": "pajak", "due": "2026-12-31"})).unwrap();
         assert!(!out.text.contains("reminder"));
+        // a whole plan: every step with a due time rings, subtasks too
+        srv.0.lock().unwrap().clear();
+        let plan = json!({"action": "add", "list": "pindahan", "items": [
+            {"text": "Sewa truk", "due": "2026-11-28T08:00"},
+            {"text": "Kemas", "due": "2026-11-27", "sub": [{"text": "Kemas dapur", "due": "2026-11-27T19:00"}]}
+        ]});
+        let out = run(&cfg, &srv, &h, "daftar", &plan).unwrap();
+        assert!(out.text.contains("\"reminder\":true"), "{}", out.text);
+        let cal: Vec<String> = srv.0.lock().unwrap().iter().filter(|l| l.contains("/calendar/events")).cloned().collect();
+        assert_eq!(cal.len(), 2, "{cal:?}");
+        assert!(cal[0].contains("Sewa truk") && cal[1].contains("Kemas dapur"));
     }
 
     /// A device with its own provider keys (not the Sorarin server).
