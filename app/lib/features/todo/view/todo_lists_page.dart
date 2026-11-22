@@ -12,6 +12,7 @@ import '../data/todo_filter.dart';
 import '../data/todo_repository.dart';
 import 'widgets/add_task_card.dart';
 import 'todo_task_page.dart';
+import 'widgets/creator_chip.dart';
 import 'widgets/tag_chip.dart';
 import 'widgets/todo_list_card.dart';
 
@@ -245,7 +246,7 @@ class _FilterSheet extends StatelessWidget {
     Due.today: (TablerIcons.calendarEvent, 'Hari ini'),
     Due.week: (TablerIcons.calendarWeek, '7 hari ke depan'),
   };
-  static const _by = {By.me: (TablerIcons.user, 'Saya'), By.sora: (TablerIcons.sparkles, 'Sora')};
+  static const _by = {By.me: 'Saya', By.sora: 'Sora'};
 
   /// A filter option: Material's chip at its default size, in the to-do chips' look (a pill without a border, one
   /// fill for every option; a tag shows its colour only as the dot). A tap toggles it.
@@ -319,8 +320,8 @@ class _FilterSheet extends StatelessWidget {
                   context,
                   selected: f.by == e.key,
                   onTap: () => cubit.setFilter(f.copyWith(by: f.by == e.key ? By.any : e.key)),
-                  label: e.value.$2,
-                  avatar: Icon(e.value.$1, size: 16),
+                  label: e.value,
+                  avatar: CreatorAvatar(sora: e.key == By.sora, size: 18),
                 ),
             ]),
             Padding(

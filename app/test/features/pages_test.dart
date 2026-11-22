@@ -12,6 +12,7 @@ import 'package:yui_companion/features/todo/data/todo_repository.dart';
 import 'package:yui_companion/features/todo/view/todo_list_page.dart';
 import 'package:yui_companion/features/todo/view/todo_lists_page.dart';
 import 'package:yui_companion/features/todo/view/todo_task_page.dart';
+import 'package:yui_companion/features/todo/view/widgets/creator_chip.dart';
 
 import '../support/fake_server.dart';
 import 'auth/auth_repository_test.dart' show NoGoogle;
@@ -158,6 +159,9 @@ void main() {
     expect(chip.shape, isA<StadiumBorder>());
     expect(chip.side, BorderSide.none);
     expect(chip.showCheckmark, isFalse);
+    for (final who in ['Saya', 'Sora']) {
+      expect(find.descendant(of: find.widgetWithText(FilterChip, who), matching: find.byType(CreatorAvatar)), findsOneWidget, reason: who);
+    }
     expect(t.getSize(find.widgetWithText(FilterChip, 'Terlambat')).height, greaterThanOrEqualTo(32), reason: 'Material size');
     await t.tap(find.text('Terlambat'));
     await t.pumpAndSettle();

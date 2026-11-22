@@ -22,7 +22,7 @@ class CreatorChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (sora) const SoraOrb(size: 14) else Avatar(profile, radius: 7),
+          CreatorAvatar(sora: sora, size: 14),
           const SizedBox(width: 4),
           Text(
             sora ? 'Sora' : (profile?.name ?? 'Saya'),
@@ -32,6 +32,16 @@ class CreatorChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Who made something, as a small picture: the owner's photo, or Sora's orb. The filter's "Dibuat oleh" uses it too.
+class CreatorAvatar extends StatelessWidget {
+  const CreatorAvatar({super.key, required this.sora, this.size = 14});
+  final bool sora;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => sora ? SoraOrb(size: size) : Avatar(_profile(context), radius: size / 2);
 }
 
 Profile? _profile(BuildContext context) {
