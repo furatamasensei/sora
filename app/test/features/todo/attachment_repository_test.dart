@@ -55,4 +55,15 @@ void main() {
     expect(srv.files, isEmpty);
     expect(await repo.downloadAttachment(a), isNull);
   });
+
+  test('previews are fetched once per run; a failed fetch is tried again', () async {
+    final srv = AttachmentServer();
+    final repo = TodoRepository(ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: srv));
+    const a = TodoAttachment(id: 'f1', name: 'x.png', mime: 'image/png');
+    expect(await repo.preview(a), isNull, reason: 'not there yet');
+    srv.files['f1'] = ('image/png', [1, 2, 3]);
+    expect(await repo.preview(a), [1, 2, 3], reason: 'the failure was not kept');
+    await repo.preview(a);
+    expect(srv.seen.where((l) => l.startsWith('GET /attachments/f1')), hasLength(2));
+  });
 }

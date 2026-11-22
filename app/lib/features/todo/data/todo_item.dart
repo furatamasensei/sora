@@ -14,6 +14,7 @@ class TodoItem extends Equatable {
     this.by,
     this.children = const [],
     this.attachments = const [],
+    this.desc = '',
   });
   final String text;
   final bool done;
@@ -30,6 +31,9 @@ class TodoItem extends Equatable {
   /// Files on the Sorarin server and links (`att`).
   final List<TodoAttachment> attachments;
 
+  /// The optional description written on the task's page (`desc`); empty when none.
+  final String desc;
+
   factory TodoItem.fromJson(Object? v) {
     if (v is Map) {
       final d = '${v['due'] ?? ''}';
@@ -42,13 +46,14 @@ class TodoItem extends Equatable {
         by: v['by'] is String ? v['by'] as String : null,
         children: v['sub'] is List ? [for (final c in v['sub'] as List) TodoItem.fromJson(c)] : const [],
         attachments: v['att'] is List ? [for (final a in v['att'] as List) if (a is Map) TodoAttachment.fromJson(a)] : const [],
+        desc: v['desc'] is String ? v['desc'] as String : '',
       );
     }
     return TodoItem('$v');
   }
 
   Object toJson() {
-    if (!done && due == null && tags.isEmpty && by == null && children.isEmpty && attachments.isEmpty) return text;
+    if (!done && due == null && tags.isEmpty && by == null && children.isEmpty && attachments.isEmpty && desc.isEmpty) return text;
     return {
       'text': text,
       if (done) 'done': true,
@@ -57,6 +62,7 @@ class TodoItem extends Equatable {
       if (by != null) 'by': by,
       if (children.isNotEmpty) 'sub': [for (final c in children) c.toJson()],
       if (attachments.isNotEmpty) 'att': [for (final a in attachments) a.toJson()],
+      if (desc.isNotEmpty) 'desc': desc,
     };
   }
 
@@ -83,6 +89,7 @@ class TodoItem extends Equatable {
     String? by,
     List<TodoItem>? children,
     List<TodoAttachment>? attachments,
+    String? desc,
   }) => TodoItem(
     text ?? this.text,
     done: done ?? this.done,
@@ -92,10 +99,11 @@ class TodoItem extends Equatable {
     by: by ?? this.by,
     children: children ?? this.children,
     attachments: attachments ?? this.attachments,
+    desc: desc ?? this.desc,
   );
 
   @override
-  List<Object?> get props => [text, done, due, dueHasTime, tags, by, children, attachments];
+  List<Object?> get props => [text, done, due, dueHasTime, tags, by, children, attachments, desc];
 }
 
 /// A task's attachment: a file kept on the Sorarin server (`id`, `mime`) or a link (`url`). Sora reads both.

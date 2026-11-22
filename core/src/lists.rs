@@ -39,7 +39,7 @@ pub fn spec() -> Value {
     json!({"type": "function", "function": {"name": "daftar",
         "description": "The user's to-do and checklists (shopping, to-do, packing… any name, any language), kept for \
             them and shared by all their devices. Free-text notes are `catatan`, not this. Items show as text, \"[x] \" in front when done, \"(due …)\" after when \
-            they have a deadline, \"📎 name (pdf|gambar|audio|link)\" for each attachment (read it with baca_lampiran). `show` before changing items by number. For \"put this on my shopping list\" about \
+            they have a deadline, \"📎 name (pdf|gambar|audio|link)\" for each attachment (read it with baca_lampiran), \" — …\" for its description. `show` before changing items by number. For \"put this on my shopping list\" about \
             something in view: look with the camera first, then add its name.",
         "parameters": {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["add", "show", "update", "check", "uncheck", "remove", "clear", "delete_list", "all_lists"],
@@ -64,6 +64,8 @@ pub struct Item {
     pub sub: Vec<Item>,
     /// Attachments the app added; kept as they are on every rewrite.
     pub att: Vec<Att>,
+    /// The optional description written on the task's page.
+    pub desc: String,
 }
 
 /// An item's attachment: a file on the Sorarin server (`id`, `mime`) or a link (`url`).
@@ -122,13 +124,14 @@ impl Item {
                     .map(|a| a.iter().filter_map(Item::parse).collect())
                     .unwrap_or_default(),
                 att: o.get("att").and_then(Value::as_array).map(|a| a.iter().filter_map(Att::parse).collect()).unwrap_or_default(),
+                desc: o.get("desc").and_then(Value::as_str).unwrap_or("").to_string(),
             }),
             _ => None,
         }
     }
 
     fn to_value(&self) -> Value {
-        if !self.done && self.due.is_empty() && self.tags.is_empty() && self.by.is_empty() && self.sub.is_empty() && self.att.is_empty() {
+        if !self.done && self.due.is_empty() && self.tags.is_empty() && self.by.is_empty() && self.sub.is_empty() && self.att.is_empty() && self.desc.is_empty() {
             return json!(self.text);
         }
         let mut o = json!({"text": self.text});
@@ -150,6 +153,9 @@ impl Item {
         if !self.att.is_empty() {
             o["att"] = json!(self.att.iter().map(Att::to_value).collect::<Vec<_>>());
         }
+        if !self.desc.is_empty() {
+            o["desc"] = json!(self.desc);
+        }
         o
     }
 
@@ -164,6 +170,9 @@ impl Item {
         }
         for a in &self.att {
             s += &format!(" 📎 {} ({})", a.name, a.kind());
+        }
+        if !self.desc.is_empty() {
+            s += &format!(" — {}", self.desc);
         }
         s
     }
@@ -449,6 +458,16 @@ mod tests {
         let stored: Value = serde_json::from_str(&h.kv.lock().unwrap()["daftar"]).unwrap();
         assert_eq!(stored["todo"][0]["att"], att);
         assert_eq!(stored["todo"][0]["done"], json!(true));
+    }
+
+    #[test]
+    fn desc_survives_a_rewrite_and_shows() {
+        let h = FakeHost::default();
+        h.store("daftar", &json!({"todo": [{"text": "bayar", "desc": "pakai rekening BCA"}]}).to_string()).unwrap();
+        run(None, &h, "check", "todo", "bayar", "").unwrap();
+        let stored: Value = serde_json::from_str(&h.kv.lock().unwrap()["daftar"]).unwrap();
+        assert_eq!(stored["todo"][0]["desc"], json!("pakai rekening BCA"));
+        assert_eq!(v(run(None, &h, "show", "todo", "", ""))["items"], json!(["[x] bayar — pakai rekening BCA"]));
     }
 
     #[test]

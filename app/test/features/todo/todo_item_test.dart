@@ -53,4 +53,11 @@ void main() {
     expect(itemAt(items, ['z']), isNull);
     expect(itemAt(items, []), isNull);
   });
+
+  test('an optional description round-trips as `desc`; without one the item stays plain text', () {
+    final json = {'text': 'bayar', 'desc': 'pakai rekening BCA'};
+    expect(TodoItem.fromJson(json).desc, 'pakai rekening BCA');
+    expect(TodoItem.fromJson(json).toJson(), json);
+    expect(const TodoItem('bayar').toJson(), 'bayar');
+  });
 }

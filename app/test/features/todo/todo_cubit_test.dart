@@ -248,6 +248,18 @@ void main() {
       expect(server['b']!.single.children.single.attachments, [link], reason: 'the subtask keeps its own');
     });
 
+    test('a description saves at any depth; an empty one removes it', () async {
+      final server = {
+        'b': [const TodoItem('proyek', children: [TodoItem('desain')])],
+      };
+      final c = TodoListCubit(repo: fakeRepo(server), calendar: MockCalendar(), name: 'b');
+      await c.load();
+      await c.setDescAt(['proyek', 'desain'], '  pakai Figma  ');
+      expect(server['b']!.single.children.single.desc, 'pakai Figma');
+      await c.setDescAt(['proyek', 'desain'], '   ');
+      expect(server['b']!.single.children.single.desc, '');
+    });
+
     test('add saves the chosen due and tags', () async {
       final server = {'b': <TodoItem>[]};
       final cal = MockCalendar();

@@ -169,6 +169,18 @@ class TodoRepository {
 
   Future<Uint8List?> downloadAttachment(TodoAttachment a) async => (await _api.download('/attachments/${a.id}')).$2;
 
+  /// An attachment's bytes for its preview card, fetched once per app run (files never change under an id).
+  Future<Uint8List?> preview(TodoAttachment a) {
+    final id = a.id;
+    if (id == null) return Future.value();
+    return _previews[id] ??= downloadAttachment(a).then((b) {
+      if (b == null) _previews.remove(id); // a failed fetch is tried again next time
+      return b;
+    });
+  }
+
+  final _previews = <String, Future<Uint8List?>>{};
+
   /// Best effort: a file left behind only costs storage.
   Future<void> deleteAttachment(String id) async => _api.send('DELETE', '/attachments/$id');
 }

@@ -194,6 +194,24 @@ class _CardState extends State<_Card> {
     await _cubit.setDueAt(path, at, withTime: time != null);
   }
 
+  /// Only the day; a set time stays.
+  Future<void> _pickDateAt(List<String> path, TodoItem item) async {
+    final now = DateTime.now();
+    final d = item.due ?? now;
+    final day = await showDatePicker(context: context, initialDate: d, firstDate: DateTime(now.year - 1), lastDate: DateTime(now.year + 10));
+    if (day == null || !mounted) return;
+    final at = item.dueHasTime ? DateTime(day.year, day.month, day.day, d.hour, d.minute) : day;
+    await _cubit.setDueAt(path, at, withTime: item.dueHasTime);
+  }
+
+  /// Only the time, on the set day (today when there is none).
+  Future<void> _pickTimeAt(List<String> path, TodoItem item) async {
+    final d = item.due ?? DateTime.now();
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(d));
+    if (time == null || !mounted) return;
+    await _cubit.setDueAt(path, DateTime(d.year, d.month, d.day, time.hour, time.minute));
+  }
+
   /// A task's actions, at any depth: edit, due date, tags, subtask, delete.
   Future<void> _actionsAt(List<String> path, TodoItem item, int index, {bool canAddSub = true}) async {
     final pick = await showModalBottomSheet<String>(
@@ -337,6 +355,9 @@ class _CardState extends State<_Card> {
         ? _cubit.toggleAt(path).then((_) {})
         : _setAllSub(item, !(item.done && item.children.every((c) => c.done))),
     pickDue: _pickDueAt,
+    pickDate: _pickDateAt,
+    pickTime: _pickTimeAt,
+    preview: _repo.preview,
     clearDue: (path) => _cubit.setDueAt(path, null),
     tags: (path, item) async {
       final chosen = await showTagSheet(context, tags: widget.tags, selected: item.tags.toSet());

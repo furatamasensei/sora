@@ -177,6 +177,9 @@ class TodoListCubit extends Cubit<TodoListState> {
     if (!reminded && !isClosed) emit(state.copyWith(message: needCalendar));
   }
 
+  /// The task's description, trimmed; empty removes it.
+  Future<bool> setDescAt(List<String> path, String desc) => changeAt(path, (i) => i.copyWith(desc: desc.trim()));
+
   Future<bool> addAttachmentAt(List<String> path, TodoAttachment a) =>
       changeAt(path, (i) => i.copyWith(attachments: [...i.attachments, a]));
 

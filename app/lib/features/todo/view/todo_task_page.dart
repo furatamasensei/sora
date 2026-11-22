@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +11,7 @@ import '../bloc/todo_list_cubit.dart';
 import '../data/todo_item.dart';
 import 'widgets/add_chip.dart';
 import 'widgets/add_task_card.dart';
-import 'widgets/attachment_chip.dart';
+import 'widgets/attachment_grid.dart';
 import 'widgets/creator_chip.dart';
 import 'widgets/due_chips.dart';
 import 'widgets/tag_chip.dart';
@@ -22,6 +24,9 @@ class TodoTaskActions {
   const TodoTaskActions({
     required this.toggle,
     required this.pickDue,
+    required this.pickDate,
+    required this.pickTime,
+    required this.preview,
     required this.clearDue,
     required this.tags,
     required this.attach,
@@ -29,7 +34,10 @@ class TodoTaskActions {
     required this.removeAttachment,
     required this.remove,
   });
-  final Future<void> Function(List<String> path, TodoItem item) toggle, pickDue, tags, remove;
+  final Future<void> Function(List<String> path, TodoItem item) toggle, pickDue, pickDate, pickTime, tags, remove;
+
+  /// An image attachment's bytes for its preview card.
+  final Future<Uint8List?> Function(TodoAttachment a) preview;
   final Future<void> Function(List<String> path) clearDue, attach;
   final Future<void> Function(TodoAttachment a) openAttachment;
   final Future<void> Function(List<String> path, TodoAttachment a) removeAttachment;
@@ -156,24 +164,31 @@ class _TaskState extends State<_Task> {
             if (item.due == null)
               AddChip(icon: TablerIcons.calendarEvent, label: 'Tenggat', onTap: () => _actions.pickDue(_path, item))
             else
-              PopupMenuButton<bool>(
-                tooltip: 'Tenggat',
-                onSelected: (clear) => clear ? _actions.clearDue(_path) : _actions.pickDue(_path, item),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: false, child: Text('Ubah tenggat')),
-                  PopupMenuItem(value: true, child: Text('Hapus tenggat')),
-                ],
-                child: DueChips(due: item.due!, hasTime: item.dueHasTime, done: item.done),
+              DueChips(
+                due: item.due!,
+                hasTime: item.dueHasTime,
+                done: item.done,
+                onDay: () => _actions.pickDate(_path, item),
+                onTime: () => _actions.pickTime(_path, item),
+                onLongPress: () => _actions.clearDue(_path),
               ),
             if (item.tags.isEmpty)
               AddChip(icon: Icons.sell_outlined, label: 'Tag', onTap: () => _actions.tags(_path, item))
             else
               for (final t in item.tags)
                 GestureDetector(onTap: () => _actions.tags(_path, item), child: TagChip(t, color: widget.args.tags[t])),
-            for (final a in item.attachments)
-              AttachmentChip(a, onTap: () => _actions.openAttachment(a), onLongPress: () => _actions.removeAttachment(_path, a)),
-            AddChip(icon: TablerIcons.paperclip, label: 'Lampiran', onTap: () => _actions.attach(_path)),
           ],
+        ),
+        _Description(text: item.desc, onSave: (d) => _cubit.setDescAt(_path, d)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: AttachmentGrid(
+            attachments: item.attachments,
+            preview: _actions.preview,
+            onOpen: _actions.openAttachment,
+            onRemove: (a) => _actions.removeAttachment(_path, a),
+            onAdd: () => _actions.attach(_path),
+          ),
         ),
         // subtasks nest one level: only a top-level task has them; the same tiles as in the list
         if (_path.length == 1) ...[
@@ -204,4 +219,56 @@ class _TaskState extends State<_Task> {
       ],
     );
   }
+}
+
+/// The task's optional description: written in place under the title, saved when the field is left.
+class _Description extends StatefulWidget {
+  const _Description({required this.text, required this.onSave});
+  final String text;
+  final ValueChanged<String> onSave;
+
+  @override
+  State<_Description> createState() => _DescriptionState();
+}
+
+class _DescriptionState extends State<_Description> {
+  late final _text = TextEditingController(text: widget.text);
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus && _text.text.trim() != widget.text) widget.onSave(_text.text);
+    });
+  }
+
+  @override
+  void didUpdateWidget(_Description old) {
+    super.didUpdateWidget(old);
+    // a change from elsewhere (Sora, another device) shows unless it is being typed here
+    if (widget.text != old.text && !_focus.hasFocus) _text.text = widget.text;
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    child: TextField(
+      controller: _text,
+      focusNode: _focus,
+      minLines: 1,
+      maxLines: null,
+      keyboardType: TextInputType.multiline,
+      style: Theme.of(context).textTheme.bodyMedium,
+      decoration: const InputDecoration.collapsed(hintText: 'Tambahkan deskripsi…'),
+      onTapOutside: (_) => _focus.unfocus(),
+    ),
+  );
 }

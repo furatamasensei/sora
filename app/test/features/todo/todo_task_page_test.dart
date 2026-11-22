@@ -6,6 +6,7 @@ import 'package:yui_companion/features/todo/data/todo_item.dart';
 import 'package:yui_companion/features/todo/view/todo_task_page.dart';
 import 'package:yui_companion/features/todo/view/widgets/add_task_card.dart';
 import 'package:yui_companion/features/todo/view/widgets/attachment_chip.dart';
+import 'package:yui_companion/features/todo/view/widgets/attachment_grid.dart';
 import 'package:yui_companion/features/todo/view/widgets/todo_item_tile.dart';
 import 'package:yui_companion/features/todo/view/widgets/tree_branch.dart';
 
@@ -15,8 +16,8 @@ void main() {
   const pdf = TodoAttachment(id: 'f1', name: 'brief.pdf', mime: 'application/pdf');
   final task = TodoItem('proyek', tags: const ['kerja'], attachments: const [pdf], children: const [TodoItem('desain')]);
 
-  Future<(TodoListCubit, List<String>)> open(WidgetTester t) async {
-    final server = {'b': [task]};
+  Future<(TodoListCubit, List<String>)> open(WidgetTester t, {TodoItem? item}) async {
+    final server = {'b': [item ?? task]};
     final cubit = TodoListCubit(repo: fakeRepo(server), calendar: MockCalendar(), name: 'b');
     await cubit.load();
     final calls = <String>[];
@@ -24,6 +25,9 @@ void main() {
     final actions = TodoTaskActions(
       toggle: (p, _) => rec('toggle ${p.join('/')}'),
       pickDue: (p, _) => rec('due ${p.join('/')}'),
+      pickDate: (p, _) => rec('date ${p.join('/')}'),
+      pickTime: (p, _) => rec('time ${p.join('/')}'),
+      preview: (_) async => null,
       clearDue: (p) => rec('clear ${p.join('/')}'),
       tags: (p, _) => rec('tags ${p.join('/')}'),
       attach: (p) => rec('attach ${p.join('/')}'),
@@ -64,7 +68,8 @@ void main() {
     expect(find.ancestor(of: find.widgetWithText(TodoItemTile, 'desain'), matching: find.byType(TreeBranch)), findsOneWidget,
         reason: 'subtasks hang on tree lines like the list page rows');
     expect(find.ancestor(of: find.byType(AddTaskCard), matching: find.byType(TreeBranch)), findsOneWidget, reason: 'the add row too');
-    expect(find.widgetWithText(AttachmentChip, 'brief.pdf'), findsOneWidget, reason: 'the same chip as the list');
+    expect(find.byType(AttachmentChip), findsNothing, reason: 'attachments are a grid below, not header chips');
+    expect(find.widgetWithText(AttachmentTile, 'brief.pdf'), findsOneWidget);
     // only delete stays in the app bar; everything else is tapped where it shows
     expect(find.byTooltip('Hapus'), findsOneWidget);
     for (final tip in ['Ubah', 'Atur tenggat', 'Tag', 'Lampiran']) {
@@ -72,9 +77,9 @@ void main() {
     }
     await t.tap(find.text('kerja'));
     await t.tap(find.text('Tenggat'));
-    await t.tap(find.text('Lampiran'));
     await t.tap(find.text('brief.pdf'));
-    expect(calls, ['tags proyek', 'due proyek', 'attach proyek', 'open brief.pdf']);
+    await t.tap(find.text('Lampiran')); // the grid's add tile
+    expect(calls, ['tags proyek', 'due proyek', 'open brief.pdf', 'attach proyek']);
   });
 
   testWidgets('with no tags yet, the "Tag" chip adds them', (t) async {
@@ -121,5 +126,23 @@ void main() {
     await cubit.removeAt(['proyek']);
     await t.pumpAndSettle();
     expect(find.text('buka'), findsOneWidget);
+  });
+
+  testWidgets('the date chip opens the date picker, the time chip the time picker: no menu in between', (t) async {
+    final (_, calls) = await open(t, item: TodoItem('proyek', due: DateTime(2030, 1, 2, 9, 30)));
+    await t.tap(find.text('09:30'));
+    await t.pumpAndSettle();
+    expect(find.byType(PopupMenuItem<bool>), findsNothing);
+    await t.tap(find.textContaining('hari lagi'));
+    await t.longPress(find.text('09:30'));
+    expect(calls, ['time proyek', 'date proyek', 'clear proyek']);
+  });
+
+  testWidgets('a description is written under the title and saves when leaving the field', (t) async {
+    final (cubit, _) = await open(t);
+    await t.enterText(find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Tambahkan deskripsi…'), 'pakai Figma');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await t.pumpAndSettle();
+    expect(cubit.state.items.single.desc, 'pakai Figma');
   });
 }
