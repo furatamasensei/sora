@@ -44,6 +44,27 @@ void main() {
     });
   });
 
+  group('filtering inside a list', () {
+    const f = TodoFilter(tags: {'kerja'});
+    const items = [
+      TodoItem('laporan', tags: ['kerja'], children: [TodoItem('grafik'), TodoItem('teks')]),
+      TodoItem('belanja', children: [TodoItem('susu'), TodoItem('presentasi', tags: ['kerja'])]),
+      TodoItem('tidur'),
+    ];
+
+    test('a task shows when it or a subtask matches; a subtask when it or its task matches', () {
+      final v = f.visibleItems(items, listMatches: false, now: now);
+      expect(v.map((e) => e.$1), [0, 1], reason: 'original indices, for actions');
+      expect(v[0].$2.children.map((c) => c.text), ['grafik', 'teks'], reason: 'its task matches: all of them');
+      expect(v[1].$2.children.map((c) => c.text), ['presentasi'], reason: 'only the matching one');
+    });
+
+    test('a list that matches through its own meta shows everything; no filter shows everything', () {
+      expect(f.visibleItems(items, listMatches: true, now: now).length, 3);
+      expect(const TodoFilter().visibleItems(items, listMatches: false, now: now).length, 3);
+    });
+  });
+
   test('the overview shows only the lists that match; reset shows all', () async {
     final c = TodoListsCubit(fakeRepo({
       'kerjaan': [const TodoItem('laporan', tags: ['kerja'])],

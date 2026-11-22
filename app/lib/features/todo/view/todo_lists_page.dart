@@ -230,6 +230,7 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
                 tags: s.tags,
                 meta: s.meta[e.key],
                 expanded: e.key == s.open,
+                filter: s.filter,
                 showDone: done,
                 onChanged: (items) => cubit.changed(e.key, items),
                 onToggle: () => cubit.toggle(e.key),

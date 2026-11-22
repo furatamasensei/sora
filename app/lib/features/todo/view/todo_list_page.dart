@@ -49,7 +49,7 @@ class TodoListPage extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 32),
         child: BlocBuilder<TodoListsCubit, TodoListsState>(
           bloc: args.lists,
-          buildWhen: (a, b) => a.meta[args.name] != b.meta[args.name] || a.tags != b.tags,
+          buildWhen: (a, b) => a.meta[args.name] != b.meta[args.name] || a.tags != b.tags || a.filter != b.filter,
           builder: (context, l) => BlocBuilder<TodoListCubit, TodoListState>(
             bloc: args.cubit,
             buildWhen: (a, b) => a.items != b.items,
@@ -61,6 +61,7 @@ class TodoListPage extends StatelessWidget {
               cubit: args.cubit,
               tags: l.tags.isEmpty ? args.tags : l.tags,
               meta: l.meta[args.name],
+            filter: l.filter,
               onMeta: (m) => args.lists.setMeta(args.name, m),
               showDone: args.showDone,
               onToggle: () {},

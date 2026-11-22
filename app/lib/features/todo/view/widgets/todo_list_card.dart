@@ -14,6 +14,7 @@ import '../../../../core/widgets/dialogs.dart';
 import '../../../calendar/data/calendar_repository.dart';
 import '../../bloc/todo_list_cubit.dart';
 import '../../bloc/todo_lists_cubit.dart';
+import '../../data/todo_filter.dart';
 import '../../data/todo_item.dart';
 import '../../data/todo_repository.dart';
 import '../todo_task_page.dart';
@@ -46,7 +47,11 @@ class TodoListCard extends StatelessWidget {
     this.cubit,
     this.page = false,
     this.onMeta,
+    this.filter = const TodoFilter(),
   });
+
+  /// The overview's filter, applied to the tasks too.
+  final TodoFilter filter;
 
   /// On the list's page: its meta (deadline, tags, description, attachments) changed.
   final ValueChanged<TodoMeta>? onMeta;
@@ -91,6 +96,7 @@ class TodoListCard extends StatelessWidget {
       onChanged: onChanged,
       onDeleted: onDeleted,
       onMeta: onMeta,
+      filter: filter,
     );
     if (cubit != null) return BlocProvider.value(value: cubit!, child: card);
     return BlocProvider(
@@ -104,6 +110,7 @@ class _Card extends StatefulWidget {
   const _Card({
     this.page = false,
     this.onMeta,
+    this.filter = const TodoFilter(),
     required this.index,
     required this.name,
     required this.items,
@@ -120,6 +127,7 @@ class _Card extends StatefulWidget {
   final List<TodoItem> items;
   final bool expanded, showDone, page;
   final ValueChanged<TodoMeta>? onMeta;
+  final TodoFilter filter;
   final Map<String, String> tags;
   final TodoMeta? meta;
   final VoidCallback onToggle, onDeleted;
@@ -443,6 +451,7 @@ class _CardState extends State<_Card> {
           child: TodoItemTile(
             item: child,
             index: index,
+            showHandle: !_filtering,
             tagColors: widget.tags,
             editing: _editPath == key,
             onToggle: () => _cubit.toggleAt(path),
@@ -552,7 +561,12 @@ class _CardState extends State<_Card> {
     ),
   );
 
+  /// The overview's filter is on: rows are narrowed to what matches.
+  bool get _filtering => widget.filter.isActive;
+
   Widget _content(BuildContext context, TodoListState s) {
+    final now = DateTime.now();
+    final shown = widget.filter.visibleItems(s.items, listMatches: widget.filter.matchesMeta(s.items, widget.meta, now), now: now);
     return Column(
       children: [
         if (widget.page)
@@ -664,14 +678,14 @@ class _CardState extends State<_Card> {
                       buildDefaultDragHandles: false,
                       onReorderItem: _cubit.reorder,
                       children: [
-                        for (var i = 0; i < s.items.length; i++)
+                        for (final (n, (i, shownItem)) in shown.indexed)
                           Column(
                             key: ValueKey('$i:${s.items[i].text}'),
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               TreeBranch(
-                                first: i == 0,
-                                last: widget.showDone && i == s.items.length - 1, // else the new-task row is last
+                                first: n == 0,
+                                last: widget.showDone && n == shown.length - 1, // else the new-task row is last
                                 child: Padding(
                                   padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4),
                                   child: Dismissible(
@@ -681,6 +695,8 @@ class _CardState extends State<_Card> {
                                     child: TodoItemTile(
                                       item: s.items[i],
                                       index: i,
+                                      // filtered rows do not map onto the full order: no dragging then
+                                      showHandle: !_filtering,
                                       tagColors: widget.tags,
                                       editing: _editPath == _pathKey([s.items[i].text]),
                                       // a task with subtasks behaves like a list: progress, fold, mark-all
@@ -721,10 +737,11 @@ class _CardState extends State<_Card> {
                               ),
                               // the children hang from their own guide (52), 24 in from the task card (40);
                               // the root trunk (28) keeps running beside them when a sibling or add row follows
-                              if (s.items[i].children.isNotEmpty && _openSubs.contains(s.items[i].text))
+                              // a filter opens the tasks whose subtasks it shows
+                              if (shownItem.children.isNotEmpty && (_openSubs.contains(s.items[i].text) || _filtering))
                                 Stack(
                                   children: [
-                                    if (!(widget.showDone && i == s.items.length - 1))
+                                    if (!(widget.showDone && n == shown.length - 1))
                                       Positioned(
                                         left: 28 - 0.75,
                                         top: 0,
@@ -739,8 +756,8 @@ class _CardState extends State<_Card> {
                                           buildDefaultDragHandles: false,
                                           onReorderItem: (from, to) => _cubit.reorderSub(s.items[i], from, to),
                                           children: [
-                                            for (var ci = 0; ci < s.items[i].children.length; ci++)
-                                              _subTile(s.items[i], s.items[i].children[ci], ci, last: false),
+                                            for (final c in shownItem.children)
+                                              _subTile(s.items[i], c, s.items[i].children.indexOf(c), last: false),
                                           ],
                                         ),
                                         _addSubTile(s.items[i], first: false),

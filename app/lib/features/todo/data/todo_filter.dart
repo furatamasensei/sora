@@ -44,10 +44,28 @@ class TodoFilter extends Equatable {
 
   bool matchesList(List<TodoItem> items, TodoMeta? meta, DateTime now) {
     if (!isActive) return true;
-    if (meta != null && _matches(meta.tags, meta.due, items.isNotEmpty && items.every((i) => i.done), meta.by, now)) return true;
+    if (matchesMeta(items, meta, now)) return true;
     bool any(List<TodoItem> l) => l.any((i) => matchesItem(i, now) || any(i.children));
     return any(items);
   }
+
+  /// The tasks of a list to show, with their original index (for actions on the full list): a task shows when it or
+  /// one of its subtasks matches; a subtask when it or its task matches. A list matching through its own meta, or no
+  /// filter at all, shows everything.
+  List<(int, TodoItem)> visibleItems(List<TodoItem> items, {required bool listMatches, required DateTime now}) {
+    if (!isActive || listMatches) return [for (final (i, t) in items.indexed) (i, t)];
+    return [
+      for (final (i, t) in items.indexed)
+        if (matchesItem(t, now))
+          (i, t)
+        else if (t.children.any((c) => matchesItem(c, now)))
+          (i, t.copyWith(children: [for (final c in t.children) if (matchesItem(c, now)) c])),
+    ];
+  }
+
+  /// Whether a list matches through its own meta (deadline, tags, maker), not its tasks.
+  bool matchesMeta(List<TodoItem> items, TodoMeta? meta, DateTime now) =>
+      meta != null && _matches(meta.tags, meta.due, items.isNotEmpty && items.every((i) => i.done), meta.by, now);
 
   @override
   List<Object?> get props => [tags, due, by];
