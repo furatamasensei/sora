@@ -136,12 +136,17 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
     appBar: AppBar(
       title: const Text('To-do'),
       actions: [
-        BlocSelector<TodoListsCubit, TodoListsState, bool>(
-          selector: (s) => s.filter.isActive,
-          builder: (context, active) => IconButton(
-            tooltip: active ? 'Filter (aktif)' : 'Filter',
-            icon: Icon(active ? TablerIcons.filterFilled : TablerIcons.filter),
-            color: active ? Theme.of(context).colorScheme.primary : null,
+        // on: the icon fills in the primary colour and a badge counts the filters
+        BlocSelector<TodoListsCubit, TodoListsState, int>(
+          selector: (s) => s.filter.count,
+          builder: (context, n) => IconButton(
+            tooltip: n > 0 ? 'Filter (aktif)' : 'Filter',
+            icon: Badge.count(
+              count: n,
+              isLabelVisible: n > 0,
+              child: Icon(n > 0 ? TablerIcons.filterFilled : TablerIcons.filter, size: 20),
+            ),
+            color: n > 0 ? Theme.of(context).colorScheme.primary : null,
             onPressed: () => _showFilter(context),
           ),
         ),

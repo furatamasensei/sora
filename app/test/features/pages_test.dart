@@ -152,6 +152,7 @@ void main() {
   testWidgets('to-do: the app bar filter narrows the lists; reset shows them again', (t) async {
     await pump(t, '/todo');
     expect(find.byTooltip('Filter'), findsOneWidget);
+    expect(t.widget<Icon>(find.descendant(of: find.byTooltip('Filter'), matching: find.byType(Icon))).size, 20);
     await t.tap(find.byTooltip('Filter'));
     await t.pumpAndSettle();
     // Material's chip at its default size, in the to-do look: a pill without a border, the to-do fills
@@ -171,6 +172,7 @@ void main() {
     expect(find.text('belanja'), findsNothing, reason: 'nothing in it is late');
     expect(find.text('Tidak ada yang cocok dengan filter'), findsOneWidget);
     expect(find.byTooltip('Filter (aktif)'), findsOneWidget);
+    expect(find.descendant(of: find.byTooltip('Filter (aktif)'), matching: find.text('1')), findsOneWidget, reason: 'a badge counts the filters on');
     await t.tap(find.byTooltip('Filter (aktif)'));
     await t.pumpAndSettle();
     await t.tap(find.text('Reset'));

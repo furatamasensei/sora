@@ -17,7 +17,10 @@ class TodoFilter extends Equatable {
   final Due due;
   final By by;
 
-  bool get isActive => tags.isNotEmpty || due != Due.any || by != By.any;
+  bool get isActive => count > 0;
+
+  /// How many filters are on (each tag counts).
+  int get count => tags.length + (due == Due.any ? 0 : 1) + (by == By.any ? 0 : 1);
 
   TodoFilter copyWith({Set<String>? tags, Due? due, By? by}) => TodoFilter(tags: tags ?? this.tags, due: due ?? this.due, by: by ?? this.by);
 
