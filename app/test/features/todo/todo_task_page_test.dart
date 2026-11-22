@@ -145,4 +145,13 @@ void main() {
     await t.pumpAndSettle();
     expect(cubit.state.items.single.desc, 'pakai Figma');
   });
+
+  testWidgets('description and attachments sit on the subtasks\' trunk: their left edge is the subtask cards\'', (t) async {
+    await open(t);
+    final desc = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Tambahkan deskripsi…');
+    final card = t.getTopLeft(find.byType(TodoItemTile)).dx;
+    expect(t.getTopLeft(desc).dx, card);
+    expect(t.getTopLeft(find.byType(AttachmentGrid)).dx, card);
+    expect(find.byKey(const ValueKey('trunk')), findsOneWidget, reason: 'the line runs on beside them, no gap above the first subtask');
+  });
 }
