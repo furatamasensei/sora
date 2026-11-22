@@ -213,6 +213,12 @@ class _TaskState extends State<_Task> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // an eyebrow, so the free text below reads as the task's description
+              Text(
+                'Deskripsi Task',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 4),
               _Description(text: item.desc, onSave: (d) => _cubit.setDescAt(_path, d)),
               // links written in the description, as cards that open them
               for (final u in linksIn(item.desc))

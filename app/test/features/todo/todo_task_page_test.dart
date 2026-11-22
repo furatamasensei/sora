@@ -150,7 +150,7 @@ void main() {
   testWidgets('reading order: title, chips, subtasks, then a full-width divider, description and attachments', (t) async {
     await open(t);
     final desc = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Tambahkan deskripsi…');
-    final y = [find.text('proyek'), find.text('kerja'), find.byType(TodoItemTile), find.byType(Divider), desc, find.byType(AttachmentGrid)]
+    final y = [find.text('proyek'), find.text('kerja'), find.byType(TodoItemTile), find.byType(Divider), find.text('Deskripsi Task'), desc, find.byType(AttachmentGrid)]
         .map((f) => t.getTopLeft(f.first).dy)
         .toList();
     expect(y, [...y]..sort(), reason: '$y');
