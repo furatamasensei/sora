@@ -17,6 +17,18 @@ class TodoFilter extends Equatable {
   final Due due;
   final By by;
 
+  /// As kept on the device.
+  Map<String, Object> toJson() => {'tags': tags.toList(), 'due': due.name, 'by': by.name};
+
+  factory TodoFilter.fromJson(Object? v) {
+    if (v is! Map) return const TodoFilter();
+    return TodoFilter(
+      tags: v['tags'] is List ? {for (final t in v['tags'] as List) '$t'} : const {},
+      due: Due.values.asNameMap()[v['due']] ?? Due.any,
+      by: By.values.asNameMap()[v['by']] ?? By.any,
+    );
+  }
+
   bool get isActive => count > 0;
 
   /// How many filters are on (each tag counts).

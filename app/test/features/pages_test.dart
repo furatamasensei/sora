@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yui_companion/core/network/api_client.dart';
@@ -67,6 +68,8 @@ Future<Store> pump(WidgetTester t, String start) async {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('to-do: expand a list, add, check off', (t) async {
     final store = await pump(t, '/todo');
     expect(find.widgetWithText(AppBar, 'To-do'), findsOneWidget);

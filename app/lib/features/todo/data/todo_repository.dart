@@ -2,15 +2,28 @@
 // memory (prefetched at sign-in), then the disk cache, then the network; a change is applied to the server's latest
 // copy so one made meanwhile by Sora or another device is kept.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../core/network/api_client.dart';
+import 'todo_filter.dart';
 import 'todo_item.dart';
 
 class TodoRepository {
   TodoRepository(this._api);
   final ApiClient _api;
   TodoLists? _memory;
+
+  /// The overview's filter as last chosen on this device (read by the prefetch, so a page starts with it).
+  TodoFilter filter = const TodoFilter();
+  static const _filterKey = 'todo_filter';
+
+  Future<void> saveFilter(TodoFilter f) async {
+    filter = f;
+    await (await SharedPreferences.getInstance()).setString(_filterKey, jsonEncode(f.toJson()));
+  }
 
   /// Completes once memory holds the lists (from disk or network): the to-do page can be warmed up then.
   Future<void> get warm => _warm.future;
@@ -44,6 +57,8 @@ class TodoRepository {
 
   /// Warms memory so a page opens with data and no loading: the disk cache at once (offline too), then the network.
   Future<void> prefetch() async {
+    final saved = (await SharedPreferences.getInstance()).getString(_filterKey);
+    if (saved != null) filter = TodoFilter.fromJson(jsonDecode(saved));
     if (_memory == null) {
       final r = await _api.get('/notes', cachedOnly: true);
       if (r.ok) _memory ??= _parse(r.data);

@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
 import 'package:yui_companion/features/todo/data/todo_repository.dart';
@@ -12,6 +13,8 @@ import '../../support/fake_server.dart';
 import '../auth/auth_repository_test.dart' show NoGoogle;
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('after the prefetch the to-do view is built once offstage (no network), then dropped', (t) async {
     final calls = <String>[];
     final api = apiOn(ScriptedServer((m, p, b) {

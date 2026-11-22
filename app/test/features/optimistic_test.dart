@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yui_companion/features/todo/data/todo_filter.dart';
 import 'package:yui_companion/core/load_status.dart';
 import 'package:yui_companion/features/notes/bloc/notes_cubit.dart';
 import 'package:yui_companion/features/notes/data/notes_repository.dart';
@@ -22,6 +24,8 @@ class Srv {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   test('after the prefetch a to-do page starts ready, ordered, with chips and colours: no loading frame', () async {
     final repo = TodoRepository(apiOn(ScriptedServer(Srv().handle)));
     await repo.prefetch();
@@ -57,5 +61,18 @@ void main() {
     final s = TodoListsCubit(repo).state;
     expect(s.status, LoadStatus.ready);
     expect(s.visible.map((e) => e.key), ['b', 'a']);
+  });
+
+  test('the chosen filter is kept on the device: the next visit and the next app start begin with it', () async {
+    final api = apiOn(ScriptedServer(Srv().handle));
+    final repo = TodoRepository(api);
+    await repo.prefetch();
+    final c = TodoListsCubit(repo);
+    c.setFilter(const TodoFilter(tags: {'kerja'}, due: Due.week, by: By.sora));
+    await Future<void>.delayed(Duration.zero);
+    expect(TodoListsCubit(repo).state.filter, const TodoFilter(tags: {'kerja'}, due: Due.week, by: By.sora), reason: 'next visit');
+    final restarted = TodoRepository(api);
+    await restarted.prefetch();
+    expect(TodoListsCubit(restarted).state.filter, const TodoFilter(tags: {'kerja'}, due: Due.week, by: By.sora), reason: 'next start');
   });
 }

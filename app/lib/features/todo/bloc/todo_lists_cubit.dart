@@ -74,7 +74,9 @@ class TodoListsCubit extends Cubit<TodoListsState> {
   TodoListsCubit(this._repo) : super(_first(_repo));
   static TodoListsState _first(TodoRepository r) {
     final s = r.snapshot;
-    return s == null ? const TodoListsState() : TodoListsState(lists: s.lists, status: LoadStatus.ready, order: s.order, tags: s.tags, meta: s.meta);
+    return s == null
+        ? TodoListsState(filter: r.filter)
+        : TodoListsState(lists: s.lists, status: LoadStatus.ready, order: s.order, tags: s.tags, meta: s.meta, filter: r.filter);
   }
   final TodoRepository _repo;
 
@@ -103,7 +105,11 @@ class TodoListsCubit extends Cubit<TodoListsState> {
     }
   }
 
-  void setFilter(TodoFilter f) => emit(state.copyWith(filter: f));
+  /// Shown at once and kept on the device, so it is still there next time.
+  void setFilter(TodoFilter f) {
+    emit(state.copyWith(filter: f));
+    unawaited(_repo.saveFilter(f));
+  }
 
   /// A list changed on its card: the page's copy follows (which tab it is in).
   void changed(String name, List<TodoItem> items) => emit(state.copyWith(lists: {...state.lists, name: items}));

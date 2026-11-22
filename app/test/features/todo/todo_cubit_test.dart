@@ -7,6 +7,7 @@ import 'package:yui_companion/core/load_status.dart';
 import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
 import 'package:yui_companion/features/todo/bloc/todo_list_cubit.dart';
 import 'package:yui_companion/features/todo/bloc/todo_lists_cubit.dart';
+import 'package:yui_companion/features/todo/data/todo_filter.dart';
 import 'package:yui_companion/features/todo/data/todo_item.dart';
 import 'package:yui_companion/features/todo/data/todo_repository.dart';
 
@@ -19,6 +20,9 @@ MockRepo fakeRepo(TodoLists server, {bool failSaves = false, TodoLists? cache}) 
   final r = MockRepo();
   when(r.cached).thenAnswer((_) async => cache);
   when(r.order).thenAnswer((_) async => const []);
+  registerFallbackValue(const TodoFilter()); // for files that use this helper without their own setUpAll
+  when(() => r.filter).thenReturn(const TodoFilter());
+  when(() => r.saveFilter(any())).thenAnswer((_) async {});
   when(r.cachedOrder).thenAnswer((_) async => const []);
   when(r.cachedTags).thenAnswer((_) async => const <String, String>{});
   when(r.cachedMeta).thenAnswer((_) async => const <String, TodoMeta>{});
@@ -42,6 +46,7 @@ void main() {
     registerFallbackValue(<String, String>{});
     registerFallbackValue(<String, TodoMeta>{});
     registerFallbackValue(DateTime(2026));
+    registerFallbackValue(const TodoFilter());
   });
   const susu = TodoItem('susu'), telur = TodoItem('telur');
 
@@ -125,7 +130,7 @@ void main() {
     });
 
     test('one list open at a time', () {
-      final c = TodoListsCubit(MockRepo());
+      final c = TodoListsCubit(fakeRepo({}));
       c.toggle('belanja');
       expect(c.state.open, 'belanja');
       c.toggle('kerjaan');
