@@ -115,7 +115,8 @@ void main() {
     t.state<QuillRawEditorState>(find.byType(QuillRawEditor)).showToolbar();
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
-    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Salin'), findsOneWidget);
+    expect(find.text('Copy'), findsNothing);
     await t.pageBack();
     await t.pumpAndSettle();
     expect(find.text('Belanja bulanan'), findsOneWidget);

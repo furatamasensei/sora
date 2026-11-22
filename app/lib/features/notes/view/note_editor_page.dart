@@ -9,6 +9,7 @@ import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
 import '../data/note_markdown.dart';
+import 'widgets/note_selection_menu.dart';
 
 /// What the notes page hands the editor.
 typedef NoteEditorArgs = ({NotesCubit cubit, String id});
@@ -102,6 +103,7 @@ class _EditorState extends State<_Editor> {
                         controller: _body,
                         config: QuillEditorConfig(
                           placeholder: 'Tulis catatan…',
+                          contextMenuBuilder: noteSelectionMenu,
                           autoFocus: _old == null,
                           expands: true,
                           padding: const EdgeInsets.only(top: 8, bottom: 16),
