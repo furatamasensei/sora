@@ -11,7 +11,6 @@ import 'package:yui_companion/features/notes/view/notes_page.dart';
 import 'package:yui_companion/features/todo/data/todo_repository.dart';
 import 'package:yui_companion/features/todo/view/todo_list_page.dart';
 import 'package:yui_companion/features/todo/view/todo_lists_page.dart';
-import 'package:yui_companion/features/todo/view/widgets/info_chip.dart';
 import 'package:yui_companion/features/todo/view/todo_task_page.dart';
 
 import '../support/fake_server.dart';
@@ -154,12 +153,15 @@ void main() {
     expect(find.byTooltip('Filter'), findsOneWidget);
     await t.tap(find.byTooltip('Filter'));
     await t.pumpAndSettle();
-    expect(find.byType(ChoiceChip), findsNothing, reason: 'the to-do chips, not Material ones');
-    expect(find.byType(FilterChip), findsNothing);
-    expect(find.widgetWithText(InfoChip, 'Terlambat'), findsOneWidget);
+    // Material's chip at its default size, in the to-do look: a pill without a border, the to-do fills
+    final chip = t.widget<FilterChip>(find.widgetWithText(FilterChip, 'Terlambat'));
+    expect(chip.shape, isA<StadiumBorder>());
+    expect(chip.side, BorderSide.none);
+    expect(chip.showCheckmark, isFalse);
+    expect(t.getSize(find.widgetWithText(FilterChip, 'Terlambat')).height, greaterThanOrEqualTo(32), reason: 'Material size');
     await t.tap(find.text('Terlambat'));
     await t.pumpAndSettle();
-    expect(t.widget<InfoChip>(find.widgetWithText(InfoChip, 'Terlambat')).selected, isTrue);
+    expect(t.widget<FilterChip>(find.widgetWithText(FilterChip, 'Terlambat')).selected, isTrue);
     await t.tapAt(const Offset(10, 10)); // close the sheet
     await t.pumpAndSettle();
     expect(find.text('belanja'), findsNothing, reason: 'nothing in it is late');

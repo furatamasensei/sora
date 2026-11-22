@@ -12,7 +12,6 @@ import '../data/todo_filter.dart';
 import '../data/todo_repository.dart';
 import 'widgets/add_task_card.dart';
 import 'todo_task_page.dart';
-import 'widgets/info_chip.dart';
 import 'widgets/tag_chip.dart';
 import 'widgets/todo_list_card.dart';
 
@@ -248,9 +247,29 @@ class _FilterSheet extends StatelessWidget {
   };
   static const _by = {By.me: (TablerIcons.user, 'Saya'), By.sora: (TablerIcons.sparkles, 'Sora')};
 
-  /// A to-do chip as a filter option: tap toggles it.
-  static Widget _option({required bool selected, required VoidCallback onTap, required Widget child}) =>
-      Semantics(button: true, selected: selected, child: GestureDetector(onTap: onTap, child: child));
+  /// A filter option: Material's chip at its default size, in the to-do chips' look (a pill without a border, the
+  /// same fills; a tag keeps its colour wash). A tap toggles it.
+  static Widget _option(
+    BuildContext context, {
+    required bool selected,
+    required VoidCallback onTap,
+    required String label,
+    required Widget avatar,
+    Color? tint,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return FilterChip(
+      label: Text(label),
+      avatar: avatar,
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      shape: const StadiumBorder(),
+      side: BorderSide.none,
+      backgroundColor: tint?.withValues(alpha: 0.16) ?? scheme.surfaceContainerHigh,
+      selectedColor: tint?.withValues(alpha: 0.45) ?? scheme.primaryContainer,
+    );
+  }
 
   @override
   Widget build(BuildContext context) => BlocBuilder<TodoListsCubit, TodoListsState>(
@@ -278,25 +297,32 @@ class _FilterSheet extends StatelessWidget {
               section('Tag', [
                 for (final t in s.tags.keys)
                   _option(
+                    context,
                     selected: f.tags.contains(t),
                     onTap: () => cubit.setFilter(f.copyWith(tags: f.tags.contains(t) ? ({...f.tags}..remove(t)) : {...f.tags, t})),
-                    child: TagChip(t, color: s.tags[t], selected: f.tags.contains(t)),
+                    label: t,
+                    avatar: CircleAvatar(backgroundColor: tagColor(s.tags[t]), radius: 5),
+                    tint: tagColor(s.tags[t]),
                   ),
               ]),
             section('Tenggat', [
               for (final e in _due.entries)
                 _option(
+                  context,
                   selected: f.due == e.key,
                   onTap: () => cubit.setFilter(f.copyWith(due: f.due == e.key ? Due.any : e.key)),
-                  child: InfoChip(icon: e.value.$1, text: e.value.$2, selected: f.due == e.key),
+                  label: e.value.$2,
+                  avatar: Icon(e.value.$1, size: 16),
                 ),
             ]),
             section('Dibuat oleh', [
               for (final e in _by.entries)
                 _option(
+                  context,
                   selected: f.by == e.key,
                   onTap: () => cubit.setFilter(f.copyWith(by: f.by == e.key ? By.any : e.key)),
-                  child: InfoChip(icon: e.value.$1, text: e.value.$2, selected: f.by == e.key),
+                  label: e.value.$2,
+                  avatar: Icon(e.value.$1, size: 16),
                 ),
             ]),
             Padding(
