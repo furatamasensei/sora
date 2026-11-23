@@ -43,7 +43,7 @@ class NotesState extends Equatable {
     return p;
   }
 
-  /// Folders first by name, then pinned notes, then newest.
+  /// Folders first (starred ones, then by name), then pinned notes, then newest.
   List<MapEntry<String, Memo>> children(String? folder) => [
     for (final e in memos.entries)
       if (parentOf(e.value) == folder) e,
@@ -51,8 +51,8 @@ class NotesState extends Equatable {
 
   static int _order(Memo a, Memo b) {
     if (a.folder != b.folder) return a.folder ? -1 : 1;
-    if (a.folder) return a.title.toLowerCase().compareTo(b.title.toLowerCase());
     if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+    if (a.folder) return a.title.toLowerCase().compareTo(b.title.toLowerCase());
     return b.updated.compareTo(a.updated);
   }
 
@@ -139,6 +139,18 @@ class NotesCubit extends Cubit<NotesState> {
   Future<void> rename(String id, String name) async {
     final m = state.memos[id];
     if (m != null && m.title != name) await _change({id: m.copyWith(title: name)});
+  }
+
+  /// A folder's colour (`#RRGGBB`), or null for the default look.
+  Future<void> setColor(String id, String? color) async {
+    final m = state.memos[id];
+    if (m != null && m.color != color) await _change({id: m.copyWith(color: () => color)});
+  }
+
+  /// A starred folder comes first (`pinned`, like a pinned note).
+  Future<void> star(String id, bool on) async {
+    final m = state.memos[id];
+    if (m != null && m.pinned != on) await _change({id: m.copyWith(pinned: on)});
   }
 
   Future<void> move(List<String> ids, String? into) async {
