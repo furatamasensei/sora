@@ -192,4 +192,14 @@ void main() {
     final icon = t.widget<Icon>(find.descendant(of: find.ancestor(of: find.text('Kerja'), matching: find.byType(Card)), matching: find.byType(Icon)).first);
     expect(icon.color, const Color(0xFFE57373));
   });
+
+  testWidgets('the menu shows Hapus in red', (t) async {
+    await show(t);
+    await hold(t, find.text('Rapat'));
+    final error = Theme.of(t.element(find.text('Hapus'))).colorScheme.error;
+    expect(t.widget<Text>(find.text('Hapus')).style?.color, error);
+    final icon = t.widget<Icon>(find.descendant(of: find.ancestor(of: find.text('Hapus'), matching: find.byType(Row)).first, matching: find.byType(Icon)));
+    expect(icon.color, error);
+    expect(t.widget<Text>(find.text('Pindahkan ke…')).style?.color, isNot(error));
+  });
 }

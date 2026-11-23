@@ -103,10 +103,11 @@ class _NotesViewState extends State<_NotesView> {
     if (m == null) return const [];
     if (m.folder) {
       return [
-        (icon: TablerIcons.folderOpen, label: 'Buka', onTap: () => _cubit.open(id)),
+        (icon: TablerIcons.folderOpen, label: 'Buka', onTap: () => _cubit.open(id), danger: false),
         (
           icon: TablerIcons.pencil,
           label: 'Ganti nama',
+          danger: false,
           onTap: () async {
             final name = await askText(context, title: 'Ganti nama', action: 'Simpan', initial: m.title);
             if (name != null && name.trim().isNotEmpty) await _cubit.rename(id, name.trim());
@@ -115,20 +116,23 @@ class _NotesViewState extends State<_NotesView> {
         (
           icon: m.pinned ? TablerIcons.starOff : TablerIcons.star,
           label: m.pinned ? 'Lepas bintang' : 'Bintangi',
+          danger: false,
           onTap: () => _cubit.star(id, !m.pinned),
         ),
         (
           icon: TablerIcons.palette,
           label: 'Warna…',
+          danger: false,
           onTap: () async {
             final c = await pickColor(context, m.color);
             if (c != null) await _cubit.setColor(id, c.$1);
           },
         ),
-        (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id)),
+        (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id), danger: false),
         (
           icon: TablerIcons.trash,
           label: 'Hapus',
+        danger: true,
           onTap: () async {
             if (await confirm(context, title: 'Hapus folder ini?', body: 'Isinya pindah ke folder di atasnya.')) await _cubit.deleteFolder(id);
           },
@@ -136,16 +140,18 @@ class _NotesViewState extends State<_NotesView> {
       ];
     }
     return [
-      (icon: TablerIcons.fileText, label: 'Buka', onTap: () => _open(id)),
+      (icon: TablerIcons.fileText, label: 'Buka', onTap: () => _open(id), danger: false),
       (
         icon: m.pinned ? TablerIcons.pinnedOff : TablerIcons.pin,
         label: m.pinned ? 'Lepas sematan' : 'Sematkan',
+        danger: false,
         onTap: () => _cubit.save(id, m.copyWith(pinned: !m.pinned)),
       ),
-      (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id)),
+      (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id), danger: false),
       (
         icon: TablerIcons.trash,
         label: 'Hapus',
+        danger: true,
         onTap: () async {
           if (await confirm(context, title: 'Hapus catatan ini?', body: 'Terhapus di semua perangkat.')) await _cubit.delete(id);
         },
