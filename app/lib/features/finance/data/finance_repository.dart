@@ -1,9 +1,13 @@
 // The account's money records on the Sorarin server (`/finance`; Sora's `keuangan` writes the same). Reads come from
 // memory (prefetched at sign-in), then the disk cache, then the network, like the notes.
+import 'dart:convert';
 import 'dart:typed_data';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
 import 'classifier.dart';
+import 'fin_filter.dart';
 import 'txn.dart';
 
 class FinanceRepository {
@@ -27,7 +31,22 @@ class FinanceRepository {
     return (data: FinData.fromJson(r.data), stale: r.fromCache);
   }
 
+  /// The dashboard's filter as last chosen on this device (read by the prefetch, so the page starts with it).
+  FinFilter filter = const FinFilter();
+  static const _filterKey = 'finance_filter';
+
+  Future<void> saveFilter(FinFilter f) async {
+    filter = f;
+    try {
+      await (await SharedPreferences.getInstance()).setString(_filterKey, jsonEncode(f.toJson()));
+    } catch (_) {} // no preferences (a test): only this device forgets the filter
+  }
+
   Future<void> prefetch() async {
+    try {
+      final s = (await SharedPreferences.getInstance()).getString(_filterKey);
+      if (s != null) filter = FinFilter.fromJson(jsonDecode(s));
+    } catch (_) {}
     if (_memory == null) {
       final r = await _api.get('/finance', cachedOnly: true);
       if (r.ok && r.data is Map) _memory ??= {...(r.data as Map).cast<String, Object?>()};
