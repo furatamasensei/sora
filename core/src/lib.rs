@@ -12,6 +12,7 @@ pub mod lists;
 pub mod memos;
 pub mod net;
 pub mod pairing;
+pub mod redact;
 pub mod resample;
 pub mod speech;
 pub mod text;
