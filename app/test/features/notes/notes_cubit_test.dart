@@ -106,6 +106,13 @@ void main() {
       expect(loop.path('x').map((e) => e.key), ['x']);
     });
 
+    test('a search shows matching notes from every folder, not folders; every word must match', () {
+      final s = at('k').copyWith(query: 'BUDGET rapat');
+      expect(s.shown.map((e) => e.key), ['a']);
+      expect(at(null).copyWith(query: 'kerja').shown, isEmpty);
+      expect(at(null).copyWith(query: '  ').shown.map((e) => e.key), at(null).shown.map((e) => e.key));
+    });
+
     test('path runs from the top to the folder', () {
       expect(at(null).path('p').map((e) => e.key), ['k', 'p']);
       expect(at(null).path(null), isEmpty);

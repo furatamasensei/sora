@@ -130,4 +130,35 @@ void main() {
     final card = find.ancestor(of: find.text('Laporan'), matching: find.byType(Card));
     expect(t.getTopLeft(top).dx, t.getTopLeft(card).dx, reason: 'lined up with the grid\'s left edge');
   });
+
+  testWidgets('the add button opens to a new note or a new folder', (t) async {
+    final repo = await show(t);
+    expect(find.byTooltip('Folder baru'), findsNothing, reason: 'no longer in the app bar');
+    await t.tap(find.byTooltip('Tambah'));
+    await t.pumpAndSettle();
+    expect(find.text('Catatan baru'), findsOneWidget);
+    await t.tap(find.text('Folder baru'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Ide');
+    await t.tap(find.text('Buat'));
+    await t.pumpAndSettle();
+    final saved = verify(() => repo.saveAll(captureAny())).captured.single as Map<String, Memo?>;
+    expect(saved.values.single!.title, 'Ide');
+    expect(find.text('Ide'), findsOneWidget);
+  });
+
+  testWidgets('search finds notes in every folder', (t) async {
+    await show(t);
+    await t.tap(find.byTooltip('Cari'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'lapor');
+    await t.pumpAndSettle();
+    expect(find.text('Laporan'), findsOneWidget);
+    expect(find.text('Rapat'), findsNothing);
+    expect(find.text('Kerja'), findsNothing, reason: 'folders are not results');
+    await t.tap(find.byTooltip('Tutup pencarian'));
+    await t.pumpAndSettle();
+    expect(find.text('Rapat'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
 }

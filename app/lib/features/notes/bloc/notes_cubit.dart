@@ -6,18 +6,29 @@ import '../data/memo.dart';
 import '../data/notes_repository.dart';
 
 class NotesState extends Equatable {
-  const NotesState({this.memos = const {}, this.status = LoadStatus.loading, this.stale = false, this.message, this.messageId = 0, this.folder});
+  const NotesState({this.memos = const {}, this.status = LoadStatus.loading, this.stale = false, this.message, this.messageId = 0, this.folder, this.query = ''});
   final Memos memos;
 
   /// The folder being viewed; null at the top.
   final String? folder;
+
+  /// What is searched for; empty when not searching.
+  final String query;
   final LoadStatus status;
   final bool stale;
   final String? message;
   final int messageId;
 
-  /// What the current folder holds.
-  List<MapEntry<String, Memo>> get shown => children(folder);
+  /// What the current folder holds; while searching, the notes in any folder with every word of [query] in their
+  /// title or body.
+  List<MapEntry<String, Memo>> get shown {
+    final words = query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return children(folder);
+    return [
+      for (final e in memos.entries)
+        if (!e.value.folder && words.every('${e.value.title} ${e.value.body}'.toLowerCase().contains)) e,
+    ]..sort((a, b) => _order(a.value, b.value));
+  }
 
   /// The parent `m` shows under: its folder, or the top when that folder is gone (deleted on another device) or when
   /// `m` is a folder whose parents lead back to itself (two devices moved folders into each other), so nothing is
@@ -61,17 +72,18 @@ class NotesState extends Equatable {
     return !path(into).any((e) => e.key == id);
   }
 
-  NotesState copyWith({Memos? memos, LoadStatus? status, bool? stale, String? message, String? Function()? folder}) => NotesState(
+  NotesState copyWith({Memos? memos, LoadStatus? status, bool? stale, String? message, String? Function()? folder, String? query}) => NotesState(
     memos: memos ?? this.memos,
     status: status ?? this.status,
     stale: stale ?? this.stale,
     message: message,
     messageId: message == null ? messageId : messageId + 1,
     folder: folder == null ? this.folder : folder(),
+    query: query ?? this.query,
   );
 
   @override
-  List<Object?> get props => [memos, status, stale, message, messageId, folder];
+  List<Object?> get props => [memos, status, stale, message, messageId, folder, query];
 }
 
 /// The notes page: shows what is known at once, saves and deletes optimistically (rolled back when the save fails).
@@ -112,6 +124,8 @@ class NotesCubit extends Cubit<NotesState> {
   Future<void> delete(String id) async => _apply({...state.memos}..remove(id), () => _repo.save(id, null));
 
   void open(String? folder) => emit(state.copyWith(folder: () => folder));
+
+  void search(String q) => emit(state.copyWith(query: q));
 
   /// A new folder in the current one holding `members`; its id.
   Future<String> createFolder(String name, List<String> members) async {
