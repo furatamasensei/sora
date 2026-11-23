@@ -10,6 +10,7 @@ import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
 import '../data/note_markdown.dart';
+import '../../todo/view/widgets/tag_chip.dart' show tagColor;
 import 'widgets/folder_card.dart';
 import 'widgets/folder_picker.dart';
 import 'widgets/note_drag.dart';
@@ -111,6 +112,19 @@ class _NotesViewState extends State<_NotesView> {
             if (name != null && name.trim().isNotEmpty) await _cubit.rename(id, name.trim());
           },
         ),
+        (
+          icon: m.pinned ? TablerIcons.starOff : TablerIcons.star,
+          label: m.pinned ? 'Lepas bintang' : 'Bintangi',
+          onTap: () => _cubit.star(id, !m.pinned),
+        ),
+        (
+          icon: TablerIcons.palette,
+          label: 'Warna…',
+          onTap: () async {
+            final c = await pickColor(context, m.color);
+            if (c != null) await _cubit.setColor(id, c.$1);
+          },
+        ),
         (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id)),
         (
           icon: TablerIcons.trash,
@@ -158,6 +172,8 @@ class _NotesViewState extends State<_NotesView> {
                   name: m.title,
                   folders: inside.where((c) => c.value.folder).length,
                   notes: inside.where((c) => !c.value.folder).length,
+                  color: m.color == null ? null : tagColor(m.color),
+                  starred: m.pinned,
                   onTap: () => _cubit.open(e.key),
                 )
               : _NoteCard(memo: m, onTap: () => _open(e.key)),

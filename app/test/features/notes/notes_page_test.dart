@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:yui_companion/features/notes/bloc/notes_cubit.dart';
 import 'package:yui_companion/features/notes/data/memo.dart';
 import 'package:yui_companion/features/notes/data/notes_repository.dart';
@@ -166,5 +167,29 @@ void main() {
     await show(t, settle: false);
     expect(opacityOf(t, 'Rapat'), 1);
     expect(opacityOf(t, 'Kerja'), 1);
+  });
+
+  testWidgets('a folder can be starred from its menu', (t) async {
+    await show(t);
+    expect(find.byIcon(TablerIcons.starFilled), findsNothing);
+    await hold(t, find.text('Kerja'));
+    await t.tap(find.text('Bintangi'));
+    await t.pumpAndSettle();
+    expect(find.byIcon(TablerIcons.starFilled), findsOneWidget);
+    await hold(t, find.text('Kerja'));
+    expect(find.text('Lepas bintang'), findsOneWidget);
+  });
+
+  testWidgets('a folder colour is picked from the palette', (t) async {
+    final repo = await show(t);
+    await hold(t, find.text('Kerja'));
+    await t.tap(find.text('Warna…'));
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel('Warna 1'));
+    await t.pumpAndSettle();
+    final saved = verify(() => repo.saveAll(captureAny())).captured.single as Map<String, Memo?>;
+    expect(saved['k']!.color, '#E57373');
+    final icon = t.widget<Icon>(find.descendant(of: find.ancestor(of: find.text('Kerja'), matching: find.byType(Card)), matching: find.byType(Icon)).first);
+    expect(icon.color, const Color(0xFFE57373));
   });
 }
