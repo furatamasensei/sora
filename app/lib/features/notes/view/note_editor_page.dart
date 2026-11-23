@@ -13,6 +13,7 @@ import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
 import '../data/note_markdown.dart';
 import '../data/notes_repository.dart';
+import 'widgets/folder_picker.dart';
 import 'widgets/note_image.dart';
 import 'widgets/note_selection_menu.dart';
 import 'widgets/note_toolbar.dart';
@@ -50,6 +51,9 @@ class _EditorState extends State<_Editor> {
     selection: const TextSelection.collapsed(offset: 0),
   );
   late bool _pinned = _old?.pinned ?? false;
+
+  /// Its folder; a new note goes in the folder being viewed.
+  late String? _folder = _old?.inFolder ?? _cubit.state.folder;
   bool _deleted = false;
 
   @override
@@ -70,7 +74,8 @@ class _EditorState extends State<_Editor> {
     if (!_deleted) {
       final body = deltaToMarkdown(_body.document.toDelta());
       _added.difference(noteImages(body).toSet()).forEach(_repo.discard); // put in, then taken out again
-      await _cubit.save(widget.id, Memo(title: _title.text.trim(), body: body, pinned: _pinned));
+      final memo = (_old ?? const Memo()).copyWith(title: _title.text.trim(), body: body, pinned: _pinned, inFolder: () => _folder);
+      await _cubit.save(widget.id, memo);
     }
     if (mounted) context.pop();
   }
@@ -127,6 +132,14 @@ class _EditorState extends State<_Editor> {
             tooltip: _pinned ? 'Lepas sematan' : 'Sematkan',
             icon: Icon(_pinned ? TablerIcons.pinFilled : TablerIcons.pin),
             onPressed: () => setState(() => _pinned = !_pinned),
+          ),
+          IconButton(
+            tooltip: 'Pindahkan ke folder',
+            icon: const Icon(TablerIcons.folder),
+            onPressed: () async {
+              final to = await pickFolder(context, _cubit.state, current: _folder);
+              if (to != null && mounted) setState(() => _folder = to.$1);
+            },
           ),
           if (_old != null) IconButton(tooltip: 'Hapus catatan', icon: const Icon(TablerIcons.trash), onPressed: _delete),
         ],
