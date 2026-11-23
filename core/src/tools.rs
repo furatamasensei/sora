@@ -52,6 +52,7 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
     if crate::calendar::calendar_url(cfg).is_some() {
         v.push(crate::calendar::spec());
         v.push(crate::memos::spec());
+        v.push(crate::finance::spec());
     }
     v.extend(host.extra_tools());
     Value::Array(v)
@@ -143,6 +144,7 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
         }
         "kalender" => crate::calendar::run(cfg, http, host, args).map(ToolOut::text),
         "catatan" => crate::memos::run(cfg, http, host, args).map(ToolOut::text),
+        "keuangan" => crate::finance::run(cfg, http, host, args).map(ToolOut::text),
         crate::attachments::TOOL => crate::attachments::run(cfg, http, host, args),
         "daftar" => {
             let url = crate::lists::notes_url(cfg);
@@ -348,7 +350,7 @@ pub(crate) mod tests {
         assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "daftar"]);
         let mut signed_in = own_keys();
         signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
-        assert_eq!(names(&signed_in)[5..], ["kalender", "catatan"], "calendar and notes only through the Sorarin server");
+        assert_eq!(names(&signed_in)[5..], ["kalender", "catatan", "keuangan"], "calendar, notes and money only through the Sorarin server");
         let phone = |c: &Config| -> Vec<String> {
             let h = FakeHost { reader: true, ..Default::default() };
             specs(c, &h).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()

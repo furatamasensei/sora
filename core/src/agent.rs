@@ -26,12 +26,13 @@ fn allowed_while_tainted(name: &str, args: &Value) -> bool {
         "daftar" => matches!(act, "add" | "show" | "check" | "uncheck" | "reorder" | "all_lists" | "all_tags"),
         "kalender" => act == "list",
         "catatan" => matches!(act, "list" | "search" | "show"),
+        "keuangan" => matches!(act, "list" | "summary"),
         _ => false,
     }
 }
 /// Tools whose arguments get note secrets back (see [`crate::redact`]): they act on the user's own devices. Any
 /// other tool (web search, camera, attachments, a tool added later) keeps the placeholders.
-const RESTORE_INTO: [&str; 7] = ["catatan", "daftar", "kalender", "balas_pesan", "telepon", "pasang_alarm", "browser_ketik"];
+const RESTORE_INTO: [&str; 8] = ["catatan", "keuangan", "daftar", "kalender", "balas_pesan", "telepon", "pasang_alarm", "browser_ketik"];
 
 /// Wake check only transcribes the start of an utterance: the wake word comes first, and it keeps
 /// background chatter from costing seconds each time.
@@ -62,6 +63,7 @@ pub fn activity(tool: &str) -> &'static str {
         "daftar" => "Mengatur daftar…",
         "kalender" => "Membuka kalender…",
         "catatan" => "Membuka catatan…",
+        "keuangan" => "Mencatat keuangan…",
         "buka_di_laptop" => "Membuka di laptop…",
         "putar_musik_laptop" => "Memutar musik…",
         "browser_lihat" => "Membaca halaman…",
@@ -178,6 +180,8 @@ impl Agent {
              HANYA kalau tool bilang ada beberapa yang cocok, atau yang mau dihapus/ditimpa tidak jelas; jangan minta \
              konfirmasi untuk hal yang sudah jelas diucapkan. ⟦rahasia-N⟧ adalah rahasia pengguna (sandi, PIN, nomor \
              kartu) yang disembunyikan darimu: pakai apa adanya, jangan menebak isinya.\n\
+             - keuangan saat pengguna menyebut uang masuk/keluar (\"tadi beli kopi 18 ribu\", \"gajian\"): langsung catat, \
+             pilih kategori yang paling tepat, ubah nominal ucapan ke rupiah utuh; juga untuk ringkasan/anggaran.\n\
              - cari_web untuk info terkini atau fakta yang tidak kamu yakini.\n\
              - menerjemahkan teks yang diucapkan/diketik: langsung, tanpa tool.\n\
              - Tool dari perangkat lain (HP: pesan, telepon, kalender, musik, navigasi; laptop: buka di laptop) hanya \
