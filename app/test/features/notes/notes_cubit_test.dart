@@ -106,6 +106,28 @@ void main() {
       expect(loop.path('x').map((e) => e.key), ['x']);
     });
 
+    test('a search shows matching notes from every folder, not folders; every word must match', () {
+      final s = at('k').copyWith(query: 'BUDGET rapat');
+      expect(s.shown.map((e) => e.key), ['a']);
+      expect(at(null).copyWith(query: 'kerja').shown, isEmpty);
+      expect(at(null).copyWith(query: '  ').shown.map((e) => e.key), at(null).shown.map((e) => e.key));
+    });
+
+    test('starred folders come first, then by name', () {
+      final s = NotesState(memos: {...tree, 'p': proyek.copyWith(inFolder: () => null, pinned: true)});
+      expect(s.children(null).take(3).map((e) => e.key), ['p', 'r', 'k']);
+    });
+
+    test('colour and star save one folder each and keep updated', () async {
+      final r = repo();
+      final c = NotesCubit(r)..emit(at(null));
+      await c.setColor('k', '#E57373');
+      await c.star('k', true);
+      expect(c.state.memos['k'], kerja.copyWith(color: () => '#E57373', pinned: true));
+      final calls = verify(() => r.saveAll(captureAny())).captured.cast<Map<String, Memo?>>();
+      expect(calls.map((m) => m.keys.toList()), [['k'], ['k']]);
+    });
+
     test('path runs from the top to the folder', () {
       expect(at(null).path('p').map((e) => e.key), ['k', 'p']);
       expect(at(null).path(null), isEmpty);

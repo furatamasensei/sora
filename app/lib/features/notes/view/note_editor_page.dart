@@ -56,10 +56,15 @@ class _EditorState extends State<_Editor> {
   late String? _folder = _old?.inFolder ?? _cubit.state.folder;
   bool _deleted = false;
 
+  /// The format bar comes a frame after the note: the page's first frame (before its open transition starts) is
+  /// lighter, so the note opens sooner.
+  bool _toolbar = false;
+
   @override
   void initState() {
     super.initState();
     _uploads; // listen from the start
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() => _toolbar = true) : null);
   }
 
   @override
@@ -182,7 +187,10 @@ class _EditorState extends State<_Editor> {
               ),
             ),
           ),
-          NoteToolbar(controller: _body, onImage: _addImage),
+          // the bar's height and colour until it is built, so nothing moves
+          _toolbar
+              ? NoteToolbar(controller: _body, onImage: _addImage)
+              : ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerLow, child: const SizedBox(height: 48)),
         ],
       ),
     ),

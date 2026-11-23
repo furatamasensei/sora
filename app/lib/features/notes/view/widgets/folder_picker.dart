@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../todo/view/widgets/tag_chip.dart' show tagColor, tagPalette;
 import '../../bloc/notes_cubit.dart';
 
 /// The folder tree as a sheet, `Catatan` at the top: `(id,)` for the picked folder (`(null,)` the top), null when
@@ -34,6 +35,54 @@ Future<(String?,)?> pickFolder(BuildContext context, NotesState s, {String? movi
               onTap: () => Navigator.pop(ctx, (id,)),
             ),
         ],
+      ),
+    ),
+  );
+}
+
+/// A folder colour from the tag palette, or `Bawaan` (none): `(hex,)` / `(null,)`, null when dismissed.
+Future<(String?,)?> pickColor(BuildContext context, String? current) {
+  final scheme = Theme.of(context).colorScheme;
+  Widget swatch(BuildContext ctx, String? hex, String label) => Semantics(
+    label: label,
+    button: true,
+    selected: hex == current,
+    child: InkResponse(
+      onTap: () => Navigator.pop(ctx, (hex,)),
+      radius: 28,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: hex == null ? scheme.surfaceContainerHighest : tagColor(hex),
+          shape: BoxShape.circle,
+          border: Border.all(color: hex == current ? scheme.onSurface : Colors.transparent, width: 3),
+        ),
+        child: hex == null ? Icon(TablerIcons.ban, color: scheme.onSurfaceVariant) : null,
+      ),
+    ),
+  );
+  return showModalBottomSheet<(String?,)>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(padding: EdgeInsets.only(bottom: 16), child: Text('Warna folder')),
+            Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                swatch(ctx, null, 'Bawaan'),
+                for (final (i, hex) in tagPalette.indexed) swatch(ctx, hex, 'Warna ${i + 1}'),
+              ],
+            ),
+          ],
+        ),
       ),
     ),
   );

@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_expandable_fab/flutter_expandable_fab.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
@@ -9,6 +10,7 @@ import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
 import '../data/note_markdown.dart';
+import '../../todo/view/widgets/tag_chip.dart' show tagColor;
 import 'widgets/folder_card.dart';
 import 'widgets/folder_picker.dart';
 import 'widgets/note_drag.dart';
@@ -33,8 +35,33 @@ class _NotesView extends StatefulWidget {
 class _NotesViewState extends State<_NotesView> {
   late final NotesCubit _cubit = context.read<NotesCubit>();
 
-  /// Where each card sat, per folder level, so a re-flow slides cards from there.
+  /// Where each card sat, per folder level (and search results), so a re-flow slides cards from there.
   final _positions = <String?, Map<String, Offset>>{};
+
+  final _fab = GlobalKey<ExpandableFabState>();
+
+  /// The app bar's search field, while searching.
+  TextEditingController? _search;
+
+  void _startSearch() => setState(() => _search = TextEditingController());
+
+  void _endSearch() {
+    _search?.dispose();
+    setState(() => _search = null);
+    _cubit.search('');
+  }
+
+  @override
+  void dispose() {
+    _search?.dispose();
+    super.dispose();
+  }
+
+  /// The add button's choices close it first.
+  void _fabDo(VoidCallback act) {
+    _fab.currentState?.toggle();
+    act();
+  }
 
   /// The editor gets this page's cubit, so its save shows here at once.
   void _open(String? id) => context.push('/notes/edit', extra: (cubit: _cubit, id: id ?? _cubit.newId()));
@@ -76,19 +103,36 @@ class _NotesViewState extends State<_NotesView> {
     if (m == null) return const [];
     if (m.folder) {
       return [
-        (icon: TablerIcons.folderOpen, label: 'Buka', onTap: () => _cubit.open(id)),
+        (icon: TablerIcons.folderOpen, label: 'Buka', onTap: () => _cubit.open(id), danger: false),
         (
           icon: TablerIcons.pencil,
           label: 'Ganti nama',
+          danger: false,
           onTap: () async {
             final name = await askText(context, title: 'Ganti nama', action: 'Simpan', initial: m.title);
             if (name != null && name.trim().isNotEmpty) await _cubit.rename(id, name.trim());
           },
         ),
-        (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id)),
+        (
+          icon: m.pinned ? TablerIcons.starOff : TablerIcons.star,
+          label: m.pinned ? 'Lepas bintang' : 'Bintangi',
+          danger: false,
+          onTap: () => _cubit.star(id, !m.pinned),
+        ),
+        (
+          icon: TablerIcons.palette,
+          label: 'Warna…',
+          danger: false,
+          onTap: () async {
+            final c = await pickColor(context, m.color);
+            if (c != null) await _cubit.setColor(id, c.$1);
+          },
+        ),
+        (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id), danger: false),
         (
           icon: TablerIcons.trash,
           label: 'Hapus',
+        danger: true,
           onTap: () async {
             if (await confirm(context, title: 'Hapus folder ini?', body: 'Isinya pindah ke folder di atasnya.')) await _cubit.deleteFolder(id);
           },
@@ -96,16 +140,18 @@ class _NotesViewState extends State<_NotesView> {
       ];
     }
     return [
-      (icon: TablerIcons.fileText, label: 'Buka', onTap: () => _open(id)),
+      (icon: TablerIcons.fileText, label: 'Buka', onTap: () => _open(id), danger: false),
       (
         icon: m.pinned ? TablerIcons.pinnedOff : TablerIcons.pin,
         label: m.pinned ? 'Lepas sematan' : 'Sematkan',
+        danger: false,
         onTap: () => _cubit.save(id, m.copyWith(pinned: !m.pinned)),
       ),
-      (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id)),
+      (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id), danger: false),
       (
         icon: TablerIcons.trash,
         label: 'Hapus',
+        danger: true,
         onTap: () async {
           if (await confirm(context, title: 'Hapus catatan ini?', body: 'Terhapus di semua perangkat.')) await _cubit.delete(id);
         },
@@ -119,7 +165,7 @@ class _NotesViewState extends State<_NotesView> {
     return Flip(
       key: ValueKey(e.key),
       id: e.key,
-      positions: _positions.putIfAbsent(s.folder, () => {}),
+      positions: _positions.putIfAbsent(_search != null ? '\u0000search' : s.folder, () => {}),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: DragCard(
@@ -132,6 +178,8 @@ class _NotesViewState extends State<_NotesView> {
                   name: m.title,
                   folders: inside.where((c) => c.value.folder).length,
                   notes: inside.where((c) => !c.value.folder).length,
+                  color: m.color == null ? null : tagColor(m.color),
+                  starred: m.pinned,
                   onTap: () => _cubit.open(e.key),
                 )
               : _NoteCard(memo: m, onTap: () => _open(e.key)),
@@ -146,22 +194,57 @@ class _NotesViewState extends State<_NotesView> {
     listener: (context, s) => s.message == null ? null : toast(context, s.message!),
     builder: (context, s) {
       final path = s.path(s.folder);
+      final searching = _search != null;
+      // search results get their own spot memory and their own slide-in
+      final level = searching ? '\u0000search' : s.folder;
       return PopScope(
-        canPop: s.folder == null,
-        onPopInvokedWithResult: (didPop, _) => didPop ? null : _up(),
+        canPop: s.folder == null && !searching,
+        onPopInvokedWithResult: (didPop, _) => didPop ? null : (searching ? _endSearch() : _up()),
         child: Scaffold(
           appBar: AppBar(
-            leading: s.folder == null ? null : IconButton(tooltip: 'Kembali', icon: const Icon(TablerIcons.arrowLeft), onPressed: _up),
+            leading: searching
+                ? IconButton(tooltip: 'Tutup pencarian', icon: const Icon(TablerIcons.arrowLeft), onPressed: _endSearch)
+                : s.folder == null
+                ? null
+                : IconButton(tooltip: 'Kembali', icon: const Icon(TablerIcons.arrowLeft), onPressed: _up),
             title: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
-              child: Text(path.lastOrNull?.value.title ?? 'Catatan', key: ValueKey(s.folder)),
+              child: searching
+                  ? TextField(
+                      key: const ValueKey('search'),
+                      controller: _search,
+                      autofocus: true,
+                      onChanged: _cubit.search,
+                      textInputAction: TextInputAction.search,
+                      decoration: const InputDecoration(hintText: 'Cari di catatan', border: InputBorder.none),
+                    )
+                  : Text(path.lastOrNull?.value.title ?? 'Catatan', key: ValueKey(s.folder)),
             ),
-            actions: [IconButton(tooltip: 'Folder baru', icon: const Icon(TablerIcons.folderPlus), onPressed: _newFolder)],
+            actions: [if (!searching) IconButton(tooltip: 'Cari', icon: const Icon(TablerIcons.search), onPressed: _startSearch)],
           ),
-          floatingActionButton: FloatingActionButton(
-            tooltip: 'Catatan baru',
-            onPressed: () => _open(null),
-            child: const Icon(TablerIcons.pencilPlus),
+          floatingActionButtonLocation: ExpandableFab.location,
+          floatingActionButton: ExpandableFab(
+            key: _fab,
+            type: ExpandableFabType.up,
+            distance: 64,
+            childrenAnimation: ExpandableFabAnimation.none,
+            overlayStyle: ExpandableFabOverlayStyle(color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32)),
+            openButtonBuilder: FloatingActionButtonBuilder(
+              size: 56,
+              builder: (context, onPressed, _) => FloatingActionButton(tooltip: 'Tambah', onPressed: onPressed, child: const Icon(TablerIcons.plus)),
+            ),
+            closeButtonBuilder: FloatingActionButtonBuilder(
+              size: 56,
+              builder: (context, onPressed, progress) => FloatingActionButton(
+                tooltip: 'Tutup',
+                onPressed: onPressed,
+                child: RotationTransition(turns: Tween(begin: -0.125, end: 0.0).animate(progress), child: const Icon(TablerIcons.x)),
+              ),
+            ),
+            children: [
+              _FabChoice(label: 'Catatan baru', icon: TablerIcons.pencilPlus, onTap: () => _fabDo(() => _open(null))),
+              _FabChoice(label: 'Folder baru', icon: TablerIcons.folderPlus, onTap: () => _fabDo(_newFolder)),
+            ],
           ),
           body: RefreshIndicator(
             onRefresh: _cubit.load,
@@ -172,13 +255,14 @@ class _NotesViewState extends State<_NotesView> {
                   AnimatedSize(
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
-                    child: path.isEmpty ? const SizedBox(width: double.infinity) : _Crumbs(path: path, state: s, onOpen: _cubit.open, onDrop: _cubit.move),
+                    child: path.isEmpty || searching ? const SizedBox(width: double.infinity) : _Crumbs(path: path, state: s, onOpen: _cubit.open, onDrop: _cubit.move),
                   ),
                   const SizedBox(height: 8),
                   if (s.status == LoadStatus.failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
                   if (s.status == LoadStatus.ready && s.memos.isEmpty)
                     const ListTile(title: Text('Belum ada catatan. Tulis di sini, atau minta Sora: "catat ide ini…".')),
-                  if (s.status == LoadStatus.ready && s.memos.isNotEmpty && s.shown.isEmpty)
+                  if (searching && s.query.trim().isNotEmpty && s.shown.isEmpty) const ListTile(title: Text('Tidak ada yang cocok.')),
+                  if (!searching && s.status == LoadStatus.ready && s.memos.isNotEmpty && s.shown.isEmpty)
                     const ListTile(title: Text('Folder ini kosong. Seret catatan ke sini, atau tulis yang baru.')),
                   // opening a folder slides its level in
                   AnimatedSwitcher(
@@ -192,7 +276,7 @@ class _NotesViewState extends State<_NotesView> {
                     ),
                     // masonry: two columns, cards dealt left, right, left… so the order reads across
                     child: FlipArea(
-                      key: ValueKey(s.folder),
+                      key: ValueKey(level),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -233,7 +317,10 @@ class _Crumbs extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final steps = <(String?, String)>[(null, 'Catatan'), for (final e in path) (e.key, e.value.title.isEmpty ? 'Tanpa nama' : e.value.title)];
-    return SingleChildScrollView(
+    // at the left; a long path scrolls, its deepest step in view
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       reverse: true,
       child: Row(
@@ -258,6 +345,40 @@ class _Crumbs extends StatelessWidget {
           ],
         ],
       ),
+      ),
+    );
+  }
+}
+
+/// One choice of the opened add button: its label beside a small button, both tappable.
+class _FabChoice extends StatelessWidget {
+  const _FabChoice({required this.label, required this.icon, required this.onTap});
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: scheme.surfaceContainerHigh,
+          elevation: 2,
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text(label, style: Theme.of(context).textTheme.labelLarge),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        FloatingActionButton.small(heroTag: null, onPressed: onTap, child: Icon(icon)),
+      ],
     );
   }
 }

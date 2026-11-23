@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// One entry of a card's hold menu.
-typedef CardAction = ({IconData icon, String label, VoidCallback onTap});
+/// One entry of a card's hold menu; `danger` (delete) shows in the error colour.
+typedef CardAction = ({IconData icon, String label, VoidCallback onTap, bool danger});
 
 /// Moving the finger this far after the hold turns the menu into a drag.
 const _dragSlop = 12.0;
@@ -148,6 +148,7 @@ class _Menu {
             (
               icon: a.icon,
               label: a.label,
+              danger: a.danger,
               onTap: () {
                 close();
                 a.onTap();
@@ -228,9 +229,9 @@ class _MenuViewState extends State<_MenuView> with SingleTickerProviderStateMixi
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                             child: Row(
                               children: [
-                                Icon(a.icon, size: 20, color: scheme.onSurfaceVariant),
+                                Icon(a.icon, size: 20, color: a.danger ? scheme.error : scheme.onSurfaceVariant),
                                 const SizedBox(width: 12),
-                                Text(a.label, style: Theme.of(context).textTheme.bodyLarge),
+                                Text(a.label, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: a.danger ? scheme.error : null)),
                               ],
                             ),
                           ),
@@ -278,6 +279,17 @@ class FlipArea extends StatefulWidget {
 }
 
 class _FlipAreaState extends State<FlipArea> {
+  /// Past its first frame: cards built from then on are new ones, which fade in. Those of the first frame show at
+  /// once (the page opening, or a level sliding in as a whole).
+  bool settled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // the first frame's cards measure in its post-frame callbacks; settled only after those
+    WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) => settled = true));
+  }
+
   @override
   Widget build(BuildContext context) => widget.child;
 }
@@ -298,6 +310,12 @@ class _FlipState extends State<Flip> with TickerProviderStateMixin {
   late final _slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
   late final _appear = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
   Offset _from = Offset.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    if (context.findAncestorStateOfType<_FlipAreaState>()?.settled != true) _appear.value = 1;
+  }
 
   @override
   void dispose() {

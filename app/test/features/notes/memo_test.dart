@@ -20,4 +20,11 @@ void main() {
     expect(m.copyWith(inFolder: () => null).inFolder, isNull);
     expect(m.copyWith(inFolder: () => 'f2'), isNot(m));
   });
+
+  test('a folder colour round-trips, and can be cleared', () {
+    final j = {'title': 'K', 'folder': true, 'color': '#E57373', 'updated': 3};
+    expect(Memo.fromJson(j).toJson(), j);
+    expect(Memo.fromJson(j).copyWith(color: () => null).toJson(), {'title': 'K', 'folder': true, 'updated': 3});
+    expect(Memo.fromJson(j).copyWith(title: 'x').color, '#E57373');
+  });
 }

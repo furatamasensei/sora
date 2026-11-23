@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:yui_companion/features/notes/bloc/notes_cubit.dart';
 import 'package:yui_companion/features/notes/data/memo.dart';
 import 'package:yui_companion/features/notes/data/notes_repository.dart';
@@ -24,7 +25,7 @@ void main() {
     'c': Memo(title: 'Laporan', body: 'x', inFolder: 'k', updated: 1),
   };
 
-  Future<MockNotes> show(WidgetTester t) async {
+  Future<MockNotes> show(WidgetTester t, {bool settle = true}) async {
     t.view.physicalSize = const Size(800, 1600);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -36,7 +37,7 @@ void main() {
     when(() => repo.save(any(), any())).thenAnswer((_) async => true);
     final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, _) => const NotesPage())]);
     await t.pumpWidget(RepositoryProvider<NotesRepository>.value(value: repo, child: MaterialApp.router(routerConfig: router)));
-    await t.pumpAndSettle();
+    if (settle) await t.pumpAndSettle();
     return repo;
   }
 
@@ -120,5 +121,85 @@ void main() {
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
     expect(find.text('Rapat'), findsOneWidget);
+  });
+
+  testWidgets('the path back sits at the left edge', (t) async {
+    await show(t);
+    await t.tap(find.text('Kerja'));
+    await t.pumpAndSettle();
+    final top = find.widgetWithText(TextButton, 'Catatan');
+    final card = find.ancestor(of: find.text('Laporan'), matching: find.byType(Card));
+    expect(t.getTopLeft(top).dx, t.getTopLeft(card).dx, reason: 'lined up with the grid\'s left edge');
+  });
+
+  testWidgets('the add button opens to a new note or a new folder', (t) async {
+    final repo = await show(t);
+    expect(find.byTooltip('Folder baru'), findsNothing, reason: 'no longer in the app bar');
+    await t.tap(find.byTooltip('Tambah'));
+    await t.pumpAndSettle();
+    expect(find.text('Catatan baru'), findsOneWidget);
+    await t.tap(find.text('Folder baru'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Ide');
+    await t.tap(find.text('Buat'));
+    await t.pumpAndSettle();
+    final saved = verify(() => repo.saveAll(captureAny())).captured.single as Map<String, Memo?>;
+    expect(saved.values.single!.title, 'Ide');
+    expect(find.text('Ide'), findsOneWidget);
+  });
+
+  testWidgets('search finds notes in every folder', (t) async {
+    await show(t);
+    await t.tap(find.byTooltip('Cari'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'lapor');
+    await t.pumpAndSettle();
+    expect(find.text('Laporan'), findsOneWidget);
+    expect(find.text('Rapat'), findsNothing);
+    expect(find.text('Kerja'), findsNothing, reason: 'folders are not results');
+    await t.tap(find.byTooltip('Tutup pencarian'));
+    await t.pumpAndSettle();
+    expect(find.text('Rapat'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('cards known when the page opens show fully on its first frame', (t) async {
+    await show(t, settle: false);
+    expect(opacityOf(t, 'Rapat'), 1);
+    expect(opacityOf(t, 'Kerja'), 1);
+  });
+
+  testWidgets('a folder can be starred from its menu', (t) async {
+    await show(t);
+    expect(find.byIcon(TablerIcons.starFilled), findsNothing);
+    await hold(t, find.text('Kerja'));
+    await t.tap(find.text('Bintangi'));
+    await t.pumpAndSettle();
+    expect(find.byIcon(TablerIcons.starFilled), findsOneWidget);
+    await hold(t, find.text('Kerja'));
+    expect(find.text('Lepas bintang'), findsOneWidget);
+  });
+
+  testWidgets('a folder colour is picked from the palette', (t) async {
+    final repo = await show(t);
+    await hold(t, find.text('Kerja'));
+    await t.tap(find.text('Warna…'));
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel('Warna 1'));
+    await t.pumpAndSettle();
+    final saved = verify(() => repo.saveAll(captureAny())).captured.single as Map<String, Memo?>;
+    expect(saved['k']!.color, '#E57373');
+    final icon = t.widget<Icon>(find.descendant(of: find.ancestor(of: find.text('Kerja'), matching: find.byType(Card)), matching: find.byType(Icon)).first);
+    expect(icon.color, const Color(0xFFE57373));
+  });
+
+  testWidgets('the menu shows Hapus in red', (t) async {
+    await show(t);
+    await hold(t, find.text('Rapat'));
+    final error = Theme.of(t.element(find.text('Hapus'))).colorScheme.error;
+    expect(t.widget<Text>(find.text('Hapus')).style?.color, error);
+    final icon = t.widget<Icon>(find.descendant(of: find.ancestor(of: find.text('Hapus'), matching: find.byType(Row)).first, matching: find.byType(Icon)));
+    expect(icon.color, error);
+    expect(t.widget<Text>(find.text('Pindahkan ke…')).style?.color, isNot(error));
   });
 }

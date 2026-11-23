@@ -3,9 +3,9 @@ import 'package:equatable/equatable.dart';
 import 'note_markdown.dart';
 
 /// One free-text note, or a folder. On the server: `{title?, body, pinned?, updated, in?}` or
-/// `{folder: true, title, updated, in?}` (`updated` in Unix seconds, `in` the parent folder's id).
+/// `{folder: true, title, updated, in?, color?, pinned?}` (`updated` in Unix seconds, `in` the parent folder's id).
 class Memo extends Equatable {
-  const Memo({this.title = '', this.body = '', this.pinned = false, this.updated = 0, this.folder = false, this.inFolder});
+  const Memo({this.title = '', this.body = '', this.pinned = false, this.updated = 0, this.folder = false, this.inFolder, this.color});
   final String title;
   final String body;
   final bool pinned;
@@ -14,6 +14,9 @@ class Memo extends Equatable {
 
   /// The parent folder's id; null at the top.
   final String? inFolder;
+
+  /// A folder's colour, `#RRGGBB` (from the tag palette); null for the default look.
+  final String? color;
 
   factory Memo.fromJson(Object? v) {
     final m = v is Map ? v : const {};
@@ -24,6 +27,7 @@ class Memo extends Equatable {
       updated: (m['updated'] as num?)?.toInt() ?? 0,
       folder: m['folder'] == true,
       inFolder: m['in'] is String ? m['in'] as String : null,
+      color: m['color'] is String ? m['color'] as String : null,
     );
   }
 
@@ -33,6 +37,7 @@ class Memo extends Equatable {
     if (pinned) 'pinned': true,
     'updated': updated,
     'in': ?inFolder,
+    'color': ?color,
   };
 
   /// The body's text lines (images are shown apart).
@@ -46,17 +51,18 @@ class Memo extends Equatable {
 
   bool get isEmpty => title.trim().isEmpty && body.trim().isEmpty;
 
-  Memo copyWith({String? title, String? body, bool? pinned, int? updated, String? Function()? inFolder}) => Memo(
+  Memo copyWith({String? title, String? body, bool? pinned, int? updated, String? Function()? inFolder, String? Function()? color}) => Memo(
     title: title ?? this.title,
     body: body ?? this.body,
     pinned: pinned ?? this.pinned,
     updated: updated ?? this.updated,
     folder: folder,
     inFolder: inFolder == null ? this.inFolder : inFolder(),
+    color: color == null ? this.color : color(),
   );
 
   @override
-  List<Object?> get props => [title, body, pinned, updated, folder, inFolder];
+  List<Object?> get props => [title, body, pinned, updated, folder, inFolder, color];
 }
 
 typedef Memos = Map<String, Memo>;

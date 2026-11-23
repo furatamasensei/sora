@@ -1,21 +1,34 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
-/// A folder in the notes grid, in the note card's style: its icon, name and what it holds.
+/// A folder in the notes grid, in the note card's style: its icon, name and what it holds; its colour on the icon and
+/// as a light tint, a star when starred.
 class FolderCard extends StatelessWidget {
-  const FolderCard({super.key, required this.name, required this.folders, required this.notes, required this.onTap});
+  const FolderCard({
+    super.key,
+    required this.name,
+    required this.folders,
+    required this.notes,
+    required this.onTap,
+    this.color,
+    this.starred = false,
+  });
   final String name;
   final int folders;
   final int notes;
   final VoidCallback onTap;
+  final Color? color;
+  final bool starred;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final holds = [if (folders > 0) '$folders folder', if (notes > 0 || folders == 0) '$notes catatan'].join(' · ');
+    final tint = color;
     return Card(
       margin: EdgeInsets.zero,
+      color: tint == null ? null : Color.alphaBlend(tint.withValues(alpha: 0.14), scheme.surfaceContainerLow),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -23,7 +36,7 @@ class FolderCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Icon(TablerIcons.folderFilled, color: scheme.primary, size: 28),
+              Icon(TablerIcons.folderFilled, color: tint ?? scheme.primary, size: 28),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -35,6 +48,7 @@ class FolderCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (starred) Padding(padding: const EdgeInsets.only(left: 8), child: Icon(TablerIcons.starFilled, size: 16, color: tint ?? scheme.primary)),
             ],
           ),
         ),
