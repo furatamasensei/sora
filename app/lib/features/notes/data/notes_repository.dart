@@ -1,11 +1,22 @@
 // The account's free-text notes on the Sorarin server (`/memos`; Sora's `catatan` writes the same). Reads come from
 // memory (prefetched at sign-in), then the disk cache, then the network; each note is saved on its own.
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:path_provider/path_provider.dart';
+
 import '../../../core/network/api_client.dart';
 import 'memo.dart';
+import 'note_markdown.dart';
 
 class NotesRepository {
-  NotesRepository(this._api);
+  NotesRepository(this._api, {Future<Directory> Function()? pendingDir, Duration Function(int attempt)? retryAfter})
+    : _pendingDir = pendingDir ?? (() async => Directory('${(await getApplicationSupportDirectory()).path}/note_images')),
+      _retryAfter = retryAfter ?? ((n) => Duration(seconds: (2 << n.clamp(0, 5)))); // 2 s doubling, at most ~1 min
   final ApiClient _api;
+  final Future<Directory> Function() _pendingDir;
+  final Duration Function(int attempt) _retryAfter;
   Memos? _memory;
 
   /// The notes known in memory, for a page's first frame; null before anything is known.
@@ -27,6 +38,7 @@ class NotesRepository {
 
   /// Warms memory so the page opens with data and no loading: the disk cache at once (offline too), then the network.
   Future<void> prefetch() async {
+    unawaited(_resumeUploads());
     if (_memory == null) {
       final r = await _api.get('/memos', cachedOnly: true);
       if (r.ok) _memory ??= _parse(r.data);
@@ -34,18 +46,162 @@ class NotesRepository {
     await fetch();
   }
 
-  /// Saves one note; null deletes it.
-  Future<bool> save(String id, Memo? memo) async {
-    final ok = (await _api.send('PUT', '/memos', body: {id: memo?.toJson()})).ok;
+  /// Saves one note; null deletes it. Images it no longer has (or all, with the note) are deleted from the server.
+  Future<bool> save(String id, Memo? memo) => saveAll({id: memo});
+
+  /// Saves several notes and folders in one request (a move or a new folder lands whole or not at all).
+  Future<bool> saveAll(Map<String, Memo?> changes) async {
+    final memos = {for (final e in changes.entries) e.key: e.value == null ? null : _withUploaded(e.value!)};
+    final before = {for (final id in memos.keys) id: _stored(_memory?[id])};
+    final ok = (await _api.send('PUT', '/memos', body: {for (final e in memos.entries) e.key: e.value?.toJson()})).ok;
     if (ok) {
       final m = {...?_memory};
-      memo == null ? m.remove(id) : m[id] = memo;
+      for (final e in memos.entries) {
+        e.value == null ? m.remove(e.key) : m[e.key] = e.value!;
+        before[e.key]!.difference(_stored(e.value)).forEach(discard);
+      }
       _memory = m;
     }
     return ok;
   }
 
+  static Set<String> _stored(Memo? m) => m == null ? {} : {...noteImages(m.body).where((s) => s.startsWith('att:'))};
+
   void forget() => _memory = null;
 
   static Memos _parse(Object? data) => data is Map ? {for (final e in data.entries) '${e.key}': Memo.fromJson(e.value)} : {};
+
+  static const imageMimes = {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'gif': 'image/gif', 'webp': 'image/webp', 'heic': 'image/heic'};
+
+  /// Puts a picked image (`name` gives its kind, see [imageMimes]) in a note at once: its src (`local:<key>`) is
+  /// ready to show now, while it is kept on disk and uploaded behind the scenes, retried until it is stored (after an
+  /// app restart too). Then [uploaded] tells the open editor, and saved notes get its `att:` src.
+  String addImage(String name, Uint8List bytes) {
+    final ext = name.contains('.') ? name.split('.').last.toLowerCase() : 'jpg';
+    final key = 'p${DateTime.now().microsecondsSinceEpoch}';
+    final src = 'local:$key';
+    remember(src, bytes);
+    unawaited(() async {
+      final f = File('${(await _pendingDir()).path}/$key.$ext');
+      await f.create(recursive: true);
+      await f.writeAsBytes(bytes);
+      await _upload(f);
+    }());
+    return src;
+  }
+
+  /// `(local:<key>, att:<id>)` as each upload is stored.
+  Stream<(String, String)> get uploaded => _uploaded.stream;
+  final _uploaded = StreamController<(String, String)>.broadcast();
+
+  /// Finished uploads, `local:<key>` → `att:<id>`, for notes saved with the placeholder.
+  final _done = <String, String>{};
+  final _uploading = <String>{};
+
+  /// Best effort: no app folder (a test, a failing platform) only means nothing is waiting.
+  Future<void> _resumeUploads() async {
+    try {
+      final dir = await _pendingDir();
+      if (!await dir.exists()) return;
+      await for (final f in dir.list()) {
+        if (f is File) unawaited(_upload(f));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _upload(File f) async {
+    final file = f.uri.pathSegments.last;
+    final key = file.split('.').first;
+    if (!_uploading.add(key)) return;
+    // the bytes already shown when they are in memory: a new copy would make the image decode (and blink) again
+    final bytes = await _images['local:$key'] ?? await f.readAsBytes();
+    final mime = imageMimes[file.split('.').last] ?? 'application/octet-stream';
+    for (var attempt = 0; ; attempt++) {
+      if (_dropped.remove(key)) {
+        _uploading.remove(key);
+        await f.delete();
+        return;
+      }
+      final id = await uploadImage(file, mime, bytes);
+      if (id != null && _dropped.remove(key)) {
+        _uploading.remove(key);
+        await f.delete();
+        return _deleteImage(id);
+      }
+      if (id != null) {
+        final (local, att) = ('local:$key', 'att:$id');
+        remember(att, bytes);
+        _done[local] = att;
+        _uploading.remove(key);
+        await f.delete();
+        // notes already saved with the placeholder, then the open editor
+        for (final e in {...?_memory}.entries) {
+          if (e.value.body.contains(local)) await save(e.key, e.value);
+        }
+        _uploaded.add((local, att));
+        return;
+      }
+      await Future<void>.delayed(_retryAfter(attempt));
+    }
+  }
+
+  /// Uploads given up on before they were stored (the image left the note first).
+  final _dropped = <String>{};
+
+  /// An image out of every note: deleted from the server, or, still uploading, never kept. Best effort: one left
+  /// behind only costs storage.
+  void discard(String src) {
+    final att = src.startsWith('local:') ? _done[src] : src;
+    if (att != null) {
+      unawaited(_deleteImage(att.substring(4)));
+    } else if (_uploading.contains(src.substring(6)) || !_done.containsKey(src)) {
+      _dropped.add(src.substring(6));
+    }
+  }
+
+  Future<void> _deleteImage(String id) async {
+    _images.remove('att:$id');
+    await _api.send('DELETE', '/attachments/$id');
+  }
+
+  Memo _withUploaded(Memo m) {
+    var body = m.body;
+    for (final e in _done.entries) {
+      body = body.replaceAll('](${e.key})', '](${e.value})');
+    }
+    return body == m.body ? m : m.copyWith(body: body);
+  }
+
+  /// Stores an image for a note (`/attachments`, sealed per account); its id, or null when refused or offline.
+  Future<String?> uploadImage(String name, String mime, List<int> bytes) async {
+    final r = await _api.upload('/attachments', bytes, mime: mime, name: name);
+    final id = r.data is Map ? (r.data as Map)['id'] : null;
+    return r.ok && id is String ? id : null;
+  }
+
+  /// An image's bytes by its src (`att:<id>`, fetched once per app run: files never change under an id; a failed fetch
+  /// is tried again), or `local:<key>`, an upload still going from this phone (memory, else its file).
+  Future<Uint8List?> image(String src) =>
+      _images[src] ??
+      (src.startsWith('att:')
+          ? _images[src] = _api.download('/attachments/${src.substring(4)}').then((r) {
+              if (r.$2 == null) _images.remove(src);
+              return r.$2;
+            })
+          : _images[src] = _pendingBytes(src.substring(6)));
+
+  /// A `local:` image after a restart: its file still waiting to upload.
+  Future<Uint8List?> _pendingBytes(String key) async {
+    final dir = await _pendingDir();
+    if (!await dir.exists()) return null;
+    await for (final f in dir.list()) {
+      if (f is File && f.uri.pathSegments.last.startsWith('$key.')) return f.readAsBytes();
+    }
+    return null;
+  }
+
+  /// Keeps an image's bytes under `src`: one just picked (shown before its upload ends), then under its `att:` id.
+  void remember(String src, Uint8List bytes) => _images[src] = Future.value(bytes);
+
+  final _images = <String, Future<Uint8List?>>{};
 }

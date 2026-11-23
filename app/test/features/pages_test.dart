@@ -1,8 +1,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as fm;
+import 'package:flutter_quill/flutter_quill.dart' show Attribute, BlockEmbed, ChangeSource, Embed, QuillEditor, QuillRawEditor, QuillRawEditorState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yui_companion/features/notes/view/widgets/note_image.dart';
+import 'package:yui_companion/app/flutter_material.dart';
 import 'package:yui_companion/core/network/api_client.dart';
 import 'package:yui_companion/features/auth/data/google_auth.dart';
 import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
@@ -28,7 +33,10 @@ class Store {
     'a': {'title': 'Rapat', 'body': 'budget Q1', 'updated': 1},
   };
 
+  final deleted = <String>[];
+
   (int, Object?) handle(String m, String p, Object? b) {
+    if (m == 'DELETE') deleted.add(p);
     final store = switch (p) { '/notes' => notes, '/settings' => settings, _ => memos };
     if (m == 'PUT') {
       for (final e in (b as Map).entries) {
@@ -39,8 +47,8 @@ class Store {
   }
 }
 
-Future<Store> pump(WidgetTester t, String start) async {
-  final store = Store();
+Future<Store> pump(WidgetTester t, String start, {Store? store}) async {
+  store ??= Store();
   final ApiClient api = apiOn(ScriptedServer(store.handle));
   final GoogleAuth google = NoGoogle();
   final router = GoRouter(
@@ -60,7 +68,7 @@ Future<Store> pump(WidgetTester t, String start) async {
         RepositoryProvider(create: (_) => NotesRepository(api)),
         RepositoryProvider(create: (_) => CalendarRepository(api: api, google: google)),
       ],
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(routerConfig: router, localizationsDelegates: flutterMaterialDelegates, builder: (c, child) => withFlutterMaterial(c, child!)),
     ),
   );
   await t.pumpAndSettle();
@@ -101,11 +109,67 @@ void main() {
     await t.tap(find.byTooltip('Catatan baru'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).at(0), 'Belanja bulanan');
-    await t.enterText(find.byType(TextField).at(1), 'beras 5kg');
+    // the body is a formatted editor, saved as markdown
+    t.widget<QuillEditor>(find.byType(QuillEditor)).controller
+      ..replaceText(0, 0, 'beras 5kg', null)
+      ..formatText(0, 5, Attribute.bold);
+    // its text-selection menu (copy, paste…) needs package:flutter's Material texts, above the page
+    await t.tap(find.byType(QuillEditor));
+    await t.pump();
+    t.widget<QuillEditor>(find.byType(QuillEditor)).controller.updateSelection(const TextSelection(baseOffset: 0, extentOffset: 5), ChangeSource.local);
+    await t.pump();
+    // heading picker first in the scrolling formats; undo and redo fixed on the right, outside them
+    expect(t.getTopLeft(find.text('Normal')).dx, lessThan(t.getTopLeft(find.byTooltip('Bold')).dx));
+    final screen = t.view.physicalSize.width / t.view.devicePixelRatio;
+    expect(t.getTopRight(find.byTooltip('Redo')).dx, greaterThan(screen - 60));
+    expect(t.getTopRight(find.byTooltip('Undo')).dx, lessThanOrEqualTo(t.getTopLeft(find.byTooltip('Redo')).dx));
+    expect(t.getTopRight(find.byType(SingleChildScrollView).last).dx, lessThanOrEqualTo(t.getTopLeft(find.byTooltip('Undo')).dx));
+    // an active format is a coloured icon, not a filled button
+    final bold = t.widget<fm.IconButton>(find.descendant(of: find.byTooltip('Bold'), matching: find.byType(fm.IconButton)));
+    expect(bold.style?.backgroundColor?.resolve({}), Colors.transparent);
+    expect(bold.style?.foregroundColor?.resolve({}), isNot(Colors.transparent));
+    t.state<QuillRawEditorState>(find.byType(QuillRawEditor)).showToolbar();
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Salin'), findsOneWidget);
+    expect(find.text('Copy'), findsNothing);
     await t.pageBack();
     await t.pumpAndSettle();
     expect(find.text('Belanja bulanan'), findsOneWidget);
-    expect(store.memos.values.whereType<Map>().any((m) => m['title'] == 'Belanja bulanan' && m['body'] == 'beras 5kg'), isTrue);
+    expect(store.memos.values.whereType<Map>().any((m) => m['title'] == 'Belanja bulanan' && m['body'] == '**beras** 5kg'), isTrue);
+  });
+
+  testWidgets('notes: an image in a note is saved as an attachment line and shows on its card', (t) async {
+    final store = await pump(t, '/notes');
+    await t.tap(find.byTooltip('Catatan baru'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Gambar'), findsOneWidget);
+    await t.enterText(find.byType(TextField).at(0), 'Foto');
+    t.widget<QuillEditor>(find.byType(QuillEditor)).controller
+      ..replaceText(0, 0, 'teks', null)
+      ..replaceText(4, 0, BlockEmbed.image('att:img1'), null);
+    await t.pump();
+    expect(find.byType(NoteImage), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    final body = store.memos.values.whereType<Map>().firstWhere((m) => m['title'] == 'Foto')['body'];
+    expect(body, 'teks\n![](att:img1)');
+    expect(find.byType(NoteImage), findsOneWidget, reason: 'the card shows the first image');
+  });
+
+  testWidgets('notes: an image taken out in the editor is deleted from the server', (t) async {
+    final store = Store()..memos['p'] = {'title': 'Foto', 'body': 'teks\n![](att:old1)', 'updated': 2};
+    await pump(t, '/notes', store: store);
+    await t.tap(find.text('Foto'));
+    await t.pumpAndSettle();
+    final c = t.widget<QuillEditor>(find.byType(QuillEditor)).controller;
+    final at = c.document.toPlainText().indexOf(Embed.kObjectReplacementCharacter);
+    c.replaceText(at, 1, '', null);
+    await t.pump();
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect((store.memos['p']! as Map)['body'], isNot(contains('old1')));
+    expect(store.deleted, ['/attachments/old1']);
   });
 
   testWidgets('to-do: a tap on a list opens its page, with the same tasks and add row', (t) async {

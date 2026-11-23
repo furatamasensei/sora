@@ -1,0 +1,124 @@
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:yui_companion/features/notes/bloc/notes_cubit.dart';
+import 'package:yui_companion/features/notes/data/memo.dart';
+import 'package:yui_companion/features/notes/data/notes_repository.dart';
+import 'package:yui_companion/features/notes/view/notes_page.dart';
+
+class MockNotes extends Mock implements NotesRepository {}
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(const Memo());
+    registerFallbackValue(<String, Memo?>{});
+  });
+
+  const memos = <String, Memo>{
+    'k': Memo(title: 'Kerja', folder: true, updated: 9),
+    'a': Memo(title: 'Rapat', body: 'budget', updated: 2),
+    'b': Memo(title: 'Belanja', body: 'susu', updated: 1),
+    'c': Memo(title: 'Laporan', body: 'x', inFolder: 'k', updated: 1),
+  };
+
+  Future<MockNotes> show(WidgetTester t) async {
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final repo = MockNotes();
+    when(() => repo.snapshot).thenReturn(memos);
+    when(repo.cached).thenAnswer((_) async => null);
+    when(repo.fetch).thenAnswer((_) async => (memos: memos, stale: false));
+    when(() => repo.saveAll(any())).thenAnswer((_) async => true);
+    when(() => repo.save(any(), any())).thenAnswer((_) async => true);
+    final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, _) => const NotesPage())]);
+    await t.pumpWidget(RepositoryProvider<NotesRepository>.value(value: repo, child: MaterialApp.router(routerConfig: router)));
+    await t.pumpAndSettle();
+    return repo;
+  }
+
+  /// Holds on `from`, then (when `to` is given) drags onto it and lets go.
+  Future<void> hold(WidgetTester t, Finder from, {Finder? to}) async {
+    final g = await t.startGesture(t.getCenter(from));
+    await t.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await t.pump();
+    if (to != null) {
+      await g.moveBy(const Offset(0, 30));
+      await t.pump();
+      await g.moveTo(t.getCenter(to));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    await g.up();
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('a folder shows as a card with its count; tapping it opens it with a path back', (t) async {
+    await show(t);
+    expect(find.text('Laporan'), findsNothing);
+    expect(find.text('1 catatan'), findsOneWidget);
+    await t.tap(find.text('Kerja'));
+    await t.pumpAndSettle();
+    expect(find.text('Laporan'), findsOneWidget);
+    expect(find.text('Rapat'), findsNothing);
+    await t.tap(find.text('Catatan').last);
+    await t.pumpAndSettle();
+    expect(find.text('Rapat'), findsOneWidget);
+  });
+
+  testWidgets('holding a note opens its menu', (t) async {
+    await show(t);
+    await hold(t, find.text('Rapat'));
+    expect(find.text('Pindahkan ke…'), findsOneWidget);
+    expect(find.text('Sematkan'), findsOneWidget);
+  });
+
+  testWidgets('dragging a note onto a folder moves it inside', (t) async {
+    final repo = await show(t);
+    await hold(t, find.text('Rapat'), to: find.text('Kerja'));
+    final saved = verify(() => repo.saveAll(captureAny())).captured.single as Map<String, Memo?>;
+    expect(saved['a']!.inFolder, 'k');
+    expect(find.text('Rapat'), findsNothing);
+    expect(find.text('Pindahkan ke…'), findsNothing, reason: 'moving closed the menu');
+  });
+
+  testWidgets('dragging a note onto a note makes a folder of both and asks its name', (t) async {
+    final repo = await show(t);
+    await hold(t, find.text('Belanja'), to: find.text('Rapat'));
+    final saved = verify(() => repo.saveAll(captureAny())).captured.first as Map<String, Memo?>;
+    final folder = saved.entries.firstWhere((e) => e.value!.folder);
+    expect(folder.value!.title, 'Folder baru');
+    expect((saved['a']!.inFolder, saved['b']!.inFolder), (folder.key, folder.key));
+    await t.enterText(find.byType(TextField), 'Harian');
+    await t.tap(find.text('Simpan'));
+    await t.pumpAndSettle();
+    expect(find.text('Harian'), findsOneWidget);
+  });
+
+  NotesCubit cubitOf(WidgetTester t) => BlocProvider.of<NotesCubit>(t.element(find.byType(Scaffold).first));
+
+  double opacityOf(WidgetTester t, String text) =>
+      t.widgetList<Opacity>(find.ancestor(of: find.text(text), matching: find.byType(Opacity))).fold(1.0, (a, o) => a * o.opacity);
+
+  testWidgets('a card that moves to the other column after a re-flow stays visible', (t) async {
+    await show(t);
+    expect(opacityOf(t, 'Belanja'), 1);
+    await cubitOf(t).delete('a');
+    await t.pumpAndSettle();
+    expect(opacityOf(t, 'Belanja'), 1);
+  });
+
+  testWidgets('opening a folder and going straight back does not break', (t) async {
+    await show(t);
+    final c = cubitOf(t);
+    c.open('k');
+    await t.pump(const Duration(milliseconds: 50));
+    c.open(null);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Rapat'), findsOneWidget);
+  });
+}
