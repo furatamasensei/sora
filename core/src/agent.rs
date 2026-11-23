@@ -302,7 +302,8 @@ impl Agent {
                     }
                     Err(e) => format!("ERROR: {e}"),
                 };
-                let result = if name == "catatan" { self.vault.redact_json_text(&result) } else { result };
+                // every reply: a secret put back into a local tool (a list item, a note) must not come back to the LLM in its echo
+                let result = self.vault.redact_json_text(&result);
                 self.history.push(json!({"role": "tool", "tool_call_id": id, "content": result}));
             }
             // Tool messages can't carry images, so photos go in a user turn right after them.
@@ -577,6 +578,9 @@ mod tests {
             self.sent.lock().unwrap().push((url.to_string(), String::from_utf8_lossy(body).into_owned()));
             let reply = if url.ends_with("/chat/completions") {
                 json!({"choices": [{"message": self.turns.lock().unwrap().remove(0)}]})
+            } else if url.ends_with("/notes") || url.ends_with("/settings") {
+                // the lists' sync: accept and echo, the lists themselves live on the device
+                json!({})
             } else if url.ends_with("/memos") {
                 let mut m = self.memos.lock().unwrap();
                 if method == "PUT" {
@@ -611,6 +615,10 @@ mod tests {
                     tool_call("c2", "catatan", json!({"action": "append", "id": "n1", "body": "cadangan ⟦rahasia-1⟧"})),
                     tool_call("c3", "cari_web", json!({"query": "ganti sandi ⟦rahasia-1⟧"})),
                 ]}),
+                json!({"content": "", "tool_calls": [
+                    tool_call("c4", "catatan", json!({"action": "show", "id": "n1"})),
+                    tool_call("c5", "daftar", json!({"action": "add", "list": "wifi", "item": "PIN ⟦rahasia-1⟧"})),
+                ]}),
                 json!({"content": "Sandi wifinya ⟦rahasia-1⟧."}),
             ]),
             memos: std::sync::Mutex::new(serde_json::Map::from_iter([("n1".to_string(), json!({"title": "Wifi", "body": "sandi: rahasia123", "updated": 1}))])),
@@ -627,6 +635,7 @@ mod tests {
         assert!(sent.iter().any(|(u, b)| u.ends_with("/search") && b.contains("⟦rahasia-1⟧")), "web search keeps the placeholder");
         assert_eq!(net.memos.lock().unwrap()["n1"]["body"], json!("sandi: rahasia123\ncadangan rahasia123"), "a note edit saves the real value");
         assert!(h.events.lock().unwrap().contains(&Event::Reply("Sandi wifinya rahasia123.".into())), "the screen shows it");
+        assert!(llm[3].contains("cadangan ⟦rahasia-1⟧"), "the note read back after the append is hidden again");
         a.reset();
         assert_eq!(a.vault.restore("⟦rahasia-1⟧"), "⟦rahasia-1⟧", "a new conversation forgets them");
     }

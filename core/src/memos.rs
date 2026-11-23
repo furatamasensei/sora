@@ -163,7 +163,15 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
         let (mut at, mut made, mut paths, mut sofar) = (None::<String>, Map::new(), vec![], String::new());
         for (i, step) in p.split('/').map(str::trim).filter(|s| !s.is_empty()).enumerate() {
             sofar = if sofar.is_empty() { step.to_string() } else { format!("{sofar}/{step}") };
-            let existing = if made.is_empty() { find_folder(&all, &sofar).ok().flatten() } else { None };
+            let existing = if made.is_empty() {
+                match find_folder(&all, &sofar) {
+                    Ok(f) => f,
+                    Err(e) if e.contains("ask the user") => return Err(e), // two folders with that name: which one?
+                    Err(_) => None,
+                }
+            } else {
+                None
+            };
             at = Some(match existing {
                 Some(id) => id,
                 None => {
@@ -273,13 +281,14 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
                 resolve(&all, &arg("id"))?.clone()
             } else {
                 let f = find_folder(&all, &arg("path"))?.ok_or("the top cannot be moved")?;
-                // `to` inside the folder being moved (or the folder itself)?
-                let mut at = to.clone();
-                while let Some(x) = at {
+                // `to` inside the folder being moved (or the folder itself)? Folders made for this move count too.
+                let (mut at, mut steps) = (to.clone(), 0);
+                while let Some(x) = at.filter(|_| steps <= all.len() + update.len()) {
                     if x == f {
                         return Err("a folder cannot go inside itself".into());
                     }
-                    at = all.get(&x).and_then(|m| parent(&all, m)).map(str::to_string);
+                    at = update.get(&x).or_else(|| all.get(&x)).and_then(|m| m["in"].as_str()).map(str::to_string);
+                    steps += 1;
                 }
                 f
             };
@@ -399,6 +408,15 @@ mod tests {
     }
 
     #[test]
+    fn two_folders_with_one_name_ask_which_instead_of_making_a_third() {
+        let (cfg, srv, h) = tree();
+        srv.0.lock().unwrap().insert("fd".into(), json!({"folder": true, "title": "kerja", "updated": 1}));
+        let err = run(&cfg, &srv, &h, &json!({"action": "add", "body": "x", "folder": "Kerja"})).unwrap_err();
+        assert!(err.contains("ask the user"), "{err}");
+        assert_eq!(srv.0.lock().unwrap().len(), 6, "nothing made");
+    }
+
+    #[test]
     fn a_title_shared_by_two_notes_asks_which() {
         let (cfg, srv, h) = tree();
         let err = run(&cfg, &srv, &h, &json!({"action": "show", "id": "rapat"})).unwrap_err();
@@ -421,6 +439,8 @@ mod tests {
         assert_eq!(srv.0.lock().unwrap()["n3"]["in"], json!("fp"));
         assert_eq!(srv.0.lock().unwrap()["n3"]["updated"], json!(1), "moving is not an edit");
         assert!(run(json!({"action": "move", "path": "Kerja", "folder": "Kerja/Proyek"})).unwrap_err().contains("inside itself"));
+        assert!(run(json!({"action": "move", "path": "Kerja", "folder": "Kerja/Baru"})).unwrap_err().contains("inside itself"), "nor into a folder made for the move");
+        assert!(!srv.0.lock().unwrap().values().any(|m| m["title"] == json!("Baru") && m["in"] == json!("fk")), "nothing saved");
         run(json!({"action": "folder_add", "path": "Pribadi"})).unwrap();
         run(json!({"action": "folder_rename", "path": "kerja/proyek", "name": "Proyek A"})).unwrap();
         assert_eq!(srv.0.lock().unwrap()["fp"]["title"], json!("Proyek A"));

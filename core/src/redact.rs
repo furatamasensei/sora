@@ -23,15 +23,24 @@ const KEYWORDS: [&str; 25] = [
 impl Vault {
     /// `text` with each secret replaced by its placeholder (a secret seen before keeps its number).
     pub fn redact(&mut self, text: &str) -> String {
+        // a secret known from earlier (Sora saved it without a keyword, say) is hidden wherever it shows up
+        let mut known: Vec<(usize, &String)> = self.secrets.iter().enumerate().collect();
+        known.sort_by_key(|(_, s)| std::cmp::Reverse(s.len()));
+        let mut text = text.to_string();
+        for (i, s) in known {
+            text = text.replace(s.as_str(), &format!("⟦rahasia-{}⟧", i + 1));
+        }
         let mut spans = vec![];
         let mut start = 0;
         for line in text.split('\n') {
             spans.extend(line_secrets(line).into_iter().map(|(a, b)| (start + a, start + b)));
             start += line.len() + 1;
         }
-        let mut out = text.to_string();
-        for (a, b) in spans.into_iter().rev() {
-            let token = self.token(&text[a..b]);
+        // numbered in reading order, replaced from the end so earlier offsets hold
+        let tokens: Vec<((usize, usize), String)> =
+            spans.into_iter().filter(|&(a, b)| !text[a..b].contains("⟦rahasia-")).map(|(a, b)| ((a, b), self.token(&text[a..b]))).collect();
+        let mut out = text.clone();
+        for ((a, b), token) in tokens.into_iter().rev() {
             out.replace_range(a..b, &token);
         }
         out
@@ -97,14 +106,11 @@ impl Vault {
 
 /// Byte ranges of the secrets in one line, in order, not overlapping.
 fn line_secrets(line: &str) -> Vec<(usize, usize)> {
-    let mut found = vec![];
-    if let Some(s) = after_keyword(line) {
-        found.push(s);
-    }
+    let mut found = after_keywords(line);
     found.extend(key_shaped(line));
     found.extend(card_numbers(line));
     let t = line.trim();
-    if t.len() == 16 && t.bytes().all(|b| b.is_ascii_digit()) {
+    if is_nik(t) {
         let a = line.find(t).unwrap_or(0);
         found.push((a, a + 16)); // a NIK on its own line
     }
@@ -122,28 +128,67 @@ fn word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b >= 0x80
 }
 
-/// The value after the first secret keyword: after a `:`/`=` (up to three plain words may sit between, as in
-/// "password wifi kantor: …", and the value runs to the end of the line), or else the next word when it has a
-/// digit or a symbol ("PIN 1234"); a plain word ("kunci rumah") is no secret.
-fn after_keyword(line: &str) -> Option<(usize, usize)> {
+/// A 16-digit NIK: digits 7-12 are the birth date, DDMMYY, with 40 added to the day for women.
+fn is_nik(t: &str) -> bool {
+    let num = |r: std::ops::Range<usize>| t[r].parse::<u32>().unwrap_or(0);
+    t.len() == 16 && t.bytes().all(|b| b.is_ascii_digit()) && matches!(num(6..8), 1..=31 | 41..=71) && (1..=12).contains(&num(8..10))
+}
+
+/// A value that looks like a secret: one word with a digit or a symbol ("hunter2", "Rahasia!2024"), not a plain
+/// word ("laci"), a time ("12:30") or a phone number ("0812-3456-7890").
+fn secretish(w: &str) -> bool {
+    let digits = w.bytes().filter(u8::is_ascii_digit).count();
+    let time = w.len() <= 5 && w.split(':').count() == 2 && w.split(':').all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()));
+    let phone = (w.starts_with('0') || w.starts_with("+62")) && (10..=14).contains(&digits) && w.bytes().all(|c| c.is_ascii_digit() || c == b'-' || c == b' ' || c == b'+');
+    w.chars().count() >= 3 && !time && !phone && w.chars().any(|c| c.is_ascii_digit() || (c.is_ascii_punctuation() && c != '.'))
+}
+
+/// The values after every secret keyword on the line ("PIN 1234 password abc!9" has two). A keyword may carry an
+/// Indonesian ending (`passwordnya`, `PIN-nya`). The value is the word after a `:`/`=` (up to three plain words may
+/// sit between, as in "password wifi kantor: …"), or else the next word; either way only when it looks like a
+/// secret (see [`secretish`]), so "Kunci: ada di laci" stays.
+fn after_keywords(line: &str) -> Vec<(usize, usize)> {
     let low = line.to_ascii_lowercase();
     let b = low.as_bytes();
-    let (_, end) = KEYWORDS.iter().find_map(|k| {
-        low.match_indices(k).map(|(i, _)| (i, i + k.len())).find(|&(i, e)| (i == 0 || !word_byte(b[i - 1])) && (e == b.len() || !word_byte(b[e])))
-    })?;
-    let rest = &line[end..];
-    if let Some(sep) = rest.find([':', '=']) {
-        let between = &rest[..sep];
-        if between.split_whitespace().count() <= 3 && !between.bytes().any(|c| c.is_ascii_digit()) {
-            let v = rest[sep + 1..].trim();
-            let a = end + sep + 1 + rest[sep + 1..].find(v).unwrap_or(0);
-            return (v.chars().count() >= 3).then_some((a, a + v.len()));
+    let mut hits: Vec<(usize, usize)> = vec![];
+    for k in KEYWORDS {
+        for (i, _) in low.match_indices(k) {
+            let mut e = i + k.len();
+            if low[e..].starts_with("-nya") {
+                e += 4;
+            } else if low[e..].starts_with("nya") {
+                e += 3;
+            }
+            let bounded = (i == 0 || !word_byte(b[i - 1])) && (e == b.len() || !word_byte(b[e]));
+            // a longer keyword already took this spot ("kode otp" before "otp")
+            if bounded && !hits.iter().any(|&(a, z)| i < z && a < e) {
+                hits.push((i, e));
+            }
         }
     }
-    let lead = rest.len() - rest.trim_start().len();
-    let word = rest.trim_start().split_whitespace().next()?;
-    let secretish = word.chars().count() >= 3 && word.chars().any(|c| c.is_ascii_digit() || (c.is_ascii_punctuation() && c != '.'));
-    secretish.then_some((end + lead, end + lead + word.len()))
+    hits.sort();
+    let mut out = vec![];
+    for (n, &(_, end)) in hits.iter().enumerate() {
+        // the value ends before the next keyword
+        let stop = hits.get(n + 1).map_or(line.len(), |h| h.0);
+        let rest = &line[end..stop];
+        let after = match rest.find([':', '=']) {
+            Some(sep) if rest[..sep].split_whitespace().count() <= 3 && !rest[..sep].bytes().any(|c| c.is_ascii_digit()) => sep + 1,
+            _ => 0,
+        };
+        let tail = &rest[after..];
+        let Some(word) = tail.split_whitespace().next() else { continue };
+        // "Jl. Merdeka 10" after a colon is an address, not one secret word
+        let whole = tail.trim();
+        if after > 0 && whole != word {
+            continue;
+        }
+        if secretish(word) {
+            let a = end + after + tail.find(word).unwrap_or(0);
+            out.push((a, a + word.len()));
+        }
+    }
+    out
 }
 
 /// Words shaped like well-known keys: OpenAI/GitHub/Slack/AWS keys and JWTs.
@@ -237,7 +282,7 @@ mod tests {
             ("ghp_abcdefghijklmnopqrstuvwxyz0123456789", "⟦rahasia-1⟧"),
             ("AKIAABCDEFGHIJKLMNOP aws", "⟦rahasia-1⟧ aws"),
             ("jwt eyJhbGciOi.eyJzdWIiOjF9.c2lnbmF0dXJl", "jwt ⟦rahasia-1⟧"),
-            ("3201234567890001", "⟦rahasia-1⟧"),
+            ("3201234107900001", "⟦rahasia-1⟧"),
         ] {
             assert_eq!(hidden(text), want, "{text}");
         }
@@ -265,6 +310,37 @@ mod tests {
         assert_eq!(serde_json::from_str::<Value>(&r).unwrap(), json!({"body": "sandi: ⟦rahasia-1⟧\nlantai 2", "title": "Wifi"}));
         assert_eq!(v.restore("⟦rahasia-1⟧"), "x1y2z3");
         assert_eq!(v.redact_json_text("ERROR: pin 4455"), "ERROR: pin ⟦rahasia-2⟧", "plain text too");
+    }
+
+    #[test]
+    fn a_known_secret_is_hidden_wherever_it_shows_up_again() {
+        let mut v = Vault::default();
+        v.redact("sandi: abc123");
+        assert_eq!(v.redact("cadangan abc123"), "cadangan ⟦rahasia-1⟧", "saved by Sora without a keyword, read back later");
+        assert_eq!(v.redact("pin: ⟦rahasia-1⟧"), "pin: ⟦rahasia-1⟧", "a placeholder is not a new secret");
+    }
+
+    #[test]
+    fn every_keyword_on_a_line_and_indonesian_endings() {
+        assert_eq!(hidden("PIN 1234 password abc!9"), "PIN ⟦rahasia-1⟧ password ⟦rahasia-2⟧");
+        assert_eq!(hidden("Passwordnya: hunter2"), "Passwordnya: ⟦rahasia-1⟧");
+        assert_eq!(hidden("sandinya 1234"), "sandinya ⟦rahasia-1⟧");
+        assert_eq!(hidden("PIN-nya 4455"), "PIN-nya ⟦rahasia-1⟧");
+    }
+
+    #[test]
+    fn plain_words_times_phones_and_order_ids_are_no_secret() {
+        for text in [
+            "Kunci: ada di laci",
+            "Token: sudah diisi",
+            "Seed: tanam bulan Maret",
+            "PIN lokasi: Jl. Merdeka 10",
+            "otp: 12:30",
+            "Pak Nik 0812-3456-7890",
+            "Pesanan\n1234567812345678",
+        ] {
+            assert_eq!(hidden(text), text, "{text}");
+        }
     }
 
     #[test]
