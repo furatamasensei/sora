@@ -46,17 +46,21 @@ class NotesRepository {
     await fetch();
   }
 
-  /// Saves one note; null deletes it.
   /// Saves one note; null deletes it. Images it no longer has (or all, with the note) are deleted from the server.
-  Future<bool> save(String id, Memo? memo) async {
-    memo = memo == null ? null : _withUploaded(memo);
-    final before = _stored(_memory?[id]);
-    final ok = (await _api.send('PUT', '/memos', body: {id: memo?.toJson()})).ok;
+  Future<bool> save(String id, Memo? memo) => saveAll({id: memo});
+
+  /// Saves several notes and folders in one request (a move or a new folder lands whole or not at all).
+  Future<bool> saveAll(Map<String, Memo?> changes) async {
+    final memos = {for (final e in changes.entries) e.key: e.value == null ? null : _withUploaded(e.value!)};
+    final before = {for (final id in memos.keys) id: _stored(_memory?[id])};
+    final ok = (await _api.send('PUT', '/memos', body: {for (final e in memos.entries) e.key: e.value?.toJson()})).ok;
     if (ok) {
       final m = {...?_memory};
-      memo == null ? m.remove(id) : m[id] = memo;
+      for (final e in memos.entries) {
+        e.value == null ? m.remove(e.key) : m[e.key] = e.value!;
+        before[e.key]!.difference(_stored(e.value)).forEach(discard);
+      }
       _memory = m;
-      before.difference(_stored(memo)).forEach(discard);
     }
     return ok;
   }

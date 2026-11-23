@@ -6,27 +6,62 @@ import '../data/memo.dart';
 import '../data/notes_repository.dart';
 
 class NotesState extends Equatable {
-  const NotesState({this.memos = const {}, this.status = LoadStatus.loading, this.stale = false, this.message, this.messageId = 0});
+  const NotesState({this.memos = const {}, this.status = LoadStatus.loading, this.stale = false, this.message, this.messageId = 0, this.folder});
   final Memos memos;
+
+  /// The folder being viewed; null at the top.
+  final String? folder;
   final LoadStatus status;
   final bool stale;
   final String? message;
   final int messageId;
 
-  /// Pinned first, then newest.
-  List<MapEntry<String, Memo>> get shown => memos.entries.toList()
-    ..sort((a, b) => a.value.pinned != b.value.pinned ? (a.value.pinned ? -1 : 1) : b.value.updated.compareTo(a.value.updated));
+  /// What the current folder holds.
+  List<MapEntry<String, Memo>> get shown => children(folder);
 
-  NotesState copyWith({Memos? memos, LoadStatus? status, bool? stale, String? message}) => NotesState(
+  /// The parent `m` shows under: its folder, or the top when that folder is gone (deleted on another device).
+  String? parentOf(Memo m) => memos[m.inFolder]?.folder == true ? m.inFolder : null;
+
+  /// Folders first by name, then pinned notes, then newest.
+  List<MapEntry<String, Memo>> children(String? folder) => [
+    for (final e in memos.entries)
+      if (parentOf(e.value) == folder) e,
+  ]..sort((a, b) => _order(a.value, b.value));
+
+  static int _order(Memo a, Memo b) {
+    if (a.folder != b.folder) return a.folder ? -1 : 1;
+    if (a.folder) return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+    return b.updated.compareTo(a.updated);
+  }
+
+  /// The folders from the top down to `folder`.
+  List<MapEntry<String, Memo>> path(String? folder) {
+    final out = <MapEntry<String, Memo>>[];
+    for (var id = folder; id != null && memos[id] != null && out.length < memos.length; id = parentOf(memos[id]!)) {
+      out.insert(0, MapEntry(id, memos[id]!));
+    }
+    return out;
+  }
+
+  /// Whether `id` may go into `into`: not where it already is, and a folder not into itself or below itself.
+  bool canMove(String id, String? into) {
+    final m = memos[id];
+    if (m == null || parentOf(m) == into) return false;
+    return !path(into).any((e) => e.key == id);
+  }
+
+  NotesState copyWith({Memos? memos, LoadStatus? status, bool? stale, String? message, String? Function()? folder}) => NotesState(
     memos: memos ?? this.memos,
     status: status ?? this.status,
     stale: stale ?? this.stale,
     message: message,
     messageId: message == null ? messageId : messageId + 1,
+    folder: folder == null ? this.folder : folder(),
   );
 
   @override
-  List<Object?> get props => [memos, status, stale, message, messageId];
+  List<Object?> get props => [memos, status, stale, message, messageId, folder];
 }
 
 /// The notes page: shows what is known at once, saves and deletes optimistically (rolled back when the save fails).
@@ -59,12 +94,47 @@ class NotesCubit extends Cubit<NotesState> {
   Future<void> save(String id, Memo memo) async {
     final old = state.memos[id];
     if (old == null && memo.isEmpty) return;
-    if (old != null && old.title == memo.title && old.body == memo.body && old.pinned == memo.pinned) return;
+    if (old != null && old == memo.copyWith(updated: old.updated)) return;
     final stamped = memo.copyWith(updated: _clock().millisecondsSinceEpoch ~/ 1000);
     await _apply({...state.memos, id: stamped}, () => _repo.save(id, stamped));
   }
 
   Future<void> delete(String id) async => _apply({...state.memos}..remove(id), () => _repo.save(id, null));
+
+  void open(String? folder) => emit(state.copyWith(folder: () => folder));
+
+  /// A new folder in the current one holding `members`; its id.
+  Future<String> createFolder(String name, List<String> members) async {
+    final id = newId();
+    final folder = Memo(title: name, folder: true, inFolder: state.folder, updated: _clock().millisecondsSinceEpoch ~/ 1000);
+    await _change({id: folder, for (final m in members) if (state.memos[m] != null) m: state.memos[m]!.copyWith(inFolder: () => id)});
+    return id;
+  }
+
+  /// Renaming and moving are not edits: `updated` (the order) stays.
+  Future<void> rename(String id, String name) async {
+    final m = state.memos[id];
+    if (m != null && m.title != name) await _change({id: m.copyWith(title: name)});
+  }
+
+  Future<void> move(List<String> ids, String? into) async {
+    final ok = [for (final id in ids) if (state.canMove(id, into)) id];
+    if (ok.isNotEmpty) await _change({for (final id in ok) id: state.memos[id]!.copyWith(inFolder: () => into)});
+  }
+
+  /// Its contents go to its parent, so no note is lost.
+  Future<void> deleteFolder(String id) async {
+    final f = state.memos[id];
+    if (f == null) return;
+    final up = state.parentOf(f);
+    await _change({id: null, for (final e in state.children(id)) e.key: e.value.copyWith(inFolder: () => up)});
+  }
+
+  Future<void> _change(Map<String, Memo?> changes) {
+    final local = {...state.memos};
+    changes.forEach((k, v) => v == null ? local.remove(k) : local[k] = v);
+    return _apply(local, () => _repo.saveAll(changes));
+  }
 
   Future<void> _apply(Memos local, Future<bool> Function() save) async {
     final before = state.memos;
