@@ -233,7 +233,10 @@ class _Crumbs extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final steps = <(String?, String)>[(null, 'Catatan'), for (final e in path) (e.key, e.value.title.isEmpty ? 'Tanpa nama' : e.value.title)];
-    return SingleChildScrollView(
+    // at the left; a long path scrolls, its deepest step in view
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       reverse: true,
       child: Row(
@@ -257,6 +260,7 @@ class _Crumbs extends StatelessWidget {
             ),
           ],
         ],
+      ),
       ),
     );
   }

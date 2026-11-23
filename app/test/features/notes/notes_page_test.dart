@@ -121,4 +121,13 @@ void main() {
     expect(t.takeException(), isNull);
     expect(find.text('Rapat'), findsOneWidget);
   });
+
+  testWidgets('the path back sits at the left edge', (t) async {
+    await show(t);
+    await t.tap(find.text('Kerja'));
+    await t.pumpAndSettle();
+    final top = find.widgetWithText(TextButton, 'Catatan');
+    final card = find.ancestor(of: find.text('Laporan'), matching: find.byType(Card));
+    expect(t.getTopLeft(top).dx, t.getTopLeft(card).dx, reason: 'lined up with the grid\'s left edge');
+  });
 }
