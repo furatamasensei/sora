@@ -9,6 +9,7 @@ import 'package:yui_companion/features/notes/bloc/notes_cubit.dart';
 import 'package:yui_companion/features/notes/data/memo.dart';
 import 'package:yui_companion/features/notes/data/notes_repository.dart';
 import 'package:yui_companion/features/notes/view/note_editor_page.dart';
+import 'package:yui_companion/features/notes/view/widgets/note_toolbar.dart';
 
 class MockNotes extends Mock implements NotesRepository {}
 
@@ -18,7 +19,7 @@ void main() {
     registerFallbackValue(<String, Memo?>{});
   });
 
-  Future<MockNotes> edit(WidgetTester t, {required String id, String? folder, Memos memos = const {}}) async {
+  Future<MockNotes> edit(WidgetTester t, {required String id, String? folder, Memos memos = const {}, bool settle = true}) async {
     final repo = MockNotes();
     when(() => repo.uploaded).thenAnswer((_) => const Stream.empty());
     when(() => repo.saveAll(any())).thenAnswer((_) async => true);
@@ -40,7 +41,7 @@ void main() {
       ),
     );
     await t.tap(find.text('buka'));
-    await t.pumpAndSettle();
+    if (settle) await t.pumpAndSettle();
     return repo;
   }
 
@@ -67,5 +68,16 @@ void main() {
     await leave(t);
     final saved = verify(() => repo.save('a', captureAny())).captured.single as Memo;
     expect((saved.title, saved.inFolder), ('Baru', 'f1'));
+  });
+
+  testWidgets('the note shows on the first frame, its toolbar on the next (a lighter first frame)', (t) async {
+    await edit(t, id: 'a', memos: {'a': const Memo(title: 'Lama', body: 'isi')}, settle: false);
+    // a pushed page's first frame is built offstage
+    while (find.byType(QuillEditor, skipOffstage: false).evaluate().isEmpty) {
+      await t.pump();
+    }
+    expect(find.byType(NoteToolbar, skipOffstage: false), findsNothing);
+    await t.pump();
+    expect(find.byType(NoteToolbar, skipOffstage: false), findsOneWidget);
   });
 }
