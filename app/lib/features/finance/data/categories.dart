@@ -11,30 +11,35 @@ const inCats = ['Gaji', 'Bonus', 'Usaha', 'Investasi', 'Transfer Masuk', 'Lainny
 
 const methods = {'tunai': 'Tunai', 'debit': 'Debit', 'kredit': 'Kartu kredit', 'ewallet': 'E-wallet', 'transfer': 'Transfer'};
 
+// hues from the validated chart palette; categories sharing a hue are always shown with their icon and name
 const _look = <String, (IconData, Color)>{
-  'Makan & Minum': (TablerIcons.toolsKitchen2, Color(0xFFE8833A)),
-  'Belanja Harian': (TablerIcons.basket, Color(0xFF6BAA45)),
-  'Transportasi': (TablerIcons.car, Color(0xFF3D8BD9)),
-  'Tagihan & Utilitas': (TablerIcons.bulb, Color(0xFFE0B13A)),
-  'Tempat Tinggal': (TablerIcons.home, Color(0xFF8C6BD1)),
-  'Kesehatan': (TablerIcons.firstAidKit, Color(0xFFD9534F)),
-  'Pendidikan': (TablerIcons.school, Color(0xFF2FA4A9)),
-  'Hiburan': (TablerIcons.deviceTv, Color(0xFFD45DA8)),
-  'Langganan': (TablerIcons.repeat, Color(0xFF7C8CF0)),
-  'Belanja': (TablerIcons.shoppingBag, Color(0xFFC77D4E)),
-  'Keluarga': (TablerIcons.users, Color(0xFF5B9E8F)),
-  'Sosial & Donasi': (TablerIcons.heartHandshake, Color(0xFFE77A8C)),
-  'Cicilan & Utang': (TablerIcons.creditCard, Color(0xFF9A6B5B)),
-  'Tabungan & Investasi': (TablerIcons.pigMoney, Color(0xFF3BAA7A)),
-  'Gaji': (TablerIcons.briefcase, Color(0xFF3BAA7A)),
-  'Bonus': (TablerIcons.gift, Color(0xFF6BC08F)),
-  'Usaha': (TablerIcons.buildingBank, Color(0xFF4F9D69)),
-  'Investasi': (TablerIcons.trendingUp, Color(0xFF2E8B57)),
-  'Transfer Masuk': (TablerIcons.arrowsExchange, Color(0xFF7FB77E)),
+  'Makan & Minum': (TablerIcons.toolsKitchen2, Color(0xFFEB6834)),
+  'Belanja Harian': (TablerIcons.basket, Color(0xFF1BAF7A)),
+  'Transportasi': (TablerIcons.car, Color(0xFF2A78D6)),
+  'Tagihan & Utilitas': (TablerIcons.bulb, Color(0xFFEDA100)),
+  'Tempat Tinggal': (TablerIcons.home, Color(0xFF6250D6)),
+  'Kesehatan': (TablerIcons.firstAidKit, Color(0xFFE34948)),
+  'Pendidikan': (TablerIcons.school, Color(0xFF2A78D6)),
+  'Hiburan': (TablerIcons.deviceTv, Color(0xFFE87BA4)),
+  'Langganan': (TablerIcons.repeat, Color(0xFF6250D6)),
+  'Belanja': (TablerIcons.shoppingBag, Color(0xFFE87BA4)),
+  'Keluarga': (TablerIcons.users, Color(0xFF1BAF7A)),
+  'Sosial & Donasi': (TablerIcons.heartHandshake, Color(0xFFEDA100)),
+  'Cicilan & Utang': (TablerIcons.creditCard, Color(0xFFE34948)),
+  'Tabungan & Investasi': (TablerIcons.pigMoney, Color(0xFF008300)),
+  'Gaji': (TablerIcons.briefcase, Color(0xFF008300)),
+  'Bonus': (TablerIcons.gift, Color(0xFF1BAF7A)),
+  'Usaha': (TablerIcons.buildingBank, Color(0xFF2A78D6)),
+  'Investasi': (TablerIcons.trendingUp, Color(0xFF6250D6)),
+  'Transfer Masuk': (TablerIcons.arrowsExchange, Color(0xFFEDA100)),
 };
 
 IconData catIcon(String cat) => _look[cat]?.$1 ?? TablerIcons.dots;
 Color catColor(String cat) => _look[cat]?.$2 ?? const Color(0xFF9AA0A6);
+
+/// Income and spending in charts (aqua and orange: apart for colour-blind readers too), per theme brightness.
+Color incomeColor(Brightness b) => b == Brightness.dark ? const Color(0xFF199E70) : const Color(0xFF1BAF7A);
+Color spendColor(Brightness b) => b == Brightness.dark ? const Color(0xFFD95926) : const Color(0xFFEB6834);
 
 /// `m_<slug>`: a merchant's learned rule id (as `rule_id` in core).
 String ruleId(String merchant) {

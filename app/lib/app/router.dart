@@ -9,6 +9,7 @@ import '../features/auth/view/login_page.dart';
 import '../features/auth/view/profile_page.dart';
 import '../features/auth/view/qr_login_page.dart';
 import '../features/auth/view/scan_login_page.dart';
+import '../features/finance/view/finance_page.dart';
 import '../features/glasses/view/glasses_page.dart';
 import '../features/glasses/view/pairing_page.dart';
 import '../features/home/view/home_page.dart';
@@ -68,6 +69,7 @@ GoRouter appRouter(AppCubit app) => GoRouter(
         GoRoute(path: 'todo/task', builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs)),
         GoRoute(path: 'notes', builder: (_, _) => const NotesPage()),
         GoRoute(path: 'notes/edit', builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs)),
+        GoRoute(path: 'finance', builder: (_, _) => const FinancePage()),
         GoRoute(path: 'glasses', builder: (_, _) => const GlassesPage()),
       ],
     ),

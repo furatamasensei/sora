@@ -117,6 +117,7 @@ class FinanceCubit extends Cubit<FinanceState> {
   /// A category's monthly budget; 0 removes it.
   Future<void> setBudget(String cat, int amount) async {
     final before = state.data;
+    if ((before.budgets[cat] ?? 0) == (amount < 0 ? 0 : amount)) return;
     final budgets = {...before.budgets};
     amount <= 0 ? budgets.remove(cat) : budgets[cat] = amount;
     emit(state.copyWith(data: FinData(txns: before.txns, budgets: budgets, rules: before.rules)));

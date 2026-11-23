@@ -12,6 +12,7 @@ class HomeDrawer extends StatelessWidget {
     (TablerIcons.shieldCheck, 'Perangkat & izin', '/permissions'),
     (TablerIcons.checklist, 'To-do', '/todo'),
     (TablerIcons.notes, 'Catatan', '/notes'),
+    (TablerIcons.wallet, 'Keuangan', '/finance'),
     (TablerIcons.eyeglass, 'Kacamata', '/glasses'),
     (TablerIcons.deviceDesktop, 'Tautkan komputer', '/link-computer'),
     (TablerIcons.settings, 'Pengaturan', '/settings'),

@@ -24,7 +24,7 @@ class SoraApp extends StatefulWidget {
 
 class _SoraAppState extends State<SoraApp> {
   Services get s => widget.services;
-  late final AppCubit _app = AppCubit(auth: s.auth, settings: s.settings, todo: s.todo, notes: s.notes, engine: s.engine);
+  late final AppCubit _app = AppCubit(auth: s.auth, settings: s.settings, todo: s.todo, notes: s.notes, finance: s.finance, engine: s.engine);
   late final EngineCubit _engine = EngineCubit(s.engine);
   late final GoRouter _router = appRouter(_app);
 
@@ -51,6 +51,7 @@ class _SoraAppState extends State<SoraApp> {
       RepositoryProvider.value(value: s.calendar),
       RepositoryProvider.value(value: s.todo),
       RepositoryProvider.value(value: s.notes),
+      RepositoryProvider.value(value: s.finance),
       RepositoryProvider.value(value: s.glasses),
     ],
     child: MultiBlocProvider(
