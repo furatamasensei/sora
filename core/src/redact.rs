@@ -66,6 +66,24 @@ impl Vault {
         out
     }
 
+    /// A tool's reply: JSON redacted string by string (a secret runs to the end of its line inside the note, not
+    /// into the JSON around it), anything else as text.
+    pub fn redact_json_text(&mut self, text: &str) -> String {
+        match serde_json::from_str::<Value>(text) {
+            Ok(v) if v.is_object() || v.is_array() => self.redact_json(&v).to_string(),
+            _ => self.redact(text),
+        }
+    }
+
+    fn redact_json(&mut self, v: &Value) -> Value {
+        match v {
+            Value::String(s) => Value::String(self.redact(s)),
+            Value::Array(a) => Value::Array(a.iter().map(|x| self.redact_json(x)).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), self.redact_json(x))).collect()),
+            other => other.clone(),
+        }
+    }
+
     /// Every string inside `v` restored (a tool call's arguments).
     pub fn restore_json(&self, v: &Value) -> Value {
         match v {
@@ -238,6 +256,15 @@ mod tests {
         ] {
             assert_eq!(hidden(text), text, "{text}");
         }
+    }
+
+    #[test]
+    fn a_tool_reply_is_redacted_value_by_value() {
+        let mut v = Vault::default();
+        let r = v.redact_json_text(r#"{"body":"sandi: x1y2z3\nlantai 2","title":"Wifi"}"#);
+        assert_eq!(serde_json::from_str::<Value>(&r).unwrap(), json!({"body": "sandi: ⟦rahasia-1⟧\nlantai 2", "title": "Wifi"}));
+        assert_eq!(v.restore("⟦rahasia-1⟧"), "x1y2z3");
+        assert_eq!(v.redact_json_text("ERROR: pin 4455"), "ERROR: pin ⟦rahasia-2⟧", "plain text too");
     }
 
     #[test]
