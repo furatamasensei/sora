@@ -278,6 +278,17 @@ class FlipArea extends StatefulWidget {
 }
 
 class _FlipAreaState extends State<FlipArea> {
+  /// Past its first frame: cards built from then on are new ones, which fade in. Those of the first frame show at
+  /// once (the page opening, or a level sliding in as a whole).
+  bool settled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // the first frame's cards measure in its post-frame callbacks; settled only after those
+    WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) => settled = true));
+  }
+
   @override
   Widget build(BuildContext context) => widget.child;
 }
@@ -298,6 +309,12 @@ class _FlipState extends State<Flip> with TickerProviderStateMixin {
   late final _slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
   late final _appear = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
   Offset _from = Offset.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    if (context.findAncestorStateOfType<_FlipAreaState>()?.settled != true) _appear.value = 1;
+  }
 
   @override
   void dispose() {

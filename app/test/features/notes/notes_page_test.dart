@@ -24,7 +24,7 @@ void main() {
     'c': Memo(title: 'Laporan', body: 'x', inFolder: 'k', updated: 1),
   };
 
-  Future<MockNotes> show(WidgetTester t) async {
+  Future<MockNotes> show(WidgetTester t, {bool settle = true}) async {
     t.view.physicalSize = const Size(800, 1600);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -36,7 +36,7 @@ void main() {
     when(() => repo.save(any(), any())).thenAnswer((_) async => true);
     final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, _) => const NotesPage())]);
     await t.pumpWidget(RepositoryProvider<NotesRepository>.value(value: repo, child: MaterialApp.router(routerConfig: router)));
-    await t.pumpAndSettle();
+    if (settle) await t.pumpAndSettle();
     return repo;
   }
 
@@ -160,5 +160,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Rapat'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('cards known when the page opens show fully on its first frame', (t) async {
+    await show(t, settle: false);
+    expect(opacityOf(t, 'Rapat'), 1);
+    expect(opacityOf(t, 'Kerja'), 1);
   });
 }
