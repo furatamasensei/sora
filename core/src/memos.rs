@@ -90,7 +90,8 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
         put(&id, memo)?;
         return Ok(json!({"added": id, "title": arg("title")}).to_string());
     }
-    let all = call(http, &url, key, "GET", None)?;
+    // folders (`folder: true`) organise notes in the app; Sora sees only the notes
+    let all: Map<String, Value> = call(http, &url, key, "GET", None)?.into_iter().filter(|(_, m)| m["folder"] != json!(true)).collect();
     match action.as_str() {
         "list" => Ok(json!({"notes": ordered(&all).into_iter().map(|(k, m)| brief(k, m)).collect::<Vec<_>>()}).to_string()),
         "search" => {
@@ -180,6 +181,22 @@ mod tests {
 
     fn v(s: Result<String, String>) -> Value {
         serde_json::from_str(&s.unwrap()).unwrap()
+    }
+
+    #[test]
+    fn folders_are_not_notes() {
+        let mut cfg = own_keys();
+        cfg.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
+        let (srv, h) = (Memos::default(), FakeHost::default());
+        srv.0.lock().unwrap().insert("f1".into(), json!({"folder": true, "title": "Kerja", "updated": 9}));
+        srv.0.lock().unwrap().insert("m1".into(), json!({"title": "Rapat kerja", "body": "x", "in": "f1", "updated": 1}));
+        let run = |a: Value| run(&cfg, &srv, &h, &a);
+        assert_eq!(v(run(json!({"action": "list"})))["notes"], json!([{"id": "m1", "title": "Rapat kerja", "preview": "x"}]));
+        assert_eq!(v(run(json!({"action": "search", "query": "kerja"})))["notes"].as_array().unwrap().len(), 1);
+        assert!(run(json!({"action": "show", "id": "Kerja"})).is_err());
+        assert!(run(json!({"action": "show", "id": "f1"})).is_err());
+        run(json!({"action": "append", "id": "m1", "body": "y"})).unwrap();
+        assert_eq!(srv.0.lock().unwrap()["m1"]["in"], json!("f1"), "an edit keeps the note in its folder");
     }
 
     #[test]
