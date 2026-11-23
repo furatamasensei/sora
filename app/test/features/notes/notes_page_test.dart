@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:yui_companion/features/notes/bloc/notes_cubit.dart';
 import 'package:yui_companion/features/notes/data/memo.dart';
 import 'package:yui_companion/features/notes/data/notes_repository.dart';
 import 'package:yui_companion/features/notes/view/notes_page.dart';
@@ -95,5 +96,29 @@ void main() {
     await t.tap(find.text('Simpan'));
     await t.pumpAndSettle();
     expect(find.text('Harian'), findsOneWidget);
+  });
+
+  NotesCubit cubitOf(WidgetTester t) => BlocProvider.of<NotesCubit>(t.element(find.byType(Scaffold).first));
+
+  double opacityOf(WidgetTester t, String text) =>
+      t.widgetList<Opacity>(find.ancestor(of: find.text(text), matching: find.byType(Opacity))).fold(1.0, (a, o) => a * o.opacity);
+
+  testWidgets('a card that moves to the other column after a re-flow stays visible', (t) async {
+    await show(t);
+    expect(opacityOf(t, 'Belanja'), 1);
+    await cubitOf(t).delete('a');
+    await t.pumpAndSettle();
+    expect(opacityOf(t, 'Belanja'), 1);
+  });
+
+  testWidgets('opening a folder and going straight back does not break', (t) async {
+    await show(t);
+    final c = cubitOf(t);
+    c.open('k');
+    await t.pump(const Duration(milliseconds: 50));
+    c.open(null);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Rapat'), findsOneWidget);
   });
 }

@@ -93,6 +93,19 @@ void main() {
       expect(at('k').shown.map((e) => e.key), ['p', 'a']);
     });
 
+    test('folders moved into each other (two devices) show at the top, with what they hold', () {
+      final loop = NotesState(
+        memos: {
+          'x': const Memo(title: 'X', folder: true, inFolder: 'y'),
+          'y': const Memo(title: 'Y', folder: true, inFolder: 'x'),
+          'n': const Memo(body: 'isi', inFolder: 'x'),
+        },
+      );
+      expect(loop.children(null).map((e) => e.key), ['x', 'y']);
+      expect(loop.children('x').map((e) => e.key), ['n']);
+      expect(loop.path('x').map((e) => e.key), ['x']);
+    });
+
     test('path runs from the top to the folder', () {
       expect(at(null).path('p').map((e) => e.key), ['k', 'p']);
       expect(at(null).path(null), isEmpty);

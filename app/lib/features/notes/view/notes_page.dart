@@ -35,8 +35,6 @@ class _NotesViewState extends State<_NotesView> {
 
   /// Where each card sat, per folder level, so a re-flow slides cards from there.
   final _positions = <String?, Map<String, Offset>>{};
-  /// Each level's grid, which card positions are measured against.
-  final _grids = <String?, GlobalKey>{};
 
   /// The editor gets this page's cubit, so its save shows here at once.
   void _open(String? id) => context.push('/notes/edit', extra: (cubit: _cubit, id: id ?? _cubit.newId()));
@@ -122,7 +120,6 @@ class _NotesViewState extends State<_NotesView> {
       key: ValueKey(e.key),
       id: e.key,
       positions: _positions.putIfAbsent(s.folder, () => {}),
-      grid: _grids.putIfAbsent(s.folder, GlobalKey.new),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: DragCard(
@@ -194,22 +191,24 @@ class _NotesViewState extends State<_NotesView> {
                       child: SlideTransition(position: Tween(begin: const Offset(0.06, 0), end: Offset.zero).animate(a), child: child),
                     ),
                     // masonry: two columns, cards dealt left, right, left… so the order reads across
-                    child: Row(
-                      key: _grids.putIfAbsent(s.folder, GlobalKey.new),
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final col in [0, 1]) ...[
-                          if (col == 1) const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                for (final (i, e) in s.shown.indexed)
-                                  if (i % 2 == col) _card(s, e),
-                              ],
+                    child: FlipArea(
+                      key: ValueKey(s.folder),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final col in [0, 1]) ...[
+                            if (col == 1) const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  for (final (i, e) in s.shown.indexed)
+                                    if (i % 2 == col) _card(s, e),
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ],

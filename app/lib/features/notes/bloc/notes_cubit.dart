@@ -19,8 +19,18 @@ class NotesState extends Equatable {
   /// What the current folder holds.
   List<MapEntry<String, Memo>> get shown => children(folder);
 
-  /// The parent `m` shows under: its folder, or the top when that folder is gone (deleted on another device).
-  String? parentOf(Memo m) => memos[m.inFolder]?.folder == true ? m.inFolder : null;
+  /// The parent `m` shows under: its folder, or the top when that folder is gone (deleted on another device) or when
+  /// `m` is a folder whose parents lead back to itself (two devices moved folders into each other), so nothing is
+  /// out of reach.
+  String? parentOf(Memo m) {
+    final p = m.inFolder;
+    if (memos[p]?.folder != true) return null;
+    final seen = <String>{};
+    for (String? id = p; id != null && memos[id]?.folder == true && seen.add(id); id = memos[id]!.inFolder) {
+      if (identical(memos[memos[id]!.inFolder], m)) return null;
+    }
+    return p;
+  }
 
   /// Folders first by name, then pinned notes, then newest.
   List<MapEntry<String, Memo>> children(String? folder) => [

@@ -268,13 +268,26 @@ class _Beside extends SingleChildLayoutDelegate {
   bool shouldRelayout(_Beside old) => old.anchor != anchor || old.padding != padding;
 }
 
+/// The area [Flip] cards measure their spots in (so scrolling, or the area sliding in, is no move).
+class FlipArea extends StatefulWidget {
+  const FlipArea({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<FlipArea> createState() => _FlipAreaState();
+}
+
+class _FlipAreaState extends State<FlipArea> {
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Slides a grid card from where it was to where it is now when the grid re-flows, and fades it in when new.
-/// `positions` remembers each card's spot (relative to `grid`, so scrolling is no move).
+/// `positions` remembers each card's spot in its [FlipArea].
 class Flip extends StatefulWidget {
-  const Flip({super.key, required this.id, required this.positions, required this.grid, required this.child});
+  const Flip({super.key, required this.id, required this.positions, required this.child});
   final String id;
   final Map<String, Offset> positions;
-  final GlobalKey grid;
   final Widget child;
 
   @override
@@ -298,7 +311,7 @@ class _FlipState extends State<Flip> with TickerProviderStateMixin {
   void _measure(Duration _) {
     if (!mounted) return;
     final box = context.findRenderObject() as RenderBox?;
-    final grid = widget.grid.currentContext?.findRenderObject();
+    final grid = context.findAncestorStateOfType<_FlipAreaState>()?.context.findRenderObject();
     if (box == null || !box.attached || grid == null) return;
     final now = box.localToGlobal(Offset.zero, ancestor: grid);
     final before = widget.positions[widget.id];
@@ -309,6 +322,7 @@ class _FlipState extends State<Flip> with TickerProviderStateMixin {
       // from where it shows now (mid-slide too) to its new spot
       _from = before + _offset - now;
       _slide.forward(from: 0);
+      _appear.value = 1; // moved, not new (a card dealt to the other column is a new widget)
     } else if (_appear.value == 0) {
       _appear.value = 1;
     }
