@@ -295,7 +295,10 @@ class _CategoryDonutState extends State<CategoryDonut> {
                   sectionsSpace: 2,
                   centerSpaceRadius: 58,
                   pieTouchData: PieTouchData(
-                    touchCallback: (ev, r) => setState(() => _touched = ev.isInterestedForInteractions ? r?.touchedSection?.touchedSectionIndex : null),
+                    touchCallback: (ev, r) {
+                      final i = ev.isInterestedForInteractions ? r?.touchedSection?.touchedSectionIndex : null;
+                      setState(() => _touched = i != null && i >= 0 ? i : null); // -1: the finger is off every slice
+                    },
                   ),
                   sections: [
                     for (final (i, (_, v, c)) in slices.indexed)
