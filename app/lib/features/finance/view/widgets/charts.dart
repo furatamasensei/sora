@@ -567,36 +567,3 @@ class MiniTable extends StatelessWidget {
 
 /// A record's title: merchant, else note, else category.
 String txnTitle(Txn t) => (t.merchant?.isNotEmpty ?? false) ? t.merchant! : (t.note?.isNotEmpty ?? false) ? t.note! : t.cat;
-
-/// An insight: leaks, overspending or room to save, each with its own icon.
-class InsightCard extends StatelessWidget {
-  const InsightCard(this.insight, {super.key});
-  final Insight insight;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final (icon, color) = switch (insight.kind) {
-      InsightKind.leak => (TablerIcons.droplet, const Color(0xFFEDA100)),
-      InsightKind.over => (TablerIcons.alertTriangle, t.colorScheme.error),
-      InsightKind.maximize => (TablerIcons.sparkles, const Color(0xFF0CA30C)),
-    };
-    // one line; the why shows when tapped
-    return Tooltip(
-      message: insight.detail,
-      triggerMode: TooltipTriggerMode.tap,
-      showDuration: const Duration(seconds: 6),
-      margin: const EdgeInsets.symmetric(horizontal: 24),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 12),
-            Expanded(child: Text(insight.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodyMedium)),
-          ],
-        ),
-      ),
-    );
-  }
-}

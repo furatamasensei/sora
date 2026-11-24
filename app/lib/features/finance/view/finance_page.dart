@@ -250,7 +250,7 @@ class _Summary extends StatelessWidget {
                 DashCard(
                   title: 'Insight',
                   info: 'Bocor: pengeluaran kecil yang sering & langganan rutin. Berlebih: lewat anggaran atau di atas 120% rata-rata 3 bulan sebelumnya. Bisa dimaksimalkan: sisa anggaran, rasio tabungan, porsi keinginan.',
-                  child: Column(children: [for (final i in s.insights) InsightCard(i)]),
+                  child: Text(s.insights.map((i) => '${i.title}.').join(' '), style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5)),
                 ),
               if (s.shown.isNotEmpty) ...[
                 DashCard(
