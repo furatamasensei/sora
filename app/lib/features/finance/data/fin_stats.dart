@@ -241,10 +241,10 @@ class FinStats {
     }
     final rate = savingsRate;
     if (rate != null && rate < 0.2) {
-      out.add(Insight(InsightKind.maximize, 'Sisihkan ${rupiah(income * 0.2 - net)} lagi untuk menabung 20%',
+      out.add(Insight(InsightKind.maximize, 'Kurang ${rupiah(income * 0.2 - net)} untuk tabungan 20%',
           'Rasio tabungan sekarang ${(rate * 100).round()}%. Patokan umum: minimal 20% dari pemasukan.'));
     } else if (rate != null) {
-      out.add(Insight(InsightKind.maximize, 'Rasio tabungan ${(rate * 100).round()}%, sudah sehat',
+      out.add(Insight(InsightKind.maximize, 'Tabungan ${(rate * 100).round()}%, sudah sehat',
           'Pertimbangkan memindahkan kelebihannya ke investasi atau dana darurat.'));
     }
     final nw = needWant;

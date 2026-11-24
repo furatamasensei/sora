@@ -576,33 +576,26 @@ class InsightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final (icon, color, label) = switch (insight.kind) {
-      InsightKind.leak => (TablerIcons.droplet, const Color(0xFFEDA100), 'Bocor'),
-      InsightKind.over => (TablerIcons.alertTriangle, t.colorScheme.error, 'Berlebih'),
-      InsightKind.maximize => (TablerIcons.sparkles, const Color(0xFF0CA30C), 'Bisa dimaksimalkan'),
+    final (icon, color) = switch (insight.kind) {
+      InsightKind.leak => (TablerIcons.droplet, const Color(0xFFEDA100)),
+      InsightKind.over => (TablerIcons.alertTriangle, t.colorScheme.error),
+      InsightKind.maximize => (TablerIcons.sparkles, const Color(0xFF0CA30C)),
     };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, size: 18, color: color),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                Text(insight.title, style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                Text(insight.detail, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-              ],
-            ),
-          ),
-        ],
+    // one line; the why shows when tapped
+    return Tooltip(
+      message: insight.detail,
+      triggerMode: TooltipTriggerMode.tap,
+      showDuration: const Duration(seconds: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 12),
+            Expanded(child: Text(insight.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodyMedium)),
+          ],
+        ),
       ),
     );
   }
