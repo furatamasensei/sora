@@ -274,7 +274,7 @@ pub struct Hub {
 impl Hub {
     pub fn new(notify: Notify) -> Self {
         let ports = link::list_ports();
-        let port = ports.iter().find(|p| p.contains("ttyACM") || p.contains("ttyUSB")).cloned().unwrap_or_default();
+        let port = link::usb_port().unwrap_or_default();
         let mut hub = Self {
             devices: crate::devices::watch(notify.clone()),
             presence: Presence::spawn(notify.clone(), env_var("PRESENCE_RSSI").and_then(|v| v.parse().ok()).unwrap_or(-85.0)),
@@ -721,7 +721,7 @@ impl Hub {
         // No cable: reach the glasses over WiFi at the address in their beacon.
         if self.link.is_none() && !self.passive() && self.last_wifi_try.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
             self.last_wifi_try = Some(Instant::now());
-            let usb = link::list_ports().into_iter().find(|p| p.contains("ttyACM") || p.contains("ttyUSB"));
+            let usb = link::usb_port();
             // A beacon older than 5 s means the board is off: its IP is stale, don't dial it.
             let seen = self.presence.seen();
             let fresh = seen.ip.filter(|_| seen.last.is_some_and(|t| t.elapsed() < Duration::from_secs(5)));
@@ -1381,7 +1381,7 @@ impl Hub {
 }
 
 pub fn out_dir() -> std::path::PathBuf {
-    let d = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join("esp32-checker");
+    let d = crate::home().join("esp32-checker");
     let _ = std::fs::create_dir_all(&d);
     d
 }

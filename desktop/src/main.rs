@@ -386,7 +386,7 @@ impl App {
     }
 
     fn out_dir() -> std::path::PathBuf {
-        let d = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join("esp32-checker");
+        let d = std::env::home_dir().unwrap_or_else(|| ".".into()).join("esp32-checker");
         let _ = std::fs::create_dir_all(&d);
         d
     }

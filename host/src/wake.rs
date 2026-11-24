@@ -174,7 +174,7 @@ pub fn dir() -> PathBuf {
     if let Some(d) = std::env::var_os("WAKE_DIR") {
         return PathBuf::from(d);
     }
-    PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join(".local/share/sora/wake")
+    crate::home().join(".local/share/sora/wake")
 }
 
 /// 16 kHz mono PCM16 WAV → samples. Stereo keeps the first channel.

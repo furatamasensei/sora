@@ -27,3 +27,7 @@
   features pull openssl/`native-tls` (e.g. `ort` defaults): it breaks the Android cross-compile. Use rustls
   features, run `cargo hakari generate`, and check `cargo tree -i openssl-sys --target aarch64-linux-android`
   (run in `app/native/hub`) matches nothing.
+- Windows desktop app (`flutter run -d windows`) or any host cargo build on Windows: run inside the MSVC env
+  (`vcvars64.bat` from VS Build Tools) with `LIBCLANG_PATH=C:\Program Files\LLVM\bin`. The user-wide
+  `LIBCLANG_PATH` is esp-clang (xtensa, for the firmware): whisper-rs-sys's bindgen fails with it
+  (`'stdio.h' file not found`).

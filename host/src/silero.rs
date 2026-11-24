@@ -368,7 +368,7 @@ pub fn path() -> PathBuf {
     if let Some(p) = std::env::var_os("SILERO_VAD") {
         return PathBuf::from(p);
     }
-    PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join(".local/share/sora/silero_vad.onnx")
+    crate::home().join(".local/share/sora/silero_vad.onnx")
 }
 
 #[cfg(test)]

@@ -29,7 +29,7 @@ impl Embed for Speaker {
 
 /// The voiceprint file, next to the app's other outputs.
 fn path() -> std::path::PathBuf {
-    std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join("esp32-checker/voiceprint.json")
+    crate::home().join("esp32-checker/voiceprint.json")
 }
 
 pub fn load_voiceprint() -> Option<Voiceprint> {

@@ -141,3 +141,12 @@ pub fn list_ports() -> Vec<String> {
     v.sort();
     v
 }
+
+/// The first USB serial port: the board's ttyACM/ttyUSB on Linux, a COM port Windows reports as USB.
+pub fn usb_port() -> Option<String> {
+    let mut v: Vec<_> = serialport::available_ports().unwrap_or_default();
+    v.sort_by(|a, b| a.port_name.cmp(&b.port_name));
+    v.into_iter()
+        .find(|p| p.port_name.contains("ttyACM") || p.port_name.contains("ttyUSB") || matches!(p.port_type, serialport::SerialPortType::UsbPort(_)))
+        .map(|p| p.port_name)
+}

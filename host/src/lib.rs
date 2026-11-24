@@ -18,6 +18,11 @@ pub mod speaker;
 pub mod wake;
 pub mod webcam;
 
+/// The user's home ($HOME; %USERPROFILE% on Windows, where HOME is unset outside a Unix shell).
+pub fn home() -> std::path::PathBuf {
+    std::env::home_dir().unwrap_or_else(|| ".".into())
+}
+
 /// Called from background threads when something new is ready (the UI then polls the hub).
 pub type Notify = std::sync::Arc<dyn Fn() + Send + Sync>;
 

@@ -296,7 +296,7 @@ impl Host for DeskHost {
 
     fn camera_sources(&self) -> Vec<&'static str> {
         let mut cams = self.cams.lock().unwrap().clone();
-        if cfg!(target_os = "linux") {
+        if cfg!(any(target_os = "linux", windows)) {
             cams.push("layar"); // the laptop's own screen is always there to capture
         }
         cams
@@ -324,6 +324,21 @@ impl Host for DeskHost {
         self.sysinfo.lock().map(|s| s.clone()).unwrap_or_default()
     }
 
+    #[cfg(windows)]
+    fn now(&self) -> Option<(i64, i32, String)> {
+        // MSVC's tm has no gmtoff/zone: the offset is the local wall clock read as UTC minus now.
+        // SAFETY: localtime_s only writes into `tm`.
+        let (t, tm) = unsafe {
+            let t = libc::time(std::ptr::null_mut());
+            let mut tm: libc::tm = std::mem::zeroed();
+            (libc::localtime_s(&mut tm, &t) == 0).then_some((t, tm))?
+        };
+        let wall = format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
+        let (local, _) = yui_core::time::parse_local(&wall)?;
+        Some((t, (local - t) as i32, String::new()))
+    }
+
+    #[cfg(not(windows))]
     fn now(&self) -> Option<(i64, i32, String)> {
         // SAFETY: localtime_r only writes into `tm`; tm_zone points at libc's static zone names.
         unsafe {
@@ -414,7 +429,13 @@ fn run_laptop_tool(name: &str, args: &serde_json::Value) -> Option<Result<String
     if crate::browser::connected() && crate::browser::open(&url).is_ok() {
         return Some(Ok(format!("Sudah dibuka di browser laptop: {url}. Pakai browser_lihat untuk melihat isinya.")));
     }
-    Some(match std::process::Command::new("xdg-open").arg(&url).spawn() {
+    // Windows: the URL protocol handler opens the default browser (no cmd quoting of & in the URL).
+    let opener = if cfg!(windows) {
+        std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn()
+    } else {
+        std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(&url).spawn()
+    };
+    Some(match opener {
         // Browser was closed: let its extension connect before Sora's next browser tool.
         Ok(_) if crate::browser::wait_reconnect(since, Duration::from_secs(15)) => {
             Ok(format!("Sudah dibuka di browser laptop: {url}. Pakai browser_lihat untuk melihat isinya."))
@@ -444,7 +465,7 @@ fn laptop_url(a: &str) -> String {
 
 /// Lists and notes on the PC (on the glasses they live on the SD card).
 fn store_dir() -> std::path::PathBuf {
-    let d = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join("esp32-checker/store");
+    let d = crate::home().join("esp32-checker/store");
     let _ = std::fs::create_dir_all(&d);
     d
 }
