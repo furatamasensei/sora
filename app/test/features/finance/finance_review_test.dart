@@ -87,6 +87,20 @@ void main() {
       expect((c.state.reading.isEmpty, c.state.data.txns.length), (true, 1));
     });
 
+    test('example records are shown, edited locally, never saved; off brings the account back', () async {
+      final c = FinanceCubit(repo, clock: () => now);
+      await c.setDemo(true);
+      expect(c.state.data.txns.length, greaterThan(100));
+      final id = c.state.data.txns.keys.first;
+      await c.update(id, c.state.data.txns[id]!.copyWith(amount: 1));
+      await c.add(const Txn(type: 'out', amount: 5, cat: 'Lainnya', at: '2026-11-24'));
+      await c.setBudget('Hiburan', 1);
+      verifyNever(() => repo.saveAll(any()));
+      expect(c.state.data.txns[id]!.amount, 1);
+      await c.setDemo(false);
+      expect((c.state.demo, c.state.data.txns.isEmpty), (false, true));
+    });
+
     test('a failed edit undoes only itself, not a save that worked meanwhile', () async {
       final c = FinanceCubit(repo, clock: () => now);
       final a = await c.add(const Txn(type: 'out', amount: 1, cat: 'Lainnya', at: '2026-11-24'));

@@ -52,7 +52,7 @@ class DashCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(title, style: t.textTheme.titleSmall),
+                Flexible(child: Text(title, style: t.textTheme.titleSmall, overflow: TextOverflow.ellipsis)),
                 if (info != null) InfoTip(info!),
                 const Spacer(),
                 ?trailing,
@@ -87,6 +87,7 @@ class StatTile extends StatelessWidget {
       decoration: BoxDecoration(color: t.colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             children: [
@@ -101,7 +102,7 @@ class StatTile extends StatelessWidget {
             children: [
               if (c != null && c != 0) Icon(c > 0 ? TablerIcons.arrowUpRight : TablerIcons.arrowDownRight, size: 14, color: tone),
               Text(c == null ? '—' : '${(c.abs() * 100).round()}%', style: t.textTheme.labelSmall?.copyWith(color: tone)),
-              Text(' vs sebelumnya', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              Flexible(child: Text(' vs lalu', overflow: TextOverflow.ellipsis, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
             ],
           ),
         ],

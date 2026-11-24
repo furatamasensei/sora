@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:yui_companion/features/finance/data/demo_data.dart';
 import 'package:yui_companion/features/finance/data/fin_filter.dart';
 import 'package:yui_companion/features/finance/data/finance_repository.dart';
 import 'package:yui_companion/features/finance/data/txn.dart';
@@ -10,6 +11,7 @@ import 'package:yui_companion/features/finance/view/finance_page.dart';
 class MockRepo extends Mock implements FinanceRepository {}
 
 void main() {
+  setUpAll(() => registerFallbackValue(const FinFilter()));
   String day(int back) {
     final d = DateTime.now().subtract(Duration(days: back));
     return '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
@@ -23,6 +25,7 @@ void main() {
     when(() => repo.snapshot).thenReturn(data);
     when(() => repo.filter).thenReturn(const FinFilter());
     when(repo.cached).thenAnswer((_) async => data);
+    when(() => repo.saveFilter(any())).thenAnswer((_) async {});
     when(repo.fetch).thenAnswer((_) async => (data: data, stale: false));
     await t.pumpWidget(RepositoryProvider<FinanceRepository>.value(value: repo, child: const MaterialApp(home: FinancePage())));
     await t.pumpAndSettle();
@@ -53,5 +56,21 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Bakso Pak Kumis'), findsOneWidget);
     expect(find.text('-Rp25.000'), findsNWidgets(2), reason: 'the row and its day total');
+  });
+
+  testWidgets('the example data renders every card on a phone-sized screen without layout errors', (t) async {
+    await show(t, demoFinance(DateTime.now()));
+    t.view.physicalSize = const Size(400, 6000);
+    await t.pumpAndSettle();
+    for (final title in ['Insight', 'Arus kas', 'Saldo berjalan', 'Pengeluaran per kategori', 'Anggaran', 'Kebutuhan vs keinginan', 'Kalender pengeluaran', 'Pola hari', 'Toko teratas', 'Pengeluaran terbesar', 'Tagihan & langganan rutin']) {
+      expect(find.text(title), findsOneWidget, reason: title);
+    }
+    for (final p in ['3 bulan', 'Tahun ini']) {
+      final bar = find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.horizontal);
+      await t.dragUntilVisible(find.text(p), bar, const Offset(-120, 0));
+      await t.tap(find.text(p));
+      await t.pumpAndSettle();
+    }
+    expect(t.takeException(), isNull);
   });
 }

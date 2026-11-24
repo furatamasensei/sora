@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_expandable_fab/flutter_expandable_fab.dart';
 import 'package:image_picker/image_picker.dart';
@@ -74,6 +75,17 @@ class _FinanceViewState extends State<_FinanceView> {
         appBar: AppBar(
           title: const Text('Keuangan'),
           actions: [
+            // example records to look at the whole dashboard; debug builds only
+            if (kDebugMode)
+              BlocSelector<FinanceCubit, FinanceState, bool>(
+                selector: (s) => s.demo,
+                builder: (context, on) => IconButton(
+                  tooltip: on ? 'Sembunyikan data contoh' : 'Tampilkan data contoh',
+                  isSelected: on,
+                  onPressed: () => _cubit.setDemo(!on),
+                  icon: const Icon(TablerIcons.flask),
+                ),
+              ),
             IconButton(tooltip: 'Anggaran', onPressed: () => openBudgetSheet(context, _cubit), icon: const Icon(TablerIcons.pigMoney)),
             BlocSelector<FinanceCubit, FinanceState, int>(
               selector: (s) => s.filter.active,
@@ -223,7 +235,7 @@ class _Summary extends StatelessWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  childAspectRatio: 1.75,
+                  childAspectRatio: 1.5,
                   children: [
                     StatTile(label: 'Pemasukan', value: rupiah(s.income), change: cmp ? FinStats.change(s.income, s.prevIncome) : null),
                     StatTile(label: 'Pengeluaran', value: rupiah(s.spending), change: cmp ? FinStats.change(s.spending, s.prevSpending) : null, goodWhenUp: false),

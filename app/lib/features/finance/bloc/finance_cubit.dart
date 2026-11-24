@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
 import '../data/categories.dart';
+import '../data/demo_data.dart';
 import '../data/fin_filter.dart';
 import '../data/fin_stats.dart';
 import '../data/finance_repository.dart';
@@ -19,7 +20,11 @@ class FinanceState extends Equatable {
     this.status = LoadStatus.loading,
     this.message,
     this.messageId = 0,
+    this.demo = false,
   });
+
+  /// Example records are shown instead of the account's (debug builds; nothing is saved).
+  final bool demo;
   final FinData data;
 
   /// Receipts being read on this phone, shown as placeholders until they become records.
@@ -37,17 +42,18 @@ class FinanceState extends Equatable {
   /// Every tag used, for the filter.
   Set<String> get tags => {for (final t in data.txns.values) ...t.tags};
 
-  FinanceState copyWith({FinData? data, Map<String, Txn>? reading, FinFilter? filter, LoadStatus? status, String? message}) => FinanceState(
+  FinanceState copyWith({FinData? data, Map<String, Txn>? reading, FinFilter? filter, LoadStatus? status, String? message, bool? demo}) => FinanceState(
     data: data ?? this.data,
     reading: reading ?? this.reading,
     filter: filter ?? this.filter,
     status: status ?? this.status,
     message: message,
     messageId: message == null ? messageId : messageId + 1,
+    demo: demo ?? this.demo,
   );
 
   @override
-  List<Object?> get props => [data, reading, filter, status, message, messageId];
+  List<Object?> get props => [data, reading, filter, status, message, messageId, demo];
 }
 
 /// The finance page: shows what is known at once and saves optimistically (rolled back when the save fails). Sorting
@@ -77,7 +83,15 @@ class FinanceCubit extends Cubit<FinanceState> {
   String get today => _ymd(_clock());
   static String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 
+  /// Shows example records (on), or the account's again (off).
+  Future<void> setDemo(bool on) async {
+    if (on) return emit(state.copyWith(data: demoFinance(_clock()), status: LoadStatus.ready, demo: true));
+    emit(state.copyWith(data: _repo.snapshot ?? const FinData(), demo: false));
+    await load();
+  }
+
   Future<void> load() async {
+    if (state.demo) return;
     final cached = await _repo.cached();
     if (cached != null && !isClosed) emit(state.copyWith(data: cached, status: LoadStatus.ready));
     final fresh = await _repo.fetch();
@@ -161,6 +175,7 @@ class FinanceCubit extends Cubit<FinanceState> {
     final budgets = {...before.budgets};
     amount <= 0 ? budgets.remove(cat) : budgets[cat] = amount;
     emit(state.copyWith(data: FinData(txns: before.txns, budgets: budgets, rules: before.rules)));
+    if (state.demo) return;
     final ok = await _repo.saveAll({budgetId(cat): amount <= 0 ? null : {'budget': true, 'cat': cat, 'amount': amount}});
     if (ok || isClosed) return;
     final undo = {...state.data.budgets};
@@ -187,11 +202,11 @@ class FinanceCubit extends Cubit<FinanceState> {
       }
     }
     final (att, read) = await (
-      safe(() => _repo.uploadReceipt(bytes, mime)),
+      safe(() async => state.demo ? null : await _repo.uploadReceipt(bytes, mime)),
       safe(() => _repo.classifier.readReceipt(bytes, mime, today: today, rules: state.data.rules)),
     ).wait;
     if (isClosed) return;
-    if (att == null) _photos[id] = (bytes, mime); // kept until it uploads
+    if (att == null && !state.demo) _photos[id] = (bytes, mime); // kept until it uploads
     final t = (read ?? Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', note: 'Struk'))
         .copyWith(att: () => att, updated: _stamp);
     emit(state.copyWith(reading: {...state.reading}..remove(id)));
@@ -205,6 +220,7 @@ class FinanceCubit extends Cubit<FinanceState> {
     final txns = {...state.data.txns};
     changes.forEach((k, v) => v == null ? txns.remove(k) : txns[k] = v);
     emit(state.copyWith(data: FinData(txns: txns, budgets: state.data.budgets, rules: {...state.data.rules, ...rules})));
+    if (state.demo) return; // example records stay on this screen
     final sending = {..._unsent};
     final ok = await _repo.saveAll({
       for (final e in changes.entries) e.key: e.value?.toJson(),
