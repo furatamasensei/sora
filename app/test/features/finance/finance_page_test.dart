@@ -2,7 +2,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:yui_companion/features/finance/data/demo_data.dart';
 import 'package:yui_companion/features/finance/data/fin_filter.dart';
 import 'package:yui_companion/features/finance/data/finance_repository.dart';
 import 'package:yui_companion/features/finance/data/txn.dart';
@@ -17,7 +16,7 @@ void main() {
     return '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
   }
 
-  Future<void> show(WidgetTester t, FinData data) async {
+  Future<void> show(WidgetTester t, FinData data, {bool demo = false}) async {
     t.view.physicalSize = const Size(800, 1800);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -27,7 +26,7 @@ void main() {
     when(repo.cached).thenAnswer((_) async => data);
     when(() => repo.saveFilter(any())).thenAnswer((_) async {});
     when(repo.fetch).thenAnswer((_) async => (data: data, stale: false));
-    await t.pumpWidget(RepositoryProvider<FinanceRepository>.value(value: repo, child: const MaterialApp(home: FinancePage())));
+    await t.pumpWidget(RepositoryProvider<FinanceRepository>.value(value: repo, child: MaterialApp(home: FinancePage(demo: demo))));
     await t.pumpAndSettle();
   }
 
@@ -59,7 +58,7 @@ void main() {
   });
 
   testWidgets('the example data renders every card on a phone-sized screen without layout errors', (t) async {
-    await show(t, demoFinance(DateTime.now()));
+    await show(t, const FinData(), demo: true);
     t.view.physicalSize = const Size(400, 6000);
     await t.pumpAndSettle();
     for (final title in ['Insight', 'Arus kas', 'Saldo berjalan', 'Pengeluaran per kategori', 'Anggaran', 'Kebutuhan vs keinginan', 'Kalender pengeluaran', 'Pola hari', 'Toko teratas', 'Pengeluaran terbesar', 'Tagihan & langganan rutin']) {

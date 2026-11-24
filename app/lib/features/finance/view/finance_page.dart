@@ -21,10 +21,13 @@ import 'widgets/txn_sheet.dart';
 
 /// Money: a dashboard of the chosen period and the records, filled by Sora, by hand or from receipt photos.
 class FinancePage extends StatelessWidget {
-  const FinancePage({super.key});
+  const FinancePage({super.key, this.demo = kDebugMode});
+
+  /// Example records among the account's own (debug builds).
+  final bool demo;
 
   @override
-  Widget build(BuildContext context) => BlocProvider(create: (ctx) => FinanceCubit(ctx.read<FinanceRepository>())..load(), child: const _FinanceView());
+  Widget build(BuildContext context) => BlocProvider(create: (ctx) => FinanceCubit(ctx.read<FinanceRepository>(), demo: demo)..load(), child: const _FinanceView());
 }
 
 class _FinanceView extends StatefulWidget {
@@ -75,17 +78,6 @@ class _FinanceViewState extends State<_FinanceView> {
         appBar: AppBar(
           title: const Text('Keuangan'),
           actions: [
-            // example records to look at the whole dashboard; debug builds only
-            if (kDebugMode)
-              BlocSelector<FinanceCubit, FinanceState, bool>(
-                selector: (s) => s.demo,
-                builder: (context, on) => IconButton(
-                  tooltip: on ? 'Sembunyikan data contoh' : 'Tampilkan data contoh',
-                  isSelected: on,
-                  onPressed: () => _cubit.setDemo(!on),
-                  icon: const Icon(TablerIcons.flask),
-                ),
-              ),
             IconButton(tooltip: 'Anggaran', onPressed: () => openBudgetSheet(context, _cubit), icon: const Icon(TablerIcons.pigMoney)),
             BlocSelector<FinanceCubit, FinanceState, int>(
               selector: (s) => s.filter.active,

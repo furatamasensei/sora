@@ -20,11 +20,7 @@ class FinanceState extends Equatable {
     this.status = LoadStatus.loading,
     this.message,
     this.messageId = 0,
-    this.demo = false,
   });
-
-  /// Example records are shown instead of the account's (debug builds; nothing is saved).
-  final bool demo;
   final FinData data;
 
   /// Receipts being read on this phone, shown as placeholders until they become records.
@@ -42,32 +38,47 @@ class FinanceState extends Equatable {
   /// Every tag used, for the filter.
   Set<String> get tags => {for (final t in data.txns.values) ...t.tags};
 
-  FinanceState copyWith({FinData? data, Map<String, Txn>? reading, FinFilter? filter, LoadStatus? status, String? message, bool? demo}) => FinanceState(
+  FinanceState copyWith({FinData? data, Map<String, Txn>? reading, FinFilter? filter, LoadStatus? status, String? message}) => FinanceState(
     data: data ?? this.data,
     reading: reading ?? this.reading,
     filter: filter ?? this.filter,
     status: status ?? this.status,
     message: message,
     messageId: message == null ? messageId : messageId + 1,
-    demo: demo ?? this.demo,
   );
 
   @override
-  List<Object?> get props => [data, reading, filter, status, message, messageId, demo];
+  List<Object?> get props => [data, reading, filter, status, message, messageId];
 }
 
 /// The finance page: shows what is known at once and saves optimistically (rolled back when the save fails). Sorting
 /// by the model and reading receipts happen behind the scenes.
 class FinanceCubit extends Cubit<FinanceState> {
-  FinanceCubit(this._repo, {DateTime Function()? clock})
+  /// With `demo` (debug builds), example records are shown among the account's own; changes to them stay on this
+  /// phone, so the account never fills with made-up data.
+  FinanceCubit(this._repo, {DateTime Function()? clock, bool demo = false})
     : _clock = clock ?? DateTime.now,
-      super(FinanceState(
-        data: _repo.snapshot ?? const FinData(),
-        filter: _repo.filter,
-        status: _repo.snapshot == null ? LoadStatus.loading : LoadStatus.ready,
-      ));
+      _demo = demo ? demoFinance((clock ?? DateTime.now)()) : null,
+      super(FinanceState(filter: _repo.filter, status: _repo.snapshot == null && !demo ? LoadStatus.loading : LoadStatus.ready)) {
+    emit(state.copyWith(data: _with(_repo.snapshot ?? const FinData())));
+  }
   final FinanceRepository _repo;
   final DateTime Function() _clock;
+  final FinData? _demo;
+
+  /// Edits to example records (null = deleted), kept for this page.
+  final _demoEdits = <String, Txn?>{};
+
+  static bool _isDemo(String id) => id.startsWith('demo');
+
+  /// The account's data with the example records (as edited) under it.
+  FinData _with(FinData real) {
+    final d = _demo;
+    if (d == null) return real;
+    final ex = {...d.txns};
+    _demoEdits.forEach((k, v) => v == null ? ex.remove(k) : ex[k] = v);
+    return FinData(txns: {...ex, ...real.txns}, budgets: real.budgets.isEmpty ? d.budgets : real.budgets, rules: real.rules);
+  }
 
   static const saveFailed = 'Gagal menyimpan ke server';
   static const unreadable = 'Struk belum terbaca, lengkapi manual';
@@ -83,17 +94,9 @@ class FinanceCubit extends Cubit<FinanceState> {
   String get today => _ymd(_clock());
   static String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 
-  /// Shows example records (on), or the account's again (off).
-  Future<void> setDemo(bool on) async {
-    if (on) return emit(state.copyWith(data: demoFinance(_clock()), status: LoadStatus.ready, demo: true));
-    emit(state.copyWith(data: _repo.snapshot ?? const FinData(), demo: false));
-    await load();
-  }
-
   Future<void> load() async {
-    if (state.demo) return;
     final cached = await _repo.cached();
-    if (cached != null && !isClosed) emit(state.copyWith(data: cached, status: LoadStatus.ready));
+    if (cached != null && !isClosed) emit(state.copyWith(data: _with(cached), status: LoadStatus.ready));
     final fresh = await _repo.fetch();
     if (isClosed) return;
     // records still waiting to be sent stay on screen over what the server knows
@@ -101,7 +104,7 @@ class FinanceCubit extends Cubit<FinanceState> {
     emit(fresh == null
         ? state.copyWith(status: cached == null && state.data.txns.isEmpty ? LoadStatus.failed : LoadStatus.ready)
         : state.copyWith(
-            data: FinData(txns: {...fresh.data.txns, ...mine}, budgets: fresh.data.budgets, rules: fresh.data.rules),
+            data: _with(FinData(txns: {...fresh.data.txns, ...mine}, budgets: fresh.data.budgets, rules: fresh.data.rules)),
             status: LoadStatus.ready,
           ));
     await _retry();
@@ -175,7 +178,6 @@ class FinanceCubit extends Cubit<FinanceState> {
     final budgets = {...before.budgets};
     amount <= 0 ? budgets.remove(cat) : budgets[cat] = amount;
     emit(state.copyWith(data: FinData(txns: before.txns, budgets: budgets, rules: before.rules)));
-    if (state.demo) return;
     final ok = await _repo.saveAll({budgetId(cat): amount <= 0 ? null : {'budget': true, 'cat': cat, 'amount': amount}});
     if (ok || isClosed) return;
     final undo = {...state.data.budgets};
@@ -202,11 +204,11 @@ class FinanceCubit extends Cubit<FinanceState> {
       }
     }
     final (att, read) = await (
-      safe(() async => state.demo ? null : await _repo.uploadReceipt(bytes, mime)),
+      safe(() => _repo.uploadReceipt(bytes, mime)),
       safe(() => _repo.classifier.readReceipt(bytes, mime, today: today, rules: state.data.rules)),
     ).wait;
     if (isClosed) return;
-    if (att == null && !state.demo) _photos[id] = (bytes, mime); // kept until it uploads
+    if (att == null) _photos[id] = (bytes, mime); // kept until it uploads
     final t = (read ?? Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', note: 'Struk'))
         .copyWith(att: () => att, updated: _stamp);
     emit(state.copyWith(reading: {...state.reading}..remove(id)));
@@ -220,7 +222,12 @@ class FinanceCubit extends Cubit<FinanceState> {
     final txns = {...state.data.txns};
     changes.forEach((k, v) => v == null ? txns.remove(k) : txns[k] = v);
     emit(state.copyWith(data: FinData(txns: txns, budgets: state.data.budgets, rules: {...state.data.rules, ...rules})));
-    if (state.demo) return; // example records stay on this screen
+    // example records change on this phone only
+    for (final k in changes.keys.where(_isDemo)) {
+      _demoEdits[k] = changes[k];
+    }
+    changes = {for (final e in changes.entries) if (!_isDemo(e.key)) e.key: e.value};
+    if (changes.isEmpty && rules.isEmpty) return;
     final sending = {..._unsent};
     final ok = await _repo.saveAll({
       for (final e in changes.entries) e.key: e.value?.toJson(),

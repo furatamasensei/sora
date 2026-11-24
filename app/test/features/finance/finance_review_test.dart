@@ -87,18 +87,21 @@ void main() {
       expect((c.state.reading.isEmpty, c.state.data.txns.length), (true, 1));
     });
 
-    test('example records are shown, edited locally, never saved; off brings the account back', () async {
-      final c = FinanceCubit(repo, clock: () => now);
-      await c.setDemo(true);
-      expect(c.state.data.txns.length, greaterThan(100));
-      final id = c.state.data.txns.keys.first;
-      await c.update(id, c.state.data.txns[id]!.copyWith(amount: 1));
-      await c.add(const Txn(type: 'out', amount: 5, cat: 'Lainnya', at: '2026-11-24'));
-      await c.setBudget('Hiburan', 1);
+    test('example records sit among the real ones: edited on the phone only, new records saved', () async {
+      when(repo.fetch).thenAnswer((_) async => (data: FinData(txns: {'t9': const Txn(type: 'out', amount: 7, cat: 'Lainnya', at: '2026-11-24')}), stale: false));
+      final c = FinanceCubit(repo, clock: () => now, demo: true);
+      expect(c.state.data.txns.length, greaterThan(100), reason: 'shown from the first frame');
+      await c.load();
+      expect(c.state.data.txns.containsKey('t9'), true);
+      final demoId = c.state.data.txns.keys.firstWhere((k) => k.startsWith('demo'));
+      await c.update(demoId, c.state.data.txns[demoId]!.copyWith(amount: 1));
+      await c.delete(c.state.data.txns.keys.lastWhere((k) => k.startsWith('demo')));
       verifyNever(() => repo.saveAll(any()));
-      expect(c.state.data.txns[id]!.amount, 1);
-      await c.setDemo(false);
-      expect((c.state.demo, c.state.data.txns.isEmpty), (false, true));
+      await c.load();
+      expect(c.state.data.txns[demoId]!.amount, 1, reason: 'an edit to an example survives a reload');
+      final id = await c.add(const Txn(type: 'out', amount: 5, cat: 'Lainnya', at: '2026-11-24'));
+      final sent = verify(() => repo.saveAll(captureAny())).captured.single as Map;
+      expect(sent.keys, [id]);
     });
 
     test('a failed edit undoes only itself, not a save that worked meanwhile', () async {
