@@ -13,15 +13,15 @@
   `flutter run` (debug) builds the Rust hub through cargokit, whose debug variant adds `android-x86` +
   `android-x64` on top of the device ABI: 3 full Rust builds (25+ min, GBs of disk). This has happened
   multiple times. Before `flutter run`, check the local cargokit patch is
-  in place: `rg -n patched ~/.pub-cache/hosted/pub.dev/rinf-8.11.0/cargokit/gradle/plugin.gradle` must
+  in place: `rg -n patched "$LOCALAPPDATA/Pub/Cache/hosted/pub.dev/rinf-8.11.0/cargokit/gradle/plugin.gradle"` must
   match (original in `plugin.gradle.orig`; re-apply after `flutter pub get` re-extracts rinf or rinf is
   upgraded). Stop it and fix the patch if the log shows `Building hub for` anything but `aarch64-linux-android`.
 - Release APK, only when a release build itself is needed (otherwise `flutter run`). Test phone is arm64: build
   only arm64 — all three ABIs triples the Rust build time:
-  `cd app/android && JAVA_HOME=~/.local/opt/jdk-17 ./gradlew assembleRelease -Ptarget-platform=android-arm64
+  `cd app/android && ./gradlew assembleRelease -Ptarget-platform=android-arm64
   -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease`
-  (`flutter build apk` fails in `url_launcher`'s release lint, a lint crash on JDK 17; `JAVA_HOME` is unset in
-  the shell). Install with `~/Android/Sdk/platform-tools/adb install -r app/build/app/outputs/apk/release/app-release.apk`
+  (`flutter build apk` fails in `url_launcher`'s release lint, a lint crash seen on JDK 17; `JAVA_HOME` is set
+  user-wide to Temurin JDK 25). Install with `adb install -r app/build/app/outputs/apk/release/app-release.apk`
   (keeps app data; never uninstall).
 - `workspace-hack` (cargo hakari) unifies features into the Android build too. Never add a dependency whose
   features pull openssl/`native-tls` (e.g. `ort` defaults): it breaks the Android cross-compile. Use rustls
