@@ -16,6 +16,7 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/google_auth.dart';
 import '../features/calendar/data/calendar_repository.dart';
 import '../features/glasses/data/glasses_repository.dart';
+import '../features/finance/data/finance_repository.dart';
 import '../features/notes/data/notes_repository.dart';
 import '../features/settings/data/settings_sync_repository.dart';
 import '../features/todo/data/todo_repository.dart';
@@ -28,6 +29,7 @@ class Services {
     required this.settings,
     required this.todo,
     required this.notes,
+    required this.finance,
     required this.glasses,
     required this.engine,
   });
@@ -46,6 +48,7 @@ class Services {
       settings: settings,
       todo: TodoRepository(api),
       notes: NotesRepository(api),
+      finance: FinanceRepository(api),
       glasses: GlassesRepository(api),
       // the platform under the shared UI: Sora on the phone, or the hub on a computer
       engine: Platform.isAndroid
@@ -60,6 +63,7 @@ class Services {
   final SettingsSyncRepository settings;
   final TodoRepository todo;
   final NotesRepository notes;
+  final FinanceRepository finance;
   final GlassesRepository glasses;
   final Engine engine;
 }

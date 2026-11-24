@@ -13,3 +13,7 @@ const desktopClientSecret = String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_SECRET
 
 /// Wider than this, the layout is a computer's (bigger orb, pages kept to a readable width).
 const wideLayout = 720.0;
+
+/// The model Sora uses on the phone (`OPENROUTER_MODEL` in native/hub/phone.env), for the app's own AI calls through
+/// the server's proxy (sorting money records, reading receipts).
+const soraModel = 'anthropic/claude-haiku-5.5';

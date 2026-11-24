@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../features/assistant/engine/engine.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/profile.dart';
+import '../features/finance/data/finance_repository.dart';
 import '../features/notes/data/notes_repository.dart';
 import '../features/settings/data/settings_sync_repository.dart';
 import '../features/todo/data/todo_repository.dart';
@@ -67,6 +68,7 @@ class AppCubit extends Cubit<AppState> {
     required this._todo,
     required this._notes,
     required this._engine,
+    this._finance,
     this._onboarding = const PrefsOnboardingFlag(),
     this.syncHold = const Duration(milliseconds: 900),
   }) : super(const AppState());
@@ -75,6 +77,7 @@ class AppCubit extends Cubit<AppState> {
   final SettingsSyncRepository _settings;
   final TodoRepository _todo;
   final NotesRepository _notes;
+  final FinanceRepository? _finance;
   final Engine _engine;
   final OnboardingFlag _onboarding;
 
@@ -131,6 +134,7 @@ class AppCubit extends Cubit<AppState> {
     // data ready before its page opens
     unawaited(_todo.prefetch());
     unawaited(_notes.prefetch());
+    unawaited(_finance?.prefetch());
     final t = state.session;
     if (t != null && !_engine.started) await _engine.start(t);
     final speak = _synced?['speak'];
@@ -143,6 +147,7 @@ class AppCubit extends Cubit<AppState> {
     await _auth.signOut();
     _todo.forget();
     _notes.forget();
+    _finance?.forget();
     if (!isClosed) emit(state.copyWith(phase: AppPhase.signedOut, session: () => null, profile: () => null));
   }
 }

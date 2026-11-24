@@ -8,6 +8,7 @@ pub mod agent;
 pub mod attachments;
 pub mod claim;
 pub mod config;
+pub mod finance;
 pub mod lists;
 pub mod memos;
 pub mod net;
