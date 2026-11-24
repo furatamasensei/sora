@@ -231,11 +231,12 @@ class _NotesViewState extends State<_NotesView> {
             overlayStyle: ExpandableFabOverlayStyle(color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32)),
             openButtonBuilder: FloatingActionButtonBuilder(
               size: 56,
-              builder: (context, onPressed, _) => FloatingActionButton(tooltip: 'Tambah', onPressed: onPressed, child: const Icon(TablerIcons.plus)),
+              builder: (context, onPressed, _) => FloatingActionButton(heroTag: null, tooltip: 'Tambah', onPressed: onPressed, child: const Icon(TablerIcons.plus)),
             ),
             closeButtonBuilder: FloatingActionButtonBuilder(
               size: 56,
               builder: (context, onPressed, progress) => FloatingActionButton(
+                heroTag: null, // the open and close buttons are both on screen: one default tag would clash
                 tooltip: 'Tutup',
                 onPressed: onPressed,
                 child: RotationTransition(turns: Tween(begin: -0.125, end: 0.0).animate(progress), child: const Icon(TablerIcons.x)),
