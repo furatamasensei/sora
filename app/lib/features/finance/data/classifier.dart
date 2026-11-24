@@ -80,35 +80,49 @@ class Classifier {
     final m = _json(reply);
     final cat = m?['cat'];
     if (cat is! String) return null;
-    return (cat: (income ? inCats : outCats).contains(cat) ? cat : 'Lainnya', need: m!['need'] as bool?);
+    final need = m!['need'];
+    return (cat: (income ? inCats : outCats).contains(cat) ? cat : 'Lainnya', need: need is bool ? need : null);
   }
 
+  /// A number the model wrote as a number or as text ("45000", "45.000").
+  static num? _num(Object? v) => v is num ? v : v is String ? num.tryParse(v.replaceAll('.', '').replaceAll(',', '.').trim()) : null;
+
   static Txn? parseReceipt(String reply, {required String today, Map<String, String> rules = const {}}) {
+    try {
+      return _receipt(reply, today: today, rules: rules);
+    } catch (_) {
+      return null; // a reply in an unexpected shape is an unreadable receipt, never a crash
+    }
+  }
+
+  static Txn? _receipt(String reply, {required String today, required Map<String, String> rules}) {
     final m = _json(reply);
     if (m == null) return null;
     final items = [
       for (final i in (m['items'] as List?) ?? const [])
-        if (i is Map)
+        // discount lines (negative) are left out: the total already has them, and categories scale to it
+        if (i is Map && (_num(i['price']) ?? 0) >= 0)
           TxnItem(
             name: '${i['name'] ?? ''}',
-            qty: (i['qty'] as num?) ?? 1,
-            price: (i['price'] as num?)?.round() ?? 0,
+            qty: _num(i['qty']) ?? 1,
+            price: _num(i['price'])?.round() ?? 0,
             cat: outCats.contains(i['cat']) ? i['cat'] as String : 'Lainnya',
           ),
     ];
-    final total = (m['total'] as num?)?.round() ?? items.fold<int>(0, (s, i) => s + i.price);
+    final total = _num(m['total'])?.round() ?? items.fold<int>(0, (s, i) => s + i.price);
     if (total <= 0) return null;
-    final merchant = (m['merchant'] as String?)?.trim();
+    final merchant = m['merchant'] is String ? (m['merchant'] as String).trim() : null;
     // the category holding most of the money; a merchant the user corrected before keeps its category
     final byCat = <String, int>{};
     for (final i in items) {
       byCat[i.cat!] = (byCat[i.cat!] ?? 0) + i.price;
     }
-    final learned = rules[ruleId(merchant ?? '')];
+    final rule = rules[ruleId(merchant ?? '')];
+    final learned = outCats.contains(rule) ? rule : null;
     final top = byCat.entries.fold<MapEntry<String, int>?>(null, (b, e) => b == null || e.value > b.value ? e : b)?.key;
     final cat = learned ?? top ?? guessCategory(merchant ?? '', income: false)?.cat ?? 'Lainnya';
     // needs when most of the money went to needs
-    final needs = [for (final i in (m['items'] as List?) ?? const []) if (i is Map && i['need'] == true) (i['price'] as num?) ?? 0];
+    final needs = [for (final i in (m['items'] as List?) ?? const []) if (i is Map && i['need'] == true) _num(i['price']) ?? 0];
     final needShare = total == 0 ? 0 : needs.fold<num>(0, (s, p) => s + p) / total;
     final date = m['date'] is String && DateTime.tryParse(m['date'] as String) != null ? m['date'] as String : today;
     return Txn(

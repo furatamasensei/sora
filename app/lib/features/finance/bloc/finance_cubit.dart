@@ -65,6 +65,13 @@ class FinanceCubit extends Cubit<FinanceState> {
 
   static const saveFailed = 'Gagal menyimpan ke server';
   static const unreadable = 'Struk belum terbaca, lengkapi manual';
+  static const keptOffline = 'Belum tersimpan ke server, dikirim lagi saat online';
+
+  /// New records the server has not taken yet (offline): they stay shown and are sent again on the next load or save.
+  final _unsent = <String>{};
+
+  /// Receipt photos whose upload has not gone through yet, by record id.
+  final _photos = <String, (Uint8List, String)>{};
 
   DateTime get now => _clock();
   String get today => _ymd(_clock());
@@ -75,9 +82,37 @@ class FinanceCubit extends Cubit<FinanceState> {
     if (cached != null && !isClosed) emit(state.copyWith(data: cached, status: LoadStatus.ready));
     final fresh = await _repo.fetch();
     if (isClosed) return;
+    // records still waiting to be sent stay on screen over what the server knows
+    final mine = {for (final id in _unsent) if (state.data.txns[id] != null) id: state.data.txns[id]!};
     emit(fresh == null
         ? state.copyWith(status: cached == null && state.data.txns.isEmpty ? LoadStatus.failed : LoadStatus.ready)
-        : state.copyWith(data: fresh.data, status: LoadStatus.ready));
+        : state.copyWith(
+            data: FinData(txns: {...fresh.data.txns, ...mine}, budgets: fresh.data.budgets, rules: fresh.data.rules),
+            status: LoadStatus.ready,
+          ));
+    await _retry();
+  }
+
+  /// Uploads waiting receipt photos and sends waiting records.
+  Future<void> _retry() async {
+    for (final e in {..._photos}.entries) {
+      final att = await _repo.uploadReceipt(e.value.$1, e.value.$2);
+      final t = state.data.txns[e.key];
+      if (att == null || isClosed) continue;
+      _photos.remove(e.key);
+      if (t == null) continue;
+      _unsent.add(e.key);
+      _put(e.key, t.copyWith(att: () => att));
+    }
+    if (_unsent.isEmpty || isClosed) return;
+    final send = {for (final id in _unsent) id: state.data.txns[id]?.toJson()};
+    if (await _repo.saveAll(send)) _unsent.removeAll(send.keys);
+  }
+
+  void _put(String id, Txn? t) {
+    final txns = {...state.data.txns};
+    t == null ? txns.remove(id) : txns[id] = t;
+    emit(state.copyWith(data: FinData(txns: txns, budgets: state.data.budgets, rules: state.data.rules)));
   }
 
   int _n = 0;
@@ -97,7 +132,12 @@ class FinanceCubit extends Cubit<FinanceState> {
   Future<void> _sort(String id) async {
     final t = state.data.txns[id];
     if (t == null) return;
-    final sorted = await _repo.classifier.classify(t, rules: state.data.rules);
+    final Txn sorted;
+    try {
+      sorted = await _repo.classifier.classify(t, rules: state.data.rules);
+    } catch (_) {
+      return; // the guess already shown stays
+    }
     final now = state.data.txns[id];
     // the user may have changed it meanwhile: then theirs stays
     if (isClosed || now != t || sorted == t) return;
@@ -122,7 +162,10 @@ class FinanceCubit extends Cubit<FinanceState> {
     amount <= 0 ? budgets.remove(cat) : budgets[cat] = amount;
     emit(state.copyWith(data: FinData(txns: before.txns, budgets: budgets, rules: before.rules)));
     final ok = await _repo.saveAll({budgetId(cat): amount <= 0 ? null : {'budget': true, 'cat': cat, 'amount': amount}});
-    if (!ok && !isClosed) emit(state.copyWith(data: before, message: saveFailed));
+    if (ok || isClosed) return;
+    final undo = {...state.data.budgets};
+    before.budgets[cat] == null ? undo.remove(cat) : undo[cat] = before.budgets[cat]!;
+    emit(state.copyWith(data: FinData(txns: state.data.txns, budgets: undo, rules: state.data.rules), message: saveFailed));
   }
 
   void setFilter(FinFilter f) {
@@ -136,8 +179,19 @@ class FinanceCubit extends Cubit<FinanceState> {
     final id = newId();
     final placeholder = Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', reading: true);
     emit(state.copyWith(reading: {...state.reading, id: placeholder}));
-    final (att, read) = await (_repo.uploadReceipt(bytes, mime), _repo.classifier.readReceipt(bytes, mime, today: today, rules: state.data.rules)).wait;
+    Future<T?> safe<T>(Future<T?> Function() f) async {
+      try {
+        return await f();
+      } catch (_) {
+        return null;
+      }
+    }
+    final (att, read) = await (
+      safe(() => _repo.uploadReceipt(bytes, mime)),
+      safe(() => _repo.classifier.readReceipt(bytes, mime, today: today, rules: state.data.rules)),
+    ).wait;
     if (isClosed) return;
+    if (att == null) _photos[id] = (bytes, mime); // kept until it uploads
     final t = (read ?? Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', note: 'Struk'))
         .copyWith(att: () => att, updated: _stamp);
     emit(state.copyWith(reading: {...state.reading}..remove(id)));
@@ -146,14 +200,35 @@ class FinanceCubit extends Cubit<FinanceState> {
   }
 
   Future<void> _change(Map<String, Txn?> changes, {Map<String, String> rules = const {}, String? merchant}) async {
-    final before = state.data;
-    final txns = {...before.txns};
+    final was = {for (final k in changes.keys) k: state.data.txns[k]};
+    final wasRules = {for (final k in rules.keys) k: state.data.rules[k]};
+    final txns = {...state.data.txns};
     changes.forEach((k, v) => v == null ? txns.remove(k) : txns[k] = v);
-    emit(state.copyWith(data: FinData(txns: txns, budgets: before.budgets, rules: {...before.rules, ...rules})));
+    emit(state.copyWith(data: FinData(txns: txns, budgets: state.data.budgets, rules: {...state.data.rules, ...rules})));
+    final sending = {..._unsent};
     final ok = await _repo.saveAll({
       for (final e in changes.entries) e.key: e.value?.toJson(),
+      for (final id in sending) id: ?state.data.txns[id]?.toJson(),
       for (final e in rules.entries) e.key: {'rule': true, 'merchant': merchant!.trim(), 'cat': e.value},
     });
-    if (!ok && !isClosed) emit(state.copyWith(data: before, message: saveFailed));
+    if (isClosed) return;
+    if (ok) {
+      _unsent.removeAll(sending); // waiting records went with this save
+      return;
+    }
+    // undo only what this save changed, on top of whatever happened meanwhile; a new record is kept to send later
+    final now = {...state.data.txns};
+    var kept = false;
+    for (final e in changes.entries) {
+      if (e.value != null && (was[e.key] == null || _unsent.contains(e.key))) {
+        _unsent.add(e.key);
+        kept = true;
+      } else if (now[e.key] == e.value) {
+        was[e.key] == null ? now.remove(e.key) : now[e.key] = was[e.key]!;
+      }
+    }
+    final r = {...state.data.rules};
+    wasRules.forEach((k, v) => v == null ? r.remove(k) : r[k] = v);
+    emit(state.copyWith(data: FinData(txns: now, budgets: state.data.budgets, rules: r), message: kept ? keptOffline : saveFailed));
   }
 }

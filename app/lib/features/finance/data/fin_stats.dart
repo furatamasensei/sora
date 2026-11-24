@@ -85,7 +85,7 @@ class FinStats {
   late final int prevSpending = _sum(before, false);
 
   /// The change from `was` to `now` as a fraction; null when there was nothing before.
-  static double? change(int now, int was) => was == 0 ? null : (now - was) / was;
+  static double? change(int now, int was) => was == 0 ? null : (now - was) / was.abs();
 
   late final Map<String, int> spendingByCat = _byCat(shown.where((t) => !t.income));
   late final Map<String, int> incomeByCat = _byCat(shown.where((t) => t.income));
@@ -93,7 +93,9 @@ class FinStats {
   static Map<String, int> _byCat(Iterable<Txn> l) {
     final m = <String, int>{};
     for (final t in l) {
-      catSplit(t).forEach((c, a) => m[c] = (m[c] ?? 0) + a);
+      catSplit(t).forEach((c, a) {
+        if (a > 0) m[c] = (m[c] ?? 0) + a; // a draft still to complete (0) is no slice
+      });
     }
     return Map.fromEntries(m.entries.toList()..sort((a, b) => b.value.compareTo(a.value)));
   }

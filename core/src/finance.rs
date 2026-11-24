@@ -67,6 +67,22 @@ pub fn rule_id(merchant: &str) -> String {
     format!("m_{}", s.trim_matches('-').chars().take(60).collect::<String>())
 }
 
+/// `at` as the app reads it, `YYYY-MM-DD[THH:MM]` (zero-padded); None for anything else ("kemarin").
+fn norm_day(s: &str) -> Option<String> {
+    let (date, time) = s.trim().split_once('T').map_or((s.trim(), None), |(d, t)| (d, Some(t)));
+    let p: Vec<u32> = date.split('-').map(|x| x.parse().ok()).collect::<Option<_>>()?;
+    let [y, m, d] = p[..] else { return None };
+    if !(1970..=9999).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let day = format!("{y:04}-{m:02}-{d:02}");
+    match time.map(|t| t.split(':').map(|x| x.parse::<u32>().ok()).collect::<Option<Vec<_>>>()) {
+        None => Some(day),
+        Some(Some(hm)) if hm.len() >= 2 && hm[0] < 24 && hm[1] < 60 => Some(format!("{day}T{:02}:{:02}", hm[0], hm[1])),
+        _ => None,
+    }
+}
+
 fn is_txn(m: &Value) -> bool {
     m["type"].is_string()
 }
@@ -85,7 +101,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
     let url = finance_url(cfg).ok_or("finance works only when signed in to Sora (not with own API keys)")?;
     let key = &cfg.llm.key;
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
-    let (now, offset) = host.now().map_or((0, 0), |(t, o, _)| (t, o));
+    let (now, offset) = host.now().map(|(t, o, _)| (t, o)).ok_or("the device clock is not set yet; try again in a moment")?;
     let today = crate::time::format(now, offset, "", "%Y-%m-%d");
     let put = |update: Map<String, Value>| call(http, &url, key, "PUT", Some(&Value::Object(update)));
     let all = call(http, &url, key, "GET", None)?;
@@ -100,9 +116,16 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
         let d = &d[..d.len().min(10)];
         d >= from.as_str() && d <= to.as_str()
     };
+    let at = match arg("at") {
+        a if a.is_empty() => None,
+        a => Some(norm_day(&a).ok_or_else(|| format!("`at` \"{a}\" must be YYYY-MM-DD; work out the date yourself (today is {today})"))?),
+    };
     // fields add and update share; the merchant's learned category wins over the guessed one
     let fill = |m: &mut Value| {
-        for k in ["merchant", "note", "at"] {
+        if let Some(a) = &at {
+            m["at"] = json!(a);
+        }
+        for k in ["merchant", "note"] {
             if !arg(k).is_empty() {
                 m[k] = json!(arg(k));
             }
@@ -128,7 +151,14 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
             let mut m = json!({"type": kind, "amount": amount, "cat": cat, "at": today, "src": "sora"});
             fill(&mut m);
             let tag: u32 = format!("{amount}{}", arg("note")).bytes().fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) % 10_000;
-            let id = format!("t{}_{tag}", now.max(0) * 1000);
+            let mut id = format!("t{}_{tag}", now.max(0) * 1000);
+            // the same thing twice in one second (two coffees) is two records
+            for n in 1.. {
+                if !all.contains_key(&id) {
+                    break;
+                }
+                id = format!("t{}_{tag}_{n}", now.max(0) * 1000);
+            }
             put(Map::from_iter([(id.clone(), m.clone())]))?;
             Ok(json!({"added": brief(&id, &m), "category_from_history": learned.is_some()}).to_string())
         }
@@ -297,6 +327,20 @@ mod tests {
         assert_eq!(r["updated"]["cat"], "Cicilan & Utang");
         assert_eq!(srv.0.lock().unwrap()["m_shopee-pay-later"], json!({"rule": true, "merchant": "Shopee Pay Later", "cat": "Cicilan & Utang"}));
         assert!(run(&cfg, &srv, &h, &json!({"action": "update", "id": "t1", "cat": "Gaji"})).is_err());
+    }
+
+    #[test]
+    fn dates_are_checked_and_same_second_adds_keep_both() {
+        let (cfg, srv, h) = setup();
+        let run = |a: Value| run(&cfg, &srv, &h, &a);
+        let r = v(run(json!({"action": "add", "amount": 18000, "note": "kopi", "at": "2026-11-4"})));
+        assert_eq!(r["added"]["at"], "2026-11-04", "zero-padded");
+        assert!(run(json!({"action": "add", "amount": 18000, "at": "kemarin"})).is_err(), "a day the app cannot place");
+        v(run(json!({"action": "add", "amount": 18000, "note": "kopi"})));
+        v(run(json!({"action": "add", "amount": 18000, "note": "kopi"})));
+        assert_eq!(srv.0.lock().unwrap().len(), 3, "two coffees in one second are two records");
+        let r = v(run(json!({"action": "add", "amount": 5000, "at": "2026-11-03T08:30"})));
+        assert_eq!(r["added"]["at"], "2026-11-03T08:30");
     }
 
     #[test]
