@@ -27,6 +27,8 @@ pub enum UiCommand {
     WifiDisconnect,
     BleScan,
     BleAdvertise { on: bool },
+    /// Signed in: the session token as every provider's key (`sessionEnv` lines).
+    Session { keys: String },
 }
 
 /// Snapshot of the whole UI, sent ~10×/s.

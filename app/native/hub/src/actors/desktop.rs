@@ -111,6 +111,9 @@ fn apply(hub: &mut Hub, c: UiCommand) {
         UiCommand::WifiDisconnect => hub.wifi_disconnect(),
         UiCommand::BleScan => hub.ble_scan(),
         UiCommand::BleAdvertise { on } => hub.ble_advertise(on),
+        // the phone's provider settings (all through the Sorarin server), later lines win: the session's keys
+        UiCommand::Session { keys } => hub.set_session_env(format!("{}
+{keys}", include_str!("../../phone.env"))),
     }
 }
 

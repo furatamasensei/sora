@@ -11,6 +11,7 @@ import 'package:universal_ble/universal_ble.dart' show AvailabilityState, Univer
 
 import 'package:yui_companion/features/assistant/engine/glasses_bridge.dart';
 import 'package:yui_companion/features/assistant/engine/engine.dart';
+import 'package:yui_companion/features/auth/data/session_token.dart';
 import 'package:yui_companion/features/glasses/data/pair_feed.dart';
 import 'package:yui_companion/features/settings/data/settings_sync_repository.dart';
 import 'package:yui_companion/features/desktop/view/desktop_settings.dart';
@@ -137,9 +138,10 @@ class DesktopEngine extends Engine {
     }
   }
 
-  /// The hub runs from app start (rinf's main); signing in changes nothing for it.
+  /// The hub runs from app start (rinf's main); signing in only hands it the session as the providers' key.
   @override
   Future<void> start(String session) async {
+    this.session(session);
     if (_started) return;
     _started = true;
     notifyListeners();
@@ -180,7 +182,7 @@ class DesktopEngine extends Engine {
   bool get started => _started;
 
   @override
-  void session(String token) {}
+  void session(String token) => UiCommandSession(keys: sessionEnv(token)).sendSignalToRust();
 
   @override
   String get linkText =>

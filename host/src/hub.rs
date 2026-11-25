@@ -168,6 +168,7 @@ pub struct MicView {
 
 pub struct Hub {
     notify: Notify,
+    session_env: String,
     ports: Vec<String>,
     port: String,
     link: Option<Link>,
@@ -280,6 +281,7 @@ impl Hub {
             presence: Presence::spawn(notify.clone(), env_var("PRESENCE_RSSI").and_then(|v| v.parse().ok()).unwrap_or(-85.0)),
             ai: assistant::load_config().map(|c| assistant::Assistant::spawn(c, notify.clone())),
             notify,
+            session_env: String::new(),
             ports,
             port,
             link: None,
@@ -489,7 +491,16 @@ impl Hub {
 
     /// Re-reads .env (after the user filled in missing keys).
     pub fn reload_env(&mut self) {
-        self.ai = assistant::load_config().map(|c| assistant::Assistant::spawn(c, self.notify.clone()));
+        self.ai = assistant::load_config_or(&self.session_env).map(|c| assistant::Assistant::spawn(c, self.notify.clone()));
+    }
+
+    /// Signed in: `env` (built-in settings + session keys) runs the assistant through the server when this
+    /// computer has no .env of its own.
+    pub fn set_session_env(&mut self, env: String) {
+        if env != self.session_env {
+            self.session_env = env;
+            self.reload_env();
+        }
     }
 
     pub fn wifi_scan(&mut self) {

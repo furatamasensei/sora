@@ -18,7 +18,13 @@ pub const ENV_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../.env");
 
 /// Reads `.env`. Err = names of the variables that are missing or empty (the assistant must not start).
 pub fn load_config() -> Result<Config, Vec<String>> {
-    let cfg = yui_core::parse_config(&std::fs::read_to_string(ENV_PATH).unwrap_or_default())?;
+    load_config_or("")
+}
+
+/// The repo's .env when there is one (a dev machine with its own keys); else `fallback`: the app's built-in
+/// settings plus the signed-in session token as every provider's key (the server proxies the calls).
+pub fn load_config_or(fallback: &str) -> Result<Config, Vec<String>> {
+    let cfg = yui_core::parse_config(&std::fs::read_to_string(ENV_PATH).unwrap_or_else(|_| fallback.to_string()))?;
     match &cfg.stt {
         Stt::Local(w) if !std::path::Path::new(w).is_file() => Err(vec![format!("WHISPER_MODEL (file tidak ada: {w})")]),
         _ => Ok(cfg),
