@@ -31,3 +31,8 @@
   (`vcvars64.bat` from VS Build Tools) with `LIBCLANG_PATH=C:\Program Files\LLVM\bin`. The user-wide
   `LIBCLANG_PATH` is esp-clang (xtensa, for the firmware): whisper-rs-sys's bindgen fails with it
   (`'stdio.h' file not found`).
+- Paid APIs (anything billed per call, per token, by credits or pay-as-you-go: OpenRouter, Groq, Tavily, cloud
+  GPUs): never estimate a cost from memory. In order: (1) fetch the live pricing from the source
+  (`curl -s https://openrouter.ai/api/v1/models`), (2) run ONE sample with the exact request and read its real
+  cost (OpenRouter: `"usage": {"include": true}` → `usage.cost`), (3) only then calculate the total
+  (per-sample cost × count, rejects included). Batch jobs run that one-sample step first and stop above a budget.
