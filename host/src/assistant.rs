@@ -778,7 +778,8 @@ impl Worker {
             }
             Job::Text { text, mark } => (text, mark),
             Job::Command { pcm, mark } => {
-                let pcm = if recently_verified(self.owner_ok_until, Instant::now()) {
+                let trusted = recently_verified(self.owner_ok_until, Instant::now());
+                let pcm = if trusted {
                     self.emit(Out::Log("suara: pemilik sudah diverifikasi saat wake".into()));
                     pcm
                 } else {
@@ -788,6 +789,12 @@ impl Worker {
                 self.emit(Out::Status("mengenali suara…".into()));
                 let (whisper, http, cfg) = (&self.whisper, &self.http, &self.agent.cfg);
                 let heard = hear_command(&mut |p, prompt| transcribe(whisper, http, cfg, p, prompt), &*self.host, cfg, &pcm)?;
+                // The wake's trust skipped the voice check: a transcript Whisper itself doubts (made up on a
+                // quiet room, or someone nearby) gets that check now, so the owner's mumbled words still pass.
+                if trusted && unsure(*LAST_SCORE.lock().unwrap()) && self.owner_audio(pcm).is_none() {
+                    self.emit(Out::Log("🤔 Whisper ragu dan bukan suara pemilik: diabaikan".into()));
+                    return Ok(Next::Listen { chime: false });
+                }
                 publish_heard();
                 match heard {
                     Heard::WakeOnly => return Ok(Next::Listen { chime: true }),
@@ -875,6 +882,16 @@ impl Worker {
     }
 }
 
+/// Whisper's (no_speech_prob, avg_logprob) for the latest API transcript; None from whisper.cpp.
+static LAST_SCORE: Mutex<Option<(f32, f32)>> = Mutex::new(None);
+
+/// Measured (yui-utt/log.tsv, laptop mic): the owner's clear commands -0.16..-0.21, people talking nearby
+/// -0.3..-0.5, made-up text ("Terima kasih.", "kita tarahnya mau nuuh") -0.55..-1.35. no_speech_prob stayed
+/// under 0.2 for all of them, so it can't tell.
+fn unsure(score: Option<(f32, f32)>) -> bool {
+    score.is_some_and(|(_, logprob)| logprob < -0.5)
+}
+
 /// The owner's verdict from the wake still stands for their follow-up commands.
 fn recently_verified(until: Option<Instant>, now: Instant) -> bool {
     until.is_some_and(|t| now < t)
@@ -943,6 +960,7 @@ fn transcribe(whisper: &Option<WhisperContext>, http: &UreqHttp, cfg: &Config, p
     if let Stt::Api(e) = &cfg.stt {
         let t = speech::transcribe_scored(http, e, pcm, prompt);
         let score = t.as_ref().ok().and_then(|(_, s)| *s);
+        *LAST_SCORE.lock().unwrap() = score;
         let t = t.map(|(h, _)| h);
         keep_utterance(pcm, prompt, t.as_deref().unwrap_or("<error>"), score);
         if let Ok(h) = &t {
@@ -1020,5 +1038,15 @@ mod laptop_url_tests {
         assert_eq!(laptop_url("youtube"), "https://www.youtube.com");
         assert_eq!(laptop_url("cuaca nganjuk"), "https://www.google.com/search?q=cuaca+nganjuk");
         assert_eq!(laptop_url("https://x.y/a"), "https://x.y/a");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn unsure_only_below_the_measured_gap() {
+        assert!(!super::unsure(Some((0.15, -0.18)))); // "Hai Sora", clear
+        assert!(super::unsure(Some((0.10, -0.84)))); // "Terima kasih." made up
+        assert!(!super::unsure(None)); // whisper.cpp gives no score: unchanged
     }
 }
