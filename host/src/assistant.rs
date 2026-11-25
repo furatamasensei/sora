@@ -907,7 +907,7 @@ fn set_heard(text: String) {
 
 /// Saves what was sent to speech-to-text (WAV + transcript) in the temp dir, so recognition errors can
 /// be replayed and measured (`cargo run --example stt_ab`). shortcut: last 40 only, drop once STT is settled.
-fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str) {
+fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str, score: Option<(f32, f32)>) {
     let dir = std::env::temp_dir().join("yui-utt");
     let _ = std::fs::create_dir_all(&dir);
     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
@@ -919,9 +919,10 @@ fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str) {
     rms.sort_by(f32::total_cmp);
     let (floor, peak) = (rms.get(rms.len() / 10).copied().unwrap_or(0.0), rms.last().copied().unwrap_or(0.0));
     let line = format!(
-        "{ms}\t{:.1}s\tfloor {floor:.0}\tpeak {peak:.0}\tsnr {:.1}x\tprompt {}\t{heard}",
+        "{ms}\t{:.1}s\tfloor {floor:.0}\tpeak {peak:.0}\tsnr {:.1}x\tnospeech {}\tprompt {}\t{heard}",
         pcm.len() as f32 / 16_000.0,
         peak / floor.max(1.0),
+        score.map_or("-".into(), |(n, l)| format!("{n:.2} logprob {l:.2}")),
         prompt.unwrap_or("-"),
     );
     eprintln!("STT {line}");
@@ -940,8 +941,10 @@ fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str) {
 /// Speech-to-text: the configured API, or whisper.cpp on this PC (`STT_PROVIDER=LOCAL`).
 fn transcribe(whisper: &Option<WhisperContext>, http: &UreqHttp, cfg: &Config, pcm: &[i16], prompt: Option<&str>) -> Result<String, String> {
     if let Stt::Api(e) = &cfg.stt {
-        let t = speech::transcribe(http, e, pcm, prompt);
-        keep_utterance(pcm, prompt, t.as_deref().unwrap_or("<error>"));
+        let t = speech::transcribe_scored(http, e, pcm, prompt);
+        let score = t.as_ref().ok().and_then(|(_, s)| *s);
+        let t = t.map(|(h, _)| h);
+        keep_utterance(pcm, prompt, t.as_deref().unwrap_or("<error>"), score);
         if let Ok(h) = &t {
             *PENDING_HEARD.lock().unwrap() = h.clone();
         }
