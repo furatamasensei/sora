@@ -7,14 +7,15 @@ use serde_json::{json, Value};
 
 /// `POST {base}/audio/transcriptions` with a 16 kHz mono WAV; `prompt` biases spelling (wake word, town).
 pub fn transcribe(http: &dyn Http, e: &Endpoint, pcm: &[i16], prompt: Option<&str>) -> Result<String, String> {
-    transcribe_scored(http, e, pcm, prompt).map(|(t, _)| t)
+    transcribe_scored(http, e, pcm, prompt).map(|(t, ..)| t)
 }
 
 /// `transcribe`, plus Whisper's own confidence: the highest `no_speech_prob` and lowest `avg_logprob` over the
-/// segments (None when the provider gives no segments), to tell made-up text on noise from heard words.
-pub fn transcribe_scored(http: &dyn Http, e: &Endpoint, pcm: &[i16], prompt: Option<&str>) -> Result<(String, Option<(f32, f32)>), String> {
+/// segments (None when the provider gives no segments), to tell made-up text on noise from heard words, and the
+/// language Whisper heard. No language is set: forced to Indonesian, Whisper translated English speech.
+pub fn transcribe_scored(http: &dyn Http, e: &Endpoint, pcm: &[i16], prompt: Option<&str>) -> Result<(String, Option<(f32, f32)>, String), String> {
     let url = format!("{}/audio/transcriptions", e.url);
-    let mut fields = vec![("model", e.model.as_str()), ("language", "id"), ("response_format", "verbose_json"), ("temperature", "0")];
+    let mut fields = vec![("model", e.model.as_str()), ("response_format", "verbose_json"), ("temperature", "0")];
     if let Some(p) = prompt {
         fields.push(("prompt", p));
     }
@@ -22,7 +23,7 @@ pub fn transcribe_scored(http: &dyn Http, e: &Endpoint, pcm: &[i16], prompt: Opt
     let (ct, body) = multipart(&fields, ("file", "audio.wav", "audio/wav", &wav));
     let auth = format!("Bearer {}", e.key);
     let v = json_reply(&url, http.send("POST", &url, &[("Authorization", &auth), ("User-Agent", UA), ("Content-Type", &ct)], &body))?;
-    Ok((v["text"].as_str().unwrap_or("").trim().to_string(), scores(&v)))
+    Ok((v["text"].as_str().unwrap_or("").trim().to_string(), scores(&v), v["language"].as_str().unwrap_or("").to_string()))
 }
 
 fn scores(v: &Value) -> Option<(f32, f32)> {

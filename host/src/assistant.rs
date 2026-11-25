@@ -928,7 +928,7 @@ fn set_heard(text: String) {
 
 /// Saves what was sent to speech-to-text (WAV + transcript) in the temp dir, so recognition errors can
 /// be replayed and measured (`cargo run --example stt_ab`). shortcut: last 40 only, drop once STT is settled.
-fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str, score: Option<(f32, f32)>) {
+fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str, score: Option<(f32, f32)>, lang: &str) {
     let dir = std::env::temp_dir().join("yui-utt");
     let _ = std::fs::create_dir_all(&dir);
     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
@@ -940,7 +940,7 @@ fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str, score: Option<
     rms.sort_by(f32::total_cmp);
     let (floor, peak) = (rms.get(rms.len() / 10).copied().unwrap_or(0.0), rms.last().copied().unwrap_or(0.0));
     let line = format!(
-        "{ms}\t{:.1}s\tfloor {floor:.0}\tpeak {peak:.0}\tsnr {:.1}x\tnospeech {}\tprompt {}\t{heard}",
+        "{ms}\t{:.1}s\tfloor {floor:.0}\tpeak {peak:.0}\tsnr {:.1}x\tlang {lang}\tnospeech {}\tprompt {}\t{heard}",
         pcm.len() as f32 / 16_000.0,
         peak / floor.max(1.0),
         score.map_or("-".into(), |(n, l)| format!("{n:.2} logprob {l:.2}")),
@@ -963,10 +963,10 @@ fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str, score: Option<
 fn transcribe(whisper: &Option<WhisperContext>, http: &UreqHttp, cfg: &Config, pcm: &[i16], prompt: Option<&str>) -> Result<String, String> {
     if let Stt::Api(e) = &cfg.stt {
         let t = speech::transcribe_scored(http, e, pcm, prompt);
-        let score = t.as_ref().ok().and_then(|(_, s)| *s);
+        let (score, lang) = t.as_ref().map_or((None, ""), |(_, s, l)| (*s, l.as_str()));
         *LAST_SCORE.lock().unwrap() = score;
-        let t = t.map(|(h, _)| h);
-        keep_utterance(pcm, prompt, t.as_deref().unwrap_or("<error>"), score);
+        keep_utterance(pcm, prompt, t.as_ref().map_or("<error>", |(h, ..)| h.as_str()), score, lang);
+        let t = t.map(|(h, ..)| h);
         if let Ok(h) = &t {
             *PENDING_HEARD.lock().unwrap() = h.clone();
         }
@@ -979,7 +979,7 @@ fn transcribe(whisper: &Option<WhisperContext>, http: &UreqHttp, cfg: &Config, p
 fn whisper_text(w: &WhisperContext, pcm: &[i16], prompt: Option<&str>) -> Result<String, String> {
     let mut state = w.create_state().map_err(|e| e.to_string())?;
     let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-    p.set_language(Some("id"));
+    p.set_language(Some("auto")); // listen raw: forcing a language makes Whisper translate
     p.set_n_threads(std::thread::available_parallelism().map_or(4, |n| n.get()) as i32);
     p.set_print_progress(false);
     p.set_print_realtime(false);
