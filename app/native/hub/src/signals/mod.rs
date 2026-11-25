@@ -29,6 +29,10 @@ pub enum UiCommand {
     BleAdvertise { on: bool },
     /// Signed in: the session token as every provider's key (`sessionEnv` lines).
     Session { keys: String },
+    /// Take the offered input instead of the default mic that hears nothing.
+    UseMic { name: String },
+    /// Keep the silent default mic (muted on purpose): stop offering.
+    KeepMic,
 }
 
 /// Snapshot of the whole UI, sent ~10×/s.
@@ -101,6 +105,9 @@ pub struct UiView {
     pub activity: String,
     /// Sora's latest reply.
     pub reply: String,
+    /// The mic Sora listens on hears nothing at all ('' = fine), and an input that does hear the room.
+    pub mic_dead: String,
+    pub mic_offer: String,
 }
 
 #[derive(Serialize, SignalPiece)]

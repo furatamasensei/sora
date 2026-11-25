@@ -112,6 +112,8 @@ fn apply(hub: &mut Hub, c: UiCommand) {
         UiCommand::BleScan => hub.ble_scan(),
         UiCommand::BleAdvertise { on } => hub.ble_advertise(on),
         // the phone's provider settings (all through the Sorarin server), later lines win: the session's keys
+        UiCommand::UseMic { name } => hub.use_mic(name),
+        UiCommand::KeepMic => hub.keep_mic(),
         UiCommand::Session { keys } => hub.set_session_env(format!("{}
 {keys}", include_str!("../../phone.env"))),
     }
@@ -240,5 +242,7 @@ fn snapshot(v: &View) -> UiView {
         speak_level: v.speak_level,
         activity: v.ai.status.clone().unwrap_or_default(),
         reply: v.chat.iter().rev().find(|c| matches!(c.kind, ChatKind::Bot)).map(|c| c.text.clone()).unwrap_or_default(),
+        mic_dead: v.mic_suggest.as_ref().map(|m| m.0.clone()).unwrap_or_default(),
+        mic_offer: v.mic_suggest.as_ref().map(|m| m.1.clone()).unwrap_or_default(),
     }
 }

@@ -90,6 +90,8 @@ pub struct View {
     pub heard_id: u32,
     /// Loudness (0..1) of the spoken reply playing now.
     pub speak_level: f32,
+    /// The mic Sora listens on hears nothing at all: (its name, an input that does hear the room) to offer.
+    pub mic_suggest: Option<(String, String)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -267,6 +269,16 @@ pub struct Hub {
     scan: Option<(u32, u16, u16, Arc<Vec<u8>>)>,
     devices: Arc<std::sync::Mutex<crate::devices::Devices>>,
     mic_tried: Option<Instant>,
+    /// The input actually open, the system default it was opened for, and its raw peak (f32 bits).
+    mic_name: String,
+    mic_default: String,
+    mic_peak: Option<Arc<std::sync::atomic::AtomicU32>>,
+    /// Loudest raw sample since the 5 s window started.
+    mic_window: Option<(Instant, f32)>,
+    /// Inputs already searched for a replacement this session (searching opens other mics: once each).
+    mic_searched: Vec<String>,
+    mic_search: Option<std::sync::mpsc::Receiver<Vec<(String, f32)>>>,
+    mic_suggest: Option<(String, String)>,
     /// The last reason the laptop mic failed to open: retried every 5 s, logged only when it changes.
     mic_err: Option<String>,
     pair: Option<(u32, String, String)>,
@@ -347,6 +359,13 @@ impl Hub {
             scan: None,
             pair: None,
             mic_tried: None,
+            mic_name: String::new(),
+            mic_default: String::new(),
+            mic_peak: None,
+            mic_window: None,
+            mic_searched: vec![],
+            mic_search: None,
+            mic_suggest: None,
             mic_err: None,
         };
         hub.open_laptop_mic();
@@ -604,6 +623,7 @@ impl Hub {
             heard: assistant::LAST_HEARD.lock().unwrap().clone(),
             heard_id: assistant::HEARD_SEQ.load(std::sync::atomic::Ordering::SeqCst),
             speak_level: assistant::speak_level(),
+            mic_suggest: self.mic_suggest.clone(),
         }
     }
 
@@ -680,6 +700,7 @@ impl Hub {
         for s in laptop.into_iter().filter(|s| !s.is_empty()) {
             self.on_audio(ears::LAPTOP, s);
         }
+        self.watch_mic();
         // a mic plugged in (or the first one granted) after start: open it then
         if self.laptop_mic.is_none() && !self.devices.lock().unwrap().mics.is_empty() && self.mic_tried.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
             self.open_laptop_mic();
@@ -773,12 +794,15 @@ impl Hub {
         }
     }
 
-    /// The laptop's own mic, when it has one (checked, never assumed).
+    /// The laptop's own mic, when it has one (checked, never assumed): the system's default, or the input the user
+    /// chose for that default when it heard nothing.
     fn open_laptop_mic(&mut self) {
         self.mic_tried = Some(Instant::now());
-        match crate::mic::spawn(self.notify.clone()) {
-            Ok((rx, desc)) => {
+        let default = self.devices.lock().unwrap().mics.first().cloned().unwrap_or_default();
+        match crate::mic::spawn(self.notify.clone(), crate::mic::Pref::load().pick(&default)) {
+            Ok((rx, desc, name, peak)) => {
                 self.laptop_mic = Some(rx);
+                (self.mic_name, self.mic_default, self.mic_peak, self.mic_window) = (name, default, Some(peak), None);
                 self.mic_err = None;
                 self.log(format!("🎙 mic laptop: {desc}"));
             }
@@ -788,6 +812,71 @@ impl Hub {
                 self.mic_err = Some(e);
             }
         }
+    }
+
+    /// Follows the system's default mic when it changes, and notices one that hears nothing at all (an empty jack):
+    /// then offers an input that does hear the room. Never swaps by itself: a silent mic may be muted on purpose.
+    fn watch_mic(&mut self) {
+        let default = self.devices.lock().unwrap().mics.first().cloned().unwrap_or_default();
+        if self.laptop_mic.is_some() && default != self.mic_default {
+            self.log(format!("🎙 mic bawaan sistem berganti: {default}"));
+            self.laptop_mic = None;
+            self.mic_suggest = None;
+            self.open_laptop_mic();
+            return;
+        }
+        if let Some(found) = self.mic_search.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.mic_search = None;
+            if let Some(c) = crate::mic::candidate(&found) {
+                self.log(format!("🎙 {} tidak menangkap suara; {c} menangkap", self.mic_name));
+                self.mic_suggest = Some((self.mic_name.clone(), c));
+            }
+        }
+        let Some(peak) = &self.mic_peak else { return };
+        let p = f32::from_bits(peak.swap(0, std::sync::atomic::Ordering::Relaxed));
+        let (start, max) = self.mic_window.get_or_insert((Instant::now(), 0.0));
+        *max = max.max(p);
+        if start.elapsed() < Duration::from_secs(5) {
+            return;
+        }
+        let dead = *max < crate::mic::DEAD;
+        self.mic_window = None;
+        if !dead {
+            self.mic_suggest = None; // unmuted, or plugged in: it hears again
+            return;
+        }
+        // Linux: enumerating inputs opens every ALSA PCM (devices.rs); the default there is the sound server's.
+        let searchable = cfg!(not(target_os = "linux")) && self.mic_search.is_none() && self.mic_suggest.is_none();
+        if searchable && !self.mic_searched.contains(&self.mic_name) && !crate::mic::Pref::load().ignore.contains(&self.mic_name) {
+            self.mic_searched.push(self.mic_name.clone());
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (skip, notify) = (self.mic_name.clone(), self.notify.clone());
+            std::thread::spawn(move || {
+                let _ = tx.send(crate::audio::input_peaks(&skip));
+                notify();
+            });
+            self.mic_search = Some(rx);
+        }
+    }
+
+    /// The user took the offered input: used while the system's default stays the dead one, and remembered.
+    pub fn use_mic(&mut self, name: String) {
+        let mut p = crate::mic::Pref::load();
+        (p.when, p.instead) = (self.mic_default.clone(), name);
+        p.save();
+        self.mic_suggest = None;
+        self.laptop_mic = None;
+        self.open_laptop_mic();
+    }
+
+    /// The user keeps the silent mic (muted on purpose): never offered again for it.
+    pub fn keep_mic(&mut self) {
+        let mut p = crate::mic::Pref::load();
+        if !p.ignore.contains(&self.mic_name) {
+            p.ignore.push(self.mic_name.clone());
+        }
+        p.save();
+        self.mic_suggest = None;
     }
 
     fn handle(&mut self, r: Response) {

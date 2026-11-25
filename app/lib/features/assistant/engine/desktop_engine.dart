@@ -199,6 +199,16 @@ class DesktopEngine extends Engine {
   @override
   bool get glassesListening => false;
 
+  /// The mic Sora listens on hears nothing at all (an empty jack), and an input that does hear the room; null when
+  /// fine. Never swapped without asking: a silent mic may be muted on purpose.
+  ({String dead, String offer})? get micOffer {
+    final v = raw;
+    return v == null || v.micOffer.isEmpty ? null : (dead: v.micDead, offer: v.micOffer);
+  }
+
+  void useMic(String name) => UiCommandUseMic(name: name).sendSignalToRust();
+  void keepMic() => UiCommandKeepMic().sendSignalToRust();
+
   @override
   void startEnroll() => UiCommandStartEnroll().sendSignalToRust();
   @override
