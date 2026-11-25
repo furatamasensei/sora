@@ -784,6 +784,7 @@ impl Worker {
                     pcm
                 } else {
                     let Some(pcm) = self.owner_audio(pcm) else { return Ok(Next::Rejected) };
+                    self.owner_ok_until = Some(Instant::now() + Duration::from_secs(20)); // as a verified wake
                     pcm
                 };
                 self.emit(Out::Status("mengenali suara…".into()));
@@ -791,7 +792,7 @@ impl Worker {
                 let heard = hear_command(&mut |p, prompt| transcribe(whisper, http, cfg, p, prompt), &*self.host, cfg, &pcm)?;
                 // The wake's trust skipped the voice check: a transcript Whisper itself doubts (made up on a
                 // quiet room, or someone nearby) gets that check now, so the owner's mumbled words still pass.
-                if trusted && unsure(*LAST_SCORE.lock().unwrap()) && self.owner_audio(pcm).is_none() {
+                if trusted && unsure(*LAST_SCORE.lock().unwrap(), &pcm) && self.owner_audio(pcm).is_none() {
                     self.emit(Out::Log("🤔 Whisper ragu dan bukan suara pemilik: diabaikan".into()));
                     return Ok(Next::Listen { chime: false });
                 }
@@ -887,9 +888,12 @@ static LAST_SCORE: Mutex<Option<(f32, f32)>> = Mutex::new(None);
 
 /// Measured (yui-utt/log.tsv, laptop mic): the owner's clear commands -0.16..-0.21, people talking nearby
 /// -0.3..-0.5, made-up text ("Terima kasih.", "kita tarahnya mau nuuh") -0.55..-1.35. no_speech_prob stayed
-/// under 0.2 for all of them, so it can't tell.
-fn unsure(score: Option<(f32, f32)>) -> bool {
-    score.is_some_and(|(_, logprob)| logprob < -0.5)
+/// under 0.2 for all of them, so it can't tell. Loudest 100 ms RMS: the owner's commands 3157..4643, "Terima
+/// kasih." made up on a near-silent clip 887..1595 (its logprob -0.41 passed). Doubt only adds the local voice
+/// check, so a quiet owner (or the glasses' mic, not measured) still gets through.
+fn unsure(score: Option<(f32, f32)>, pcm: &[i16]) -> bool {
+    let loudest = pcm.chunks(1600).map(|c| (c.iter().map(|&v| (v as f32).powi(2)).sum::<f32>() / c.len() as f32).sqrt()).fold(0.0, f32::max);
+    loudest < 2000.0 || score.is_some_and(|(_, logprob)| logprob < -0.5)
 }
 
 /// The owner's verdict from the wake still stands for their follow-up commands.
@@ -1045,8 +1049,10 @@ mod laptop_url_tests {
 mod tests {
     #[test]
     fn unsure_only_below_the_measured_gap() {
-        assert!(!super::unsure(Some((0.15, -0.18)))); // "Hai Sora", clear
-        assert!(super::unsure(Some((0.10, -0.84)))); // "Terima kasih." made up
-        assert!(!super::unsure(None)); // whisper.cpp gives no score: unchanged
+        let (loud, quiet) = (vec![4000i16; 16_000], vec![900i16; 16_000]);
+        assert!(!super::unsure(Some((0.15, -0.18)), &loud)); // "Hai Sora", clear
+        assert!(super::unsure(Some((0.10, -0.84)), &loud)); // "Terima kasih." made up
+        assert!(super::unsure(Some((0.16, -0.41)), &quiet)); // "Terima kasih." on a near-silent clip
+        assert!(!super::unsure(None, &loud)); // whisper.cpp gives no score: loudness alone
     }
 }

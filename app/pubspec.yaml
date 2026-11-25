@@ -98,6 +98,7 @@ flutter:
     - shaders/voice_glow.frag
   assets:
     - assets/onboarding/
+    - assets/wake/
   fonts:
     - family: Inter
       fonts:

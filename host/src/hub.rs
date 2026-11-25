@@ -721,8 +721,8 @@ impl Hub {
                 self.listen = Listen::Idle;
                 self.wake_at = None;
                 self.pending = None; // what followed belongs to that conversation too
-            } else if let Ok(a) = &self.ai {
-                a.send(Job::Wake { pcm, mark: photo });
+            } else {
+                self.command(pcm, photo);
             }
         }
         for e in events {
@@ -1039,6 +1039,15 @@ impl Hub {
         self.cam_until = Some(self.cam_until.unwrap_or(Instant::now()).max(Instant::now() + d));
     }
 
+    /// The woken utterance goes to the worker as a command; the conversation stays open after it.
+    fn command(&mut self, pcm: Vec<i16>, photo: Option<u32>) {
+        if let Ok(a) = &self.ai {
+            a.send(Job::Command { pcm, mark: photo });
+            self.resume = Some(Listen::Awake(Instant::now() + FOLLOW_UP_FOR));
+            self.listen = Listen::Busy;
+        }
+    }
+
     fn speaking(&self) -> bool {
         self.ears.iter().any(Vad::speaking)
     }
@@ -1085,7 +1094,7 @@ impl Hub {
                 }
                 Err(e) => {
                     self.kws_failed[ear] = true;
-                    self.log(format!("👂 wake ONNX gagal (telinga {telinga}): {e}"));
+                    self.log(format!("👂 wake ONNX gagal (telinga {telinga}): {e}; bangun lewat suara mati"));
                 }
             }
         }
@@ -1093,11 +1102,8 @@ impl Hub {
         if hit && !self.passive() && self.listen != Listen::Busy {
             let score = self.kws[ear].as_ref().map_or(0.0, |k| k.score());
             self.log(format!("👂 wake ONNX: {score:.2}"));
+            // No trust here: the detector hears anyone say it, so the command still gets the voiceprint check.
             self.kws_woke = true;
-            // Queue the trust before the follow-up command so the worker's FIFO marks the owner.
-            if let Ok(a) = &self.ai {
-                a.send(Job::TrustOwner);
-            }
             self.wake(true);
         }
         let was = self.speaking();
@@ -1226,22 +1232,19 @@ impl Hub {
                 a.new_session();
             }
             if std::mem::take(&mut self.kws_woke) {
-                // The detector already acked this phrase: skip the Whisper wake check, it's a command.
-                if let Ok(a) = &self.ai {
-                    a.send(Job::Command { pcm: u.pcm, mark: photo });
-                    self.resume = Some(Listen::Awake(Instant::now() + FOLLOW_UP_FOR));
-                    self.listen = Listen::Busy;
+                // The detector already acked this phrase: no Whisper wake check, it's a command. Tell the other
+                // brains how clearly we heard it; wait for theirs only if there are any.
+                let (score, end) = (ears::clarity(&u.pcm, self.ears[ear].noise()), yui_core::claim::ended_ms(u.tail_secs));
+                if self.lan.as_ref().is_some_and(|l| l.claim(score, end)) {
+                    self.listen = Listen::Checking;
+                    self.claim_wait = Some((u.pcm, photo, score, end, Instant::now()));
+                } else {
+                    self.command(u.pcm, photo);
                 }
                 return;
             }
-            // Tell the other brains how clearly we heard it; wait for theirs only if there are any.
-            let (score, end) = (ears::clarity(&u.pcm, self.ears[ear].noise()), yui_core::claim::ended_ms(u.tail_secs));
-            self.listen = Listen::Checking;
-            if self.lan.as_ref().is_some_and(|l| l.claim(score, end)) {
-                self.claim_wait = Some((u.pcm, photo, score, end, Instant::now()));
-            } else if let Ok(a) = &self.ai {
-                a.send(Job::Wake { pcm: u.pcm, mark: photo });
-            }
+            // Not acked by the detector: not for Sora. A Whisper wake check here sent everything the owner said
+            // all day to the provider (56 billed checks in one session); without the model, voice wake is off.
             return;
         }
         let Ok(a) = &self.ai else { return };

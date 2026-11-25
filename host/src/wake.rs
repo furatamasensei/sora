@@ -3,8 +3,8 @@
 //! phrase itself instead of after the VAD tail and a wake-check transcription.
 //!
 //! The models live in `$WAKE_DIR` (default `~/.local/share/sora/wake/`): `melspectrogram.onnx`,
-//! `embedding_model.onnx` and the classifier. Missing models are not an error for the app: the hub
-//! simply keeps the Whisper-only path.
+//! `embedding_model.onnx` and the classifier; else the copies the app ships (`app/assets/wake/`). Missing
+//! models are not an error for the app: voice wake is then off (no Whisper wake check, it billed every word).
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -174,7 +174,14 @@ pub fn dir() -> PathBuf {
     if let Some(d) = std::env::var_os("WAKE_DIR") {
         return PathBuf::from(d);
     }
-    crate::home().join(".local/share/sora/wake")
+    let own = crate::home().join(".local/share/sora/wake");
+    if own.join("hai_sora.onnx").exists() {
+        return own;
+    }
+    // The app ships the models as Flutter assets next to its exe (Windows, Linux bundle layout).
+    // shortcut: macOS keeps them in App.framework/Resources/flutter_assets, add that when the Mac build ships.
+    let shipped = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("data/flutter_assets/assets/wake")));
+    shipped.filter(|d| d.join("hai_sora.onnx").exists()).unwrap_or(own)
 }
 
 /// 16 kHz mono PCM16 WAV → samples. Stereo keeps the first channel.
