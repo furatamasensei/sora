@@ -17,5 +17,16 @@ final darkTheme = _lines(
 /// meet they would otherwise add up to a darker spot). Read it as `Theme.of(context).dividerColor`.
 ThemeData _lines(ThemeData t) {
   final line = Color.alphaBlend(t.colorScheme.outlineVariant.withValues(alpha: 0.5), t.scaffoldBackgroundColor);
-  return t.copyWith(dividerColor: line, dividerTheme: t.dividerTheme.copyWith(color: line));
+  return t.copyWith(dividerColor: line, dividerTheme: t.dividerTheme.copyWith(color: line), chipTheme: _chips(t.colorScheme));
 }
+
+/// The app's one chip look, for every Material chip (Filter/Choice/Action/Input): a borderless pill on a soft fill,
+/// selection shown by the fill alone (no checkmark). Chips take it from here; do not restyle them per screen.
+ChipThemeData _chips(ColorScheme c) => ChipThemeData(
+  shape: const StadiumBorder(),
+  side: BorderSide.none,
+  backgroundColor: c.surfaceContainerHigh,
+  selectedColor: c.primaryContainer,
+  showCheckmark: false,
+  deleteIconColor: c.onSurfaceVariant,
+);

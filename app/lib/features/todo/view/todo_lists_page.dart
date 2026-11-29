@@ -263,18 +263,7 @@ class _FilterSheet extends StatelessWidget {
     required String label,
     required Widget avatar,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    return FilterChip(
-      label: Text(label),
-      avatar: avatar,
-      selected: selected,
-      onSelected: (_) => onTap(),
-      showCheckmark: false,
-      shape: const StadiumBorder(),
-      side: BorderSide.none,
-      backgroundColor: scheme.surfaceContainerHigh,
-      selectedColor: scheme.primaryContainer,
-    );
+    return FilterChip(label: Text(label), avatar: avatar, selected: selected, onSelected: (_) => onTap());
   }
 
   @override

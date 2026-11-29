@@ -20,3 +20,12 @@ Whenever you edit or modify any `.dart` file under `lib/` in this project:
 3. **Trigger Hot Reload / Hot Restart**:
    - Execute the `hot_reload` MCP tool immediately after making changes to UI widgets (including `build` methods of stateful widgets) or simple methods.
    - Execute the `hot_restart` MCP tool if fundamental logic, state initialization (e.g., `initState`), global/static state, or `main()` was modified.
+
+# UI consistency (every UI change)
+
+- Shared looks live in the app theme (`lib/app/theme.dart`: chips, dividers) and shared widgets (`lib/core/widgets`,
+  `features/todo/view/widgets/info_chip.dart`). Use Material widgets as-is so they pick up the theme; do not set
+  `shape`/`side`/`backgroundColor`/`selectedColor`/`showCheckmark` on a single chip or wrap a screen in its own
+  `ChipTheme`. A new shared look goes into `theme.dart`, not into one screen.
+- Before building a screen, open a finished one (To-do) and reuse its widgets and spacing.
+- Lists that can grow (records, tasks, notes) use `ListView.builder`/slivers, never a `Column` of every row.
