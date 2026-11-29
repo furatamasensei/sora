@@ -15,6 +15,7 @@ pub mod net;
 pub mod pairing;
 pub mod redact;
 pub mod resample;
+pub mod sessions;
 pub mod speech;
 pub mod text;
 pub mod time;
@@ -94,6 +95,10 @@ pub trait Host: Sync {
     /// fall back to the configured town.
     fn location(&self) -> Option<(f64, f64)> {
         None
+    }
+    /// What this device is called in saved sessions ("HP", "laptop", "kacamata").
+    fn device(&self) -> &'static str {
+        "kacamata"
     }
 }
 

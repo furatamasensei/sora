@@ -44,6 +44,10 @@ impl Host for PhoneHost {
         Err("kamera ada di kacamata, dan kacamata sedang tidak tersambung".into())
     }
 
+    fn device(&self) -> &'static str {
+        "HP"
+    }
+
     fn sysinfo(&self) -> String {
         "perangkat: Sora berjalan di HP pengguna (kacamata tidak tersambung, jadi tidak ada kamera); pesan, telepon, \
          kalender, musik dan navigasi tersedia lewat tools HP"

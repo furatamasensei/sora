@@ -1,0 +1,135 @@
+//! Past talks with Sora (`sesi_lama`): every talk is saved to the Sorarin server (`/sessions`, sealed there) after each
+//! turn, so any device can open an earlier one when the user asks ("tadi kamu bilang apa?").
+use crate::config::Config;
+use crate::{Host, Http};
+use serde_json::{json, Map, Value};
+
+pub const TOOL: &str = "sesi_lama";
+const KEEP: usize = 50;
+const NONE: &str = "Belum ada sesi sebelumnya.";
+
+/// Only when signed in to the Sorarin server, like `keuangan`.
+pub fn sessions_url(cfg: &Config) -> Option<String> {
+    crate::finance::finance_url(cfg).map(|_| format!("{}/sessions", crate::pairing::SERVER))
+}
+
+pub fn spec() -> Value {
+    json!({"type": "function", "function": {"name": TOOL,
+        "description": "Earlier talks with the user (each wake starts a new one), from any of their devices. Use when the \
+            user asks about something said before this talk (\"tadi kamu bilang apa?\", \"what did you say last time?\"). \
+            Without arguments reads the last earlier talk; index 1 the one before it, and so on; list: true lists recent ones.",
+        "parameters": {"type": "object", "properties": {
+            "index": {"type": "integer", "description": "0 = the last earlier talk (default), 1 = the one before, …"},
+            "list": {"type": "boolean", "description": "true: list recent talks (time, device, first line) instead."}
+        }}}})
+}
+
+/// The user's words and Sora's final replies: no tool calls or results, no photos.
+pub fn turns(history: &[Value]) -> Vec<Value> {
+    history
+        .iter()
+        .filter_map(|m| {
+            let text = m["content"].as_str().map(str::trim).filter(|t| !t.is_empty())?;
+            match m["role"].as_str()? {
+                "user" => Some(json!({"role": "user", "text": text})),
+                "assistant" if m.get("tool_calls").is_none_or(|c| c.as_array().is_none_or(Vec::is_empty)) => Some(json!({"role": "assistant", "text": text})),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+fn started(s: &Value) -> u64 {
+    s["started"].as_u64().unwrap_or(0)
+}
+
+/// The ids past the newest `KEEP` (counting `keep`, which always stays).
+pub fn stale(all: &Map<String, Value>, keep: &str) -> Vec<String> {
+    let mut others: Vec<(&String, u64)> = all.iter().filter(|(k, _)| *k != keep).map(|(k, v)| (k, started(v))).collect();
+    others.sort_by(|a, b| b.1.cmp(&a.1));
+    others.into_iter().skip(KEEP - 1).map(|(k, _)| k.clone()).collect()
+}
+
+/// Saves the talk `id` (upsert); the first save of a talk also drops the oldest beyond `KEEP`.
+pub fn save(cfg: &Config, http: &dyn Http, host: &dyn Host, id: &str, started: u64, first: bool, history: &[Value]) -> Result<(), String> {
+    let Some(url) = sessions_url(cfg) else { return Ok(()) };
+    let key = &cfg.llm.key;
+    let mut update = Map::new();
+    if first {
+        for old in stale(&crate::finance::call(http, &url, key, "GET", None)?, id) {
+            update.insert(old, Value::Null);
+        }
+    }
+    update.insert(id.into(), json!({"started": started, "device": host.device(), "turns": turns(history)}));
+    crate::finance::call(http, &url, key, "PUT", Some(&Value::Object(update))).map(|_| ())
+}
+
+pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value, current: &str) -> Result<String, String> {
+    let url = sessions_url(cfg).ok_or("sessions work only when signed in to Sora")?;
+    let all = crate::finance::call(http, &url, &cfg.llm.key, "GET", None)?;
+    Ok(answer(&all, args, current, host.now().map_or(0, |(_, o, _)| o)))
+}
+
+/// The reply to `sesi_lama` from every saved talk, newest first, never the `current` one.
+fn answer(all: &Map<String, Value>, args: &Value, current: &str, offset: i32) -> String {
+    let mut past: Vec<&Value> = all.iter().filter(|(k, _)| *k != current).map(|(_, v)| v).collect();
+    past.sort_by_key(|s| std::cmp::Reverse(started(s)));
+    let when = |s: &Value| crate::time::format(started(s) as i64, offset, "", "%A, %d %B %Y %H.%M");
+    if args["list"].as_bool() == Some(true) {
+        let lines: Vec<Value> = past
+            .iter()
+            .take(10)
+            .enumerate()
+            .map(|(i, s)| {
+                let first = s["turns"].as_array().and_then(|t| t.iter().find(|t| t["role"] == "user")).and_then(|t| t["text"].as_str()).unwrap_or("");
+                json!({"index": i, "waktu": when(s), "perangkat": s["device"], "awal": first.chars().take(120).collect::<String>()})
+            })
+            .collect();
+        return if lines.is_empty() { NONE.into() } else { Value::Array(lines).to_string() };
+    }
+    let i = args["index"].as_u64().unwrap_or(0) as usize;
+    match past.get(i) {
+        Some(s) => json!({"waktu": when(s), "perangkat": s["device"], "giliran": s["turns"]}).to_string(),
+        None => NONE.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn turns_keep_only_words_and_final_replies() {
+        let h = [
+            json!({"role": "user", "content": "hai"}),
+            json!({"role": "assistant", "content": "cek dulu", "tool_calls": [{"id": "1"}]}),
+            json!({"role": "tool", "tool_call_id": "1", "content": "{}"}),
+            json!({"role": "assistant", "content": "Halo!"}),
+            json!({"role": "user", "content": [{"type": "text", "text": "foto:"}]}),
+        ];
+        assert_eq!(turns(&h), [json!({"role": "user", "text": "hai"}), json!({"role": "assistant", "text": "Halo!"})]);
+    }
+
+    #[test]
+    fn stale_keeps_newest_fifty() {
+        let mut all = Map::new();
+        for i in 1..=52u64 {
+            all.insert(format!("s{i}"), json!({"started": i, "device": "HP", "turns": []}));
+        }
+        let mut s = stale(&all, "s1");
+        s.sort();
+        assert_eq!(s, ["s2", "s3"], "50 kept: the newest 49 plus the current one");
+    }
+
+    #[test]
+    fn past_skips_current() {
+        let mut all = Map::new();
+        all.insert("now".into(), json!({"started": 9, "device": "HP", "turns": [{"role": "user", "text": "sekarang"}]}));
+        assert_eq!(answer(&all, &json!({}), "now", 0), NONE);
+        all.insert("old".into(), json!({"started": 5, "device": "laptop", "turns": [{"role": "user", "text": "kemarin"}]}));
+        let out = answer(&all, &json!({}), "now", 0);
+        assert!(out.contains("kemarin") && !out.contains("sekarang"), "{out}");
+        let list = answer(&all, &json!({"list": true}), "now", 0);
+        assert!(list.contains("laptop") && list.contains("kemarin"), "{list}");
+    }
+}

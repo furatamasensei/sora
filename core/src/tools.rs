@@ -53,6 +53,7 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
         v.push(crate::calendar::spec());
         v.push(crate::memos::spec());
         v.push(crate::finance::spec());
+        v.push(crate::sessions::spec());
     }
     v.extend(host.extra_tools());
     Value::Array(v)
@@ -350,7 +351,7 @@ pub(crate) mod tests {
         assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "daftar"]);
         let mut signed_in = own_keys();
         signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
-        assert_eq!(names(&signed_in)[5..], ["kalender", "catatan", "keuangan"], "calendar, notes and money only through the Sorarin server");
+        assert_eq!(names(&signed_in)[5..], ["kalender", "catatan", "keuangan", "sesi_lama"], "calendar, notes and money only through the Sorarin server");
         let phone = |c: &Config| -> Vec<String> {
             let h = FakeHost { reader: true, ..Default::default() };
             specs(c, &h).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()

@@ -326,6 +326,10 @@ impl Host for DeskHost {
         self.photo(save)
     }
 
+    fn device(&self) -> &'static str {
+        "laptop"
+    }
+
     fn sysinfo(&self) -> String {
         self.sysinfo.lock().map(|s| s.clone()).unwrap_or_default()
     }

@@ -44,7 +44,7 @@ pub fn spec() -> Value {
         }, "required": ["action"]}}})
 }
 
-fn call(http: &dyn Http, url: &str, key: &str, method: &str, body: Option<&Value>) -> Result<Map<String, Value>, String> {
+pub(crate) fn call(http: &dyn Http, url: &str, key: &str, method: &str, body: Option<&Value>) -> Result<Map<String, Value>, String> {
     let auth = format!("Bearer {key}");
     let h = [("Authorization", auth.as_str()), ("User-Agent", crate::net::UA), ("Content-Type", "application/json")];
     let body = body.map(|b| b.to_string().into_bytes()).unwrap_or_default();

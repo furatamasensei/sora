@@ -126,6 +126,8 @@ pub struct Agent {
     started: Instant,
     /// The secrets read from notes in this conversation: the LLM only sees placeholders.
     vault: crate::redact::Vault,
+    /// When this talk was first saved to `/sessions` (Unix seconds); None = not yet.
+    saved_at: Option<u64>,
 }
 
 /// One conversation lasts at most this long, like ChatGPT's voice mode; the next turn then starts a fresh one.
@@ -134,7 +136,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default() }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None }
     }
 
     pub fn reset(&mut self) {
@@ -142,6 +144,7 @@ impl Agent {
         self.session = new_session();
         self.started = Instant::now();
         self.vault = Default::default();
+        self.saved_at = None;
     }
 
     /// Starts over when the conversation is older than `SESSION_MAX`; true when it did.
@@ -239,7 +242,28 @@ impl Agent {
                 m["content"] = json!(SCRUBBED);
             }
         }
+        if matches!(out, Ok(Some(_))) {
+            self.save(http, host);
+        }
         out
+    }
+
+    /// Saves this talk to `/sessions` (signed in only); a failure is logged and never fails the reply.
+    fn save(&mut self, http: &dyn Http, host: &dyn Host) {
+        if crate::sessions::sessions_url(&self.cfg).is_none() {
+            return;
+        }
+        let first = self.saved_at.is_none();
+        let at = *self.saved_at.get_or_insert_with(|| host.now().map_or(0, |(t, _, _)| t.max(0) as u64));
+        match crate::sessions::save(&self.cfg, http, host, &self.session, at, first, &self.history) {
+            Ok(()) => {}
+            Err(e) => {
+                host.event(Event::Log(format!("⚠ sesi tidak tersimpan: {e}")));
+                if first {
+                    self.saved_at = None; // the next turn reads again, to drop old ones
+                }
+            }
+        }
     }
 
     fn turn(&mut self, http: &dyn Http, host: &dyn Host, text: String, interim: &mut dyn FnMut(&str)) -> Result<Option<String>, String> {
@@ -344,6 +368,9 @@ impl Agent {
                 return (Ok(ToolOut { text: HELD.into(), image: None, searches: 0 }), Duration::ZERO);
             }
             let t0 = Instant::now();
+            if name == crate::sessions::TOOL {
+                return (crate::sessions::run(cfg, http, host, args, &self.session).map(|text| ToolOut { text, image: None, searches: 0 }), t0.elapsed());
+            }
             (tools::run_with(cfg, http, host, name, args, !tainted), t0.elapsed())
         };
         let mut out: Vec<Option<(Result<ToolOut, String>, Duration)>> =
@@ -451,11 +478,13 @@ mod tests {
     struct Script {
         turns: std::sync::Mutex<Vec<Value>>,
         calendar_posts: std::sync::Mutex<u32>,
+        /// `METHOD body` of every `/sessions` request.
+        sessions: std::sync::Mutex<Vec<String>>,
     }
 
     impl Script {
         fn new(turns: Vec<Value>) -> Self {
-            Self { turns: std::sync::Mutex::new(turns), calendar_posts: std::sync::Mutex::new(0) }
+            Self { turns: std::sync::Mutex::new(turns), calendar_posts: std::sync::Mutex::new(0), sessions: Default::default() }
         }
     }
 
@@ -468,6 +497,9 @@ mod tests {
                 } else {
                     json!({"choices": [{"message": self.turns.lock().unwrap().remove(0)}]})
                 }
+            } else if url.ends_with("/sessions") {
+                self.sessions.lock().unwrap().push(format!("{method} {}", String::from_utf8_lossy(body)));
+                json!({})
             } else if url.ends_with("/notes") {
                 json!({"todo": [{"text": "baca", "att": [{"url": "https://x.id/a", "name": "artikel"}]}, "hapus aku"]})
             } else if url.contains("/calendar/") {
@@ -506,6 +538,60 @@ mod tests {
     /// The tool message answering call `id`.
     fn tool_reply(a: &Agent, id: &str) -> String {
         a.history.iter().find(|m| m["role"] == "tool" && m["tool_call_id"] == id).unwrap()["content"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn a_turn_is_saved() {
+        let net = Script::new(vec![done("Halo!"), done("Oke")]);
+        let mut a = signed_in_agent();
+        a.ask(&net, &FakeHost::default(), "hai".into(), &mut |_| {}).unwrap();
+        let log = net.sessions.lock().unwrap().clone();
+        assert_eq!(log.len(), 2, "the first save also reads, to drop old ones: {log:?}");
+        assert!(log[0].starts_with("GET") && log[1].starts_with("PUT") && log[1].contains("hai") && log[1].contains("Halo!"), "{log:?}");
+        a.ask(&net, &FakeHost::default(), "lagi".into(), &mut |_| {}).unwrap();
+        assert!(net.sessions.lock().unwrap()[2].starts_with("PUT"), "later saves only write");
+    }
+
+    #[test]
+    fn signed_out_saves_nothing() {
+        let net = Script::new(vec![done("Halo!")]);
+        let mut a = Agent::new(cfg());
+        a.ask(&net, &FakeHost::default(), "hai".into(), &mut |_| {}).unwrap();
+        assert!(net.sessions.lock().unwrap().is_empty());
+    }
+
+    /// A host whose owner always cuts in.
+    struct CutIn(FakeHost);
+    impl Host for CutIn {
+        fn event(&self, e: Event) {
+            self.0.event(e)
+        }
+        fn cancelled(&self) -> bool {
+            true
+        }
+        fn photo(&self, save: Option<String>) -> Result<crate::Photo, String> {
+            self.0.photo(save)
+        }
+        fn sysinfo(&self) -> String {
+            self.0.sysinfo()
+        }
+        fn now(&self) -> Option<(i64, i32, String)> {
+            self.0.now()
+        }
+        fn load(&self, key: &str) -> Option<String> {
+            self.0.load(key)
+        }
+        fn store(&self, key: &str, value: &str) -> Result<(), String> {
+            self.0.store(key, value)
+        }
+    }
+
+    #[test]
+    fn cancelled_turn_saves_nothing() {
+        let net = Script::new(vec![done("Halo!")]);
+        let mut a = signed_in_agent();
+        assert_eq!(a.ask(&net, &CutIn(FakeHost::default()), "hai".into(), &mut |_| {}).unwrap(), None);
+        assert!(net.sessions.lock().unwrap().is_empty());
     }
 
     #[test]
