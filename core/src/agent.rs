@@ -22,7 +22,7 @@ pub const SCRUBBED: &str = "[isi lampiran tidak disimpan; panggil baca_lampiran 
 fn allowed_while_tainted(name: &str, args: &Value) -> bool {
     let act = args["action"].as_str().unwrap_or("");
     match name {
-        crate::attachments::TOOL | "cari_web" | "cari_tempat" => true,
+        crate::attachments::TOOL | "cari_web" | "cari_tempat" | END | crate::sessions::TOOL => true,
         "daftar" => matches!(act, "add" | "show" | "check" | "uncheck" | "reorder" | "all_lists" | "all_tags"),
         "kalender" => act == "list",
         "catatan" => matches!(act, "list" | "search" | "show"),
@@ -130,6 +130,8 @@ pub struct Agent {
     saved_at: Option<u64>,
     /// The user ended the talk (`akhiri_percakapan`) in the last turn: the host goes back to waiting for the wake word.
     pub ended: bool,
+    /// The last turn finished and is not in `/sessions` yet (see `save_session`).
+    unsaved: bool,
 }
 
 /// The tool the model calls when the user means to end the talk, in any language.
@@ -141,7 +143,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false }
     }
 
     pub fn reset(&mut self) {
@@ -151,6 +153,7 @@ impl Agent {
         self.vault = Default::default();
         self.saved_at = None;
         self.ended = false;
+        self.unsaved = false;
     }
 
     /// Starts over when the conversation is older than `SESSION_MAX`; true when it did.
@@ -191,8 +194,9 @@ impl Agent {
              kartu) yang disembunyikan darimu: pakai apa adanya, jangan menebak isinya.\n\
              - keuangan saat pengguna menyebut uang masuk/keluar (\"tadi beli kopi 18 ribu\", \"gajian\"): langsung catat, \
              pilih kategori yang paling tepat, ubah nominal ucapan ke rupiah utuh; juga untuk ringkasan/anggaran.\n\
-             - akhiri_percakapan saat pengguna bermaksud menyudahi obrolan, dalam bahasa atau cara apa pun              (\"udahan dulu\", \"that's all, thanks\", \"matur nuwun, wis\"); lalu pamit singkat.
-             - sesi_lama saat pengguna menanyakan hal dari obrolan sebelumnya (tiap wake word memulai obrolan baru).
+             - akhiri_percakapan saat pengguna bermaksud menyudahi obrolan, dalam bahasa atau cara apa pun \
+             (\"udahan dulu\", \"that's all, thanks\", \"matur nuwun, wis\"); lalu pamit singkat.\n\
+             - sesi_lama saat pengguna menanyakan hal dari obrolan sebelumnya (tiap wake word memulai obrolan baru).\n\
              - cari_web untuk info terkini atau fakta yang tidak kamu yakini.\n\
              - menerjemahkan teks yang diucapkan/diketik: langsung, tanpa tool.\n\
              - Tool dari perangkat lain (HP: pesan, telepon, kalender, musik, navigasi; laptop: buka di laptop) hanya \
@@ -250,15 +254,14 @@ impl Agent {
                 m["content"] = json!(SCRUBBED);
             }
         }
-        if matches!(out, Ok(Some(_))) {
-            self.save(http, host);
-        }
+        self.unsaved = matches!(out, Ok(Some(_)));
         out
     }
 
-    /// Saves this talk to `/sessions` (signed in only); a failure is logged and never fails the reply.
-    fn save(&mut self, http: &dyn Http, host: &dyn Host) {
-        if crate::sessions::sessions_url(&self.cfg).is_none() {
+    /// Saves this talk to `/sessions` after a finished turn (signed in only). Hosts call it once the reply is
+    /// spoken, so the server never delays speech; a failure is logged.
+    pub fn save_session(&mut self, http: &dyn Http, host: &dyn Host) {
+        if !std::mem::take(&mut self.unsaved) || crate::sessions::sessions_url(&self.cfg).is_none() {
             return;
         }
         let first = self.saved_at.is_none();
@@ -558,10 +561,13 @@ mod tests {
         let net = Script::new(vec![done("Halo!"), done("Oke")]);
         let mut a = signed_in_agent();
         a.ask(&net, &FakeHost::default(), "hai".into(), &mut |_| {}).unwrap();
+        assert!(net.sessions.lock().unwrap().is_empty(), "the reply is spoken before anything is saved");
+        a.save_session(&net, &FakeHost::default());
         let log = net.sessions.lock().unwrap().clone();
         assert_eq!(log.len(), 2, "the first save also reads, to drop old ones: {log:?}");
         assert!(log[0].starts_with("GET") && log[1].starts_with("PUT") && log[1].contains("hai") && log[1].contains("Halo!"), "{log:?}");
         a.ask(&net, &FakeHost::default(), "lagi".into(), &mut |_| {}).unwrap();
+        a.save_session(&net, &FakeHost::default());
         assert!(net.sessions.lock().unwrap()[2].starts_with("PUT"), "later saves only write");
     }
 
@@ -570,6 +576,7 @@ mod tests {
         let net = Script::new(vec![done("Halo!")]);
         let mut a = Agent::new(cfg());
         a.ask(&net, &FakeHost::default(), "hai".into(), &mut |_| {}).unwrap();
+        a.save_session(&net, &FakeHost::default());
         assert!(net.sessions.lock().unwrap().is_empty());
     }
 
@@ -604,6 +611,7 @@ mod tests {
         let net = Script::new(vec![done("Halo!")]);
         let mut a = signed_in_agent();
         assert_eq!(a.ask(&net, &CutIn(FakeHost::default()), "hai".into(), &mut |_| {}).unwrap(), None);
+        a.save_session(&net, &FakeHost::default());
         assert!(net.sessions.lock().unwrap().is_empty());
     }
 
@@ -613,6 +621,22 @@ mod tests {
         let mut a = Agent::new(cfg());
         assert_eq!(a.ask(&net, &FakeHost::default(), "that's all, thanks".into(), &mut |_| {}).unwrap().as_deref(), Some("Sampai nanti!"));
         assert!(a.ended);
+    }
+
+    /// Ending the talk is harmless, so it runs even after an attachment was read; `ended` follows what ran.
+    #[test]
+    fn end_runs_in_a_tainted_turn() {
+        let net = Script::new(vec![read(), call("e1", "akhiri_percakapan", json!({})), done("Dah!")]);
+        let mut a = signed_in_agent();
+        a.ask(&net, &FakeHost::default(), "baca lampirannya lalu udahan".into(), &mut |_| {}).unwrap();
+        assert_ne!(tool_reply(&a, "e1"), HELD);
+        assert!(a.ended);
+    }
+
+    #[test]
+    fn system_prompt_has_no_stray_newlines() {
+        let p = Agent::new(cfg()).system_prompt(&FakeHost::default());
+        assert!(!p.contains("  "), "a line continuation lost its backslash: {:?}", &p[p.find("  ").unwrap_or(0).saturating_sub(60)..][..120.min(p.len())]);
     }
 
     #[test]

@@ -863,6 +863,7 @@ impl Worker {
         if self.host.cancelled() {
             self.emit(Out::Tool("⏹ dihentikan".into()));
         }
+        self.agent.save_session(&self.http, &*self.host);
         if self.agent.ended {
             self.emit(Out::Log("👋 percakapan selesai".into()));
             return Ok(Next::Idle);

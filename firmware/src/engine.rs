@@ -451,6 +451,7 @@ fn handle(agent: &mut Agent, host: &Arc<FwHost>, out: &I2sOut, listen: Listen, u
         speech::say(&EspHttp, &**host, out, e, &voice, &r);
     }
     LISTEN.store(true, Ordering::Relaxed);
+    agent.save_session(&EspHttp, &**host);
     if agent.ended {
         host.event(Event::Log("👋 percakapan selesai".into()));
         return Ok(Listen::Idle);

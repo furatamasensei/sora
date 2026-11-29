@@ -30,6 +30,7 @@ pub fn turns(history: &[Value]) -> Vec<Value> {
         .iter()
         .filter_map(|m| {
             let text = m["content"].as_str().map(str::trim).filter(|t| !t.is_empty())?;
+            let text = &unplaced(text);
             match m["role"].as_str()? {
                 "user" => Some(json!({"role": "user", "text": text})),
                 "assistant" if m.get("tool_calls").is_none_or(|c| c.as_array().is_none_or(Vec::is_empty)) => Some(json!({"role": "assistant", "text": text})),
@@ -37,6 +38,20 @@ pub fn turns(history: &[Value]) -> Vec<Value> {
             }
         })
         .collect()
+}
+
+/// `⟦rahasia-N⟧` → `[rahasia]`: a placeholder only means something in its own talk's vault.
+fn unplaced(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("⟦rahasia-") {
+        let Some(j) = rest[i..].find('⟧') else { break };
+        out.push_str(&rest[..i]);
+        out.push_str("[rahasia]");
+        rest = &rest[i + j + '⟧'.len_utf8()..];
+    }
+    out.push_str(rest);
+    out
 }
 
 fn started(s: &Value) -> u64 {
@@ -108,6 +123,13 @@ mod tests {
             json!({"role": "user", "content": [{"type": "text", "text": "foto:"}]}),
         ];
         assert_eq!(turns(&h), [json!({"role": "user", "text": "hai"}), json!({"role": "assistant", "text": "Halo!"})]);
+    }
+
+    /// A placeholder points into one talk's vault; in a later talk it would unlock a different secret.
+    #[test]
+    fn saved_turns_drop_secret_placeholders() {
+        let h = [json!({"role": "assistant", "content": "Sandinya ⟦rahasia-1⟧, PIN ⟦rahasia-12⟧."})];
+        assert_eq!(turns(&h)[0]["text"], "Sandinya [rahasia], PIN [rahasia].");
     }
 
     #[test]
