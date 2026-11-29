@@ -114,6 +114,7 @@ class _FinanceViewState extends State<_FinanceView> {
             _FabChoice(label: 'Catat manual', icon: TablerIcons.pencil, onTap: () => _fabDo(() => _edit(null))),
             _FabChoice(label: 'Foto struk', icon: TablerIcons.camera, onTap: () => _fabDo(() => _photo(ImageSource.camera))),
             _FabChoice(label: 'Struk dari galeri', icon: TablerIcons.photo, onTap: () => _fabDo(() => _photo(ImageSource.gallery))),
+            _FabChoice(label: 'Atur anggaran', icon: TablerIcons.pigMoney, onTap: () => _fabDo(() => openBudgetSheet(context, _cubit))),
           ],
         ),
         body: BlocBuilder<FinanceCubit, FinanceState>(
