@@ -213,6 +213,8 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     let mut enroll: Option<Vec<Vec<f32>>> = vp.is_none().then(Vec::new);
     let heard_seq = Arc::new(AtomicU32::new(0));
     let mut pending: Option<Utterance> = None;
+    // the owner's voice was verified (wake or follow-up) until then: see barge::trusted_follow_up
+    let mut owner_until: Option<Instant> = None;
     loop {
         while let Ok(c) = cmd_rx.try_recv() {
             match c {
@@ -334,13 +336,18 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 }
             }
             // Owner check before STT, like the desktop: strangers' speech never leaves the phone.
-            let pcm = match if trusted || matches!(listen, Listen::Awake(_)) {
-                owner_follow_up(u.pcm, vp.as_ref())
+            let awake = matches!(listen, Listen::Awake(_));
+            let pcm = if awake && crate::actors::barge::trusted_follow_up(owner_until, Instant::now(), trusted) {
+                log("suara: pemilik sudah diverifikasi barusan");
+                u.pcm
             } else {
-                owner_audio(u.pcm, vp.as_ref())
-            } {
-                Some(p) => p,
-                None => continue,
+                match if trusted || awake { owner_follow_up(u.pcm, vp.as_ref()) } else { owner_audio(u.pcm, vp.as_ref()) } {
+                    Some(p) => {
+                        owner_until = Some(Instant::now() + crate::actors::barge::OWNER_TRUST);
+                        p
+                    }
+                    None => continue,
+                }
             };
             let mut stt = |pcm: &[i16], prompt: Option<&str>| speech::transcribe(&http, &stt_ep, pcm, prompt);
             let u = Utterance { pcm, tail_secs: u.tail_secs };
