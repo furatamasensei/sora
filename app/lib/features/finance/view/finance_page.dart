@@ -75,6 +75,8 @@ class _FinanceViewState extends State<_FinanceView> {
     child: DefaultTabController(
       length: 2,
       child: Scaffold(
+        // no field of its own (its sheets keep above the keyboard): a keyboard over a sheet must not resize the page
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(
           title: const Text('Keuangan'),
           actions: [

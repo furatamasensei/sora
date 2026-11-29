@@ -33,6 +33,9 @@ class HomePage extends StatelessWidget {
       context.push('/permissions');
     },
     child: BlocBuilder<EngineCubit, EngineState>(
+      // Off screen (another page on top), skip Rust's ~10 snapshots a second: each rebuilt this whole page (15-20 ms
+      // in debug) and starved the visible page's animations (the keyboard rising under a budget field stuttered).
+      buildWhen: (_, _) => TickerMode.valuesOf(context).enabled,
       builder: (context, s) {
         final engine = context.read<EngineCubit>().engine;
         final v = s.view;

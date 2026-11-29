@@ -4,18 +4,16 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/keyboard_inset.dart';
 import '../../bloc/finance_cubit.dart';
 import '../../data/categories.dart';
 import '../../data/fin_filter.dart';
 import '../../data/fin_stats.dart';
 
-Future<void> openFilterSheet(BuildContext context, FinanceCubit cubit) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  builder: (_) => _FilterSheet(cubit),
-);
+Future<void> openFilterSheet(BuildContext context, FinanceCubit cubit) {
+  final sheet = _FilterSheet(cubit); // one instance, as in openBudgetSheet
+  return showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true, builder: (_) => sheet);
+}
 
 class _FilterSheet extends StatefulWidget {
   const _FilterSheet(this.cubit);
@@ -53,8 +51,7 @@ class _FilterSheetState extends State<_FilterSheet> {
   Widget build(BuildContext context) {
     final cats = [...{if (_f.type != 'in') ...outCats, if (_f.type != 'out') ...inCats}];
     final tags = widget.cubit.state.tags.toList()..sort();
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    return KeyboardInset(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         child: Column(
@@ -190,13 +187,11 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 }
 
-Future<void> openBudgetSheet(BuildContext context, FinanceCubit cubit) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  builder: (_) => _BudgetSheet(cubit),
-);
+Future<void> openBudgetSheet(BuildContext context, FinanceCubit cubit) {
+  // One instance: the sheet's route calls `builder` again on every keyboard frame, and a new widget rebuilt all fields.
+  final sheet = _BudgetSheet(cubit);
+  return showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true, builder: (_) => sheet);
+}
 
 class _BudgetSheet extends StatelessWidget {
   const _BudgetSheet(this.cubit);
@@ -205,8 +200,9 @@ class _BudgetSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final budgets = cubit.state.data.budgets;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
+    return KeyboardInset(
+      child: ListView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       children: [
         Row(
           children: [
@@ -244,6 +240,7 @@ class _BudgetSheet extends StatelessWidget {
             ),
           ),
       ],
+      ),
     );
   }
 
