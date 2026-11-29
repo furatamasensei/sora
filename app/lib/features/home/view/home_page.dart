@@ -7,6 +7,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/app_cubit.dart';
 import '../../../core/widgets/device_icon.dart';
+import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/shimmer.dart';
 import '../../../core/widgets/theme_switch.dart';
 import '../../../ui/voice/orb_size.dart';
@@ -32,7 +33,9 @@ class HomePage extends StatelessWidget {
       context.read<AppCubit>().permissionsAsked();
       context.push('/permissions');
     },
-    child: BlocBuilder<EngineCubit, EngineState>(
+    // no field of its own: a keyboard on a page above must not rebuild it
+    child: IgnoreKeyboard(
+      child: BlocBuilder<EngineCubit, EngineState>(
       // Off screen (another page on top), skip Rust's ~10 snapshots a second: each rebuilt this whole page (15-20 ms
       // in debug) and starved the visible page's animations (the keyboard rising under a budget field stuttered).
       buildWhen: (_, _) => TickerMode.valuesOf(context).enabled,
@@ -108,6 +111,7 @@ class HomePage extends StatelessWidget {
           ),
         );
       },
+    ),
     ),
   );
 }

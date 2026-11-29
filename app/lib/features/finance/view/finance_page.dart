@@ -7,6 +7,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/load_status.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../core/widgets/shimmer.dart';
 import '../bloc/finance_cubit.dart';
@@ -74,9 +75,9 @@ class _FinanceViewState extends State<_FinanceView> {
     listener: (context, s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.message!))),
     child: DefaultTabController(
       length: 2,
-      child: Scaffold(
-        // no field of its own (its sheets keep above the keyboard): a keyboard over a sheet must not resize the page
-        resizeToAvoidBottomInset: false,
+      // no field of its own (its sheets keep above the keyboard)
+      child: IgnoreKeyboard(
+        child: Scaffold(
         appBar: AppBar(
           title: const Text('Keuangan'),
           actions: [
@@ -138,6 +139,7 @@ class _FinanceViewState extends State<_FinanceView> {
             );
           },
         ),
+      ),
       ),
     ),
   );
