@@ -176,7 +176,7 @@ const BUILT_ENV: &str = include_str!("../../../phone.env");
 fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx: Receiver<Cmd>) -> Result<(), String> {
     let dir = data_dir();
     let _ = std::fs::remove_file(dir.join("sora.env")); // an older build kept pasted API keys here
-    let env = format!("{BUILT_ENV}\n{env}"); // later lines win: the session's keys
+    let env = format!("{}\n{env}", yui_core::pairing::on_server(BUILT_ENV)); // later lines win: the session's keys
     let cfg = match yui_core::parse_config(&env) {
         Ok(c) => c,
         Err(m) => {

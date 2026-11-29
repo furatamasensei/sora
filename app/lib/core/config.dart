@@ -1,6 +1,8 @@
 // Fixed endpoints and OAuth client ids shared by the whole app.
 
-const sorarinServer = 'https://sorarin-api.kindsmoke-5946e350.indonesiacentral.azurecontainerapps.io';
+/// The Sorarin server; `--dart-define=SORARIN_SERVER=http://127.0.0.1:8080` points a dev build at a local one (build the
+/// Rust hub with the same `SORARIN_SERVER` env, see core/src/pairing.rs).
+const sorarinServer = String.fromEnvironment('SORARIN_SERVER', defaultValue: 'https://sorarin-api.kindsmoke-5946e350.indonesiacentral.azurecontainerapps.io');
 
 /// The Web OAuth client: Google puts it in the ID token's audience, which is what the server checks.
 const webClientId = '626188885958-v3t42ko9ges2j47lrph0b0kvb3dsjr6l.apps.googleusercontent.com';

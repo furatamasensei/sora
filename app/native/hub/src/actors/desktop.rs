@@ -115,7 +115,7 @@ fn apply(hub: &mut Hub, c: UiCommand) {
         UiCommand::UseMic { name } => hub.use_mic(name),
         UiCommand::KeepMic => hub.keep_mic(),
         UiCommand::Session { keys } => hub.set_session_env(format!("{}
-{keys}", include_str!("../../phone.env"))),
+{keys}", yui_core::pairing::on_server(include_str!("../../phone.env")))),
     }
 }
 
