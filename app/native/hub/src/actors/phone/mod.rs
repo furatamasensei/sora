@@ -453,7 +453,7 @@ fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
             speech::say(http, host, out, e, &voice, &r);
         }
     }
-    if thanks {
+    if thanks || agent.ended {
         log("👋 percakapan selesai");
         return Ok(Listen::Idle);
     }

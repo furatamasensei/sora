@@ -422,6 +422,10 @@ fn handle(agent: &mut Agent, host: &Arc<FwHost>, out: &I2sOut, listen: Listen, u
             _ => host.event(Event::Log("tanpa cek suara pemilik: belum direkam (rekam di app laptop)".into())),
         }
     }
+    // Woken from waiting for the wake word: the last talk is over (saved to /sessions), like the phone and desktop.
+    if matches!(listen, Listen::Idle) && heard != Heard::NotWake {
+        agent.reset();
+    }
     let text = match heard {
         Heard::NotWake => return Ok(listen),
         Heard::WakeOnly => {
@@ -447,5 +451,9 @@ fn handle(agent: &mut Agent, host: &Arc<FwHost>, out: &I2sOut, listen: Listen, u
         speech::say(&EspHttp, &**host, out, e, &voice, &r);
     }
     LISTEN.store(true, Ordering::Relaxed);
+    if agent.ended {
+        host.event(Event::Log("👋 percakapan selesai".into()));
+        return Ok(Listen::Idle);
+    }
     Ok(Listen::Awake(Instant::now() + FOLLOW_UP_FOR))
 }

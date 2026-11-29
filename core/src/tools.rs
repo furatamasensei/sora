@@ -45,6 +45,7 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
             q("Jenis tempat dalam bahasa Inggris, mis. 'cafe', 'mosque', 'pharmacy', 'fuel', 'restaurant', atau nama tempat.")),
         f("cari_web", "Cari informasi terkini di web.", q("Kata kunci pencarian.")),
         crate::lists::spec(),
+        f(crate::agent::END, "End the conversation when the user means to, in any language or wording (goodbye, that's all, udahan, matur nuwun wis, ciao). Then say a short goodbye. Sora goes back to waiting for its wake word; the mic stays on.", json!({"type": "object", "properties": {}})),
     ]);
     if crate::lists::notes_url(cfg).is_some() && host.reads_attachments() {
         v.push(crate::attachments::spec());
@@ -348,10 +349,10 @@ pub(crate) mod tests {
         let names = |c: &Config| -> Vec<String> {
             specs(c, &FakeHost::default()).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
-        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "daftar"]);
+        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "daftar", "akhiri_percakapan"]);
         let mut signed_in = own_keys();
         signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
-        assert_eq!(names(&signed_in)[5..], ["kalender", "catatan", "keuangan", "sesi_lama"], "calendar, notes and money only through the Sorarin server");
+        assert_eq!(names(&signed_in)[6..], ["kalender", "catatan", "keuangan", "sesi_lama"], "calendar, notes and money only through the Sorarin server");
         let phone = |c: &Config| -> Vec<String> {
             let h = FakeHost { reader: true, ..Default::default() };
             specs(c, &h).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()

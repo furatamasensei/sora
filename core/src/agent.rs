@@ -128,7 +128,12 @@ pub struct Agent {
     vault: crate::redact::Vault,
     /// When this talk was first saved to `/sessions` (Unix seconds); None = not yet.
     saved_at: Option<u64>,
+    /// The user ended the talk (`akhiri_percakapan`) in the last turn: the host goes back to waiting for the wake word.
+    pub ended: bool,
 }
+
+/// The tool the model calls when the user means to end the talk, in any language.
+pub const END: &str = "akhiri_percakapan";
 
 /// One conversation lasts at most this long, like ChatGPT's voice mode; the next turn then starts a fresh one.
 /// It also ends when Sora goes back to waiting for the wake word: the hosts call `reset` on the next wake.
@@ -136,7 +141,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false }
     }
 
     pub fn reset(&mut self) {
@@ -145,6 +150,7 @@ impl Agent {
         self.started = Instant::now();
         self.vault = Default::default();
         self.saved_at = None;
+        self.ended = false;
     }
 
     /// Starts over when the conversation is older than `SESSION_MAX`; true when it did.
@@ -185,6 +191,8 @@ impl Agent {
              kartu) yang disembunyikan darimu: pakai apa adanya, jangan menebak isinya.\n\
              - keuangan saat pengguna menyebut uang masuk/keluar (\"tadi beli kopi 18 ribu\", \"gajian\"): langsung catat, \
              pilih kategori yang paling tepat, ubah nominal ucapan ke rupiah utuh; juga untuk ringkasan/anggaran.\n\
+             - akhiri_percakapan saat pengguna bermaksud menyudahi obrolan, dalam bahasa atau cara apa pun              (\"udahan dulu\", \"that's all, thanks\", \"matur nuwun, wis\"); lalu pamit singkat.
+             - sesi_lama saat pengguna menanyakan hal dari obrolan sebelumnya (tiap wake word memulai obrolan baru).
              - cari_web untuk info terkini atau fakta yang tidak kamu yakini.\n\
              - menerjemahkan teks yang diucapkan/diketik: langsung, tanpa tool.\n\
              - Tool dari perangkat lain (HP: pesan, telepon, kalender, musik, navigasi; laptop: buka di laptop) hanya \
@@ -270,6 +278,7 @@ impl Agent {
         if self.expire_session() {
             host.event(Event::Log("🆕 percakapan baru (sesi sudah 1 jam)".into()));
         }
+        self.ended = false;
         let mark = self.history.len();
         self.history.push(json!({"role": "user", "content": text}));
         let mut said_interim = false;
@@ -306,6 +315,7 @@ impl Agent {
                     (c["function"]["name"].as_str().unwrap_or("").to_string(), args, c["id"].clone())
                 })
                 .collect();
+            self.ended |= calls.iter().any(|(n, _, _)| n == END);
             for (name, args, _) in &calls {
                 host.event(Event::Status(activity(name).into()));
                 host.event(Event::Tool(format!("{name} {args}")));
@@ -368,6 +378,9 @@ impl Agent {
                 return (Ok(ToolOut { text: HELD.into(), image: None, searches: 0 }), Duration::ZERO);
             }
             let t0 = Instant::now();
+            if name == END {
+                return (Ok(ToolOut { text: "ok: percakapan selesai setelah jawaban ini; pamit singkat".into(), image: None, searches: 0 }), t0.elapsed());
+            }
             if name == crate::sessions::TOOL {
                 return (crate::sessions::run(cfg, http, host, args, &self.session).map(|text| ToolOut { text, image: None, searches: 0 }), t0.elapsed());
             }
@@ -592,6 +605,26 @@ mod tests {
         let mut a = signed_in_agent();
         assert_eq!(a.ask(&net, &CutIn(FakeHost::default()), "hai".into(), &mut |_| {}).unwrap(), None);
         assert!(net.sessions.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn end_tool_sets_ended() {
+        let net = Script::new(vec![call("e1", "akhiri_percakapan", json!({})), done("Sampai nanti!")]);
+        let mut a = Agent::new(cfg());
+        assert_eq!(a.ask(&net, &FakeHost::default(), "that's all, thanks".into(), &mut |_| {}).unwrap().as_deref(), Some("Sampai nanti!"));
+        assert!(a.ended);
+    }
+
+    #[test]
+    fn new_wake_clears_ended() {
+        let net = Script::new(vec![call("e1", "akhiri_percakapan", json!({})), done("Dah!"), done("Halo")]);
+        let mut a = Agent::new(cfg());
+        a.ask(&net, &FakeHost::default(), "udahan".into(), &mut |_| {}).unwrap();
+        a.reset();
+        assert!(!a.ended, "a new wake starts a talk that has not ended");
+        a.ended = true;
+        a.ask(&net, &FakeHost::default(), "hai".into(), &mut |_| {}).unwrap();
+        assert!(!a.ended, "a turn without the tool leaves the talk open");
     }
 
     #[test]

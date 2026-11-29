@@ -863,6 +863,10 @@ impl Worker {
         if self.host.cancelled() {
             self.emit(Out::Tool("⏹ dihentikan".into()));
         }
+        if self.agent.ended {
+            self.emit(Out::Log("👋 percakapan selesai".into()));
+            return Ok(Next::Idle);
+        }
         Ok(Next::Listen { chime: false })
     }
 
