@@ -79,6 +79,28 @@ void main() {
       expect(c.state.data.txns.values.single.att, 'a9');
     });
 
+    test('a saved record says so once the server has it', () async {
+      final c = FinanceCubit(repo, clock: () => now);
+      await c.add(const Txn(type: 'out', amount: 5000, cat: 'Lainnya', at: '2026-11-24', merchant: 'Warung'));
+      expect(c.state.message, 'Tersimpan: Warung Rp5.000');
+      online = false;
+      await c.add(const Txn(type: 'out', amount: 7000, cat: 'Lainnya', at: '2026-11-24'));
+      expect(c.state.message, FinanceCubit.keptOffline);
+    });
+
+    test('a receipt says at once that it is being read, then what was saved', () async {
+      final read = Completer<Txn?>();
+      when(() => repo.uploadReceipt(any(), any())).thenAnswer((_) async => 'a1');
+      when(() => cls.readReceipt(any(), any(), today: any(named: 'today'), rules: any(named: 'rules'))).thenAnswer((_) => read.future);
+      final c = FinanceCubit(repo, clock: () => now);
+      final done = c.addReceipt(Uint8List(3), 'image/jpeg');
+      await Future<void>.delayed(Duration.zero);
+      expect(c.state.message, FinanceCubit.readingReceipt);
+      read.complete(const Txn(type: 'out', amount: 42500, cat: 'Belanja Harian', at: '2026-11-25', merchant: 'Laskar Buah', src: 'struk'));
+      await done;
+      expect(c.state.message, 'Tersimpan: Laskar Buah Rp42.500');
+    });
+
     test('a receipt reader that throws still leaves a record', () async {
       when(() => repo.uploadReceipt(any(), any())).thenAnswer((_) async => 'a1');
       when(() => cls.readReceipt(any(), any(), today: any(named: 'today'), rules: any(named: 'rules'))).thenThrow(StateError('bad'));

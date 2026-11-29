@@ -72,7 +72,10 @@ class _FinanceViewState extends State<_FinanceView> {
   @override
   Widget build(BuildContext context) => BlocListener<FinanceCubit, FinanceState>(
     listenWhen: (a, b) => b.messageId != a.messageId && b.message != null,
-    listener: (context, s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.message!))),
+    // the newest replaces the one showing ("Membaca struk…" → "Tersimpan: …"), never queued behind it
+    listener: (context, s) => ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(s.message!))),
     child: DefaultTabController(
       length: 2,
       // no field of its own (its sheets keep above the keyboard)
