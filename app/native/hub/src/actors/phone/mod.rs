@@ -297,7 +297,9 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             (v.mic_level, v.mic_speaking) = (lv, sp);
             v.listen = if awake { "awake".into() } else { "idle".into() };
         });
-        // The words that cut Sora off come first: already the owner's, so no claim and no voiceprint check.
+        // The words that cut Sora off come first: no claim (this phone was answering). They still pass the owner check
+        // below: the cut itself is only the VAD, and Sora's own reply leaking past the echo canceller cut her off, was
+        // transcribed as a garbled "command" (Czech-sounding), answered, and heard again: a loop.
         let cut_in = pending.take();
         let trusted = cut_in.is_some();
         for u in cut_in.into_iter().chain(done) {
@@ -332,9 +334,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 }
             }
             // Owner check before STT, like the desktop: strangers' speech never leaves the phone.
-            let pcm = match if trusted {
-                Some(u.pcm)
-            } else if matches!(listen, Listen::Awake(_)) {
+            let pcm = match if trusted || matches!(listen, Listen::Awake(_)) {
                 owner_follow_up(u.pcm, vp.as_ref())
             } else {
                 owner_audio(u.pcm, vp.as_ref())
