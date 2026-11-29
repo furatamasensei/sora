@@ -198,7 +198,10 @@ impl Agent {
              (mis. nama tempat di sekitar {lokasi}). Kalau foto: kenali merek/produk dari logo, warna dan tulisan.\n\
              Kalau perlu memanggil tool, di pesan yang sama tulis dulu satu kalimat pendek untuk pengguna \
              (mis. \"Oke, aku cek dulu ya.\") lalu panggil tool-nya; kalau perlu beberapa tool, panggil sekaligus. \
-             Jawaban akhir dibacakan dengan suara: ringkas, tanpa tabel atau daftar panjang.",
+             Jawaban akhir dibacakan dengan suara: ringkas, tanpa tabel atau daftar panjang.\n\
+             Kalau tool gagal (hasilnya diawali ERROR): bilang singkat dengan bahasa sehari-hari, mis. \"Data \
+             keuanganmu lagi nggak bisa dibuka, coba lagi nanti ya.\" JANGAN sebut kode error, status HTTP, URL, nama \
+             server/layanan atau istilah teknis lain, dan jangan ulang tool yang sama dalam satu jawaban.",
             lokasi = match host.location() {
                 Some((lat, lon)) => format!("GPS {lat:.5},{lon:.5} (sekitar {})", self.cfg.lokasi),
                 None => self.cfg.lokasi.clone(),
