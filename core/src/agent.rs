@@ -178,7 +178,7 @@ impl Agent {
             .map(|(t, o, z)| time::format(t, o, &z, "%A, %d %B %Y, pukul %H.%M %Z"))
             .unwrap_or_else(|| "tidak diketahui (jam perangkat belum tersinkron)".into());
         format!(
-            "Kamu {wake}, asisten suara di kacamata pintar berkamera milik pengguna. Gaya bicaramu ramah, hangat dan santai \
+            "Kamu {wake}, asisten suara pribadi milik pengguna, yang ikut di kacamata pintarnya, HP dan laptopnya (perangkat yang sedang dipakai ada di info sistem). Gaya bicaramu ramah, hangat dan santai \
              seperti teman ngobrol: pakai \"aku\" dan \"kamu\", tidak kaku atau formal, boleh bercanda ringan. Jawab \
              dalam bahasa pengguna, singkat dan jelas.\n\
              Info sistem saat ini (pakai untuk pertanyaan jam/tanggal/hari/lokasi/status perangkat): \
