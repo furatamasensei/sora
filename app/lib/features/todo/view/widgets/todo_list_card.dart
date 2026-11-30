@@ -48,7 +48,11 @@ class TodoListCard extends StatelessWidget {
     this.page = false,
     this.onMeta,
     this.filter = const TodoFilter(),
+    this.flat = false,
   });
+
+  /// The main to-do (`_inbox`): no list header, its tasks shown as top-level cards, each in the tab it belongs to.
+  final bool flat;
 
   /// The overview's filter, applied to the tasks too.
   final TodoFilter filter;
@@ -87,8 +91,9 @@ class TodoListCard extends StatelessWidget {
       index: index,
       name: name,
       items: items,
-      expanded: expanded || page,
+      expanded: expanded || page || flat,
       page: page,
+      flat: flat,
       showDone: showDone,
       tags: tags,
       meta: meta,
@@ -109,6 +114,7 @@ class TodoListCard extends StatelessWidget {
 class _Card extends StatefulWidget {
   const _Card({
     this.page = false,
+    this.flat = false,
     this.onMeta,
     this.filter = const TodoFilter(),
     required this.index,
@@ -125,7 +131,7 @@ class _Card extends StatefulWidget {
   final int index;
   final String name;
   final List<TodoItem> items;
-  final bool expanded, showDone, page;
+  final bool expanded, showDone, page, flat;
   final ValueChanged<TodoMeta>? onMeta;
   final TodoFilter filter;
   final Map<String, String> tags;
@@ -165,7 +171,13 @@ class _CardState extends State<_Card> {
   }
 
   /// A list belongs to one tab as a whole: the done tab when every item is done.
-  bool _belongs(List<TodoItem> items) => (items.isNotEmpty && items.every((i) => i.done)) == widget.showDone;
+  // the main to-do stays in both tabs: each of its tasks is shown in the tab it belongs to
+  bool _belongs(List<TodoItem> items) => widget.flat || (items.isNotEmpty && items.every((i) => i.done)) == widget.showDone;
+
+  /// A task row: under the list's trunk, or (main to-do) a card of its own at the top level.
+  Widget _branch({required bool first, required bool last, required Widget child}) => widget.flat
+      ? Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: child)
+      : TreeBranch(first: first, last: last, child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4), child: child));
 
   /// Shown in this tab. A list leaving it (its last item checked) stays a moment, so the check is seen, then folds
   /// away; one arriving unfolds.
@@ -566,7 +578,10 @@ class _CardState extends State<_Card> {
 
   Widget _content(BuildContext context, TodoListState s) {
     final now = DateTime.now();
-    final shown = widget.filter.visibleItems(s.items, listMatches: widget.filter.matchesMeta(s.items, widget.meta, now), now: now);
+    final shown = [
+      for (final p in widget.filter.visibleItems(s.items, listMatches: widget.filter.matchesMeta(s.items, widget.meta, now), now: now))
+        if (!widget.flat || s.items[p.$1].done == widget.showDone) p,
+    ];
     return Column(
       children: [
         if (widget.page)
@@ -593,7 +608,7 @@ class _CardState extends State<_Card> {
                 for (final t in _meta.tags) GestureDetector(onTap: _listTags, child: TagChip(t, color: widget.tags[t])),
             ],
           )
-        else
+        else if (!widget.flat)
         Card(
           // card edge at 16, under the back button
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -683,12 +698,10 @@ class _CardState extends State<_Card> {
                             key: ValueKey('$i:${s.items[i].text}'),
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              TreeBranch(
+                              _branch(
                                 first: n == 0,
                                 last: widget.showDone && n == shown.length - 1, // else the new-task row is last
-                                child: Padding(
-                                  padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4),
-                                  child: Dismissible(
+                                child: Dismissible(
                                     key: ValueKey('d$i:${s.items[i].text}'),
                                     onDismissed: (_) => _removeAt(s.items[i], [s.items[i].text], i),
                                     background: Card(margin: EdgeInsets.zero, color: Theme.of(context).colorScheme.errorContainer),
@@ -733,7 +746,6 @@ class _CardState extends State<_Card> {
                                       },
                                     ),
                                   ),
-                                ),
                               ),
                               // the children hang from their own guide (52), 24 in from the task card (40);
                               // the root trunk (28) keeps running beside them when a sibling or add row follows
@@ -772,7 +784,7 @@ class _CardState extends State<_Card> {
                       ],
                     ),
                     // a new task: the same card as a task, its text typed in place
-                    if (!widget.showDone)
+                    if (!widget.showDone && !widget.flat)
                       TreeBranch(
                         first: s.items.isEmpty,
                         last: true,

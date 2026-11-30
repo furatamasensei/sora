@@ -42,6 +42,14 @@ MockRepo fakeRepo(TodoLists server, {bool failSaves = false, TodoLists? cache}) 
 }
 
 void main() {
+  test('the main to-do is not a list card, its tasks still count in each tab', () {
+    const open = TodoItem('Ngajar'), done = TodoItem('Beli galon', done: true);
+    const s = TodoListsState(lists: {inboxList: [open, done], 'belanja': [TodoItem('susu')]}, status: LoadStatus.ready);
+    expect(s.visible.map((e) => e.key), ['belanja']);
+    expect(s.inbox, [open, done]);
+    expect((s.hasAny(done: false), s.hasAny(done: true)), (true, true), reason: 'a done main task fills the done tab');
+  });
+
   setUpAll(() {
     registerFallbackValue(<String, String>{});
     registerFallbackValue(<String, TodoMeta>{});
