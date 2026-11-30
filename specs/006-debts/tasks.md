@@ -13,7 +13,7 @@ money arithmetic here.
 
 ## Phase 1: Setup
 
-- [ ] T001 Add `flutter_local_notifications` to `app/pubspec.yaml` (check that `pubspec.lock` changes only the
+- [X] T001 Add `flutter_local_notifications` to `app/pubspec.yaml` (check that `pubspec.lock` changes only the
   new packages). Enable core library desugaring in `app/android/app/build.gradle.kts`, which the plugin
   requires.
 
@@ -102,12 +102,12 @@ money arithmetic here.
 **Goal**: one notification on the due date for an open debt.
 **Independent test**: quickstart §4.
 
-- [ ] T015 [US4] `app/lib/features/finance/data/debt_reminders.dart`: `sync(debts, today)` cancels the debt
+- [X] T015 [US4] `app/lib/features/finance/data/debt_reminders.dart`: `sync(debts, today)` cancels the debt
   reminders and schedules one per open debt with `due ≥ today`, at 08:00 local time (research R4: inexact, the
   id from the debt id). The text is "Hari ini jatuh tempo: <who>, sisa Rp<left>". Android only; a no-op elsewhere.
-- [ ] T016 [US4] Call `sync` after every finance load and every debt change in `finance_cubit.dart` and at the
+- [X] T016 [US4] Call `sync` after every finance load and every debt change in `finance_cubit.dart` and at the
   sign-in prefetch (`finance_repository.dart`). Initialize the plugin once at app start in the app's services.
-- [ ] T017 [US4] Test the schedule choice (which debts, which instant, cancellations) with the plugin behind a
+- [X] T017 [US4] Test the schedule choice (which debts, which instant, cancellations) with the plugin behind a
   small seam, in `app/test/features/finance/debt_reminders_test.dart`.
 
 ## Phase 7: Polish

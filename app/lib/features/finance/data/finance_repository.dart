@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
 import 'classifier.dart';
+import 'debt_reminders.dart';
 import 'fin_filter.dart';
 import 'txn.dart';
 
@@ -51,7 +52,9 @@ class FinanceRepository {
       final r = await _api.get('/finance', cachedOnly: true);
       if (r.ok && r.data is Map) _memory ??= {...(r.data as Map).cast<String, Object?>()};
     }
-    await fetch();
+    // a debt Sora recorded (here or on another device) gets its due-date reminder without opening Keuangan
+    final f = await fetch();
+    if (f != null) await DebtReminders.sync(f.data.debts);
   }
 
   /// Saves entries in one request (`null` deletes): server JSON per id.

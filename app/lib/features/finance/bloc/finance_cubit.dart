@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/load_status.dart';
 import '../data/categories.dart';
 import '../data/debt.dart';
+import '../data/debt_reminders.dart';
 import '../data/demo_data.dart';
 import '../data/fin_filter.dart';
 import '../data/fin_stats.dart';
@@ -63,20 +64,28 @@ class FinanceState extends Equatable {
 class FinanceCubit extends Cubit<FinanceState> {
   /// With `demo` (debug builds), example records are shown among the account's own; changes to them stay on this
   /// phone, so the account never fills with made-up data.
-  FinanceCubit(this._repo, {DateTime Function()? clock, bool demo = false})
-    : _clock = clock ?? DateTime.now,
-      _demo = demo ? demoFinance((clock ?? DateTime.now)()) : null,
-      super(
-        FinanceState(
-          filter: _repo.filter,
-          status: _repo.snapshot == null && !demo ? LoadStatus.loading : LoadStatus.ready,
-        ),
-      ) {
+  FinanceCubit(
+    this._repo, {
+    DateTime Function()? clock,
+    bool demo = false,
+    Future<void> Function(Map<String, Debt>)? remind,
+  }) : _clock = clock ?? DateTime.now,
+       _remind = remind ?? DebtReminders.sync,
+       _demo = demo ? demoFinance((clock ?? DateTime.now)()) : null,
+       super(
+         FinanceState(
+           filter: _repo.filter,
+           status: _repo.snapshot == null && !demo ? LoadStatus.loading : LoadStatus.ready,
+         ),
+       ) {
     emit(state.copyWith(data: _with(_repo.snapshot ?? const FinData())));
   }
   final FinanceRepository _repo;
   final DateTime Function() _clock;
   final FinData? _demo;
+
+  /// Schedules the due-date reminders for these debts (the phone's notifications; replaced in tests).
+  final Future<void> Function(Map<String, Debt>) _remind;
 
   /// Edits to example records (null = deleted), kept for this page.
   final _demoEdits = <String, Txn?>{};
@@ -128,6 +137,7 @@ class FinanceCubit extends Cubit<FinanceState> {
               status: LoadStatus.ready,
             ),
     );
+    if (fresh != null && !isClosed) unawaited(_remind(state.data.debts));
     await _retry();
   }
 
@@ -235,6 +245,7 @@ class FinanceCubit extends Cubit<FinanceState> {
       ..addAll(mirrors);
     final debts = {...before.debts};
     d == null ? debts.remove(id) : debts[id] = d;
+    unawaited(_remind(debts));
     emit(
       state.copyWith(
         data: before.copyWith(txns: txns, debts: debts),
