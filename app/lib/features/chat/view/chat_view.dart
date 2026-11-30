@@ -210,7 +210,7 @@ class _Row extends StatelessWidget {
                       : _FileChip(a),
                 ),
               Container(
-                margin: const EdgeInsets.symmetric(vertical: 6),
+                margin: const EdgeInsets.only(top: 20, bottom: 4),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
                   color: t.colorScheme.primaryContainer,
@@ -232,7 +232,7 @@ class _Row extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: wide ? 720 : double.infinity),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.only(top: 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -295,45 +295,48 @@ class _Actions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: 'Salin',
-          visualDensity: VisualDensity.compact,
-          icon: Icon(TablerIcons.copy, size: 18, color: c),
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: splitUi(message.text).$1)); // the words, not the UI markup
-            ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('Disalin'), duration: Duration(seconds: 1)));
-          },
-        ),
-        for (final (r, icon, filled, tip) in const [
-          ('up', TablerIcons.thumbUp, TablerIcons.thumbUpFilled, 'Bagus'),
-          ('down', TablerIcons.thumbDown, TablerIcons.thumbDownFilled, 'Kurang tepat'),
-        ])
+    return Transform.translate(
+      offset: const Offset(-8, 0),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           IconButton(
-            tooltip: tip,
+            tooltip: 'Salin',
             visualDensity: VisualDensity.compact,
-            icon: Icon(message.rating == r ? filled : icon, size: 18, color: c),
-            onPressed: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              final ok = await context.read<ChatCubit>().rate(message, r);
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(ok ? 'Terima kasih atas masukannya' : 'Masukan belum terkirim, coba lagi nanti'),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
+            icon: Icon(TablerIcons.copy, size: 18, color: c),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: splitUi(message.text).$1)); // the words, not the UI markup
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('Disalin'), duration: Duration(seconds: 1)));
             },
           ),
-        IconButton(
-          tooltip: 'Bacakan',
-          visualDensity: VisualDensity.compact,
-          icon: Icon(TablerIcons.volume, size: 18, color: c),
-          onPressed: () => context.read<ChatCubit>().speak(message.text),
-        ),
-      ],
+          for (final (r, icon, filled, tip) in const [
+            ('up', TablerIcons.thumbUp, TablerIcons.thumbUpFilled, 'Bagus'),
+            ('down', TablerIcons.thumbDown, TablerIcons.thumbDownFilled, 'Kurang tepat'),
+          ])
+            IconButton(
+              tooltip: tip,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(message.rating == r ? filled : icon, size: 18, color: c),
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final ok = await context.read<ChatCubit>().rate(message, r);
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(ok ? 'Terima kasih atas masukannya' : 'Masukan belum terkirim, coba lagi nanti'),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              },
+            ),
+          IconButton(
+            tooltip: 'Bacakan',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(TablerIcons.volume, size: 18, color: c),
+            onPressed: () => context.read<ChatCubit>().speak(message.text),
+          ),
+        ],
+      ),
     );
   }
 }

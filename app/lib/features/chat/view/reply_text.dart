@@ -56,7 +56,7 @@ class _ReplyTextState extends State<ReplyText> {
         SelectionArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
+            spacing: 12, // a paragraph break reads as one at 1.5 line height
             children: [for (final n in _nodes) _block(context, n, base)],
           ),
         ),
