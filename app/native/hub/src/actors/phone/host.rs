@@ -92,7 +92,8 @@ impl Host for PhoneHost {
                 let link = if url.is_empty() { String::new() } else { format!("; link halaman: {url} (baca_halaman untuk isi lengkap)") };
                 format!(
                     "{base}. Pengguna memanggil Sora lewat gestur asisten sambil melihat layar HP: {see}; teks di layar: «{text}»{link}. \
-                     \"Ini\" merujuk ke layar itu."
+                     \"Ini\", dan perintah yang tidak menyebut objeknya (\"masukin dong\", \"catat\", \"simpan\"), merujuk ke layar itu: \
+                     lihat layarnya dulu (lihat_layar) sebelum bertanya ke pengguna."
                 )
             }
             None => format!("{base}. Pengguna memanggil Sora lewat gestur asisten, tapi layarnya tidak bisa dilihat."),
