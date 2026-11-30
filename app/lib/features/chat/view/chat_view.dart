@@ -5,44 +5,134 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/config.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/shimmer.dart';
+import '../../../ui/voice/voice_ring.dart';
+import '../../assistant/bloc/engine_cubit.dart';
 import '../bloc/chat_cubit.dart';
 import 'reply_text.dart';
 
-class ChatView extends StatelessWidget {
+class ChatView extends StatefulWidget {
   const ChatView({super.key, this.empty});
 
-  /// Shown while the conversation has no messages (a greeting, or why Sora is not ready).
+  /// Shown below the orb while the conversation has no messages (a greeting, or why Sora is not ready).
   final Widget? empty;
+
+  @override
+  State<ChatView> createState() => _ChatViewState();
+}
+
+/// The orb is Sora's face in the chat, like a contact's picture in iMessage: above the greeting while the chat is
+/// empty, then beside her latest reply. When it changes place (the first reply, each new one) it flies there.
+class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin {
+  final _stack = GlobalKey();
+  final _emptySlot = GlobalKey();
+  final _replySlot = GlobalKey();
+  late final _fly = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
+    ..addStatusListener((st) {
+      if (st == AnimationStatus.completed) setState(() => _flight = null);
+    });
+
+  /// Where the orb was drawn last (global), the reply it sits by (-1 = the empty chat), and the flight in progress.
+  Rect? _lastRect;
+  int _at = -2;
+  (Rect, Rect)? _flight;
+
+  @override
+  void dispose() {
+    _fly.dispose();
+    super.dispose();
+  }
+
+  Rect? _rectOf(GlobalKey k) {
+    final box = k.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// After each layout: remember where the orb is, and fly it when it moved to another place.
+  void _track(int at) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final to = _rectOf(at < 0 ? _emptySlot : _replySlot);
+      if (at != _at && _at != -2 && _lastRect != null && to != null) {
+        setState(() => _flight = (_lastRect!, to));
+        _fly.forward(from: 0);
+      }
+      _at = at;
+      if (to != null) _lastRect = to;
+    });
+  }
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
       Expanded(
         child: IgnoreKeyboard(
-          child: BlocBuilder<ChatCubit, ChatState>(
-            buildWhen: (a, b) => a.messages != b.messages,
-            builder: (context, s) {
-              if (s.messages.isEmpty) return Center(child: empty ?? const SizedBox());
-              final m = s.messages;
-              return ListView.builder(
-                // newest at the bottom and kept in view while it grows, unless the user scrolled up
-                reverse: true,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                itemCount: m.length,
-                itemBuilder: (context, i) {
-                  final msg = m[m.length - 1 - i];
-                  final question = msg.fromUser ? null : _questionBefore(m, m.length - 1 - i);
-                  return _Row(
-                    key: ValueKey('${msg.fromUser}-${msg.id}-${m.length - 1 - i}'),
-                    message: msg,
-                    question: question,
+          child: Stack(
+            key: _stack,
+            children: [
+              BlocBuilder<ChatCubit, ChatState>(
+                buildWhen: (a, b) => a.messages != b.messages,
+                builder: (context, s) {
+                  final m = s.messages;
+                  final latest = m.lastIndexWhere((x) => !x.fromUser);
+                  _track(latest < 0 ? -1 : m[latest].id);
+                  if (m.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox.square(
+                            key: _emptySlot,
+                            dimension: 120,
+                            child: Opacity(opacity: _flight == null ? 1 : 0, child: const LiveOrb()),
+                          ),
+                          if (widget.empty != null) widget.empty!,
+                        ],
+                      ),
+                    );
+                  }
+                  return ListView.builder(
+                    // newest at the bottom and kept in view while it grows, unless the user scrolled up
+                    reverse: true,
+                    padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+                    itemCount: m.length,
+                    itemBuilder: (context, i) {
+                      final at = m.length - 1 - i;
+                      final msg = m[at];
+                      final question = msg.fromUser ? null : _questionBefore(m, at);
+                      return _Row(
+                        key: ValueKey('${msg.fromUser}-${msg.id}-$at'),
+                        message: msg,
+                        question: question,
+                        orb: at == latest ? (key: _replySlot, visible: _flight == null) : null,
+                      );
+                    },
                   );
                 },
-              );
-            },
+              ),
+              if (_flight != null)
+                AnimatedBuilder(
+                  animation: _fly,
+                  builder: (context, _) {
+                    final origin =
+                        (_stack.currentContext?.findRenderObject() as RenderBox?)?.localToGlobal(Offset.zero) ??
+                        Offset.zero;
+                    final r = Rect.lerp(
+                      _flight!.$1,
+                      _flight!.$2,
+                      Curves.easeInOutCubic.transform(_fly.value),
+                    )!.shift(-origin);
+                    return Positioned.fromRect(
+                      rect: r,
+                      child: const IgnorePointer(child: LiveOrb()),
+                    );
+                  },
+                ),
+            ],
           ),
         ),
       ),
@@ -58,10 +148,27 @@ class ChatView extends StatelessWidget {
   }
 }
 
+/// The live orb (Sora's state and voice), drawn at the app's size and scaled to its box: its halo blur is fixed in
+/// pixels and was cut off square when drawn small.
+class LiveOrb extends StatelessWidget {
+  const LiveOrb({super.key});
+
+  @override
+  Widget build(BuildContext context) => BlocSelector<EngineCubit, EngineState, VoiceRingState>(
+    selector: (s) => s.ringState,
+    builder: (context, ring) => FittedBox(
+      child: VoiceRing(state: ring, level: context.read<EngineCubit>().engine.voiceLevel, size: 96),
+    ),
+  );
+}
+
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.message, this.question});
+  const _Row({super.key, required this.message, this.question, this.orb});
   final ChatMessage message;
   final String? question;
+
+  /// Sora's latest reply carries the orb beside it.
+  final ({GlobalKey key, bool visible})? orb;
 
   @override
   Widget build(BuildContext context) {
@@ -85,34 +192,57 @@ class _Row extends StatelessWidget {
       );
     }
     final waiting = m.status == ReplyStatus.writing && m.text.isEmpty;
+    final face = orb;
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: wide ? 720 : double.infinity),
+        constraints: BoxConstraints(maxWidth: wide ? 760 : double.infinity),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (waiting)
-                Shimmer(child: Text(m.activity.isEmpty ? 'Berpikir…' : m.activity, style: t.textTheme.bodyLarge))
-              else if (m.status == ReplyStatus.failed)
-                Text(m.text, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error))
-              else
-                ReplyText(m.text, style: t.textTheme.bodyLarge),
-              if (m.status == ReplyStatus.stopped)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text('Dihentikan', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline)),
+              // every reply keeps the orb's column, so the texts line up; only the latest shows it
+              SizedBox(
+                width: 36,
+                child: face == null
+                    ? null
+                    : SizedBox.square(
+                        key: face.key,
+                        dimension: 30,
+                        child: Opacity(opacity: face.visible ? 1 : 0, child: const LiveOrb()),
+                      ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (waiting)
+                      Shimmer(child: Text(m.activity.isEmpty ? 'Berpikir…' : m.activity, style: t.textTheme.bodyLarge))
+                    else if (m.status == ReplyStatus.failed)
+                      Text(m.text, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error))
+                    else
+                      ReplyText(m.text, style: t.textTheme.bodyLarge),
+                    if (m.status == ReplyStatus.stopped)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Dihentikan',
+                          style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline),
+                        ),
+                      ),
+                    if (m.status == ReplyStatus.failed && question != null)
+                      TextButton.icon(
+                        onPressed: () => context.read<ChatCubit>().send(question!),
+                        icon: const Icon(TablerIcons.refresh, size: 18),
+                        label: const Text('Kirim ulang'),
+                      ),
+                    if ((m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty)
+                      _Actions(message: m),
+                  ],
                 ),
-              if (m.status == ReplyStatus.failed && question != null)
-                TextButton.icon(
-                  onPressed: () => context.read<ChatCubit>().send(question!),
-                  icon: const Icon(TablerIcons.refresh, size: 18),
-                  label: const Text('Kirim ulang'),
-                ),
-              if ((m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty)
-                _Actions(message: m),
+              ),
             ],
           ),
         ),
@@ -238,11 +368,13 @@ class _ComposerState extends State<_Composer> {
                         ),
                         writing
                             ? IconButton.filled(
+                                style: strongAction,
                                 tooltip: 'Hentikan',
                                 icon: const Icon(TablerIcons.playerStopFilled),
                                 onPressed: context.read<ChatCubit>().stop,
                               )
                             : IconButton.filled(
+                                style: strongAction,
                                 tooltip: 'Kirim',
                                 icon: const Icon(TablerIcons.arrowUp),
                                 onPressed: _send,

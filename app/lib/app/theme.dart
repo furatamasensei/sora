@@ -2,6 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 const _seed = Color(0xFF8E7CC3);
 
+/// The brand purple at full depth: the dark scheme's primary is a pale lilac, too faint for the one main action.
+final _deep = ColorScheme.fromSeed(seedColor: _seed).primary;
+
+/// The screen's one main action as a round icon button (the chat's send): deep purple with white, in both themes.
+final strongAction = IconButton.styleFrom(backgroundColor: _deep, foregroundColor: Colors.white);
+
 final lightTheme = _lines(ThemeData(colorSchemeSeed: _seed, fontFamily: 'Inter'));
 
 /// AMOLED black background; raised surfaces (drawer, cards) keep the scheme's dark greys to stand apart.

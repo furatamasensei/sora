@@ -87,9 +87,12 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
       child: Row(
         children: [
-          IconButton(tooltip: 'Menu', icon: const Icon(TablerIcons.menu2, size: 20), onPressed: () => Scaffold.of(context).openDrawer()),
-          const _SmallOrb(),
-          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Menu',
+            icon: const Icon(TablerIcons.menu2, size: 20),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+          const SizedBox(width: 4),
           Text('Sora', style: Theme.of(context).textTheme.titleMedium),
           const Spacer(),
           if (wide) ...[
@@ -97,7 +100,9 @@ class _TopBar extends StatelessWidget {
               buildWhen: (a, b) => a.devices != b.devices,
               builder: (context, s) => Row(
                 spacing: 21,
-                children: [for (final d in s.devices) DeviceIcon(icon: d.icon, label: d.label, on: d.on, detail: d.detail)],
+                children: [
+                  for (final d in s.devices) DeviceIcon(icon: d.icon, label: d.label, on: d.on, detail: d.detail),
+                ],
               ),
             ),
             const SizedBox(width: 16),
@@ -114,24 +119,6 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// The orb, small, showing what Sora is doing; tapping it switches to voice mode.
-class _SmallOrb extends StatelessWidget {
-  const _SmallOrb();
-
-  @override
-  Widget build(BuildContext context) => BlocSelector<EngineCubit, EngineState, VoiceRingState>(
-    selector: (s) => s.ringState,
-    builder: (context, ring) => GestureDetector(
-      onTap: () => context.read<ChatCubit>().setVoice(true),
-      // drawn at 96 and scaled down: the halo blur is fixed in pixels (cut off square when drawn small)
-      child: SizedBox.square(
-        dimension: 36,
-        child: FittedBox(child: VoiceRing(state: ring, level: context.read<EngineCubit>().engine.voiceLevel, size: 96)),
-      ),
-    ),
-  );
-}
-
 /// The empty chat: a greeting, or why Sora is not ready yet.
 class _Greeting extends StatelessWidget {
   const _Greeting();
@@ -145,7 +132,11 @@ class _Greeting extends StatelessWidget {
       final note = v != null && v.aiMissing.isNotEmpty ? v.aiHint : s.blocked;
       return Padding(
         padding: const EdgeInsets.all(32),
-        child: Text(note.isNotEmpty ? note : 'Halo! Ada yang bisa aku bantu?', style: note.isNotEmpty ? t.bodyMedium : t.headlineSmall, textAlign: TextAlign.center),
+        child: Text(
+          note.isNotEmpty ? note : 'Halo! Ada yang bisa aku bantu?',
+          style: note.isNotEmpty ? t.bodyMedium : t.headlineSmall,
+          textAlign: TextAlign.center,
+        ),
       );
     },
   );
@@ -168,7 +159,10 @@ class _Notice extends StatelessWidget {
               child: ListTile(
                 leading: const Icon(TablerIcons.alertCircle),
                 title: Text(notice),
-                trailing: IconButton(icon: const Icon(TablerIcons.x), onPressed: context.read<EngineCubit>().engine.clearNotice),
+                trailing: IconButton(
+                  icon: const Icon(TablerIcons.x),
+                  onPressed: context.read<EngineCubit>().engine.clearNotice,
+                ),
               ),
             ),
           ),
@@ -209,7 +203,11 @@ class _VoiceStage extends StatelessWidget {
       color: Theme.of(context).colorScheme.surface,
       child: Stack(
         children: [
-          Positioned.fill(child: IgnorePointer(child: VoiceGlow(level: engine.micLevel, active: () => engine.addressed))),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: VoiceGlow(level: engine.micLevel, active: () => engine.addressed),
+            ),
+          ),
           BlocBuilder<EngineCubit, EngineState>(
             builder: (context, s) {
               final v = s.view;
@@ -218,7 +216,8 @@ class _VoiceStage extends StatelessWidget {
                 orb: VoiceRing(state: s.ringState, level: engine.voiceLevel, size: orbSize(context)),
                 children: [
                   if (v != null && s.showHeard) Transcript(v.heard, v.heardId),
-                  if (v != null && v.listen == 'busy' && !s.speaking && v.activity.isNotEmpty) Shimmer(child: Text(v.activity, style: t.bodyLarge)),
+                  if (v != null && v.listen == 'busy' && !s.speaking && v.activity.isNotEmpty)
+                    Shimmer(child: Text(v.activity, style: t.bodyLarge)),
                 ],
               );
             },
@@ -226,7 +225,11 @@ class _VoiceStage extends StatelessWidget {
           Positioned(
             top: 8,
             right: 8,
-            child: IconButton(tooltip: 'Kembali ke teks', icon: const Icon(TablerIcons.x), onPressed: () => context.read<ChatCubit>().setVoice(false)),
+            child: IconButton(
+              tooltip: 'Kembali ke teks',
+              icon: const Icon(TablerIcons.x),
+              onPressed: () => context.read<ChatCubit>().setVoice(false),
+            ),
           ),
           // the log, for development, where it was on the old home
           BlocSelector<EngineCubit, EngineState, List<String>>(
