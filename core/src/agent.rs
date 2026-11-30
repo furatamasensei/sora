@@ -120,6 +120,8 @@ pub fn hear_command(stt: Stt, host: &dyn Host, cfg: &Config, pcm: &[i16]) -> Res
 
 /// How often the reply being written is shown (the whole text so far each time).
 const PART_EVERY: Duration = Duration::from_millis(50);
+/// A stored talk is checked against `/sessions` before a turn after this long without syncing.
+const RESYNC_AFTER: Duration = Duration::from_secs(60);
 
 pub struct Agent {
     pub cfg: Config,
@@ -143,6 +145,8 @@ pub struct Agent {
     /// Starts over after `SESSION_MAX` (voice talks); the app's chat keeps its conversation until the user starts a
     /// new one, so it turns this off.
     pub expires: bool,
+    /// When this talk was last in step with `/sessions`, and the last-activity time it had there then.
+    synced: Option<(Instant, u64)>,
 }
 
 /// One conversation lifted out of the agent (the assistant card's own talk runs meanwhile), put back whole.
@@ -152,6 +156,7 @@ pub struct Conversation {
     started: Instant,
     vault: crate::redact::Vault,
     saved_at: Option<u64>,
+    synced: Option<(Instant, u64)>,
 }
 
 /// The tool the model calls when the user means to end the talk, in any language.
@@ -163,7 +168,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None }
     }
 
     /// The current conversation's id (its key in `/sessions`).
@@ -176,6 +181,7 @@ impl Agent {
         self.reset();
         self.session = id.into();
         self.saved_at = Some(started);
+        self.synced = Some((Instant::now(), 0));
         self.history = turns
             .iter()
             .filter_map(|t| {
@@ -193,6 +199,7 @@ impl Agent {
             started: self.started,
             vault: std::mem::take(&mut self.vault),
             saved_at: self.saved_at,
+            synced: self.synced,
         };
         self.reset();
         c
@@ -201,7 +208,7 @@ impl Agent {
     /// Brings back a conversation set aside with `take_conversation`.
     pub fn put_conversation(&mut self, c: Conversation) {
         self.reset();
-        (self.history, self.session, self.started, self.vault, self.saved_at) = (c.history, c.session, c.started, c.vault, c.saved_at);
+        (self.history, self.session, self.started, self.vault, self.saved_at, self.synced) = (c.history, c.session, c.started, c.vault, c.saved_at, c.synced);
     }
 
     pub fn reset(&mut self) {
@@ -212,6 +219,7 @@ impl Agent {
         self.saved_at = None;
         self.ended = false;
         self.unsaved = false;
+        self.synced = None;
     }
 
     /// Starts over when the conversation is older than `SESSION_MAX`; true when it did.
@@ -349,6 +357,26 @@ impl Agent {
         out
     }
 
+    /// Another device may have continued this stored talk since this one last saved it: take its turns first, so
+    /// saving does not overwrite them. Checked only after a pause (`RESYNC_AFTER`): the whole list is read.
+    fn catch_up(&mut self, http: &dyn Http, host: &dyn Host) {
+        let Some((at, seen)) = self.synced else { return };
+        if at.elapsed() < RESYNC_AFTER {
+            return;
+        }
+        match crate::sessions::load(&self.cfg, http, &self.session) {
+            Ok(s) if s.updated > seen => {
+                host.event(Event::Log("🔄 percakapan dilanjutkan di perangkat lain: memakai versi terbarunya".into()));
+                let saved_at = self.saved_at.unwrap_or(s.started);
+                let id = self.session.clone();
+                self.open(&id, saved_at, &s.turns);
+                self.synced = Some((Instant::now(), s.updated));
+            }
+            Ok(_) => self.synced = Some((Instant::now(), seen)),
+            Err(e) => host.event(Event::Log(format!("⚠ cek percakapan: {e}"))),
+        }
+    }
+
     /// Saves this talk to `/sessions` after a finished turn (signed in only). Hosts call it once the reply is
     /// spoken, so the server never delays speech; a failure is logged.
     pub fn save_session(&mut self, http: &dyn Http, host: &dyn Host) {
@@ -356,9 +384,10 @@ impl Agent {
             return;
         }
         let first = self.saved_at.is_none();
-        let at = *self.saved_at.get_or_insert_with(|| host.now().map_or(0, |(t, _, _)| t.max(0) as u64));
-        match crate::sessions::save(&self.cfg, http, host, &self.session, at, first, &self.history) {
-            Ok(()) => {}
+        let now = host.now().map_or(0, |(t, _, _)| t.max(0) as u64);
+        let at = *self.saved_at.get_or_insert(now);
+        match crate::sessions::save(&self.cfg, http, host, &self.session, at, now, first, &self.history) {
+            Ok(()) => self.synced = Some((Instant::now(), now)),
             Err(e) => {
                 host.event(Event::Log(format!("⚠ sesi tidak tersimpan: {e}")));
                 if first {
@@ -372,6 +401,7 @@ impl Agent {
         if self.expire_session() {
             host.event(Event::Log("🆕 percakapan baru (sesi sudah 1 jam)".into()));
         }
+        self.catch_up(http, host);
         self.ended = false;
         let mark = self.history.len();
         self.history.push(json!({"role": "user", "content": text}));
@@ -663,6 +693,7 @@ mod tests {
         let log = net.sessions.lock().unwrap().clone();
         assert_eq!(log.len(), 2, "the first save also reads, to drop old ones: {log:?}");
         assert!(log[0].starts_with("GET") && log[1].starts_with("PUT") && log[1].contains("hai") && log[1].contains("Halo!"), "{log:?}");
+        assert!(log[1].contains("\"updated\""), "last activity saved for the list's order: {log:?}");
         a.ask(&net, &FakeHost::default(), "lagi".into(), &mut |_| {}).unwrap();
         a.save_session(&net, &FakeHost::default());
         assert!(net.sessions.lock().unwrap()[2].starts_with("PUT"), "later saves only write");
@@ -710,6 +741,42 @@ mod tests {
         let log = net.sessions.lock().unwrap().clone();
         assert_eq!(log.len(), 1, "an existing session is only written: {log:?}");
         assert!(log[0].contains("\"sora-old\"") && log[0].contains("\"started\":100"), "{log:?}");
+    }
+
+    /// `/sessions` holding one talk that the desktop continued (`updated` 9); answers the chat with "Oke.".
+    struct OtherDevice(std::sync::Mutex<Vec<String>>);
+    impl Http for OtherDevice {
+        fn send(&self, method: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            let reply = if url.ends_with("/chat/completions") {
+                json!({"choices": [{"message": {"role": "assistant", "content": "Oke."}}]})
+            } else if url.ends_with("/sessions") {
+                self.0.lock().unwrap().push(format!("{method} {}", String::from_utf8_lossy(body)));
+                json!({"talk": {"started": 1, "updated": 9, "device": "laptop", "turns": [
+                    {"role": "user", "text": "dari HP"}, {"role": "assistant", "text": "ya"},
+                    {"role": "user", "text": "dari laptop"}, {"role": "assistant", "text": "siap"}]}})
+            } else {
+                return Err(format!("unexpected {url}"));
+            };
+            Ok((200, reply.to_string().into_bytes()))
+        }
+        fn stream_lines(&self, url: &str, h: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            let (status, reply) = self.send("POST", url, h, body)?;
+            line(&String::from_utf8_lossy(&reply));
+            Ok(status)
+        }
+    }
+
+    #[test]
+    fn a_talk_continued_on_another_device_is_taken_before_saving_over_it() {
+        let net = OtherDevice(Default::default());
+        let mut a = signed_in_agent();
+        a.open("talk", 1, &[json!({"role": "user", "text": "dari HP"}), json!({"role": "assistant", "text": "ya"})]);
+        a.synced = Some((Instant::now() - RESYNC_AFTER, 5)); // last in step a while ago, before the laptop's turn
+        a.ask(&net, &FakeHost::default(), "lanjut".into(), &mut |_| {}).unwrap();
+        assert!(a.history.iter().any(|m| m["content"] == "dari laptop"), "the laptop's turns came first: {:?}", a.history);
+        a.save_session(&net, &FakeHost::default());
+        let put = net.0.lock().unwrap().iter().find(|l| l.starts_with("PUT")).cloned().unwrap();
+        assert!(put.contains("dari laptop") && put.contains("lanjut"), "saved with both devices' turns: {put}");
     }
 
     #[test]

@@ -58,23 +58,38 @@ fn started(s: &Value) -> u64 {
     s["started"].as_u64().unwrap_or(0)
 }
 
-/// The ids past the newest `KEEP` (counting `keep`, which always stays).
+/// Last activity (sessions saved before it was kept: their start).
+pub fn updated(s: &Value) -> u64 {
+    s["updated"].as_u64().unwrap_or_else(|| started(s))
+}
+
+/// The ids past the `KEEP` most recently active (counting `keep`, which always stays): a reopened old talk is not
+/// dropped while it is in use.
 pub fn stale(all: &Map<String, Value>, keep: &str) -> Vec<String> {
-    let mut others: Vec<(&String, u64)> = all.iter().filter(|(k, _)| *k != keep).map(|(k, v)| (k, started(v))).collect();
+    let mut others: Vec<(&String, u64)> = all.iter().filter(|(k, _)| *k != keep).map(|(k, v)| (k, updated(v))).collect();
     others.sort_by(|a, b| b.1.cmp(&a.1));
     others.into_iter().skip(KEEP - 1).map(|(k, _)| k.clone()).collect()
 }
 
-/// The stored conversation `id`: when it started (Unix seconds) and its turns (`{role, text}`).
-pub fn load(cfg: &Config, http: &dyn Http, id: &str) -> Result<(u64, Vec<Value>), String> {
+/// A stored conversation: when it started and was last active (Unix seconds), and its turns (`{role, text}`).
+pub struct Stored {
+    pub started: u64,
+    pub updated: u64,
+    pub turns: Vec<Value>,
+}
+
+/// The stored conversation `id`.
+pub fn load(cfg: &Config, http: &dyn Http, id: &str) -> Result<Stored, String> {
     let url = sessions_url(cfg).ok_or("percakapan tersimpan hanya ada saat masuk ke akun Sora")?;
     let all = crate::finance::call(http, &url, &cfg.llm.key, "GET", None)?;
     let s = all.get(id).ok_or("percakapan itu sudah tidak ada")?;
-    Ok((started(s), s["turns"].as_array().cloned().unwrap_or_default()))
+    Ok(Stored { started: started(s), updated: updated(s), turns: s["turns"].as_array().cloned().unwrap_or_default() })
 }
 
-/// Saves the talk `id` (upsert); the first save of a talk also drops the oldest beyond `KEEP`.
-pub fn save(cfg: &Config, http: &dyn Http, host: &dyn Host, id: &str, started: u64, first: bool, history: &[Value]) -> Result<(), String> {
+/// Saves the talk `id` (upsert) as active at `now`; the first save of a talk also drops the least recently active
+/// beyond `KEEP`.
+#[allow(clippy::too_many_arguments)]
+pub fn save(cfg: &Config, http: &dyn Http, host: &dyn Host, id: &str, started: u64, now: u64, first: bool, history: &[Value]) -> Result<(), String> {
     let Some(url) = sessions_url(cfg) else { return Ok(()) };
     let key = &cfg.llm.key;
     let mut update = Map::new();
@@ -83,7 +98,7 @@ pub fn save(cfg: &Config, http: &dyn Http, host: &dyn Host, id: &str, started: u
             update.insert(old, Value::Null);
         }
     }
-    update.insert(id.into(), json!({"started": started, "device": host.device(), "turns": turns(history)}));
+    update.insert(id.into(), json!({"started": started, "updated": now, "device": host.device(), "turns": turns(history)}));
     crate::finance::call(http, &url, key, "PUT", Some(&Value::Object(update))).map(|_| ())
 }
 
@@ -149,6 +164,19 @@ mod tests {
         let mut s = stale(&all, "s1");
         s.sort();
         assert_eq!(s, ["s2", "s3"], "50 kept: the newest 49 plus the current one");
+    }
+
+    #[test]
+    fn stale_counts_last_activity_not_the_start() {
+        let mut all = Map::new();
+        for i in 1..=52u64 {
+            all.insert(format!("s{i}"), json!({"started": i, "device": "HP", "turns": []}));
+        }
+        // the oldest talk, reopened and continued just now
+        all.insert("s2".into(), json!({"started": 2, "updated": 1000, "device": "HP", "turns": []}));
+        let mut s = stale(&all, "s52");
+        s.sort();
+        assert_eq!(s, ["s1", "s3"], "s2 was active last: it stays");
     }
 
     #[test]

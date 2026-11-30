@@ -742,9 +742,9 @@ impl Worker {
             }
             Job::Open { id } => {
                 match sora_core::sessions::load(&self.agent.cfg, &self.http, &id) {
-                    Ok((started, turns)) => {
-                        self.agent.open(&id, started, &turns);
-                        self.emit(Out::Session { id, turns: Some(serde_json::Value::Array(turns).to_string()) });
+                    Ok(s) => {
+                        self.agent.open(&id, s.started, &s.turns);
+                        self.emit(Out::Session { id, turns: Some(serde_json::Value::Array(s.turns).to_string()) });
                     }
                     Err(e) => self.emit(Out::Log(format!("⚠ buka percakapan: {e}"))),
                 }
