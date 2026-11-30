@@ -1,25 +1,46 @@
-// The drawer's conversations: "Percakapan baru" and the account's stored ones, most recently active first (read each
-// time the drawer opens). Hidden when the list cannot be read (signed out with own API keys, offline).
+// The drawer's stored conversations, most recently active first and grouped by when ("Hari ini", "Kemarin", ...),
+// read again each time the drawer opens. Hidden when the list cannot be read (signed out with own API keys, offline).
+import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../home/view/widgets/home_drawer.dart' show DrawerTile;
 import '../bloc/chat_cubit.dart';
 import '../data/sessions_repository.dart';
 
 class SessionList extends StatefulWidget {
-  const SessionList({super.key});
+  const SessionList({super.key, required this.drawer});
+  final AdvancedDrawerController drawer;
 
   @override
   State<SessionList> createState() => _SessionListState();
 }
 
 class _SessionListState extends State<SessionList> {
-  late final Future<List<SessionSummary>?> _list = context.read<SessionsRepository>().list();
+  late Future<List<SessionSummary>?> _list = context.read<SessionsRepository>().list();
 
-  void _pick(VoidCallback act) {
-    act();
-    Navigator.pop(context); // the drawer
+  @override
+  void initState() {
+    super.initState();
+    widget.drawer.addListener(_opened);
+  }
+
+  @override
+  void dispose() {
+    widget.drawer.removeListener(_opened);
+    super.dispose();
+  }
+
+  // the drawer stays built behind the screen: read the list again whenever it opens
+  bool _wasOpen = false;
+  void _opened() {
+    final open = widget.drawer.value.visible;
+    if (open && !_wasOpen) {
+      setState(() {
+        _list = context.read<SessionsRepository>().list();
+      });
+    }
+    _wasOpen = open;
   }
 
   @override
@@ -27,56 +48,48 @@ class _SessionListState extends State<SessionList> {
     final chat = context.read<ChatCubit>();
     final current = context.select((ChatCubit c) => c.state.session);
     final t = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListTile(
-          leading: const Icon(TablerIcons.edit),
-          title: const Text('Percakapan baru'),
-          onTap: () => _pick(chat.newChat),
-        ),
-        FutureBuilder(
-          future: _list,
-          builder: (context, snap) {
-            final list = snap.data;
-            if (list == null || list.isEmpty) return const SizedBox.shrink();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+    return FutureBuilder(
+      future: _list,
+      builder: (context, snap) {
+        final list = snap.data;
+        if (list == null || list.isEmpty) return const SizedBox.shrink();
+        String? group;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final s in list) ...[
+              if (groupOf(s.updated, DateTime.now()) case final g when g != group) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
                   child: Text(
-                    'Percakapan',
+                    group = g,
                     style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
                 ),
-                for (final s in list.take(20))
-                  ListTile(
-                    dense: true,
-                    selected: s.id == current,
-                    title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(_when(s.updated)),
-                    onTap: () => _pick(() => chat.open(s.id)),
-                  ),
               ],
-            );
-          },
-        ),
-        const Divider(),
-      ],
+              DrawerTile(
+                title: s.title,
+                selected: s.id == current,
+                onTap: () {
+                  chat.open(s.id);
+                  widget.drawer.hideDrawer();
+                },
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
+}
 
-  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-
-  /// "Hari ini 13.05", "Kemarin", "28 Nov".
-  static String _when(int unix) {
-    final d = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
-    final now = DateTime.now();
-    final day = DateTime(d.year, d.month, d.day), today = DateTime(now.year, now.month, now.day);
-    final hm = '${d.hour.toString().padLeft(2, '0')}.${d.minute.toString().padLeft(2, '0')}';
-    if (day == today) return 'Hari ini $hm';
-    if (today.difference(day).inDays == 1) return 'Kemarin $hm';
-    return '${d.day} ${_months[d.month - 1]}${d.year != now.year ? ' ${d.year}' : ''}';
-  }
+/// The heading a conversation last active at `unix` (seconds) goes under.
+String groupOf(int unix, DateTime now) {
+  final d = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
+  final days = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+  if (days <= 0) return 'Hari ini';
+  if (days == 1) return 'Kemarin';
+  if (days < 7) return '7 hari terakhir';
+  if (days < 30) return '30 hari terakhir';
+  return 'Lebih lama';
 }

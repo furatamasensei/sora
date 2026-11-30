@@ -2,6 +2,7 @@
 // platform (permissions, the link to the glasses, the brain) comes from the `Engine`; the flow before it (sign-in,
 // onboarding) is the app cubit's. Only the small parts that follow Sora's live state (the orb, notices, voice mode)
 // listen to the engine's ~10 snapshots a second; the chat has its own cubit.
+import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,21 +65,51 @@ class _HomeState extends State<_Home> {
   final _barSlot = GlobalKey();
   final _flying = ValueNotifier(false);
 
+  /// The menu behind the screen: the screen shrinks and slides aside to show it.
+  final _drawer = AdvancedDrawerController();
+
   @override
   void dispose() {
     _flying.dispose();
+    _drawer.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    drawer: const HomeDrawer(),
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return ValueListenableBuilder(
+      valueListenable: _drawer,
+      // Back closes the menu first
+      builder: (context, v, child) => PopScope(
+        canPop: !v.visible,
+        onPopInvokedWithResult: (popped, _) => popped ? null : _drawer.hideDrawer(),
+        child: child!,
+      ),
+      child: AdvancedDrawer(
+        controller: _drawer,
+        backdropColor: c.surfaceContainer,
+        openRatio: 0.78,
+        openScale: 0.88,
+        animationCurve: Curves.easeOutCubic,
+        animationDuration: const Duration(milliseconds: 280),
+        childDecoration: BoxDecoration(
+          borderRadius: const BorderRadius.all(Radius.circular(28)),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24)],
+        ),
+        drawer: HomeDrawer(controller: _drawer),
+        child: _screen(),
+      ),
+    );
+  }
+
+  Widget _screen() => Scaffold(
     body: SafeArea(
       child: Stack(
         children: [
           Column(
             children: [
-              _TopBar(orbSlot: _barSlot, flying: _flying),
+              _TopBar(orbSlot: _barSlot, flying: _flying, drawer: _drawer),
               Expanded(
                 child: ChatView(empty: const _Greeting(), barSlot: _barSlot, flying: _flying),
               ),
@@ -95,9 +126,10 @@ class _HomeState extends State<_Home> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.orbSlot, required this.flying});
+  const _TopBar({required this.orbSlot, required this.flying, required this.drawer});
   final GlobalKey orbSlot;
   final ValueNotifier<bool> flying;
+  final AdvancedDrawerController drawer;
 
   @override
   Widget build(BuildContext context) {
@@ -106,11 +138,7 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
       child: Row(
         children: [
-          IconButton(
-            tooltip: 'Menu',
-            icon: const Icon(TablerIcons.menu2, size: 20),
-            onPressed: () => Scaffold.of(context).openDrawer(),
-          ),
+          IconButton(tooltip: 'Menu', icon: const Icon(TablerIcons.menu2, size: 20), onPressed: drawer.showDrawer),
           // the orb comes up here from the empty chat with the first message
           SizedBox.square(
             key: orbSlot,

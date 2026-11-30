@@ -14,12 +14,19 @@ class SyncingPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       child: OrbWithText(
-        orb: VoiceRing(state: VoiceRingState.processing, level: context.read<EngineCubit>().engine.voiceLevel, size: orbSize(context)),
+        orb: VoiceRing(
+          state: VoiceRingState.processing,
+          level: context.read<EngineCubit>().engine.voiceLevel,
+          size: orbSize(context),
+        ),
         children: [
           Text('Menyiapkan Sora dari akunmu…', style: Theme.of(context).textTheme.bodyLarge),
           SizedBox(
             width: 220,
-            child: ClipRRect(borderRadius: BorderRadius.circular(2), child: const LinearProgressIndicator(minHeight: 3)),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: const LinearProgressIndicator(minHeight: 3),
+            ),
           ),
         ],
       ),
