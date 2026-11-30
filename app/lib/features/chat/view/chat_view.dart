@@ -18,6 +18,7 @@ import '../../assistant/bloc/engine_cubit.dart';
 import '../bloc/chat_cubit.dart';
 import '../data/chat_bridge.dart';
 import 'reply_text.dart';
+import 'slash_commands.dart';
 
 class ChatView extends StatefulWidget {
   const ChatView({super.key, this.empty, required this.barSlot, required this.flying});
@@ -100,16 +101,19 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
                   _track(m.isEmpty);
                   if (m.isEmpty) {
                     return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ValueListenableBuilder(
-                            valueListenable: widget.flying,
-                            builder: (context, flying, child) => Opacity(opacity: flying ? 0 : 1, child: child),
-                            child: SizedBox.square(key: _emptySlot, dimension: 120, child: const LiveOrb()),
-                          ),
-                          if (widget.empty != null) widget.empty!,
-                        ],
+                      // scrolls when the keyboard and the command list leave little room
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ValueListenableBuilder(
+                              valueListenable: widget.flying,
+                              builder: (context, flying, child) => Opacity(opacity: flying ? 0 : 1, child: child),
+                              child: SizedBox.square(key: _emptySlot, dimension: 120, child: const LiveOrb()),
+                            ),
+                            if (widget.empty != null) widget.empty!,
+                          ],
+                        ),
                       ),
                     );
                   }
@@ -338,6 +342,41 @@ class _ComposerState extends State<_Composer> {
   final _text = TextEditingController();
   Attachment? _attached;
 
+  /// The slash command picked for this message (shown as a chip at the left of the field).
+  SlashCommand? _command;
+
+  /// The commands for what is typed after "/" (none once a command is picked or a space typed).
+  List<SlashCommand> get _suggestions {
+    final t = _text.text;
+    if (_command != null || !t.startsWith('/') || t.contains(' ')) return const [];
+    return matchingCommands(t.substring(1), phone: Platform.isAndroid);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(_typed);
+  }
+
+  String _lastText = '';
+
+  /// Only the "/" list depends on the typing: rebuild when it may change.
+  void _typed() {
+    final t = _text.text;
+    if ((t.startsWith('/') || _lastText.startsWith('/')) && t != _lastText) setState(() {});
+    _lastText = t;
+  }
+
+  void _pickCommand(SlashCommand c) {
+    if (c.app) {
+      context.read<ChatCubit>().newChat(); // `/baru`: the app's own, nothing sent to Sora
+      _text.clear();
+      return;
+    }
+    setState(() => _command = c);
+    _text.clear();
+  }
+
   /// The largest file sent to Sora (the model reads it whole).
   static const _maxBytes = 15 * 1024 * 1024;
 
@@ -350,9 +389,13 @@ class _ComposerState extends State<_Composer> {
   void _send() {
     final cubit = context.read<ChatCubit>();
     if ((_text.text.trim().isEmpty && _attached == null) || cubit.state.writing) return;
-    cubit.send(_text.text, attachment: _attached);
+    final c = _command;
+    cubit.send(c == null ? _text.text : '/${c.name} ${_text.text.trim()}', attachment: _attached);
     _text.clear();
-    setState(() => _attached = null);
+    setState(() {
+      _attached = null;
+      _command = null;
+    });
   }
 
   Future<void> _pick() async {
@@ -446,6 +489,34 @@ class _ComposerState extends State<_Composer> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_suggestions.isNotEmpty)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 280),
+                      child: ListView(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.only(top: 6),
+                        children: [
+                          for (final c in _suggestions)
+                            ListTile(
+                              dense: true,
+                              leading: Icon(c.icon, size: 20),
+                              title: Text('/${c.name}'),
+                              subtitle: Text(c.line),
+                              onTap: () => _pickCommand(c),
+                            ),
+                        ],
+                      ),
+                    ),
+                  // the picked command above the field, like an attachment (in the row it squeezed the text)
+                  if (_command case final c?)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+                      child: InputChip(
+                        avatar: Icon(c.icon, size: 16),
+                        label: Text('/${c.name}'),
+                        onDeleted: () => setState(() => _command = null),
+                      ),
+                    ),
                   if (a != null)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
@@ -488,7 +559,10 @@ class _ComposerState extends State<_Composer> {
                           maxLines: 5,
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _send(),
-                          decoration: const InputDecoration(hintText: 'Tanya Sora', border: InputBorder.none),
+                          decoration: InputDecoration(
+                            hintText: _command == null ? 'Tanya Sora, atau ketik / untuk perintah' : _command!.line,
+                            border: InputBorder.none,
+                          ),
                         ),
                       ),
                       BlocSelector<ChatCubit, ChatState, bool>(

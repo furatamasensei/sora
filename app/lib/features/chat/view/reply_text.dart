@@ -15,7 +15,9 @@ class ReplyText extends StatefulWidget {
 class _ReplyTextState extends State<ReplyText> {
   late List<md.Node> _nodes = _parse(widget.text);
 
-  static List<md.Node> _parse(String t) => md.Document(extensionSet: md.ExtensionSet.gitHubFlavored).parse(t);
+  // encodeHtml off: drawn as text, so "&" stays "&" (it showed as "&amp;", seen)
+  static List<md.Node> _parse(String t) =>
+      md.Document(extensionSet: md.ExtensionSet.gitHubFlavored, encodeHtml: false).parse(t);
 
   @override
   void didUpdateWidget(ReplyText old) {
