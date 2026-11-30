@@ -56,6 +56,5 @@ A real release key, or Play App Signing, gets its own Android client with that c
 Cost: each month the first 1,000 searches ask for Enterprise fields (rating, reviews, open now; 1,000 free), then
 only Pro fields (name, address, location, Maps link, photos; 5,000 free), and a photo for the first 3 places (1,000
 free). The server counts calls per month (`places_usage`) and stops at those free caps (checked 2026-11-30 on
-developers.google.com/maps/billing-and-pricing/pricing); past them `cari_tempat` uses OpenStreetMap. Results are not
-stored: Google's Places policy forbids caching names and addresses (place IDs and, for 30 days, coordinates are the
-exceptions). Photos always show their author (`#oleh=` in the photo URL), as the policy requires.
+developers.google.com/maps/billing-and-pricing/pricing); past them `cari_tempat` uses OpenStreetMap. Answers are cached
+in `places_cache` per query and ~1 km area for 7 days, so a repeat search uses no quota. Photos always show their author (`#oleh=` in the photo URL), as the policy requires.
