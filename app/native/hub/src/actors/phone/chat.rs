@@ -38,6 +38,11 @@ pub(super) fn session(id: &str, turns: &serde_json::Value) {
     send("session", 0, "", &turns.to_string());
 }
 
+/// The conversation's title (made after the first answer, or the stored one when opened).
+pub(super) fn title(t: &str) {
+    send("title", 0, t, "");
+}
+
 /// Keeps the app's conversation id in step with the agent (a turn may start one).
 pub(super) fn follow(id: &str) {
     with(|s| {

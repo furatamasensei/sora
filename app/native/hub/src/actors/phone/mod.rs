@@ -324,8 +324,11 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 }
                 Cmd::OpenSession(id) => match sora_core::sessions::load(&agent.cfg, &http, &id) {
                     Ok(s) => {
-                        agent.open(&id, s.started, &s.turns);
+                        agent.open(&id, s.started, s.title.clone(), &s.turns);
                         chat::session(&id, &serde_json::Value::Array(s.turns));
+                        if let Some(t) = &s.title {
+                            chat::title(t);
+                        }
                     }
                     Err(e) => log(format!("⚠ buka percakapan: {e}")),
                 },

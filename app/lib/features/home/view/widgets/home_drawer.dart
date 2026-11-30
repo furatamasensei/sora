@@ -9,6 +9,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../app/app_cubit.dart';
 import '../../../auth/view/widgets/avatar.dart';
 import '../../../chat/bloc/chat_cubit.dart';
+import '../../../chat/view/chat_view.dart' show LiveOrb;
 import '../../../chat/view/session_list.dart';
 
 /// The menu behind the home screen (the screen slides aside to show it): a new conversation, the pages off the home
@@ -44,6 +45,17 @@ class HomeDrawer extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Sora's logo: the live orb and her name
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 0, 16),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    const SizedBox.square(dimension: 32, child: LiveOrb()),
+                    Text('Sora', style: t.textTheme.titleLarge),
+                  ],
+                ),
+              ),
               FilledButton.tonalIcon(
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),

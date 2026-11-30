@@ -61,16 +61,11 @@ class _Home extends StatefulWidget {
 }
 
 class _HomeState extends State<_Home> {
-  /// The orb's place in the app bar once the chat has messages, and whether it is flying there (or back).
-  final _barSlot = GlobalKey();
-  final _flying = ValueNotifier(false);
-
   /// The menu behind the screen: the screen shrinks and slides aside to show it.
   final _drawer = AdvancedDrawerController();
 
   @override
   void dispose() {
-    _flying.dispose();
     _drawer.dispose();
     super.dispose();
   }
@@ -109,10 +104,8 @@ class _HomeState extends State<_Home> {
         children: [
           Column(
             children: [
-              _TopBar(orbSlot: _barSlot, flying: _flying, drawer: _drawer),
-              Expanded(
-                child: ChatView(empty: const _Greeting(), barSlot: _barSlot, flying: _flying),
-              ),
+              _TopBar(drawer: _drawer),
+              const Expanded(child: ChatView(empty: _Greeting())),
             ],
           ),
           const _Notice(),
@@ -126,9 +119,7 @@ class _HomeState extends State<_Home> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.orbSlot, required this.flying, required this.drawer});
-  final GlobalKey orbSlot;
-  final ValueNotifier<bool> flying;
+  const _TopBar({required this.drawer});
   final AdvancedDrawerController drawer;
 
   @override
@@ -139,21 +130,24 @@ class _TopBar extends StatelessWidget {
       child: Row(
         children: [
           IconButton(tooltip: 'Menu', icon: const Icon(TablerIcons.menu2, size: 20), onPressed: drawer.showDrawer),
-          // the orb comes up here from the empty chat with the first message
-          SizedBox.square(
-            key: orbSlot,
-            dimension: 34,
-            child: BlocSelector<ChatCubit, ChatState, bool>(
-              selector: (s) => s.messages.isNotEmpty,
-              builder: (context, talking) => ValueListenableBuilder(
-                valueListenable: flying,
-                builder: (context, f, _) => talking && !f ? const LiveOrb() : const SizedBox.shrink(),
+          // the conversation's title, written by Sora after her first answer (Sora's logo is in the menu)
+          Expanded(
+            child: BlocSelector<ChatCubit, ChatState, String>(
+              selector: (s) => s.title,
+              builder: (context, title) => AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                layoutBuilder: (current, previous) =>
+                    Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                child: Text(
+                  title,
+                  key: ValueKey(title),
+                  style: Theme.of(context).textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          Text('Sora', style: Theme.of(context).textTheme.titleMedium),
-          const Spacer(),
           if (wide) ...[
             BlocBuilder<EngineCubit, EngineState>(
               buildWhen: (a, b) => a.devices != b.devices,

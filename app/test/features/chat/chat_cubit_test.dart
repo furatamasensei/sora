@@ -167,4 +167,16 @@ void main() {
     expect(cubit.state.messages.single.attachment, same(photo));
     expect(cubit.state.messages.single.id, 0);
   });
+
+  test("Sora's title shows once made, and a new conversation starts without one", () async {
+    events.add(ev('session', turns: '[]'));
+    await flush();
+    expect(cubit.state.title, '');
+    events.add(ev('title', text: 'Mencari Warung Bakso'));
+    await flush();
+    expect(cubit.state.title, 'Mencari Warung Bakso');
+    events.add(ev('session', session: 's2', turns: '[]'));
+    await flush();
+    expect(cubit.state.title, '');
+  });
 }

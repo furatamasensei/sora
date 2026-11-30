@@ -1511,6 +1511,7 @@ impl Hub {
                 }
             }
             Out::Saved(t) => self.chat_state.saved = t,
+            Out::Title(t) => self.chat_ev("title", 0, &t, ""),
             Out::Session { id, turns } => {
                 if self.chat_state.session != id || turns.is_some() {
                     let n = turns.as_deref().and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok()).and_then(|v| v.as_array().map(Vec::len)).unwrap_or(0) as u32;

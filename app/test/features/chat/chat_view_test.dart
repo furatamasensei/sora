@@ -25,10 +25,7 @@ void main() {
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: BlocProvider.value(
-            value: cubit,
-            child: ChatView(barSlot: GlobalKey(), flying: ValueNotifier(false)),
-          ),
+          body: BlocProvider.value(value: cubit, child: const ChatView()),
         ),
       ),
     );

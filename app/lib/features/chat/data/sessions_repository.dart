@@ -9,7 +9,7 @@ class SessionSummary {
   const SessionSummary({required this.id, required this.title, required this.updated, required this.device});
   final String id;
 
-  /// The first thing the user said, trimmed.
+  /// Sora's title for it, else the first thing the user said, trimmed.
   final String title;
 
   /// Last activity, Unix seconds.
@@ -63,10 +63,12 @@ class SessionsRepository {
           .firstOrNull;
       if (first == null || first.isEmpty) continue; // nothing said yet
       final started = (value['started'] as num?)?.toInt() ?? 0;
+      // Sora's title once made; before that the first thing said
+      final title = (value['title'] as String?) ?? first;
       out.add(
         SessionSummary(
           id: key,
-          title: first.length > 60 ? '${first.substring(0, 59).trimRight()}…' : first,
+          title: title.length > 60 ? '${title.substring(0, 59).trimRight()}…' : title,
           updated: (value['updated'] as num?)?.toInt() ?? started,
           device: '${value['device'] ?? ''}',
         ),

@@ -82,6 +82,8 @@ pub enum Out {
     Saved(String),
     /// The conversation the next turn belongs to; with `turns` (JSON) when it was just opened or started anew.
     Session { id: String, turns: Option<String> },
+    /// The conversation's title.
+    Title(String),
     Error(String),
     /// Every job ends with exactly one of these.
     Done(Next),
@@ -304,6 +306,7 @@ impl Host for DeskHost {
             Event::Reply(s) => Out::Reply(s),
             Event::ReplyPart(s) => Out::ReplyPart(s),
             Event::Usage { usd, searches } => Out::Usage { usd, searches },
+            Event::Title(t) => Out::Title(t),
         });
     }
 
@@ -752,8 +755,11 @@ impl Worker {
             Job::Open { id } => {
                 match sora_core::sessions::load(&self.agent.cfg, &self.http, &id) {
                     Ok(s) => {
-                        self.agent.open(&id, s.started, &s.turns);
+                        self.agent.open(&id, s.started, s.title.clone(), &s.turns);
                         self.emit(Out::Session { id, turns: Some(serde_json::Value::Array(s.turns).to_string()) });
+                        if let Some(t) = s.title {
+                            self.emit(Out::Title(t));
+                        }
                     }
                     Err(e) => self.emit(Out::Log(format!("⚠ buka percakapan: {e}"))),
                 }

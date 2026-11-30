@@ -56,6 +56,8 @@ pub enum Event {
     ReplyPart(String),
     /// Provider-reported USD and Tavily searches to add to the session total.
     Usage { usd: f64, searches: u32 },
+    /// The conversation's title, written by the model after its first answer (or the stored one when reopened).
+    Title(String),
 }
 
 /// Full-resolution JPEG and, when saving was asked, the SD card result (path or error).

@@ -40,6 +40,7 @@ impl Host for PhoneHost {
                 super::chat::part(&s);
                 with_view(|v| v.reply = s);
             }
+            Event::Title(t) => super::chat::title(&t),
             Event::Status(s) | Event::Log(s) => log(s),
         }
     }

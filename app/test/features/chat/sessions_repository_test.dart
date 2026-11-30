@@ -27,4 +27,27 @@ void main() {
     expect(list.last.title.length, 60, reason: 'long first messages are trimmed');
     expect(list.last.updated, 40, reason: 'no updated: its start');
   });
+
+  test("the list shows Sora's title once made, else the first thing said", () {
+    final l = SessionsRepository.summarize({
+      'a': {
+        'started': 1,
+        'updated': 2,
+        'device': 'HP',
+        'title': 'Mencari Kafe',
+        'turns': [
+          {'role': 'user', 'text': 'cari kafe'},
+        ],
+      },
+      'b': {
+        'started': 1,
+        'updated': 1,
+        'device': 'HP',
+        'turns': [
+          {'role': 'user', 'text': 'halo sora'},
+        ],
+      },
+    });
+    expect(l.map((s) => s.title), ['Mencari Kafe', 'halo sora']);
+  });
 }

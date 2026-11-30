@@ -22,37 +22,17 @@ import 'reply_text.dart';
 import 'slash_commands.dart';
 
 class ChatView extends StatefulWidget {
-  const ChatView({super.key, this.empty, required this.barSlot, required this.flying});
+  const ChatView({super.key, this.empty});
 
   /// Shown below the orb while the conversation has no messages (a greeting, or why Sora is not ready).
   final Widget? empty;
-
-  /// Where the orb sits in the app bar once the chat has messages; `flying` is true while it travels there or back
-  /// (the app bar hides its own orb meanwhile).
-  final GlobalKey barSlot;
-  final ValueNotifier<bool> flying;
 
   @override
   State<ChatView> createState() => _ChatViewState();
 }
 
-/// The orb waits above the greeting in an empty chat and flies up to the app bar with the first message (and back
-/// down for a new conversation).
-class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin {
-  final _stack = GlobalKey();
-  final _emptySlot = GlobalKey();
-  late final _fly = AnimationController(vsync: this, duration: const Duration(milliseconds: 560))
-    ..addStatusListener((st) {
-      if (st == AnimationStatus.completed) {
-        widget.flying.value = false;
-        setState(() => _flight = null);
-      }
-    });
-
-  /// Whether the orb was last in the empty chat (null = not drawn yet), and the flight in progress (global rects).
-  bool? _wasEmpty;
-  (Rect, Rect)? _flight;
-
+/// The orb waits above the greeting in an empty chat; the conversation replaces both with the first message.
+class _ChatViewState extends State<ChatView> {
   /// The conversation's scroll (reversed: 0 = the newest message), and whether the user is more than a screen above
   /// it (shows the jump-to-bottom button).
   final _scroll = ScrollController();
@@ -76,34 +56,7 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
   void dispose() {
     _scroll.dispose();
     _away.dispose();
-    _fly.dispose();
     super.dispose();
-  }
-
-  static Rect? _rectOf(GlobalKey k) {
-    final box = k.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.attached || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
-
-  /// When the chat turns empty or not: fly the orb between the greeting and the app bar.
-  void _track(bool empty) {
-    if (_wasEmpty == empty) return;
-    final was = _wasEmpty;
-    // where it is now, measured before this frame replaces the empty chat
-    final from = was == null ? null : _rectOf(was ? _emptySlot : widget.barSlot);
-    _wasEmpty = empty;
-    if (from == null) return;
-    widget.flying.value = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final to = _rectOf(empty ? _emptySlot : widget.barSlot);
-      if (!mounted || to == null) {
-        widget.flying.value = false;
-        return;
-      }
-      setState(() => _flight = (from, to));
-      _fly.forward(from: 0);
-    });
   }
 
   @override
@@ -112,15 +65,11 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
       Expanded(
         child: IgnoreKeyboard(
           child: Stack(
-            key: _stack,
-            // the orb flies over the app bar too
-            clipBehavior: Clip.none,
             children: [
               BlocBuilder<ChatCubit, ChatState>(
                 buildWhen: (a, b) => a.messages != b.messages,
                 builder: (context, s) {
                   final m = s.messages;
-                  _track(m.isEmpty);
                   if (m.isEmpty) {
                     return Center(
                       // scrolls when the keyboard and the command list leave little room
@@ -128,11 +77,7 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            ValueListenableBuilder(
-                              valueListenable: widget.flying,
-                              builder: (context, flying, child) => Opacity(opacity: flying ? 0 : 1, child: child),
-                              child: SizedBox.square(key: _emptySlot, dimension: 120, child: const LiveOrb()),
-                            ),
+                            const SizedBox.square(dimension: 120, child: LiveOrb()),
                             if (widget.empty != null) widget.empty!,
                           ],
                         ),
@@ -187,20 +132,6 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
                   ),
                 ),
               ),
-              if (_flight != null)
-                AnimatedBuilder(
-                  animation: _fly,
-                  builder: (context, _) {
-                    final box = _stack.currentContext?.findRenderObject() as RenderBox?;
-                    final origin = box?.localToGlobal(Offset.zero) ?? Offset.zero;
-                    final t = Curves.easeInOutCubic.transform(_fly.value);
-                    final r = Rect.lerp(_flight!.$1, _flight!.$2, t)!.shift(-origin);
-                    return Positioned.fromRect(
-                      rect: r,
-                      child: const IgnorePointer(child: LiveOrb()),
-                    );
-                  },
-                ),
             ],
           ),
         ),

@@ -63,17 +63,24 @@ class ChatMessage {
 }
 
 class ChatState {
-  const ChatState({this.messages = const [], this.session = '', this.voice = false});
+  const ChatState({this.messages = const [], this.session = '', this.voice = false, this.title = ''});
   final List<ChatMessage> messages;
   final String session;
+
+  /// The conversation's title, written by Sora after her first answer ('' until then).
+  final String title;
 
   /// Voice mode (big orb, listening, replies spoken); text mode otherwise.
   final bool voice;
 
   bool get writing => messages.isNotEmpty && messages.last.status == ReplyStatus.writing;
 
-  ChatState copyWith({List<ChatMessage>? messages, String? session, bool? voice}) =>
-      ChatState(messages: messages ?? this.messages, session: session ?? this.session, voice: voice ?? this.voice);
+  ChatState copyWith({List<ChatMessage>? messages, String? session, bool? voice, String? title}) => ChatState(
+    messages: messages ?? this.messages,
+    session: session ?? this.session,
+    voice: voice ?? this.voice,
+    title: title ?? this.title,
+  );
 }
 
 class ChatCubit extends Cubit<ChatState> {
@@ -140,6 +147,7 @@ class ChatCubit extends Cubit<ChatState> {
         emit(
           state.copyWith(
             session: e.session,
+            title: '', // a stored one follows as its own event
             messages: [
               for (final t in turns.cast<Map>())
                 ChatMessage(
@@ -153,6 +161,8 @@ class ChatCubit extends Cubit<ChatState> {
         );
       case 'mode':
         emit(state.copyWith(voice: e.text == 'voice'));
+      case 'title':
+        emit(state.copyWith(title: e.text));
       case 'user':
         final m = [...state.messages];
         // the message typed here, now echoed by the hub

@@ -76,6 +76,8 @@ pub struct Stored {
     pub started: u64,
     pub updated: u64,
     pub turns: Vec<Value>,
+    /// Written by the model after the first answer (`make_title`); None before that.
+    pub title: Option<String>,
 }
 
 /// The stored conversation `id`.
@@ -83,13 +85,18 @@ pub fn load(cfg: &Config, http: &dyn Http, id: &str) -> Result<Stored, String> {
     let url = sessions_url(cfg).ok_or("percakapan tersimpan hanya ada saat masuk ke akun Sora")?;
     let all = crate::finance::call(http, &url, &cfg.llm.key, "GET", None)?;
     let s = all.get(id).ok_or("percakapan itu sudah tidak ada")?;
-    Ok(Stored { started: started(s), updated: updated(s), turns: s["turns"].as_array().cloned().unwrap_or_default() })
+    Ok(Stored {
+        started: started(s),
+        updated: updated(s),
+        turns: s["turns"].as_array().cloned().unwrap_or_default(),
+        title: s["title"].as_str().map(str::to_string),
+    })
 }
 
 /// Saves the talk `id` (upsert) as active at `now`; the first save of a talk also drops the least recently active
 /// beyond `KEEP`.
 #[allow(clippy::too_many_arguments)]
-pub fn save(cfg: &Config, http: &dyn Http, host: &dyn Host, id: &str, started: u64, now: u64, first: bool, history: &[Value]) -> Result<(), String> {
+pub fn save(cfg: &Config, http: &dyn Http, host: &dyn Host, id: &str, started: u64, now: u64, first: bool, title: Option<&str>, history: &[Value]) -> Result<(), String> {
     let Some(url) = sessions_url(cfg) else { return Ok(()) };
     let key = &cfg.llm.key;
     let mut update = Map::new();
@@ -98,8 +105,38 @@ pub fn save(cfg: &Config, http: &dyn Http, host: &dyn Host, id: &str, started: u
             update.insert(old, Value::Null);
         }
     }
-    update.insert(id.into(), json!({"started": started, "updated": now, "device": host.device(), "turns": turns(history)}));
+    let mut talk = json!({"started": started, "updated": now, "device": host.device(), "turns": turns(history)});
+    if let Some(t) = title {
+        talk["title"] = json!(t);
+    }
+    update.insert(id.into(), talk);
     crate::finance::call(http, &url, key, "PUT", Some(&Value::Object(update))).map(|_| ())
+}
+
+/// A short title for a conversation from its first question and answer (as saved: note secrets scrubbed), by the
+/// conversation's own model. Measured 2026-11-30 with claude-haiku-5.5: 202 + 18 tokens, $0.0000292 a title.
+pub fn make_title(cfg: &Config, http: &dyn Http, history: &[Value]) -> Result<String, String> {
+    let t = turns(history);
+    let said = |role: &str| t.iter().find(|x| x["role"] == role).and_then(|x| x["text"].as_str()).map(|s| s.chars().take(600).collect::<String>());
+    let (Some(q), Some(a)) = (said("user"), said("assistant")) else { return Err("belum ada tanya-jawab".into()) };
+    let body = json!({
+        "model": cfg.llm.model,
+        "max_tokens": 24,
+        "temperature": 0.3,
+        "messages": [
+            {"role": "system", "content": "Beri judul percakapan ini: 2-5 kata bahasa Indonesia, tanpa tanda kutip, tanpa titik. Balas judulnya saja."},
+            {"role": "user", "content": format!("Pengguna: {q}\nSora: {}", crate::text::without_ui(&a))},
+        ],
+    });
+    let v = crate::net::post_json(http, &format!("{}/chat/completions", cfg.llm.url), &cfg.llm.key, &[], &body)?;
+    clean_title(v["choices"][0]["message"]["content"].as_str().unwrap_or("")).ok_or_else(|| "judul kosong".into())
+}
+
+/// The model's title as shown: one line, no quotes or closing period, at most 60 characters.
+fn clean_title(s: &str) -> Option<String> {
+    let line = s.lines().find(|l| !l.trim().is_empty())?.trim();
+    let t = line.trim_matches(|c: char| matches!(c, '"' | '\'' | '“' | '”' | '*' | '#') || c.is_whitespace()).trim_end_matches('.').trim();
+    (!t.is_empty()).then(|| t.chars().take(60).collect())
 }
 
 pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value, current: &str) -> Result<String, String> {
@@ -153,6 +190,17 @@ mod tests {
     fn saved_turns_drop_secret_placeholders() {
         let h = [json!({"role": "assistant", "content": "Sandinya ⟦rahasia-1⟧, PIN ⟦rahasia-12⟧."})];
         assert_eq!(turns(&h)[0]["text"], "Sandinya [rahasia], PIN [rahasia].");
+    }
+
+    #[test]
+    fn a_title_is_one_clean_line() {
+        assert_eq!(clean_title("\"Mencari Warung Bakso.\"
+
+lainnya").as_deref(), Some("Mencari Warung Bakso"));
+        assert_eq!(clean_title("**Judul**").as_deref(), Some("Judul"));
+        assert_eq!(clean_title("  
+ "), None);
+        assert_eq!(clean_title(&"a".repeat(90)).map(|t| t.chars().count()), Some(60));
     }
 
     #[test]
