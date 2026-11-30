@@ -572,7 +572,7 @@ class _ComposerState extends State<_Composer> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(4, 4, 6, 4),
+              padding: const EdgeInsets.all(4), // the send button sits 8 dp from the edge on every side
               decoration: BoxDecoration(
                 color: t.colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(28),
@@ -651,9 +651,12 @@ class _ComposerState extends State<_Composer> {
                           maxLines: 5,
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _send(),
-                          decoration: InputDecoration(
-                            hintText: _command == null ? 'Tanya Sora, atau ketik / untuk perintah' : _command!.line,
+                          // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
+                          style: t.textTheme.bodyLarge,
+                          decoration: const InputDecoration(
                             border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(vertical: 12),
                           ),
                         ),
                       ),
