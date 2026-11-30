@@ -65,6 +65,14 @@ pub fn stale(all: &Map<String, Value>, keep: &str) -> Vec<String> {
     others.into_iter().skip(KEEP - 1).map(|(k, _)| k.clone()).collect()
 }
 
+/// The stored conversation `id`: when it started (Unix seconds) and its turns (`{role, text}`).
+pub fn load(cfg: &Config, http: &dyn Http, id: &str) -> Result<(u64, Vec<Value>), String> {
+    let url = sessions_url(cfg).ok_or("percakapan tersimpan hanya ada saat masuk ke akun Sora")?;
+    let all = crate::finance::call(http, &url, &cfg.llm.key, "GET", None)?;
+    let s = all.get(id).ok_or("percakapan itu sudah tidak ada")?;
+    Ok((started(s), s["turns"].as_array().cloned().unwrap_or_default()))
+}
+
 /// Saves the talk `id` (upsert); the first save of a talk also drops the oldest beyond `KEEP`.
 pub fn save(cfg: &Config, http: &dyn Http, host: &dyn Host, id: &str, started: u64, first: bool, history: &[Value]) -> Result<(), String> {
     let Some(url) = sessions_url(cfg) else { return Ok(()) };

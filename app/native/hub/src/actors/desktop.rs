@@ -1,5 +1,5 @@
 //! Owns the [`Hub`] on its own thread: applies UI commands, polls, and sends `UiView` snapshots.
-use crate::signals::{ApPiece, BlePiece, ChatPiece, PhonePlay, PhotoBlob, ScanBlob, UiCommand, UiView, VoiceprintSaved};
+use crate::signals::{ApPiece, BlePiece, ChatEvent, ChatPiece, PhonePlay, PhotoBlob, ScanBlob, UiCommand, UiView, VoiceprintSaved};
 use rinf::{DartSignal, DartSignalBinary, RustSignal, RustSignalBinary};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -58,6 +58,10 @@ pub fn start() {
                 return;
             }
             hub.poll();
+            // the chat page's events go out as they happen, not with the 100 ms snapshot
+            for e in hub.take_chat() {
+                ChatEvent { kind: e.kind.into(), session: e.session, id: e.id, text: e.text, turns: e.turns }.send_signal_to_dart();
+            }
             if last_view.elapsed() < Duration::from_millis(100) {
                 continue;
             }
@@ -114,6 +118,10 @@ fn apply(hub: &mut Hub, c: UiCommand) {
         // the phone's provider settings (all through the Sorarin server), later lines win: the session's keys
         UiCommand::UseMic { name } => hub.use_mic(name),
         UiCommand::KeepMic => hub.keep_mic(),
+        UiCommand::OpenSession { id } => hub.open_session(id),
+        UiCommand::Voice { on } => hub.voice(on),
+        UiCommand::Speak { text } => hub.speak(text),
+        UiCommand::Stop => hub.stop(),
         UiCommand::Session { keys } => hub.set_session_env(format!("{}
 {keys}", sora_core::pairing::on_server(include_str!("../../phone.env")))),
     }

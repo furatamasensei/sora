@@ -49,6 +49,10 @@ pub enum Job {
     SetThreshold(f32),
     /// The owner's voiceprint from the account: saved and used instead of recording it here.
     SetVoiceprint(speaker::Voiceprint),
+    /// The chat: continue the stored conversation `id` (its turns become the memory).
+    Open { id: String },
+    /// The chat: read this reply aloud once, on the laptop's speaker.
+    Speak { text: String },
 }
 
 pub use sora_core::voice::{enroll_lines, ENROLL_TAKES};
@@ -72,6 +76,8 @@ pub enum Out {
     Reply(String),
     /// The reply being written: the whole text so far.
     ReplyPart(String),
+    /// The conversation the next turn belongs to; with `turns` (JSON) when it was just opened or started anew.
+    Session { id: String, turns: Option<String> },
     Error(String),
     /// Every job ends with exactly one of these.
     Done(Next),
@@ -114,6 +120,8 @@ impl Emit {
 
 pub struct Assistant {
     jobs: Sender<Job>,
+    /// Stops the reply being written or spoken (the chat's stop button).
+    pub cancel: Arc<AtomicBool>,
     pub rx: Receiver<Out>,
     pub cfg: Config,
     /// Speak replies to voice commands (GUI toggle; typed commands are never spoken).
@@ -158,12 +166,15 @@ impl Assistant {
             cams: Arc::new(Mutex::new(vec![])),
         });
         let guard = spawn_guard(emit, host.cancel.clone());
+        let cancel = host.cancel.clone();
         let fresh = Arc::new(AtomicBool::new(false));
         let (shown, sysinfo, cams, speak_w) = (cfg.clone(), host.sysinfo.clone(), host.cams.clone(), speak.clone());
         let (glasses_w, fresh_w) = (glasses.clone(), fresh.clone());
         let (phone_tools, location) = (host.phone_tools.clone(), host.location.clone());
         std::thread::spawn(move || {
-            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w, owner_ok_until: None, fresh: fresh_w };
+            let mut agent = Agent::new(cfg);
+            agent.expires = false; // the chat keeps its conversation until the user starts a new one
+            let mut w = Worker { agent, host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w, owner_ok_until: None, fresh: fresh_w };
             // Load models up front so the first "sora …" isn't lost to a multi-second model load.
             if let Stt::Local(path) = &w.agent.cfg.stt {
                 let path = path.clone();
@@ -196,7 +207,7 @@ impl Assistant {
                 }
             }
         });
-        Self { jobs, rx, cfg: shown, speak, glasses, guard, photo, sysinfo, cams, phone_tools, location, extra, fresh }
+        Self { jobs, cancel, rx, cfg: shown, speak, glasses, guard, photo, sysinfo, cams, phone_tools, location, extra, fresh }
     }
 
     pub fn send(&self, j: Job) {
@@ -721,10 +732,29 @@ impl Worker {
                 self.agent.reset();
                 self.emit(Out::Log("🆕 percakapan baru".into()));
             }
+            self.emit(Out::Session { id: self.agent.session_id().into(), turns: None });
         }
         let (text, mark) = match job {
             Job::Reset => {
                 self.agent.reset();
+                self.emit(Out::Session { id: self.agent.session_id().into(), turns: Some("[]".into()) });
+                return Ok(Next::Idle);
+            }
+            Job::Open { id } => {
+                match sora_core::sessions::load(&self.agent.cfg, &self.http, &id) {
+                    Ok((started, turns)) => {
+                        self.agent.open(&id, started, &turns);
+                        self.emit(Out::Session { id, turns: Some(serde_json::Value::Array(turns).to_string()) });
+                    }
+                    Err(e) => self.emit(Out::Log(format!("⚠ buka percakapan: {e}"))),
+                }
+                return Ok(Next::Idle);
+            }
+            Job::Speak { text } => {
+                if let Some(e) = self.agent.cfg.tts.clone() {
+                    self.host.cancel.store(false, Ordering::Relaxed);
+                    speech::say(&self.http, &*self.host, &ReplyOut::Laptop, &e, &self.agent.cfg.voice, &text);
+                }
                 return Ok(Next::Idle);
             }
             Job::EnrollStart => {

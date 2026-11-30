@@ -27,14 +27,19 @@ impl Host for PhoneHost {
             Event::Usage { .. } | Event::Photo(_) => {}
             Event::Reply(s) => {
                 log(format!("Sora: {s}"));
+                super::chat::shown(&s);
                 with_view(|v| v.reply = s);
             }
             Event::Tool(s) => {
                 let a = sora_core::agent::activity(s.split_whitespace().next().unwrap_or_default());
                 log(s);
+                super::chat::activity(a);
                 with_view(|v| v.activity = a.into());
             }
-            Event::ReplyPart(s) => with_view(|v| v.reply = s),
+            Event::ReplyPart(s) => {
+                super::chat::part(&s);
+                with_view(|v| v.reply = s);
+            }
             Event::Status(s) | Event::Log(s) => log(s),
         }
     }

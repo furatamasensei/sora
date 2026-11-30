@@ -140,6 +140,18 @@ pub struct Agent {
     unsaved: bool,
     /// The town of the user's last known position, for the prompt.
     towns: crate::place::Towns,
+    /// Starts over after `SESSION_MAX` (voice talks); the app's chat keeps its conversation until the user starts a
+    /// new one, so it turns this off.
+    pub expires: bool,
+}
+
+/// One conversation lifted out of the agent (the assistant card's own talk runs meanwhile), put back whole.
+pub struct Conversation {
+    history: Vec<Value>,
+    session: String,
+    started: Instant,
+    vault: crate::redact::Vault,
+    saved_at: Option<u64>,
 }
 
 /// The tool the model calls when the user means to end the talk, in any language.
@@ -151,7 +163,45 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default() }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true }
+    }
+
+    /// The current conversation's id (its key in `/sessions`).
+    pub fn session_id(&self) -> &str {
+        &self.session
+    }
+
+    /// Continues the stored conversation `id` (started at `started`, Unix seconds): its turns become the memory.
+    pub fn open(&mut self, id: &str, started: u64, turns: &[Value]) {
+        self.reset();
+        self.session = id.into();
+        self.saved_at = Some(started);
+        self.history = turns
+            .iter()
+            .filter_map(|t| {
+                let role = t["role"].as_str().filter(|r| ["user", "assistant"].contains(r))?;
+                Some(json!({"role": role, "content": t["text"].as_str()?}))
+            })
+            .collect();
+    }
+
+    /// Sets the current conversation aside and starts an empty one.
+    pub fn take_conversation(&mut self) -> Conversation {
+        let c = Conversation {
+            history: std::mem::take(&mut self.history),
+            session: std::mem::take(&mut self.session),
+            started: self.started,
+            vault: std::mem::take(&mut self.vault),
+            saved_at: self.saved_at,
+        };
+        self.reset();
+        c
+    }
+
+    /// Brings back a conversation set aside with `take_conversation`.
+    pub fn put_conversation(&mut self, c: Conversation) {
+        self.reset();
+        (self.history, self.session, self.started, self.vault, self.saved_at) = (c.history, c.session, c.started, c.vault, c.saved_at);
     }
 
     pub fn reset(&mut self) {
@@ -166,7 +216,7 @@ impl Agent {
 
     /// Starts over when the conversation is older than `SESSION_MAX`; true when it did.
     fn expire_session(&mut self) -> bool {
-        let over = self.started.elapsed() > SESSION_MAX;
+        let over = self.expires && self.started.elapsed() > SESSION_MAX;
         if over {
             self.reset();
         }
@@ -644,6 +694,34 @@ mod tests {
         assert_eq!(r.as_deref(), Some("Pelangi muncul saat hujan."));
         let parts: Vec<String> = h.events.lock().unwrap().iter().filter_map(|e| if let Event::ReplyPart(t) = e { Some(t.clone()) } else { None }).collect();
         assert_eq!(parts, ["Pelangi ", "Pelangi muncul ", "Pelangi muncul saat hujan."], "each step is the text so far");
+    }
+
+    #[test]
+    fn an_opened_session_is_continued_and_saved_under_its_own_id() {
+        let net = Script::new(vec![done("Milo, kucingmu.")]);
+        let mut a = signed_in_agent();
+        let turns = [json!({"role": "user", "text": "nama kucingku Milo"}), json!({"role": "assistant", "text": "Oke, aku ingat."})];
+        a.open("sora-old", 100, &turns);
+        assert_eq!(a.session_id(), "sora-old");
+        a.ask(&net, &FakeHost::default(), "siapa nama kucingku?".into(), &mut |_| {}).unwrap();
+        assert_eq!(a.history.len(), 4, "the opened turns are the memory: {:?}", a.history);
+        assert_eq!(a.history[0]["content"], "nama kucingku Milo");
+        a.save_session(&net, &FakeHost::default());
+        let log = net.sessions.lock().unwrap().clone();
+        assert_eq!(log.len(), 1, "an existing session is only written: {log:?}");
+        assert!(log[0].contains("\"sora-old\"") && log[0].contains("\"started\":100"), "{log:?}");
+    }
+
+    #[test]
+    fn a_conversation_set_aside_comes_back_whole() {
+        let mut a = Agent::new(cfg());
+        a.open("app-chat", 5, &[json!({"role": "user", "text": "halo"})]);
+        let app = a.take_conversation();
+        assert_ne!(a.session_id(), "app-chat", "the card gets its own talk");
+        assert!(a.history.is_empty());
+        a.put_conversation(app);
+        assert_eq!(a.session_id(), "app-chat");
+        assert_eq!(a.history.len(), 1);
     }
 
     #[test]

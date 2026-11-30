@@ -33,6 +33,26 @@ pub enum UiCommand {
     UseMic { name: String },
     /// Keep the silent default mic (muted on purpose): stop offering.
     KeepMic,
+    /// Chat: continue the stored conversation `id` (its turns become Sora's memory).
+    OpenSession { id: String },
+    /// Chat: voice mode on (listen now, replies spoken) or off (text mode, the mic closed).
+    Voice { on: bool },
+    /// Chat: read this reply aloud once.
+    Speak { text: String },
+    /// Chat: stop the reply being written, or the reading aloud.
+    Stop,
+}
+
+/// The chat page's events, phone and desktop alike (contract: specs/003-chat-composer/contracts/chat-signals.md).
+/// Per exchange: `user` → `start` → (`activity` | `part`)* → `done` | `stopped` | `failed`; `session` when a conversation
+/// is opened or started (`turns` = its messages as JSON); `mode` = `text` | `voice`.
+#[derive(Serialize, RustSignal)]
+pub struct ChatEvent {
+    pub kind: String,
+    pub session: String,
+    pub id: u32,
+    pub text: String,
+    pub turns: String,
 }
 
 /// Snapshot of the whole UI, sent ~10×/s.
@@ -173,8 +193,18 @@ pub enum PhoneCommand {
     VerifyGlasses { id: u32, frames: u32, feats: String, voiceprint: String },
     /// The phone's assistant card (system gesture) opened or closed: while open the mic is on and Sora listens at once.
     Assist { on: bool },
-    /// Typed in the assistant card (the owner can't talk, e.g. in public): answered in text only, never spoken.
+    /// Typed in the assistant card or the chat: answered in text only, never spoken.
     Type { text: String },
+    /// Chat: a new empty conversation (Sora forgets the current one).
+    NewSession,
+    /// Chat: continue the stored conversation `id`.
+    OpenSession { id: String },
+    /// Chat: voice mode on (listen now, replies spoken) or off (text mode, the mic closed).
+    Voice { on: bool },
+    /// Chat: read this reply aloud once.
+    Speak { text: String },
+    /// Chat: stop the reply being written, or the reading aloud.
+    Stop,
 }
 
 /// What was on screen when the assistant card opened: its visible text and the app's web link; the binary is a JPEG

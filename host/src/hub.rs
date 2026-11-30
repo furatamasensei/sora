@@ -43,6 +43,29 @@ pub enum ListenView {
     Busy,
 }
 
+/// One chat-page event (the hub crate sends it as `ChatEvent`; contract: specs/003-chat-composer/contracts/chat-signals.md).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChatEv {
+    pub kind: &'static str,
+    pub session: String,
+    pub id: u32,
+    pub text: String,
+    pub turns: String,
+}
+
+/// Where the chat page is in the current conversation.
+#[derive(Default)]
+struct ChatState {
+    session: String,
+    next: u32,
+    reply: u32,
+    shown: String,
+    /// A reply is being written for a turn the chat showed.
+    replying: bool,
+    stopped: bool,
+    failed: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChatKind {
     User,
@@ -169,6 +192,10 @@ pub struct MicView {
 }
 
 pub struct Hub {
+    /// Voice mode (the chat's mic button): listening without a wake word. Off, the computer ignores speech.
+    voice_mode: bool,
+    chat_state: ChatState,
+    chat_out: Vec<ChatEv>,
     notify: Notify,
     session_env: String,
     ports: Vec<String>,
@@ -289,6 +316,9 @@ impl Hub {
         let ports = link::list_ports();
         let port = link::usb_port().unwrap_or_default();
         let mut hub = Self {
+            voice_mode: false,
+            chat_state: ChatState::default(),
+            chat_out: vec![],
             devices: crate::devices::watch(notify.clone()),
             presence: Presence::spawn(notify.clone(), env_var("PRESENCE_RSSI").and_then(|v| v.parse().ok()).unwrap_or(-85.0)),
             ai: assistant::load_config().map(|c| assistant::Assistant::spawn(c, notify.clone())),
@@ -441,11 +471,75 @@ impl Hub {
         self.notice = None;
     }
 
+    fn chat_ev(&mut self, kind: &'static str, id: u32, text: &str, turns: &str) {
+        let session = self.chat_state.session.clone();
+        self.chat_out.push(ChatEv { kind, session, id, text: text.into(), turns: turns.into() });
+    }
+
+    /// The user's words (typed or heard) and Sora starting her reply.
+    fn chat_user(&mut self, text: &str) {
+        let c = &mut self.chat_state;
+        let u = c.next;
+        (c.next, c.reply, c.replying, c.stopped, c.failed) = (u + 2, u + 1, true, false, false);
+        c.shown.clear();
+        self.chat_ev("user", u, text, "");
+        self.chat_ev("start", u + 1, "", "");
+    }
+
+    /// The chat page's events since the last call.
+    pub fn take_chat(&mut self) -> Vec<ChatEv> {
+        std::mem::take(&mut self.chat_out)
+    }
+
+    /// Continue the stored conversation `id`.
+    pub fn open_session(&mut self, id: String) {
+        if let Ok(a) = &self.ai {
+            a.send(Job::Open { id });
+        }
+    }
+
+    /// Read a reply aloud once.
+    pub fn speak(&mut self, text: String) {
+        if let Ok(a) = &self.ai {
+            a.send(Job::Speak { text });
+        }
+    }
+
+    /// Stop the reply being written or spoken.
+    pub fn stop(&mut self) {
+        if let Ok(a) = &self.ai {
+            a.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+            self.chat_state.stopped = self.chat_state.replying;
+        }
+    }
+
+    /// Voice mode on: listen now, no wake word. Off: back to text mode, speech ignored.
+    pub fn voice(&mut self, on: bool) {
+        self.voice_mode = on;
+        if on {
+            self.wake_at = Some(Instant::now());
+            if self.listen != Listen::Busy {
+                self.listen = Listen::Awake(Instant::now() + LISTEN_FOR);
+            }
+        } else if self.listen != Listen::Busy {
+            self.listen = Listen::Idle;
+        }
+        self.chat_ev("mode", 0, if on { "voice" } else { "text" }, "");
+    }
+
+    /// Voice mode ends with the talk (silence, "makasih", Sora closing it).
+    fn end_voice(&mut self) {
+        if std::mem::take(&mut self.voice_mode) {
+            self.chat_ev("mode", 0, "text", "");
+        }
+    }
+
     /// A typed command (gets a photo from this moment if the camera is up).
     pub fn send_text(&mut self, text: String) {
         if text.trim().is_empty() || self.listen == Listen::Busy {
             return;
         }
+        self.chat_user(&text);
         self.chat.push(ChatItem { kind: ChatKind::User, text: text.clone(), photo: None });
         let mark = self.mark_at(0.0);
         if let Ok(a) = &self.ai {
@@ -790,6 +884,7 @@ impl Hub {
                 self.listen = Listen::Idle;
                 self.wake_at = None;
                 self.kws_woke = false;
+                self.end_voice(); // silence until the window ran out ends voice mode
             }
         }
     }
@@ -1227,6 +1322,10 @@ impl Hub {
             self.flush_barge();
             return;
         }
+        // text mode (the chat's default): no wake word, speech is ignored until the mic button
+        if self.listen == Listen::Idle && !self.voice_mode {
+            return;
+        }
         if self.listen == Listen::Idle && self.ai.is_ok() {
             if let Ok(a) = &self.ai {
                 a.new_session();
@@ -1379,11 +1478,40 @@ impl Hub {
         match e {
             Out::Status(s) => self.ai_status = Some(s),
             Out::Log(s) => self.log(s),
-            Out::Heard(t) => self.chat.push(chat(ChatKind::User, format!("🎤 {t}"))),
-            Out::Tool(t) => self.chat.push(chat(ChatKind::Tool, t)),
-            Out::Reply(t) => self.chat.push(chat(ChatKind::Bot, t)),
-            Out::ReplyPart(_) => {} // the chat page shows it (desktop.rs)
+            Out::Heard(t) => {
+                self.chat_user(&t);
+                self.chat.push(chat(ChatKind::User, format!("🎤 {t}")));
+            }
+            Out::Tool(t) => {
+                if self.chat_state.replying {
+                    let a = sora_core::agent::activity(t.split_whitespace().next().unwrap_or_default());
+                    let r = self.chat_state.reply;
+                    self.chat_ev("activity", r, a, "");
+                }
+                self.chat.push(chat(ChatKind::Tool, t));
+            }
+            Out::Reply(t) => {
+                self.chat_state.shown = t.clone();
+                self.chat.push(chat(ChatKind::Bot, t));
+            }
+            Out::ReplyPart(t) => {
+                if self.chat_state.replying {
+                    let r = self.chat_state.reply;
+                    self.chat_ev("part", r, &t, "");
+                    self.chat_state.shown = t;
+                }
+            }
+            Out::Session { id, turns } => {
+                if self.chat_state.session != id || turns.is_some() {
+                    let n = turns.as_deref().and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok()).and_then(|v| v.as_array().map(Vec::len)).unwrap_or(0) as u32;
+                    self.chat_state = ChatState { session: id, next: n, ..Default::default() };
+                }
+                if let Some(t) = turns {
+                    self.chat_ev("session", 0, "", &t);
+                }
+            }
             Out::Error(e) => {
+                self.chat_state.failed |= self.chat_state.replying;
                 // also to the log: the chat panel that showed these is gone from the UI
                 self.log(format!("⚠ {e}"));
                 self.chat.push(chat(ChatKind::Error, e));
@@ -1391,6 +1519,19 @@ impl Hub {
             Out::Photo(jpeg) => self.chat.push(ChatItem { kind: ChatKind::Photo, text: String::new(), photo: Some(Arc::new(jpeg)) }),
             Out::Done(next) => {
                 self.ai_status = None;
+                if std::mem::take(&mut self.chat_state.replying) {
+                    let (r, t) = (self.chat_state.reply, self.chat_state.shown.clone());
+                    if self.chat_state.failed {
+                        self.chat_ev("failed", r, "Maaf, Sora gagal menjawab. Coba kirim lagi.", "");
+                    } else if self.chat_state.stopped {
+                        self.chat_ev("stopped", r, &t, "");
+                    } else {
+                        self.chat_ev("done", r, &t, "");
+                    }
+                }
+                if matches!(next, Next::Idle) {
+                    self.end_voice(); // "makasih", or Sora closed the talk
+                }
                 let pending = self.pending.take();
                 match next {
                     Next::Idle => {

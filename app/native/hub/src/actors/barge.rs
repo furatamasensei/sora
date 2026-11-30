@@ -76,10 +76,10 @@ mod tests {
     use std::sync::Arc;
 
     #[test]
-    fn the_assistant_gesture_opens_the_mic_out_of_front_and_with_glasses() {
-        assert!(ear_on(true, true, false, false), "in front, phone is the brain");
-        assert!(!ear_on(false, true, false, false), "in the background the mic stays closed");
-        assert!(!ear_on(true, false, false, false), "glasses are the brain");
+    fn the_mic_opens_only_for_voice_mode_the_card_or_the_voice_setup() {
+        assert!(!ear_on(true, false, false, false), "text mode (the chat's default): closed even in front, no wake word");
+        assert!(ear_on(true, true, false, false), "voice mode in the app");
+        assert!(!ear_on(false, true, false, false), "voice mode never listens in the background");
         assert!(ear_on(true, false, true, false), "recording the voice");
         assert!(ear_on(false, false, false, true), "an assistant session: any app in front, glasses linked or not");
     }
