@@ -34,7 +34,7 @@ direction or the amount is unclear.
 
 - add: `{"added": {id, who, dir, amount, due?}}`
 - pay: `{"paid": amount, "who", "left"}`. When `left` is 0 it also adds `"lunas": true`.
-- settle: `{"settled": {id, who, paid_now}}`
+- settle: as pay, with the whole amount left, so the reply ends with `"lunas": true`
 - list: `{"piutang_total", "hutang_total", "debts": [{id, who, dir, amount, left, due?, late?}]}` (open only)
 - update and delete: `{"updated": ...}` / `{"deleted": ...}`
 - Several debts match:

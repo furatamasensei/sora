@@ -19,13 +19,13 @@ money arithmetic here.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T002 Server: accept the Debt entry and the transaction `debt` link in `fin_ok`, `server/src/settings.rs`:
+- [X] T002 Server: accept the Debt entry and the transaction `debt` link in `fin_ok`, `server/src/settings.rs`:
   - Rules come from data-model.md `Debt.who`, `Debt.dir`, `Debt.amount`, `Debt.at`, `Debt.due`, `Debt.note`,
     `Debt.pays`, `Debt.updated`, `Payment.id`, `Payment.amount`, `Payment.at`.
   - The sum of the payments must not exceed `Debt.amount`.
   - A transaction may carry the optional `debt` string (data-model.md Loan money record).
   - Tests in the same file cover: valid, over-paid, wrong `dir`, extra key, a txn with `debt`.
-- [ ] T003 [P] Core: add the `"Pinjaman"` category in `core/src/finance.rs`, accepted for both `in` and `out`
+- [X] T003 [P] Core: add the `"Pinjaman"` category in `core/src/finance.rs`, accepted for both `in` and `out`
   mirror records. Make the `summary` action skip it (income, spending, by category, budgets). Extend the
   finance tests: a Pinjaman txn leaves the summary unchanged.
 - [ ] T004 [P] App model: add `Debt` and `Payment` in `app/lib/features/finance/data/debt.dart`:
@@ -43,7 +43,7 @@ money arithmetic here.
 **Goal**: add, pay, settle, list, update and delete debts through Sora.
 **Independent test**: quickstart §2 steps 1–4.
 
-- [ ] T006 [US1] Core tool in `core/src/debts.rs`:
+- [X] T006 [US1] Core tool in `core/src/debts.rs`:
   - The `spec()` and `run()` follow contracts/hutang-tool.md: actions add/pay/settle/list/update/delete,
     person matching as in research R3, and the `pilih` reply when several debts match.
   - Each change is one PUT through `finance::call` holding the debt and its mirror records (data-model.md Loan
@@ -52,7 +52,7 @@ money arithmetic here.
 - [ ] T007 [US1] Register `hutang` in `core/src/tools.rs` (only when signed in, beside `keuangan`; update the
   `tool_specs` test) and `pub mod debts` in `core/src/lib.rs`. Add one line to `rich_ui::PROMPT` or the agent
   prompt only if needed to stop the model from also calling `keuangan` for loans; check this on the phone first.
-- [ ] T008 [US1] Tests in `core/src/debts.rs`, using a fake `/finance` like `finance.rs`'s `Fin`:
+- [X] T008 [US1] Tests in `core/src/debts.rs`, using a fake `/finance` like `finance.rs`'s `Fin`:
   - add piutang → debt + `_0` out-record;
   - pay 200k → `left` 300k + in-record;
   - over-payment refused, nothing written;
