@@ -28,6 +28,7 @@ class ChatMessage {
     this.activity = '',
     this.saved = '',
     this.rating = '',
+    this.attachment,
   });
 
   /// The hub's message number in this conversation; -1 = typed here and not echoed by the hub yet.
@@ -45,6 +46,9 @@ class ChatMessage {
   /// '', 'up' or 'down'.
   final String rating;
 
+  /// The photo or file the user sent with this message (shown in the bubble; not kept in stored conversations).
+  final Attachment? attachment;
+
   ChatMessage copyWith({int? id, String? text, ReplyStatus? status, String? activity, String? saved, String? rating}) =>
       ChatMessage(
         id: id ?? this.id,
@@ -54,6 +58,7 @@ class ChatMessage {
         activity: activity ?? this.activity,
         saved: saved ?? this.saved,
         rating: rating ?? this.rating,
+        attachment: attachment,
       );
 }
 
@@ -83,18 +88,20 @@ class ChatCubit extends Cubit<ChatState> {
   final Rate? _rate;
   late final StreamSubscription<ChatEvent> _sub;
 
-  void send(String text) {
-    final t = text.trim();
-    if (t.isEmpty || state.writing) return;
+  /// Sends the words, and a photo or file with them (words may then be empty).
+  void send(String text, {Attachment? attachment}) {
+    var t = text.trim();
+    if ((t.isEmpty && attachment == null) || state.writing) return;
+    if (t.isEmpty) t = attachment!.isImage ? 'Lihat foto ini.' : 'Lihat file ini.';
     emit(
       state.copyWith(
         messages: [
           ...state.messages,
-          ChatMessage(id: -1, fromUser: true, text: t),
+          ChatMessage(id: -1, fromUser: true, text: t, attachment: attachment),
         ],
       ),
     );
-    _bridge.send(t);
+    _bridge.send(t, attachment: attachment);
   }
 
   void stop() => _bridge.stop();

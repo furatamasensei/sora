@@ -52,8 +52,23 @@ class HomePage extends StatelessWidget {
   );
 }
 
-class _Home extends StatelessWidget {
+class _Home extends StatefulWidget {
   const _Home();
+
+  @override
+  State<_Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<_Home> {
+  /// The orb's place in the app bar once the chat has messages, and whether it is flying there (or back).
+  final _barSlot = GlobalKey();
+  final _flying = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _flying.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -61,10 +76,12 @@ class _Home extends StatelessWidget {
     body: SafeArea(
       child: Stack(
         children: [
-          const Column(
+          Column(
             children: [
-              _TopBar(),
-              Expanded(child: ChatView(empty: _Greeting())),
+              _TopBar(orbSlot: _barSlot, flying: _flying),
+              Expanded(
+                child: ChatView(empty: const _Greeting(), barSlot: _barSlot, flying: _flying),
+              ),
             ],
           ),
           const _Notice(),
@@ -78,7 +95,9 @@ class _Home extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar();
+  const _TopBar({required this.orbSlot, required this.flying});
+  final GlobalKey orbSlot;
+  final ValueNotifier<bool> flying;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +111,19 @@ class _TopBar extends StatelessWidget {
             icon: const Icon(TablerIcons.menu2, size: 20),
             onPressed: () => Scaffold.of(context).openDrawer(),
           ),
-          const SizedBox(width: 4),
+          // the orb comes up here from the empty chat with the first message
+          SizedBox.square(
+            key: orbSlot,
+            dimension: 34,
+            child: BlocSelector<ChatCubit, ChatState, bool>(
+              selector: (s) => s.messages.isNotEmpty,
+              builder: (context, talking) => ValueListenableBuilder(
+                valueListenable: flying,
+                builder: (context, f, _) => talking && !f ? const LiveOrb() : const SizedBox.shrink(),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           Text('Sora', style: Theme.of(context).textTheme.titleMedium),
           const Spacer(),
           if (wide) ...[

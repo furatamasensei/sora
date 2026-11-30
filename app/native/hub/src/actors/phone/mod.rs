@@ -81,6 +81,7 @@ pub fn start() {
     // a panic on a worker thread otherwise vanishes on Android (stderr goes nowhere)
     std::panic::set_hook(Box::new(|i| logcat(&format!("PANIC {i}"))));
     let (cmd_tx, cmd_rx) = channel::<Cmd>();
+    let send_tx = cmd_tx.clone();
     let (tool_tx, tool_rx) = channel();
     let _ = TOOL_TX.set(Mutex::new(tool_tx));
     std::thread::spawn(|| match Tract::load(MODEL) {
@@ -182,7 +183,6 @@ pub fn start() {
         }
     });
     // a chat message with an attachment: both through the same queue, so the file is there before the words
-    let send_tx = cmd_tx.clone();
     tokio::spawn(async move {
         let r = ChatSend::get_dart_signal_receiver();
         while let Some(p) = r.recv().await {

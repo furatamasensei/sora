@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/features/chat/data/chat_bridge.dart';
@@ -16,7 +18,8 @@ class FakeRater {
 class FakeBridge implements ChatBridge {
   final calls = <String>[];
   @override
-  void send(String text) => calls.add('send:$text');
+  void send(String text, {Attachment? attachment}) =>
+      calls.add('send:$text${attachment == null ? '' : '+${attachment.name}'}');
   @override
   void stop() => calls.add('stop');
   @override
@@ -137,5 +140,15 @@ void main() {
     expect(cubit.state.messages.last.rating, 'down');
     await cubit.rate(cubit.state.messages.last, 'up');
     expect(cubit.state.messages.last.rating, 'up', reason: 'changeable');
+  });
+
+  test('a photo goes with the words and stays on the message when the hub echoes it', () async {
+    final photo = Attachment(name: 'struk.jpg', mime: 'image/jpeg', bytes: Uint8List.fromList([1, 2]));
+    cubit.send('', attachment: photo);
+    expect(bridge.calls, ['send:Lihat foto ini.+struk.jpg'], reason: 'a photo alone gets plain words');
+    events.add(ev('user', id: 0, text: 'Lihat foto ini.'));
+    await flush();
+    expect(cubit.state.messages.single.attachment, same(photo));
+    expect(cubit.state.messages.single.id, 0);
   });
 }

@@ -1,7 +1,11 @@
 // The chat on Sora's home: the conversation (newest at the bottom, lazy) and the composer. Only this listens to the
 // chat cubit; a streaming reply rebuilds the list's visible rows, never the home page around it.
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
@@ -12,32 +16,39 @@ import '../../../core/widgets/shimmer.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../bloc/chat_cubit.dart';
+import '../data/chat_bridge.dart';
 import 'reply_text.dart';
 
 class ChatView extends StatefulWidget {
-  const ChatView({super.key, this.empty});
+  const ChatView({super.key, this.empty, required this.barSlot, required this.flying});
 
   /// Shown below the orb while the conversation has no messages (a greeting, or why Sora is not ready).
   final Widget? empty;
+
+  /// Where the orb sits in the app bar once the chat has messages; `flying` is true while it travels there or back
+  /// (the app bar hides its own orb meanwhile).
+  final GlobalKey barSlot;
+  final ValueNotifier<bool> flying;
 
   @override
   State<ChatView> createState() => _ChatViewState();
 }
 
-/// The orb is Sora's face in the chat, like a contact's picture in iMessage: above the greeting while the chat is
-/// empty, then beside her latest reply. When it changes place (the first reply, each new one) it flies there.
+/// The orb waits above the greeting in an empty chat and flies up to the app bar with the first message (and back
+/// down for a new conversation).
 class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin {
   final _stack = GlobalKey();
   final _emptySlot = GlobalKey();
-  final _replySlot = GlobalKey();
-  late final _fly = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
+  late final _fly = AnimationController(vsync: this, duration: const Duration(milliseconds: 560))
     ..addStatusListener((st) {
-      if (st == AnimationStatus.completed) setState(() => _flight = null);
+      if (st == AnimationStatus.completed) {
+        widget.flying.value = false;
+        setState(() => _flight = null);
+      }
     });
 
-  /// Where the orb was drawn last (global), the reply it sits by (-1 = the empty chat), and the flight in progress.
-  Rect? _lastRect;
-  int _at = -2;
+  /// Whether the orb was last in the empty chat (null = not drawn yet), and the flight in progress (global rects).
+  bool? _wasEmpty;
   (Rect, Rect)? _flight;
 
   @override
@@ -46,23 +57,29 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
     super.dispose();
   }
 
-  Rect? _rectOf(GlobalKey k) {
+  static Rect? _rectOf(GlobalKey k) {
     final box = k.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.attached || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
-  /// After each layout: remember where the orb is, and fly it when it moved to another place.
-  void _track(int at) {
+  /// When the chat turns empty or not: fly the orb between the greeting and the app bar.
+  void _track(bool empty) {
+    if (_wasEmpty == empty) return;
+    final was = _wasEmpty;
+    // where it is now, measured before this frame replaces the empty chat
+    final from = was == null ? null : _rectOf(was ? _emptySlot : widget.barSlot);
+    _wasEmpty = empty;
+    if (from == null) return;
+    widget.flying.value = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final to = _rectOf(at < 0 ? _emptySlot : _replySlot);
-      if (at != _at && _at != -2 && _lastRect != null && to != null) {
-        setState(() => _flight = (_lastRect!, to));
-        _fly.forward(from: 0);
+      final to = _rectOf(empty ? _emptySlot : widget.barSlot);
+      if (!mounted || to == null) {
+        widget.flying.value = false;
+        return;
       }
-      _at = at;
-      if (to != null) _lastRect = to;
+      setState(() => _flight = (from, to));
+      _fly.forward(from: 0);
     });
   }
 
@@ -73,22 +90,23 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
         child: IgnoreKeyboard(
           child: Stack(
             key: _stack,
+            // the orb flies over the app bar too
+            clipBehavior: Clip.none,
             children: [
               BlocBuilder<ChatCubit, ChatState>(
                 buildWhen: (a, b) => a.messages != b.messages,
                 builder: (context, s) {
                   final m = s.messages;
-                  final latest = m.lastIndexWhere((x) => !x.fromUser);
-                  _track(latest < 0 ? -1 : m[latest].id);
+                  _track(m.isEmpty);
                   if (m.isEmpty) {
                     return Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox.square(
-                            key: _emptySlot,
-                            dimension: 120,
-                            child: Opacity(opacity: _flight == null ? 1 : 0, child: const LiveOrb()),
+                          ValueListenableBuilder(
+                            valueListenable: widget.flying,
+                            builder: (context, flying, child) => Opacity(opacity: flying ? 0 : 1, child: child),
+                            child: SizedBox.square(key: _emptySlot, dimension: 120, child: const LiveOrb()),
                           ),
                           if (widget.empty != null) widget.empty!,
                         ],
@@ -98,17 +116,15 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
                   return ListView.builder(
                     // newest at the bottom and kept in view while it grows, unless the user scrolled up
                     reverse: true,
-                    padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                     itemCount: m.length,
                     itemBuilder: (context, i) {
                       final at = m.length - 1 - i;
                       final msg = m[at];
-                      final question = msg.fromUser ? null : _questionBefore(m, at);
                       return _Row(
                         key: ValueKey('${msg.fromUser}-${msg.id}-$at'),
                         message: msg,
-                        question: question,
-                        orb: at == latest ? (key: _replySlot, visible: _flight == null) : null,
+                        question: msg.fromUser ? null : _questionBefore(m, at),
                       );
                     },
                   );
@@ -118,14 +134,10 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
                 AnimatedBuilder(
                   animation: _fly,
                   builder: (context, _) {
-                    final origin =
-                        (_stack.currentContext?.findRenderObject() as RenderBox?)?.localToGlobal(Offset.zero) ??
-                        Offset.zero;
-                    final r = Rect.lerp(
-                      _flight!.$1,
-                      _flight!.$2,
-                      Curves.easeInOutCubic.transform(_fly.value),
-                    )!.shift(-origin);
+                    final box = _stack.currentContext?.findRenderObject() as RenderBox?;
+                    final origin = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+                    final t = Curves.easeInOutCubic.transform(_fly.value);
+                    final r = Rect.lerp(_flight!.$1, _flight!.$2, t)!.shift(-origin);
                     return Positioned.fromRect(
                       rect: r,
                       child: const IgnorePointer(child: LiveOrb()),
@@ -163,12 +175,9 @@ class LiveOrb extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.message, this.question, this.orb});
+  const _Row({super.key, required this.message, this.question});
   final ChatMessage message;
   final String? question;
-
-  /// Sora's latest reply carries the orb beside it.
-  final ({GlobalKey key, bool visible})? orb;
 
   @override
   Widget build(BuildContext context) {
@@ -177,72 +186,70 @@ class _Row extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= wideLayout;
     final maxW = wide ? 640.0 : MediaQuery.sizeOf(context).width * 0.82;
     if (m.fromUser) {
+      final a = m.attachment;
       return Align(
         alignment: Alignment.centerRight,
-        child: Container(
+        child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxW),
-          margin: const EdgeInsets.symmetric(vertical: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(color: t.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(20)),
-          child: SelectableText(
-            m.text,
-            style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onPrimaryContainer),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (a != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: a.isImage
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.memory(a.bytes, height: 180, fit: BoxFit.cover, cacheHeight: 540),
+                        )
+                      : _FileChip(a),
+                ),
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: t.colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: SelectableText(
+                  m.text,
+                  style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onPrimaryContainer),
+                ),
+              ),
+            ],
           ),
         ),
       );
     }
     final waiting = m.status == ReplyStatus.writing && m.text.isEmpty;
-    final face = orb;
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: wide ? 760 : double.infinity),
+        constraints: BoxConstraints(maxWidth: wide ? 720 : double.infinity),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // every reply keeps the orb's column, so the texts line up; only the latest shows it
-              SizedBox(
-                width: 36,
-                child: face == null
-                    ? null
-                    : SizedBox.square(
-                        key: face.key,
-                        dimension: 30,
-                        child: Opacity(opacity: face.visible ? 1 : 0, child: const LiveOrb()),
-                      ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (waiting)
-                      Shimmer(child: Text(m.activity.isEmpty ? 'Berpikir…' : m.activity, style: t.textTheme.bodyLarge))
-                    else if (m.status == ReplyStatus.failed)
-                      Text(m.text, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error))
-                    else
-                      ReplyText(m.text, style: t.textTheme.bodyLarge),
-                    if (m.status == ReplyStatus.stopped)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          'Dihentikan',
-                          style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline),
-                        ),
-                      ),
-                    if (m.status == ReplyStatus.failed && question != null)
-                      TextButton.icon(
-                        onPressed: () => context.read<ChatCubit>().send(question!),
-                        icon: const Icon(TablerIcons.refresh, size: 18),
-                        label: const Text('Kirim ulang'),
-                      ),
-                    if ((m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty)
-                      _Actions(message: m),
-                  ],
+              if (waiting)
+                Shimmer(child: Text(m.activity.isEmpty ? 'Berpikir…' : m.activity, style: t.textTheme.bodyLarge))
+              else if (m.status == ReplyStatus.failed)
+                Text(m.text, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error))
+              else
+                ReplyText(m.text, style: t.textTheme.bodyLarge),
+              if (m.status == ReplyStatus.stopped)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('Dihentikan', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline)),
                 ),
-              ),
+              if (m.status == ReplyStatus.failed && question != null)
+                TextButton.icon(
+                  onPressed: () => context.read<ChatCubit>().send(question!),
+                  icon: const Icon(TablerIcons.refresh, size: 18),
+                  label: const Text('Kirim ulang'),
+                ),
+              if ((m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty)
+                _Actions(message: m),
             ],
           ),
         ),
@@ -251,7 +258,24 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// Copy and read aloud under a finished reply.
+/// A file attachment: its kind's icon and name.
+class _FileChip extends StatelessWidget {
+  const _FileChip(this.a, {this.onRemove});
+  final Attachment a;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) => InputChip(
+    avatar: Icon(a.mime == 'application/pdf' ? TablerIcons.fileTypePdf : TablerIcons.file, size: 18),
+    label: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 200),
+      child: Text(a.name, overflow: TextOverflow.ellipsis),
+    ),
+    onDeleted: onRemove,
+  );
+}
+
+/// Copy, rate and read aloud under a finished reply.
 class _Actions extends StatelessWidget {
   const _Actions({required this.message});
   final ChatMessage message;
@@ -302,7 +326,7 @@ class _Actions extends StatelessWidget {
   }
 }
 
-/// The text field, send (stop while Sora writes) and the mic for voice mode.
+/// The text field with an attachment button, send (stop while Sora writes) and the mic for voice mode.
 class _Composer extends StatefulWidget {
   const _Composer();
 
@@ -312,6 +336,10 @@ class _Composer extends StatefulWidget {
 
 class _ComposerState extends State<_Composer> {
   final _text = TextEditingController();
+  Attachment? _attached;
+
+  /// The largest file sent to Sora (the model reads it whole).
+  static const _maxBytes = 15 * 1024 * 1024;
 
   @override
   void dispose() {
@@ -321,14 +349,85 @@ class _ComposerState extends State<_Composer> {
 
   void _send() {
     final cubit = context.read<ChatCubit>();
-    if (_text.text.trim().isEmpty || cubit.state.writing) return;
-    cubit.send(_text.text);
+    if ((_text.text.trim().isEmpty && _attached == null) || cubit.state.writing) return;
+    cubit.send(_text.text, attachment: _attached);
     _text.clear();
+    setState(() => _attached = null);
   }
+
+  Future<void> _pick() async {
+    final source = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(TablerIcons.photo),
+              title: const Text('Foto dari galeri'),
+              onTap: () => Navigator.pop(context, 'gallery'),
+            ),
+            // a computer has no camera picker
+            if (Platform.isAndroid)
+              ListTile(
+                leading: const Icon(TablerIcons.camera),
+                title: const Text('Ambil foto'),
+                onTap: () => Navigator.pop(context, 'camera'),
+              ),
+            ListTile(
+              leading: const Icon(TablerIcons.file),
+              title: const Text('File atau PDF'),
+              onTap: () => Navigator.pop(context, 'file'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+    final a = await (source == 'file'
+        ? _file()
+        : _photo(source == 'camera' ? ImageSource.camera : ImageSource.gallery));
+    if (!mounted || a == null) return;
+    if (a.bytes.length > _maxBytes) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('File terlalu besar (maks. 15 MB)')));
+      return;
+    }
+    setState(() => _attached = a);
+  }
+
+  static Future<Attachment?> _photo(ImageSource source) async {
+    // a phone photo is several MB: 1600 px is plenty to read a receipt
+    final x = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
+    if (x == null) return null;
+    return Attachment(name: x.name, mime: x.mimeType ?? _mimeOf(x.name), bytes: await x.readAsBytes());
+  }
+
+  static Future<Attachment?> _file() async {
+    final f = (await FilePicker.pickFiles()).firstOrNull;
+    if (f == null) return null;
+    return Attachment(name: f.name, mime: _mimeOf(f.name), bytes: await f.readAsBytes());
+  }
+
+  static String _mimeOf(String name) => switch (name.split('.').last.toLowerCase()) {
+    'pdf' => 'application/pdf',
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'png' => 'image/png',
+    'webp' => 'image/webp',
+    'heic' => 'image/heic',
+    'txt' || 'md' || 'csv' => 'text/plain',
+    'json' => 'application/json',
+    'mp3' => 'audio/mpeg',
+    'm4a' => 'audio/mp4',
+    'wav' => 'audio/wav',
+    'ogg' => 'audio/ogg',
+    _ => 'application/octet-stream',
+  };
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final a = _attached;
     return SafeArea(
       top: false,
       child: Padding(
@@ -338,49 +437,87 @@ class _ComposerState extends State<_Composer> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+              padding: const EdgeInsets.fromLTRB(4, 4, 6, 4),
               decoration: BoxDecoration(
                 color: t.colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(28),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _text,
-                      minLines: 1,
-                      maxLines: 5,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: const InputDecoration(hintText: 'Tanya Sora', border: InputBorder.none),
+                  if (a != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+                      child: a.isImage
+                          ? Stack(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.memory(
+                                    a.bytes,
+                                    height: 72,
+                                    width: 72,
+                                    fit: BoxFit.cover,
+                                    cacheHeight: 216,
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 2,
+                                  right: 2,
+                                  child: IconButton.filledTonal(
+                                    tooltip: 'Hapus lampiran',
+                                    visualDensity: VisualDensity.compact,
+                                    iconSize: 14,
+                                    icon: const Icon(TablerIcons.x),
+                                    onPressed: () => setState(() => _attached = null),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : _FileChip(a, onRemove: () => setState(() => _attached = null)),
                     ),
-                  ),
-                  BlocSelector<ChatCubit, ChatState, bool>(
-                    selector: (s) => s.writing,
-                    builder: (context, writing) => Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Mode suara',
-                          icon: const Icon(TablerIcons.microphone),
-                          onPressed: () => context.read<ChatCubit>().setVoice(true),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      IconButton(tooltip: 'Lampirkan', icon: const Icon(TablerIcons.plus), onPressed: _pick),
+                      Expanded(
+                        child: TextField(
+                          controller: _text,
+                          minLines: 1,
+                          maxLines: 5,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _send(),
+                          decoration: const InputDecoration(hintText: 'Tanya Sora', border: InputBorder.none),
                         ),
-                        writing
-                            ? IconButton.filled(
-                                style: strongAction,
-                                tooltip: 'Hentikan',
-                                icon: const Icon(TablerIcons.playerStopFilled),
-                                onPressed: context.read<ChatCubit>().stop,
-                              )
-                            : IconButton.filled(
-                                style: strongAction,
-                                tooltip: 'Kirim',
-                                icon: const Icon(TablerIcons.arrowUp),
-                                onPressed: _send,
-                              ),
-                      ],
-                    ),
+                      ),
+                      BlocSelector<ChatCubit, ChatState, bool>(
+                        selector: (s) => s.writing,
+                        builder: (context, writing) => Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Mode suara',
+                              icon: const Icon(TablerIcons.microphone),
+                              onPressed: () => context.read<ChatCubit>().setVoice(true),
+                            ),
+                            writing
+                                ? IconButton.filled(
+                                    style: strongAction,
+                                    tooltip: 'Hentikan',
+                                    icon: const Icon(TablerIcons.playerStopFilled),
+                                    onPressed: context.read<ChatCubit>().stop,
+                                  )
+                                : IconButton.filled(
+                                    style: strongAction,
+                                    tooltip: 'Kirim',
+                                    icon: const Icon(TablerIcons.arrowUp),
+                                    onPressed: _send,
+                                  ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
