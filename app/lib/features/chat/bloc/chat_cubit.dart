@@ -1,0 +1,124 @@
+// The app's conversation with Sora as the chat page shows it. The Rust hub is the brain and the source of truth:
+// this only mirrors its `ChatEvent`s (contract: specs/003-chat-composer/contracts/chat-signals.md), adding the user's
+// typed message at once so sending feels instant.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sora/src/bindings/bindings.dart';
+
+import '../data/chat_bridge.dart';
+
+enum ReplyStatus { writing, done, stopped, failed }
+
+class ChatMessage {
+  const ChatMessage({required this.id, required this.fromUser, required this.text, this.status = ReplyStatus.done, this.activity = ''});
+
+  /// The hub's message number in this conversation; -1 = typed here and not echoed by the hub yet.
+  final int id;
+  final bool fromUser;
+  final String text;
+  final ReplyStatus status;
+
+  /// What Sora is doing while no text has come yet ("Mencari di web…").
+  final String activity;
+
+  ChatMessage copyWith({int? id, String? text, ReplyStatus? status, String? activity}) => ChatMessage(
+    id: id ?? this.id,
+    fromUser: fromUser,
+    text: text ?? this.text,
+    status: status ?? this.status,
+    activity: activity ?? this.activity,
+  );
+}
+
+class ChatState {
+  const ChatState({this.messages = const [], this.session = '', this.voice = false});
+  final List<ChatMessage> messages;
+  final String session;
+
+  /// Voice mode (big orb, listening, replies spoken); text mode otherwise.
+  final bool voice;
+
+  bool get writing => messages.isNotEmpty && messages.last.status == ReplyStatus.writing;
+
+  ChatState copyWith({List<ChatMessage>? messages, String? session, bool? voice}) =>
+      ChatState(messages: messages ?? this.messages, session: session ?? this.session, voice: voice ?? this.voice);
+}
+
+class ChatCubit extends Cubit<ChatState> {
+  ChatCubit({ChatBridge? bridge, Stream<ChatEvent>? events})
+    : _bridge = bridge ?? ChatBridge(),
+      super(const ChatState()) {
+    _sub = (events ?? ChatEvent.rustSignalStream.map((p) => p.message)).listen(_on);
+  }
+
+  final ChatBridge _bridge;
+  late final StreamSubscription<ChatEvent> _sub;
+
+  void send(String text) {
+    final t = text.trim();
+    if (t.isEmpty || state.writing) return;
+    emit(state.copyWith(messages: [...state.messages, ChatMessage(id: -1, fromUser: true, text: t)]));
+    _bridge.send(t);
+  }
+
+  void stop() => _bridge.stop();
+  void setVoice(bool on) => _bridge.voice(on);
+  void speak(String text) => _bridge.speak(text);
+  void newChat() => _bridge.newSession();
+  void open(String id) => _bridge.open(id);
+
+  void _on(ChatEvent e) {
+    switch (e.kind) {
+      case 'session':
+        final turns = e.turns.isEmpty ? const [] : jsonDecode(e.turns) as List;
+        var i = 0;
+        emit(
+          state.copyWith(
+            session: e.session,
+            messages: [
+              for (final t in turns.cast<Map>()) ChatMessage(id: i++, fromUser: t['role'] == 'user', text: '${t['text'] ?? ''}'),
+            ],
+          ),
+        );
+      case 'mode':
+        emit(state.copyWith(voice: e.text == 'voice'));
+      case 'user':
+        final m = [...state.messages];
+        // the message typed here, now echoed by the hub
+        final i = m.lastIndexWhere((x) => x.id == -1 && x.text == e.text);
+        if (i >= 0) {
+          m[i] = m[i].copyWith(id: e.id);
+        } else {
+          m.add(ChatMessage(id: e.id, fromUser: true, text: e.text));
+        }
+        emit(state.copyWith(session: e.session, messages: m));
+      case 'start':
+        emit(state.copyWith(messages: [...state.messages, ChatMessage(id: e.id, fromUser: false, text: '', status: ReplyStatus.writing)]));
+      case 'part':
+        _reply(e.id, (m) => m.copyWith(text: e.text));
+      case 'activity':
+        _reply(e.id, (m) => m.copyWith(activity: e.text));
+      case 'done':
+        _reply(e.id, (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.done));
+      case 'stopped':
+        _reply(e.id, (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.stopped));
+      case 'failed':
+        _reply(e.id, (m) => m.copyWith(text: e.text, status: ReplyStatus.failed));
+    }
+  }
+
+  void _reply(int id, ChatMessage Function(ChatMessage) f) {
+    final i = state.messages.lastIndexWhere((m) => !m.fromUser && m.id == id);
+    if (i < 0) return;
+    final m = [...state.messages]..[i] = f(state.messages[i]);
+    emit(state.copyWith(messages: m));
+  }
+
+  @override
+  Future<void> close() {
+    _sub.cancel();
+    return super.close();
+  }
+}
