@@ -6,7 +6,13 @@ import 'package:sora/features/chat/view/reply_text.dart';
 void main() {
   Future<List<(String, String)>> show(WidgetTester t, String src) async {
     final acts = <(String, String)>[];
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: OpenUiView(src, onAction: (k, v) => acts.add((k, v)))))));
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(child: OpenUiView(src, onAction: (k, v) => acts.add((k, v)))),
+        ),
+      ),
+    );
     await t.pump();
     return acts;
   }
@@ -25,8 +31,11 @@ chart = BarChart(["Makan", "Transport"], [820000, 250000])
   });
 
   testWidgets('chips and a form send their answer to Sora', (t) async {
-    final acts = await show(t, 'root = Stack([pick, f])\npick = Chips(["Makan & Minum", "Belanja"])\n'
-        'f = Form([amt], Button("Simpan", @ToAssistant("Anggaran makan jadi \$amt")))\namt = Input("amt", "Jumlah", "1000000")');
+    final acts = await show(
+      t,
+      'root = Stack([pick, f])\npick = Chips(["Makan & Minum", "Belanja"])\n'
+      'f = Form([amt], Button("Simpan", @ToAssistant("Anggaran makan jadi \$amt")))\namt = Input("amt", "Jumlah", "1000000")',
+    );
     await t.tap(find.text('Belanja'));
     await t.enterText(find.byType(EditableText), '750000');
     await t.tap(find.text('Simpan'));
@@ -34,23 +43,42 @@ chart = BarChart(["Makan", "Transport"], [820000, 250000])
   });
 
   testWidgets('a block still streaming draws what is complete, unknown parts are left out', (t) async {
-    await show(t, 'root = Card("Ringkasan", [a, b, x])\na = Stat("Total", "Rp5")\nx = Bogus("?")\nb = Stat("Rata', );
+    await show(t, 'root = Card("Ringkasan", [a, b, x])\na = Stat("Total", "Rp5")\nx = Bogus("?")\nb = Stat("Rata');
     expect(find.text('Ringkasan'), findsOneWidget);
     expect(find.text('Rp5'), findsOneWidget);
     expect(find.text('?'), findsNothing);
   });
 
   test('the reply text and its UI block are told apart', () {
-    expect(splitUi('Ini ringkasannya.\n```openui\nroot = Text("x")\n```\nMau dirinci?'), ('Ini ringkasannya.\n\nMau dirinci?', '\nroot = Text("x")\n'));
+    expect(splitUi('Ini ringkasannya.\n```openui\nroot = Text("x")\n```\nMau dirinci?'), (
+      'Ini ringkasannya.\n\nMau dirinci?',
+      '\nroot = Text("x")\n',
+    ));
     expect(splitUi('Sedang ditulis\n```openui\nroot = Ca').$2, '\nroot = Ca');
     expect(splitUi('tanpa ui').$2, isNull);
   });
 
   testWidgets('a place card shows its photo and opens Maps', (t) async {
-    final acts = await show(t, 'root = Card("Kopi Kenangan", [Button("Buka di Maps", @OpenUrl("https://maps.google.com/?cid=1"))], null, "https://lh3.googleusercontent.com/p#oleh=Budi%20S%2E")');
+    final acts = await show(
+      t,
+      'root = Card("Kopi Kenangan", [Button("Buka di Maps", @OpenUrl("https://maps.google.com/?cid=1"))], null, "https://lh3.googleusercontent.com/p#oleh=Budi%20S%2E")',
+    );
     expect(find.byType(Image), findsOneWidget);
     expect(find.text('Foto: Budi S.'), findsOneWidget, reason: 'the author is always credited');
     await t.tap(find.text('Buka di Maps'));
     expect(acts, [('url', 'https://maps.google.com/?cid=1')]);
+  });
+
+  testWidgets('a carousel puts cards side by side and scrolls sideways', (t) async {
+    await show(t, '''root = Carousel([a, b, c])
+a = Card("A", [])
+b = Card("B", [])
+c = Card("C", [])''');
+    expect(
+      find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal),
+      findsOneWidget,
+    );
+    expect(t.getTopLeft(find.text('B')).dy, t.getTopLeft(find.text('A')).dy, reason: 'same row');
+    expect(t.getTopLeft(find.text('B')).dx, greaterThan(t.getTopLeft(find.text('A')).dx));
   });
 }

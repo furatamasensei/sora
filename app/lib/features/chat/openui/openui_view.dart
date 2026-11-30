@@ -114,6 +114,19 @@ class _OpenUiViewState extends State<OpenUiView> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: _kids(c, 0));
       case 'Row':
         return Wrap(spacing: 12, runSpacing: 12, children: _kids(c, 0));
+      case 'Carousel':
+        // cards side by side, scrolled sideways; the row's tallest card sets the height of all
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [for (final k in _kids(c, 0)) SizedBox(width: 260, child: k)],
+            ),
+          ),
+        );
       case 'Card':
         final title = _str(c, 0), sub = _str(c, 2), image = _str(c, 3);
         return Card(
