@@ -62,7 +62,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
     override fun onCreateContentView(): View {
         val root = FrameLayout(context)
         // a tap above the card closes it, like other assistants
-        root.setOnClickListener { hide() }
+        root.setOnClickListener { close() }
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             val p = dp(20f).toInt()
@@ -87,7 +87,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
             this.text = "✕"
             contentDescription = "Tutup"
             setPadding(dp(12f).toInt(), 0, dp(4f).toInt(), 0)
-            setOnClickListener { hide() }
+            setOnClickListener { close() }
         }
         top.addView(ring)
         top.addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -151,7 +151,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         if (engine == null) {
             // Sora is not running: open it (the only activity start allowed from here); the card works next time
             startAssistantActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            hide()
+            close()
             return
         }
         val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "yui/assist")
@@ -163,9 +163,29 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         super.onCloseSystemDialogs()
     }
 
+    /**
+     * Ends the session, not just hides it. Seen on this phone: after hide() from a tap, onHide never came and the
+     * system kept the hidden session as "shown", so every later power long-press opened nothing.
+     */
+    fun close() {
+        stopBrain()
+        finish()
+    }
+
     override fun onHide() {
         super.onHide()
         Log.i("sora", "assist session hide (started=$started)")
+        stopBrain()
+    }
+
+    override fun onDestroy() {
+        Log.i("sora", "assist session destroy")
+        stopBrain()
+        super.onDestroy()
+    }
+
+    /** Releases the session's mic and drops the screen (once). */
+    private fun stopBrain() {
         if (current === this) current = null
         pulse?.cancel()
         main.removeCallbacksAndMessages(null)

@@ -47,7 +47,7 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "close" -> {
-                    SoraSession.current?.hide()
+                    SoraSession.current?.close()
                     result.success(null)
                 }
                 else -> result.notImplemented()
