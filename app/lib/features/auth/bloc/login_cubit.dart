@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInException, GoogleSignInExceptionCode;
 
 import '../data/auth_repository.dart';
@@ -29,6 +30,7 @@ class LoginCubit extends Cubit<LoginState> {
       final token = await _auth.signInWithGoogle();
       if (!isClosed) emit(LoginState(token: token));
     } on GoogleSignInException catch (e) {
+      debugPrint('masuk Google gagal: ${e.code.name} ${e.description ?? ''}'); // in the log even when not shown
       // closing Google's picker is not an error
       final quiet = e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted;
       if (!isClosed) emit(LoginState(error: quiet ? '' : 'Gagal masuk: ${e.description ?? e.code.name}'));
