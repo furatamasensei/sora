@@ -20,7 +20,9 @@ impl Assembler {
     pub fn push(&mut self, line: &str) -> Option<&str> {
         let line = line.trim();
         let Some(data) = line.strip_prefix("data:") else {
-            if !line.is_empty() {
+            // SSE comments (": OPENROUTER PROCESSING" keep-alives) and other fields are not the answer; only a JSON
+            // body (a provider that did not stream, or an error) is
+            if !line.is_empty() && (!self.plain.is_empty() || line.starts_with('{')) {
                 self.plain.push_str(line);
                 if let Ok(v) = serde_json::from_str::<Value>(&self.plain) {
                     self.usage = v.get("usage").cloned().or(self.usage.take());
@@ -138,6 +140,22 @@ mod tests {
         assert_eq!(calls[0]["function"]["arguments"], r#"{"q":"kurs"}"#);
         assert_eq!(calls[1]["function"]["name"], "waktu");
         assert_eq!(m["content"], "Sebentar, aku cek");
+    }
+
+    /// Seen on the phone: OpenRouter sends ": OPENROUTER PROCESSING" keep-alives between the deltas.
+    #[test]
+    fn sse_comments_and_other_fields_are_skipped() {
+        let (parts, m) = feed(&[
+            ": OPENROUTER PROCESSING",
+            r#"data: {"choices":[{"delta":{"content":"Pelangi"}}]}"#,
+            ": OPENROUTER PROCESSING",
+            "event: message",
+            "id: 7",
+            r#"data: {"choices":[{"delta":{"content":" indah"}}]}"#,
+            "data: [DONE]",
+        ]);
+        assert_eq!(parts, ["Pelangi", "Pelangi indah"]);
+        assert_eq!(m["content"], "Pelangi indah");
     }
 
     #[test]
