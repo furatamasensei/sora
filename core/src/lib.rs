@@ -10,6 +10,7 @@ pub mod claim;
 pub mod config;
 pub mod finance;
 pub mod lists;
+pub mod llm_stream;
 pub mod memos;
 pub mod net;
 pub mod page;
@@ -49,6 +50,8 @@ pub enum Event {
     Tool(String),
     Photo(Vec<u8>),
     Reply(String),
+    /// Sora's reply as it is being written: the whole text so far (vault-restored), a few times a second.
+    ReplyPart(String),
     /// Provider-reported USD and Tavily searches to add to the session total.
     Usage { usd: f64, searches: u32 },
 }

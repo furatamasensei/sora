@@ -1382,6 +1382,7 @@ impl Hub {
             Out::Heard(t) => self.chat.push(chat(ChatKind::User, format!("🎤 {t}"))),
             Out::Tool(t) => self.chat.push(chat(ChatKind::Tool, t)),
             Out::Reply(t) => self.chat.push(chat(ChatKind::Bot, t)),
+            Out::ReplyPart(_) => {} // the chat page shows it (desktop.rs)
             Out::Error(e) => {
                 // also to the log: the chat panel that showed these is gone from the UI
                 self.log(format!("⚠ {e}"));

@@ -70,6 +70,8 @@ pub enum Out {
     Tool(String),
     Photo(Vec<u8>),
     Reply(String),
+    /// The reply being written: the whole text so far.
+    ReplyPart(String),
     Error(String),
     /// Every job ends with exactly one of these.
     Done(Next),
@@ -284,6 +286,7 @@ impl Host for DeskHost {
             Event::Tool(s) => Out::Tool(s),
             Event::Photo(j) => Out::Photo(j),
             Event::Reply(s) => Out::Reply(s),
+            Event::ReplyPart(s) => Out::ReplyPart(s),
             Event::Usage { usd, searches } => Out::Usage { usd, searches },
         });
     }

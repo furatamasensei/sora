@@ -1,6 +1,5 @@
 //! The conversation: wake word and command handling, and the LLM tool loop.
 use crate::config::Config;
-use crate::net::post_json;
 use crate::text::{capitalize, is_stop, wake_match};
 use crate::tools::{self, ToolOut};
 use crate::{time, Event, Host, Http};
@@ -118,6 +117,9 @@ pub fn hear_command(stt: Stt, host: &dyn Host, cfg: &Config, pcm: &[i16]) -> Res
     }
     Ok(if is_stop(&t) { Heard::Stop } else { Heard::Command(t) })
 }
+
+/// How often the reply being written is shown (the whole text so far each time).
+const PART_EVERY: Duration = Duration::from_millis(50);
 
 pub struct Agent {
     pub cfg: Config,
@@ -249,12 +251,36 @@ impl Agent {
         for l in request_lines("LLM", &llm.model, &messages) {
             host.event(Event::Log(l));
         }
+        // streamed, so the reply shows as it is written (the tool loop gets the same message back)
+        let mut body = body;
+        body["stream"] = json!(true);
+        body["usage"] = json!({"include": true});
+        let url = format!("{}/chat/completions", llm.url);
+        let auth = format!("Bearer {}", llm.key);
         // OpenCode Go requires the session header; other providers ignore unknown headers.
-        let v = post_json(http, &format!("{}/chat/completions", llm.url), &llm.key, &[("x-opencode-session", &self.session)], &body)?;
-        if let Some(usd) = v["usage"]["cost"].as_f64() {
-            host.event(Event::Usage { usd, searches: 0 });
+        let headers = [("Authorization", auth.as_str()), ("User-Agent", crate::net::UA), ("Content-Type", "application/json"), ("x-opencode-session", self.session.as_str())];
+        let mut a = crate::llm_stream::Assembler::default();
+        let mut shown = Instant::now() - PART_EVERY;
+        let mut pending = None;
+        let status = http
+            .stream_lines(&url, &headers, body.to_string().as_bytes(), &mut |line| {
+                if let Some(text) = a.push(line) {
+                    pending = Some(text.to_string());
+                    if shown.elapsed() >= PART_EVERY {
+                        shown = Instant::now();
+                        host.event(Event::ReplyPart(self.vault.restore(&pending.take().unwrap_or_default())));
+                    }
+                }
+                !host.cancelled()
+            })
+            .map_err(|e| format!("{url}: {e}"))?;
+        if let Some(cost) = a.usage().and_then(|u| u["cost"].as_f64()) {
+            host.event(Event::Usage { usd: cost, searches: 0 });
         }
-        v["choices"][0]["message"].as_object().map(|m| Value::Object(m.clone())).ok_or_else(|| format!("respons LLM aneh: {v}"))
+        if !(200..300).contains(&status) {
+            return Err(format!("{url}: HTTP {status}"));
+        }
+        a.finish()
     }
 
     /// Runs the tool loop for one request and returns the final reply (None if cancelled midway; the
@@ -546,8 +572,11 @@ mod tests {
             };
             Ok((200, reply.to_string().into_bytes()))
         }
-        fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
-            unreachable!()
+        /// The chat's streamed request, answered with the plain JSON `send` gives (one line).
+        fn stream_lines(&self, url: &str, h: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            let (status, reply) = self.send("POST", url, h, body)?;
+            line(&String::from_utf8_lossy(&reply));
+            Ok(status)
         }
     }
 
@@ -587,6 +616,34 @@ mod tests {
         a.ask(&net, &FakeHost::default(), "lagi".into(), &mut |_| {}).unwrap();
         a.save_session(&net, &FakeHost::default());
         assert!(net.sessions.lock().unwrap()[2].starts_with("PUT"), "later saves only write");
+    }
+
+    /// An LLM that streams its answer word by word, slowly enough that each word shows.
+    struct Streamer(Vec<&'static str>);
+    impl Http for Streamer {
+        fn send(&self, method: &str, url: &str, _: &[(&str, &str)], _: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            Err(format!("unexpected {method} {url}"))
+        }
+        fn stream_lines(&self, _: &str, _: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            let b: Value = serde_json::from_slice(body).unwrap();
+            assert_eq!(b["stream"], true);
+            for w in &self.0 {
+                std::thread::sleep(PART_EVERY + Duration::from_millis(5));
+                line(&format!("data: {}", json!({"choices": [{"delta": {"content": w}}]})));
+            }
+            line("data: [DONE]");
+            Ok(200)
+        }
+    }
+
+    #[test]
+    fn the_reply_shows_as_it_is_written() {
+        let h = FakeHost::default();
+        let mut a = Agent::new(cfg());
+        let r = a.ask(&Streamer(vec!["Pelangi ", "muncul ", "saat hujan."]), &h, "pelangi?".into(), &mut |_| {}).unwrap();
+        assert_eq!(r.as_deref(), Some("Pelangi muncul saat hujan."));
+        let parts: Vec<String> = h.events.lock().unwrap().iter().filter_map(|e| if let Event::ReplyPart(t) = e { Some(t.clone()) } else { None }).collect();
+        assert_eq!(parts, ["Pelangi ", "Pelangi muncul ", "Pelangi muncul saat hujan."], "each step is the text so far");
     }
 
     #[test]
@@ -775,8 +832,11 @@ mod tests {
             };
             Ok((200, reply.to_string().into_bytes()))
         }
-        fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
-            unreachable!()
+        /// The chat's streamed request, answered with the plain JSON `send` gives (one line).
+        fn stream_lines(&self, url: &str, h: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            let (status, reply) = self.send("POST", url, h, body)?;
+            line(&String::from_utf8_lossy(&reply));
+            Ok(status)
         }
     }
 

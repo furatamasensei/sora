@@ -661,6 +661,7 @@ impl App {
             Out::Heard(t) => self.chat.push(Chat::User(format!("🎤 {t}"))),
             Out::Tool(t) => self.chat.push(Chat::Tool(t)),
             Out::Reply(t) => self.chat.push(Chat::Bot(t)),
+            Out::ReplyPart(_) => {}
             Out::Error(e) => self.chat.push(Chat::Err(e)),
             Out::Done(next) => {
                 self.ai_status = None;

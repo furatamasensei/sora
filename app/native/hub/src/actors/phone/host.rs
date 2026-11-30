@@ -34,6 +34,7 @@ impl Host for PhoneHost {
                 log(s);
                 with_view(|v| v.activity = a.into());
             }
+            Event::ReplyPart(s) => with_view(|v| v.reply = s),
             Event::Status(s) | Event::Log(s) => log(s),
         }
     }

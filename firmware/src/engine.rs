@@ -136,7 +136,7 @@ impl Host for FwHost {
         // Nobody may be listening (that's the point of standalone); if an app reconnects it sees these.
         let s = match e {
             Event::Photo(j) => format!("foto {} KB", j.len() / 1024),
-            Event::Usage { .. } => return,
+            Event::Usage { .. } | Event::ReplyPart(_) => return, // a part every 50 ms would flood the log
             e => format!("{e:?}"),
         };
         send(&self.tx, &Response::Log(format!("[sora] {s}")));
