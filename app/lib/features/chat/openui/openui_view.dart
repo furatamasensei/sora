@@ -81,7 +81,7 @@ class _OpenUiViewState extends State<OpenUiView> {
   List<Widget> _kids(OuCall c, int i) => [
     if (_arg(c, i) case OuList(:final items))
       for (final x in items)
-        if (x is OuRef && _v(x) == null && widget.streaming) _skeleton() else ?_node(x),
+        if (x is OuRef && _v(x) == null && widget.streaming) _skeleton(c.name) else ?_node(x),
   ];
 
   /// A photo's place when there is none (or it failed to load): the layout stays the same.
@@ -94,28 +94,80 @@ class _OpenUiViewState extends State<OpenUiView> {
     );
   }
 
-  /// Where a component will be once it has arrived.
-  Widget _skeleton() {
-    final fill = Theme.of(context).colorScheme.surfaceContainerHighest;
-    Widget bar(double w) => Container(
-      height: 12,
-      width: w,
-      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(6)),
-    );
-    return Card(
+  /// Where a component will be once it has arrived: in a carousel a place card drawn with the very same layout (grey
+  /// bars over its text), so nothing moves when the real one replaces it; elsewhere a plain grey block.
+  Widget _skeleton(String parent) {
+    if (parent == 'Carousel') {
+      return KeyedSubtree(
+        key: const ValueKey('ou-skeleton'),
+        child: _place('Nama tempat kafe', 'Alamat jalan', '★ 4,5 · 100 ulasan', null, null, skeleton: true),
+      );
+    }
+    return Container(
       key: const ValueKey('ou-skeleton'),
+      height: 72,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+    );
+  }
+
+  /// One place, always the same layout so a row of them lines up: photo (or its placeholder), name, info, address in
+  /// two lines, and the Maps button. `skeleton`: the same boxes, its texts hidden under grey bars.
+  Widget _place(String name, String? addr, String? info, String? photo, String? maps, {bool skeleton = false}) {
+    final t = Theme.of(context);
+    final fill = t.colorScheme.surfaceContainerHighest;
+    final muted = t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant);
+    Widget line(String text, TextStyle? style, int lines) {
+      final w = Text(
+        text,
+        style: skeleton ? style?.copyWith(color: Colors.transparent) : style,
+        maxLines: lines,
+        overflow: TextOverflow.ellipsis,
+      );
+      if (!skeleton) return w;
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(6)),
+          child: w,
+        ),
+      );
+    }
+
+    return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(height: 120, color: fill),
+          skeleton
+              ? Container(height: 150, color: fill)
+              : photo != null
+              ? _photo(photo, height: 150, radius: 0)
+              : _noPhoto(150),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 10,
-              children: [bar(140), bar(100), bar(180)],
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                line(name, t.textTheme.titleMedium, 1),
+                line(info ?? '', muted, 1),
+                SizedBox(
+                  // two lines tall even when the address needs one
+                  height: MediaQuery.textScalerOf(context).scale((muted?.fontSize ?? 12) * (muted?.height ?? 1.34) * 2),
+                  child: Align(alignment: Alignment.topLeft, child: line(addr ?? '', muted, 2)),
+                ),
+                const SizedBox(height: 4),
+                FilledButton.tonal(
+                  onPressed: !skeleton && maps != null && maps.startsWith('https://')
+                      ? () => widget.onAction('url', maps)
+                      : null,
+                  child: Text('Buka di Maps', style: skeleton ? const TextStyle(color: Colors.transparent) : null),
+                ),
+              ],
             ),
           ),
         ],
@@ -212,45 +264,9 @@ class _OpenUiViewState extends State<OpenUiView> {
           ],
         );
       case 'Place':
-        // one place, always the same layout so a row of them lines up: photo (or its placeholder), name, info,
-        // address in two lines, and the Maps button
-        final name = _str(c, 0), addr = _str(c, 1), info = _str(c, 2), photo = _str(c, 3), maps = _str(c, 4);
+        final name = _str(c, 0);
         if (name == null) return null;
-        final muted = t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant);
-        return Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              photo != null ? _photo(photo, height: 150, radius: 0) : _noPhoto(150),
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 6,
-                  children: [
-                    Text(name, style: t.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text(info ?? '', style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    SizedBox(
-                      // two lines tall even when the address needs one
-                      height: MediaQuery.textScalerOf(context)
-                          .scale((muted?.fontSize ?? 12) * (muted?.height ?? 1.34) * 2),
-                      child: Text(addr ?? '', style: muted, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    ),
-                    const SizedBox(height: 4),
-                    FilledButton.tonal(
-                      onPressed: maps != null && maps.startsWith('https://')
-                          ? () => widget.onAction('url', maps)
-                          : null,
-                      child: const Text('Buka di Maps'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
+        return _place(name, _str(c, 1), _str(c, 2), _str(c, 3), _str(c, 4));
       case 'Text':
         final s = _str(c, 0);
         if (s == null) return null;

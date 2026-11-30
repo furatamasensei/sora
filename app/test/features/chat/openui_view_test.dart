@@ -110,4 +110,21 @@ c = Card("C", [])''');
     await t.tap(find.text('Buka di Maps'));
     expect(acts, [('url', 'https://maps.google.com/?cid=2')]);
   });
+
+  testWidgets('a place skeleton is exactly the size of the place card it stands for', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OpenUiView(
+            'root = Carousel([a, b])\na = Place("Zink Kopi", "Jl. Raya Kediri", "★ 4,4 · 189 ulasan", null, "https://maps.google.com/?cid=1")',
+            onAction: (_, _) {},
+            streaming: true,
+          ),
+        ),
+      ),
+    );
+    final real = t.getSize(find.ancestor(of: find.text('Zink Kopi'), matching: find.byType(Card)));
+    final skel = t.getSize(find.descendant(of: find.byKey(const ValueKey('ou-skeleton')), matching: find.byType(Card)));
+    expect(skel, real);
+  });
 }
