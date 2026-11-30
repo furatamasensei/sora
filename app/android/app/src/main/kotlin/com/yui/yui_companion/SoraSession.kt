@@ -149,9 +149,10 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         started = true
         val engine = MainActivity.engine
         if (engine == null) {
-            // Sora is not running: open it (the only activity start allowed from here); the card works next time
+            // Sora is not running (just booted): open it (the only activity start allowed from here); the system hides
+            // the card as the app comes up. No finish() here: right after this start it left the session stuck (seen).
+            render(mapOf("state" to "listening", "heard" to "", "reply" to "", "note" to "Membuka Sora…"))
             startAssistantActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            close()
             return
         }
         val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "yui/assist")

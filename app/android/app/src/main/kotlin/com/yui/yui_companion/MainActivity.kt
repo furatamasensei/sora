@@ -19,10 +19,14 @@ class MainActivity : FlutterActivity() {
         var engine: FlutterEngine? = null
     }
 
-    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        if (engine === flutterEngine) engine = null
-        super.cleanUpFlutterEngine(flutterEngine)
-    }
+    /**
+     * One engine for the app's whole life, not the activity's: swiping Sora out of Recents destroyed the engine while
+     * the process lived on (foreground service), leaving Sora half-dead and the assistant card with nothing to talk to.
+     */
+    override fun provideFlutterEngine(context: Context): FlutterEngine =
+        engine ?: FlutterEngine(context.applicationContext).also { engine = it }
+
+    override fun shouldDestroyEngineWithHost(): Boolean = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
