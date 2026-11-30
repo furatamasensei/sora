@@ -49,7 +49,7 @@ money arithmetic here.
   - Each change is one PUT through `finance::call` holding the debt and its mirror records (data-model.md Loan
     money record ids, `type` by direction).
   - Refused: a payment over `Debt.left`; an `amount` ≤ 0; a date that is not `YYYY-MM-DD` (reuse `norm_day`).
-- [ ] T007 [US1] Register `hutang` in `core/src/tools.rs` (only when signed in, beside `keuangan`; update the
+- [X] T007 [US1] Register `hutang` in `core/src/tools.rs` (only when signed in, beside `keuangan`; update the
   `tool_specs` test) and `pub mod debts` in `core/src/lib.rs`. Add one line to `rich_ui::PROMPT` or the agent
   prompt only if needed to stop the model from also calling `keuangan` for loans; check this on the phone first.
 - [X] T008 [US1] Tests in `core/src/debts.rs`, using a fake `/finance` like `finance.rs`'s `Fin`:
@@ -114,7 +114,7 @@ money arithmetic here.
 
 - [ ] T018 Rebuild the app (a new plugin) with the cargokit patch checked, and restart the server. Run
   quickstart §2–§4 on the phone, including the 10-phrasing SC-001 count. Record the results in this file.
-- [ ] T019 [P] Run the affected tests:
+- [X] T019 [P] Run the affected tests:
   - `cargo test -p sora-core --lib`
   - `cargo test -p sorarin-server`
   - `flutter test test/features/finance test/features/chat`
@@ -141,3 +141,12 @@ money arithmetic here.
 4. Add US4 (reminders).
 
 Each step is checked on the phone before the next.
+
+## Status (2026-12-01)
+
+- Done and tested: T001–T017, T019 (core 157, server 43, app finance + chat 66, desktop host compiles).
+- T007: the tool is registered. The extra prompt line it allows was not added: whether the model also calls
+  `keuangan` for a loan is checked on the phone in T018 first.
+- T018 (phone run of quickstart §2–§4 and the SC-001 phrasing count): pending, the phone was not reachable
+  over adb.
+
