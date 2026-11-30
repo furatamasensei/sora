@@ -5,7 +5,7 @@
 const sorarinServer = String.fromEnvironment('SORARIN_SERVER', defaultValue: 'https://sorarin-api.kindsmoke-5946e350.indonesiacentral.azurecontainerapps.io');
 
 /// The Web OAuth client: Google puts it in the ID token's audience, which is what the server checks.
-const webClientId = '626188885958-v3t42ko9ges2j47lrph0b0kvb3dsjr6l.apps.googleusercontent.com';
+const webClientId = '984305381127-88ba41l17p45nthnm3fp9agv5evb2m9j.apps.googleusercontent.com';
 
 /// The "Desktop app" OAuth client (same Google Cloud project as the Web one; its id must be in the server's
 /// GOOGLE_CLIENT_IDS), from app/.env via `--dart-define-from-file=.env`. Google treats an installed app's secret as
