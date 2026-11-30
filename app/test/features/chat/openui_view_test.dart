@@ -1,0 +1,130 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sora/features/chat/openui/openui_view.dart';
+import 'package:sora/features/chat/view/reply_text.dart';
+
+void main() {
+  Future<List<(String, String)>> show(WidgetTester t, String src) async {
+    final acts = <(String, String)>[];
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(child: OpenUiView(src, onAction: (k, v) => acts.add((k, v)))),
+        ),
+      ),
+    );
+    await t.pump();
+    return acts;
+  }
+
+  testWidgets('a card with a stat, a progress bar and a chart draws with the app widgets', (t) async {
+    await show(t, '''
+root = Card("Pengeluaran November", [total, bud, chart])
+total = Stat("Total", "Rp1.240.000", "naik 8%")
+bud = Progress("Anggaran makan", 0.82, "Rp820rb dari Rp1jt")
+chart = BarChart(["Makan", "Transport"], [820000, 250000])
+''');
+    expect(find.text('Pengeluaran November'), findsOneWidget);
+    expect(find.text('Rp1.240.000'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Makan'), findsOneWidget, reason: 'the chart axis label');
+  });
+
+  testWidgets('chips and a form send their answer to Sora', (t) async {
+    final acts = await show(
+      t,
+      'root = Stack([pick, f])\npick = Chips(["Makan & Minum", "Belanja"])\n'
+      'f = Form([amt], Button("Simpan", @ToAssistant("Anggaran makan jadi \$amt")))\namt = Input("amt", "Jumlah", "1000000")',
+    );
+    await t.tap(find.text('Belanja'));
+    await t.enterText(find.byType(EditableText), '750000');
+    await t.tap(find.text('Simpan'));
+    expect(acts, [('send', 'Belanja'), ('send', 'Anggaran makan jadi 750000')]);
+  });
+
+  testWidgets('a block still streaming draws what is complete, unknown parts are left out', (t) async {
+    await show(t, 'root = Card("Ringkasan", [a, b, x])\na = Stat("Total", "Rp5")\nx = Bogus("?")\nb = Stat("Rata');
+    expect(find.text('Ringkasan'), findsOneWidget);
+    expect(find.text('Rp5'), findsOneWidget);
+    expect(find.text('?'), findsNothing);
+  });
+
+  test('the reply text and its UI block are told apart', () {
+    expect(splitUi('Ini ringkasannya.\n```openui\nroot = Text("x")\n```\nMau dirinci?'), (
+      'Ini ringkasannya.\n\nMau dirinci?',
+      '\nroot = Text("x")\n',
+    ));
+    expect(splitUi('Sedang ditulis\n```openui\nroot = Ca').$2, '\nroot = Ca');
+    expect(splitUi('tanpa ui').$2, isNull);
+  });
+
+  testWidgets('a place card shows its photo and opens Maps', (t) async {
+    final acts = await show(
+      t,
+      'root = Card("Kopi Kenangan", [Button("Buka di Maps", @OpenUrl("https://maps.google.com/?cid=1"))], null, "https://lh3.googleusercontent.com/p#oleh=Budi%20S%2E")',
+    );
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Foto: Budi S.'), findsOneWidget, reason: 'the author is always credited');
+    await t.tap(find.text('Buka di Maps'));
+    expect(acts, [('url', 'https://maps.google.com/?cid=1')]);
+  });
+
+  testWidgets('a carousel puts cards side by side and scrolls sideways', (t) async {
+    await show(t, '''root = Carousel([a, b, c])
+a = Card("A", [])
+b = Card("B", [])
+c = Card("C", [])''');
+    expect(
+      find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal),
+      findsOneWidget,
+    );
+    expect(t.getTopLeft(find.text('B')).dy, t.getTopLeft(find.text('A')).dy, reason: 'same row');
+    expect(t.getTopLeft(find.text('B')).dx, greaterThan(t.getTopLeft(find.text('A')).dx));
+  });
+
+  testWidgets('while streaming, children named but not written yet are skeletons; afterwards they are left out', (
+    t,
+  ) async {
+    Future<void> draw(bool streaming) => t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OpenUiView('root = Carousel([a, b, c])\na = Card("A", [])', onAction: (_, _) {}, streaming: streaming),
+        ),
+      ),
+    );
+    await draw(true);
+    expect(find.text('A'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ou-skeleton')), findsNWidgets(2), reason: 'all three places at once');
+    await draw(false);
+    expect(
+      find.byKey(const ValueKey('ou-skeleton')),
+      findsNothing,
+      reason: 'a name never written is a mistake, not a wait',
+    );
+  });
+
+  testWidgets('a place without a photo keeps the layout and the Maps button', (t) async {
+    final acts = await show(t, 'root = Place("Warung", "Jl. B", null, null, "https://maps.google.com/?cid=2")');
+    expect(find.byIcon(TablerIcons.mapPin), findsOneWidget, reason: 'the placeholder');
+    await t.tap(find.text('Buka di Maps'));
+    expect(acts, [('url', 'https://maps.google.com/?cid=2')]);
+  });
+
+  testWidgets('a place skeleton is exactly the size of the place card it stands for', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OpenUiView(
+            'root = Carousel([a, b])\na = Place("Zink Kopi", "Jl. Raya Kediri", "★ 4,4 · 189 ulasan", null, "https://maps.google.com/?cid=1")',
+            onAction: (_, _) {},
+            streaming: true,
+          ),
+        ),
+      ),
+    );
+    final real = t.getSize(find.ancestor(of: find.text('Zink Kopi'), matching: find.byType(Card)));
+    final skel = t.getSize(find.descendant(of: find.byKey(const ValueKey('ou-skeleton')), matching: find.byType(Card)));
+    expect(skel, real);
+  });
+}

@@ -1,7 +1,7 @@
 //! The phone's `PhoneView` for the UI, and its log (the screen's last lines and logcat).
 use crate::signals::PhoneView;
 use std::sync::atomic::{AtomicU32, Ordering};
-use yui_core::voice::ENROLL_TAKES;
+use sora_core::voice::ENROLL_TAKES;
 use super::{VIEW};
 
 pub(super) fn snapshot(v: &PhoneView) -> PhoneView {

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/assistant/phone_tools/tools/alarm_tool.dart';
+import 'package:sora/features/assistant/phone_tools/tools/alarm_tool.dart';
 
 void main() {
   test('alarmDays maps ISO weekdays (Monday = 1) to java.util.Calendar numbers (Sunday = 1)', () {

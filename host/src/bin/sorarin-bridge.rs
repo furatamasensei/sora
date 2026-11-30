@@ -35,7 +35,7 @@ fn main() {
     });
     let mut stdout = std::io::stdout();
     loop {
-        let url = format!("ws://127.0.0.1:{}", yui_host::browser::PORT);
+        let url = format!("ws://127.0.0.1:{}", sora_host::browser::PORT);
         let Ok((mut ws, _)) = tungstenite::connect(&url) else {
             std::thread::sleep(Duration::from_secs(1));
             continue;

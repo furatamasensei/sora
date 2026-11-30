@@ -6,13 +6,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:yui_companion/features/assistant/bloc/engine_cubit.dart';
-import 'package:yui_companion/features/assistant/engine/engine.dart';
-import 'package:yui_companion/features/glasses/bloc/pairing_cubit.dart';
-import 'package:yui_companion/features/glasses/data/glasses_repository.dart';
-import 'package:yui_companion/features/glasses/data/pair_feed.dart';
-import 'package:yui_companion/features/glasses/view/pairing_page.dart';
-import 'package:yui_companion/ui/voice/voice_ring.dart';
+import 'package:sora/features/assistant/bloc/engine_cubit.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/glasses/bloc/pairing_cubit.dart';
+import 'package:sora/features/glasses/data/glasses_repository.dart';
+import 'package:sora/features/glasses/data/pair_feed.dart';
+import 'package:sora/features/glasses/view/pairing_page.dart';
+import 'package:sora/ui/voice/voice_ring.dart';
 
 class _Feed extends PairFeed {
   @override

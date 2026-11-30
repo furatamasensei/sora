@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:yui_companion/features/settings/data/settings_sync_repository.dart';
+import 'package:sora/features/settings/data/settings_sync_repository.dart';
 
 import '../../support/fake_server.dart';
 

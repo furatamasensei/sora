@@ -1,5 +1,5 @@
 //! Does the VAD still open an utterance on each saved clip? `cargo run --example vad_replay -- <wav>...`.
-use yui_core::vad::Vad;
+use sora_core::vad::Vad;
 
 fn main() {
     for f in std::env::args().skip(1) {

@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:yui_companion/features/notes/data/memo.dart';
-import 'package:yui_companion/features/notes/data/notes_repository.dart';
+import 'package:sora/features/notes/data/memo.dart';
+import 'package:sora/features/notes/data/notes_repository.dart';
 
 import '../../support/fake_server.dart';
 

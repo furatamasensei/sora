@@ -1,0 +1,141 @@
+// Sora's replies are light markdown (paragraphs, lists, bold, inline code, links): drawn as rich text, parsed once per
+// text change (a streaming reply re-parses only itself). A ```openui block under the text is drawn as UI.
+import 'package:markdown/markdown.dart' as md;
+import 'package:material_ui/material_ui.dart';
+
+import '../openui/openui_view.dart';
+
+/// The reply's text, and its ```openui block (null = none; an unclosed one is still streaming).
+(String, String?) splitUi(String t) {
+  final i = t.indexOf('```openui');
+  if (i < 0) return (t, null);
+  final after = t.substring(i + '```openui'.length);
+  final j = after.indexOf('```');
+  final text = t.substring(0, i) + (j < 0 ? '' : after.substring(j + 3));
+  return (text.trim(), j < 0 ? after : after.substring(0, j));
+}
+
+class ReplyText extends StatefulWidget {
+  const ReplyText(this.text, {super.key, this.style, this.onAction});
+  final String text;
+  final TextStyle? style;
+
+  /// What the UI block's buttons, chips and forms ask (null = the block is not drawn).
+  final OuAction? onAction;
+
+  @override
+  State<ReplyText> createState() => _ReplyTextState();
+}
+
+class _ReplyTextState extends State<ReplyText> {
+  late var _split = splitUi(widget.text);
+  late List<md.Node> _nodes = _parse(_split.$1);
+
+  // encodeHtml off: drawn as text, so "&" stays "&" (it showed as "&amp;", seen)
+  static List<md.Node> _parse(String t) =>
+      md.Document(extensionSet: md.ExtensionSet.gitHubFlavored, encodeHtml: false).parse(t);
+
+  @override
+  void didUpdateWidget(ReplyText old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) {
+      final was = _split.$1;
+      _split = splitUi(widget.text);
+      if (_split.$1 != was) _nodes = _parse(_split.$1);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = widget.style ?? DefaultTextStyle.of(context).style;
+    final ui = _split.$2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        SelectionArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12, // a paragraph break reads as one at 1.5 line height
+            children: [for (final n in _nodes) _block(context, n, base)],
+          ),
+        ),
+        if (ui != null && widget.onAction != null)
+          OpenUiView(
+            ui,
+            onAction: widget.onAction!,
+            // no closing fence after the block yet: still arriving
+            streaming: !widget.text.substring(widget.text.indexOf('```openui') + 9).contains('```'),
+          ),
+      ],
+    );
+  }
+
+  Widget _block(BuildContext context, md.Node n, TextStyle base) {
+    if (n is! md.Element) return Text.rich(TextSpan(text: n.textContent, style: base));
+    final scheme = Theme.of(context).colorScheme;
+    switch (n.tag) {
+      case 'ul' || 'ol':
+        var i = 0;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            for (final li in n.children ?? const <md.Node>[])
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 22, child: Text(n.tag == 'ol' ? '${++i}.' : '•', style: base)),
+                  Expanded(child: Text.rich(TextSpan(children: _inline(context, li, base)))),
+                ],
+              ),
+          ],
+        );
+      case 'h1' || 'h2' || 'h3' || 'h4':
+        return Text.rich(TextSpan(children: _inline(context, n, base.copyWith(fontWeight: FontWeight.w600))));
+      case 'pre':
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(12)),
+          child: Text(n.textContent.trimRight(), style: base.copyWith(fontFamily: 'monospace')),
+        );
+      case 'blockquote':
+        return Container(
+          padding: const EdgeInsets.only(left: 12),
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: scheme.outlineVariant, width: 3)),
+          ),
+          child: Text.rich(TextSpan(children: _inline(context, n, base))),
+        );
+      default:
+        return Text.rich(TextSpan(children: _inline(context, n, base)));
+    }
+  }
+
+  List<InlineSpan> _inline(BuildContext context, md.Node n, TextStyle s) {
+    if (n is md.Text) return [TextSpan(text: n.text, style: s)];
+    if (n is! md.Element) return [TextSpan(text: n.textContent, style: s)];
+    final style = switch (n.tag) {
+      'strong' => s.copyWith(fontWeight: FontWeight.w700),
+      'em' => s.copyWith(fontStyle: FontStyle.italic),
+      'code' => s.copyWith(
+        fontFamily: 'monospace',
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      ),
+      'a' => s.copyWith(color: Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline),
+      _ => s,
+    };
+    if (n.tag == 'br') return [TextSpan(text: '\n', style: s)];
+    // a nested list inside a list item: its items on their own lines
+    if (n.tag == 'ul' || n.tag == 'ol') {
+      return [
+        for (final li in n.children ?? const <md.Node>[]) ...[
+          TextSpan(text: '\n• ', style: s),
+          ..._inline(context, li, s),
+        ],
+      ];
+    }
+    return [for (final c in n.children ?? const <md.Node>[]) ..._inline(context, c, style)];
+  }
+}

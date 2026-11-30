@@ -3,7 +3,7 @@ use crate::Http;
 use serde_json::Value;
 
 /// OpenCode Go rejects generic HTTP-library user agents (Cloudflare 1010).
-pub const UA: &str = "yui/0.1";
+pub const UA: &str = "sora/0.1";
 
 pub fn post_json(http: &dyn Http, url: &str, key: &str, extra: &[(&str, &str)], body: &Value) -> Result<Value, String> {
     let auth = format!("Bearer {key}");
@@ -29,7 +29,7 @@ pub fn json_reply(url: &str, r: Result<(u16, Vec<u8>), String>) -> Result<Value,
 
 /// `multipart/form-data` body; returns (content type, body).
 pub fn multipart(fields: &[(&str, &str)], file: (&str, &str, &str, &[u8])) -> (String, Vec<u8>) {
-    let boundary = "yuiBoundary7MA4YWxkTrZu0gW";
+    let boundary = "soraBoundary7MA4YWxkTrZu0gW";
     let mut b = vec![];
     for (k, v) in fields {
         b.extend(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n").bytes());
@@ -64,6 +64,6 @@ mod tests {
         let (ct, b) = super::multipart(&[("model", "w")], ("file", "a.wav", "audio/wav", b"XY"));
         let s = String::from_utf8(b).unwrap();
         assert!(ct.starts_with("multipart/form-data; boundary="));
-        assert!(s.contains("name=\"model\"\r\n\r\nw\r\n") && s.contains("filename=\"a.wav\"") && s.ends_with("XY\r\n--yuiBoundary7MA4YWxkTrZu0gW--\r\n"));
+        assert!(s.contains("name=\"model\"\r\n\r\nw\r\n") && s.contains("filename=\"a.wav\"") && s.ends_with("XY\r\n--soraBoundary7MA4YWxkTrZu0gW--\r\n"));
     }
 }

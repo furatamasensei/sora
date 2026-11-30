@@ -3,12 +3,12 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:yui_companion/features/finance/bloc/finance_cubit.dart';
-import 'package:yui_companion/features/finance/data/classifier.dart';
-import 'package:yui_companion/features/finance/data/fin_filter.dart';
-import 'package:yui_companion/features/finance/data/fin_stats.dart';
-import 'package:yui_companion/features/finance/data/finance_repository.dart';
-import 'package:yui_companion/features/finance/data/txn.dart';
+import 'package:sora/features/finance/bloc/finance_cubit.dart';
+import 'package:sora/features/finance/data/classifier.dart';
+import 'package:sora/features/finance/data/fin_filter.dart';
+import 'package:sora/features/finance/data/fin_stats.dart';
+import 'package:sora/features/finance/data/finance_repository.dart';
+import 'package:sora/features/finance/data/txn.dart';
 
 class MockRepo extends Mock implements FinanceRepository {}
 

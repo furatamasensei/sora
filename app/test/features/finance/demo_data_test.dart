@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/finance/data/demo_data.dart';
-import 'package:yui_companion/features/finance/data/fin_filter.dart';
-import 'package:yui_companion/features/finance/data/fin_stats.dart';
+import 'package:sora/features/finance/data/demo_data.dart';
+import 'package:sora/features/finance/data/fin_filter.dart';
+import 'package:sora/features/finance/data/fin_stats.dart';
 
 void main() {
   test('demo data fills every part of the dashboard', () {

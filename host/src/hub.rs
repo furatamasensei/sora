@@ -1,4 +1,4 @@
-//! The computer side of Yui as one state machine, independent of any UI. Call [`Hub::poll`] often
+//! The computer side of Sora as one state machine, independent of any UI. Call [`Hub::poll`] often
 //! (every ~20-50 ms, and whenever `notify` fires), send it commands, and draw [`Hub::view`].
 use crate::assistant::{self, Job, Next, Out};
 use crate::link::{self, Event, Link};
@@ -8,7 +8,7 @@ use protocol::*;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use yui_core::vad::{Utterance, Vad};
+use sora_core::vad::{Utterance, Vad};
 
 /// How long to keep listening for a command without the wake word: after the chime, and after a
 /// reply (longer: the user may still be reading it).
@@ -41,6 +41,31 @@ pub enum ListenView {
     Checking,
     Awake,
     Busy,
+}
+
+/// One chat-page event (the hub crate sends it as `ChatEvent`; contract: specs/003-chat-composer/contracts/chat-signals.md).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChatEv {
+    pub kind: &'static str,
+    pub session: String,
+    pub id: u32,
+    pub text: String,
+    pub turns: String,
+}
+
+/// Where the chat page is in the current conversation.
+#[derive(Default)]
+struct ChatState {
+    session: String,
+    next: u32,
+    reply: u32,
+    shown: String,
+    /// The finished reply's stored form (secrets as `[rahasia]`).
+    saved: String,
+    /// A reply is being written for a turn the chat showed.
+    replying: bool,
+    stopped: bool,
+    failed: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +115,8 @@ pub struct View {
     pub heard_id: u32,
     /// Loudness (0..1) of the spoken reply playing now.
     pub speak_level: f32,
+    /// The mic Sora listens on hears nothing at all: (its name, an input that does hear the room) to offer.
+    pub mic_suggest: Option<(String, String)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -167,7 +194,12 @@ pub struct MicView {
 }
 
 pub struct Hub {
+    /// Voice mode (the chat's mic button): listening without a wake word. Off, the computer ignores speech.
+    voice_mode: bool,
+    chat_state: ChatState,
+    chat_out: Vec<ChatEv>,
     notify: Notify,
+    session_env: String,
     ports: Vec<String>,
     port: String,
     link: Option<Link>,
@@ -217,7 +249,7 @@ pub struct Hub {
     pick: ears::Pick,
     laptop_mic: Option<std::sync::mpsc::Receiver<Vec<i16>>>,
     /// Claims with the other brains on the LAN (glasses on their own, phone) so one "hey sora" is answered once.
-    lan: Option<yui_core::claim::Lan>,
+    lan: Option<sora_core::claim::Lan>,
     /// Utterance waiting for rival claims: (audio, frame mark, our score, speech end in Unix ms, claimed at).
     claim_wait: Option<(Vec<i16>, Option<u32>, f32, i64, Instant)>,
     /// Noise cancelling for the meter/circle (level + RNNoise voice probability).
@@ -266,6 +298,16 @@ pub struct Hub {
     scan: Option<(u32, u16, u16, Arc<Vec<u8>>)>,
     devices: Arc<std::sync::Mutex<crate::devices::Devices>>,
     mic_tried: Option<Instant>,
+    /// The input actually open, the system default it was opened for, and its raw peak (f32 bits).
+    mic_name: String,
+    mic_default: String,
+    mic_peak: Option<Arc<std::sync::atomic::AtomicU32>>,
+    /// Loudest raw sample since the 5 s window started.
+    mic_window: Option<(Instant, f32)>,
+    /// Inputs already searched for a replacement this session (searching opens other mics: once each).
+    mic_searched: Vec<String>,
+    mic_search: Option<std::sync::mpsc::Receiver<Vec<(String, f32)>>>,
+    mic_suggest: Option<(String, String)>,
     /// The last reason the laptop mic failed to open: retried every 5 s, logged only when it changes.
     mic_err: Option<String>,
     pair: Option<(u32, String, String)>,
@@ -274,12 +316,16 @@ pub struct Hub {
 impl Hub {
     pub fn new(notify: Notify) -> Self {
         let ports = link::list_ports();
-        let port = ports.iter().find(|p| p.contains("ttyACM") || p.contains("ttyUSB")).cloned().unwrap_or_default();
+        let port = link::usb_port().unwrap_or_default();
         let mut hub = Self {
+            voice_mode: false,
+            chat_state: ChatState::default(),
+            chat_out: vec![],
             devices: crate::devices::watch(notify.clone()),
             presence: Presence::spawn(notify.clone(), env_var("PRESENCE_RSSI").and_then(|v| v.parse().ok()).unwrap_or(-85.0)),
             ai: assistant::load_config().map(|c| assistant::Assistant::spawn(c, notify.clone())),
             notify,
+            session_env: String::new(),
             ports,
             port,
             link: None,
@@ -345,10 +391,17 @@ impl Hub {
             scan: None,
             pair: None,
             mic_tried: None,
+            mic_name: String::new(),
+            mic_default: String::new(),
+            mic_peak: None,
+            mic_window: None,
+            mic_searched: vec![],
+            mic_search: None,
+            mic_suggest: None,
             mic_err: None,
         };
         hub.open_laptop_mic();
-        match yui_core::claim::Lan::start("laptop") {
+        match sora_core::claim::Lan::start("laptop") {
             Ok(l) => hub.lan = Some(l),
             Err(e) => hub.log(e),
         }
@@ -420,11 +473,82 @@ impl Hub {
         self.notice = None;
     }
 
+    fn chat_ev(&mut self, kind: &'static str, id: u32, text: &str, turns: &str) {
+        let session = self.chat_state.session.clone();
+        self.chat_out.push(ChatEv { kind, session, id, text: text.into(), turns: turns.into() });
+    }
+
+    /// The user's words (typed or heard) and Sora starting her reply.
+    fn chat_user(&mut self, text: &str) {
+        let c = &mut self.chat_state;
+        let u = c.next;
+        (c.next, c.reply, c.replying, c.stopped, c.failed) = (u + 2, u + 1, true, false, false);
+        c.shown.clear();
+        self.chat_ev("user", u, text, "");
+        self.chat_ev("start", u + 1, "", "");
+    }
+
+    /// The chat page's events since the last call.
+    pub fn take_chat(&mut self) -> Vec<ChatEv> {
+        std::mem::take(&mut self.chat_out)
+    }
+
+    /// A photo or file for the next typed message.
+    pub fn attach(&mut self, name: String, mime: String, bytes: Vec<u8>) {
+        if let Ok(a) = &self.ai {
+            a.send(Job::Attach { name, mime, bytes });
+        }
+    }
+
+    /// Continue the stored conversation `id`.
+    pub fn open_session(&mut self, id: String) {
+        if let Ok(a) = &self.ai {
+            a.send(Job::Open { id });
+        }
+    }
+
+    /// Read a reply aloud once.
+    pub fn speak(&mut self, text: String) {
+        if let Ok(a) = &self.ai {
+            a.send(Job::Speak { text });
+        }
+    }
+
+    /// Stop the reply being written or spoken.
+    pub fn stop(&mut self) {
+        if let Ok(a) = &self.ai {
+            a.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+            self.chat_state.stopped = self.chat_state.replying;
+        }
+    }
+
+    /// Voice mode on: listen now, no wake word. Off: back to text mode, speech ignored.
+    pub fn voice(&mut self, on: bool) {
+        self.voice_mode = on;
+        if on {
+            self.wake_at = Some(Instant::now());
+            if self.listen != Listen::Busy {
+                self.listen = Listen::Awake(Instant::now() + LISTEN_FOR);
+            }
+        } else if self.listen != Listen::Busy {
+            self.listen = Listen::Idle;
+        }
+        self.chat_ev("mode", 0, if on { "voice" } else { "text" }, "");
+    }
+
+    /// Voice mode ends with the talk (silence, "makasih", Sora closing it).
+    fn end_voice(&mut self) {
+        if std::mem::take(&mut self.voice_mode) {
+            self.chat_ev("mode", 0, "text", "");
+        }
+    }
+
     /// A typed command (gets a photo from this moment if the camera is up).
     pub fn send_text(&mut self, text: String) {
         if text.trim().is_empty() || self.listen == Listen::Busy {
             return;
         }
+        self.chat_user(&text);
         self.chat.push(ChatItem { kind: ChatKind::User, text: text.clone(), photo: None });
         let mark = self.mark_at(0.0);
         if let Ok(a) = &self.ai {
@@ -489,7 +613,16 @@ impl Hub {
 
     /// Re-reads .env (after the user filled in missing keys).
     pub fn reload_env(&mut self) {
-        self.ai = assistant::load_config().map(|c| assistant::Assistant::spawn(c, self.notify.clone()));
+        self.ai = assistant::load_config_or(&self.session_env).map(|c| assistant::Assistant::spawn(c, self.notify.clone()));
+    }
+
+    /// Signed in: `env` (built-in settings + session keys) runs the assistant through the server when this
+    /// computer has no .env of its own.
+    pub fn set_session_env(&mut self, env: String) {
+        if env != self.session_env {
+            self.session_env = env;
+            self.reload_env();
+        }
     }
 
     pub fn wifi_scan(&mut self) {
@@ -593,6 +726,7 @@ impl Hub {
             heard: assistant::LAST_HEARD.lock().unwrap().clone(),
             heard_id: assistant::HEARD_SEQ.load(std::sync::atomic::Ordering::SeqCst),
             speak_level: assistant::speak_level(),
+            mic_suggest: self.mic_suggest.clone(),
         }
     }
 
@@ -637,7 +771,7 @@ impl Hub {
         self.send(Request::Ping(self.ping_seq));
     }
 
-    /// Glasses out of Bluetooth range: they run Yui themselves; the computer only watches.
+    /// Glasses out of Bluetooth range: they run Sora themselves; the computer only watches.
     fn passive(&self) -> bool {
         self.near == presence::State::Away
     }
@@ -669,6 +803,7 @@ impl Hub {
         for s in laptop.into_iter().filter(|s| !s.is_empty()) {
             self.on_audio(ears::LAPTOP, s);
         }
+        self.watch_mic();
         // a mic plugged in (or the first one granted) after start: open it then
         if self.laptop_mic.is_none() && !self.devices.lock().unwrap().mics.is_empty() && self.mic_tried.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
             self.open_laptop_mic();
@@ -679,7 +814,7 @@ impl Hub {
         if let Some(l) = &self.lan {
             l.tick();
         }
-        if self.claim_wait.as_ref().is_some_and(|w| w.4.elapsed() >= yui_core::claim::WINDOW) {
+        if self.claim_wait.as_ref().is_some_and(|w| w.4.elapsed() >= sora_core::claim::WINDOW) {
             let (pcm, photo, score, end, at) = self.claim_wait.take().unwrap();
             if let Some(v) = self.lan.as_ref().map(|l| l.verdict(score, end)) {
                 self.log(v);
@@ -689,8 +824,8 @@ impl Hub {
                 self.listen = Listen::Idle;
                 self.wake_at = None;
                 self.pending = None; // what followed belongs to that conversation too
-            } else if let Ok(a) = &self.ai {
-                a.send(Job::Wake { pcm, mark: photo });
+            } else {
+                self.command(pcm, photo);
             }
         }
         for e in events {
@@ -721,7 +856,7 @@ impl Hub {
         // No cable: reach the glasses over WiFi at the address in their beacon.
         if self.link.is_none() && !self.passive() && self.last_wifi_try.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
             self.last_wifi_try = Some(Instant::now());
-            let usb = link::list_ports().into_iter().find(|p| p.contains("ttyACM") || p.contains("ttyUSB"));
+            let usb = link::usb_port();
             // A beacon older than 5 s means the board is off: its IP is stale, don't dial it.
             let seen = self.presence.seen();
             let fresh = seen.ip.filter(|_| seen.last.is_some_and(|t| t.elapsed() < Duration::from_secs(5)));
@@ -758,16 +893,20 @@ impl Hub {
                 self.listen = Listen::Idle;
                 self.wake_at = None;
                 self.kws_woke = false;
+                self.end_voice(); // silence until the window ran out ends voice mode
             }
         }
     }
 
-    /// The laptop's own mic, when it has one (checked, never assumed).
+    /// The laptop's own mic, when it has one (checked, never assumed): the system's default, or the input the user
+    /// chose for that default when it heard nothing.
     fn open_laptop_mic(&mut self) {
         self.mic_tried = Some(Instant::now());
-        match crate::mic::spawn(self.notify.clone()) {
-            Ok((rx, desc)) => {
+        let default = self.devices.lock().unwrap().mics.first().cloned().unwrap_or_default();
+        match crate::mic::spawn(self.notify.clone(), crate::mic::Pref::load().pick(&default)) {
+            Ok((rx, desc, name, peak)) => {
                 self.laptop_mic = Some(rx);
+                (self.mic_name, self.mic_default, self.mic_peak, self.mic_window) = (name, default, Some(peak), None);
                 self.mic_err = None;
                 self.log(format!("🎙 mic laptop: {desc}"));
             }
@@ -777,6 +916,71 @@ impl Hub {
                 self.mic_err = Some(e);
             }
         }
+    }
+
+    /// Follows the system's default mic when it changes, and notices one that hears nothing at all (an empty jack):
+    /// then offers an input that does hear the room. Never swaps by itself: a silent mic may be muted on purpose.
+    fn watch_mic(&mut self) {
+        let default = self.devices.lock().unwrap().mics.first().cloned().unwrap_or_default();
+        if self.laptop_mic.is_some() && default != self.mic_default {
+            self.log(format!("🎙 mic bawaan sistem berganti: {default}"));
+            self.laptop_mic = None;
+            self.mic_suggest = None;
+            self.open_laptop_mic();
+            return;
+        }
+        if let Some(found) = self.mic_search.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.mic_search = None;
+            if let Some(c) = crate::mic::candidate(&found) {
+                self.log(format!("🎙 {} tidak menangkap suara; {c} menangkap", self.mic_name));
+                self.mic_suggest = Some((self.mic_name.clone(), c));
+            }
+        }
+        let Some(peak) = &self.mic_peak else { return };
+        let p = f32::from_bits(peak.swap(0, std::sync::atomic::Ordering::Relaxed));
+        let (start, max) = self.mic_window.get_or_insert((Instant::now(), 0.0));
+        *max = max.max(p);
+        if start.elapsed() < Duration::from_secs(5) {
+            return;
+        }
+        let dead = *max < crate::mic::DEAD;
+        self.mic_window = None;
+        if !dead {
+            self.mic_suggest = None; // unmuted, or plugged in: it hears again
+            return;
+        }
+        // Linux: enumerating inputs opens every ALSA PCM (devices.rs); the default there is the sound server's.
+        let searchable = cfg!(not(target_os = "linux")) && self.mic_search.is_none() && self.mic_suggest.is_none();
+        if searchable && !self.mic_searched.contains(&self.mic_name) && !crate::mic::Pref::load().ignore.contains(&self.mic_name) {
+            self.mic_searched.push(self.mic_name.clone());
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (skip, notify) = (self.mic_name.clone(), self.notify.clone());
+            std::thread::spawn(move || {
+                let _ = tx.send(crate::audio::input_peaks(&skip));
+                notify();
+            });
+            self.mic_search = Some(rx);
+        }
+    }
+
+    /// The user took the offered input: used while the system's default stays the dead one, and remembered.
+    pub fn use_mic(&mut self, name: String) {
+        let mut p = crate::mic::Pref::load();
+        (p.when, p.instead) = (self.mic_default.clone(), name);
+        p.save();
+        self.mic_suggest = None;
+        self.laptop_mic = None;
+        self.open_laptop_mic();
+    }
+
+    /// The user keeps the silent mic (muted on purpose): never offered again for it.
+    pub fn keep_mic(&mut self) {
+        let mut p = crate::mic::Pref::load();
+        if !p.ignore.contains(&self.mic_name) {
+            p.ignore.push(self.mic_name.clone());
+        }
+        p.save();
+        self.mic_suggest = None;
     }
 
     fn handle(&mut self, r: Response) {
@@ -939,6 +1143,15 @@ impl Hub {
         self.cam_until = Some(self.cam_until.unwrap_or(Instant::now()).max(Instant::now() + d));
     }
 
+    /// The woken utterance goes to the worker as a command; the conversation stays open after it.
+    fn command(&mut self, pcm: Vec<i16>, photo: Option<u32>) {
+        if let Ok(a) = &self.ai {
+            a.send(Job::Command { pcm, mark: photo });
+            self.resume = Some(Listen::Awake(Instant::now() + FOLLOW_UP_FOR));
+            self.listen = Listen::Busy;
+        }
+    }
+
     fn speaking(&self) -> bool {
         self.ears.iter().any(Vad::speaking)
     }
@@ -952,10 +1165,10 @@ impl Hub {
 
     /// While the reply plays on speakers, a plain mic hears Sora itself and the voiceprint is the only
     /// separator (any-speech trust made Sora cut itself). The laptop mic is echo-cancelled in the app
-    /// (`yui_core::aec`, Silero > 0.5 on 0–1% of the reply's echo), so there any speech is the user; the glasses' mic has no AEC.
+    /// (`sora_core::aec`, Silero > 0.5 on 0–1% of the reply's echo), so there any speech is the user; the glasses' mic has no AEC.
     /// Not before the canceller has heard ~3 s of the speaker (`aec::warmed`): until then the voiceprint decides.
     fn trusted(&self, ear: usize) -> bool {
-        ear == ears::LAPTOP && yui_core::aec::warmed()
+        ear == ears::LAPTOP && sora_core::aec::warmed()
     }
 
     /// Mic audio from one ear (the glasses' stream, or the laptop's own mic).
@@ -985,7 +1198,7 @@ impl Hub {
                 }
                 Err(e) => {
                     self.kws_failed[ear] = true;
-                    self.log(format!("👂 wake ONNX gagal (telinga {telinga}): {e}"));
+                    self.log(format!("👂 wake ONNX gagal (telinga {telinga}): {e}; bangun lewat suara mati"));
                 }
             }
         }
@@ -993,11 +1206,8 @@ impl Hub {
         if hit && !self.passive() && self.listen != Listen::Busy {
             let score = self.kws[ear].as_ref().map_or(0.0, |k| k.score());
             self.log(format!("👂 wake ONNX: {score:.2}"));
+            // No trust here: the detector hears anyone say it, so the command still gets the voiceprint check.
             self.kws_woke = true;
-            // Queue the trust before the follow-up command so the worker's FIFO marks the owner.
-            if let Ok(a) = &self.ai {
-                a.send(Job::TrustOwner);
-            }
             self.wake(true);
         }
         let was = self.speaking();
@@ -1121,27 +1331,28 @@ impl Hub {
             self.flush_barge();
             return;
         }
+        // text mode (the chat's default): no wake word, speech is ignored until the mic button
+        if self.listen == Listen::Idle && !self.voice_mode {
+            return;
+        }
         if self.listen == Listen::Idle && self.ai.is_ok() {
             if let Ok(a) = &self.ai {
                 a.new_session();
             }
             if std::mem::take(&mut self.kws_woke) {
-                // The detector already acked this phrase: skip the Whisper wake check, it's a command.
-                if let Ok(a) = &self.ai {
-                    a.send(Job::Command { pcm: u.pcm, mark: photo });
-                    self.resume = Some(Listen::Awake(Instant::now() + FOLLOW_UP_FOR));
-                    self.listen = Listen::Busy;
+                // The detector already acked this phrase: no Whisper wake check, it's a command. Tell the other
+                // brains how clearly we heard it; wait for theirs only if there are any.
+                let (score, end) = (ears::clarity(&u.pcm, self.ears[ear].noise()), sora_core::claim::ended_ms(u.tail_secs));
+                if self.lan.as_ref().is_some_and(|l| l.claim(score, end)) {
+                    self.listen = Listen::Checking;
+                    self.claim_wait = Some((u.pcm, photo, score, end, Instant::now()));
+                } else {
+                    self.command(u.pcm, photo);
                 }
                 return;
             }
-            // Tell the other brains how clearly we heard it; wait for theirs only if there are any.
-            let (score, end) = (ears::clarity(&u.pcm, self.ears[ear].noise()), yui_core::claim::ended_ms(u.tail_secs));
-            self.listen = Listen::Checking;
-            if self.lan.as_ref().is_some_and(|l| l.claim(score, end)) {
-                self.claim_wait = Some((u.pcm, photo, score, end, Instant::now()));
-            } else if let Ok(a) = &self.ai {
-                a.send(Job::Wake { pcm: u.pcm, mark: photo });
-            }
+            // Not acked by the detector: not for Sora. A Whisper wake check here sent everything the owner said
+            // all day to the provider (56 billed checks in one session); without the model, voice wake is off.
             return;
         }
         let Ok(a) = &self.ai else { return };
@@ -1276,10 +1487,42 @@ impl Hub {
         match e {
             Out::Status(s) => self.ai_status = Some(s),
             Out::Log(s) => self.log(s),
-            Out::Heard(t) => self.chat.push(chat(ChatKind::User, format!("🎤 {t}"))),
-            Out::Tool(t) => self.chat.push(chat(ChatKind::Tool, t)),
-            Out::Reply(t) => self.chat.push(chat(ChatKind::Bot, t)),
+            Out::Heard(t) => {
+                self.chat_user(&t);
+                self.chat.push(chat(ChatKind::User, format!("🎤 {t}")));
+            }
+            Out::Tool(t) => {
+                if self.chat_state.replying {
+                    let a = sora_core::agent::activity(t.split_whitespace().next().unwrap_or_default());
+                    let r = self.chat_state.reply;
+                    self.chat_ev("activity", r, a, "");
+                }
+                self.chat.push(chat(ChatKind::Tool, t));
+            }
+            Out::Reply(t) => {
+                self.chat_state.shown = t.clone();
+                self.chat.push(chat(ChatKind::Bot, t));
+            }
+            Out::ReplyPart(t) => {
+                if self.chat_state.replying {
+                    let r = self.chat_state.reply;
+                    self.chat_ev("part", r, &t, "");
+                    self.chat_state.shown = t;
+                }
+            }
+            Out::Saved(t) => self.chat_state.saved = t,
+            Out::Title(t) => self.chat_ev("title", 0, &t, ""),
+            Out::Session { id, turns } => {
+                if self.chat_state.session != id || turns.is_some() {
+                    let n = turns.as_deref().and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok()).and_then(|v| v.as_array().map(Vec::len)).unwrap_or(0) as u32;
+                    self.chat_state = ChatState { session: id, next: n, ..Default::default() };
+                }
+                if let Some(t) = turns {
+                    self.chat_ev("session", 0, "", &t);
+                }
+            }
             Out::Error(e) => {
+                self.chat_state.failed |= self.chat_state.replying;
                 // also to the log: the chat panel that showed these is gone from the UI
                 self.log(format!("⚠ {e}"));
                 self.chat.push(chat(ChatKind::Error, e));
@@ -1287,6 +1530,20 @@ impl Hub {
             Out::Photo(jpeg) => self.chat.push(ChatItem { kind: ChatKind::Photo, text: String::new(), photo: Some(Arc::new(jpeg)) }),
             Out::Done(next) => {
                 self.ai_status = None;
+                if std::mem::take(&mut self.chat_state.replying) {
+                    let (r, t) = (self.chat_state.reply, self.chat_state.shown.clone());
+                    if self.chat_state.failed {
+                        self.chat_ev("failed", r, "Maaf, Sora gagal menjawab. Coba kirim lagi.", "");
+                    } else if self.chat_state.stopped {
+                        self.chat_ev("stopped", r, &t, "");
+                    } else {
+                        let saved = std::mem::take(&mut self.chat_state.saved);
+                        self.chat_ev("done", r, &t, &saved);
+                    }
+                }
+                if matches!(next, Next::Idle) {
+                    self.end_voice(); // "makasih", or Sora closed the talk
+                }
                 let pending = self.pending.take();
                 match next {
                     Next::Idle => {
@@ -1381,7 +1638,7 @@ impl Hub {
 }
 
 pub fn out_dir() -> std::path::PathBuf {
-    let d = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join("esp32-checker");
+    let d = crate::home().join("esp32-checker");
     let _ = std::fs::create_dir_all(&d);
     d
 }

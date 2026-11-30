@@ -26,15 +26,15 @@
 
 ---
 
-### Task 1: `isYui` dan Bridge di atas universal_ble
+### Task 1: `isSora` dan Bridge di atas universal_ble
 
 **Files:** Modify `app/lib/bridge.dart`, `app/pubspec.yaml`; Test `app/test/bridge_test.dart`
 
-**Interfaces:** Produces `bool isYui(BleDevice d)`; `Bridge` publik tetap (konstruktor, `start()`, `send`, `sendLocation`, `status`, `connected`, `scan`, `pairStatus`) + `Future<void> stop()`.
+**Interfaces:** Produces `bool isSora(BleDevice d)`; `Bridge` publik tetap (konstruktor, `start()`, `send`, `sendLocation`, `status`, `connected`, `scan`, `pairStatus`) + `Future<void> stop()`.
 
-- [ ] **Step 1: Failing test** `bridge_test.dart`: `isYui(BleDevice(deviceId: 'a', name: 'Yui'))` true; `isYui(BleDevice(deviceId: 'b', name: null, manufacturerDataList: [ManufacturerData(0xFFFF, Uint8List.fromList([0x59, 1]))]))` true; `isYui(BleDevice(deviceId: 'c', name: 'Mouse'))` false.
-- [ ] **Step 2:** `flutter test test/bridge_test.dart` → FAIL (isYui takes DiscoveredDevice).
-- [ ] **Step 3:** Ganti lapisan BLE: `UniversalBle.availabilityStream`/`getBluetoothAvailabilityState` (pesan status per `AvailabilityState`: `poweredOff` → 'Bluetooth mati', `unauthorized` → 'izin Bluetooth belum diberikan', `unsupported` → 'perangkat ini tidak mendukung Bluetooth LE'), `startScan` + `scanStream.firstWhere(isYui)` 12 s lalu `stopScan`, `connect(id, timeout: 20 s)`, `connectionStream(id)` untuk putus, `requestMtu(id, 512)`, `discoverServices`, `subscribeNotifications` + `characteristicValueStream`, `write(..., withoutResponse: false)`. Hapus `flutter_reactive_ble`.
+- [ ] **Step 1: Failing test** `bridge_test.dart`: `isSora(BleDevice(deviceId: 'a', name: 'Sora'))` true; `isSora(BleDevice(deviceId: 'b', name: null, manufacturerDataList: [ManufacturerData(0xFFFF, Uint8List.fromList([0x59, 1]))]))` true; `isSora(BleDevice(deviceId: 'c', name: 'Mouse'))` false.
+- [ ] **Step 2:** `flutter test test/bridge_test.dart` → FAIL (isSora takes DiscoveredDevice).
+- [ ] **Step 3:** Ganti lapisan BLE: `UniversalBle.availabilityStream`/`getBluetoothAvailabilityState` (pesan status per `AvailabilityState`: `poweredOff` → 'Bluetooth mati', `unauthorized` → 'izin Bluetooth belum diberikan', `unsupported` → 'perangkat ini tidak mendukung Bluetooth LE'), `startScan` + `scanStream.firstWhere(isSora)` 12 s lalu `stopScan`, `connect(id, timeout: 20 s)`, `connectionStream(id)` untuk putus, `requestMtu(id, 512)`, `discoverServices`, `subscribeNotifications` + `characteristicValueStream`, `write(..., withoutResponse: false)`. Hapus `flutter_reactive_ble`.
 - [ ] **Step 4:** `flutter test` → PASS; `dart analyze lib` tanpa error.
 - [ ] **Step 5:** Commit `App: Bridge on universal_ble (one Bluetooth code for phone and computer)`.
 

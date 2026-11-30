@@ -1,8 +1,8 @@
 //! Max openWakeWord score of a WAV, without a mic (acceptance test for a trained classifier):
-//! `WAKE_DIR=~/.local/share/sora/wake cargo run -p yui-host --example kws_score -- clip.wav`
+//! `WAKE_DIR=~/.local/share/sora/wake cargo run -p sora-host --example kws_score -- clip.wav`
 //! The WAV must be 16 kHz mono PCM16; `hai_sora.onnx` (or a swapped-in model of the same name) is
 //! expected beside `melspectrogram.onnx` and `embedding_model.onnx` in `$WAKE_DIR`.
-use yui_host::wake::{FRAME, SR, THRESHOLD, WakeDetector, read_wav};
+use sora_host::wake::{FRAME, SR, THRESHOLD, WakeDetector, read_wav};
 
 fn main() {
     let path = std::env::args().nth(1).expect("usage: kws_score <wav>");

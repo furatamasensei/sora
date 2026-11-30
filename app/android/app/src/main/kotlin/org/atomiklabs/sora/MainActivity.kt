@@ -1,0 +1,103 @@
+package org.atomiklabs.sora
+
+import android.app.role.RoleManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import android.media.AudioManager
+import android.provider.AlarmClock
+import android.os.SystemClock
+import android.view.KeyEvent
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    companion object {
+        /** The running Sora (Flutter + Rust): the assistant card talks to it, so there is one brain. */
+        var engine: FlutterEngine? = null
+    }
+
+    /**
+     * One engine for the app's whole life, not the activity's: swiping Sora out of Recents destroyed the engine while
+     * the process lived on (foreground service), leaving Sora half-dead and the assistant card with nothing to talk to.
+     */
+    override fun provideFlutterEngine(context: Context): FlutterEngine =
+        engine ?: FlutterEngine(context.applicationContext).also { engine = it }
+
+    override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        engine = flutterEngine
+        // The assistant: its settings row, and the card's view (Dart → SoraSession).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sora/assist").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isAssistant" -> result.success(
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                        getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+                )
+                "openAssistantSettings" -> {
+                    // apps can't request the assistant role: the user picks Sora on the system's page
+                    val tries = listOf(Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS)
+                    val i = tries.map { Intent(it) }.first { it.resolveActivity(packageManager) != null }
+                    startActivity(i)
+                    result.success(true)
+                }
+                "view" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    SoraSession.current?.render(call.arguments as Map<String, String?>)
+                    result.success(null)
+                }
+                "level" -> {
+                    SoraSession.current?.level(call.arguments)
+                    result.success(null)
+                }
+                "close" -> {
+                    SoraSession.current?.dismiss() // the conversation ended: closes with the animation
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // Media keys reach whatever app is playing (Spotify, YouTube Music…) without extra permissions.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sora/media").setMethodCallHandler { call, result ->
+            val key = when (call.argument<String>("aksi")) {
+                "putar" -> KeyEvent.KEYCODE_MEDIA_PLAY
+                "jeda" -> KeyEvent.KEYCODE_MEDIA_PAUSE
+                "berikutnya" -> KeyEvent.KEYCODE_MEDIA_NEXT
+                "sebelumnya" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                else -> null
+            }
+            if (key == null) {
+                result.error("aksi", "aksi tidak dikenal", null)
+                return@setMethodCallHandler
+            }
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val t = SystemClock.uptimeMillis()
+            am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, key, 0))
+            am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, key, 0))
+            result.success(true)
+        }
+        // Alarms go to the phone's own Clock app (rings on the lock screen); SKIP_UI keeps it out of sight.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sora/alarm").setMethodCallHandler { call, result ->
+            try {
+                val i = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                    putExtra(AlarmClock.EXTRA_HOUR, call.argument<Int>("hour")!!)
+                    putExtra(AlarmClock.EXTRA_MINUTES, call.argument<Int>("minute")!!)
+                    putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                    call.argument<String>("label")?.takeIf { it.isNotEmpty() }?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it) }
+                    call.argument<List<Int>>("days")?.takeIf { it.isNotEmpty() }?.let { putExtra(AlarmClock.EXTRA_DAYS, ArrayList(it)) }
+                }
+                if (i.resolveActivity(packageManager) == null) throw Exception("tidak ada app Jam yang menerima alarm")
+                // No NEW_TASK: the Clock's handler stacks on Sora's task and finishing it returns to Sora
+                // (with NEW_TASK it joined the Clock's task and left the alarm list in front).
+                startActivity(i)
+                result.success(true)
+            } catch (e: Exception) {
+                result.error("alarm", e.message, null)
+            }
+        }
+    }
+}

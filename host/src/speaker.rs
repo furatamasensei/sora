@@ -1,7 +1,7 @@
 //! Owner voice check on computers: WeSpeaker ResNet34 (VoxCeleb) through ONNX Runtime. Features,
-//! parts and voiceprints are shared with the other devices (`yui_core::voice`).
+//! parts and voiceprints are shared with the other devices (`sora_core::voice`).
 use ort::{session::Session, value::TensorRef};
-pub use yui_core::voice::{cosine, Embed, Voiceprint, PART};
+pub use sora_core::voice::{cosine, Embed, Voiceprint, PART};
 
 const MODEL: &[u8] = include_bytes!("../models/wespeaker_en_voxceleb_resnet34.onnx");
 
@@ -20,7 +20,7 @@ impl Speaker {
 
 impl Embed for Speaker {
     fn embed_features(&mut self, feats: &[f32], frames: usize) -> Result<Vec<f32>, String> {
-        let t = TensorRef::from_array_view(([1usize, frames, yui_core::voice::MELS], feats)).map_err(|e| e.to_string())?;
+        let t = TensorRef::from_array_view(([1usize, frames, sora_core::voice::MELS], feats)).map_err(|e| e.to_string())?;
         let out = self.session.run(ort::inputs!["feats" => t]).map_err(|e| e.to_string())?;
         let (_, e) = out["embs"].try_extract_tensor::<f32>().map_err(|e| e.to_string())?;
         Ok(e.to_vec())
@@ -29,7 +29,7 @@ impl Embed for Speaker {
 
 /// The voiceprint file, next to the app's other outputs.
 fn path() -> std::path::PathBuf {
-    std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join("esp32-checker/voiceprint.json")
+    crate::home().join("esp32-checker/voiceprint.json")
 }
 
 pub fn load_voiceprint() -> Option<Voiceprint> {
@@ -51,11 +51,11 @@ pub fn forget_voiceprint() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use yui_core::voice::{dequantize, features, normalize, quantize};
+    use sora_core::voice::{dequantize, features, normalize, quantize};
 
     /// The phone runs the same model through tract, and the glasses send quantized features: both must
     /// give the voiceprint ONNX Runtime gives. Clip: `SORA_TEST_PCM` (16 kHz mono s16le), else a synthetic
-    /// voiced sweep. Slow (loads the model twice): `cargo test -p yui-host -- --ignored`.
+    /// voiced sweep. Slow (loads the model twice): `cargo test -p sora-host -- --ignored`.
     #[test]
     #[ignore]
     fn tract_and_quantized_features_match_ort() {
@@ -69,7 +69,7 @@ mod tests {
         };
         let (f, n) = features(&pcm);
         let mut ort = Speaker::load().unwrap();
-        let mut tract = yui_core::voice::Tract::load(MODEL).unwrap();
+        let mut tract = sora_core::voice::Tract::load(MODEL).unwrap();
         let a = normalize(ort.embed_features(&f, n).unwrap());
         let b = normalize(tract.embed_features(&f, n).unwrap());
         let q = normalize(tract.embed_features(&dequantize(&quantize(&f)), n).unwrap());

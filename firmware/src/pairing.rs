@@ -9,8 +9,8 @@ use protocol::{Response, WifiStatus};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use yui_core::pairing::{parse_qr, Qr, SERVER};
-use yui_core::Http;
+use sora_core::pairing::{parse_qr, Qr, SERVER};
+use sora_core::Http;
 use base64::Engine;
 use esp_idf_svc::hal::task::thread::{MallocCap, ThreadSpawnConfiguration};
 

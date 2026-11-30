@@ -611,7 +611,7 @@ impl Board {
                 assistant: engine::STATUS.lock().map(|s| s.clone()).unwrap_or_default(),
                 ip: (*IP.lock().unwrap()).map(|ip| std::net::Ipv4Addr::from(ip).to_string()),
                 phone: phone::device(),
-                location: phone::location(),
+                location: phone::location_cached(),
                 paired: engine::paired(&self.nvs),
                 ble_mac: {
                     let mut m = [0u8; 6];
@@ -764,7 +764,7 @@ fn spawn_beacon() -> anyhow::Result<()> {
                 n = n.wrapping_add(1);
                 let ip = IP.lock().unwrap().unwrap_or([0; 4]);
                 let mfg = [0xFF, 0xFF, BEACON_TAG, n, ip[0], ip[1], ip[2], ip[3]];
-                let _ = adv.set_data(BLEAdvertisementData::new().name("Yui").manufacturer_data(&mfg));
+                let _ = adv.set_data(BLEAdvertisementData::new().name("Sora").manufacturer_data(&mfg));
                 // Also restarts it after a phone connects (NimBLE stops advertising on a connection), so the
                 // laptop keeps hearing the glasses. 100-200 ms: several fresh packets a second.
                 if !on || !adv.is_advertising() {

@@ -17,7 +17,7 @@ pub fn wake_match(text: &str, wake: &str) -> Option<String> {
     if w.is_empty() {
         return None;
     }
-    // Words of 3 letters or less must match exactly: one typo turns "yui" into "yuk", said all the time.
+    // Words of 3 letters or less must match exactly: one typo turns a wake word "ayu" into "ayo", said all the time.
     // Whisper often adds an "h" ("hey sora" → "eh surah", "Sarah"); ignore it unless the wake word has one.
     let trim = |a: &str, b: &str| -> String { if b.ends_with('h') { a } else { a.strip_suffix('h').unwrap_or(a) }.to_string() };
     let close = |a: &str, b: &str| edit_distance(&trim(a, b), b) <= usize::from(b.chars().count() > 3);
@@ -81,13 +81,27 @@ pub fn is_filler(text: &str) -> bool {
 
 /// Replies are written for the screen (markdown, links); read aloud only the words.
 pub fn plain_for_speech(t: &str) -> String {
-    t.lines()
+    without_ui(t)
+        .lines()
         .map(|l| l.trim_start_matches(|c: char| c == '#' || c == '-' || c == '>' || c.is_whitespace()))
         .filter(|l| !l.is_empty() && !l.starts_with("http"))
         .map(|l| l.replace(['*', '`', '_'], ""))
         .collect::<Vec<_>>()
         .join(". ")
         .replace("..", ".")
+}
+
+/// The text without its ```openui UI blocks (shown in the chat, never spoken); an unclosed one runs to the end.
+pub fn without_ui(t: &str) -> String {
+    let mut out = String::new();
+    let mut rest = t;
+    while let Some(i) = rest.find("```openui") {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + "```openui".len()..];
+        rest = after.find("```").map_or("", |j| &after[j + 3..]);
+    }
+    out.push_str(rest);
+    out
 }
 
 pub fn capitalize(s: &str) -> String {
@@ -127,11 +141,11 @@ mod tests {
         let j = "jarvis";
         assert_eq!(wake_match("Jervis.", j).as_deref(), Some(""));
         assert_eq!(wake_match("jadi gitu", j), None);
-        let y = "yui";
-        assert_eq!(wake_match("Yui, ini apa?", y).as_deref(), Some("ini apa"));
-        assert_eq!(wake_match("Yui.", y).as_deref(), Some(""));
-        assert_eq!(wake_match("yuk makan", y), None); // one letter off, but a different word
-        assert_eq!(wake_match("yu ini apa", y), None);
+        let y = "ayu";
+        assert_eq!(wake_match("Ayu, ini apa?", y).as_deref(), Some("ini apa"));
+        assert_eq!(wake_match("Ayu.", y).as_deref(), Some(""));
+        assert_eq!(wake_match("ayo makan", y), None); // one letter off, but a different word
+        assert_eq!(wake_match("ay ini apa", y), None);
         // Whisper's spellings of "hey sora" from the mic log: a trailing "h" is added.
         let s = "sora";
         assert_eq!(wake_match("eh surah", s).as_deref(), Some(""));
@@ -141,7 +155,7 @@ mod tests {
 
     #[test]
     fn stop_phrases() {
-        for t in ["Stop.", "udah udah", "Gak jadi deh", "nggak jadi", "cukup, Yui", "berhenti"] {
+        for t in ["Stop.", "udah udah", "Gak jadi deh", "nggak jadi", "cukup, Sora", "berhenti"] {
             assert!(is_stop(t), "{t}");
         }
         for t in ["cari kafe yang sudah buka", "jadi gimana cuacanya", "ini apa?", "stop kontak di dekat sini ada di mana ya"] {
@@ -163,5 +177,13 @@ mod tests {
     fn speech_text_drops_markdown() {
         let t = "## Hasil\nItu **Djarum Black**.\n- rasa *matcha*\nhttps://x.y\n";
         assert_eq!(plain_for_speech(t), "Hasil. Itu Djarum Black. rasa matcha");
+    }
+
+    #[test]
+    fn the_ui_block_under_a_reply_is_never_spoken() {
+        let t = "Bulan ini kamu habis Rp1,2 juta.\n\n```openui\nroot = Card(\"Pengeluaran\", [s])\ns = Stat(\"Total\", \"Rp1,2 jt\")\n```\nMau dirinci?";
+        assert_eq!(plain_for_speech(t), "Bulan ini kamu habis Rp1,2 juta.. Mau dirinci?".replace("..", "."));
+        let open = "Ini ringkasannya.\n```openui\nroot = Card(\"x\"";
+        assert_eq!(plain_for_speech(open), "Ini ringkasannya.", "a block still being written");
     }
 }

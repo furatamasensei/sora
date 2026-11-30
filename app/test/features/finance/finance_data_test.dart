@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/finance/data/categories.dart';
-import 'package:yui_companion/features/finance/data/classifier.dart';
-import 'package:yui_companion/features/finance/data/finance_repository.dart';
-import 'package:yui_companion/features/finance/data/txn.dart';
+import 'package:sora/features/finance/data/categories.dart';
+import 'package:sora/features/finance/data/classifier.dart';
+import 'package:sora/features/finance/data/finance_repository.dart';
+import 'package:sora/features/finance/data/txn.dart';
 
 import '../../support/fake_server.dart';
 

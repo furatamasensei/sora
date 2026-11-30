@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'phone_tool.dart';
 import 'tools/alarm_tool.dart';
 import 'tools/call_tool.dart';
+import 'tools/location_tool.dart';
 import 'tools/message_tools.dart';
 import 'tools/music_tools.dart';
 import 'tools/navigation_tool.dart';
@@ -20,11 +21,12 @@ class PhoneTools {
     PlayMusicTool(SongSearch(dio ?? Dio())),
     const MusicControlTool(),
     const NavigationTool(),
+    LocationTool(),
   ]);
 
   final List<PhoneTool> tools;
 
-  List<Map<String, dynamic>> get specs => [for (final t in tools) t.spec];
+  List<Map<String, dynamic>> get specs => [for (final t in tools) if (!t.hidden) t.spec];
 
   Future<String> run(String name, Map<String, dynamic> args) {
     final tool = tools.where((t) => t.name == name).firstOrNull;

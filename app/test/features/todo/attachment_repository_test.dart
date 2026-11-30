@@ -4,9 +4,9 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/core/network/api_client.dart';
-import 'package:yui_companion/features/todo/data/todo_item.dart';
-import 'package:yui_companion/features/todo/data/todo_repository.dart';
+import 'package:sora/core/network/api_client.dart';
+import 'package:sora/features/todo/data/todo_item.dart';
+import 'package:sora/features/todo/data/todo_repository.dart';
 
 import '../../support/fake_server.dart';
 

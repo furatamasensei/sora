@@ -34,13 +34,13 @@
 **Interfaces:** Produces `pub struct Devices { pub mics: Vec<String>, pub speakers: Vec<String>, pub cameras: Vec<String> }`, `pub fn probe() -> Devices`, `pub fn watch(notify: Notify) -> Arc<Mutex<Devices>>` (thread, probe tiap 5 s). `View.devices: Devices`; `UiView.mics/speakers/cameras: Vec<String>`.
 
 - [ ] Test `devices::tests::probe_does_not_panic` (probe di mesin CI/laptop mengembalikan struct; tidak panic tanpa perangkat).
-- [ ] Implement, `cargo test -p yui-host devices`, commit `Hub: enumerate mics, speakers and cameras`.
+- [ ] Implement, `cargo test -p sora-host devices`, commit `Hub: enumerate mics, speakers and cameras`.
 
 ### Task 2: Audio desktop lewat cpal
 
 **Files:** Modify `host/src/mic.rs`, `host/src/assistant.rs` (Aplay, play_clip), Create `host/src/audio.rs`
 
-**Interfaces:** `audio::resample(input: &[f32], from_hz: u32, to_hz: u32) -> Vec<f32>` (linear), `audio::to_mono(frames: &[f32], channels: u16) -> Vec<f32>`; `mic::spawn` sama tanda tangannya (cpal default input → 16 kHz mono i16, 100 ms per kirim); `CpalSpeaker` mengganti `Aplay` (yui_core::Speaker) dan `play_clip` memakai output yang sama.
+**Interfaces:** `audio::resample(input: &[f32], from_hz: u32, to_hz: u32) -> Vec<f32>` (linear), `audio::to_mono(frames: &[f32], channels: u16) -> Vec<f32>`; `mic::spawn` sama tanda tangannya (cpal default input → 16 kHz mono i16, 100 ms per kirim); `CpalSpeaker` mengganti `Aplay` (sora_core::Speaker) dan `play_clip` memakai output yang sama.
 
 - [ ] Tests: `resample_48k_to_16k_keeps_length_ratio` (4800 → 1600), `resample_keeps_dc` (semua 0.5 tetap 0.5), `to_mono_averages` ([1,0, 0,1] dua kanal → [0.5, 0.5]).
 - [ ] Implement; tanpa perangkat input/output → `Err("tidak ada mikrofon")`/`Err("tidak ada speaker")`, bukan panic.

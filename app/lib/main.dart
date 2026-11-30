@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'app/app.dart';
 import 'app/services.dart';
+import 'features/assistant/card/assist_card.dart';
 import 'src/bindings/bindings.dart';
 
 Future<void> main() async {
@@ -21,3 +22,7 @@ Future<void> main() async {
   if (!Platform.isAndroid) WindowManager.instance.getCurrent()?.titleBarStyle = TitleBarStyle.hidden;
   runApp(SoraApp(services: await Services.create()));
 }
+
+/// The assistant card's own small engine (SoraSession.kt starts it): only draws the card, no Rust, no plugins.
+@pragma('vm:entry-point')
+void assistCard() => runAssistCard();

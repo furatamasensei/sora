@@ -10,8 +10,8 @@ Back up first (step 0). Commands assume this repo and the usual paths on this la
 
 | Device  | State | Where |
 |---------|-------|-------|
-| Android | SharedPreferences (`onboarded`, `profile`, `settings_unsent`) + session token | app data of `com.yui.yui_companion` |
-| Desktop | `onboarded`, `profile`; session token; voiceprint; theme | `~/.local/share/com.yui.yui_companion/shared_preferences.json`, keyring item `account=com.yui.yui_companion.secureStorage`, `~/esp32-checker/{voiceprint.json,theme}` |
+| Android | SharedPreferences (`onboarded`, `profile`, `settings_unsent`) + session token | app data of `org.atomiklabs.sora` |
+| Desktop | `onboarded`, `profile`; session token; voiceprint; theme | `~/.local/share/org.atomiklabs.sora/shared_preferences.json`, keyring item `account=org.atomiklabs.sora.secureStorage`, `~/esp32-checker/{voiceprint.json,theme}` |
 | Board   | `wifi_ssid`, `wifi_pass`, `dev_token` | NVS partition at `0x9000`, size `0x6000` |
 | Server  | voiceprint + `speak` per account | `settings` table (Postgres), one row per `sub` |
 
@@ -21,7 +21,7 @@ The `devices` table keeps rows for paired boards; re-pairing adds a new row and 
 
 ```sh
 mkdir -p ~/esp32-checker-backup-$(date +%Y%m%d)
-cp ~/.local/share/com.yui.yui_companion/shared_preferences.json ~/esp32-checker-backup-*/ 2>/dev/null
+cp ~/.local/share/org.atomiklabs.sora/shared_preferences.json ~/esp32-checker-backup-*/ 2>/dev/null
 cp ~/esp32-checker/voiceprint.json ~/esp32-checker-backup-*/ 2>/dev/null
 cp ~/esp32-checker/theme ~/esp32-checker-backup-*/ 2>/dev/null
 
@@ -43,8 +43,8 @@ fails). Always take the URL from the Azure secret above.
 ```sh
 export PATH=$HOME/Android/Sdk/platform-tools:$PATH
 adb devices                 # expect the phone as "device"
-adb shell pm clear com.yui.yui_companion
-adb shell run-as com.yui.yui_companion ls -R /data/data/com.yui.yui_companion   # empty
+adb shell pm clear org.atomiklabs.sora
+adb shell run-as org.atomiklabs.sora ls -R /data/data/org.atomiklabs.sora   # empty
 ```
 
 ## 2. Desktop
@@ -52,8 +52,8 @@ adb shell run-as com.yui.yui_companion ls -R /data/data/com.yui.yui_companion   
 Quit the app first, otherwise it writes its preferences back on exit. Then remove files and the keyring item:
 
 ```sh
-pkill -f yui_companion || true
-rm -f ~/.local/share/com.yui.yui_companion/shared_preferences.json \
+pkill -f sora || true
+rm -f ~/.local/share/org.atomiklabs.sora/shared_preferences.json \
       ~/esp32-checker/voiceprint.json ~/esp32-checker/theme
 
 # session token: secret-tool is not installed, use PyGObject + Secret Service
@@ -64,7 +64,7 @@ from gi.repository import Secret
 s = Secret.Service.get_sync(Secret.ServiceFlags.LOAD_COLLECTIONS, None)
 for c in s.get_collections():
     for it in c.get_items():
-        if (it.get_attributes() or {}).get('account') == 'com.yui.yui_companion.secureStorage':
+        if (it.get_attributes() or {}).get('account') == 'org.atomiklabs.sora.secureStorage':
             it.delete_sync(None)
 EOF
 ```

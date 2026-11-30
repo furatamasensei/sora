@@ -18,5 +18,5 @@ abstract class PairFeed {
   void watching(bool on) {}
 }
 
-/// What the pairing QR holds; the glasses read it with `yui_core::pairing::parse_qr`.
+/// What the pairing QR holds; the glasses read it with `sora_core::pairing::parse_qr`.
 String pairingPayload(String ssid, String password, String code) => jsonEncode({'s': ssid, 'p': password, 'c': code});

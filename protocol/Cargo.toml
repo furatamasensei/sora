@@ -8,4 +8,8 @@ cobs = { version = "0.5.1", default-features = false, features = ["alloc"] }
 crc = "3.4.0"
 postcard = { version = "1.1.3", default-features = false, features = ["alloc"] }
 serde = { version = "1.0.229", default-features = false, features = ["derive", "alloc"] }
+
+# The workspace's unified features (server, desktop, phone) must not reach the glasses firmware (ESP-IDF), which
+# builds this crate outside the workspace: tokio signal/net and rustls+ring do not compile there.
+[target.'cfg(not(target_os = "espidf"))'.dependencies]
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

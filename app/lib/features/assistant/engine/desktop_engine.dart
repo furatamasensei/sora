@@ -9,12 +9,13 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'package:universal_ble/universal_ble.dart' show AvailabilityState, UniversalBle;
 
-import 'package:yui_companion/features/assistant/engine/glasses_bridge.dart';
-import 'package:yui_companion/features/assistant/engine/engine.dart';
-import 'package:yui_companion/features/glasses/data/pair_feed.dart';
-import 'package:yui_companion/features/settings/data/settings_sync_repository.dart';
-import 'package:yui_companion/features/desktop/view/desktop_settings.dart';
-import 'package:yui_companion/src/bindings/bindings.dart';
+import 'package:sora/features/assistant/engine/glasses_bridge.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/auth/data/session_token.dart';
+import 'package:sora/features/glasses/data/pair_feed.dart';
+import 'package:sora/features/settings/data/settings_sync_repository.dart';
+import 'package:sora/features/desktop/view/desktop_settings.dart';
+import 'package:sora/src/bindings/bindings.dart';
 
 /// The unpaired glasses for the pairing page, from whichever link hears them: USB (the hub forwards their
 /// `Scan`/`PairStatus`) or Bluetooth (the same `Bridge` the phone uses).
@@ -137,9 +138,10 @@ class DesktopEngine extends Engine {
     }
   }
 
-  /// The hub runs from app start (rinf's main); signing in changes nothing for it.
+  /// The hub runs from app start (rinf's main); signing in only hands it the session as the providers' key.
   @override
   Future<void> start(String session) async {
+    this.session(session);
     if (_started) return;
     _started = true;
     notifyListeners();
@@ -180,7 +182,7 @@ class DesktopEngine extends Engine {
   bool get started => _started;
 
   @override
-  void session(String token) {}
+  void session(String token) => UiCommandSession(keys: sessionEnv(token)).sendSignalToRust();
 
   @override
   String get linkText =>
@@ -196,6 +198,16 @@ class DesktopEngine extends Engine {
 
   @override
   bool get glassesListening => false;
+
+  /// The mic Sora listens on hears nothing at all (an empty jack), and an input that does hear the room; null when
+  /// fine. Never swapped without asking: a silent mic may be muted on purpose.
+  ({String dead, String offer})? get micOffer {
+    final v = raw;
+    return v == null || v.micOffer.isEmpty ? null : (dead: v.micDead, offer: v.micOffer);
+  }
+
+  void useMic(String name) => UiCommandUseMic(name: name).sendSignalToRust();
+  void keepMic() => UiCommandKeepMic().sendSignalToRust();
 
   @override
   void startEnroll() => UiCommandStartEnroll().sendSignalToRust();

@@ -1,8 +1,8 @@
 [package]
-name = "yui-host"
+name = "sora-host"
 version = "0.1.0"
 edition = "2024"
-description = "Yui on a computer: link to the glasses, presence, voice pipeline and the assistant (UI-free)"
+description = "Sora on a computer: link to the glasses, presence, voice pipeline and the assistant (UI-free)"
 
 [dependencies]
 btleplug = "0.11"
@@ -21,11 +21,11 @@ tokio = { version = "1", features = ["rt", "time", "macros"] }
 tungstenite = "0.26"
 ureq = { version = "3.5.2", features = ["json"] }
 whisper-rs = "0.16.0"
-yui-core = { path = "../core", features = ["ureq", "aec"] }
+sora-core = { path = "../core", features = ["ureq", "aec"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-yui-core = { path = "../core", features = ["ureq", "tract", "aec"] }
+sora-core = { path = "../core", features = ["ureq", "tract", "aec"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # xdg-desktop-portal screenshot (Wayland/GNOME); no gtk4/pipewire: zbus only.

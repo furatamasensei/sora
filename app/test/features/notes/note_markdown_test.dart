@@ -1,6 +1,6 @@
 import 'package:flutter_quill/quill_delta.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/notes/data/note_markdown.dart';
+import 'package:sora/features/notes/data/note_markdown.dart';
 
 void main() {
   String roundtrip(String s) => deltaToMarkdown(markdownToDelta(s));

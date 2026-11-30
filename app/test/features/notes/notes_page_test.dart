@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
-import 'package:yui_companion/features/notes/bloc/notes_cubit.dart';
-import 'package:yui_companion/features/notes/data/memo.dart';
-import 'package:yui_companion/features/notes/data/notes_repository.dart';
-import 'package:yui_companion/features/notes/view/notes_page.dart';
+import 'package:sora/features/notes/bloc/notes_cubit.dart';
+import 'package:sora/features/notes/data/memo.dart';
+import 'package:sora/features/notes/data/notes_repository.dart';
+import 'package:sora/features/notes/view/notes_page.dart';
 
 class MockNotes extends Mock implements NotesRepository {}
 

@@ -17,7 +17,7 @@ serialport = { version = "4.10.1", default-features = false }
 tokio = { version = "1", features = ["rt", "time", "macros"] }
 ureq = { version = "3.5.2", features = ["json"] }
 whisper-rs = "0.16.0"
-yui-core = { version = "0.1.0", path = "../core" }
+sora-core = { version = "0.1.0", path = "../core" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

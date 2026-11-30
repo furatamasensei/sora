@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:yui_companion/app/app_cubit.dart';
-import 'package:yui_companion/features/assistant/engine/engine.dart';
-import 'package:yui_companion/features/auth/data/auth_repository.dart';
-import 'package:yui_companion/features/auth/data/profile.dart';
-import 'package:yui_companion/features/notes/data/notes_repository.dart';
-import 'package:yui_companion/features/settings/data/settings_sync_repository.dart';
-import 'package:yui_companion/features/todo/data/todo_repository.dart';
+import 'package:sora/app/app_cubit.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/auth/data/auth_repository.dart';
+import 'package:sora/features/auth/data/profile.dart';
+import 'package:sora/features/notes/data/notes_repository.dart';
+import 'package:sora/features/settings/data/settings_sync_repository.dart';
+import 'package:sora/features/todo/data/todo_repository.dart';
 
 class MockAuth extends Mock implements AuthRepository {}
 

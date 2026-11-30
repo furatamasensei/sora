@@ -45,6 +45,24 @@ pub fn owner_follow_up(scores: &[f32], threshold: f32) -> bool {
     scores.iter().any(|&s| s >= threshold)
 }
 
+/// How long the owner's verified voice (a wake or a follow-up that passed the check) stands for what they say next,
+/// as on the desktop. Seen on the phone: the owner's command 7 s after a wake scored [0.37 0.40] against 0.49 and was
+/// dropped, so Sora had to be called twice.
+pub const OWNER_TRUST: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// A follow-up skips the voice check while the owner was verified within [`OWNER_TRUST`]. Never a cut-in: those
+/// begin over Sora's own voice, and her reply leaking past the echo canceller was answered as a command (a loop).
+pub fn trusted_follow_up(verified_until: Option<std::time::Instant>, now: std::time::Instant, cut_in: bool) -> bool {
+    !cut_in && verified_until.is_some_and(|t| now < t)
+}
+
+/// Whether the phone's mic is open: while the app is in front (the hotword DSP can't share the mic otherwise) and the
+/// phone is the brain (not linked to the glasses) or recording the voice; an assistant session (the gesture) opens it
+/// regardless of both.
+pub fn ear_on(front: bool, ear: bool, enroll: bool, assist: bool) -> bool {
+    (front || assist) && (ear || enroll || assist)
+}
+
 /// "makasih", "terima kasih Sora": the owner is done; after the reply the conversation closes.
 pub fn is_thanks(text: &str) -> bool {
     let t = text.to_lowercase();
@@ -56,6 +74,25 @@ pub fn is_thanks(text: &str) -> bool {
 mod tests {
     use super::*;
     use std::sync::Arc;
+
+    #[test]
+    fn the_mic_opens_only_for_voice_mode_the_card_or_the_voice_setup() {
+        assert!(!ear_on(true, false, false, false), "text mode (the chat's default): closed even in front, no wake word");
+        assert!(ear_on(true, true, false, false), "voice mode in the app");
+        assert!(!ear_on(false, true, false, false), "voice mode never listens in the background");
+        assert!(ear_on(true, false, true, false), "recording the voice");
+        assert!(ear_on(false, false, false, true), "an assistant session: any app in front, glasses linked or not");
+    }
+
+    #[test]
+    fn a_verified_owner_is_trusted_for_a_while_but_never_over_sora() {
+        let now = std::time::Instant::now();
+        let until = Some(now + OWNER_TRUST);
+        assert!(trusted_follow_up(until, now, false), "right after the wake");
+        assert!(!trusted_follow_up(until, now + OWNER_TRUST, false), "the window ran out");
+        assert!(!trusted_follow_up(None, now, false), "never verified");
+        assert!(!trusted_follow_up(until, now, true), "a cut-in over Sora is always checked");
+    }
 
     #[test]
     fn mix_sums_and_drops_closed() {

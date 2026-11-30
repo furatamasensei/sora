@@ -1,5 +1,5 @@
 //! Reads the glasses over USB: asks `GetInfo` every 2 s and prints their `Log`s and assistant status.
-//! `cargo run -p yui-host --example glasses_log -- /dev/ttyACM0 [seconds]`
+//! `cargo run -p sora-host --example glasses_log -- /dev/ttyACM0 [seconds]`
 use protocol::{BAUD, Deframer, Request, Response, encode};
 use std::io::{Read, Write};
 use std::time::{Duration, Instant};

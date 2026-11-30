@@ -23,7 +23,7 @@ pub fn capture() -> Result<Vec<u8>, String> {
 
 #[cfg(test)]
 mod tests {
-    /// Real hardware: `cargo test -p yui-host --lib webcam -- --ignored` on a computer with a camera.
+    /// Real hardware: `cargo test -p sora-host --lib webcam -- --ignored` on a computer with a camera.
     #[test]
     #[ignore]
     fn capture_gives_a_jpeg() {

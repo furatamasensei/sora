@@ -13,17 +13,26 @@
   `flutter run` (debug) builds the Rust hub through cargokit, whose debug variant adds `android-x86` +
   `android-x64` on top of the device ABI: 3 full Rust builds (25+ min, GBs of disk). This has happened
   multiple times. Before `flutter run`, check the local cargokit patch is
-  in place: `rg -n patched ~/.pub-cache/hosted/pub.dev/rinf-8.11.0/cargokit/gradle/plugin.gradle` must
+  in place: `rg -n patched "$LOCALAPPDATA/Pub/Cache/hosted/pub.dev/rinf-8.11.0/cargokit/gradle/plugin.gradle"` must
   match (original in `plugin.gradle.orig`; re-apply after `flutter pub get` re-extracts rinf or rinf is
   upgraded). Stop it and fix the patch if the log shows `Building hub for` anything but `aarch64-linux-android`.
 - Release APK, only when a release build itself is needed (otherwise `flutter run`). Test phone is arm64: build
   only arm64 — all three ABIs triples the Rust build time:
-  `cd app/android && JAVA_HOME=~/.local/opt/jdk-17 ./gradlew assembleRelease -Ptarget-platform=android-arm64
+  `cd app/android && ./gradlew assembleRelease -Ptarget-platform=android-arm64
   -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease`
-  (`flutter build apk` fails in `url_launcher`'s release lint, a lint crash on JDK 17; `JAVA_HOME` is unset in
-  the shell). Install with `~/Android/Sdk/platform-tools/adb install -r app/build/app/outputs/apk/release/app-release.apk`
+  (`flutter build apk` fails in `url_launcher`'s release lint, a lint crash seen on JDK 17; `JAVA_HOME` is set
+  user-wide to Temurin JDK 25). Install with `adb install -r app/build/app/outputs/apk/release/app-release.apk`
   (keeps app data; never uninstall).
 - `workspace-hack` (cargo hakari) unifies features into the Android build too. Never add a dependency whose
   features pull openssl/`native-tls` (e.g. `ort` defaults): it breaks the Android cross-compile. Use rustls
   features, run `cargo hakari generate`, and check `cargo tree -i openssl-sys --target aarch64-linux-android`
   (run in `app/native/hub`) matches nothing.
+- Windows desktop app (`flutter run -d windows`) or any host cargo build on Windows: run inside the MSVC env
+  (`vcvars64.bat` from VS Build Tools) with `LIBCLANG_PATH=C:\Program Files\LLVM\bin`. The user-wide
+  `LIBCLANG_PATH` is esp-clang (xtensa, for the firmware): whisper-rs-sys's bindgen fails with it
+  (`'stdio.h' file not found`).
+- Paid APIs (anything billed per call, per token, by credits or pay-as-you-go: OpenRouter, Groq, Tavily, cloud
+  GPUs): never estimate a cost from memory. In order: (1) fetch the live pricing from the source
+  (`curl -s https://openrouter.ai/api/v1/models`), (2) run ONE sample with the exact request and read its real
+  cost (OpenRouter: `"usage": {"include": true}` → `usage.cost`), (3) only then calculate the total
+  (per-sample cost × count, rejects included). Batch jobs run that one-sample step first and stop above a budget.

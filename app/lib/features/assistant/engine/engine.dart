@@ -6,8 +6,8 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:yui_companion/features/glasses/data/pair_feed.dart';
-import 'package:yui_companion/ui/voice/voice_ring.dart' show VoiceRingState;
+import 'package:sora/features/glasses/data/pair_feed.dart';
+import 'package:sora/ui/voice/voice_ring.dart' show VoiceRingState;
 
 import 'capability.dart';
 import 'device_status.dart';

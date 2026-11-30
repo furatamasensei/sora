@@ -147,15 +147,8 @@ class _AddTaskCardState extends State<AddTaskCard> {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
       child: ChipTheme(
-        // quiet pills: no outline, a soft fill instead of the high-contrast stroke
-        data: ChipTheme.of(context).copyWith(
-          shape: const StadiumBorder(),
-          side: BorderSide.none,
-          backgroundColor: scheme.surfaceContainerHigh,
-          selectedColor: scheme.secondaryContainer,
-          labelStyle: quiet,
-          deleteIconColor: scheme.onSurfaceVariant,
-        ),
+        // the app's chip look (theme.dart), with the quieter label of a draft's details
+        data: ChipTheme.of(context).copyWith(labelStyle: quiet),
         child: ChipRow(
           children: [
             InputChip(

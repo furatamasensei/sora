@@ -1,8 +1,8 @@
-//! Headless agent check against the real providers in `.env`: `cargo run -p yui-core --example ask -- "jam berapa sekarang?"`
+//! Headless agent check against the real providers in `.env`: `cargo run -p sora-core --example ask -- "jam berapa sekarang?"`
 //! Runs the same code the glasses and apps use; the camera returns a test photo if one is passed with `--photo file.jpg`.
 use std::io::BufRead;
 use std::sync::Mutex;
-use yui_core::{Agent, Event, Host, Http, Photo};
+use sora_core::{Agent, Event, Host, Http, Photo};
 
 struct H {
     photo: Option<Vec<u8>>,
@@ -85,7 +85,7 @@ fn main() {
         std::fs::read(args.remove(i)).expect("read photo")
     });
     let env = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../.env")).unwrap_or_default();
-    let cfg = yui_core::parse_config(&env).unwrap_or_else(|m| panic!(".env kurang: {m:?}"));
+    let cfg = sora_core::parse_config(&env).unwrap_or_else(|m| panic!(".env kurang: {m:?}"));
     let http = U(ureq::Agent::config_builder().http_status_as_error(false).build().into());
     let host = H { photo, kv: Default::default() };
     let mut agent = Agent::new(cfg);

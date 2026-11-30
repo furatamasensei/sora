@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
-import 'package:yui_companion/features/todo/data/todo_item.dart';
-import 'package:yui_companion/features/todo/view/widgets/add_chip.dart';
-import 'package:yui_companion/features/todo/view/widgets/attachment_chip.dart';
-import 'package:yui_companion/features/todo/view/widgets/due_chips.dart';
+import 'package:sora/features/todo/data/todo_item.dart';
+import 'package:sora/features/todo/view/widgets/add_chip.dart';
+import 'package:sora/features/todo/view/widgets/attachment_chip.dart';
+import 'package:sora/features/todo/view/widgets/due_chips.dart';
 
 void main() {
   testWidgets('the "+" chip and the attachment chip match the date chip: same height and fill', (t) async {

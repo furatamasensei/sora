@@ -199,6 +199,21 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
                 ),
           header: Column(
             children: [
+              // the main to-do: its tasks as top-level cards (not a list), above the lists
+              if (s.inbox.isNotEmpty)
+                TodoListCard(
+                  key: const ValueKey(inboxList),
+                  index: 0,
+                  name: inboxList,
+                  items: s.inbox,
+                  tags: s.tags,
+                  filter: s.filter,
+                  showDone: done,
+                  flat: true,
+                  onChanged: (items) => cubit.changed(inboxList, items),
+                  onToggle: () {},
+                  onDeleted: cubit.load,
+                ),
               if (s.status == LoadStatus.failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
               if (s.status == LoadStatus.ready && !s.hasAny(done: done))
                 s.filter.isActive
@@ -263,18 +278,7 @@ class _FilterSheet extends StatelessWidget {
     required String label,
     required Widget avatar,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    return FilterChip(
-      label: Text(label),
-      avatar: avatar,
-      selected: selected,
-      onSelected: (_) => onTap(),
-      showCheckmark: false,
-      shape: const StadiumBorder(),
-      side: BorderSide.none,
-      backgroundColor: scheme.surfaceContainerHigh,
-      selectedColor: scheme.primaryContainer,
-    );
+    return FilterChip(label: Text(label), avatar: avatar, selected: selected, onSelected: (_) => onTap());
   }
 
   @override

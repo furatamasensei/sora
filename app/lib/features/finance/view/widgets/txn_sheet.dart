@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../core/widgets/dialogs.dart';
+import '../../../../core/widgets/keyboard_inset.dart';
 import '../../bloc/finance_cubit.dart';
 import '../../data/categories.dart';
 import '../../data/fin_stats.dart';
@@ -13,14 +14,11 @@ import '../../data/txn.dart';
 import 'charts.dart' show dayLabel;
 
 /// Opens the sheet for a new record (`id` null) or an existing one.
-Future<void> openTxnSheet(BuildContext context, FinanceCubit cubit, {String? id, Future<Uint8List?> Function(String att)? receipt}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => _TxnSheet(cubit: cubit, id: id, receipt: receipt),
-    );
+Future<void> openTxnSheet(BuildContext context, FinanceCubit cubit, {String? id, Future<Uint8List?> Function(String att)? receipt}) {
+  // One instance: the sheet's route calls `builder` again on every keyboard frame, and a new widget rebuilt all fields.
+  final sheet = _TxnSheet(cubit: cubit, id: id, receipt: receipt);
+  return showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true, builder: (_) => sheet);
+}
 
 /// Digits shown with dots between thousands as they are typed.
 class _Thousands extends TextInputFormatter {
@@ -142,8 +140,7 @@ class _TxnSheetState extends State<_TxnSheet> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final cats = _income ? inCats : outCats;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    return KeyboardInset(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(

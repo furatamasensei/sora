@@ -38,13 +38,16 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
         v.push(f("ambil_foto", "Ambil foto saat pengguna selesai bicara dan SIMPAN ke kartu SD perangkat; fotonya juga dilampirkan. Pakai saat pengguna minta difoto/difotokan (\"foto ini\", \"fotoin\", \"jepret\").", cam_params));
     }
     if screen {
-        v.push(f("lihat_layar", "Tangkapan layar laptop saat tool ini dipanggil (beberapa detik setelah pengguna bicara). Untuk pertanyaan tentang error, kode, atau tulisan yang terlihat di layar komputer (\"ini error apa\").", none));
+        v.push(f("lihat_layar", "Layar yang sedang dilihat pengguna: layar laptop saat tool ini dipanggil, atau layar HP saat pengguna memanggil Sora lewat gestur asisten. Untuk \"ini apa\", tulisan, error atau kode yang terlihat di layar.", none));
     }
     v.extend([
         f("cari_tempat", "Cari tempat di sekitar lokasi pengguna lewat OpenStreetMap.",
             q("Jenis tempat dalam bahasa Inggris, mis. 'cafe', 'mosque', 'pharmacy', 'fuel', 'restaurant', atau nama tempat.")),
         f("cari_web", "Cari informasi terkini di web.", q("Kata kunci pencarian.")),
+        f("baca_halaman", "Baca seluruh teks sebuah halaman web dari link-nya (mis. link halaman yang sedang dilihat pengguna di layar HP), untuk meringkas atau menjawab tentang isinya.",
+            json!({"type": "object", "properties": {"url": {"type": "string", "description": "Link http/https halaman."}}, "required": ["url"]})),
         crate::lists::spec(),
+        f(crate::agent::END, "End the conversation when the user means to, in any language or wording (goodbye, that's all, udahan, matur nuwun wis, ciao). Then say a short goodbye. Sora goes back to waiting for its wake word; the mic stays on.", json!({"type": "object", "properties": {}})),
     ]);
     if crate::lists::notes_url(cfg).is_some() && host.reads_attachments() {
         v.push(crate::attachments::spec());
@@ -53,6 +56,7 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
         v.push(crate::calendar::spec());
         v.push(crate::memos::spec());
         v.push(crate::finance::spec());
+        v.push(crate::sessions::spec());
     }
     v.extend(host.extra_tools());
     Value::Array(v)
@@ -96,7 +100,7 @@ fn remind_due(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value, out:
 
 /// Lookups that only touch the network: safe to run side by side.
 pub fn is_network(name: &str) -> bool {
-    name == "cari_tempat" || name == "cari_web"
+    name == "cari_tempat" || name == "cari_web" || name == "baca_halaman"
 }
 
 pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Value) -> Result<ToolOut, String> {
@@ -109,11 +113,32 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
     match name {
         "lihat_kamera" | "ambil_foto" => camera(host, name == "ambil_foto", &arg("sumber")),
         "lihat_layar" => camera(host, false, "layar"),
+        "baca_halaman" => {
+            let (judul, teks) = crate::page::read(http, &arg("url"))?;
+            Ok(ToolOut::text(json!({"judul": judul, "teks": teks}).to_string()))
+        }
         "cari_tempat" => {
-            // With GPS: search a ~5 km box around the user; without: in the configured town.
-            let (q, bbox) = match host.location() {
-                Some((lat, lon)) => (arg("query"), Some(format!("{},{},{},{}", lon - 0.05, lat + 0.05, lon + 0.05, lat - 0.05))),
-                None => (format!("{} in {}", arg("query"), cfg.lokasi), None),
+            let at = host.location();
+            // signed in: Google Places through the Sorarin server (photos, Maps links); its free quota spent or the
+            // server unreachable: OpenStreetMap below
+            if let Some(url) = crate::finance::finance_url(cfg).map(|_| format!("{}/places", crate::pairing::SERVER)) {
+                let mut body = json!({"query": arg("query")});
+                if let Some((lat, lon)) = at {
+                    (body["lat"], body["lon"]) = (json!(lat), json!(lon));
+                }
+                match post_json(http, &url, &cfg.llm.key, &[], &body) {
+                    Ok(v) if v["tempat"].as_array().is_some_and(|a| !a.is_empty()) => {
+                        return Ok(ToolOut::text(v["tempat"].to_string()));
+                    }
+                    Ok(_) => {}
+                    Err(e) => host.event(crate::Event::Log(format!("tempat lewat Google tidak bisa ({e}), pakai OpenStreetMap"))),
+                }
+            }
+            // With a fix: a ~5 km box around the user; without: in the configured town (laptop), else as said.
+            let (q, bbox) = match (at, &cfg.lokasi) {
+                (Some((lat, lon)), _) => (arg("query"), Some(format!("{},{},{},{}", lon - 0.05, lat + 0.05, lon + 0.05, lat - 0.05))),
+                (None, Some(town)) => (format!("{} in {town}", arg("query")), None),
+                (None, None) => (arg("query"), None),
             };
             let mut params = vec![("q", q.as_str()), ("format", "jsonv2"), ("limit", "8")];
             if let Some(b) = &bbox {
@@ -170,7 +195,7 @@ fn camera(host: &dyn Host, save: bool, source: &str) -> Result<ToolOut, String> 
         return Err("foto dari saat itu tidak tersedia (kamera belum siap)".into());
     }
     let text = if source == "layar" {
-        "Tangkapan layar laptop dilampirkan di pesan berikutnya.".to_string()
+        "Tangkapan layar dilampirkan di pesan berikutnya.".to_string()
     } else {
         match saved {
             None => "Foto berhasil diambil dan dilampirkan di pesan berikutnya.".to_string(),
@@ -198,6 +223,8 @@ pub(crate) mod tests {
         pub shot_from: Mutex<Vec<String>>,
         /// A phone or computer (reads attachments), not the glasses.
         pub reader: bool,
+        /// The user's position, None = unknown.
+        pub at: Option<(f64, f64)>,
     }
 
     impl Host for FakeHost {
@@ -212,6 +239,9 @@ pub(crate) mod tests {
         }
         fn camera_sources(&self) -> Vec<&'static str> {
             self.cams.clone().unwrap_or_else(|| vec!["kacamata"])
+        }
+        fn location(&self) -> Option<(f64, f64)> {
+            self.at
         }
         fn photo_from(&self, save: Option<String>, source: &str) -> Result<Photo, String> {
             self.shot_from.lock().unwrap().push(source.into());
@@ -276,7 +306,7 @@ pub(crate) mod tests {
         assert!(names.contains(&"lihat_layar"));
         let kamera = s.as_array().unwrap().iter().find(|t| t["function"]["name"] == "lihat_kamera").unwrap();
         assert_eq!(kamera["function"]["parameters"]["properties"]["sumber"]["enum"], json!(["kacamata", "webcam"]));
-        assert_eq!(camera(&h, false, "layar").unwrap().text, "Tangkapan layar laptop dilampirkan di pesan berikutnya.");
+        assert_eq!(camera(&h, false, "layar").unwrap().text, "Tangkapan layar dilampirkan di pesan berikutnya.");
         assert_eq!(*h.shot_from.lock().unwrap(), ["layar"]);
         // a glasses-only or webcam-only desktop has no screen tool
         for cams in [vec!["kacamata"], vec!["webcam"], vec![]] {
@@ -333,6 +363,72 @@ pub(crate) mod tests {
         assert!(cal[0].contains("Sewa truk") && cal[1].contains("Kemas dapur"));
     }
 
+    /// OpenStreetMap search: records each URL asked for.
+    #[derive(Default)]
+    struct Osm(Mutex<Vec<String>>);
+
+    impl Http for Osm {
+        fn send(&self, _: &str, url: &str, _: &[(&str, &str)], _: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            self.0.lock().unwrap().push(url.into());
+            Ok((200, b"[]".to_vec()))
+        }
+        fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn places_are_searched_around_the_user_or_as_said() {
+        let mut cfg = own_keys();
+        cfg.lokasi = None;
+        let osm = Osm::default();
+        let last = || osm.0.lock().unwrap().last().cloned().unwrap();
+        let here = FakeHost { at: Some((-6.9, 107.6)), ..Default::default() };
+        run(&cfg, &osm, &here, "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(last().contains("q=kafe&") && last().contains("bounded=1"), "{}", last());
+        run(&cfg, &osm, &FakeHost::default(), "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(last().contains("q=kafe&") && !last().contains("bounded"), "no fix: the query as said, no town added: {}", last());
+        cfg.lokasi = Some("Malang".into());
+        run(&cfg, &osm, &FakeHost::default(), "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(last().contains("Malang"), "a configured town (laptop) still helps: {}", last());
+    }
+
+    /// The Sorarin server's /places (Google, with photos), or failing; OpenStreetMap otherwise.
+    struct Places(bool, Mutex<Vec<String>>);
+    impl Http for Places {
+        fn send(&self, _: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            self.1.lock().unwrap().push(format!("{url} {}", String::from_utf8_lossy(body)));
+            if url.ends_with("/places") {
+                return if self.0 {
+                    Ok((200, json!({"tempat": [{"nama": "Kopi Kenangan", "foto": "https://lh3.googleusercontent.com/p"}]}).to_string().into_bytes()))
+                } else {
+                    Ok((429, br#"{"error":"kuota gratis bulan ini habis"}"#.to_vec()))
+                };
+            }
+            Ok((200, br#"[{"name":"Warung","display_name":"Jl. A","type":"cafe","lat":"1","lon":"2"}]"#.to_vec()))
+        }
+        fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn signed_in_places_come_with_photos_and_fall_back_to_osm() {
+        let mut cfg = own_keys();
+        cfg.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
+        let here = FakeHost { at: Some((-7.6, 111.9)), ..Default::default() };
+        let net = Places(true, Default::default());
+        let out = run(&cfg, &net, &here, "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(out.text.contains("googleusercontent"), "{}", out.text);
+        assert!(net.1.lock().unwrap()[0].contains("\"lat\":-7.6"), "searched around the user");
+        let spent = Places(false, Default::default());
+        let out = run(&cfg, &spent, &here, "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(out.text.contains("Warung"), "the free quota spent: OpenStreetMap: {}", out.text);
+        let osm = Osm::default();
+        run(&own_keys(), &osm, &here, "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(osm.0.lock().unwrap().iter().all(|u| !u.contains("/places")), "own keys: never the server");
+    }
+
     /// A device with its own provider keys (not the Sorarin server).
     pub fn own_keys() -> Config {
         crate::config::parse_config(
@@ -347,10 +443,10 @@ pub(crate) mod tests {
         let names = |c: &Config| -> Vec<String> {
             specs(c, &FakeHost::default()).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
-        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "daftar"]);
+        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "baca_halaman", "daftar", "akhiri_percakapan"]);
         let mut signed_in = own_keys();
         signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
-        assert_eq!(names(&signed_in)[5..], ["kalender", "catatan", "keuangan"], "calendar, notes and money only through the Sorarin server");
+        assert_eq!(names(&signed_in)[7..], ["kalender", "catatan", "keuangan", "sesi_lama"], "calendar, notes and money only through the Sorarin server");
         let phone = |c: &Config| -> Vec<String> {
             let h = FakeHost { reader: true, ..Default::default() };
             specs(c, &h).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()

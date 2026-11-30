@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.yui" "\0"
-            VALUE "FileDescription", "yui_companion" "\0"
+            VALUE "CompanyName", "Atomik Labs" "\0"
+            VALUE "FileDescription", "sora" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "yui_companion" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.yui. All rights reserved." "\0"
-            VALUE "OriginalFilename", "yui_companion.exe" "\0"
-            VALUE "ProductName", "yui_companion" "\0"
+            VALUE "InternalName", "sora" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Atomik Labs. All rights reserved." "\0"
+            VALUE "OriginalFilename", "sora.exe" "\0"
+            VALUE "ProductName", "sora" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

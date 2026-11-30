@@ -1,5 +1,5 @@
 //! "Are the glasses near this computer?" from their Bluetooth beacon: the app is the brain only while it
-//! hears them well; walk away (laptop left on at home) and the app steps back so the glasses run Yui
+//! hears them well; walk away (laptop left on at home) and the app steps back so the glasses run Sora
 //! themselves. The beacon also carries the glasses' WiFi address for the cable-free link.
 use btleplug::api::{Central, CentralEvent, Manager as _, Peripheral as _, ScanFilter};
 use btleplug::platform::Manager;

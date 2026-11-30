@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:yui_companion/core/storage/session_store.dart';
-import 'package:yui_companion/features/auth/data/auth_repository.dart';
-import 'package:yui_companion/features/auth/data/google_auth.dart';
-import 'package:yui_companion/features/auth/data/profile.dart';
-import 'package:yui_companion/features/auth/data/session_token.dart';
+import 'package:sora/core/storage/session_store.dart';
+import 'package:sora/features/auth/data/auth_repository.dart';
+import 'package:sora/features/auth/data/google_auth.dart';
+import 'package:sora/features/auth/data/profile.dart';
+import 'package:sora/features/auth/data/session_token.dart';
 
 import '../../support/fake_server.dart';
 

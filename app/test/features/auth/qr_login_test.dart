@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/auth/bloc/scan_login_cubit.dart';
-import 'package:yui_companion/features/auth/data/auth_repository.dart';
+import 'package:sora/features/auth/bloc/scan_login_cubit.dart';
+import 'package:sora/features/auth/data/auth_repository.dart';
 
 void main() {
   final code = 'a' * 43;

@@ -8,6 +8,10 @@ import '../data/todo_filter.dart';
 import '../data/todo_item.dart';
 import '../data/todo_repository.dart';
 
+/// The main to-do: tasks added without naming a list (Sora's default), shown at the top level, not as a list card.
+/// Same name as core's `lists::INBOX`.
+const inboxList = '_inbox';
+
 class TodoListsState extends Equatable {
   const TodoListsState({this.lists = const {}, this.status = LoadStatus.loading, this.stale = false, this.created, this.open, this.order = const [], this.tags = const {}, this.meta = const {}, this.filter = const TodoFilter()});
   final TodoLists lists;
@@ -38,7 +42,7 @@ class TodoListsState extends Equatable {
   List<MapEntry<String, List<TodoItem>>> get visible {
     final now = DateTime.now();
     final all = [
-      ...lists.entries.where((e) => e.value.isNotEmpty && filter.matchesList(e.value, meta[e.key], now)),
+      ...lists.entries.where((e) => e.key != inboxList && e.value.isNotEmpty && filter.matchesList(e.value, meta[e.key], now)),
       if (created != null && (lists[created] ?? const []).isEmpty) MapEntry(created!, const <TodoItem>[]),
     ];
     int rank(String n) => order.contains(n) ? order.indexOf(n) : order.length;
@@ -49,7 +53,10 @@ class TodoListsState extends Equatable {
   static bool allDone(List<TodoItem> items) => items.isNotEmpty && items.every((i) => i.done);
 
   /// Whether a tab has anything: fully done lists, else the ones with something open (a new empty list counts).
-  bool hasAny({required bool done}) => visible.any((e) => allDone(e.value) == done);
+  bool hasAny({required bool done}) => visible.any((e) => allDone(e.value) == done) || inbox.any((i) => i.done == done);
+
+  /// The main to-do's tasks (top-level cards).
+  List<TodoItem> get inbox => lists[inboxList] ?? const [];
 
   TodoListsState copyWith({TodoLists? lists, LoadStatus? status, bool? stale, String? Function()? created, String? Function()? open, List<String>? order, Map<String, String>? tags, Map<String, TodoMeta>? meta, TodoFilter? filter}) =>
       TodoListsState(

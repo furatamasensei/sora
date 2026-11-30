@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:yui_companion/src/bindings/bindings.dart';
+import 'package:sora/src/bindings/bindings.dart';
 
 /// What the home page, onboarding and settings show of Sora, the same on every platform.
 @immutable

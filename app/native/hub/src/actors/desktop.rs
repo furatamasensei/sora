@@ -1,15 +1,17 @@
 //! Owns the [`Hub`] on its own thread: applies UI commands, polls, and sends `UiView` snapshots.
-use crate::signals::{ApPiece, BlePiece, ChatPiece, PhonePlay, PhotoBlob, ScanBlob, UiCommand, UiView, VoiceprintSaved};
+use crate::signals::{ApPiece, BlePiece, ChatEvent, ChatSend, ChatPiece, PhonePlay, PhotoBlob, ScanBlob, UiCommand, UiView, VoiceprintSaved};
 use rinf::{DartSignal, DartSignalBinary, RustSignal, RustSignalBinary};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
-use yui_host::hub::{ChatKind, Hub, ListenView, View, fmt_uptime};
-use yui_host::protocol::WifiStatus;
+use sora_host::hub::{ChatKind, Hub, ListenView, View, fmt_uptime};
+use sora_host::protocol::WifiStatus;
 
 enum Msg {
     Cmd(UiCommand),
+    /// A chat message with an attachment (text, name, mime, bytes).
+    Send(String, String, String, Vec<u8>),
     Wake,
 }
 
@@ -26,10 +28,18 @@ pub fn start() {
     }
     let (tx, rx) = mpsc::channel::<Msg>();
     let wake = tx.clone();
+    let send_tx = tx.clone();
     tokio::spawn(async move {
         let receiver = UiCommand::get_dart_signal_receiver();
         while let Some(pack) = receiver.recv().await {
             let _ = tx.send(Msg::Cmd(pack.message));
+        }
+    });
+    tokio::spawn(async move {
+        let receiver = ChatSend::get_dart_signal_receiver();
+        while let Some(p) = receiver.recv().await {
+            let s = p.message;
+            let _ = send_tx.send(Msg::Send(s.text, s.name, s.mime, p.binary));
         }
     });
     // Onboarding clips (the same signal the phone plays them with), straight to the speaker.
@@ -39,7 +49,7 @@ pub fn start() {
             if GEN.load(Ordering::SeqCst) != generation {
                 return; // a hot restart's newer start owns playback
             }
-            yui_host::assistant::play_clip(pack.binary);
+            sora_host::assistant::play_clip(pack.binary);
         }
     });
     *HUB.lock().unwrap() = Some(std::thread::spawn(move || {
@@ -51,6 +61,12 @@ pub fn start() {
         loop {
             match rx.recv_timeout(Duration::from_millis(30)) {
                 Ok(Msg::Cmd(c)) => apply(&mut hub, c),
+                Ok(Msg::Send(text, name, mime, bytes)) => {
+                    if !name.is_empty() {
+                        hub.attach(name, mime, bytes);
+                    }
+                    hub.send_text(text);
+                }
                 Ok(Msg::Wake) | Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }
@@ -58,6 +74,10 @@ pub fn start() {
                 return;
             }
             hub.poll();
+            // the chat page's events go out as they happen, not with the 100 ms snapshot
+            for e in hub.take_chat() {
+                ChatEvent { kind: e.kind.into(), session: e.session, id: e.id, text: e.text, turns: e.turns }.send_signal_to_dart();
+            }
             if last_view.elapsed() < Duration::from_millis(100) {
                 continue;
             }
@@ -81,7 +101,7 @@ pub fn start() {
             // only saves made here (never the one loaded at start: a stale copy must not overwrite the account's)
             if v.ai.voice_saved != sent_voice {
                 sent_voice = v.ai.voice_saved;
-                let json = yui_host::speaker::load_voiceprint().map(|p| p.to_json()).unwrap_or_default();
+                let json = sora_host::speaker::load_voiceprint().map(|p| p.to_json()).unwrap_or_default();
                 VoiceprintSaved { json }.send_signal_to_dart();
             }
             snapshot(&v).send_signal_to_dart();
@@ -111,6 +131,15 @@ fn apply(hub: &mut Hub, c: UiCommand) {
         UiCommand::WifiDisconnect => hub.wifi_disconnect(),
         UiCommand::BleScan => hub.ble_scan(),
         UiCommand::BleAdvertise { on } => hub.ble_advertise(on),
+        // the phone's provider settings (all through the Sorarin server), later lines win: the session's keys
+        UiCommand::UseMic { name } => hub.use_mic(name),
+        UiCommand::KeepMic => hub.keep_mic(),
+        UiCommand::OpenSession { id } => hub.open_session(id),
+        UiCommand::Voice { on } => hub.voice(on),
+        UiCommand::Speak { text } => hub.speak(text),
+        UiCommand::Stop => hub.stop(),
+        UiCommand::Session { keys } => hub.set_session_env(format!("{}
+{keys}", sora_core::pairing::on_server(include_str!("../../phone.env")))),
     }
 }
 
@@ -237,5 +266,7 @@ fn snapshot(v: &View) -> UiView {
         speak_level: v.speak_level,
         activity: v.ai.status.clone().unwrap_or_default(),
         reply: v.chat.iter().rev().find(|c| matches!(c.kind, ChatKind::Bot)).map(|c| c.text.clone()).unwrap_or_default(),
+        mic_dead: v.mic_suggest.as_ref().map(|m| m.0.clone()).unwrap_or_default(),
+        mic_offer: v.mic_suggest.as_ref().map(|m| m.1.clone()).unwrap_or_default(),
     }
 }

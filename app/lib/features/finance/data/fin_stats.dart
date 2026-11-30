@@ -24,6 +24,9 @@ String rupiah(num v) {
   return '${v < 0 ? '-' : ''}Rp$s';
 }
 
+/// A record's title: merchant, else note, else category.
+String txnTitle(Txn t) => (t.merchant?.isNotEmpty ?? false) ? t.merchant! : (t.note?.isNotEmpty ?? false) ? t.note! : t.cat;
+
 /// Short form for chart axes: 1,2jt, 850rb.
 String rupiahShort(num v) {
   final a = v.abs();

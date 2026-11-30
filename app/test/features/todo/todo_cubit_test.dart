@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:yui_companion/core/load_status.dart';
-import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
-import 'package:yui_companion/features/todo/bloc/todo_list_cubit.dart';
-import 'package:yui_companion/features/todo/bloc/todo_lists_cubit.dart';
-import 'package:yui_companion/features/todo/data/todo_filter.dart';
-import 'package:yui_companion/features/todo/data/todo_item.dart';
-import 'package:yui_companion/features/todo/data/todo_repository.dart';
+import 'package:sora/core/load_status.dart';
+import 'package:sora/features/calendar/data/calendar_repository.dart';
+import 'package:sora/features/todo/bloc/todo_list_cubit.dart';
+import 'package:sora/features/todo/bloc/todo_lists_cubit.dart';
+import 'package:sora/features/todo/data/todo_filter.dart';
+import 'package:sora/features/todo/data/todo_item.dart';
+import 'package:sora/features/todo/data/todo_repository.dart';
 
 class MockRepo extends Mock implements TodoRepository {}
 
@@ -42,6 +42,14 @@ MockRepo fakeRepo(TodoLists server, {bool failSaves = false, TodoLists? cache}) 
 }
 
 void main() {
+  test('the main to-do is not a list card, its tasks still count in each tab', () {
+    const open = TodoItem('Ngajar'), done = TodoItem('Beli galon', done: true);
+    const s = TodoListsState(lists: {inboxList: [open, done], 'belanja': [TodoItem('susu')]}, status: LoadStatus.ready);
+    expect(s.visible.map((e) => e.key), ['belanja']);
+    expect(s.inbox, [open, done]);
+    expect((s.hasAny(done: false), s.hasAny(done: true)), (true, true), reason: 'a done main task fills the done tab');
+  });
+
   setUpAll(() {
     registerFallbackValue(<String, String>{});
     registerFallbackValue(<String, TodoMeta>{});

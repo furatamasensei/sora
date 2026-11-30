@@ -1,9 +1,9 @@
 //! Replays saved utterances (WAV, 16 kHz mono) through speech-to-text variants and scores each against
-//! the sentence that was said: `cargo run --example stt_ab -- "hai sora" /tmp/yui-utt/*.wav`.
+//! the sentence that was said: `cargo run --example stt_ab -- "hai sora" /tmp/sora-utt/*.wav`.
 //! Variants: Groq model × raw/denoised audio × prompt (none / expected wake word).
-use yui_core::{speech, Endpoint, Stt};
-use yui_host::assistant::{load_config, UreqHttp};
-use yui_host::denoise::Denoiser;
+use sora_core::{speech, Endpoint, Stt};
+use sora_host::assistant::{load_config, UreqHttp};
+use sora_host::denoise::Denoiser;
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -29,7 +29,7 @@ fn main() {
                 for p in prompts {
                     std::thread::sleep(std::time::Duration::from_millis(3100)); // Groq free tier: 20 requests/min
                     let t = speech::transcribe(&http, &e, pcm, p).unwrap_or_else(|err| format!("<{err}>"));
-                    let ok = yui_core::text::said(&t, &expected);
+                    let ok = sora_core::text::said(&t, &expected);
                     let key = format!("{m} {audio} prompt={}", p.unwrap_or("-"));
                     println!("  {} {key:<45} {t}", if ok { "✓" } else { "✗" });
                     let s = score.entry(key).or_default();

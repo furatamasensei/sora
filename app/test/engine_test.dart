@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ble/universal_ble.dart' show AvailabilityState;
-import 'package:yui_companion/features/assistant/engine/engine.dart';
-import 'package:yui_companion/features/assistant/engine/desktop_engine.dart' show desktopCapabilities, desktopVoiceBlocker;
-import 'package:yui_companion/features/assistant/engine/phone_engine.dart' show phoneCapabilities;
-import 'package:yui_companion/src/bindings/bindings.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/assistant/engine/desktop_engine.dart' show desktopCapabilities, desktopVoiceBlocker;
+import 'package:sora/features/assistant/engine/phone_engine.dart' show phoneCapabilities;
+import 'package:sora/src/bindings/bindings.dart';
 
 UiView _ui({
   double micVoice = 0,

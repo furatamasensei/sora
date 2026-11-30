@@ -1,4 +1,4 @@
-//! Yui's brain, shared by every place it runs: the glasses firmware (ESP32-S3, standalone over
+//! Sora's brain, shared by every place it runs: the glasses firmware (ESP32-S3, standalone over
 //! WiFi/4G) and the companion apps (laptop, phone). Everything platform-specific comes in through two
 //! traits: [`Http`] (the network stack) and [`Host`] (camera, storage, clock, sound, status).
 #[cfg(feature = "aec")]
@@ -10,11 +10,17 @@ pub mod claim;
 pub mod config;
 pub mod finance;
 pub mod lists;
+pub mod llm_stream;
 pub mod memos;
 pub mod net;
+pub mod page;
 pub mod pairing;
+pub mod place;
 pub mod redact;
 pub mod resample;
+pub mod rich_ui;
+pub mod sessions;
+pub mod slash;
 pub mod speech;
 pub mod text;
 pub mod time;
@@ -46,8 +52,12 @@ pub enum Event {
     Tool(String),
     Photo(Vec<u8>),
     Reply(String),
+    /// Sora's reply as it is being written: the whole text so far (vault-restored), a few times a second.
+    ReplyPart(String),
     /// Provider-reported USD and Tavily searches to add to the session total.
     Usage { usd: f64, searches: u32 },
+    /// The conversation's title, written by the model after its first answer (or the stored one when reopened).
+    Title(String),
 }
 
 /// Full-resolution JPEG and, when saving was asked, the SD card result (path or error).
@@ -90,10 +100,18 @@ pub trait Host: Sync {
     fn reads_attachments(&self) -> bool {
         false
     }
-    /// The user's position (lat, lon), from the phone's GPS (later the glasses' own GNSS). None = unknown:
-    /// fall back to the configured town.
+    /// The user's position (lat, lon) for a nearby search: a fresh fix, taken now if needed (phone GPS; the glasses
+    /// ask the phone). None = unknown.
     fn location(&self) -> Option<(f64, f64)> {
         None
+    }
+    /// The last known position of any age, never starting a new fix: what ordinary turns (the system prompt) use.
+    fn location_cached(&self) -> Option<(f64, f64)> {
+        self.location()
+    }
+    /// What this device is called in saved sessions ("HP", "laptop", "kacamata").
+    fn device(&self) -> &'static str {
+        "kacamata"
     }
 }
 

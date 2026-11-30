@@ -9,12 +9,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
-import 'package:yui_companion/features/assistant/engine/engine.dart';
-import 'package:yui_companion/app/app_cubit.dart';
-import 'package:yui_companion/ui/voice/orb_size.dart';
-import 'package:yui_companion/features/assistant/bloc/engine_cubit.dart';
-import 'package:yui_companion/ui/voice/voice_glow.dart';
-import 'package:yui_companion/ui/voice/voice_ring.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/app/app_cubit.dart';
+import 'package:sora/ui/voice/orb_size.dart';
+import 'package:sora/features/assistant/bloc/engine_cubit.dart';
+import 'package:sora/features/assistant/engine/assist_bridge.dart';
+import 'package:sora/ui/voice/voice_glow.dart';
+import 'package:sora/ui/voice/voice_ring.dart';
 
 /// Per permission: Sora's clip (`assets/onboarding/<clip>.pcm`), also the shape the orb takes (`ringShapes`).
 const _permClip = {
@@ -49,6 +50,7 @@ class _OnboardingState extends State<Onboarding> {
     // nothing to ask for (a computer, usually): no "a few permissions first" step
     if (_engine.setupSteps.isNotEmpty) 'info',
     ..._engine.setupSteps,
+    if (Platform.isAndroid) 'assistant', // Sora as the phone's assistant (gesture over any app)
     'voice',
     'glasses', // after voice: that step started the Bluetooth link the camera preview comes over
     'done',
@@ -69,6 +71,10 @@ class _OnboardingState extends State<Onboarding> {
     // back from the system settings: a permission granted there moves on by itself
     _life = AppLifecycleListener(
       onResume: () async {
+        if (_step == 'assistant') {
+          if (await AssistBridge.isAssistant() && mounted && _step == 'assistant') _next();
+          return;
+        }
         await _engine.refreshPermissions();
         if (mounted && _engine.permissions[_step] == true) _next();
       },
@@ -197,6 +203,16 @@ class _OnboardingState extends State<Onboarding> {
             ],
           ),
           actions: const [],
+        );
+      case 'assistant':
+        return _page(
+          t,
+          title: 'Jadikan Sora asisten default',
+          body: body('Lalu tahan tombol power (atau usap dari sudut bawah) di app mana pun, dan tanya tentang yang ada di layar.'),
+          actions: [
+            primary('Pilih Sora', AssistBridge.openSettings),
+            TextButton(onPressed: _next, child: const Text('Lewati')),
+          ],
         );
       case 'glasses':
         return _page(

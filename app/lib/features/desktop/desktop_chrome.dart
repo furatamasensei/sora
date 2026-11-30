@@ -7,10 +7,11 @@ import 'package:nativeapi/nativeapi.dart' as na;
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'package:yui_companion/core/widgets/shimmer.dart';
-import 'package:yui_companion/features/assistant/engine/engine.dart';
-import 'package:yui_companion/ui/voice/island.dart';
-import 'package:yui_companion/ui/voice/voice_ring.dart';
+import 'package:sora/core/widgets/shimmer.dart';
+import 'package:sora/features/assistant/engine/desktop_engine.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/ui/voice/island.dart';
+import 'package:sora/ui/voice/voice_ring.dart';
 
 class DesktopChrome extends StatefulWidget {
   const DesktopChrome({super.key, required this.engine, required this.child});
@@ -258,7 +259,13 @@ class _DesktopChromeState extends State<DesktopChrome> {
                         child: Overlay(
                           initialEntries: [
                             OverlayEntry(
-                              builder: (_) => Column(children: [const _TitleBar(), Expanded(child: widget.child)]),
+                              builder: (_) => Column(
+                                children: [
+                                  const _TitleBar(),
+                                  if (widget.engine case final DesktopEngine e) _MicOffer(engine: e),
+                                  Expanded(child: widget.child),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -295,6 +302,42 @@ class _DesktopChromeState extends State<DesktopChrome> {
       ),
     );
   }
+}
+
+/// Above every page (onboarding too): the mic Sora listens on hears nothing, so she offers the one that does.
+class _MicOffer extends StatelessWidget {
+  const _MicOffer({required this.engine});
+  final DesktopEngine engine;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: engine,
+    builder: (context, _) {
+      final o = engine.micOffer;
+      if (o == null) return const SizedBox.shrink();
+      final t = Theme.of(context);
+      return Material(
+        color: t.colorScheme.secondaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(
+            children: [
+              Icon(TablerIcons.microphoneOff, size: 20, color: t.colorScheme.onSecondaryContainer),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Sora tidak mendengar apa pun dari "${o.dead}". Dengarkan lewat "${o.offer}"?',
+                  style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSecondaryContainer),
+                ),
+              ),
+              TextButton(onPressed: engine.keepMic, child: const Text('Biarkan')),
+              FilledButton(onPressed: () => engine.useMic(o.offer), child: const Text('Pakai')),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// Replaces the OS title bar: drag anywhere on it to move, double-click to maximize.

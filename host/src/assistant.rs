@@ -1,4 +1,4 @@
-//! Desktop host for Yui's brain (`yui-core`): runs it on a worker thread and supplies what only the PC
+//! Desktop host for Sora's brain (`sora-core`): runs it on a worker thread and supplies what only the PC
 //! has — `ureq` networking, speech on the default speaker (cpal), local Whisper, the owner-voice model, and the board
 //! (camera, SD) reached through the GUI's serial link.
 use crate::speaker;
@@ -7,10 +7,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
-use yui_core::agent::{Heard, hear_command, hear_wake};
-pub use yui_core::{Config, Stt};
-use yui_core::voice::Embed;
-use yui_core::{Agent, Event, Host, Photo, speech};
+use sora_core::agent::{Heard, hear_command, hear_wake};
+pub use sora_core::{Config, Stt};
+use sora_core::voice::Embed;
+use sora_core::{Agent, Event, Host, Photo, speech};
 
 /// shortcut: one fixed .env at the repo root (works for `cargo run` and the ~/.local/bin copy on this machine);
 /// move to a config dir if the app is ever shipped to other machines.
@@ -18,7 +18,13 @@ pub const ENV_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../.env");
 
 /// Reads `.env`. Err = names of the variables that are missing or empty (the assistant must not start).
 pub fn load_config() -> Result<Config, Vec<String>> {
-    let cfg = yui_core::parse_config(&std::fs::read_to_string(ENV_PATH).unwrap_or_default())?;
+    load_config_or("")
+}
+
+/// The repo's .env when there is one (a dev machine with its own keys); else `fallback`: the app's built-in
+/// settings plus the signed-in session token as every provider's key (the server proxies the calls).
+pub fn load_config_or(fallback: &str) -> Result<Config, Vec<String>> {
+    let cfg = sora_core::parse_config(&std::fs::read_to_string(ENV_PATH).unwrap_or_else(|_| fallback.to_string()))?;
     match &cfg.stt {
         Stt::Local(w) if !std::path::Path::new(w).is_file() => Err(vec![format!("WHISPER_MODEL (file tidak ada: {w})")]),
         _ => Ok(cfg),
@@ -43,9 +49,15 @@ pub enum Job {
     SetThreshold(f32),
     /// The owner's voiceprint from the account: saved and used instead of recording it here.
     SetVoiceprint(speaker::Voiceprint),
+    /// The chat: continue the stored conversation `id` (its turns become the memory).
+    Open { id: String },
+    /// The chat: a photo or file for the next typed message.
+    Attach { name: String, mime: String, bytes: Vec<u8> },
+    /// The chat: read this reply aloud once, on the laptop's speaker.
+    Speak { text: String },
 }
 
-pub use yui_core::voice::{enroll_lines, ENROLL_TAKES};
+pub use sora_core::voice::{enroll_lines, ENROLL_TAKES};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Next {
@@ -64,6 +76,14 @@ pub enum Out {
     Tool(String),
     Photo(Vec<u8>),
     Reply(String),
+    /// The reply being written: the whole text so far.
+    ReplyPart(String),
+    /// The finished reply as `/sessions` keeps it (secrets as `[rahasia]`): what feedback may send.
+    Saved(String),
+    /// The conversation the next turn belongs to; with `turns` (JSON) when it was just opened or started anew.
+    Session { id: String, turns: Option<String> },
+    /// The conversation's title.
+    Title(String),
     Error(String),
     /// Every job ends with exactly one of these.
     Done(Next),
@@ -106,6 +126,8 @@ impl Emit {
 
 pub struct Assistant {
     jobs: Sender<Job>,
+    /// Stops the reply being written or spoken (the chat's stop button).
+    pub cancel: Arc<AtomicBool>,
     pub rx: Receiver<Out>,
     pub cfg: Config,
     /// Speak replies to voice commands (GUI toggle; typed commands are never spoken).
@@ -150,13 +172,17 @@ impl Assistant {
             cams: Arc::new(Mutex::new(vec![])),
         });
         let guard = spawn_guard(emit, host.cancel.clone());
+        let cancel = host.cancel.clone();
         let fresh = Arc::new(AtomicBool::new(false));
         let (shown, sysinfo, cams, speak_w) = (cfg.clone(), host.sysinfo.clone(), host.cams.clone(), speak.clone());
         let (glasses_w, fresh_w) = (glasses.clone(), fresh.clone());
         let (phone_tools, location) = (host.phone_tools.clone(), host.location.clone());
         std::thread::spawn(move || {
-            let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w, owner_ok_until: None, fresh: fresh_w };
-            // Load models up front so the first "yui …" isn't lost to a multi-second model load.
+            let mut agent = Agent::new(cfg);
+            agent.expires = false; // the chat keeps its conversation until the user starts a new one
+            agent.rich_ui = true; // the desktop chat draws UI blocks
+            let mut w = Worker { agent, host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w, owner_ok_until: None, fresh: fresh_w };
+            // Load models up front so the first "sora …" isn't lost to a multi-second model load.
             if let Stt::Local(path) = &w.agent.cfg.stt {
                 let path = path.clone();
                 if let Err(e) = w.load_whisper(&path) {
@@ -188,7 +214,7 @@ impl Assistant {
                 }
             }
         });
-        Self { jobs, rx, cfg: shown, speak, glasses, guard, photo, sysinfo, cams, phone_tools, location, extra, fresh }
+        Self { jobs, cancel, rx, cfg: shown, speak, glasses, guard, photo, sysinfo, cams, phone_tools, location, extra, fresh }
     }
 
     pub fn send(&self, j: Job) {
@@ -254,7 +280,7 @@ fn spawn_guard(emit: Emit, cancel: Arc<AtomicBool>) -> Sender<(u64, Vec<i16>, bo
     tx
 }
 
-/// What `yui-core` sees of the PC.
+/// What `sora-core` sees of the PC.
 struct DeskHost {
     emit: Emit,
     /// Set by the barge-in guard; the core checks it between steps and while speaking.
@@ -278,7 +304,9 @@ impl Host for DeskHost {
             Event::Tool(s) => Out::Tool(s),
             Event::Photo(j) => Out::Photo(j),
             Event::Reply(s) => Out::Reply(s),
+            Event::ReplyPart(s) => Out::ReplyPart(s),
             Event::Usage { usd, searches } => Out::Usage { usd, searches },
+            Event::Title(t) => Out::Title(t),
         });
     }
 
@@ -296,7 +324,7 @@ impl Host for DeskHost {
 
     fn camera_sources(&self) -> Vec<&'static str> {
         let mut cams = self.cams.lock().unwrap().clone();
-        if cfg!(target_os = "linux") {
+        if cfg!(any(target_os = "linux", windows)) {
             cams.push("layar"); // the laptop's own screen is always there to capture
         }
         cams
@@ -320,10 +348,29 @@ impl Host for DeskHost {
         self.photo(save)
     }
 
+    fn device(&self) -> &'static str {
+        "laptop"
+    }
+
     fn sysinfo(&self) -> String {
         self.sysinfo.lock().map(|s| s.clone()).unwrap_or_default()
     }
 
+    #[cfg(windows)]
+    fn now(&self) -> Option<(i64, i32, String)> {
+        // MSVC's tm has no gmtoff/zone: the offset is the local wall clock read as UTC minus now.
+        // SAFETY: localtime_s only writes into `tm`.
+        let (t, tm) = unsafe {
+            let t = libc::time(std::ptr::null_mut());
+            let mut tm: libc::tm = std::mem::zeroed();
+            (libc::localtime_s(&mut tm, &t) == 0).then_some((t, tm))?
+        };
+        let wall = format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
+        let (local, _) = sora_core::time::parse_local(&wall)?;
+        Some((t, (local - t) as i32, String::new()))
+    }
+
+    #[cfg(not(windows))]
     fn now(&self) -> Option<(i64, i32, String)> {
         // SAFETY: localtime_r only writes into `tm`; tm_zone points at libc's static zone names.
         unsafe {
@@ -406,7 +453,7 @@ fn run_laptop_tool(name: &str, args: &serde_json::Value) -> Option<Result<String
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
     let url = match name {
         "buka_di_laptop" => laptop_url(&arg("apa")),
-        "putar_musik_laptop" => format!("https://music.youtube.com/search?q={}", yui_core::net::encode(&arg("cari"))),
+        "putar_musik_laptop" => format!("https://music.youtube.com/search?q={}", sora_core::net::encode(&arg("cari"))),
         _ => return None,
     };
     // In the user's own browser through the extension when it's there, so Sora can carry on inside the page.
@@ -414,7 +461,13 @@ fn run_laptop_tool(name: &str, args: &serde_json::Value) -> Option<Result<String
     if crate::browser::connected() && crate::browser::open(&url).is_ok() {
         return Some(Ok(format!("Sudah dibuka di browser laptop: {url}. Pakai browser_lihat untuk melihat isinya.")));
     }
-    Some(match std::process::Command::new("xdg-open").arg(&url).spawn() {
+    // Windows: the URL protocol handler opens the default browser (no cmd quoting of & in the URL).
+    let opener = if cfg!(windows) {
+        std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn()
+    } else {
+        std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(&url).spawn()
+    };
+    Some(match opener {
         // Browser was closed: let its extension connect before Sora's next browser tool.
         Ok(_) if crate::browser::wait_reconnect(since, Duration::from_secs(15)) => {
             Ok(format!("Sudah dibuka di browser laptop: {url}. Pakai browser_lihat untuk melihat isinya."))
@@ -434,24 +487,24 @@ fn laptop_url(a: &str) -> String {
     let n = words.len();
     words.retain(|w| !w.trim_matches(|c: char| !c.is_alphanumeric()).eq_ignore_ascii_case("youtube"));
     if words.len() == n {
-        return format!("https://www.google.com/search?q={}", yui_core::net::encode(a));
+        return format!("https://www.google.com/search?q={}", sora_core::net::encode(a));
     }
     while words.last().is_some_and(|w| ["di", "ke", "on", "in"].contains(&w.to_lowercase().as_str())) {
         words.pop();
     }
-    if words.is_empty() { "https://www.youtube.com".into() } else { format!("https://www.youtube.com/results?search_query={}", yui_core::net::encode(&words.join(" "))) }
+    if words.is_empty() { "https://www.youtube.com".into() } else { format!("https://www.youtube.com/results?search_query={}", sora_core::net::encode(&words.join(" "))) }
 }
 
 /// Lists and notes on the PC (on the glasses they live on the SD card).
 fn store_dir() -> std::path::PathBuf {
-    let d = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join("esp32-checker/store");
+    let d = crate::home().join("esp32-checker/store");
     let _ = std::fs::create_dir_all(&d);
     d
 }
 
-pub use yui_core::ureq_http::UreqHttp;
+pub use sora_core::ureq_http::UreqHttp;
 
-/// Yui's greeting when called by name, in the configured voice. Made once by the audio model and
+/// Sora's greeting when called by name, in the configured voice. Made once by the audio model and
 /// cached as raw 24 kHz PCM, so it plays instantly; until then the hub beeps.
 pub fn ack_path(voice: &str) -> std::path::PathBuf {
     // FNV-1a of text + style version keeps a reworded or restyled ack from being served the stale clip.
@@ -467,15 +520,15 @@ const ACK_STYLE_VERSION: u32 = 2;
 /// Collects the audio model's PCM into a file instead of playing it.
 struct ToFile(std::path::PathBuf);
 
-impl yui_core::Speaker for ToFile {
-    fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
+impl sora_core::Speaker for ToFile {
+    fn open(&self) -> Result<Box<dyn sora_core::Sink>, String> {
         Ok(Box::new(FileSink(self.0.clone(), vec![])))
     }
 }
 
 struct FileSink(std::path::PathBuf, Vec<u8>);
 
-impl yui_core::Sink for FileSink {
+impl sora_core::Sink for FileSink {
     fn write(&mut self, pcm: &[u8]) -> bool {
         self.1.extend_from_slice(pcm);
         true
@@ -493,8 +546,8 @@ impl yui_core::Sink for FileSink {
 /// Spoken replies on the computer's default speaker (24 kHz mono PCM from the audio model; any OS, see audio.rs).
 struct Aplay;
 
-impl yui_core::Speaker for Aplay {
-    fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
+impl sora_core::Speaker for Aplay {
+    fn open(&self) -> Result<Box<dyn sora_core::Sink>, String> {
         Ok(Box::new(AplaySink(crate::audio::Output::open()?)))
     }
 }
@@ -569,7 +622,7 @@ fn spoken_reset() {
     *SPOKEN.lock().unwrap() = (None, std::collections::VecDeque::new());
 }
 
-impl yui_core::Sink for AplaySink {
+impl sora_core::Sink for AplaySink {
     fn write(&mut self, pcm: &[u8]) -> bool {
         // +6 dB: the audio model's replies peak around -12.7 dBFS (measured), ~9 dB under ordinary clips,
         // so they played noticeably quieter; clamped so a rare loud peak saturates instead of wrapping.
@@ -608,10 +661,10 @@ enum ReplyOut {
     Glasses(Emit),
 }
 
-impl yui_core::Speaker for ReplyOut {
-    fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
+impl sora_core::Speaker for ReplyOut {
+    fn open(&self) -> Result<Box<dyn sora_core::Sink>, String> {
         match self {
-            Self::Laptop => yui_core::Speaker::open(&Aplay),
+            Self::Laptop => sora_core::Speaker::open(&Aplay),
             Self::Glasses(emit) => Ok(Box::new(GlassesSink {
                 emit: emit.clone(),
                 sent: Instant::now(),
@@ -628,7 +681,7 @@ struct GlassesSink {
     bytes: usize,
 }
 
-impl yui_core::Sink for GlassesSink {
+impl sora_core::Sink for GlassesSink {
     fn write(&mut self, pcm: &[u8]) -> bool {
         // 1.1x real time: a burst truncates a serial frame (the port's write timeout is 50 ms), so the board
         // answers `frame rusak (CRC)` and its 64-chunk SAY_Q drops the rest of the reply.
@@ -675,7 +728,7 @@ impl Worker {
         }
     }
 
-    fn voice_on(&self) -> Option<yui_core::Endpoint> {
+    fn voice_on(&self) -> Option<sora_core::Endpoint> {
         self.speak.load(Ordering::Relaxed).then(|| self.agent.cfg.tts.clone()).flatten()
     }
 
@@ -687,10 +740,36 @@ impl Worker {
                 self.agent.reset();
                 self.emit(Out::Log("🆕 percakapan baru".into()));
             }
+            self.emit(Out::Session { id: self.agent.session_id().into(), turns: None });
         }
         let (text, mark) = match job {
             Job::Reset => {
                 self.agent.reset();
+                self.emit(Out::Session { id: self.agent.session_id().into(), turns: Some("[]".into()) });
+                return Ok(Next::Idle);
+            }
+            Job::Attach { name, mime, bytes } => {
+                self.agent.attach(&name, &mime, bytes);
+                return Ok(Next::Idle);
+            }
+            Job::Open { id } => {
+                match sora_core::sessions::load(&self.agent.cfg, &self.http, &id) {
+                    Ok(s) => {
+                        self.agent.open(&id, s.started, s.title.clone(), &s.turns);
+                        self.emit(Out::Session { id, turns: Some(serde_json::Value::Array(s.turns).to_string()) });
+                        if let Some(t) = s.title {
+                            self.emit(Out::Title(t));
+                        }
+                    }
+                    Err(e) => self.emit(Out::Log(format!("⚠ buka percakapan: {e}"))),
+                }
+                return Ok(Next::Idle);
+            }
+            Job::Speak { text } => {
+                if let Some(e) = self.agent.cfg.tts.clone() {
+                    self.host.cancel.store(false, Ordering::Relaxed);
+                    speech::say(&self.http, &*self.host, &ReplyOut::Laptop, &e, &self.agent.cfg.voice, &text);
+                }
                 return Ok(Next::Idle);
             }
             Job::EnrollStart => {
@@ -705,7 +784,7 @@ impl Worker {
                 let line = enroll_lines(&self.agent.cfg.wake)[self.takes.len().min(ENROLL_TAKES - 1)].clone();
                 let heard = transcribe(&self.whisper, &self.http, &self.agent.cfg, &pcm, Some(&line))?;
                 publish_heard();
-                if !yui_core::text::said(&heard, &line) {
+                if !sora_core::text::said(&heard, &line) {
                     self.emit(Out::Log(format!("rekam suara: dengar \"{heard}\", bukan \"{line}\" → ulangi")));
                     return Ok(Next::Idle);
                 }
@@ -751,21 +830,29 @@ impl Worker {
             }
             Job::Text { text, mark } => (text, mark),
             Job::Command { pcm, mark } => {
-                let pcm = if recently_verified(self.owner_ok_until, Instant::now()) {
+                let trusted = recently_verified(self.owner_ok_until, Instant::now());
+                let pcm = if trusted {
                     self.emit(Out::Log("suara: pemilik sudah diverifikasi saat wake".into()));
                     pcm
                 } else {
                     let Some(pcm) = self.owner_audio(pcm) else { return Ok(Next::Rejected) };
+                    self.owner_ok_until = Some(Instant::now() + Duration::from_secs(20)); // as a verified wake
                     pcm
                 };
                 self.emit(Out::Status("mengenali suara…".into()));
                 let (whisper, http, cfg) = (&self.whisper, &self.http, &self.agent.cfg);
                 let heard = hear_command(&mut |p, prompt| transcribe(whisper, http, cfg, p, prompt), &*self.host, cfg, &pcm)?;
+                // The wake's trust skipped the voice check: a transcript Whisper itself doubts (made up on a
+                // quiet room, or someone nearby) gets that check now, so the owner's mumbled words still pass.
+                if trusted && unsure(*LAST_SCORE.lock().unwrap(), &pcm) && self.owner_audio(pcm).is_none() {
+                    self.emit(Out::Log("🤔 Whisper ragu dan bukan suara pemilik: diabaikan".into()));
+                    return Ok(Next::Listen { chime: false });
+                }
                 publish_heard();
                 match heard {
                     Heard::WakeOnly => return Ok(Next::Listen { chime: true }),
                     Heard::Stop | Heard::NotWake => return Ok(Next::Listen { chime: false }),
-                    Heard::Command(t) if yui_core::text::is_filler(&t) => {
+                    Heard::Command(t) if sora_core::text::is_filler(&t) => {
                         self.emit(Out::Log("🤔 filler, tetap mendengarkan".into()));
                         return Ok(Next::Listen { chime: false });
                     }
@@ -786,7 +873,7 @@ impl Worker {
                 match heard {
                     Heard::NotWake | Heard::Stop => return Ok(Next::Idle),
                     Heard::WakeOnly => return Ok(Next::Listen { chime: true }),
-                    Heard::Command(t) if yui_core::text::is_filler(&t) => {
+                    Heard::Command(t) if sora_core::text::is_filler(&t) => {
                         self.emit(Out::Log("🤔 filler, tetap mendengarkan".into()));
                         return Ok(Next::Listen { chime: true });
                     }
@@ -815,6 +902,9 @@ impl Worker {
         if let Some(h) = interim {
             let _ = h.join(); // finish "sebentar, aku cek dulu" before the answer starts
         }
+        if reply.is_some() {
+            self.emit(Out::Saved(self.agent.saved_reply().unwrap_or_default()));
+        }
         if let (Some(reply), Some(e)) = (reply, &voice) {
             if !self.host.cancelled() && !MEDIA_STARTED.load(Ordering::SeqCst) {
                 self.emit(Out::Status("berbicara…".into()));
@@ -823,6 +913,11 @@ impl Worker {
         }
         if self.host.cancelled() {
             self.emit(Out::Tool("⏹ dihentikan".into()));
+        }
+        self.agent.save_session(&self.http, &*self.host);
+        if self.agent.ended {
+            self.emit(Out::Log("👋 percakapan selesai".into()));
+            return Ok(Next::Idle);
         }
         Ok(Next::Listen { chime: false })
     }
@@ -846,6 +941,19 @@ impl Worker {
         self.whisper = Some(w);
         Ok(())
     }
+}
+
+/// Whisper's (no_speech_prob, avg_logprob) for the latest API transcript; None from whisper.cpp.
+static LAST_SCORE: Mutex<Option<(f32, f32)>> = Mutex::new(None);
+
+/// Measured (sora-utt/log.tsv, laptop mic): the owner's clear commands -0.16..-0.21, people talking nearby
+/// -0.3..-0.5, made-up text ("Terima kasih.", "kita tarahnya mau nuuh") -0.55..-1.35. no_speech_prob stayed
+/// under 0.2 for all of them, so it can't tell. Loudest 100 ms RMS: the owner's commands 3157..4643, "Terima
+/// kasih." made up on a near-silent clip 887..1595 (its logprob -0.41 passed). Doubt only adds the local voice
+/// check, so a quiet owner (or the glasses' mic, not measured) still gets through.
+fn unsure(score: Option<(f32, f32)>, pcm: &[i16]) -> bool {
+    let loudest = pcm.chunks(1600).map(|c| (c.iter().map(|&v| (v as f32).powi(2)).sum::<f32>() / c.len() as f32).sqrt()).fold(0.0, f32::max);
+    loudest < 2000.0 || score.is_some_and(|(_, logprob)| logprob < -0.5)
 }
 
 /// The owner's verdict from the wake still stands for their follow-up commands.
@@ -880,8 +988,8 @@ fn set_heard(text: String) {
 
 /// Saves what was sent to speech-to-text (WAV + transcript) in the temp dir, so recognition errors can
 /// be replayed and measured (`cargo run --example stt_ab`). shortcut: last 40 only, drop once STT is settled.
-fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str) {
-    let dir = std::env::temp_dir().join("yui-utt");
+fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str, score: Option<(f32, f32)>, lang: &str) {
+    let dir = std::env::temp_dir().join("sora-utt");
     let _ = std::fs::create_dir_all(&dir);
     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
     let wav = protocol::wav(&pcm.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>());
@@ -892,9 +1000,10 @@ fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str) {
     rms.sort_by(f32::total_cmp);
     let (floor, peak) = (rms.get(rms.len() / 10).copied().unwrap_or(0.0), rms.last().copied().unwrap_or(0.0));
     let line = format!(
-        "{ms}\t{:.1}s\tfloor {floor:.0}\tpeak {peak:.0}\tsnr {:.1}x\tprompt {}\t{heard}",
+        "{ms}\t{:.1}s\tfloor {floor:.0}\tpeak {peak:.0}\tsnr {:.1}x\tlang {lang}\tnospeech {}\tprompt {}\t{heard}",
         pcm.len() as f32 / 16_000.0,
         peak / floor.max(1.0),
+        score.map_or("-".into(), |(n, l)| format!("{n:.2} logprob {l:.2}")),
         prompt.unwrap_or("-"),
     );
     eprintln!("STT {line}");
@@ -913,8 +1022,11 @@ fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str) {
 /// Speech-to-text: the configured API, or whisper.cpp on this PC (`STT_PROVIDER=LOCAL`).
 fn transcribe(whisper: &Option<WhisperContext>, http: &UreqHttp, cfg: &Config, pcm: &[i16], prompt: Option<&str>) -> Result<String, String> {
     if let Stt::Api(e) = &cfg.stt {
-        let t = speech::transcribe(http, e, pcm, prompt);
-        keep_utterance(pcm, prompt, t.as_deref().unwrap_or("<error>"));
+        let t = speech::transcribe_scored(http, e, pcm, prompt);
+        let (score, lang) = t.as_ref().map_or((None, ""), |(_, s, l)| (*s, l.as_str()));
+        *LAST_SCORE.lock().unwrap() = score;
+        keep_utterance(pcm, prompt, t.as_ref().map_or("<error>", |(h, ..)| h.as_str()), score, lang);
+        let t = t.map(|(h, ..)| h);
         if let Ok(h) = &t {
             *PENDING_HEARD.lock().unwrap() = h.clone();
         }
@@ -927,7 +1039,7 @@ fn transcribe(whisper: &Option<WhisperContext>, http: &UreqHttp, cfg: &Config, p
 fn whisper_text(w: &WhisperContext, pcm: &[i16], prompt: Option<&str>) -> Result<String, String> {
     let mut state = w.create_state().map_err(|e| e.to_string())?;
     let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-    p.set_language(Some("id"));
+    p.set_language(Some("auto")); // listen raw: forcing a language makes Whisper translate
     p.set_n_threads(std::thread::available_parallelism().map_or(4, |n| n.get()) as i32);
     p.set_print_progress(false);
     p.set_print_realtime(false);
@@ -990,5 +1102,17 @@ mod laptop_url_tests {
         assert_eq!(laptop_url("youtube"), "https://www.youtube.com");
         assert_eq!(laptop_url("cuaca nganjuk"), "https://www.google.com/search?q=cuaca+nganjuk");
         assert_eq!(laptop_url("https://x.y/a"), "https://x.y/a");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn unsure_only_below_the_measured_gap() {
+        let (loud, quiet) = (vec![4000i16; 16_000], vec![900i16; 16_000]);
+        assert!(!super::unsure(Some((0.15, -0.18)), &loud)); // "Hai Sora", clear
+        assert!(super::unsure(Some((0.10, -0.84)), &loud)); // "Terima kasih." made up
+        assert!(super::unsure(Some((0.16, -0.41)), &quiet)); // "Terima kasih." on a near-silent clip
+        assert!(!super::unsure(None, &loud)); // whisper.cpp gives no score: loudness alone
     }
 }

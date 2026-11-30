@@ -35,7 +35,7 @@ Pembayaran/langganan, database, desktop dan kacamata (menyusul dengan token yang
 - Ditolak: Supabase/Firebase (kode AI ditulis ulang di TypeScript), VM B1s (tidak autoscale).
 
 ## Yang perlu dari pemilik
-Google Cloud: OAuth client **Web** (untuk `aud` server) dan **Android** (package `com.yui.yui_companion` +
+Google Cloud: OAuth client **Web** (untuk `aud` server) dan **Android** (package `org.atomiklabs.sora` +
 SHA-1 keystore debug). Ini hanya bisa dibuat di Google Cloud Console.
 
 ## Diketahui

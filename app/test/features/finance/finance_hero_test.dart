@@ -2,10 +2,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:yui_companion/features/finance/data/fin_filter.dart';
-import 'package:yui_companion/features/finance/data/finance_repository.dart';
-import 'package:yui_companion/features/finance/data/txn.dart';
-import 'package:yui_companion/features/finance/view/finance_page.dart';
+import 'package:sora/features/finance/data/fin_filter.dart';
+import 'package:sora/features/finance/data/finance_repository.dart';
+import 'package:sora/features/finance/data/txn.dart';
+import 'package:sora/features/finance/view/finance_page.dart';
 
 class MockRepo extends Mock implements FinanceRepository {}
 

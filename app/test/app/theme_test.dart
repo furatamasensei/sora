@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:yui_companion/app/theme.dart';
+import 'package:sora/app/theme.dart';
 
 void main() {
   test('dividers are the tree-line colour: half the outline over the page, opaque', () {

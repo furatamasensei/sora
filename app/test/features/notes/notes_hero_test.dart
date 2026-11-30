@@ -2,8 +2,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:yui_companion/features/notes/data/notes_repository.dart';
-import 'package:yui_companion/features/notes/view/notes_page.dart';
+import 'package:sora/features/notes/data/notes_repository.dart';
+import 'package:sora/features/notes/view/notes_page.dart';
 
 class MockNotes extends Mock implements NotesRepository {}
 

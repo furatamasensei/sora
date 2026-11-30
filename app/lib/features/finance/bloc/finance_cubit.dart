@@ -83,6 +83,10 @@ class FinanceCubit extends Cubit<FinanceState> {
   static const saveFailed = 'Gagal menyimpan ke server';
   static const unreadable = 'Struk belum terbaca, lengkapi manual';
   static const keptOffline = 'Belum tersimpan ke server, dikirim lagi saat online';
+  static const readingReceipt = 'Membaca struk…';
+
+  /// The confirmation once the server has a new record.
+  static String saved(Txn t) => 'Tersimpan: ${txnTitle(t)} ${rupiah(t.amount)}';
 
   /// New records the server has not taken yet (offline): they stay shown and are sent again on the next load or save.
   final _unsent = <String>{};
@@ -141,7 +145,7 @@ class FinanceCubit extends Cubit<FinanceState> {
     final id = newId();
     final rule = state.data.rules[ruleId(t.merchant ?? '')];
     final first = rule != null && (t.income ? inCats : outCats).contains(rule) ? t.copyWith(cat: rule) : t;
-    await _change({id: first.copyWith(updated: _stamp)});
+    if (await _change({id: first.copyWith(updated: _stamp)}) && !isClosed) emit(state.copyWith(message: saved(first)));
     if (sort && rule == null) unawaited(_sort(id));
     return id;
   }
@@ -195,7 +199,7 @@ class FinanceCubit extends Cubit<FinanceState> {
   Future<void> addReceipt(Uint8List bytes, String mime) async {
     final id = newId();
     final placeholder = Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', reading: true);
-    emit(state.copyWith(reading: {...state.reading, id: placeholder}));
+    emit(state.copyWith(reading: {...state.reading, id: placeholder}, message: readingReceipt));
     Future<T?> safe<T>(Future<T?> Function() f) async {
       try {
         return await f();
@@ -212,11 +216,17 @@ class FinanceCubit extends Cubit<FinanceState> {
     final t = (read ?? Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', note: 'Struk'))
         .copyWith(att: () => att, updated: _stamp);
     emit(state.copyWith(reading: {...state.reading}..remove(id)));
-    await _change({id: t});
-    if (read == null && !isClosed) emit(state.copyWith(message: unreadable));
+    final ok = await _change({id: t});
+    if (isClosed) return;
+    if (read == null) {
+      emit(state.copyWith(message: unreadable));
+    } else if (ok) {
+      emit(state.copyWith(message: saved(t)));
+    }
   }
 
-  Future<void> _change(Map<String, Txn?> changes, {Map<String, String> rules = const {}, String? merchant}) async {
+  /// Applies `changes` at once and saves them; true when the server took them.
+  Future<bool> _change(Map<String, Txn?> changes, {Map<String, String> rules = const {}, String? merchant}) async {
     final was = {for (final k in changes.keys) k: state.data.txns[k]};
     final wasRules = {for (final k in rules.keys) k: state.data.rules[k]};
     final txns = {...state.data.txns};
@@ -227,17 +237,17 @@ class FinanceCubit extends Cubit<FinanceState> {
       _demoEdits[k] = changes[k];
     }
     changes = {for (final e in changes.entries) if (!_isDemo(e.key)) e.key: e.value};
-    if (changes.isEmpty && rules.isEmpty) return;
+    if (changes.isEmpty && rules.isEmpty) return false;
     final sending = {..._unsent};
     final ok = await _repo.saveAll({
       for (final e in changes.entries) e.key: e.value?.toJson(),
       for (final id in sending) id: ?state.data.txns[id]?.toJson(),
       for (final e in rules.entries) e.key: {'rule': true, 'merchant': merchant!.trim(), 'cat': e.value},
     });
-    if (isClosed) return;
+    if (isClosed) return ok;
     if (ok) {
       _unsent.removeAll(sending); // waiting records went with this save
-      return;
+      return true;
     }
     // undo only what this save changed, on top of whatever happened meanwhile; a new record is kept to send later
     final now = {...state.data.txns};
@@ -253,5 +263,6 @@ class FinanceCubit extends Cubit<FinanceState> {
     final r = {...state.data.rules};
     wasRules.forEach((k, v) => v == null ? r.remove(k) : r[k] = v);
     emit(state.copyWith(data: FinData(txns: now, budgets: state.data.budgets, rules: r), message: kept ? keptOffline : saveFailed));
+    return false;
   }
 }

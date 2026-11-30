@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Steps use `- [ ]`.
 
 **Goal:** Interrupt Sora on the phone by speaking over its reply.
-**Architecture:** sonora AEC shared in `yui-core`; one AAudio output stream mixing all sounds feeds the reference; a mic watcher during `handle` sets the cancel flag.
+**Architecture:** sonora AEC shared in `sora-core`; one AAudio output stream mixing all sounds feeds the reference; a mic watcher during `handle` sets the cancel flag.
 **Tech Stack:** Rust, ndk 0.9 AAudio, sonora 0.3, rinf.
 **Spec:** `docs/superpowers/specs/2026-11-21-phone-barge-in-design.md`
 
@@ -18,9 +18,9 @@
 
 ---
 
-### Task 1: `aec` into yui-core
-**Files:** move `host/src/aec.rs` → `core/src/aec.rs`; `core/Cargo.toml` feature `aec = ["dep:sonora"]`; `core/src/lib.rs`; `host/Cargo.toml` (`yui-core` features + drop `sonora`), `host/src/lib.rs`, `host/src/audio.rs` (`yui_core::aec`); `app/native/hub/Cargo.toml` android `yui-core` features + `aec`.
-- [ ] `cargo test -p yui-core --features aec aec::` → 3 passed; `cargo test -p yui-host --lib` → 47 passed. Commit.
+### Task 1: `aec` into sora-core
+**Files:** move `host/src/aec.rs` → `core/src/aec.rs`; `core/Cargo.toml` feature `aec = ["dep:sonora"]`; `core/src/lib.rs`; `host/Cargo.toml` (`sora-core` features + drop `sonora`), `host/src/lib.rs`, `host/src/audio.rs` (`sora_core::aec`); `app/native/hub/Cargo.toml` android `sora-core` features + `aec`.
+- [ ] `cargo test -p sora-core --features aec aec::` → 3 passed; `cargo test -p sora-host --lib` → 47 passed. Commit.
 
 ### Task 2: phone speaker = one mixed AAudio stream
 **Files:** `app/native/hub/src/phone.rs` (`mod audio`).
@@ -29,7 +29,7 @@
 - [ ] `cargo check --target aarch64-linux-android -p hub`. Commit.
 
 ### Task 3: AEC on the mic + barge watcher
-**Files:** `phone.rs` (`Mic` holds `yui_core::aec::Aec`; `CANCEL` flag; watcher in `handle`; cut-in as next command).
+**Files:** `phone.rs` (`Mic` holds `sora_core::aec::Aec`; `CANCEL` flag; watcher in `handle`; cut-in as next command).
 - [ ] Test `barge_needs_audible_reply_and_600ms` on the pure decision fn RED → GREEN.
 - [ ] `cargo check` android. Commit.
 

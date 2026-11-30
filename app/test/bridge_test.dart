@@ -3,26 +3,26 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ble/universal_ble.dart';
-import 'package:yui_companion/features/assistant/engine/glasses_bridge.dart';
+import 'package:sora/features/assistant/engine/glasses_bridge.dart';
 
 void main() {
   bleTests();
-  test('isYui_by_name_or_beacon_tag', () {
-    expect(isYui(BleDevice(deviceId: 'a', name: 'Yui')), true);
+  test('isSora_by_name_or_beacon_tag', () {
+    expect(isSora(BleDevice(deviceId: 'a', name: 'Sora')), true);
     // manufacturer data 0xFFFF + 'Y' (protocol BEACON_TAG), no name
     expect(
-      isYui(BleDevice(deviceId: 'b', name: null, manufacturerDataList: [ManufacturerData(0xFFFF, Uint8List.fromList([0x59, 1]))])),
+      isSora(BleDevice(deviceId: 'b', name: null, manufacturerDataList: [ManufacturerData(0xFFFF, Uint8List.fromList([0x59, 1]))])),
       true,
     );
-    expect(isYui(BleDevice(deviceId: 'c', name: 'Mouse')), false);
+    expect(isSora(BleDevice(deviceId: 'c', name: 'Mouse')), false);
     expect(
-      isYui(BleDevice(deviceId: 'd', name: null, manufacturerDataList: [ManufacturerData(0x004C, Uint8List.fromList([0x59]))])),
+      isSora(BleDevice(deviceId: 'd', name: null, manufacturerDataList: [ManufacturerData(0x004C, Uint8List.fromList([0x59]))])),
       false,
     );
   });
 }
 
-/// The glasses as the Bluetooth stack sees them: one Yui beacon that connects, and records what is written.
+/// The glasses as the Bluetooth stack sees them: one Sora beacon that connects, and records what is written.
 class _FakeBle extends UniversalBlePlatform {
   static const id = 'AA:BB:CC:DD:EE:FF';
   final written = <String>[];
@@ -31,7 +31,7 @@ class _FakeBle extends UniversalBlePlatform {
   Future<AvailabilityState> getBluetoothAvailabilityState() async => AvailabilityState.poweredOn;
   @override
   Future<void> startScan({ScanFilter? scanFilter, PlatformConfig? platformConfig}) async =>
-      Future.microtask(() => updateScanResult(BleDevice(deviceId: id, name: 'Yui')));
+      Future.microtask(() => updateScanResult(BleDevice(deviceId: id, name: 'Sora')));
   @override
   Future<void> stopScan() async {}
   @override

@@ -1,5 +1,5 @@
-//! Standalone Yui: when no companion app has talked to the board for a few seconds, the glasses run
-//! the assistant themselves — WiFi, VAD, wake word and commands via cloud STT, the `yui-core` agent, and
+//! Standalone Sora: when no companion app has talked to the board for a few seconds, the glasses run
+//! the assistant themselves — WiFi, VAD, wake word and commands via cloud STT, the `sora-core` agent, and
 //! spoken replies on the I2S speaker. With the app connected, the app is the brain and this just waits.
 use crate::net::EspHttp;
 use crate::{now_us, send, Board, Tx, WATCH};
@@ -16,9 +16,9 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use yui_core::agent::{hear_command, hear_wake, Heard};
-use yui_core::vad::{Utterance, Vad};
-use yui_core::{speech, Agent, Event, Host, Photo, Stt};
+use sora_core::agent::{hear_command, hear_wake, Heard};
+use sora_core::vad::{Utterance, Vad};
+use sora_core::{speech, Agent, Event, Host, Photo, Stt};
 
 /// Last time a companion app sent anything (ms since boot; Xtensa has no 64-bit atomics, wrapping
 /// compare is fine for 49 days). The app polls every 2 s; right after boot it gets 5 s to show up.
@@ -30,7 +30,7 @@ pub static MIC: OnceLock<SyncSender<Vec<i16>>> = OnceLock::new();
 /// Shown in `DeviceInfo::assistant`.
 pub static STATUS: Mutex<String> = Mutex::new(String::new());
 
-pub const NVS_NS: &str = "yui";
+pub const NVS_NS: &str = "sora";
 const LISTEN_FOR: Duration = Duration::from_secs(8);
 const FOLLOW_UP_FOR: Duration = Duration::from_secs(20);
 const CAM_IDLE: Duration = Duration::from_secs(5);
@@ -56,7 +56,7 @@ pub fn save_voiceprint(nvs: &EspDefaultNvsPartition, json: &str) -> Result<(), S
     if json.is_empty() {
         return n.remove("vp").map(|_| ()).map_err(|e| format!("NVS: {e}"));
     }
-    yui_core::voice::Voiceprint::from_json(json).ok_or("voiceprint rusak")?;
+    sora_core::voice::Voiceprint::from_json(json).ok_or("voiceprint rusak")?;
     n.set_str("vp", json).map_err(|e| format!("NVS: {e}"))
 }
 
@@ -76,13 +76,13 @@ struct I2sOut(Option<Speaker>);
 
 struct I2sSink(Speaker);
 
-impl yui_core::Speaker for I2sOut {
-    fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
-        self.0.clone().map(|s| Box::new(I2sSink(s)) as Box<dyn yui_core::Sink>).ok_or_else(|| "speaker I2S tidak aktif".into())
+impl sora_core::Speaker for I2sOut {
+    fn open(&self) -> Result<Box<dyn sora_core::Sink>, String> {
+        self.0.clone().map(|s| Box::new(I2sSink(s)) as Box<dyn sora_core::Sink>).ok_or_else(|| "speaker I2S tidak aktif".into())
     }
 }
 
-impl yui_core::Sink for I2sSink {
+impl sora_core::Sink for I2sSink {
     fn write(&mut self, pcm: &[u8]) -> bool {
         let stereo: Vec<u8> = pcm.chunks_exact(2).flat_map(|s| [s[0], s[1], s[0], s[1]]).collect();
         let t = TickType::from(Duration::from_millis(500)).ticks();
@@ -100,7 +100,7 @@ impl yui_core::Sink for I2sSink {
 /// Reply audio from the app (`Request::Say`): same 24 kHz mono PCM as the standalone TTS, played now.
 pub fn say(speaker: Option<&Speaker>, pcm: &[u8]) -> bool {
     let Some(s) = speaker else { return false };
-    yui_core::Sink::write(&mut I2sSink(s.clone()), pcm)
+    sora_core::Sink::write(&mut I2sSink(s.clone()), pcm)
 }
 
 /// `Request::SayEnd`: a little silence so the DMA ring plays out the tail instead of looping it.
@@ -110,7 +110,7 @@ pub fn say_end(speaker: Option<&Speaker>) -> bool {
 
 /// Two rising beeps when the wake word is recognised.
 fn chime(out: &I2sOut) {
-    let Ok(mut s) = yui_core::Speaker::open(out) else { return };
+    let Ok(mut s) = sora_core::Speaker::open(out) else { return };
     let tone = |hz: f32, ms: usize| {
         let n = 24 * ms;
         (0..n).flat_map(move |i| {
@@ -136,10 +136,10 @@ impl Host for FwHost {
         // Nobody may be listening (that's the point of standalone); if an app reconnects it sees these.
         let s = match e {
             Event::Photo(j) => format!("foto {} KB", j.len() / 1024),
-            Event::Usage { .. } => return,
+            Event::Usage { .. } | Event::ReplyPart(_) => return, // a part every 50 ms would flood the log
             e => format!("{e:?}"),
         };
-        send(&self.tx, &Response::Log(format!("[yui] {s}")));
+        send(&self.tx, &Response::Log(format!("[sora] {s}")));
     }
 
     fn cancelled(&self) -> bool {
@@ -191,6 +191,10 @@ impl Host for FwHost {
     fn location(&self) -> Option<(f64, f64)> {
         crate::phone::location()
     }
+
+    fn location_cached(&self) -> Option<(f64, f64)> {
+        crate::phone::location_cached()
+    }
 }
 
 /// NVS keys are at most 15 characters.
@@ -224,7 +228,7 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
     let mut listen = Listen::Idle;
     let mut cam_until: Option<Instant> = None;
     let mut mark_id = 1_000_000u32; // apart from the app's ids
-    let mut lan: Option<yui_core::claim::Lan> = None;
+    let mut lan: Option<sora_core::claim::Lan> = None;
     let mut health = Instant::now();
     if !paired(&nvs) {
         set_status("belum dipasangkan: tunjukkan QR dari HP");
@@ -240,19 +244,19 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
             health = Instant::now();
             use esp_idf_svc::sys::{heap_caps_get_free_size, heap_caps_get_minimum_free_size, MALLOC_CAP_INTERNAL};
             let (free, min) = unsafe { (heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)) };
-            send(&tx, &Response::Log(format!("[yui] RAM internal bebas {free} B (terendah {min} B)")));
+            send(&tx, &Response::Log(format!("[sora] RAM internal bebas {free} B (terendah {min} B)")));
         }
         // Settings.
         if agent.is_none() {
             let stored = match (nvs_str(&nvs, "wifi_ssid"), nvs_str(&nvs, "wifi_pass"), nvs_str(&nvs, "dev_token")) {
                 (Some(ssid), Some(pass), Some(t)) => {
-                    let env = yui_core::pairing::glasses_env(include_str!("../../app/native/hub/phone.env"), &ssid, &pass, &t);
+                    let env = sora_core::pairing::glasses_env(include_str!("../../app/native/hub/phone.env"), &ssid, &pass, &t);
                     token = t;
                     Some(env)
                 }
                 _ => None,
             };
-            match stored.as_deref().map(yui_core::parse_config) {
+            match stored.as_deref().map(sora_core::parse_config) {
                 Some(Ok(cfg)) if matches!(cfg.stt, Stt::Api(_)) => {
                     env = stored.unwrap();
                     let tz = (env_var(&env, "TZ_OFFSET").and_then(|v| v.parse::<f32>().ok()).unwrap_or(7.0) * 3600.0) as i32;
@@ -293,9 +297,9 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
                     }
                     set_status(format!("siap (mandiri) via WiFi {ssid}, IP {ip}: ucapkan \"{}\"", a.cfg.wake));
                     if lan.is_none() {
-                        lan = yui_core::claim::Lan::start("kacamata").map_err(|e| send(&tx, &Response::Log(format!("[yui] {e}")))).ok();
+                        lan = sora_core::claim::Lan::start("kacamata").map_err(|e| send(&tx, &Response::Log(format!("[sora] {e}")))).ok();
                     }
-                    send(&tx, &Response::Log(format!("[yui] mandiri aktif via WiFi {ssid}")));
+                    send(&tx, &Response::Log(format!("[sora] mandiri aktif via WiFi {ssid}")));
                     if std::mem::take(&mut greet) {
                         if let Some(e) = &a.cfg.tts {
                             speech::say(&EspHttp, &*h, &out, e, &a.cfg.voice, "Kacamata sudah tersambung");
@@ -311,13 +315,13 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
         if me_at.elapsed() > ME_EVERY && listen == Listen::Idle && !vad.speaking() {
             me_at = Instant::now();
             match crate::pairing::check(&token) {
-                Ok(s) if yui_core::pairing::unpaired(s) => {
-                    send(&tx, &Response::Log("[yui] kacamata dilepas dari akun: hapus WiFi + token, mulai ulang".into()));
+                Ok(s) if sora_core::pairing::unpaired(s) => {
+                    send(&tx, &Response::Log("[sora] kacamata dilepas dari akun: hapus WiFi + token, mulai ulang".into()));
                     crate::pairing::forget(&nvs);
                 }
                 Ok(200) => {}
-                Ok(s) => send(&tx, &Response::Log(format!("[yui] cek pairing: HTTP {s}"))),
-                Err(e) => send(&tx, &Response::Log(format!("[yui] cek pairing: {e}"))),
+                Ok(s) => send(&tx, &Response::Log(format!("[sora] cek pairing: HTTP {s}"))),
+                Err(e) => send(&tx, &Response::Log(format!("[sora] cek pairing: {e}"))),
             }
         }
         if standby_if_host(&mic_rx) {
@@ -343,9 +347,9 @@ fn run(board: Arc<Mutex<Board>>, tx: Tx, nvs: EspDefaultNvsPartition, out: I2sOu
         for u in done {
             // The laptop or the phone may have heard it too: the nearest one answers.
             if let (Listen::Idle, Some(l)) = (listen, &lan) {
-                let (score, end, at) = (yui_core::claim::clarity(&u.pcm, vad.noise()), yui_core::claim::ended_ms(u.tail_secs), Instant::now());
+                let (score, end, at) = (sora_core::claim::clarity(&u.pcm, vad.noise()), sora_core::claim::ended_ms(u.tail_secs), Instant::now());
                 if l.claim(score, end) {
-                    std::thread::sleep(yui_core::claim::WINDOW);
+                    std::thread::sleep(sora_core::claim::WINDOW);
                     h.event(Event::Log(l.verdict(score, end)));
                     if l.beaten(score, end, at) {
                         h.event(Event::Log("🤝 perangkat lain lebih dekat ke pengguna, dia yang menjawab".into()));
@@ -400,7 +404,7 @@ fn tick(listen: &mut Listen, cam_until: &mut Option<Instant>, vad: &Vad) {
 fn handle(agent: &mut Agent, host: &Arc<FwHost>, out: &I2sOut, listen: Listen, u: Utterance, mark: Option<u32>) -> Result<Listen, String> {
     let Stt::Api(stt_ep) = agent.cfg.stt.clone() else { return Err("STT harus lewat API".into()) };
     // Owner check like the apps', with the model on the linked phone: asked before STT, read after it.
-    let vp = host.load("vp").and_then(|j| yui_core::voice::Voiceprint::from_json(&j).map(|v| (v, j)));
+    let vp = host.load("vp").and_then(|j| sora_core::voice::Voiceprint::from_json(&j).map(|v| (v, j)));
     let check = vp.as_ref().map(|(_, j)| crate::phone::verify(&u.pcm, j));
     let mut stt = |pcm: &[i16], prompt: Option<&str>| speech::transcribe(&EspHttp, &stt_ep, pcm, prompt);
     let heard = match listen {
@@ -421,6 +425,10 @@ fn handle(agent: &mut Agent, host: &Arc<FwHost>, out: &I2sOut, listen: Listen, u
             (Some(Err(e)), _) => host.event(Event::Log(format!("tanpa cek suara pemilik: {e}"))),
             _ => host.event(Event::Log("tanpa cek suara pemilik: belum direkam (rekam di app laptop)".into())),
         }
+    }
+    // Woken from waiting for the wake word: the last talk is over (saved to /sessions), like the phone and desktop.
+    if matches!(listen, Listen::Idle) && heard != Heard::NotWake {
+        agent.reset();
     }
     let text = match heard {
         Heard::NotWake => return Ok(listen),
@@ -447,5 +455,10 @@ fn handle(agent: &mut Agent, host: &Arc<FwHost>, out: &I2sOut, listen: Listen, u
         speech::say(&EspHttp, &**host, out, e, &voice, &r);
     }
     LISTEN.store(true, Ordering::Relaxed);
+    agent.save_session(&EspHttp, &**host);
+    if agent.ended {
+        host.event(Event::Log("👋 percakapan selesai".into()));
+        return Ok(Listen::Idle);
+    }
     Ok(Listen::Awake(Instant::now() + FOLLOW_UP_FOR))
 }

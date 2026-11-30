@@ -8,7 +8,7 @@ List<int> alarmDays(List<int> isoDays) => isoDays.where((d) => d >= 1 && d <= 7)
 /// An alarm in the phone's own Clock app (rings on the lock screen).
 class AlarmTool extends PhoneTool {
   const AlarmTool();
-  static const _channel = MethodChannel('yui/alarm');
+  static const _channel = MethodChannel('sora/alarm');
 
   @override
   String get name => 'pasang_alarm';

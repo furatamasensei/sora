@@ -1,10 +1,13 @@
 // Settings, the same page on every device: the shared sections, then the platform's own (the engine's).
+import 'dart:io' show Platform;
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/readable.dart';
 import '../../assistant/bloc/engine_cubit.dart';
+import '../../assistant/engine/assist_bridge.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -34,6 +37,7 @@ class SettingsPage extends StatelessWidget {
             children: [
               _section(context, 'Kacamata', [Text(st.linkText)]),
               _section(context, 'Asisten', [
+                if (Platform.isAndroid) const _DefaultAssistantRow(),
                 if (v != null && v.aiMissing.isNotEmpty) Text(v.aiHint),
                 if (v != null && v.wake.isNotEmpty) Text('Kata panggilan: ${v.wake}'),
                 if (v != null && v.providers.isNotEmpty) Text(v.providers),
@@ -98,5 +102,50 @@ class SettingsPage extends StatelessWidget {
         );
       },
     ),
+  );
+}
+
+/// "Jadikan Sora asisten default": the system page where the user picks Sora; it shows whether Sora already is.
+class _DefaultAssistantRow extends StatefulWidget {
+  const _DefaultAssistantRow();
+
+  @override
+  State<_DefaultAssistantRow> createState() => _DefaultAssistantRowState();
+}
+
+class _DefaultAssistantRowState extends State<_DefaultAssistantRow> {
+  bool? _held;
+  // back from the system page: read it again
+  late final _life = AppLifecycleListener(onResume: _check);
+
+  @override
+  void initState() {
+    super.initState();
+    _life;
+    _check();
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    final held = await AssistBridge.isAssistant();
+    if (mounted) setState(() => _held = held);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: const Text('Jadikan Sora asisten default'),
+    subtitle: Text(
+      _held == true
+          ? 'Sudah. Tahan tombol power (atau usap dari sudut bawah) untuk bertanya tentang apa pun di layar.'
+          : 'Pilih Sora di halaman asisten digital, lalu tanya tentang apa pun di layar lewat gestur asisten.',
+    ),
+    trailing: Icon(_held == true ? Icons.check_circle : Icons.chevron_right),
+    onTap: AssistBridge.openSettings,
   );
 }

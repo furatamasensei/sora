@@ -9,6 +9,12 @@ use crate::{Host, Http};
 use serde_json::{json, Map, Value};
 
 const LOCAL: &str = "daftar";
+
+/// The main to-do: tasks added without naming a list land here, and the app shows them at the top level (not as a
+/// list card). Lists are made only when the user names one or asks to organize.
+pub const INBOX: &str = "_inbox";
+/// What the model is told the main to-do is called (it never sees `_inbox`); also accepted as `list`.
+pub const MAIN: &str = "to-do utama";
 const PENDING: &str = "daftar_pending";
 
 /// The account's lists on the Sorarin server, when this device talks to it (signed-in phone, paired glasses: the
@@ -99,7 +105,7 @@ pub fn spec() -> Value {
             "action": {"type": "string", "enum": ["add", "show", "update", "check", "uncheck", "remove", "reorder", "clear", "delete_list", "all_lists",
                 "all_tags", "rename_tag", "delete_tag", "color_tag"],
                 "description": "add items, show a list, update one item (text, desc, due and/or tags), check/uncheck it as done (a task's check covers its subtasks), remove it, reorder a list's tasks (or with `item` its subtasks), clear a list, delete a whole list, name all lists; all_tags names the tags with their colours and use, rename_tag/delete_tag/color_tag change one tag everywhere."},
-            "list": {"type": "string", "description": "List name as the user says it, in their language (e.g. 'shopping', 'belanja', '買い物'). Not needed for all_lists."},
+            "list": {"type": "string", "description": "Leave it out for an ordinary task: it goes to the user's main to-do. Give a list name (as the user says it, in their language: 'belanja', 'shopping') ONLY when the user names a list or asks to organize/group tasks into one; never invent one such as 'to-do'. Not needed for all_lists."},
             "items": {"type": "array", "items": task, "description": "add: the new tasks, with their subtasks."},
             "parent": {"type": "string", "description": "add: put `items` under this existing task (its number from show or exact title) as its subtasks."},
             "item": {"type": "string", "description": "add: one short title (instead of `items`). Others: the task's number from show (1 = first) or its exact title."},
@@ -495,8 +501,10 @@ fn commit(sync: Option<&NotesSync>, host: &dyn Host, lists: &Lists, names: &[Str
     save(host, LOCAL, Value::Object(lists.clone()))?;
     let Some(s) = sync.filter(|_| !names.is_empty()) else { return Ok(true) };
     let up: Lists = names.iter().map(|n| (n.clone(), lists.get(n).cloned().unwrap_or(json!([])))).collect();
-    if s.call("PUT", Some(&Value::Object(up))).is_ok() {
-        return Ok(true);
+    match s.call("PUT", Some(&Value::Object(up))) {
+        Ok(_) => return Ok(true),
+        // kept on the device and retried later; the reason in the log (it was invisible: "synced": false only)
+        Err(e) => host.event(crate::Event::Log(format!("daftar belum tersinkron: {e}"))),
     }
     let mut pending = load_pending(host);
     for n in names {
@@ -619,17 +627,23 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
         refresh(s, host, &mut lists)?;
     }
     if action == "all_lists" {
-        let names: Map<String, Value> =
-            lists.iter().filter_map(|(n, v)| v.as_array().filter(|a| !a.is_empty()).map(|a| (n.clone(), json!(a.len())))).collect();
-        return Ok(json!({"lists": names}).to_string());
+        let names: Map<String, Value> = lists
+            .iter()
+            .filter(|(n, _)| n.as_str() != INBOX)
+            .filter_map(|(n, v)| v.as_array().filter(|a| !a.is_empty()).map(|a| (n.clone(), json!(a.len()))))
+            .collect();
+        let main = lists.get(INBOX).and_then(Value::as_array).map_or(0, Vec::len);
+        return Ok(json!({"lists": names, "main": main}).to_string());
     }
     if matches!(action.as_str(), "all_tags" | "rename_tag" | "delete_tag" | "color_tag") {
         return tag_action(sync.as_ref(), host, &mut lists, &action, args);
     }
-    let name = arg("list").to_lowercase();
-    if name.is_empty() {
-        return Err("`list` is required".into());
-    }
+    let name = match arg("list").to_lowercase() {
+        n if n.is_empty() || n == MAIN || n == INBOX => INBOX.to_string(),
+        n => n,
+    };
+    // what replies call it: the model never sees `_inbox`
+    let label = if name == INBOX { MAIN } else { name.as_str() };
     let known: Vec<String> = used_tags(&lists).into_iter().map(|(n, _)| n).collect();
     let mut cur = items(&lists, &name);
     let edit = |field: &mut String, v: &str| match v {
@@ -647,7 +661,7 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
     let passed = |d: &str| now.as_deref().is_some_and(|n| d.len() >= 10 && if d.contains('T') { d < n } else { d < &n[..10] });
     let mut past: Vec<String> = vec![];
     let reply = match action.as_str() {
-        "show" => return Ok(json!({"list": name, "items": shown(&cur)}).to_string()),
+        "show" => return Ok(json!({"list": label, "items": shown(&cur)}).to_string()),
         "add" => {
             let new = match args["items"].as_array() {
                 Some(a) if !a.is_empty() => a.clone(),
@@ -672,7 +686,7 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
                 added.push(it.text.clone());
                 siblings.push(it);
             }
-            json!({"added": added, "list": name, "items": shown(&cur)})
+            json!({"added": added, "list": label, "items": shown(&cur)})
         }
         "update" if !new_text.is_empty() || !due.is_empty() || !desc.is_empty() || args["tags"].is_array() => {
             let (i, j) = locate(&cur)?;
@@ -697,7 +711,7 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
             for c in task.sub.iter().enumerate().filter(|(k, _)| j.is_none_or(|j| j == *k)).map(|(_, c)| c) {
                 check_step_due(task, c)?;
             }
-            json!({"updated": old, "to": to, "list": name, "items": shown(&cur)})
+            json!({"updated": old, "to": to, "list": label, "items": shown(&cur)})
         }
         a @ ("check" | "uncheck") => {
             let (i, j) = locate(&cur)?;
@@ -712,14 +726,14 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
                 t.sub.iter_mut().for_each(|c| c.done = done);
             }
             let shown_item = t.shown();
-            json!({"item": shown_item, "list": name, "items": shown(&cur)})
+            json!({"item": shown_item, "list": label, "items": shown(&cur)})
         }
         "remove" => {
             let gone = match locate(&cur)? {
                 (i, Some(j)) => cur[i].sub.remove(j),
                 (i, None) => cur.remove(i),
             };
-            json!({"removed": gone.text, "list": name, "items": shown(&cur)})
+            json!({"removed": gone.text, "list": label, "items": shown(&cur)})
         }
         "reorder" => {
             let order: Option<Vec<usize>> = args["order"]
@@ -796,8 +810,25 @@ mod tests {
         assert!(run("remove", "belanja", "5", "").unwrap_err().contains("no item 5"));
         assert!(run("add", "belanja", " ", "").is_err());
         assert!(run("update", "belanja", "1", "").is_err());
-        assert!(run("show", "", "", "").is_err());
+        assert_eq!(v(run("show", "", "", ""))["list"], json!(MAIN), "no list named: the main to-do");
         assert!(run("fly", "belanja", "", "").is_err());
+    }
+
+    /// Seen: "catet tugas ngajar jam 3" landed in a list "to-do" the user never asked for (a nested card in the app).
+    #[test]
+    fn a_task_without_a_named_list_goes_to_the_main_to_do() {
+        let h = FakeHost::default();
+        let run = |a: Value| run_args(None, &h, &a);
+        let r = v(run(json!({"action": "add", "item": "Ngajar", "due": "2026-11-30T15:00"})));
+        assert_eq!(r["list"], json!(MAIN), "told as the main to-do, never as `_inbox`");
+        run(json!({"action": "add", "list": "belanja", "item": "susu"})).unwrap();
+        let stored: Value = serde_json::from_str(&h.kv.lock().unwrap()["daftar"]).unwrap();
+        assert_eq!(stored[INBOX], json!([{"text": "Ngajar", "due": "2026-11-30T15:00", "by": "sora"}]));
+        // the name the replies use leads back to it
+        run(json!({"action": "check", "list": MAIN, "item": "Ngajar"})).unwrap();
+        assert_eq!(v(run(json!({"action": "show"})))["items"], json!(["[x] Ngajar (due 2026-11-30T15:00)"]));
+        let all = v(run(json!({"action": "all_lists"})));
+        assert_eq!(all, json!({"lists": {"belanja": 1}, "main": 1}), "the main to-do is not a list");
     }
 
     #[test]

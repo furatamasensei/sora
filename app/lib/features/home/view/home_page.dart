@@ -1,5 +1,8 @@
-// Sora's home on every device: the orb with its menu. What differs per platform (permissions, the link to the
-// glasses, the brain) comes from the `Engine`; the flow before it (sign-in, onboarding) is the app cubit's.
+// Sora's home on every device: a chat with Sora (text by default, voice from the mic button). What differs per
+// platform (permissions, the link to the glasses, the brain) comes from the `Engine`; the flow before it (sign-in,
+// onboarding) is the app cubit's. Only the small parts that follow Sora's live state (the orb, notices, voice mode)
+// listen to the engine's ~10 snapshots a second; the chat has its own cubit.
+import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,8 +19,11 @@ import '../../../ui/voice/voice_glow.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../auth/view/widgets/avatar.dart';
-import 'widgets/enroll_view.dart';
+import '../../chat/bloc/chat_cubit.dart';
+import '../../chat/data/sessions_repository.dart';
+import '../../chat/view/chat_view.dart';
 import '../../todo/view/todo_lists_page.dart';
+import 'widgets/enroll_view.dart';
 import 'widgets/home_drawer.dart';
 import 'widgets/log_overlay.dart';
 
@@ -25,86 +31,266 @@ class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocListener<AppCubit, AppState>(
-    // a later launch with permissions missing opens their page once
-    listenWhen: (a, b) => b.askPermissions && !a.askPermissions,
-    listener: (context, _) {
-      context.read<AppCubit>().permissionsAsked();
-      context.push('/permissions');
-    },
-    child: BlocBuilder<EngineCubit, EngineState>(
-      builder: (context, s) {
-        final engine = context.read<EngineCubit>().engine;
-        final v = s.view;
-        if (v != null && v.enrollStep > 0 && v.aiMissing.isEmpty) return EnrollView(state: s, engine: engine);
-        final t = Theme.of(context).textTheme;
-        return Scaffold(
-          drawer: const HomeDrawer(),
-          body: SafeArea(
-            child: Stack(
-              children: [
-                Positioned.fill(child: IgnorePointer(child: VoiceGlow(level: engine.micLevel, active: () => engine.addressed))),
-                OrbWithText(
-                  orb: VoiceRing(state: s.ringState, level: engine.voiceLevel, size: orbSize(context)),
-                  children: [
-                    if (v != null && s.showHeard) Transcript(v.heard, v.heardId),
-                    if (v != null && v.listen == 'busy' && !s.speaking && v.activity.isNotEmpty) Shimmer(child: Text(v.activity, style: t.bodyLarge)),
-                    if (v != null && v.aiMissing.isNotEmpty) Text(v.aiHint, textAlign: TextAlign.center),
-                    if (s.blocked.isNotEmpty) Text(s.blocked, textAlign: TextAlign.center),
-                    if (v != null && v.aiMissing.isEmpty && s.glassesListening) Text('Kacamata yang mendengarkan', style: t.bodySmall),
-                  ],
-                ),
-                Positioned(
-                  left: 8,
-                  top: 8,
-                  // Builder: openDrawer needs a context under this Scaffold
-                  child: Builder(
-                    builder: (ctx) => IconButton(tooltip: 'Menu', icon: const Icon(TablerIcons.menu2, size: 20), onPressed: () => Scaffold.of(ctx).openDrawer()),
-                  ),
-                ),
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: IconButton(
-                    tooltip: 'Profil',
-                    icon: Avatar(context.select((AppCubit c) => c.state.profile), radius: 18),
-                    onPressed: () => context.push('/profile'),
-                  ),
-                ),
-                if (v != null && v.notice.isNotEmpty)
-                  Positioned(
-                    top: 56,
-                    left: 16,
-                    right: 16,
-                    child: Card(
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      child: ListTile(
-                        leading: const Icon(TablerIcons.alertCircle),
-                        title: Text(v.notice),
-                        trailing: IconButton(icon: const Icon(TablerIcons.x), onPressed: engine.clearNotice),
-                      ),
-                    ),
-                  ),
-                const Positioned(left: 24, bottom: 18, child: ThemeSwitch()),
-                Positioned(
-                  right: 32,
-                  bottom: 32,
-                  child: Row(
-                    spacing: 21,
-                    children: [for (final d in s.devices) DeviceIcon(icon: d.icon, label: d.label, on: d.on, detail: d.detail)],
-                  ),
-                ),
-                // full width bar: left+right, never a fixed width, or GTK reports the window as that wide
-                if (v != null)
-                  // clears the theme switch (bottom 18) and the device row (bottom 32)
-                  Positioned(left: 8, right: 8, bottom: 84, child: LogOverlay(v.log)),
-                // the to-do page built once offstage, so its first open has no delay
-                const TodoWarmup(),
-              ],
-            ),
-          ),
-        );
+  Widget build(BuildContext context) => BlocProvider(
+    // every app start opens a new, empty conversation (old ones are in the drawer)
+    create: (context) => ChatCubit(rate: context.read<SessionsRepository>().rate),
+    child: BlocListener<AppCubit, AppState>(
+      // a later launch with permissions missing opens their page once
+      listenWhen: (a, b) => b.askPermissions && !a.askPermissions,
+      listener: (context, _) {
+        context.read<AppCubit>().permissionsAsked();
+        context.push('/permissions');
       },
+      child: BlocSelector<EngineCubit, EngineState, bool>(
+        selector: (s) => s.view != null && s.view!.enrollStep > 0 && s.view!.aiMissing.isEmpty,
+        builder: (context, enrolling) => enrolling
+            ? BlocBuilder<EngineCubit, EngineState>(
+                builder: (context, s) => EnrollView(state: s, engine: context.read<EngineCubit>().engine),
+              )
+            : const _Home(),
+      ),
     ),
   );
+}
+
+class _Home extends StatefulWidget {
+  const _Home();
+
+  @override
+  State<_Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<_Home> {
+  /// The menu behind the screen: the screen shrinks and slides aside to show it.
+  final _drawer = AdvancedDrawerController();
+
+  @override
+  void dispose() {
+    _drawer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return ValueListenableBuilder(
+      valueListenable: _drawer,
+      // Back closes the menu first
+      builder: (context, v, child) => PopScope(
+        canPop: !v.visible,
+        onPopInvokedWithResult: (popped, _) => popped ? null : _drawer.hideDrawer(),
+        child: child!,
+      ),
+      child: AdvancedDrawer(
+        controller: _drawer,
+        backdropColor: c.surfaceContainer,
+        openRatio: 0.78,
+        openScale: 0.88,
+        animationCurve: Curves.easeOutCubic,
+        animationDuration: const Duration(milliseconds: 280),
+        childDecoration: BoxDecoration(
+          borderRadius: const BorderRadius.all(Radius.circular(28)),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24)],
+        ),
+        drawer: HomeDrawer(controller: _drawer),
+        child: _screen(),
+      ),
+    );
+  }
+
+  Widget _screen() => Scaffold(
+    body: SafeArea(
+      child: Stack(
+        children: [
+          Column(
+            children: [
+              _TopBar(drawer: _drawer),
+              const Expanded(child: ChatView(empty: _Greeting())),
+            ],
+          ),
+          const _Notice(),
+          const _VoiceMode(),
+          // the to-do page built once offstage, so its first open has no delay
+          const TodoWarmup(),
+        ],
+      ),
+    ),
+  );
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.drawer});
+  final AdvancedDrawerController drawer;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 720;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
+      child: Row(
+        children: [
+          IconButton(tooltip: 'Menu', icon: const Icon(TablerIcons.menu2, size: 20), onPressed: drawer.showDrawer),
+          // the conversation's title, written by Sora after her first answer (Sora's logo is in the menu)
+          Expanded(
+            child: BlocSelector<ChatCubit, ChatState, String>(
+              selector: (s) => s.title,
+              builder: (context, title) => AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                layoutBuilder: (current, previous) =>
+                    Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                child: Text(
+                  title,
+                  key: ValueKey(title),
+                  style: Theme.of(context).textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ),
+          if (wide) ...[
+            BlocBuilder<EngineCubit, EngineState>(
+              buildWhen: (a, b) => a.devices != b.devices,
+              builder: (context, s) => Row(
+                spacing: 21,
+                children: [
+                  for (final d in s.devices) DeviceIcon(icon: d.icon, label: d.label, on: d.on, detail: d.detail),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            const ThemeSwitch(),
+          ],
+          IconButton(
+            tooltip: 'Profil',
+            icon: Avatar(context.select((AppCubit c) => c.state.profile), radius: 16),
+            onPressed: () => context.push('/profile'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The empty chat: a greeting, or why Sora is not ready yet.
+class _Greeting extends StatelessWidget {
+  const _Greeting();
+
+  @override
+  Widget build(BuildContext context) => BlocBuilder<EngineCubit, EngineState>(
+    buildWhen: (a, b) => a.view?.aiMissing != b.view?.aiMissing || a.blocked != b.blocked,
+    builder: (context, s) {
+      final t = Theme.of(context).textTheme;
+      final v = s.view;
+      final note = v != null && v.aiMissing.isNotEmpty ? v.aiHint : s.blocked;
+      return Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(
+          note.isNotEmpty ? note : 'Halo! Ada yang bisa aku bantu?',
+          style: note.isNotEmpty ? t.bodyMedium : t.headlineSmall,
+          textAlign: TextAlign.center,
+        ),
+      );
+    },
+  );
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice();
+
+  @override
+  Widget build(BuildContext context) => BlocSelector<EngineCubit, EngineState, String>(
+    selector: (s) => s.view?.notice ?? '',
+    builder: (context, notice) => notice.isEmpty
+        ? const SizedBox.shrink()
+        : Positioned(
+            top: 56,
+            left: 16,
+            right: 16,
+            child: Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: ListTile(
+                leading: const Icon(TablerIcons.alertCircle),
+                title: Text(notice),
+                trailing: IconButton(
+                  icon: const Icon(TablerIcons.x),
+                  onPressed: context.read<EngineCubit>().engine.clearNotice,
+                ),
+              ),
+            ),
+          ),
+  );
+}
+
+/// Voice mode: the orb large in the middle over the chat, listening; what Sora hears and does below it.
+class _VoiceMode extends StatelessWidget {
+  const _VoiceMode();
+
+  @override
+  Widget build(BuildContext context) => BlocSelector<ChatCubit, ChatState, bool>(
+    selector: (s) => s.voice,
+    builder: (context, voice) => IgnorePointer(
+      ignoring: !voice,
+      child: AnimatedOpacity(
+        opacity: voice ? 1 : 0,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        child: AnimatedScale(
+          scale: voice ? 1 : 0.92,
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutBack,
+          child: voice ? const _VoiceStage() : const SizedBox.expand(),
+        ),
+      ),
+    ),
+  );
+}
+
+class _VoiceStage extends StatelessWidget {
+  const _VoiceStage();
+
+  @override
+  Widget build(BuildContext context) {
+    final engine = context.read<EngineCubit>().engine;
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: VoiceGlow(level: engine.micLevel, active: () => engine.addressed),
+            ),
+          ),
+          BlocBuilder<EngineCubit, EngineState>(
+            builder: (context, s) {
+              final v = s.view;
+              final t = Theme.of(context).textTheme;
+              return OrbWithText(
+                orb: VoiceRing(state: s.ringState, level: engine.voiceLevel, size: orbSize(context)),
+                children: [
+                  if (v != null && s.showHeard) Transcript(v.heard, v.heardId),
+                  if (v != null && v.listen == 'busy' && !s.speaking && v.activity.isNotEmpty)
+                    Shimmer(child: Text(v.activity, style: t.bodyLarge)),
+                ],
+              );
+            },
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: IconButton(
+              tooltip: 'Kembali ke teks',
+              icon: const Icon(TablerIcons.x),
+              onPressed: () => context.read<ChatCubit>().setVoice(false),
+            ),
+          ),
+          // the log, for development, where it was on the old home
+          BlocSelector<EngineCubit, EngineState, List<String>>(
+            selector: (s) => s.view?.log ?? const [],
+            builder: (context, log) => Positioned(left: 8, right: 8, bottom: 24, child: LogOverlay(log)),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -7,7 +7,6 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../data/categories.dart';
 import '../../data/fin_stats.dart';
-import '../../data/txn.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 String dayLabel(DateTime d) => '${d.day} ${_months[d.month - 1]}';
@@ -564,6 +563,3 @@ class MiniTable extends StatelessWidget {
     );
   }
 }
-
-/// A record's title: merchant, else note, else category.
-String txnTitle(Txn t) => (t.merchant?.isNotEmpty ?? false) ? t.merchant! : (t.note?.isNotEmpty ?? false) ? t.note! : t.cat;

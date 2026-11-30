@@ -1,41 +1,164 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
-/// The menu: every page off the home screen.
-class HomeDrawer extends StatelessWidget {
-  const HomeDrawer({super.key});
+import '../../../../app/app_cubit.dart';
+import '../../../auth/view/widgets/avatar.dart';
+import '../../../chat/bloc/chat_cubit.dart';
+import '../../../chat/view/chat_view.dart' show LiveOrb;
+import '../../../chat/view/session_list.dart';
 
-  static const _items = [
-    (TablerIcons.shieldCheck, 'Perangkat & izin', '/permissions'),
+/// The menu behind the home screen (the screen slides aside to show it): a new conversation, the pages off the home
+/// screen, the stored conversations, and the account.
+class HomeDrawer extends StatelessWidget {
+  const HomeDrawer({super.key, required this.controller});
+  final AdvancedDrawerController controller;
+
+  static const _pages = [
     (TablerIcons.checklist, 'To-do', '/todo'),
     (TablerIcons.notes, 'Catatan', '/notes'),
     (TablerIcons.wallet, 'Keuangan', '/finance'),
     (TablerIcons.eyeglass, 'Kacamata', '/glasses'),
+    (TablerIcons.shieldCheck, 'Perangkat & izin', '/permissions'),
     (TablerIcons.deviceDesktop, 'Tautkan komputer', '/link-computer'),
-    (TablerIcons.settings, 'Pengaturan', '/settings'),
   ];
 
+  void _go(BuildContext context, String path) {
+    controller.hideDrawer();
+    context.push(path);
+  }
+
   @override
-  Widget build(BuildContext context) => Drawer(
-    child: SafeArea(
-      child: ListView(
-        children: [
-          for (final (icon, title, path) in _items)
-            // only a phone scans a computer's QR
-            if (path != '/link-computer' || Platform.isAndroid)
-              ListTile(
-                leading: Icon(icon),
-                title: Text(title),
-                onTap: () {
-                  Navigator.pop(context); // the drawer
-                  context.push(path);
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final profile = context.select((AppCubit c) => c.state.profile);
+    // the drawer package draws on Flutter's own Material; ink here needs material_ui's
+    return Material(
+      type: MaterialType.transparency,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Sora's logo: the live orb and her name
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 0, 16),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    const SizedBox.square(dimension: 32, child: LiveOrb()),
+                    Text('Sora', style: t.textTheme.titleLarge),
+                  ],
+                ),
+              ),
+              FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                ),
+                icon: const Icon(TablerIcons.edit, size: 20),
+                label: const Text('Percakapan baru'),
+                onPressed: () {
+                  context.read<ChatCubit>().newChat();
+                  controller.hideDrawer();
                 },
               ),
-        ],
+              const SizedBox(height: 12),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (final (icon, title, path) in _pages)
+                      // only a phone scans a computer's QR
+                      if (path != '/link-computer' || Platform.isAndroid)
+                        DrawerTile(icon: icon, title: title, onTap: () => _go(context, path)),
+                    SessionList(drawer: controller),
+                  ],
+                ),
+              ),
+              Divider(height: 16, color: t.dividerColor),
+              // the account: the profile page; settings beside it
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(28),
+                      onTap: () => _go(context, '/profile'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Row(
+                          spacing: 12,
+                          children: [
+                            Avatar(profile, radius: 18),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    profile?.name ?? 'Profil',
+                                    style: t.textTheme.titleSmall,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  if (profile != null)
+                                    Text(
+                                      profile.email,
+                                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Pengaturan',
+                    icon: const Icon(TablerIcons.settings),
+                    onPressed: () => _go(context, '/settings'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// One row of the drawer: a pill that is filled when it is the current one.
+class DrawerTile extends StatelessWidget {
+  const DrawerTile({super.key, this.icon, required this.title, this.selected = false, required this.onTap});
+  final IconData? icon;
+  final String title;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return ListTile(
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -1),
+      shape: const StadiumBorder(),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      horizontalTitleGap: 12,
+      selected: selected,
+      selectedColor: c.onSecondaryContainer,
+      selectedTileColor: c.secondaryContainer,
+      leading: icon == null ? null : Icon(icon, size: 20),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyLarge),
+      onTap: onTap,
+    );
+  }
 }

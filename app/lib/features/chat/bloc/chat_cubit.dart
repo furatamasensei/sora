@@ -1,0 +1,213 @@
+// The app's conversation with Sora as the chat page shows it. The Rust hub is the brain and the source of truth:
+// this only mirrors its `ChatEvent`s (contract: specs/003-chat-composer/contracts/chat-signals.md), adding the user's
+// typed message at once so sending feels instant.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sora/src/bindings/bindings.dart';
+
+import '../data/chat_bridge.dart';
+
+enum ReplyStatus { writing, done, stopped, failed }
+
+/// Sends a rating with its exchange (the `SessionsRepository`'s `rate`); false = not delivered.
+typedef Rate = Future<bool> Function({
+  required String message,
+  required String rating,
+  required String question,
+  required String answer,
+});
+
+class ChatMessage {
+  const ChatMessage({
+    required this.id,
+    required this.fromUser,
+    required this.text,
+    this.status = ReplyStatus.done,
+    this.activity = '',
+    this.saved = '',
+    this.rating = '',
+    this.attachment,
+  });
+
+  /// The hub's message number in this conversation; -1 = typed here and not echoed by the hub yet.
+  final int id;
+  final bool fromUser;
+  final String text;
+  final ReplyStatus status;
+
+  /// What Sora is doing while no text has come yet ("Mencari di web…").
+  final String activity;
+
+  /// Sora's reply as stored (secrets from notes as `[rahasia]`): the only text a rating sends.
+  final String saved;
+
+  /// '', 'up' or 'down'.
+  final String rating;
+
+  /// The photo or file the user sent with this message (shown in the bubble; not kept in stored conversations).
+  final Attachment? attachment;
+
+  ChatMessage copyWith({int? id, String? text, ReplyStatus? status, String? activity, String? saved, String? rating}) =>
+      ChatMessage(
+        id: id ?? this.id,
+        fromUser: fromUser,
+        text: text ?? this.text,
+        status: status ?? this.status,
+        activity: activity ?? this.activity,
+        saved: saved ?? this.saved,
+        rating: rating ?? this.rating,
+        attachment: attachment,
+      );
+}
+
+class ChatState {
+  const ChatState({this.messages = const [], this.session = '', this.voice = false, this.title = ''});
+  final List<ChatMessage> messages;
+  final String session;
+
+  /// The conversation's title, written by Sora after her first answer ('' until then).
+  final String title;
+
+  /// Voice mode (big orb, listening, replies spoken); text mode otherwise.
+  final bool voice;
+
+  bool get writing => messages.isNotEmpty && messages.last.status == ReplyStatus.writing;
+
+  ChatState copyWith({List<ChatMessage>? messages, String? session, bool? voice, String? title}) => ChatState(
+    messages: messages ?? this.messages,
+    session: session ?? this.session,
+    voice: voice ?? this.voice,
+    title: title ?? this.title,
+  );
+}
+
+class ChatCubit extends Cubit<ChatState> {
+  ChatCubit({ChatBridge? bridge, Stream<ChatEvent>? events, Rate? rate})
+    : _bridge = bridge ?? ChatBridge(),
+      _rate = rate,
+      super(const ChatState()) {
+    _sub = (events ?? ChatEvent.rustSignalStream.map((p) => p.message)).listen(_on);
+  }
+
+  final ChatBridge _bridge;
+  final Rate? _rate;
+  late final StreamSubscription<ChatEvent> _sub;
+
+  /// Sends the words, and a photo or file with them (words may then be empty).
+  void send(String text, {Attachment? attachment}) {
+    var t = text.trim();
+    if ((t.isEmpty && attachment == null) || state.writing) return;
+    if (t.isEmpty) t = attachment!.isImage ? 'Lihat foto ini.' : 'Lihat file ini.';
+    emit(
+      state.copyWith(
+        messages: [
+          ...state.messages,
+          ChatMessage(id: -1, fromUser: true, text: t, attachment: attachment),
+        ],
+      ),
+    );
+    _bridge.send(t, attachment: attachment);
+  }
+
+  void stop() => _bridge.stop();
+  void setVoice(bool on) => _bridge.voice(on);
+  void speak(String text) => _bridge.speak(text);
+  void newChat() => _bridge.newSession();
+  void open(String id) => _bridge.open(id);
+
+  /// Thumbs up/down on a reply: shown at once, sent to the team with the exchange in its stored form. False = not
+  /// sent (the choice stays shown, the page tells the user).
+  Future<bool> rate(ChatMessage reply, String rating) async {
+    final i = state.messages.indexOf(reply);
+    if (i < 0 || reply.fromUser) return false;
+    final m = [...state.messages]..[i] = reply.copyWith(rating: rating);
+    emit(state.copyWith(messages: m));
+    final question = state.messages
+        .take(i)
+        .lastWhere((x) => x.fromUser, orElse: () => const ChatMessage(id: -1, fromUser: true, text: ''))
+        .text;
+    final send = _rate;
+    if (send == null) return false;
+    return send(
+      message: '${state.session}_${reply.id}',
+      rating: rating,
+      question: question,
+      // a reply without a stored form (stopped) holds no note secret: only finished turns are stored
+      answer: reply.saved.isNotEmpty ? reply.saved : reply.text,
+    );
+  }
+
+  void _on(ChatEvent e) {
+    switch (e.kind) {
+      case 'session':
+        final turns = e.turns.isEmpty ? const [] : jsonDecode(e.turns) as List;
+        var i = 0;
+        emit(
+          state.copyWith(
+            session: e.session,
+            title: '', // a stored one follows as its own event
+            messages: [
+              for (final t in turns.cast<Map>())
+                ChatMessage(
+                  id: i++,
+                  fromUser: t['role'] == 'user',
+                  text: '${t['text'] ?? ''}',
+                  saved: '${t['text'] ?? ''}',
+                ),
+            ],
+          ),
+        );
+      case 'mode':
+        emit(state.copyWith(voice: e.text == 'voice'));
+      case 'title':
+        emit(state.copyWith(title: e.text));
+      case 'user':
+        final m = [...state.messages];
+        // the message typed here, now echoed by the hub
+        final i = m.lastIndexWhere((x) => x.id == -1 && x.text == e.text);
+        if (i >= 0) {
+          m[i] = m[i].copyWith(id: e.id);
+        } else {
+          m.add(ChatMessage(id: e.id, fromUser: true, text: e.text));
+        }
+        emit(state.copyWith(session: e.session, messages: m));
+      case 'start':
+        emit(
+          state.copyWith(
+            messages: [
+              ...state.messages,
+              ChatMessage(id: e.id, fromUser: false, text: '', status: ReplyStatus.writing),
+            ],
+          ),
+        );
+      case 'part':
+        _reply(e.id, (m) => m.copyWith(text: e.text));
+      case 'activity':
+        _reply(e.id, (m) => m.copyWith(activity: e.text));
+      case 'done':
+        _reply(
+          e.id,
+          (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.done, saved: e.turns),
+        );
+      case 'stopped':
+        _reply(e.id, (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.stopped));
+      case 'failed':
+        _reply(e.id, (m) => m.copyWith(text: e.text, status: ReplyStatus.failed));
+    }
+  }
+
+  void _reply(int id, ChatMessage Function(ChatMessage) f) {
+    final i = state.messages.lastIndexWhere((m) => !m.fromUser && m.id == id);
+    if (i < 0) return;
+    final m = [...state.messages]..[i] = f(state.messages[i]);
+    emit(state.copyWith(messages: m));
+  }
+
+  @override
+  Future<void> close() {
+    _sub.cancel();
+    return super.close();
+  }
+}

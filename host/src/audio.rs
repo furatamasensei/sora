@@ -73,11 +73,11 @@ fn pole(v: f32, to: f32, steps: f32) -> f32 {
     to + (v - to) * (-steps).exp()
 }
 
-pub use yui_core::resample::Resampler;
+pub use sora_core::resample::Resampler;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 
@@ -94,24 +94,36 @@ fn input_stream(d: &cpal::Device, cfg: &cpal::SupportedStreamConfig, mut f: impl
     r.map_err(|e| e.to_string())
 }
 
-/// The default mic as 16 kHz mono i16, `chunk` samples per send. The stream lives on its own thread (cpal streams
-/// can't move between threads on every OS) until the receiver is dropped.
-pub fn mic(chunk: usize, notify: crate::Notify) -> Result<(std::sync::mpsc::Receiver<Vec<i16>>, String), String> {
+/// The input called `name` when there is one, else the default mic, as 16 kHz mono i16, `chunk` samples per send.
+/// Also its name and raw peak since the last `swap(0)` (f32 bits, before AEC/AGC: tells a dead input from a quiet
+/// room). The stream lives on its own thread (cpal streams can't move between threads on every OS) until the
+/// receiver is dropped.
+#[allow(clippy::type_complexity)]
+pub fn mic(chunk: usize, notify: crate::Notify, name: Option<String>) -> Result<(std::sync::mpsc::Receiver<Vec<i16>>, String, String, Arc<AtomicU32>), String> {
     let (tx, rx) = channel::<Vec<i16>>();
-    let (ready_tx, ready_rx) = channel::<Result<String, String>>();
+    let (ready_tx, ready_rx) = channel::<Result<(String, String), String>>();
+    let peak = Arc::new(AtomicU32::new(0));
+    let raw = peak.clone();
     std::thread::spawn(move || {
-        let open = || -> Result<(cpal::Stream, String), String> {
-            let d = cpal::default_host().default_input_device().ok_or("tidak ada mikrofon")?;
+        let open = || -> Result<(cpal::Stream, String, String), String> {
+            let host = cpal::default_host();
+            // listed only for a saved choice: enumerating opens every ALSA PCM on Linux (see devices.rs)
+            let named = name.as_ref().and_then(|n| host.input_devices().ok()?.find(|d| d.name().ok().as_ref() == Some(n)));
+            let d = named.or_else(|| host.default_input_device()).ok_or("tidak ada mikrofon")?;
             let cfg = d.default_input_config().map_err(|e| format!("mikrofon tidak bisa dipakai: {e}"))?;
             let (rate, ch) = (cfg.sample_rate().0, cfg.channels());
-            let desc = format!("{} @ {rate} Hz {ch}ch", d.name().unwrap_or_else(|_| "tanpa nama".into()));
+            let dev_name = d.name().unwrap_or_else(|_| "tanpa nama".into());
+            let desc = format!("{dev_name} @ {rate} Hz {ch}ch");
+            let raw = raw.clone();
             let mut rs = Resampler::new(rate, protocol::MIC_RATE);
             let mut agc = Agc::new();
-            let mut aec = yui_core::aec::Aec::new();
+            let mut aec = sora_core::aec::Aec::new();
             let mut acc: Vec<i16> = Vec::with_capacity(chunk);
             let tx: Sender<Vec<i16>> = tx.clone();
             let notify = notify.clone();
             let s = input_stream(&d, &cfg, move |x| {
+                // non-negative f32 bits order like the floats: fetch_max keeps the loudest sample
+                raw.fetch_max(x.iter().fold(0f32, |a, v| a.max(v.abs())).to_bits(), Ordering::Relaxed);
                 let mut block = rs.process(&to_mono(x, ch));
                 aec.process(&mut block); // before the AGC: the canceller needs the echo's level as it was played
                 agc.process(&mut block);
@@ -124,11 +136,11 @@ pub fn mic(chunk: usize, notify: crate::Notify) -> Result<(std::sync::mpsc::Rece
                 }
             })?;
             s.play().map_err(|e| e.to_string())?;
-            Ok((s, desc))
+            Ok((s, desc, dev_name))
         };
         match open() {
-            Ok((stream, desc)) => {
-                let _ = ready_tx.send(Ok(desc));
+            Ok((stream, desc, dev_name)) => {
+                let _ = ready_tx.send(Ok((desc, dev_name)));
                 // a send fails once the hub dropped the receiver: probe with an empty chunk now and then
                 while tx.send(Vec::new()).is_ok() {
                     std::thread::sleep(std::time::Duration::from_secs(1));
@@ -140,8 +152,29 @@ pub fn mic(chunk: usize, notify: crate::Notify) -> Result<(std::sync::mpsc::Rece
             }
         }
     });
-    let desc = ready_rx.recv().map_err(|_| "mikrofon: thread berhenti".to_string())??;
-    Ok((rx, desc))
+    let (desc, dev_name) = ready_rx.recv().map_err(|_| "mikrofon: thread berhenti".to_string())??;
+    Ok((rx, desc, dev_name, peak))
+}
+
+/// Every input but `skip` with its raw peak over 1 s, to find one that hears the room when the default hears nothing.
+/// Each is opened shared, briefly: an app using it (a call) keeps it.
+pub fn input_peaks(skip: &str) -> Vec<(String, f32)> {
+    let Ok(devs) = cpal::default_host().input_devices() else { return vec![] };
+    devs.filter_map(|d| {
+        let name = d.name().ok().filter(|n| n != skip)?;
+        let cfg = d.default_input_config().ok()?;
+        let peak = Arc::new(AtomicU32::new(0));
+        let p = peak.clone();
+        let s = input_stream(&d, &cfg, move |x| {
+            p.fetch_max(x.iter().fold(0f32, |a, v| a.max(v.abs())).to_bits(), Ordering::Relaxed);
+        })
+        .ok()?;
+        s.play().ok()?;
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        drop(s);
+        Some((name, f32::from_bits(peak.load(Ordering::Relaxed))))
+    })
+    .collect()
 }
 
 /// One sound being played: 24 kHz mono PCM resampled to the device rate and queued here, mixed into the one
@@ -202,11 +235,11 @@ impl Device {
                 let failed = Arc::new(AtomicBool::new(false));
                 let dev = Arc::new(Device { outs: Mutex::new(Vec::new()), rate, failed: failed.clone() });
                 let o = dev.clone();
-                // what the device is handed is the echo reference for the mic (`yui_core::aec`)
+                // what the device is handed is the echo reference for the mic (`sora_core::aec`)
                 let mut to_ref = Resampler::new(rate, protocol::MIC_RATE);
                 let mut play = move |frames: usize| -> Vec<f32> {
                     let v = mix(&mut o.outs.lock().unwrap(), frames);
-                    yui_core::aec::push_render(&to_ref.process(&v));
+                    sora_core::aec::push_render(&to_ref.process(&v));
                     v
                 };
                 let err = move |e| {
