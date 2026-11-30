@@ -6,11 +6,25 @@ import 'package:yui_companion/src/bindings/bindings.dart';
 
 import 'engine.dart';
 
+/// What the view held when a card opened: only words after that are the card's (seen: a reopened card showed the
+/// last session's question and answer).
+class AssistBase {
+  const AssistBase(this.heardId, this.reply);
+  factory AssistBase.of(SoraView? v) => AssistBase(v?.heardId ?? -1, v?.reply ?? '');
+  final int heardId;
+  final String reply;
+}
+
 /// What the card shows for Sora's current view.
-Map<String, String> cardView(SoraView? v, {required bool speaking}) {
+Map<String, String> cardView(SoraView? v, {required bool speaking, AssistBase base = const AssistBase(-1, '')}) {
   if (v == null) return const {'state': 'listening', 'heard': '', 'reply': '', 'note': 'Menyiapkan Sora…'};
   final state = v.listen == 'busy' ? (speaking ? 'speaking' : 'thinking') : 'listening';
-  return {'state': state, 'heard': v.heard, 'reply': v.reply, 'note': v.signedOut ? 'Masuk ke app Sora dulu' : ''};
+  return {
+    'state': state,
+    'heard': v.heardId != base.heardId ? v.heard : '',
+    'reply': v.reply != base.reply ? v.reply : '',
+    'note': v.signedOut ? 'Masuk ke app Sora dulu' : '',
+  };
 }
 
 class AssistBridge {
@@ -24,6 +38,7 @@ class AssistBridge {
   bool _open = false;
   bool _wasBusy = false;
   Map<String, String>? _last;
+  AssistBase _base = const AssistBase(-1, '');
 
   /// Whether Sora is the phone's default assistant (the settings row).
   static Future<bool> isAssistant() async => await _channel.invokeMethod<bool>('isAssistant') ?? false;
@@ -38,6 +53,7 @@ class AssistBridge {
         _open = true;
         _wasBusy = false;
         _last = null;
+        _base = AssistBase.of(_engine.view);
         PhoneCommandAssist(on: true).sendSignalToRust();
         AssistScreen(text: '${a['text'] ?? ''}', url: '${a['url'] ?? ''}').sendSignalToRust((a['jpeg'] as Uint8List?) ?? Uint8List(0));
         _relay();
@@ -61,7 +77,7 @@ class AssistBridge {
       return;
     }
     _wasBusy |= v?.listen == 'busy';
-    final card = cardView(v, speaking: _engine.speaking);
+    final card = cardView(v, speaking: _engine.speaking, base: _base);
     if (mapEquals(card, _last)) return;
     _last = card;
     _channel.invokeMethod('view', card);

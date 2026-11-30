@@ -101,6 +101,8 @@ pub fn start() {
                         let _ = cmd_tx.send(Cmd::AssistOpen);
                     } else {
                         *SCREEN.lock().unwrap_or_else(|e| e.into_inner()) = None; // the screen leaves with the card
+                        // closing the card stops Sora mid-answer (seen: she kept talking after it closed)
+                        CANCEL.store(true, Ordering::SeqCst);
                     }
                     log(if on { "📱 kartu asisten dibuka" } else { "📱 kartu asisten ditutup" });
                 }
