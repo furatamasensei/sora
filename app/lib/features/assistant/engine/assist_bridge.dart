@@ -77,6 +77,8 @@ class AssistBridge {
       return;
     }
     _wasBusy |= v?.listen == 'busy';
+    // the card's orb and edge glow follow the voice
+    _channel.invokeMethod('level', {'mic': _engine.micLevel(), 'voice': _engine.voiceLevel()});
     final card = cardView(v, speaking: _engine.speaking, base: _base);
     if (mapEquals(card, _last)) return;
     _last = card;

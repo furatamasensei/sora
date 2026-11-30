@@ -1,7 +1,5 @@
 package com.yui.yui_companion
 
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.app.assist.AssistContent
 import android.app.assist.AssistStructure
 import android.content.Context
@@ -9,20 +7,20 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.service.voice.VoiceInteractionSession
 import android.util.Log
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import io.flutter.FlutterInjector
+import io.flutter.embedding.android.FlutterTextureView
+import io.flutter.embedding.android.FlutterView
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineGroup
+import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 
@@ -36,6 +34,18 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
     companion object {
         /** The open card, for the `view`/`close` calls MainActivity receives from Dart. */
         var current: SoraSession? = null
+
+        /** The card's engine, kept for the app's life so the card opens at once after the first time. */
+        private var cardEngine: FlutterEngine? = null
+
+        private fun cardEngine(context: Context): FlutterEngine = cardEngine ?: FlutterEngineGroup(context.applicationContext)
+            .createAndRunEngine(
+                FlutterEngineGroup.Options(context.applicationContext)
+                    .setDartEntrypoint(DartExecutor.DartEntrypoint(FlutterInjector.instance().flutterLoader().findAppBundlePath(), "assistCard"))
+                    .setAutomaticallyRegisterPlugins(false), // draws only: the app's plugins belong to the main engine
+            ).also { cardEngine = it }
+
+        private fun cardChannel(e: FlutterEngine) = MethodChannel(e.dartExecutor.binaryMessenger, "yui/card")
     }
 
     private var jpeg: ByteArray? = null
@@ -46,78 +56,47 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
     private var started = false
     private val main = Handler(Looper.getMainLooper())
 
-    private lateinit var ring: View
-    private lateinit var status: TextView
-    private lateinit var heard: TextView
-    private lateinit var reply: TextView
-    private var pulse: ObjectAnimator? = null
-
-    private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics)
+    private var flutter: FlutterView? = null
+    private var lastView: Map<String, String?> = mapOf("state" to "listening", "heard" to "", "reply" to "", "note" to "")
 
     override fun onCreate() {
         super.onCreate()
-        window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window?.window?.let { w ->
+            w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            // the whole screen, under the status and navigation bars: the glow runs along the screen's edges
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) w.setDecorFitsSystemWindows(false)
+            w.statusBarColor = Color.TRANSPARENT
+            w.navigationBarColor = Color.TRANSPARENT
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
     }
 
+    /** The card is Flutter (assist_card.dart) on its own small engine, drawn see-through over the app below. */
     override fun onCreateContentView(): View {
-        val root = FrameLayout(context)
-        // a tap above the card closes it, like other assistants
-        root.setOnClickListener { close() }
-        val card = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = dp(20f).toInt()
-            setPadding(p, p, p, p)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(28f)
-                setColor(Color.parseColor("#1D1B20"))
+        val engine = cardEngine(context)
+        cardChannel(engine).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "close" -> current?.close()
+                "ready" -> current?.let { it.send("view", it.lastView) } // the card's first frame missed what came before
             }
-            isClickable = true // taps on the card stay on it
+            result.success(null)
         }
-        val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        ring = View(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setStroke(dp(3f).toInt(), Color.parseColor("#C9B8FF"))
-                setColor(Color.TRANSPARENT)
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(28f).toInt(), dp(28f).toInt())
-        }
-        status = text(16f, "#E6E0E9").apply { setPadding(dp(12f).toInt(), 0, 0, 0) }
-        val close = text(20f, "#CAC4D0").apply {
-            this.text = "✕"
-            contentDescription = "Tutup"
-            setPadding(dp(12f).toInt(), 0, dp(4f).toInt(), 0)
-            setOnClickListener { close() }
-        }
-        top.addView(ring)
-        top.addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        top.addView(close)
-        heard = text(14f, "#CAC4D0").apply { setPadding(0, dp(12f).toInt(), 0, 0) }
-        reply = text(17f, "#E6E0E9").apply { setPadding(0, dp(8f).toInt(), 0, 0) }
-        val scroll = ScrollView(context).apply { addView(reply) }
-        card.addView(top)
-        card.addView(heard)
-        card.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val m = dp(12f).toInt()
-        root.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
-            setMargins(m, m, m, m + dp(8f).toInt())
-        })
-        // the reply never pushes the card past ~40% of the screen
-        scroll.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
-        reply.maxHeight = (context.resources.displayMetrics.heightPixels * 0.4).toInt()
-        render(mapOf("state" to "listening", "heard" to "", "reply" to "", "note" to ""))
-        return root
+        val view = FlutterView(context, FlutterTextureView(context).apply { isOpaque = false })
+        view.attachToFlutterEngine(engine)
+        engine.lifecycleChannel.appIsResumed()
+        flutter = view
+        return view
     }
 
-    private fun text(sp: Float, color: String) = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        setTextColor(Color.parseColor(color))
+    private fun send(method: String, args: Any?) {
+        cardEngine?.let { cardChannel(it).invokeMethod(method, args) }
     }
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         Log.i("sora", "assist session show flags=$showFlags")
         current = this
+        render(mapOf("state" to "listening", "heard" to "", "reply" to "", "note" to "")) // the kept card starts empty
         jpeg = null; screenText = ""; url = null; gotShot = false; gotAssist = false; started = false
         // the screenshot and the screen's text arrive separately; go with what came within a moment
         main.postDelayed({ start() }, 700)
@@ -182,42 +161,29 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
     override fun onDestroy() {
         Log.i("sora", "assist session destroy")
         stopBrain()
+        flutter?.detachFromFlutterEngine()
+        flutter = null
+        cardEngine?.lifecycleChannel?.appIsPaused()
         super.onDestroy()
     }
 
     /** Releases the session's mic and drops the screen (once). */
     private fun stopBrain() {
         if (current === this) current = null
-        pulse?.cancel()
         main.removeCallbacksAndMessages(null)
         if (started) MainActivity.engine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "yui/assist").invokeMethod("stop", null) }
         started = false
         jpeg = null; screenText = ""; url = null // the screen leaves with the card
     }
 
-    /** Sora's view from Dart: state, what it heard, its reply, a note (signed out…). */
+    /** Sora's view from Dart (state, what it heard, its reply, a note), passed on to the card. */
     fun render(v: Map<String, String?>) {
-        if (!::status.isInitialized) return
-        val note = v["note"].orEmpty()
-        status.text = when {
-            note.isNotEmpty() -> note
-            v["state"] == "thinking" -> "Berpikir…"
-            v["state"] == "speaking" -> "Sora"
-            else -> "Mendengarkan…"
-        }
-        heard.text = v["heard"].orEmpty()
-        heard.visibility = if (heard.text.isEmpty()) View.GONE else View.VISIBLE
-        reply.text = v["reply"].orEmpty()
-        reply.visibility = if (reply.text.isEmpty()) View.GONE else View.VISIBLE
-        val listening = v["state"] == "listening" && note.isEmpty()
-        if (listening && pulse == null) {
-            pulse = ObjectAnimator.ofFloat(ring, View.ALPHA, 1f, 0.35f).apply {
-                duration = 700; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
-            }
-        } else if (!listening) {
-            pulse?.cancel(); pulse = null; ring.alpha = 1f
-        }
+        lastView = v
+        send("view", v)
     }
+
+    /** Voice levels for the card's orb and edge glow. */
+    fun level(v: Any?) = send("level", v)
 
     private fun toJpeg(b: Bitmap): ByteArray {
         val scale = 1280f / maxOf(b.width, b.height)

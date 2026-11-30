@@ -50,6 +50,10 @@ class MainActivity : FlutterActivity() {
                     SoraSession.current?.render(call.arguments as Map<String, String?>)
                     result.success(null)
                 }
+                "level" -> {
+                    SoraSession.current?.level(call.arguments)
+                    result.success(null)
+                }
                 "close" -> {
                     SoraSession.current?.close()
                     result.success(null)
