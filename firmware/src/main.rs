@@ -611,7 +611,7 @@ impl Board {
                 assistant: engine::STATUS.lock().map(|s| s.clone()).unwrap_or_default(),
                 ip: (*IP.lock().unwrap()).map(|ip| std::net::Ipv4Addr::from(ip).to_string()),
                 phone: phone::device(),
-                location: phone::location(),
+                location: phone::location_cached(),
                 paired: engine::paired(&self.nvs),
                 ble_mac: {
                     let mut m = [0u8; 6];

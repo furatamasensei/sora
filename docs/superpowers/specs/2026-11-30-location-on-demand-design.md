@@ -30,11 +30,11 @@ hint name Nganjuk (`LOKASI` in `phone.env`). Users anywhere should get places ne
 - **Phone (Rust + Dart):** `PhoneHost::location()` returns the cached fix when fresh, else asks Dart for one fix through
   the existing Dart tool channel and caches it. A cache-only read (`Host::location_cached`, default = `location`) is
   what the system prompt uses, so ordinary turns never start GPS.
-- **Glasses:** the GPS stream is removed. The phone sends one fix when the bridge connects (if permission) and answers
-  a new `{"t":"locreq"}` from the glasses with a fresh fix. Firmware asks for one when a tool needs the position and
+- **Glasses:** the GPS stream is removed. The phone sends one fix when the bridge connects (if permission); later the
+  glasses call the hidden phone tool `lokasi_sekarang` over the existing BLE `call` channel (no new message). Firmware asks for one when a tool needs the position and
   its fix is missing or older than ~10 min, waiting a few seconds at most.
 - **Town name:** reverse geocoding (Nominatim `reverse`) of the cached fix, cached with it; used in the prompt
-  ("sekitar <kota>") and the STT hint. Unknown position: the prompt says the location is unknown and Sora asks for
+  ("sekitar <kota>"); the STT hint names only a configured town. Unknown position: the prompt says the location is unknown and Sora asks for
   the area; `cari_tempat` without a fix searches the query as said (no box).
 - **Config:** `LOKASI` becomes optional (the laptop, which has no GPS, may still set it); removed from `phone.env`.
 

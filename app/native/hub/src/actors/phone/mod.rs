@@ -202,7 +202,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         v.voice = vp.as_ref().map_or(-1.0, |p| p.threshold);
     });
     let tz = ((env_var(&env, "TZ_OFFSET").and_then(|v| v.parse::<f32>().ok()).unwrap_or(7.0) * 3600.0) as i32, env_var(&env, "TZ_NAME").unwrap_or("WIB").to_string());
-    let host = PhoneHost { dir, tools: serde_json::from_str(tools).unwrap_or_default(), tool_rx: Mutex::new(tool_rx), next_tool: AtomicU32::new(0), tz };
+    let host = PhoneHost { dir, tools: serde_json::from_str(tools).unwrap_or_default(), tool_rx: Mutex::new(tool_rx), next_tool: AtomicU32::new(0), tz, place: Default::default() };
     let http = UreqHttp::new();
     let mut agent = Agent::new(cfg);
     let mut mic: Option<audio::Mic> = None;

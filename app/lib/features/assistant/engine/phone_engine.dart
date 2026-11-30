@@ -7,7 +7,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:notification_listener_service/notification_listener_service.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -23,6 +22,7 @@ import 'package:yui_companion/features/auth/data/session_token.dart';
 import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
 import 'package:yui_companion/src/bindings/bindings.dart';
 import 'package:yui_companion/features/assistant/phone_tools/phone_tools.dart';
+import 'package:yui_companion/features/assistant/phone_tools/tools/location_tool.dart';
 
 /// A phone's capabilities: its permissions, plus whether Bluetooth is switched on once it may be used.
 List<Capability> phoneCapabilities(Map<String, bool> perms, AvailabilityState bt) => [
@@ -70,7 +70,6 @@ class PhoneEngine extends Engine {
   late final AppLifecycleListener _life;
   PhoneView? _raw;
   Bridge? _bridge;
-  StreamSubscription<Position>? _gps;
   int _verifyId = 0;
   String _status = 'belum mulai';
   bool _connected = false;
@@ -168,6 +167,8 @@ class PhoneEngine extends Engine {
     final b = Bridge(deviceName: 'HP Android', tools: _tools.specs, run: _tools.run, log: (_) {}, verify: _verify);
     // Linked to the glasses = they (or the laptop through them) are the brain; otherwise the phone listens.
     b.status.stream.listen((s) {
+      // just linked: hand the glasses one fix to start with; later ones they ask for (`lokasi_sekarang`)
+      if (b.connected && !_connected) unawaited(_fixToGlasses(b));
       _status = s;
       _connected = b.connected;
       notifyListeners();
@@ -178,11 +179,12 @@ class PhoneEngine extends Engine {
     PhoneCommandStart(env: sessionEnv(session), tools: jsonEncode(_tools.specs)).sendSignalToRust();
     PhoneCommandEar(on: !b.connected).sendSignalToRust();
     unawaited(b.start());
-    if (await Permission.locationWhenInUse.isGranted) {
-      _gps = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 50),
-      ).listen((p) => b.sendLocation(p.latitude, p.longitude));
-    }
+  }
+
+  /// One fix for the glasses, no stream: the location icon shows only while it is taken.
+  Future<void> _fixToGlasses(Bridge b) async {
+    final f = await _tools.tools.whereType<LocationTool>().firstOrNull?.fix();
+    if (f != null) await b.sendLocation(f.$1, f.$2);
   }
 
   @override
@@ -248,7 +250,6 @@ class PhoneEngine extends Engine {
     for (final s in _subs) {
       s.cancel();
     }
-    _gps?.cancel();
     super.dispose();
   }
 }

@@ -17,6 +17,8 @@ pub(super) struct PhoneHost {
     pub(super) tool_rx: Mutex<Receiver<(u32, bool, String)>>,
     pub(super) next_tool: AtomicU32,
     pub(super) tz: (i32, String),
+    /// The last position fix, taken only when a nearby search needs one.
+    pub(super) place: yui_core::place::Place,
 }
 
 impl Host for PhoneHost {
@@ -46,6 +48,20 @@ impl Host for PhoneHost {
 
     fn device(&self) -> &'static str {
         "HP"
+    }
+
+    fn location(&self) -> Option<(f64, f64)> {
+        self.place.fresh(|| match self.run_extra("lokasi_sekarang", &serde_json::json!({})) {
+            Ok(t) => yui_core::place::parse_fix(&t),
+            Err(e) => {
+                log(format!("lokasi: {e}"));
+                None
+            }
+        })
+    }
+
+    fn location_cached(&self) -> Option<(f64, f64)> {
+        self.place.cached()
     }
 
     fn sysinfo(&self) -> String {

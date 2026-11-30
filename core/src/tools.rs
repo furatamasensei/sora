@@ -112,10 +112,11 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
         "lihat_kamera" | "ambil_foto" => camera(host, name == "ambil_foto", &arg("sumber")),
         "lihat_layar" => camera(host, false, "layar"),
         "cari_tempat" => {
-            // With GPS: search a ~5 km box around the user; without: in the configured town.
-            let (q, bbox) = match host.location() {
-                Some((lat, lon)) => (arg("query"), Some(format!("{},{},{},{}", lon - 0.05, lat + 0.05, lon + 0.05, lat - 0.05))),
-                None => (format!("{} in {}", arg("query"), cfg.lokasi), None),
+            // With a fix: a ~5 km box around the user; without: in the configured town (laptop), else as said.
+            let (q, bbox) = match (host.location(), &cfg.lokasi) {
+                (Some((lat, lon)), _) => (arg("query"), Some(format!("{},{},{},{}", lon - 0.05, lat + 0.05, lon + 0.05, lat - 0.05))),
+                (None, Some(town)) => (format!("{} in {town}", arg("query")), None),
+                (None, None) => (arg("query"), None),
             };
             let mut params = vec![("q", q.as_str()), ("format", "jsonv2"), ("limit", "8")];
             if let Some(b) = &bbox {
@@ -200,6 +201,8 @@ pub(crate) mod tests {
         pub shot_from: Mutex<Vec<String>>,
         /// A phone or computer (reads attachments), not the glasses.
         pub reader: bool,
+        /// The user's position, None = unknown.
+        pub at: Option<(f64, f64)>,
     }
 
     impl Host for FakeHost {
@@ -214,6 +217,9 @@ pub(crate) mod tests {
         }
         fn camera_sources(&self) -> Vec<&'static str> {
             self.cams.clone().unwrap_or_else(|| vec!["kacamata"])
+        }
+        fn location(&self) -> Option<(f64, f64)> {
+            self.at
         }
         fn photo_from(&self, save: Option<String>, source: &str) -> Result<Photo, String> {
             self.shot_from.lock().unwrap().push(source.into());
@@ -333,6 +339,36 @@ pub(crate) mod tests {
         let cal: Vec<String> = srv.0.lock().unwrap().iter().filter(|l| l.contains("/calendar/events")).cloned().collect();
         assert_eq!(cal.len(), 2, "{cal:?}");
         assert!(cal[0].contains("Sewa truk") && cal[1].contains("Kemas dapur"));
+    }
+
+    /// OpenStreetMap search: records each URL asked for.
+    #[derive(Default)]
+    struct Osm(Mutex<Vec<String>>);
+
+    impl Http for Osm {
+        fn send(&self, _: &str, url: &str, _: &[(&str, &str)], _: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            self.0.lock().unwrap().push(url.into());
+            Ok((200, b"[]".to_vec()))
+        }
+        fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn places_are_searched_around_the_user_or_as_said() {
+        let mut cfg = own_keys();
+        cfg.lokasi = None;
+        let osm = Osm::default();
+        let last = || osm.0.lock().unwrap().last().cloned().unwrap();
+        let here = FakeHost { at: Some((-6.9, 107.6)), ..Default::default() };
+        run(&cfg, &osm, &here, "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(last().contains("q=kafe&") && last().contains("bounded=1"), "{}", last());
+        run(&cfg, &osm, &FakeHost::default(), "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(last().contains("q=kafe&") && !last().contains("bounded"), "no fix: the query as said, no town added: {}", last());
+        cfg.lokasi = Some("Malang".into());
+        run(&cfg, &osm, &FakeHost::default(), "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(last().contains("Malang"), "a configured town (laptop) still helps: {}", last());
     }
 
     /// A device with its own provider keys (not the Sorarin server).

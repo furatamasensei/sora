@@ -96,8 +96,11 @@ pub fn hear_wake(stt: Stt, host: &dyn Host, wake: &str, pcm: &[i16]) -> Result<H
 
 /// Utterance heard while listening (after the wake word or as a follow-up).
 pub fn hear_command(stt: Stt, host: &dyn Host, cfg: &Config, pcm: &[i16]) -> Result<Heard, String> {
-    // Naming the town steers Whisper to it ("Nganjuk", not "bingung jug").
-    let hint = format!("{}, {}.", cfg.wake, cfg.lokasi);
+    // Naming the town steers Whisper to it ("Nganjuk", not "bingung jug"); only a configured one (laptop).
+    let hint = match &cfg.lokasi {
+        Some(town) => format!("{}, {town}.", cfg.wake),
+        None => format!("{}.", cfg.wake),
+    };
     let t0 = Instant::now();
     let mut t = stt(pcm, Some(&hint))?;
     let dengar: String = t.chars().take(120).collect();
@@ -132,6 +135,8 @@ pub struct Agent {
     pub ended: bool,
     /// The last turn finished and is not in `/sessions` yet (see `save_session`).
     unsaved: bool,
+    /// The town of the user's last known position, for the prompt.
+    towns: crate::place::Towns,
 }
 
 /// The tool the model calls when the user means to end the talk, in any language.
@@ -143,7 +148,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default() }
     }
 
     pub fn reset(&mut self) {
@@ -165,7 +170,8 @@ impl Agent {
         over
     }
 
-    fn system_prompt(&self, host: &dyn Host) -> String {
+    /// `town`: the town of the user's last known position, when known.
+    fn system_prompt(&self, host: &dyn Host, town: Option<&str>) -> String {
         let now = host
             .now()
             .map(|(t, o, z)| time::format(t, o, &z, "%A, %d %B %Y, pukul %H.%M %Z"))
@@ -217,9 +223,12 @@ impl Agent {
              Kalau tool gagal (hasilnya diawali ERROR): bilang singkat dengan bahasa sehari-hari, mis. \"Data \
              keuanganmu lagi nggak bisa dibuka, coba lagi nanti ya.\" JANGAN sebut kode error, status HTTP, URL, nama \
              server/layanan atau istilah teknis lain, dan jangan ulang tool yang sama dalam satu jawaban.",
-            lokasi = match host.location() {
-                Some((lat, lon)) => format!("GPS {lat:.5},{lon:.5} (sekitar {})", self.cfg.lokasi),
-                None => self.cfg.lokasi.clone(),
+            // the cached position only: an ordinary turn never starts a location request
+            lokasi = match (host.location_cached(), town, &self.cfg.lokasi) {
+                (Some((lat, lon)), Some(t), _) => format!("{t} (GPS {lat:.5},{lon:.5})"),
+                (Some((lat, lon)), None, _) => format!("GPS {lat:.5},{lon:.5}"),
+                (None, _, Some(t)) => t.clone(),
+                (None, _, None) => "lokasi tidak diketahui, tanya pengguna areanya kalau perlu".into(),
             },
             wake = capitalize(&self.cfg.wake),
             sys = host.sysinfo(),
@@ -227,7 +236,8 @@ impl Agent {
     }
 
     fn chat(&self, http: &dyn Http, host: &dyn Host) -> Result<Value, String> {
-        let mut messages = vec![json!({"role": "system", "content": self.system_prompt(host)})];
+        let town = host.location_cached().and_then(|(lat, lon)| self.towns.name(http, lat, lon));
+        let mut messages = vec![json!({"role": "system", "content": self.system_prompt(host, town.as_deref())})];
         messages.extend(self.history.iter().cloned());
         let llm = &self.cfg.llm;
         let body = json!({"model": llm.model, "messages": messages, "tools": tools::specs(&self.cfg, host)});
@@ -635,7 +645,7 @@ mod tests {
 
     #[test]
     fn system_prompt_has_no_stray_newlines() {
-        let p = Agent::new(cfg()).system_prompt(&FakeHost::default());
+        let p = Agent::new(cfg()).system_prompt(&FakeHost::default(), None);
         assert!(!p.contains("  "), "a line continuation lost its backslash: {:?}", &p[p.find("  ").unwrap_or(0).saturating_sub(60)..][..120.min(p.len())]);
     }
 
@@ -710,9 +720,21 @@ mod tests {
     }
 
     #[test]
+    fn prompt_names_the_town_of_the_fix_or_asks_for_the_area() {
+        let mut c = cfg();
+        c.lokasi = None;
+        let a = Agent::new(c);
+        let here = FakeHost { at: Some((-6.9, 107.6)), ..Default::default() };
+        let p = a.system_prompt(&here, Some("Bandung"));
+        assert!(p.contains("sekitar Bandung") && !p.contains("Nganjuk"), "{p}");
+        let p = a.system_prompt(&FakeHost::default(), None);
+        assert!(p.contains("lokasi tidak diketahui") && !p.contains("Nganjuk"), "{p}");
+    }
+
+    #[test]
     fn prompt_has_time_and_device() {
         let a = Agent::new(cfg());
-        let p = a.system_prompt(&FakeHost::default());
+        let p = a.system_prompt(&FakeHost::default(), None);
         assert!(p.starts_with("Kamu Yui,") && p.contains("Selasa, 17 November 2026, pukul 03.15 WIB") && p.contains("lokasi Nganjuk; tes."));
     }
 

@@ -7,6 +7,9 @@ abstract class PhoneTool {
   Map<String, dynamic> get properties;
   List<String> get required => const [];
 
+  /// Run by name (by core or the glasses) but never offered to the model.
+  bool get hidden => false;
+
   Future<String> run(ToolArgs args);
 
   Map<String, dynamic> get spec => {

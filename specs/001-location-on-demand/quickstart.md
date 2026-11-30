@@ -10,7 +10,9 @@ with this firmware for story 3.
 3. **Glasses (SC-003)**: with no recent fix, ask the glasses for "masjid terdekat". Glasses log shows a phone call of
    `lokasi_sekarang` and a nearby answer within 10 s.
 4. **Town (SC-004)**: ask "aku lagi di mana?". Sora names the reverse-geocoded town, never Nganjuk.
-5. **Permission off**: revoke location, ask "cari apotek terdekat". Sora asks which area, no crash.
+5. **Screen off**: lock the phone, say "Sora, cari SPBU terdekat". A fix is still taken (the foreground service) and
+   the answer is nearby.
+6. **Permission off**: revoke location, ask "cari apotek terdekat". Sora asks which area, no crash.
 
 Unit checks: `cargo test -p yui-core --lib place`, `cargo test -p yui-core --lib tools`,
 `flutter test test/features/assistant/location_tool_test.dart`.

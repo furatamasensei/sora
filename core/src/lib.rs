@@ -13,6 +13,7 @@ pub mod lists;
 pub mod memos;
 pub mod net;
 pub mod pairing;
+pub mod place;
 pub mod redact;
 pub mod resample;
 pub mod sessions;
@@ -91,10 +92,14 @@ pub trait Host: Sync {
     fn reads_attachments(&self) -> bool {
         false
     }
-    /// The user's position (lat, lon), from the phone's GPS (later the glasses' own GNSS). None = unknown:
-    /// fall back to the configured town.
+    /// The user's position (lat, lon) for a nearby search: a fresh fix, taken now if needed (phone GPS; the glasses
+    /// ask the phone). None = unknown.
     fn location(&self) -> Option<(f64, f64)> {
         None
+    }
+    /// The last known position of any age, never starting a new fix: what ordinary turns (the system prompt) use.
+    fn location_cached(&self) -> Option<(f64, f64)> {
+        self.location()
     }
     /// What this device is called in saved sessions ("HP", "laptop", "kacamata").
     fn device(&self) -> &'static str {

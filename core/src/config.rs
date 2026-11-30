@@ -30,7 +30,9 @@ pub struct Config {
     pub tavily: String,
     /// `TAVILY_BASE_URL`, default Tavily itself; the phone points it at the Sorarin server.
     pub tavily_url: String,
-    pub lokasi: String,
+    /// `LOKASI`, optional: a fixed town for a device without GPS (the laptop). The phone and the glasses use the
+    /// user's position instead.
+    pub lokasi: Option<String>,
     pub wake: String,
     /// Spoken replies: `TTS_PROVIDER=<P>` (or NONE) with `<P>_TTS_MODEL`, an audio-output chat model
     /// (OpenAI gpt-audio family, via OpenRouter or OpenAI), and `TTS_VOICE`.
@@ -69,7 +71,8 @@ pub fn parse_config(text: &str) -> Result<Config, Vec<String>> {
         "LOCAL" => Some(Stt::Local(get("WHISPER_MODEL"))),
         _ => Some(Stt::Api(endpoint(stt_provider, "STT_MODEL", &mut get))),
     };
-    let (tavily, lokasi, wake) = (get("TAVILY_API_KEY"), get("LOKASI"), get("WAKE_WORD"));
+    let (tavily, wake) = (get("TAVILY_API_KEY"), get("WAKE_WORD"));
+    let lokasi = vars.get("LOKASI").filter(|v| !v.is_empty()).map(|v| v.to_string());
     let tts_provider = vars.get("TTS_PROVIDER").map(|v| v.to_uppercase()).unwrap_or_default();
     let tts = match tts_provider.as_str() {
         "" | "NONE" => None,
@@ -111,5 +114,14 @@ mod tests {
         ))
         .unwrap();
         assert_eq!((c.tavily_url.as_str(), c.tavily.as_str()), ("https://s/v1/tavily", "session"));
+        assert_eq!(c.lokasi.as_deref(), Some("Nganjuk"));
+        // the town is optional: the phone takes it from the user's position
+        let c = parse_config(&format!("{}STT_PROVIDER=GROQ
+GROQ_BASE_URL=https://g/v1
+GROQ_API_KEY=k2
+GROQ_STT_MODEL=w
+", base.replace("LOKASI=Nganjuk
+", ""))).unwrap();
+        assert_eq!(c.lokasi, None);
     }
 }

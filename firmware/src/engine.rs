@@ -191,6 +191,10 @@ impl Host for FwHost {
     fn location(&self) -> Option<(f64, f64)> {
         crate::phone::location()
     }
+
+    fn location_cached(&self) -> Option<(f64, f64)> {
+        crate::phone::location_cached()
+    }
 }
 
 /// NVS keys are at most 15 characters.

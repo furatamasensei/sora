@@ -25,7 +25,6 @@ pub const TX: &str = "5a1e0003-6c75-4a1d-9b2e-7975695f6869";
 struct State {
     device: Option<String>,
     tools: Vec<Value>,
-    location: Option<(f64, f64)>,
     pending: HashMap<u32, SyncSender<(bool, String)>>,
     next_id: u32,
     rx: Vec<u8>,
@@ -115,7 +114,7 @@ fn handle(l: &[u8]) {
             }
             Some("loc") => {
                 if let (Some(lat), Some(lon)) = (v["lat"].as_f64(), v["lon"].as_f64()) {
-                    with(|s| s.location = Some((lat, lon)));
+                    PLACE.put(lat, lon);
                 }
             }
             _ => {}
@@ -131,8 +130,21 @@ pub fn tools() -> Vec<Value> {
     with(|s| if s.device.is_some() { s.tools.clone() } else { vec![] })
 }
 
+/// The user's position, from the phone: pushed once on connect, asked for (`lokasi_sekarang`) when a nearby search
+/// needs a fresh one. The phone holds no GPS stream for us.
+static PLACE: yui_core::place::Place = yui_core::place::Place::new();
+
+/// A fresh fix for a nearby search: the cached one while fresh, else one asked from the connected phone.
 pub fn location() -> Option<(f64, f64)> {
-    with(|s| s.location)
+    PLACE.fresh(|| {
+        device()?;
+        call("lokasi_sekarang", &json!({}), Duration::from_secs(10)).ok().and_then(|t| yui_core::place::parse_fix(&t))
+    })
+}
+
+/// The last known fix of any age; never asks the phone (prompt, device info).
+pub fn location_cached() -> Option<(f64, f64)> {
+    PLACE.cached()
 }
 
 /// Sends `msg` with a fresh `id`; the phone's `result` for that id arrives on the returned channel.
