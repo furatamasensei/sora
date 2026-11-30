@@ -99,6 +99,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         super.onShow(args, showFlags)
         Log.i("sora", "assist session show flags=$showFlags")
         current = this
+        dismissing = false
         cardEngine?.lifecycleChannel?.appIsResumed()
         render(mapOf("state" to "listening", "heard" to "", "reply" to "", "note" to "")) // the kept card starts empty
         send("reset", null)
@@ -157,12 +158,25 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         finish()
     }
 
+    private var dismissing = false
+
+    /** Closes with the card's closing animation (assist_card.dart calls back `close`); ends anyway if it never does. */
+    fun dismiss() {
+        if (dismissing) return
+        dismissing = true
+        send("dismiss", null)
+        main.postDelayed({ close() }, 800)
+    }
+
+    override fun onBackPressed() = dismiss()
+
     override fun onHide() {
         super.onHide()
         Log.i("sora", "assist session hide (started=$started)")
         stopBrain()
         // a hidden card draws nothing. Back only hides the session (no onDestroy): the card engine kept rendering in
         // the background, 79% of a core on its raster thread and half the main thread (measured)
+        send("hidden", null) // hidden without the closing animation (Home): the next card starts from nothing
         cardEngine?.lifecycleChannel?.appIsPaused()
     }
 

@@ -90,14 +90,15 @@ class _EdgePainter extends CustomPainter {
     if (size.isEmpty) return;
     final img = s._imageFor(size, s.widget.cornerRadius);
     final l = s._level, breath = 0.5 + 0.5 * m.sin(s._t * 1.6);
-    // one draw a frame: the colours flow by turning the hue, brighter with the voice
+    // one draw a frame: the colours sway by turning the hue a little (a full turn passed through greens the orb never
+    // has, seen), brighter with the voice
     canvas.drawImageRect(
       img,
       Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
       Offset.zero & size,
       Paint()
         ..filterQuality = FilterQuality.low
-        ..colorFilter = ColorFilter.matrix(_hue(s._t * 0.6, (0.6 + 0.35 * l + 0.05 * breath).clamp(0.0, 1.0))),
+        ..colorFilter = ColorFilter.matrix(_hue(0.5 * m.sin(s._t * 0.7), (0.6 + 0.35 * l + 0.05 * breath).clamp(0.0, 1.0))),
     );
   }
 

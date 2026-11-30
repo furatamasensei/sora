@@ -55,7 +55,7 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "close" -> {
-                    SoraSession.current?.close()
+                    SoraSession.current?.dismiss() // the conversation ended: closes with the animation
                     result.success(null)
                 }
                 else -> result.notImplemented()

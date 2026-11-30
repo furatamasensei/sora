@@ -25,8 +25,12 @@ void main() {
     expect(find.text('ini apa?'), findsOneWidget);
     expect(find.text('Itu bebek.'), findsOneWidget);
     await t.tapAt(const Offset(200, 50));
-    expect(closed, 1);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(closed, 0, reason: 'the close plays first');
+    await t.pump(const Duration(milliseconds: 300));
+    expect(closed, 1, reason: 'then the session ends');
     await t.tap(find.byTooltip('Tutup'));
+    await t.pump(const Duration(milliseconds: 400));
     expect(closed, 2);
   });
 

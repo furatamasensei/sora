@@ -50,7 +50,7 @@ class AssistCardApp extends StatefulWidget {
   State<AssistCardApp> createState() => _AssistCardAppState();
 }
 
-class _AssistCardAppState extends State<AssistCardApp> {
+class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProviderStateMixin {
   late Map<String, String> _view = widget.initial;
   // read every frame by the orb and the glow, so level updates repaint without rebuilding
   double _mic = 0, _voice = 0;
@@ -58,8 +58,49 @@ class _AssistCardAppState extends State<AssistCardApp> {
   int _opened = 0; // each card gets a fresh glow
   final _text = TextEditingController();
 
+  // opening and closing, like the system assistants: the edges light up with a flash, the card rises on a soft spring,
+  // the orb pops in after it; closing plays it back quicker before the session ends
+  late final _show = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+    reverseDuration: const Duration(milliseconds: 280),
+  );
+  late final _rise = CurvedAnimation(parent: _show, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic);
+  late final _slide = Tween(begin: const Offset(0, 0.35), end: Offset.zero).animate(_rise);
+  late final _scale = Tween(begin: 0.92, end: 1.0).animate(_rise);
+  late final _fade = CurvedAnimation(
+    parent: _show,
+    curve: const Interval(0, 0.45),
+    reverseCurve: const Interval(0.3, 1),
+  );
+  late final _orb = CurvedAnimation(
+    parent: _show,
+    curve: const Interval(0.2, 1, curve: Curves.easeOutBack),
+  );
+  late final _content = CurvedAnimation(
+    parent: _show,
+    curve: const Interval(0.35, 1, curve: Curves.easeOut),
+  );
+  bool _closing = false;
+
+  /// How lit the edges are: fades in with a short bright flash while opening, fades out while closing.
+  double _glowLevel() {
+    final t = _show.value;
+    final flash = _show.status == AnimationStatus.forward ? 0.9 * m.sin(m.pi * t) : 0.0;
+    return m.max(_mic, _voice) + flash;
+  }
+
+  Future<void> _dismiss() async {
+    if (_closing) return;
+    _closing = true;
+    await _show.reverse();
+    _closing = false;
+    widget.onClose();
+  }
+
   @override
   void dispose() {
+    _show.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -85,6 +126,14 @@ class _AssistCardAppState extends State<AssistCardApp> {
             _opened++;
           });
           _text.clear();
+          _closing = false;
+          _show.forward(from: 0);
+        // closing from outside (Back, the conversation ended): play the close first
+        case 'dismiss':
+          await _dismiss();
+        // hidden by the system without a close (Home): the next card must not flash this one
+        case 'hidden':
+          _show.value = 0;
         case 'level':
           _mic = (a['mic'] as num?)?.toDouble() ?? 0;
           _voice = (a['voice'] as num?)?.toDouble() ?? 0;
@@ -92,6 +141,7 @@ class _AssistCardAppState extends State<AssistCardApp> {
       return null;
     });
     widget.channel?.invokeMethod('ready'); // anything sent before this handler existed is sent again
+    if (widget.channel == null) _show.value = 1; // tests: shown at once
   }
 
   @override
@@ -118,84 +168,109 @@ class _AssistCardAppState extends State<AssistCardApp> {
                 // the screen's edges glow in the orb's colours while the card is open
                 Positioned.fill(
                   child: IgnorePointer(
-                    child: EdgeGlow(key: ValueKey(_opened), level: () => m.max(_mic, _voice)),
+                    child: FadeTransition(
+                      opacity: _show,
+                      child: EdgeGlow(key: ValueKey(_opened), level: _glowLevel),
+                    ),
                   ),
                 ),
                 // a tap above the card closes it, like other assistants
                 Positioned.fill(
-                  child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onClose),
+                  child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _dismiss),
                 ),
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: _AboveKeyboard(
                     child: GestureDetector(
                       onTap: () {}, // taps on the card stay on it
-                      child: _Glass(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                // drawn at the app's size and scaled down: its halo blur is fixed in pixels, and at 44 it was cut off square
-                                SizedBox.square(
-                                  dimension: 48,
-                                  child: FittedBox(
-                                    child: VoiceRing(state: cardRing(_view['state']), level: () => _voice, size: 96),
+                      child: SlideTransition(
+                        position: _slide,
+                        child: ScaleTransition(
+                          scale: _scale,
+                          alignment: Alignment.bottomCenter,
+                          child: FadeTransition(
+                            opacity: _fade,
+                            child: _Glass(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      // drawn at the app's size and scaled down: its halo blur is fixed in pixels, and at 44 it was cut off square
+                                      SizedBox.square(
+                                        dimension: 48,
+                                        child: ScaleTransition(
+                                          scale: _orb,
+                                          child: FittedBox(
+                                            child: VoiceRing(
+                                              state: cardRing(_view['state']),
+                                              level: () => _voice,
+                                              size: 96,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: FadeTransition(
+                                          opacity: _content,
+                                          child: Text(status, style: t.titleMedium),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed: () => setState(() => _typing = !_typing),
+                                        tooltip: _typing ? 'Bicara' : 'Ketik',
+                                        icon: Icon(_typing ? Icons.mic_none : Icons.keyboard_outlined),
+                                      ),
+                                      IconButton(onPressed: _dismiss, tooltip: 'Tutup', icon: const Icon(Icons.close)),
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(child: Text(status, style: t.titleMedium)),
-                                IconButton(
-                                  onPressed: () => setState(() => _typing = !_typing),
-                                  tooltip: _typing ? 'Bicara' : 'Ketik',
-                                  icon: Icon(_typing ? Icons.mic_none : Icons.keyboard_outlined),
-                                ),
-                                IconButton(onPressed: widget.onClose, tooltip: 'Tutup', icon: const Icon(Icons.close)),
-                              ],
+                                  if (heard.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 12),
+                                      child: Text(heard, style: t.bodyMedium?.copyWith(color: Colors.white70)),
+                                    ),
+                                  if (reply.isNotEmpty)
+                                    ConstrainedBox(
+                                      // the reply never pushes the card past ~40% of the screen
+                                      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.4),
+                                      child: SingleChildScrollView(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(reply, style: t.bodyLarge),
+                                      ),
+                                    ),
+                                  if (_typing)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 12, right: 12),
+                                      child: TextField(
+                                        controller: _text,
+                                        autofocus: true,
+                                        minLines: 1,
+                                        maxLines: 4,
+                                        textInputAction: TextInputAction.send,
+                                        onSubmitted: _send,
+                                        decoration: InputDecoration(
+                                          hintText: 'Ketik pesan untuk Sora',
+                                          filled: true,
+                                          fillColor: Colors.white.withValues(alpha: 0.06),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(22),
+                                            borderSide: BorderSide.none,
+                                          ),
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                          suffixIcon: IconButton(
+                                            onPressed: () => _send(_text.text),
+                                            tooltip: 'Kirim',
+                                            icon: const Icon(Icons.arrow_upward),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
-                            if (heard.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: Text(heard, style: t.bodyMedium?.copyWith(color: Colors.white70)),
-                              ),
-                            if (reply.isNotEmpty)
-                              ConstrainedBox(
-                                // the reply never pushes the card past ~40% of the screen
-                                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.4),
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Text(reply, style: t.bodyLarge),
-                                ),
-                              ),
-                            if (_typing)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 12, right: 12),
-                                child: TextField(
-                                  controller: _text,
-                                  autofocus: true,
-                                  minLines: 1,
-                                  maxLines: 4,
-                                  textInputAction: TextInputAction.send,
-                                  onSubmitted: _send,
-                                  decoration: InputDecoration(
-                                    hintText: 'Ketik pesan untuk Sora',
-                                    filled: true,
-                                    fillColor: Colors.white.withValues(alpha: 0.06),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(22),
-                                      borderSide: BorderSide.none,
-                                    ),
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                    suffixIcon: IconButton(
-                                      onPressed: () => _send(_text.text),
-                                      tooltip: 'Kirim',
-                                      icon: const Icon(Icons.arrow_upward),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
