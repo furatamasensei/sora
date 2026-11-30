@@ -3,7 +3,7 @@
 //! replies, and a `PhoneView` for the UI ~10×/s. It listens only while it is the nearest brain (`Ear`:
 //! not linked to the glasses, which — or the laptop through them — are the brain whenever in reach), and
 //! it runs the voice model for the glasses, which can't (`VerifyGlasses`).
-use crate::signals::{PhoneCommand, PhonePlay, PhoneVerdict, PhoneView, VoiceprintSaved};
+use crate::signals::{AssistScreen, PhoneCommand, PhonePlay, PhoneVerdict, PhoneView, VoiceprintSaved};
 use rinf::{DartSignal, DartSignalBinary, RustSignal};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -38,6 +38,10 @@ static CANCEL: AtomicBool = AtomicBool::new(false);
 /// The app is on screen. This phone's hotword DSP can't share the mic (concurrentCapture: false), so any
 /// open mic stream switches "Ok Google" off: the mic is held only while the app is in front.
 static FRONT: AtomicBool = AtomicBool::new(true);
+/// The assistant card (system gesture) is open: the mic is on whatever is in front or linked.
+pub(super) static ASSIST: AtomicBool = AtomicBool::new(false);
+/// The screen the card opened on, while it is open: (jpeg, visible text, link).
+pub(super) static SCREEN: Mutex<Option<(Vec<u8>, String, String)>> = Mutex::new(None);
 static SPEAK: AtomicBool = AtomicBool::new(true);
 /// Bumped by each `PhonePlay`: a clip still playing stops once it no longer matches.
 static PLAY_GEN: AtomicU32 = AtomicU32::new(0);
@@ -55,6 +59,8 @@ enum Cmd {
     SetThreshold(f32),
     SetVoiceprint(String),
     Session(String),
+    /// The assistant card opened: listen now, no wake word.
+    AssistOpen,
 }
 
 pub fn start() {
@@ -89,6 +95,15 @@ pub fn start() {
                 }
                 PhoneCommand::Ear { on } => EAR.store(on, Ordering::SeqCst),
                 PhoneCommand::Front { on } => FRONT.store(on, Ordering::SeqCst),
+                PhoneCommand::Assist { on } => {
+                    ASSIST.store(on, Ordering::SeqCst);
+                    if on {
+                        let _ = cmd_tx.send(Cmd::AssistOpen);
+                    } else {
+                        *SCREEN.lock().unwrap_or_else(|e| e.into_inner()) = None; // the screen leaves with the card
+                    }
+                    log(if on { "📱 kartu asisten dibuka" } else { "📱 kartu asisten ditutup" });
+                }
                 PhoneCommand::ToolResult { id, ok, text } => {
                     if let Some(tx) = TOOL_TX.get().and_then(|t| t.lock().ok()) {
                         let _ = tx.send((id, ok, text));
@@ -125,6 +140,13 @@ pub fn start() {
                     });
                 }
             }
+        }
+    });
+    tokio::spawn(async {
+        let r = AssistScreen::get_dart_signal_receiver();
+        while let Some(p) = r.recv().await {
+            let s = p.message;
+            *SCREEN.lock().unwrap_or_else(|e| e.into_inner()) = Some((p.binary, s.text, s.url));
         }
     });
     tokio::spawn(async {
@@ -219,6 +241,15 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         while let Ok(c) = cmd_rx.try_recv() {
             match c {
                 Cmd::StartEnroll => enroll = Some(vec![]),
+                // the gesture is the owner's own act: listen now (no wake word), their voice trusted for a while
+                Cmd::AssistOpen => {
+                    if matches!(listen, Listen::Idle) {
+                        agent.reset();
+                        log("🆕 percakapan baru");
+                    }
+                    listen = Listen::Awake(Instant::now() + LISTEN_FOR);
+                    owner_until = Some(Instant::now() + crate::actors::barge::OWNER_TRUST);
+                }
                 Cmd::Session(t) => {
                     // signed in again: every provider call carries the new session token
                     agent.cfg.llm.key = t.clone();
@@ -261,7 +292,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             v.enroll_line = step.map_or(String::new(), |n| lines[n.min(ENROLL_TAKES - 1)].clone());
         });
         // Recording the voice needs the mic even while the glasses are the brain.
-        let on = FRONT.load(Ordering::SeqCst) && (EAR.load(Ordering::SeqCst) || enroll.is_some());
+        let on = crate::actors::barge::ear_on(FRONT.load(Ordering::SeqCst), EAR.load(Ordering::SeqCst), enroll.is_some(), ASSIST.load(Ordering::SeqCst));
         if ear != Some(on) {
             ear = Some(on);
             with_view(|v| v.ear = on);

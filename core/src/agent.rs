@@ -105,7 +105,8 @@ pub fn hear_command(stt: Stt, host: &dyn Host, cfg: &Config, pcm: &[i16]) -> Res
     let mut t = stt(pcm, Some(&hint))?;
     let dengar: String = t.chars().take(120).collect();
     host.event(Event::Log(format!("⏱ STT {:.1} s · dengar: {dengar}", t0.elapsed().as_secs_f32())));
-    if t.is_empty() {
+    // no word at all (room noise came back as "."): nothing to answer
+    if !t.chars().any(char::is_alphanumeric) {
         return Err("tidak ada suara yang dikenali".into());
     }
     // Saying the wake word again while already listening: re-wake, don't chat about "yui".
@@ -364,7 +365,7 @@ impl Agent {
             for (name, jpeg) in images {
                 let url = format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(jpeg));
                 let caption = if name == "lihat_layar" {
-                    "Tangkapan layar laptop saat tool dipanggil (hasil lihat_layar):"
+                    "Tangkapan layar saat tool dipanggil (hasil lihat_layar):"
                 } else {
                     "Foto dari kamera (hasil lihat_kamera/ambil_foto):"
                 };
@@ -498,6 +499,9 @@ mod tests {
         assert_eq!(hear_command(&mut say("Yui"), &h, &c, &pcm).unwrap(), Heard::WakeOnly);
         assert_eq!(hear_command(&mut say("Yui, cari kafe"), &h, &c, &pcm).unwrap(), Heard::Command("cari kafe".into()));
         assert!(hear_command(&mut say(""), &h, &c, &pcm).is_err());
+        // seen on the phone: room noise came back as "." and Sora answered a dot
+        assert!(hear_command(&mut say("."), &h, &c, &pcm).is_err());
+        assert!(hear_command(&mut say(" ... "), &h, &c, &pcm).is_err());
     }
 
     /// The model's turns, in order; the Sorarin server's notes, attachments and calendar; a page for links.

@@ -24,6 +24,8 @@ import 'package:yui_companion/src/bindings/bindings.dart';
 import 'package:yui_companion/features/assistant/phone_tools/phone_tools.dart';
 import 'package:yui_companion/features/assistant/phone_tools/tools/location_tool.dart';
 
+import 'assist_bridge.dart';
+
 /// A phone's capabilities: its permissions, plus whether Bluetooth is switched on once it may be used.
 List<Capability> phoneCapabilities(Map<String, bool> perms, AvailabilityState bt) => [
   for (final e in perms.entries)
@@ -43,6 +45,8 @@ class PhoneEngine extends Engine {
     _life = AppLifecycleListener(
       onStateChange: (s) => PhoneCommandFront(on: s == AppLifecycleState.resumed).sendSignalToRust(),
     );
+    // the assistant card (Android's assistant gesture) talks to this same Sora
+    AssistBridge(this);
     _subs.add(
       PhoneView.rustSignalStream.listen((p) {
         _raw = p.message;

@@ -38,12 +38,14 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
         v.push(f("ambil_foto", "Ambil foto saat pengguna selesai bicara dan SIMPAN ke kartu SD perangkat; fotonya juga dilampirkan. Pakai saat pengguna minta difoto/difotokan (\"foto ini\", \"fotoin\", \"jepret\").", cam_params));
     }
     if screen {
-        v.push(f("lihat_layar", "Tangkapan layar laptop saat tool ini dipanggil (beberapa detik setelah pengguna bicara). Untuk pertanyaan tentang error, kode, atau tulisan yang terlihat di layar komputer (\"ini error apa\").", none));
+        v.push(f("lihat_layar", "Layar yang sedang dilihat pengguna: layar laptop saat tool ini dipanggil, atau layar HP saat pengguna memanggil Sora lewat gestur asisten. Untuk \"ini apa\", tulisan, error atau kode yang terlihat di layar.", none));
     }
     v.extend([
         f("cari_tempat", "Cari tempat di sekitar lokasi pengguna lewat OpenStreetMap.",
             q("Jenis tempat dalam bahasa Inggris, mis. 'cafe', 'mosque', 'pharmacy', 'fuel', 'restaurant', atau nama tempat.")),
         f("cari_web", "Cari informasi terkini di web.", q("Kata kunci pencarian.")),
+        f("baca_halaman", "Baca seluruh teks sebuah halaman web dari link-nya (mis. link halaman yang sedang dilihat pengguna di layar HP), untuk meringkas atau menjawab tentang isinya.",
+            json!({"type": "object", "properties": {"url": {"type": "string", "description": "Link http/https halaman."}}, "required": ["url"]})),
         crate::lists::spec(),
         f(crate::agent::END, "End the conversation when the user means to, in any language or wording (goodbye, that's all, udahan, matur nuwun wis, ciao). Then say a short goodbye. Sora goes back to waiting for its wake word; the mic stays on.", json!({"type": "object", "properties": {}})),
     ]);
@@ -98,7 +100,7 @@ fn remind_due(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value, out:
 
 /// Lookups that only touch the network: safe to run side by side.
 pub fn is_network(name: &str) -> bool {
-    name == "cari_tempat" || name == "cari_web"
+    name == "cari_tempat" || name == "cari_web" || name == "baca_halaman"
 }
 
 pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Value) -> Result<ToolOut, String> {
@@ -111,6 +113,10 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
     match name {
         "lihat_kamera" | "ambil_foto" => camera(host, name == "ambil_foto", &arg("sumber")),
         "lihat_layar" => camera(host, false, "layar"),
+        "baca_halaman" => {
+            let (judul, teks) = crate::page::read(http, &arg("url"))?;
+            Ok(ToolOut::text(json!({"judul": judul, "teks": teks}).to_string()))
+        }
         "cari_tempat" => {
             // With a fix: a ~5 km box around the user; without: in the configured town (laptop), else as said.
             let (q, bbox) = match (host.location(), &cfg.lokasi) {
@@ -173,7 +179,7 @@ fn camera(host: &dyn Host, save: bool, source: &str) -> Result<ToolOut, String> 
         return Err("foto dari saat itu tidak tersedia (kamera belum siap)".into());
     }
     let text = if source == "layar" {
-        "Tangkapan layar laptop dilampirkan di pesan berikutnya.".to_string()
+        "Tangkapan layar dilampirkan di pesan berikutnya.".to_string()
     } else {
         match saved {
             None => "Foto berhasil diambil dan dilampirkan di pesan berikutnya.".to_string(),
@@ -284,7 +290,7 @@ pub(crate) mod tests {
         assert!(names.contains(&"lihat_layar"));
         let kamera = s.as_array().unwrap().iter().find(|t| t["function"]["name"] == "lihat_kamera").unwrap();
         assert_eq!(kamera["function"]["parameters"]["properties"]["sumber"]["enum"], json!(["kacamata", "webcam"]));
-        assert_eq!(camera(&h, false, "layar").unwrap().text, "Tangkapan layar laptop dilampirkan di pesan berikutnya.");
+        assert_eq!(camera(&h, false, "layar").unwrap().text, "Tangkapan layar dilampirkan di pesan berikutnya.");
         assert_eq!(*h.shot_from.lock().unwrap(), ["layar"]);
         // a glasses-only or webcam-only desktop has no screen tool
         for cams in [vec!["kacamata"], vec!["webcam"], vec![]] {
@@ -385,10 +391,10 @@ pub(crate) mod tests {
         let names = |c: &Config| -> Vec<String> {
             specs(c, &FakeHost::default()).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
-        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "daftar", "akhiri_percakapan"]);
+        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "baca_halaman", "daftar", "akhiri_percakapan"]);
         let mut signed_in = own_keys();
         signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
-        assert_eq!(names(&signed_in)[6..], ["kalender", "catatan", "keuangan", "sesi_lama"], "calendar, notes and money only through the Sorarin server");
+        assert_eq!(names(&signed_in)[7..], ["kalender", "catatan", "keuangan", "sesi_lama"], "calendar, notes and money only through the Sorarin server");
         let phone = |c: &Config| -> Vec<String> {
             let h = FakeHost { reader: true, ..Default::default() };
             specs(c, &h).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()

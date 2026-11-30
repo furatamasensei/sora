@@ -171,6 +171,17 @@ pub enum PhoneCommand {
     SetSpeak { on: bool },
     /// The glasses ask whether an utterance is the owner's: quantized features (base64) + voiceprint.
     VerifyGlasses { id: u32, frames: u32, feats: String, voiceprint: String },
+    /// The phone's assistant card (system gesture) opened or closed: while open the mic is on and Sora listens at once.
+    Assist { on: bool },
+}
+
+/// What was on screen when the assistant card opened: its visible text and the app's web link; the binary is a JPEG
+/// screenshot (empty when the screen is protected or screenshot access is off). Kept only while the card is open.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[derive(Deserialize, DartSignalBinary)]
+pub struct AssistScreen {
+    pub text: String,
+    pub url: String,
 }
 
 /// An onboarding line in Sora's voice: the binary is 24 kHz mono PCM16 (an app asset); empty = stop.

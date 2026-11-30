@@ -12,6 +12,7 @@ pub mod finance;
 pub mod lists;
 pub mod memos;
 pub mod net;
+pub mod page;
 pub mod pairing;
 pub mod place;
 pub mod redact;

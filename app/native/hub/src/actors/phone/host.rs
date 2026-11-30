@@ -8,7 +8,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use yui_core::{Event, Host, Photo};
-use super::{CANCEL};
+use super::{ASSIST, CANCEL, SCREEN};
 use super::view::{log, with_view};
 
 pub(super) struct PhoneHost {
@@ -46,6 +46,20 @@ impl Host for PhoneHost {
         Err("kamera ada di kacamata, dan kacamata sedang tidak tersambung".into())
     }
 
+    /// No camera of its own; the screen the assistant card opened on, while it is open.
+    fn camera_sources(&self) -> Vec<&'static str> {
+        let has = SCREEN.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|s| !s.0.is_empty());
+        if has { vec!["layar"] } else { vec![] }
+    }
+
+    fn photo_from(&self, _save: Option<String>, source: &str) -> Result<Photo, String> {
+        let jpeg = SCREEN.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| s.0.clone()).filter(|j| !j.is_empty());
+        match (source, jpeg) {
+            ("layar", Some(j)) => Ok((j, None)),
+            _ => Err("layar ini tidak bisa dilihat".into()),
+        }
+    }
+
     fn device(&self) -> &'static str {
         "HP"
     }
@@ -65,9 +79,24 @@ impl Host for PhoneHost {
     }
 
     fn sysinfo(&self) -> String {
-        "perangkat: Sora berjalan di HP pengguna (kacamata tidak tersambung, jadi tidak ada kamera); pesan, telepon, \
-         kalender, musik dan navigasi tersedia lewat tools HP"
-            .into()
+        let base = "perangkat: Sora berjalan di HP pengguna (tidak ada kamera); pesan, telepon, kalender, musik dan \
+                    navigasi tersedia lewat tools HP";
+        if !ASSIST.load(Ordering::SeqCst) {
+            return base.into();
+        }
+        // opened with the assistant gesture: what the user is looking at is the context of "ini", "catat ini", …
+        let screen = SCREEN.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        match screen {
+            Some((jpeg, text, url)) => {
+                let see = if jpeg.is_empty() { "gambarnya tidak bisa dilihat (layar dilindungi app)" } else { "gambarnya lewat lihat_layar" };
+                let link = if url.is_empty() { String::new() } else { format!("; link halaman: {url} (baca_halaman untuk isi lengkap)") };
+                format!(
+                    "{base}. Pengguna memanggil Sora lewat gestur asisten sambil melihat layar HP: {see}; teks di layar: «{text}»{link}. \
+                     \"Ini\" merujuk ke layar itu."
+                )
+            }
+            None => format!("{base}. Pengguna memanggil Sora lewat gestur asisten, tapi layarnya tidak bisa dilihat."),
+        }
     }
 
     fn now(&self) -> Option<(i64, i32, String)> {

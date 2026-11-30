@@ -1,0 +1,69 @@
+// The phone's assistant card (Android's assistant gesture, `SoraSession.kt`) and Sora's brain: the card hands over the
+// screen it opened on, Sora listens at once, and the card shows what Sora hears and says. One brain: this is the same
+// running Sora as the app's (contracts: specs/002-default-assistant/contracts/assist-channel.md).
+import 'package:flutter/services.dart';
+import 'package:yui_companion/src/bindings/bindings.dart';
+
+import 'engine.dart';
+
+/// What the card shows for Sora's current view.
+Map<String, String> cardView(SoraView? v, {required bool speaking}) {
+  if (v == null) return const {'state': 'listening', 'heard': '', 'reply': '', 'note': 'Menyiapkan Sora…'};
+  final state = v.listen == 'busy' ? (speaking ? 'speaking' : 'thinking') : 'listening';
+  return {'state': state, 'heard': v.heard, 'reply': v.reply, 'note': v.signedOut ? 'Masuk ke app Sora dulu' : ''};
+}
+
+class AssistBridge {
+  AssistBridge(this._engine) {
+    _channel.setMethodCallHandler(_onCall);
+    _engine.addListener(_relay);
+  }
+
+  static const _channel = MethodChannel('yui/assist');
+  final Engine _engine;
+  bool _open = false;
+  bool _wasBusy = false;
+  Map<String, String>? _last;
+
+  /// Whether Sora is the phone's default assistant (the settings row).
+  static Future<bool> isAssistant() async => await _channel.invokeMethod<bool>('isAssistant') ?? false;
+
+  /// The system page where the user picks the default assistant.
+  static Future<void> openSettings() => _channel.invokeMethod('openAssistantSettings');
+
+  Future<Object?> _onCall(MethodCall c) async {
+    switch (c.method) {
+      case 'start':
+        final a = (c.arguments as Map).cast<String, Object?>();
+        _open = true;
+        _wasBusy = false;
+        _last = null;
+        PhoneCommandAssist(on: true).sendSignalToRust();
+        AssistScreen(text: '${a['text'] ?? ''}', url: '${a['url'] ?? ''}').sendSignalToRust((a['jpeg'] as Uint8List?) ?? Uint8List(0));
+        _relay();
+        return _engine.view != null && !_engine.view!.signedOut;
+      case 'stop':
+        _open = false;
+        PhoneCommandAssist(on: false).sendSignalToRust();
+        return null;
+    }
+    return null;
+  }
+
+  void _relay() {
+    if (!_open) return;
+    final v = _engine.view;
+    // the conversation ended ("makasih", "udah"): the card goes away by itself
+    if (_wasBusy && v != null && v.listen == 'idle') {
+      _open = false;
+      PhoneCommandAssist(on: false).sendSignalToRust();
+      _channel.invokeMethod('close');
+      return;
+    }
+    _wasBusy |= v?.listen == 'busy';
+    final card = cardView(v, speaking: _engine.speaking);
+    if (mapEquals(card, _last)) return;
+    _last = card;
+    _channel.invokeMethod('view', card);
+  }
+}

@@ -1,7 +1,10 @@
 package com.yui.yui_companion
 
+import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import android.media.AudioManager
 import android.provider.AlarmClock
 import android.os.SystemClock
@@ -11,8 +14,45 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    companion object {
+        /** The running Sora (Flutter + Rust): the assistant card talks to it, so there is one brain. */
+        var engine: FlutterEngine? = null
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        if (engine === flutterEngine) engine = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        engine = flutterEngine
+        // The assistant: its settings row, and the card's view (Dart → SoraSession).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yui/assist").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isAssistant" -> result.success(
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                        getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+                )
+                "openAssistantSettings" -> {
+                    // apps can't request the assistant role: the user picks Sora on the system's page
+                    val tries = listOf(Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS)
+                    val i = tries.map { Intent(it) }.first { it.resolveActivity(packageManager) != null }
+                    startActivity(i)
+                    result.success(true)
+                }
+                "view" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    SoraSession.current?.render(call.arguments as Map<String, String?>)
+                    result.success(null)
+                }
+                "close" -> {
+                    SoraSession.current?.hide()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         // Media keys reach whatever app is playing (Spotify, YouTube Music…) without extra permissions.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yui/media").setMethodCallHandler { call, result ->
             val key = when (call.argument<String>("aksi")) {

@@ -56,6 +56,13 @@ pub fn trusted_follow_up(verified_until: Option<std::time::Instant>, now: std::t
     !cut_in && verified_until.is_some_and(|t| now < t)
 }
 
+/// Whether the phone's mic is open: while the app is in front (the hotword DSP can't share the mic otherwise) and the
+/// phone is the brain (not linked to the glasses) or recording the voice; an assistant session (the gesture) opens it
+/// regardless of both.
+pub fn ear_on(front: bool, ear: bool, enroll: bool, assist: bool) -> bool {
+    (front || assist) && (ear || enroll || assist)
+}
+
 /// "makasih", "terima kasih Sora": the owner is done; after the reply the conversation closes.
 pub fn is_thanks(text: &str) -> bool {
     let t = text.to_lowercase();
@@ -67,6 +74,15 @@ pub fn is_thanks(text: &str) -> bool {
 mod tests {
     use super::*;
     use std::sync::Arc;
+
+    #[test]
+    fn the_assistant_gesture_opens_the_mic_out_of_front_and_with_glasses() {
+        assert!(ear_on(true, true, false, false), "in front, phone is the brain");
+        assert!(!ear_on(false, true, false, false), "in the background the mic stays closed");
+        assert!(!ear_on(true, false, false, false), "glasses are the brain");
+        assert!(ear_on(true, false, true, false), "recording the voice");
+        assert!(ear_on(false, false, false, true), "an assistant session: any app in front, glasses linked or not");
+    }
 
     #[test]
     fn a_verified_owner_is_trusted_for_a_while_but_never_over_sora() {

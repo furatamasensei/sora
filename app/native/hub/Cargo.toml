@@ -33,3 +33,5 @@ base64 = "0.23"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 yui-host = { path = "../../../host" }
+# already built for yui-host; named here for the shared helpers (pairing::on_server)
+yui-core = { path = "../../../core", features = ["ureq", "tract", "aec"] }
