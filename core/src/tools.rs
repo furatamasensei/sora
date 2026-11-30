@@ -118,8 +118,24 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
             Ok(ToolOut::text(json!({"judul": judul, "teks": teks}).to_string()))
         }
         "cari_tempat" => {
+            let at = host.location();
+            // signed in: Google Places through the Sorarin server (photos, Maps links); its free quota spent or the
+            // server unreachable: OpenStreetMap below
+            if let Some(url) = crate::finance::finance_url(cfg).map(|_| format!("{}/places", crate::pairing::SERVER)) {
+                let mut body = json!({"query": arg("query")});
+                if let Some((lat, lon)) = at {
+                    (body["lat"], body["lon"]) = (json!(lat), json!(lon));
+                }
+                match post_json(http, &url, &cfg.llm.key, &[], &body) {
+                    Ok(v) if v["tempat"].as_array().is_some_and(|a| !a.is_empty()) => {
+                        return Ok(ToolOut::text(v["tempat"].to_string()));
+                    }
+                    Ok(_) => {}
+                    Err(e) => host.event(crate::Event::Log(format!("tempat lewat Google tidak bisa ({e}), pakai OpenStreetMap"))),
+                }
+            }
             // With a fix: a ~5 km box around the user; without: in the configured town (laptop), else as said.
-            let (q, bbox) = match (host.location(), &cfg.lokasi) {
+            let (q, bbox) = match (at, &cfg.lokasi) {
                 (Some((lat, lon)), _) => (arg("query"), Some(format!("{},{},{},{}", lon - 0.05, lat + 0.05, lon + 0.05, lat - 0.05))),
                 (None, Some(town)) => (format!("{} in {town}", arg("query")), None),
                 (None, None) => (arg("query"), None),
@@ -375,6 +391,42 @@ pub(crate) mod tests {
         cfg.lokasi = Some("Malang".into());
         run(&cfg, &osm, &FakeHost::default(), "cari_tempat", &json!({"query": "kafe"})).unwrap();
         assert!(last().contains("Malang"), "a configured town (laptop) still helps: {}", last());
+    }
+
+    /// The Sorarin server's /places (Google, with photos), or failing; OpenStreetMap otherwise.
+    struct Places(bool, Mutex<Vec<String>>);
+    impl Http for Places {
+        fn send(&self, _: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            self.1.lock().unwrap().push(format!("{url} {}", String::from_utf8_lossy(body)));
+            if url.ends_with("/places") {
+                return if self.0 {
+                    Ok((200, json!({"tempat": [{"nama": "Kopi Kenangan", "foto": "https://lh3.googleusercontent.com/p"}]}).to_string().into_bytes()))
+                } else {
+                    Ok((429, br#"{"error":"kuota gratis bulan ini habis"}"#.to_vec()))
+                };
+            }
+            Ok((200, br#"[{"name":"Warung","display_name":"Jl. A","type":"cafe","lat":"1","lon":"2"}]"#.to_vec()))
+        }
+        fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn signed_in_places_come_with_photos_and_fall_back_to_osm() {
+        let mut cfg = own_keys();
+        cfg.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
+        let here = FakeHost { at: Some((-7.6, 111.9)), ..Default::default() };
+        let net = Places(true, Default::default());
+        let out = run(&cfg, &net, &here, "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(out.text.contains("googleusercontent"), "{}", out.text);
+        assert!(net.1.lock().unwrap()[0].contains("\"lat\":-7.6"), "searched around the user");
+        let spent = Places(false, Default::default());
+        let out = run(&cfg, &spent, &here, "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(out.text.contains("Warung"), "the free quota spent: OpenStreetMap: {}", out.text);
+        let osm = Osm::default();
+        run(&own_keys(), &osm, &here, "cari_tempat", &json!({"query": "kafe"})).unwrap();
+        assert!(osm.0.lock().unwrap().iter().all(|u| !u.contains("/places")), "own keys: never the server");
     }
 
     /// A device with its own provider keys (not the Sorarin server).

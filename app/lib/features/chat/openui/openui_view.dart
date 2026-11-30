@@ -115,22 +115,41 @@ class _OpenUiViewState extends State<OpenUiView> {
       case 'Row':
         return Wrap(spacing: 12, runSpacing: 12, children: _kids(c, 0));
       case 'Card':
-        final title = _str(c, 0), sub = _str(c, 2);
+        final title = _str(c, 0), sub = _str(c, 2), image = _str(c, 3);
         return Card(
           margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                if (title != null) Text(title, style: t.textTheme.titleMedium),
-                if (sub != null)
-                  Text(sub, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                ..._kids(c, 1),
-              ],
-            ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (image != null) _photo(image, height: 160, radius: 0),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    if (title != null) Text(title, style: t.textTheme.titleMedium),
+                    if (sub != null)
+                      Text(sub, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                    ..._kids(c, 1),
+                  ],
+                ),
+              ),
+            ],
           ),
+        );
+      case 'Image':
+        final url = _str(c, 0), caption = _str(c, 1);
+        if (url == null) return null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            _photo(url, height: 180),
+            if (caption != null)
+              Text(caption, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          ],
         );
       case 'Text':
         final s = _str(c, 0);
@@ -247,6 +266,22 @@ class _OpenUiViewState extends State<OpenUiView> {
         );
     }
     return null;
+  }
+
+  /// A photo from the web (https only); nothing when it cannot load.
+  Widget _photo(String url, {required double height, double radius = 12}) {
+    if (!url.startsWith('https://')) return const SizedBox.shrink();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Image.network(
+        url,
+        height: height,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        cacheHeight: (height * 3).round(),
+        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      ),
+    );
   }
 
   String _cell(OuValue x) => switch (_v(x)) {

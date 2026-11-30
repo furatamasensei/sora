@@ -45,4 +45,11 @@ chart = BarChart(["Makan", "Transport"], [820000, 250000])
     expect(splitUi('Sedang ditulis\n```openui\nroot = Ca').$2, '\nroot = Ca');
     expect(splitUi('tanpa ui').$2, isNull);
   });
+
+  testWidgets('a place card shows its photo and opens Maps', (t) async {
+    final acts = await show(t, 'root = Card("Kopi Kenangan", [Button("Buka di Maps", @OpenUrl("https://maps.google.com/?cid=1"))], null, "https://lh3.googleusercontent.com/p")');
+    expect(find.byType(Image), findsOneWidget);
+    await t.tap(find.text('Buka di Maps'));
+    expect(acts, [('url', 'https://maps.google.com/?cid=1')]);
+  });
 }

@@ -45,3 +45,16 @@ A real release key, or Play App Signing, gets its own Android client with that c
   `masuk Google gagal: canceled [16] Account reauth failed`.
 - Desktop: the browser opens Google, then returns to the app.
 - Calendar: allowing Calendar access in the app; the server log shows the code traded without error.
+
+## 5. Places (photos of places for `cari_tempat`)
+
+1. **APIs & Services → Library**: enable **Places API (New)** (a billing account must be linked even within the free
+   usage).
+2. **Credentials → Create credentials → API key**, restrict it to **Places API (New)**.
+3. `server/.env` and the deployed server: `GOOGLE_PLACES_KEY=…` (the key never goes into the app).
+
+Cost: only Text Search **Pro** fields are asked for (name, address, location, Maps link, photos; no rating or hours,
+which bill as Enterprise) and a photo for the first 3 places. The server counts calls per month (`places_usage`) and
+stops at Google's free caps, 5,000 searches and 1,000 photos (checked 2026-11-30 on
+developers.google.com/maps/billing-and-pricing/pricing); past them `cari_tempat` uses OpenStreetMap.
+
