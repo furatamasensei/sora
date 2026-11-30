@@ -42,5 +42,15 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('pesan 199'), findsOneWidget);
     expect(shown(), isFalse);
+
+    // far up again, then another conversation opens: at its newest message, no button
+    await t.fling(find.text('pesan 199'), const Offset(0, 3000), 3000);
+    await t.pumpAndSettle();
+    expect(shown(), isTrue);
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    cubit.emit(cubit.state.copyWith(session: 'lain'));
+    await t.pumpAndSettle();
+    expect(shown(), isFalse, reason: 'not left over from the last conversation');
+    expect(find.text('pesan 199'), findsOneWidget);
   });
 }

@@ -66,7 +66,13 @@ class _ChatViewState extends State<ChatView> {
         child: IgnoreKeyboard(
           child: Stack(
             children: [
-              BlocBuilder<ChatCubit, ChatState>(
+              BlocConsumer<ChatCubit, ChatState>(
+                // another conversation opens at its newest message, without the button left from the last one
+                listenWhen: (a, b) => a.session != b.session,
+                listener: (context, s) {
+                  if (_scroll.hasClients) _scroll.jumpTo(0);
+                  _away.value = false;
+                },
                 buildWhen: (a, b) => a.messages != b.messages,
                 builder: (context, s) {
                   final m = s.messages;
