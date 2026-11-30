@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sora/features/chat/view/reply_text.dart';
 
 void main() {
-  Future<void> show(WidgetTester t, String text) =>
-      t.pumpWidget(MaterialApp(home: Scaffold(body: ReplyText(text))));
+  Future<void> show(WidgetTester t, String text) => t.pumpWidget(MaterialApp(home: Scaffold(body: ReplyText(text))));
 
   testWidgets('markdown shows as rich text: bold, list items, no raw marks', (t) async {
     await show(t, 'Sudah aku catat:\n\n- **Rp18.000** kopi\n- roti\n\nPakai `keuangan`.');

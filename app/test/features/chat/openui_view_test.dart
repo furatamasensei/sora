@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sora/features/chat/openui/openui_view.dart';
 import 'package:sora/features/chat/view/reply_text.dart';
@@ -80,5 +81,33 @@ c = Card("C", [])''');
     );
     expect(t.getTopLeft(find.text('B')).dy, t.getTopLeft(find.text('A')).dy, reason: 'same row');
     expect(t.getTopLeft(find.text('B')).dx, greaterThan(t.getTopLeft(find.text('A')).dx));
+  });
+
+  testWidgets('while streaming, children named but not written yet are skeletons; afterwards they are left out', (
+    t,
+  ) async {
+    Future<void> draw(bool streaming) => t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OpenUiView('root = Carousel([a, b, c])\na = Card("A", [])', onAction: (_, _) {}, streaming: streaming),
+        ),
+      ),
+    );
+    await draw(true);
+    expect(find.text('A'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ou-skeleton')), findsNWidgets(2), reason: 'all three places at once');
+    await draw(false);
+    expect(
+      find.byKey(const ValueKey('ou-skeleton')),
+      findsNothing,
+      reason: 'a name never written is a mistake, not a wait',
+    );
+  });
+
+  testWidgets('a place without a photo keeps the layout and the Maps button', (t) async {
+    final acts = await show(t, 'root = Place("Warung", "Jl. B", null, null, "https://maps.google.com/?cid=2")');
+    expect(find.byIcon(TablerIcons.mapPin), findsOneWidget, reason: 'the placeholder');
+    await t.tap(find.text('Buka di Maps'));
+    expect(acts, [('url', 'https://maps.google.com/?cid=2')]);
   });
 }

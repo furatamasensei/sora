@@ -10,9 +10,13 @@ import 'openui_lang.dart';
 typedef OuAction = void Function(String kind, String value);
 
 class OpenUiView extends StatefulWidget {
-  const OpenUiView(this.source, {super.key, required this.onAction});
+  const OpenUiView(this.source, {super.key, required this.onAction, this.streaming = false});
   final String source;
   final OuAction onAction;
+
+  /// The block is still arriving: a child named but not written yet is drawn as a skeleton, so a list whose length
+  /// is known shows all its places at once instead of growing one by one.
+  final bool streaming;
 
   @override
   State<OpenUiView> createState() => _OpenUiViewState();
@@ -74,7 +78,50 @@ class _OpenUiViewState extends State<OpenUiView> {
   /// `$name` in a text becomes that field's value.
   String _fill(String s) => s.replaceAllMapped(RegExp(r'\$([A-Za-z_][A-Za-z0-9_]*)'), (m) => _vars[m[1]] ?? m[0]!);
 
-  List<Widget> _kids(OuCall c, int i) => [for (final x in _list(c, i)) ?_node(x)];
+  List<Widget> _kids(OuCall c, int i) => [
+    if (_arg(c, i) case OuList(:final items))
+      for (final x in items)
+        if (x is OuRef && _v(x) == null && widget.streaming) _skeleton() else ?_node(x),
+  ];
+
+  /// A photo's place when there is none (or it failed to load): the layout stays the same.
+  Widget _noPhoto(double height) {
+    final s = Theme.of(context).colorScheme;
+    return Container(
+      height: height,
+      color: s.surfaceContainerHighest,
+      child: Icon(TablerIcons.mapPin, size: 32, color: s.onSurfaceVariant),
+    );
+  }
+
+  /// Where a component will be once it has arrived.
+  Widget _skeleton() {
+    final fill = Theme.of(context).colorScheme.surfaceContainerHighest;
+    Widget bar(double w) => Container(
+      height: 12,
+      width: w,
+      decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(6)),
+    );
+    return Card(
+      key: const ValueKey('ou-skeleton'),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(height: 120, color: fill),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [bar(140), bar(100), bar(180)],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   // --- actions ---
 
@@ -163,6 +210,46 @@ class _OpenUiViewState extends State<OpenUiView> {
             if (caption != null)
               Text(caption, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
           ],
+        );
+      case 'Place':
+        // one place, always the same layout so a row of them lines up: photo (or its placeholder), name, info,
+        // address in two lines, and the Maps button
+        final name = _str(c, 0), addr = _str(c, 1), info = _str(c, 2), photo = _str(c, 3), maps = _str(c, 4);
+        if (name == null) return null;
+        final muted = t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant);
+        return Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              photo != null ? _photo(photo, height: 150, radius: 0) : _noPhoto(150),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 6,
+                  children: [
+                    Text(name, style: t.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(info ?? '', style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    SizedBox(
+                      // two lines tall even when the address needs one
+                      height: MediaQuery.textScalerOf(context)
+                          .scale((muted?.fontSize ?? 12) * (muted?.height ?? 1.34) * 2),
+                      child: Text(addr ?? '', style: muted, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    ),
+                    const SizedBox(height: 4),
+                    FilledButton.tonal(
+                      onPressed: maps != null && maps.startsWith('https://')
+                          ? () => widget.onAction('url', maps)
+                          : null,
+                      child: const Text('Buka di Maps'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
       case 'Text':
         final s = _str(c, 0);
@@ -299,7 +386,10 @@ class _OpenUiViewState extends State<OpenUiView> {
             width: double.infinity,
             fit: BoxFit.cover,
             cacheHeight: (height * 3).round(),
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            errorBuilder: (_, _, _) => _noPhoto(height),
+            // the photo's place stays while it downloads
+            loadingBuilder: (_, child, p) =>
+                p == null ? child : Container(height: height, color: t.colorScheme.surfaceContainerHighest),
           ),
           if (author != null)
             Positioned(

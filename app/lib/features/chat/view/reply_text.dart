@@ -60,7 +60,13 @@ class _ReplyTextState extends State<ReplyText> {
             children: [for (final n in _nodes) _block(context, n, base)],
           ),
         ),
-        if (ui != null && widget.onAction != null) OpenUiView(ui, onAction: widget.onAction!),
+        if (ui != null && widget.onAction != null)
+          OpenUiView(
+            ui,
+            onAction: widget.onAction!,
+            // no closing fence after the block yet: still arriving
+            streaming: !widget.text.substring(widget.text.indexOf('```openui') + 9).contains('```'),
+          ),
       ],
     );
   }

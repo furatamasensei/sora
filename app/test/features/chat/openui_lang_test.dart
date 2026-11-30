@@ -38,8 +38,7 @@ cfg = {mode: "x", "n": 2}
   });
 
   test('while streaming, the unfinished statement and unknown names are simply missing', () {
-    final p = parseOpenUi('root = Card("Ringkasan", [a, b])\na = Stat("Total", "Rp1')
-      ..toString();
+    final p = parseOpenUi('root = Card("Ringkasan", [a, b])\na = Stat("Total", "Rp1')..toString();
     expect(p.statements.keys, ['root'], reason: 'the open string is not a statement yet');
     final kids = ((p.statements['root']! as OuCall).args[1] as OuList).items.map(p.resolve);
     expect(kids, [null, null], reason: 'references not defined yet resolve to nothing');

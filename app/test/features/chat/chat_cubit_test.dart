@@ -9,7 +9,12 @@ import 'package:sora/src/bindings/bindings.dart';
 
 class FakeRater {
   final sent = <Map<String, String>>[];
-  Future<bool> call({required String message, required String rating, required String question, required String answer}) async {
+  Future<bool> call({
+    required String message,
+    required String rating,
+    required String question,
+    required String answer,
+  }) async {
     sent.add({'message': message, 'rating': rating, 'question': question, 'answer': answer});
     return true;
   }
@@ -116,7 +121,13 @@ void main() {
   test('an opened conversation shows its turns; a new one starts empty', () async {
     cubit.open('old');
     expect(bridge.calls, ['open:old']);
-    events.add(ev('session', session: 'old', turns: '[{"role":"user","text":"nama kucingku Milo"},{"role":"assistant","text":"Oke."}]'));
+    events.add(
+      ev(
+        'session',
+        session: 'old',
+        turns: '[{"role":"user","text":"nama kucingku Milo"},{"role":"assistant","text":"Oke."}]',
+      ),
+    );
     await flush();
     expect(cubit.state.session, 'old');
     expect(cubit.state.messages.map((m) => (m.fromUser, m.text)), [(true, 'nama kucingku Milo'), (false, 'Oke.')]);
@@ -136,7 +147,12 @@ void main() {
     final reply = cubit.state.messages.last;
     expect(reply.text, 'Sandinya rahasia123.', reason: 'the screen shows the real note');
     await cubit.rate(reply, 'down');
-    expect(rater.sent.single, {'message': 'talk_1', 'rating': 'down', 'question': 'sandi wifi?', 'answer': 'Sandinya [rahasia].'});
+    expect(rater.sent.single, {
+      'message': 'talk_1',
+      'rating': 'down',
+      'question': 'sandi wifi?',
+      'answer': 'Sandinya [rahasia].',
+    });
     expect(cubit.state.messages.last.rating, 'down');
     await cubit.rate(cubit.state.messages.last, 'up');
     expect(cubit.state.messages.last.rating, 'up', reason: 'changeable');
