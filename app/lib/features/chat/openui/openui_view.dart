@@ -1,5 +1,6 @@
 // Draws a parsed OpenUI Lang block with the app's own widgets (theme colours, Material components). Unknown
 // components, missing references and wrong arguments are left out quietly: the block may still be streaming.
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
@@ -396,16 +397,17 @@ class _OpenUiViewState extends State<OpenUiView> {
       borderRadius: BorderRadius.circular(radius),
       child: Stack(
         children: [
-          Image.network(
-            src,
+          // kept on disk: a reopened conversation shows its photos without downloading them again
+          CachedNetworkImage(
+            imageUrl: src,
             height: height,
             width: double.infinity,
             fit: BoxFit.cover,
-            cacheHeight: (height * 3).round(),
-            errorBuilder: (_, _, _) => _noPhoto(height),
+            memCacheHeight: (height * 3).round(),
+            errorWidget: (_, _, _) => _noPhoto(height),
             // the photo's place stays while it downloads
-            loadingBuilder: (_, child, p) =>
-                p == null ? child : Container(height: height, color: t.colorScheme.surfaceContainerHighest),
+            placeholder: (_, _) => Container(height: height, color: t.colorScheme.surfaceContainerHighest),
+            fadeInDuration: const Duration(milliseconds: 200),
           ),
           if (author != null)
             Positioned(
