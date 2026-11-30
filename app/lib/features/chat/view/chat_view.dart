@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/config.dart';
@@ -240,7 +241,14 @@ class _Row extends StatelessWidget {
               else if (m.status == ReplyStatus.failed)
                 Text(m.text, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error))
               else
-                ReplyText(m.text, style: t.textTheme.bodyLarge),
+                ReplyText(
+                  m.text,
+                  style: t.textTheme.bodyLarge,
+                  // the UI block's taps: a message to Sora, or a link in the browser
+                  onAction: (kind, value) => kind == 'url'
+                      ? launchUrl(Uri.parse(value), mode: LaunchMode.externalApplication)
+                      : context.read<ChatCubit>().send(value),
+                ),
               if (m.status == ReplyStatus.stopped)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -295,7 +303,7 @@ class _Actions extends StatelessWidget {
           visualDensity: VisualDensity.compact,
           icon: Icon(TablerIcons.copy, size: 18, color: c),
           onPressed: () {
-            Clipboard.setData(ClipboardData(text: message.text));
+            Clipboard.setData(ClipboardData(text: splitUi(message.text).$1)); // the words, not the UI markup
             ScaffoldMessenger.of(context)
                 .showSnackBar(const SnackBar(content: Text('Disalin'), duration: Duration(seconds: 1)));
           },

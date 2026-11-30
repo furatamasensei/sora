@@ -1,0 +1,48 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sora/features/chat/openui/openui_view.dart';
+import 'package:sora/features/chat/view/reply_text.dart';
+
+void main() {
+  Future<List<(String, String)>> show(WidgetTester t, String src) async {
+    final acts = <(String, String)>[];
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: OpenUiView(src, onAction: (k, v) => acts.add((k, v)))))));
+    await t.pump();
+    return acts;
+  }
+
+  testWidgets('a card with a stat, a progress bar and a chart draws with the app widgets', (t) async {
+    await show(t, '''
+root = Card("Pengeluaran November", [total, bud, chart])
+total = Stat("Total", "Rp1.240.000", "naik 8%")
+bud = Progress("Anggaran makan", 0.82, "Rp820rb dari Rp1jt")
+chart = BarChart(["Makan", "Transport"], [820000, 250000])
+''');
+    expect(find.text('Pengeluaran November'), findsOneWidget);
+    expect(find.text('Rp1.240.000'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Makan'), findsOneWidget, reason: 'the chart axis label');
+  });
+
+  testWidgets('chips and a form send their answer to Sora', (t) async {
+    final acts = await show(t, 'root = Stack([pick, f])\npick = Chips(["Makan & Minum", "Belanja"])\n'
+        'f = Form([amt], Button("Simpan", @ToAssistant("Anggaran makan jadi \$amt")))\namt = Input("amt", "Jumlah", "1000000")');
+    await t.tap(find.text('Belanja'));
+    await t.enterText(find.byType(EditableText), '750000');
+    await t.tap(find.text('Simpan'));
+    expect(acts, [('send', 'Belanja'), ('send', 'Anggaran makan jadi 750000')]);
+  });
+
+  testWidgets('a block still streaming draws what is complete, unknown parts are left out', (t) async {
+    await show(t, 'root = Card("Ringkasan", [a, b, x])\na = Stat("Total", "Rp5")\nx = Bogus("?")\nb = Stat("Rata', );
+    expect(find.text('Ringkasan'), findsOneWidget);
+    expect(find.text('Rp5'), findsOneWidget);
+    expect(find.text('?'), findsNothing);
+  });
+
+  test('the reply text and its UI block are told apart', () {
+    expect(splitUi('Ini ringkasannya.\n```openui\nroot = Text("x")\n```\nMau dirinci?'), ('Ini ringkasannya.\n\nMau dirinci?', '\nroot = Text("x")\n'));
+    expect(splitUi('Sedang ditulis\n```openui\nroot = Ca').$2, '\nroot = Ca');
+    expect(splitUi('tanpa ui').$2, isNull);
+  });
+}

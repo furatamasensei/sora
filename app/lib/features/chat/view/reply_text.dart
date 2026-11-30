@@ -1,19 +1,35 @@
 // Sora's replies are light markdown (paragraphs, lists, bold, inline code, links): drawn as rich text, parsed once per
-// text change (a streaming reply re-parses only itself).
+// text change (a streaming reply re-parses only itself). A ```openui block under the text is drawn as UI.
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 
+import '../openui/openui_view.dart';
+
+/// The reply's text, and its ```openui block (null = none; an unclosed one is still streaming).
+(String, String?) splitUi(String t) {
+  final i = t.indexOf('```openui');
+  if (i < 0) return (t, null);
+  final after = t.substring(i + '```openui'.length);
+  final j = after.indexOf('```');
+  final text = t.substring(0, i) + (j < 0 ? '' : after.substring(j + 3));
+  return (text.trim(), j < 0 ? after : after.substring(0, j));
+}
+
 class ReplyText extends StatefulWidget {
-  const ReplyText(this.text, {super.key, this.style});
+  const ReplyText(this.text, {super.key, this.style, this.onAction});
   final String text;
   final TextStyle? style;
+
+  /// What the UI block's buttons, chips and forms ask (null = the block is not drawn).
+  final OuAction? onAction;
 
   @override
   State<ReplyText> createState() => _ReplyTextState();
 }
 
 class _ReplyTextState extends State<ReplyText> {
-  late List<md.Node> _nodes = _parse(widget.text);
+  late var _split = splitUi(widget.text);
+  late List<md.Node> _nodes = _parse(_split.$1);
 
   // encodeHtml off: drawn as text, so "&" stays "&" (it showed as "&amp;", seen)
   static List<md.Node> _parse(String t) =>
@@ -22,18 +38,30 @@ class _ReplyTextState extends State<ReplyText> {
   @override
   void didUpdateWidget(ReplyText old) {
     super.didUpdateWidget(old);
-    if (old.text != widget.text) _nodes = _parse(widget.text);
+    if (old.text != widget.text) {
+      final was = _split.$1;
+      _split = splitUi(widget.text);
+      if (_split.$1 != was) _nodes = _parse(_split.$1);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final base = widget.style ?? DefaultTextStyle.of(context).style;
-    return SelectionArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [for (final n in _nodes) _block(context, n, base)],
-      ),
+    final ui = _split.$2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        SelectionArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [for (final n in _nodes) _block(context, n, base)],
+          ),
+        ),
+        if (ui != null && widget.onAction != null) OpenUiView(ui, onAction: widget.onAction!),
+      ],
     );
   }
 
