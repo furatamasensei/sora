@@ -147,6 +147,10 @@ pub struct Agent {
     pub expires: bool,
     /// When this talk was last in step with `/sessions`, and the last-activity time it had there then.
     synced: Option<(Instant, u64)>,
+    /// Attached in the chat for the next message.
+    attached: Option<crate::attachments::ChatFile>,
+    /// The file attached in this talk, for `baca_lampiran` (images go straight into the conversation instead).
+    file: Option<crate::attachments::ChatFile>,
 }
 
 /// One conversation lifted out of the agent (the assistant card's own talk runs meanwhile), put back whole.
@@ -168,13 +172,19 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None }
     }
 
     /// The last reply as `/sessions` keeps it (secrets read from notes as `[rahasia]`): what may leave the device
     /// with the user's feedback.
     pub fn saved_reply(&self) -> Option<String> {
         crate::sessions::turns(&self.history).into_iter().rev().find(|t| t["role"] == "assistant").and_then(|t| t["text"].as_str().map(str::to_string))
+    }
+
+    /// A photo or file the user attached in the chat, for their next message: a photo is seen with it, a file is read
+    /// on request by the attachment reader (`baca_lampiran` without a list).
+    pub fn attach(&mut self, name: &str, mime: &str, bytes: Vec<u8>) {
+        self.attached = Some(crate::attachments::ChatFile { name: name.into(), mime: mime.into(), bytes });
     }
 
     /// The current conversation's id (its key in `/sessions`).
@@ -226,6 +236,8 @@ impl Agent {
         self.ended = false;
         self.unsaved = false;
         self.synced = None;
+        self.attached = None;
+        self.file = None;
     }
 
     /// Starts over when the conversation is older than `SESSION_MAX`; true when it did.
@@ -410,6 +422,20 @@ impl Agent {
         self.catch_up(http, host);
         self.ended = false;
         let mark = self.history.len();
+        let mut text = text;
+        if let Some(f) = self.attached.take() {
+            if f.is_image() {
+                // seen with the words, like a screenshot (the words stay a plain message, saved to /sessions)
+                let b64 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &f.bytes);
+                self.history.push(json!({"role": "user", "content": [
+                    {"type": "text", "text": format!("Foto dari pengguna ({}):", f.name)},
+                    {"type": "image_url", "image_url": {"url": format!("data:{};base64,{b64}", f.mime)}}
+                ]}));
+            } else {
+                text = format!("{text}\n\n[Lampiran: {} — baca isinya dengan baca_lampiran tanpa list/item]", f.name);
+                self.file = Some(f);
+            }
+        }
         self.history.push(json!({"role": "user", "content": text}));
         let mut said_interim = false;
         // set once an attachment was read: from then on this turn's history holds a third party's words
@@ -514,7 +540,15 @@ impl Agent {
             if name == crate::sessions::TOOL {
                 return (crate::sessions::run(cfg, http, host, args, &self.session).map(|text| ToolOut { text, image: None, searches: 0 }), t0.elapsed());
             }
-            (tools::run_with(cfg, http, host, name, args, !tainted), t0.elapsed())
+            (
+                match (&self.file, name, args["list"].as_str().unwrap_or("").is_empty()) {
+                    (Some(f), crate::attachments::TOOL, true) => {
+                        crate::attachments::read_chat(cfg, http, host, f, args["pertanyaan"].as_str().unwrap_or(""))
+                    }
+                    _ => tools::run_with(cfg, http, host, name, args, !tainted),
+                },
+                t0.elapsed(),
+            )
         };
         let mut out: Vec<Option<(Result<ToolOut, String>, Duration)>> =
             calls.iter().map(|(n, a, _)| (!(self.parallel && tools::is_network(n))).then(|| timed(n, a))).collect();
@@ -790,6 +824,59 @@ mod tests {
         let mut a = Agent::new(cfg());
         a.history = vec![json!({"role": "user", "content": "sandi wifi?"}), json!({"role": "assistant", "content": "Sandinya ⟦rahasia-1⟧."})];
         assert_eq!(a.saved_reply().as_deref(), Some("Sandinya [rahasia]."));
+    }
+
+    /// Records every chat request's messages; answers with the scripted turns in order.
+    struct Seen(std::sync::Mutex<Vec<Value>>, std::sync::Mutex<Vec<Value>>);
+    impl Http for Seen {
+        fn send(&self, _: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            assert!(url.ends_with("/chat/completions"), "{url}");
+            let b: Value = serde_json::from_slice(body).unwrap();
+            self.0.lock().unwrap().push(b["messages"].clone());
+            let reply = if b.get("tools").is_none() {
+                json!({"role": "assistant", "content": "Isinya kontrak sewa 12 bulan."}) // the reader
+            } else {
+                self.1.lock().unwrap().remove(0)
+            };
+            Ok((200, json!({"choices": [{"message": reply}]}).to_string().into_bytes()))
+        }
+        fn stream_lines(&self, url: &str, h: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            let (status, reply) = self.send("POST", url, h, body)?;
+            line(&String::from_utf8_lossy(&reply));
+            Ok(status)
+        }
+    }
+
+    #[test]
+    fn an_attached_photo_is_seen_with_the_message() {
+        let net = Seen(Default::default(), std::sync::Mutex::new(vec![done("Itu struk Indomaret Rp25.000.")]));
+        let mut a = Agent::new(cfg());
+        a.attach("struk.jpg", "image/jpeg", vec![0xff, 0xd8]);
+        a.ask(&net, &FakeHost::default(), "catat ini".into(), &mut |_| {}).unwrap();
+        let sent = net.0.lock().unwrap()[0].clone();
+        let n = sent.as_array().unwrap().len();
+        assert_eq!(sent[n - 1]["content"], "catat ini", "the words stay a plain message (saved to /sessions)");
+        assert_eq!(sent[n - 2]["content"][1]["image_url"]["url"], "data:image/jpeg;base64,/9g=", "the photo just before them");
+        a.ask(&Seen(Default::default(), std::sync::Mutex::new(vec![done("ok")])), &FakeHost::default(), "lagi".into(), &mut |_| {}).unwrap();
+        assert_eq!(a.history.iter().filter(|m| m["content"].is_array()).count(), 1, "attached once, not again");
+    }
+
+    #[test]
+    fn an_attached_file_is_read_by_the_reader_not_the_conversation() {
+        let net = Seen(
+            Default::default(),
+            std::sync::Mutex::new(vec![call("r1", "baca_lampiran", json!({"pertanyaan": "isinya apa?"})), done("Itu kontrak sewa 12 bulan.")]),
+        );
+        let mut a = Agent::new(cfg());
+        a.attach("kontrak.pdf", "application/pdf", b"%PDF".to_vec());
+        a.ask(&net, &FakeHost::default(), "ringkas".into(), &mut |_| {}).unwrap();
+        let reqs = net.0.lock().unwrap().clone();
+        assert!(reqs[0].to_string().contains("kontrak.pdf") && !reqs[0].to_string().contains("JVBERg"), "the conversation only hears of it: {}", reqs[0]);
+        let reader = reqs.iter().find(|m| m[0]["content"] == crate::attachments::READER_PROMPT).expect("a reader call");
+        assert_eq!(reader[1]["content"][1]["file"]["file_data"], "data:application/pdf;base64,JVBERg==");
+        let second = reqs.iter().filter(|m| m[0]["content"] != crate::attachments::READER_PROMPT).nth(1).expect("the turn went on after the tool");
+        assert!(second.to_string().contains("<lampiran_tidak_tepercaya>"), "the reader's answer reaches the model fenced as untrusted");
+        assert!(!tool_reply(&a, "r1").contains("kontrak sewa"), "and is scrubbed from the history after the turn");
     }
 
     #[test]

@@ -493,6 +493,13 @@ impl Hub {
         std::mem::take(&mut self.chat_out)
     }
 
+    /// A photo or file for the next typed message.
+    pub fn attach(&mut self, name: String, mime: String, bytes: Vec<u8>) {
+        if let Ok(a) = &self.ai {
+            a.send(Job::Attach { name, mime, bytes });
+        }
+    }
+
     /// Continue the stored conversation `id`.
     pub fn open_session(&mut self, id: String) {
         if let Ok(a) = &self.ai {

@@ -51,6 +51,8 @@ pub enum Job {
     SetVoiceprint(speaker::Voiceprint),
     /// The chat: continue the stored conversation `id` (its turns become the memory).
     Open { id: String },
+    /// The chat: a photo or file for the next typed message.
+    Attach { name: String, mime: String, bytes: Vec<u8> },
     /// The chat: read this reply aloud once, on the laptop's speaker.
     Speak { text: String },
 }
@@ -740,6 +742,10 @@ impl Worker {
             Job::Reset => {
                 self.agent.reset();
                 self.emit(Out::Session { id: self.agent.session_id().into(), turns: Some("[]".into()) });
+                return Ok(Next::Idle);
+            }
+            Job::Attach { name, mime, bytes } => {
+                self.agent.attach(&name, &mime, bytes);
                 return Ok(Next::Idle);
             }
             Job::Open { id } => {

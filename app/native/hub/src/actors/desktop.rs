@@ -1,5 +1,5 @@
 //! Owns the [`Hub`] on its own thread: applies UI commands, polls, and sends `UiView` snapshots.
-use crate::signals::{ApPiece, BlePiece, ChatEvent, ChatPiece, PhonePlay, PhotoBlob, ScanBlob, UiCommand, UiView, VoiceprintSaved};
+use crate::signals::{ApPiece, BlePiece, ChatEvent, ChatSend, ChatPiece, PhonePlay, PhotoBlob, ScanBlob, UiCommand, UiView, VoiceprintSaved};
 use rinf::{DartSignal, DartSignalBinary, RustSignal, RustSignalBinary};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -10,6 +10,8 @@ use sora_host::protocol::WifiStatus;
 
 enum Msg {
     Cmd(UiCommand),
+    /// A chat message with an attachment (text, name, mime, bytes).
+    Send(String, String, String, Vec<u8>),
     Wake,
 }
 
@@ -26,10 +28,18 @@ pub fn start() {
     }
     let (tx, rx) = mpsc::channel::<Msg>();
     let wake = tx.clone();
+    let send_tx = tx.clone();
     tokio::spawn(async move {
         let receiver = UiCommand::get_dart_signal_receiver();
         while let Some(pack) = receiver.recv().await {
             let _ = tx.send(Msg::Cmd(pack.message));
+        }
+    });
+    tokio::spawn(async move {
+        let receiver = ChatSend::get_dart_signal_receiver();
+        while let Some(p) = receiver.recv().await {
+            let s = p.message;
+            let _ = send_tx.send(Msg::Send(s.text, s.name, s.mime, p.binary));
         }
     });
     // Onboarding clips (the same signal the phone plays them with), straight to the speaker.
@@ -51,6 +61,12 @@ pub fn start() {
         loop {
             match rx.recv_timeout(Duration::from_millis(30)) {
                 Ok(Msg::Cmd(c)) => apply(&mut hub, c),
+                Ok(Msg::Send(text, name, mime, bytes)) => {
+                    if !name.is_empty() {
+                        hub.attach(name, mime, bytes);
+                    }
+                    hub.send_text(text);
+                }
                 Ok(Msg::Wake) | Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }

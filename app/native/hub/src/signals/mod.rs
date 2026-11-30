@@ -208,6 +208,15 @@ pub enum PhoneCommand {
     Stop,
 }
 
+/// A chat message with an attachment (phone and desktop): the binary is the file (a photo is seen with the message,
+/// a file is read on request by the attachment reader); `name` empty = no attachment.
+#[derive(Deserialize, DartSignalBinary)]
+pub struct ChatSend {
+    pub text: String,
+    pub name: String,
+    pub mime: String,
+}
+
 /// What was on screen when the assistant card opened: its visible text and the app's web link; the binary is a JPEG
 /// screenshot (empty when the screen is protected or screenshot access is off). Kept only while the card is open.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]

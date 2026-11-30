@@ -3,7 +3,7 @@
 //! replies, and a `PhoneView` for the UI ~10×/s. It listens only while it is the nearest brain (`Ear`:
 //! not linked to the glasses, which — or the laptop through them — are the brain whenever in reach), and
 //! it runs the voice model for the glasses, which can't (`VerifyGlasses`).
-use crate::signals::{AssistScreen, PhoneCommand, PhonePlay, PhoneVerdict, PhoneView, VoiceprintSaved};
+use crate::signals::{AssistScreen, ChatSend, PhoneCommand, PhonePlay, PhoneVerdict, PhoneView, VoiceprintSaved};
 use rinf::{DartSignal, DartSignalBinary, RustSignal};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -66,6 +66,8 @@ enum Cmd {
     AssistOpen,
     /// Typed in the card or the chat: a command without STT, answered silently.
     Typed(String),
+    /// A photo or file for the next typed message.
+    Attach(String, String, Vec<u8>),
     /// The card closed: the app's conversation comes back.
     AssistClose,
     /// Chat: a new empty conversation / continue a stored one / voice mode / read a reply aloud.
@@ -179,6 +181,18 @@ pub fn start() {
             }
         }
     });
+    // a chat message with an attachment: both through the same queue, so the file is there before the words
+    let send_tx = cmd_tx.clone();
+    tokio::spawn(async move {
+        let r = ChatSend::get_dart_signal_receiver();
+        while let Some(p) = r.recv().await {
+            let s = p.message;
+            if !s.name.is_empty() {
+                let _ = send_tx.send(Cmd::Attach(s.name, s.mime, p.binary));
+            }
+            let _ = send_tx.send(Cmd::Typed(s.text));
+        }
+    });
     tokio::spawn(async {
         let r = AssistScreen::get_dart_signal_receiver();
         while let Some(p) = r.recv().await {
@@ -283,6 +297,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             match c {
                 Cmd::StartEnroll => enroll = Some(vec![]),
                 Cmd::Typed(t) => typed = Some(t),
+                Cmd::Attach(name, mime, bytes) => agent.attach(&name, &mime, bytes),
                 // the gesture is the owner's own act: listen now (no wake word), their voice trusted for a while
                 Cmd::AssistOpen => {
                     // each card is its own talk; the app's conversation waits aside, untouched
