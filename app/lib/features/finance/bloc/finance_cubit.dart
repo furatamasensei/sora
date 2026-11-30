@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
 import '../data/categories.dart';
+import '../data/debt.dart';
 import '../data/demo_data.dart';
 import '../data/fin_filter.dart';
 import '../data/fin_stats.dart';
@@ -38,7 +39,13 @@ class FinanceState extends Equatable {
   /// Every tag used, for the filter.
   Set<String> get tags => {for (final t in data.txns.values) ...t.tags};
 
-  FinanceState copyWith({FinData? data, Map<String, Txn>? reading, FinFilter? filter, LoadStatus? status, String? message}) => FinanceState(
+  FinanceState copyWith({
+    FinData? data,
+    Map<String, Txn>? reading,
+    FinFilter? filter,
+    LoadStatus? status,
+    String? message,
+  }) => FinanceState(
     data: data ?? this.data,
     reading: reading ?? this.reading,
     filter: filter ?? this.filter,
@@ -59,7 +66,12 @@ class FinanceCubit extends Cubit<FinanceState> {
   FinanceCubit(this._repo, {DateTime Function()? clock, bool demo = false})
     : _clock = clock ?? DateTime.now,
       _demo = demo ? demoFinance((clock ?? DateTime.now)()) : null,
-      super(FinanceState(filter: _repo.filter, status: _repo.snapshot == null && !demo ? LoadStatus.loading : LoadStatus.ready)) {
+      super(
+        FinanceState(
+          filter: _repo.filter,
+          status: _repo.snapshot == null && !demo ? LoadStatus.loading : LoadStatus.ready,
+        ),
+      ) {
     emit(state.copyWith(data: _with(_repo.snapshot ?? const FinData())));
   }
   final FinanceRepository _repo;
@@ -77,7 +89,7 @@ class FinanceCubit extends Cubit<FinanceState> {
     if (d == null) return real;
     final ex = {...d.txns};
     _demoEdits.forEach((k, v) => v == null ? ex.remove(k) : ex[k] = v);
-    return FinData(txns: {...ex, ...real.txns}, budgets: real.budgets.isEmpty ? d.budgets : real.budgets, rules: real.rules);
+    return real.copyWith(txns: {...ex, ...real.txns}, budgets: real.budgets.isEmpty ? d.budgets : real.budgets);
   }
 
   static const saveFailed = 'Gagal menyimpan ke server';
@@ -104,13 +116,18 @@ class FinanceCubit extends Cubit<FinanceState> {
     final fresh = await _repo.fetch();
     if (isClosed) return;
     // records still waiting to be sent stay on screen over what the server knows
-    final mine = {for (final id in _unsent) if (state.data.txns[id] != null) id: state.data.txns[id]!};
-    emit(fresh == null
-        ? state.copyWith(status: cached == null && state.data.txns.isEmpty ? LoadStatus.failed : LoadStatus.ready)
-        : state.copyWith(
-            data: _with(FinData(txns: {...fresh.data.txns, ...mine}, budgets: fresh.data.budgets, rules: fresh.data.rules)),
-            status: LoadStatus.ready,
-          ));
+    final mine = {
+      for (final id in _unsent)
+        if (state.data.txns[id] != null) id: state.data.txns[id]!,
+    };
+    emit(
+      fresh == null
+          ? state.copyWith(status: cached == null && state.data.txns.isEmpty ? LoadStatus.failed : LoadStatus.ready)
+          : state.copyWith(
+              data: _with(fresh.data.copyWith(txns: {...fresh.data.txns, ...mine})),
+              status: LoadStatus.ready,
+            ),
+    );
     await _retry();
   }
 
@@ -133,7 +150,7 @@ class FinanceCubit extends Cubit<FinanceState> {
   void _put(String id, Txn? t) {
     final txns = {...state.data.txns};
     t == null ? txns.remove(id) : txns[id] = t;
-    emit(state.copyWith(data: FinData(txns: txns, budgets: state.data.budgets, rules: state.data.rules)));
+    emit(state.copyWith(data: state.data.copyWith(txns: txns)));
   }
 
   int _n = 0;
@@ -170,7 +187,11 @@ class FinanceCubit extends Cubit<FinanceState> {
     final old = state.data.txns[id];
     if (old == null || old == t) return;
     final teach = old.cat != t.cat && (t.merchant ?? '').trim().isNotEmpty;
-    await _change({id: t.copyWith(updated: _stamp)}, rules: teach ? {ruleId(t.merchant!): t.cat} : const {}, merchant: t.merchant);
+    await _change(
+      {id: t.copyWith(updated: _stamp)},
+      rules: teach ? {ruleId(t.merchant!): t.cat} : const {},
+      merchant: t.merchant,
+    );
   }
 
   Future<void> delete(String id) => _change({id: null});
@@ -181,12 +202,118 @@ class FinanceCubit extends Cubit<FinanceState> {
     if ((before.budgets[cat] ?? 0) == (amount < 0 ? 0 : amount)) return;
     final budgets = {...before.budgets};
     amount <= 0 ? budgets.remove(cat) : budgets[cat] = amount;
-    emit(state.copyWith(data: FinData(txns: before.txns, budgets: budgets, rules: before.rules)));
-    final ok = await _repo.saveAll({budgetId(cat): amount <= 0 ? null : {'budget': true, 'cat': cat, 'amount': amount}});
+    emit(state.copyWith(data: before.copyWith(budgets: budgets)));
+    final ok = await _repo.saveAll({
+      budgetId(cat): amount <= 0 ? null : {'budget': true, 'cat': cat, 'amount': amount},
+    });
     if (ok || isClosed) return;
     final undo = {...state.data.budgets};
     before.budgets[cat] == null ? undo.remove(cat) : undo[cat] = before.budgets[cat]!;
-    emit(state.copyWith(data: FinData(txns: state.data.txns, budgets: undo, rules: state.data.rules), message: saveFailed));
+    emit(
+      state.copyWith(
+        data: state.data.copyWith(budgets: undo),
+        message: saveFailed,
+      ),
+    );
+  }
+
+  // --- debts (specs/006-debts): a debt and its mirror money records go in one save ---
+
+  /// "Sisa Rp…": a payment larger than what is left is refused with this.
+  static String tooMuch(int left) => 'Lebih dari sisanya. Sisa ${rupiah(left)}';
+
+  int _p = 0;
+  String _payId() => 'p${_clock().millisecondsSinceEpoch}_${_p++}';
+
+  /// Saves debt `id` as `d` (null deletes it), replacing its mirror records; rolled back when the server refuses.
+  Future<bool> _debt(String id, Debt? d) async {
+    final before = state.data;
+    final old = before.debts[id]?.mirrors(id) ?? const <String, Txn>{};
+    final mirrors = d?.mirrors(id) ?? const <String, Txn>{};
+    final txns = {...before.txns}
+      ..removeWhere((k, _) => old.containsKey(k))
+      ..addAll(mirrors);
+    final debts = {...before.debts};
+    d == null ? debts.remove(id) : debts[id] = d;
+    emit(
+      state.copyWith(
+        data: before.copyWith(txns: txns, debts: debts),
+      ),
+    );
+    final ok = await _repo.saveAll({
+      for (final k in old.keys) k: null, // the ones still there are written again below
+      id: d?.toJson(),
+      for (final e in mirrors.entries) e.key: e.value.toJson(),
+    });
+    if (ok || isClosed) return ok;
+    final undoTxns = {...state.data.txns}
+      ..removeWhere((k, _) => mirrors.containsKey(k))
+      ..addAll(old);
+    final undoDebts = {...state.data.debts};
+    before.debts[id] == null ? undoDebts.remove(id) : undoDebts[id] = before.debts[id]!;
+    emit(
+      state.copyWith(
+        data: state.data.copyWith(txns: undoTxns, debts: undoDebts),
+        message: saveFailed,
+      ),
+    );
+    return false;
+  }
+
+  /// A new debt; its id.
+  Future<String> addDebt(Debt d) async {
+    final id = 'd${_clock().millisecondsSinceEpoch}';
+    await _debt(id, d.copyWith(updated: _stamp));
+    return id;
+  }
+
+  /// A payment on debt `id`; an error to show when it is refused (more than what is left).
+  Future<String?> payDebt(String id, int amount, {String? at}) async {
+    final d = state.data.debts[id];
+    if (d == null) return null;
+    if (amount <= 0) return 'Isi jumlahnya';
+    if (amount > d.left) return tooMuch(d.left);
+    await _debt(
+      id,
+      d.copyWith(
+        pays: [
+          ...d.pays,
+          Payment(id: _payId(), amount: amount, at: at ?? today),
+        ],
+        updated: _stamp,
+      ),
+    );
+    return null;
+  }
+
+  /// Paid off: a final payment for what is left.
+  Future<void> settleDebt(String id) async {
+    final d = state.data.debts[id];
+    if (d != null && d.left > 0) await payDebt(id, d.left);
+  }
+
+  /// An edit; refused when the amount would fall below what was already paid.
+  Future<String?> editDebt(String id, Debt d) async {
+    if (d.amount < d.paid) return 'Tidak boleh kurang dari yang sudah dibayar (${rupiah(d.paid)})';
+    await _debt(id, d.copyWith(updated: _stamp));
+    return null;
+  }
+
+  Future<void> deleteDebt(String id) => _debt(id, null);
+
+  Future<void> deletePayment(String id, String payId) async {
+    final d = state.data.debts[id];
+    if (d != null)
+      await _debt(
+        id,
+        d.copyWith(
+          pays: [
+            for (final p in d.pays)
+              if (p.id != payId) p,
+          ],
+          updated: _stamp,
+        ),
+      );
   }
 
   void setFilter(FinFilter f) {
@@ -207,14 +334,17 @@ class FinanceCubit extends Cubit<FinanceState> {
         return null;
       }
     }
+
     final (att, read) = await (
       safe(() => _repo.uploadReceipt(bytes, mime)),
       safe(() => _repo.classifier.readReceipt(bytes, mime, today: today, rules: state.data.rules)),
     ).wait;
     if (isClosed) return;
     if (att == null) _photos[id] = (bytes, mime); // kept until it uploads
-    final t = (read ?? Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', note: 'Struk'))
-        .copyWith(att: () => att, updated: _stamp);
+    final t = (read ?? Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', note: 'Struk')).copyWith(
+      att: () => att,
+      updated: _stamp,
+    );
     emit(state.copyWith(reading: {...state.reading}..remove(id)));
     final ok = await _change({id: t});
     if (isClosed) return;
@@ -231,12 +361,19 @@ class FinanceCubit extends Cubit<FinanceState> {
     final wasRules = {for (final k in rules.keys) k: state.data.rules[k]};
     final txns = {...state.data.txns};
     changes.forEach((k, v) => v == null ? txns.remove(k) : txns[k] = v);
-    emit(state.copyWith(data: FinData(txns: txns, budgets: state.data.budgets, rules: {...state.data.rules, ...rules})));
+    emit(
+      state.copyWith(
+        data: state.data.copyWith(txns: txns, rules: {...state.data.rules, ...rules}),
+      ),
+    );
     // example records change on this phone only
     for (final k in changes.keys.where(_isDemo)) {
       _demoEdits[k] = changes[k];
     }
-    changes = {for (final e in changes.entries) if (!_isDemo(e.key)) e.key: e.value};
+    changes = {
+      for (final e in changes.entries)
+        if (!_isDemo(e.key)) e.key: e.value,
+    };
     if (changes.isEmpty && rules.isEmpty) return false;
     final sending = {..._unsent};
     final ok = await _repo.saveAll({
@@ -262,7 +399,12 @@ class FinanceCubit extends Cubit<FinanceState> {
     }
     final r = {...state.data.rules};
     wasRules.forEach((k, v) => v == null ? r.remove(k) : r[k] = v);
-    emit(state.copyWith(data: FinData(txns: now, budgets: state.data.budgets, rules: r), message: kept ? keptOffline : saveFailed));
+    emit(
+      state.copyWith(
+        data: state.data.copyWith(txns: now, rules: r),
+        message: kept ? keptOffline : saveFailed,
+      ),
+    );
     return false;
   }
 }

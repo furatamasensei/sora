@@ -8,7 +8,8 @@ import '../../../core/network/api_client.dart';
 import 'categories.dart';
 import 'txn.dart';
 
-const _rules = '''
+const _rules =
+    '''
 Kategori pengeluaran: ${'Makan & Minum, Belanja Harian, Transportasi, Tagihan & Utilitas, Tempat Tinggal, Kesehatan, Pendidikan, Hiburan, Langganan, Belanja, Keluarga, Sosial & Donasi, Cicilan & Utang, Tabungan & Investasi, Lainnya'}.
 Kategori pemasukan: Gaji, Bonus, Usaha, Investasi, Transfer Masuk, Lainnya.
 Panduan: makanan siap saji, kopi, jajan, ojek makanan (GoFood/GrabFood) = Makan & Minum; kebutuhan dapur, toiletries, minimarket/supermarket (Indomaret, Alfamart) = Belanja Harian; ojek/taksi online, bensin, parkir, tol, KRL = Transportasi; listrik/PLN, air, internet, pulsa, BPJS, pajak = Tagihan & Utilitas; kos/sewa = Tempat Tinggal; Netflix/Spotify/gym/aplikasi bulanan = Langganan; marketplace, pakaian, gadget = Belanja; paylater/cicilan/pinjaman = Cicilan & Utang.
@@ -19,14 +20,18 @@ class Classifier {
   final ApiClient _api;
 
   Future<String?> _ask(List<Object> content, {int maxTokens = 400}) async {
-    final r = await _api.send('POST', '/v1/openrouter/chat/completions', body: {
-      'model': soraModel,
-      'max_tokens': maxTokens,
-      'temperature': 0,
-      'messages': [
-        {'role': 'user', 'content': content},
-      ],
-    });
+    final r = await _api.send(
+      'POST',
+      '/v1/openrouter/chat/completions',
+      body: {
+        'model': soraModel,
+        'max_tokens': maxTokens,
+        'temperature': 0,
+        'messages': [
+          {'role': 'user', 'content': content},
+        ],
+      },
+    );
     if (!r.ok || r.data is! Map) return null;
     final c = (((r.data as Map)['choices'] as List?)?.firstOrNull as Map?)?['message']?['content'];
     return c is String ? c : null;
@@ -39,7 +44,8 @@ class Classifier {
     final reply = await _ask([
       {
         'type': 'text',
-        'text': '$_rules\nTransaksi ${t.income ? 'pemasukan' : 'pengeluaran'} Rp${t.amount}: "${t.label}".\n'
+        'text':
+            '$_rules\nTransaksi ${t.income ? 'pemasukan' : 'pengeluaran'} Rp${t.amount}: "${t.label}".\n'
             'Balas HANYA JSON: {"cat": "<kategori>", "need": true|false}',
       },
     ], maxTokens: 60);
@@ -50,15 +56,24 @@ class Classifier {
 
   /// A receipt photo as one spending record (dated today when the receipt shows no date); null when it can't be
   /// read or the network is down.
-  Future<Txn?> readReceipt(Uint8List bytes, String mime, {required String today, Map<String, String> rules = const {}}) async {
+  Future<Txn?> readReceipt(
+    Uint8List bytes,
+    String mime, {
+    required String today,
+    Map<String, String> rules = const {},
+  }) async {
     final reply = await _ask([
       {
         'type': 'text',
-        'text': 'Baca struk belanja ini. $_rules\nBalas HANYA JSON: {"merchant": "<nama toko>", "date": "YYYY-MM-DD"|null, '
+        'text':
+            'Baca struk belanja ini. $_rules\nBalas HANYA JSON: {"merchant": "<nama toko>", "date": "YYYY-MM-DD"|null, '
             '"total": <rupiah utuh yang dibayar>, "method": "tunai"|"debit"|"kredit"|"ewallet"|"transfer"|null, '
             '"items": [{"name": "<nama>", "qty": <n>, "price": <total baris rupiah>, "cat": "<kategori>", "need": true|false}]}',
       },
-      {'type': 'image_url', 'image_url': {'url': 'data:$mime;base64,${base64Encode(bytes)}'}},
+      {
+        'type': 'image_url',
+        'image_url': {'url': 'data:$mime;base64,${base64Encode(bytes)}'},
+      },
     ], maxTokens: 1500);
     return reply == null ? null : parseReceipt(reply, today: today, rules: rules);
   }
@@ -85,7 +100,11 @@ class Classifier {
   }
 
   /// A number the model wrote as a number or as text ("45000", "45.000").
-  static num? _num(Object? v) => v is num ? v : v is String ? num.tryParse(v.replaceAll('.', '').replaceAll(',', '.').trim()) : null;
+  static num? _num(Object? v) => v is num
+      ? v
+      : v is String
+      ? num.tryParse(v.replaceAll('.', '').replaceAll(',', '.').trim())
+      : null;
 
   static Txn? parseReceipt(String reply, {required String today, Map<String, String> rules = const {}}) {
     try {
@@ -122,7 +141,10 @@ class Classifier {
     final top = byCat.entries.fold<MapEntry<String, int>?>(null, (b, e) => b == null || e.value > b.value ? e : b)?.key;
     final cat = learned ?? top ?? guessCategory(merchant ?? '', income: false)?.cat ?? 'Lainnya';
     // needs when most of the money went to needs
-    final needs = [for (final i in (m['items'] as List?) ?? const []) if (i is Map && i['need'] == true) _num(i['price']) ?? 0];
+    final needs = [
+      for (final i in (m['items'] as List?) ?? const [])
+        if (i is Map && i['need'] == true) _num(i['price']) ?? 0,
+    ];
     final needShare = total == 0 ? 0 : needs.fold<num>(0, (s, p) => s + p) / total;
     final date = m['date'] is String && DateTime.tryParse(m['date'] as String) != null ? m['date'] as String : today;
     return Txn(

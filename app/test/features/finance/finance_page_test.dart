@@ -26,7 +26,12 @@ void main() {
     when(repo.cached).thenAnswer((_) async => data);
     when(() => repo.saveFilter(any())).thenAnswer((_) async {});
     when(repo.fetch).thenAnswer((_) async => (data: data, stale: false));
-    await t.pumpWidget(RepositoryProvider<FinanceRepository>.value(value: repo, child: MaterialApp(home: FinancePage(demo: demo))));
+    await t.pumpWidget(
+      RepositoryProvider<FinanceRepository>.value(
+        value: repo,
+        child: MaterialApp(home: FinancePage(demo: demo)),
+      ),
+    );
     await t.pumpAndSettle();
   }
 
@@ -42,7 +47,15 @@ void main() {
       FinData(
         txns: {
           't1': Txn(type: 'in', amount: 8000000, cat: 'Gaji', at: day(0)),
-          't2': Txn(type: 'out', amount: 25000, cat: 'Makan & Minum', at: day(0), merchant: 'Bakso Pak Kumis', need: false, src: 'sora'),
+          't2': Txn(
+            type: 'out',
+            amount: 25000,
+            cat: 'Makan & Minum',
+            at: day(0),
+            merchant: 'Bakso Pak Kumis',
+            need: false,
+            src: 'sora',
+          ),
         },
         budgets: const {'Makan & Minum': 20000},
       ),
@@ -61,7 +74,19 @@ void main() {
     await show(t, const FinData(), demo: true);
     t.view.physicalSize = const Size(400, 6000);
     await t.pumpAndSettle();
-    for (final title in ['Insight', 'Arus kas', 'Saldo berjalan', 'Pengeluaran per kategori', 'Anggaran', 'Kebutuhan vs keinginan', 'Kalender pengeluaran', 'Pola hari', 'Toko teratas', 'Pengeluaran terbesar', 'Tagihan & langganan rutin']) {
+    for (final title in [
+      'Insight',
+      'Arus kas',
+      'Saldo berjalan',
+      'Pengeluaran per kategori',
+      'Anggaran',
+      'Kebutuhan vs keinginan',
+      'Kalender pengeluaran',
+      'Pola hari',
+      'Toko teratas',
+      'Pengeluaran terbesar',
+      'Tagihan & langganan rutin',
+    ]) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
     for (final p in ['3 bulan', 'Tahun ini']) {

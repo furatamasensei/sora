@@ -23,7 +23,11 @@ void main() {
   });
 
   test('a zero-amount draft adds no empty category slice', () {
-    final s = FinStats.of([const Txn(type: 'out', amount: 0, cat: 'Lainnya', at: '2026-11-24')], const FinFilter(), now);
+    final s = FinStats.of(
+      [const Txn(type: 'out', amount: 0, cat: 'Lainnya', at: '2026-11-24')],
+      const FinFilter(),
+      now,
+    );
     expect(s.spendingByCat, isEmpty);
   });
 
@@ -32,11 +36,18 @@ void main() {
   });
 
   test('receipt numbers as strings still parse; garbage never throws; discount lines are dropped', () {
-    final t = Classifier.parseReceipt('{"merchant": "A", "total": "45000", "items": [{"name": "x", "qty": "2", "price": "45000", "cat": "Belanja Harian"}, {"name": "Diskon", "price": -5000}]}', today: '2026-11-24')!;
+    final t = Classifier.parseReceipt(
+      '{"merchant": "A", "total": "45000", "items": [{"name": "x", "qty": "2", "price": "45000", "cat": "Belanja Harian"}, {"name": "Diskon", "price": -5000}]}',
+      today: '2026-11-24',
+    )!;
     expect((t.amount, t.items.length, t.items.first.qty), (45000, 1, 2));
     expect(Classifier.parseReceipt('{"total": {"x": 1}, "items": "no"}', today: '2026-11-24'), isNull);
     expect(Classifier.parseCategory('{"cat": "Hiburan", "need": "ya"}', income: false)?.need, isNull);
-    final learned = Classifier.parseReceipt('{"merchant": "A", "total": 10}', today: '2026-11-24', rules: {'m_a': 'Gaji'})!;
+    final learned = Classifier.parseReceipt(
+      '{"merchant": "A", "total": 10}',
+      today: '2026-11-24',
+      rules: {'m_a': 'Gaji'},
+    )!;
     expect(learned.cat, isNot('Gaji'));
   });
 
@@ -70,7 +81,14 @@ void main() {
     test('a receipt read offline keeps its photo and uploads it later', () async {
       online = false;
       when(() => repo.uploadReceipt(any(), any())).thenAnswer((_) async => online ? 'a9' : null);
-      when(() => cls.readReceipt(any(), any(), today: any(named: 'today'), rules: any(named: 'rules'))).thenAnswer((_) async => null);
+      when(
+        () => cls.readReceipt(
+          any(),
+          any(),
+          today: any(named: 'today'),
+          rules: any(named: 'rules'),
+        ),
+      ).thenAnswer((_) async => null);
       final c = FinanceCubit(repo, clock: () => now);
       await c.addReceipt(Uint8List(3), 'image/jpeg');
       expect(c.state.data.txns.values.single.src, 'struk');
@@ -91,26 +109,56 @@ void main() {
     test('a receipt says at once that it is being read, then what was saved', () async {
       final read = Completer<Txn?>();
       when(() => repo.uploadReceipt(any(), any())).thenAnswer((_) async => 'a1');
-      when(() => cls.readReceipt(any(), any(), today: any(named: 'today'), rules: any(named: 'rules'))).thenAnswer((_) => read.future);
+      when(
+        () => cls.readReceipt(
+          any(),
+          any(),
+          today: any(named: 'today'),
+          rules: any(named: 'rules'),
+        ),
+      ).thenAnswer((_) => read.future);
       final c = FinanceCubit(repo, clock: () => now);
       final done = c.addReceipt(Uint8List(3), 'image/jpeg');
       await Future<void>.delayed(Duration.zero);
       expect(c.state.message, FinanceCubit.readingReceipt);
-      read.complete(const Txn(type: 'out', amount: 42500, cat: 'Belanja Harian', at: '2026-11-25', merchant: 'Laskar Buah', src: 'struk'));
+      read.complete(
+        const Txn(
+          type: 'out',
+          amount: 42500,
+          cat: 'Belanja Harian',
+          at: '2026-11-25',
+          merchant: 'Laskar Buah',
+          src: 'struk',
+        ),
+      );
       await done;
       expect(c.state.message, 'Tersimpan: Laskar Buah Rp42.500');
     });
 
     test('a receipt reader that throws still leaves a record', () async {
       when(() => repo.uploadReceipt(any(), any())).thenAnswer((_) async => 'a1');
-      when(() => cls.readReceipt(any(), any(), today: any(named: 'today'), rules: any(named: 'rules'))).thenThrow(StateError('bad'));
+      when(
+        () => cls.readReceipt(
+          any(),
+          any(),
+          today: any(named: 'today'),
+          rules: any(named: 'rules'),
+        ),
+      ).thenThrow(StateError('bad'));
       final c = FinanceCubit(repo, clock: () => now);
       await c.addReceipt(Uint8List(3), 'image/jpeg');
       expect((c.state.reading.isEmpty, c.state.data.txns.length), (true, 1));
     });
 
     test('example records sit among the real ones: edited on the phone only, new records saved', () async {
-      when(repo.fetch).thenAnswer((_) async => (data: FinData(txns: {'t9': const Txn(type: 'out', amount: 7, cat: 'Lainnya', at: '2026-11-24')}), stale: false));
+      when(repo.fetch).thenAnswer(
+        (_) async => (
+          data: FinData(
+            txns: {'t9': const Txn(type: 'out', amount: 7, cat: 'Lainnya', at: '2026-11-24')},
+          ),
+          stale: false,
+        ),
+      );
       final c = FinanceCubit(repo, clock: () => now, demo: true);
       expect(c.state.data.txns.length, greaterThan(100), reason: 'shown from the first frame');
       await c.load();

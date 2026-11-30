@@ -12,7 +12,13 @@ import '../../data/fin_stats.dart';
 
 Future<void> openFilterSheet(BuildContext context, FinanceCubit cubit) {
   final sheet = _FilterSheet(cubit); // one instance, as in openBudgetSheet
-  return showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true, builder: (_) => sheet);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => sheet,
+  );
 }
 
 class _FilterSheet extends StatefulWidget {
@@ -45,11 +51,16 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   Set<String> _toggle(Set<String> s, String v) => s.contains(v) ? ({...s}..remove(v)) : {...s, v};
 
-  Widget _title(String s) => Padding(padding: const EdgeInsets.only(top: 18, bottom: 8), child: Text(s, style: Theme.of(context).textTheme.labelLarge));
+  Widget _title(String s) => Padding(
+    padding: const EdgeInsets.only(top: 18, bottom: 8),
+    child: Text(s, style: Theme.of(context).textTheme.labelLarge),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final cats = [...{if (_f.type != 'in') ...outCats, if (_f.type != 'out') ...inCats}];
+    final cats = [
+      ...{if (_f.type != 'in') ...outCats, if (_f.type != 'out') ...inCats},
+    ];
     final tags = widget.cubit.state.tags.toList()..sort();
     return KeyboardInset(
       child: SingleChildScrollView(
@@ -107,7 +118,10 @@ class _FilterSheetState extends State<_FilterSheet> {
             _title('Kebutuhan / keinginan'),
             SegmentedButton<bool?>(
               emptySelectionAllowed: true,
-              segments: const [ButtonSegment(value: true, label: Text('Kebutuhan')), ButtonSegment(value: false, label: Text('Keinginan'))],
+              segments: const [
+                ButtonSegment(value: true, label: Text('Kebutuhan')),
+                ButtonSegment(value: false, label: Text('Keinginan')),
+              ],
               selected: {?_f.need},
               onSelectionChanged: (s) => _set(_f.copyWith(need: () => s.firstOrNull)),
             ),
@@ -117,11 +131,19 @@ class _FilterSheetState extends State<_FilterSheet> {
               runSpacing: 8,
               children: [
                 for (final e in methods.entries)
-                  FilterChip(label: Text(e.value), selected: _f.methods.contains(e.key), onSelected: (_) => _set(_f.copyWith(methods: _toggle(_f.methods, e.key)))),
+                  FilterChip(
+                    label: Text(e.value),
+                    selected: _f.methods.contains(e.key),
+                    onSelected: (_) => _set(_f.copyWith(methods: _toggle(_f.methods, e.key))),
+                  ),
               ],
             ),
             _title('Toko / keterangan'),
-            TextField(controller: _merchant, decoration: const InputDecoration(hintText: 'mis. Indomaret'), onChanged: (v) => _set(_f.copyWith(merchant: v))),
+            TextField(
+              controller: _merchant,
+              decoration: const InputDecoration(hintText: 'mis. Indomaret'),
+              onChanged: (v) => _set(_f.copyWith(merchant: v)),
+            ),
             _title('Nominal'),
             Row(
               children: [
@@ -161,14 +183,22 @@ class _FilterSheetState extends State<_FilterSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final t in tags) FilterChip(label: Text('#$t'), selected: _f.tags.contains(t), onSelected: (_) => _set(_f.copyWith(tags: _toggle(_f.tags, t)))),
+                  for (final t in tags)
+                    FilterChip(
+                      label: Text('#$t'),
+                      selected: _f.tags.contains(t),
+                      onSelected: (_) => _set(_f.copyWith(tags: _toggle(_f.tags, t))),
+                    ),
                 ],
               ),
             ],
             _title('Hari'),
             SegmentedButton<bool?>(
               emptySelectionAllowed: true,
-              segments: const [ButtonSegment(value: false, label: Text('Hari kerja')), ButtonSegment(value: true, label: Text('Akhir pekan'))],
+              segments: const [
+                ButtonSegment(value: false, label: Text('Hari kerja')),
+                ButtonSegment(value: true, label: Text('Akhir pekan')),
+              ],
               selected: {?_f.weekend},
               onSelectionChanged: (s) => _set(_f.copyWith(weekend: () => s.firstOrNull)),
             ),
@@ -177,7 +207,11 @@ class _FilterSheetState extends State<_FilterSheet> {
               spacing: 8,
               children: [
                 for (final (k, l) in const [('sora', 'Sora'), ('manual', 'Manual'), ('struk', 'Foto struk')])
-                  FilterChip(label: Text(l), selected: _f.sources.contains(k), onSelected: (_) => _set(_f.copyWith(sources: _toggle(_f.sources, k)))),
+                  FilterChip(
+                    label: Text(l),
+                    selected: _f.sources.contains(k),
+                    onSelected: (_) => _set(_f.copyWith(sources: _toggle(_f.sources, k))),
+                  ),
               ],
             ),
           ],
@@ -190,7 +224,13 @@ class _FilterSheetState extends State<_FilterSheet> {
 Future<void> openBudgetSheet(BuildContext context, FinanceCubit cubit) {
   // One instance: the sheet's route calls `builder` again on every keyboard frame, and a new widget rebuilt all fields.
   final sheet = _BudgetSheet(cubit);
-  return showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true, builder: (_) => sheet);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => sheet,
+  );
 }
 
 class _BudgetSheet extends StatelessWidget {
@@ -202,44 +242,44 @@ class _BudgetSheet extends StatelessWidget {
     final budgets = cubit.state.data.budgets;
     return KeyboardInset(
       child: ListView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-      children: [
-        Row(
-          children: [
-            Text('Anggaran bulanan', style: Theme.of(context).textTheme.titleMedium),
-            const Tooltip(
-              message: 'Batas pengeluaran per bulan untuk tiap kategori. Untuk periode selain bulanan, anggaran disesuaikan dengan jumlah harinya.',
-              triggerMode: TooltipTriggerMode.tap,
-              child: Padding(padding: EdgeInsets.all(6), child: Icon(Icons.info_outline, size: 16)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        for (final c in outCats.where((c) => c != 'Tabungan & Investasi'))
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                Icon(catIcon(c), size: 18, color: catColor(c)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(c)),
-                SizedBox(
-                  width: 140,
-                  child: TextFormField(
-                    initialValue: budgets[c]?.toString() ?? '',
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    textAlign: TextAlign.right,
-                    decoration: const InputDecoration(prefixText: 'Rp ', hintText: '—', isDense: true),
-                    onFieldSubmitted: (v) => cubit.setBudget(c, int.tryParse(v) ?? 0),
-                    onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                    onChanged: (v) => _debounced(c, v),
-                  ),
-                ),
-              ],
-            ),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        children: [
+          Row(
+            children: [
+              Text('Anggaran bulanan', style: Theme.of(context).textTheme.titleMedium),
+              const Tooltip(
+                message: 'Batas pengeluaran per bulan untuk tiap kategori. Untuk periode selain bulanan, anggaran disesuaikan dengan jumlah harinya.',
+                triggerMode: TooltipTriggerMode.tap,
+                child: Padding(padding: EdgeInsets.all(6), child: Icon(Icons.info_outline, size: 16)),
+              ),
+            ],
           ),
-      ],
+          const SizedBox(height: 8),
+          for (final c in outCats.where((c) => c != 'Tabungan & Investasi'))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Icon(catIcon(c), size: 18, color: catColor(c)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(c)),
+                  SizedBox(
+                    width: 140,
+                    child: TextFormField(
+                      initialValue: budgets[c]?.toString() ?? '',
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      textAlign: TextAlign.right,
+                      decoration: const InputDecoration(prefixText: 'Rp ', hintText: '—', isDense: true),
+                      onFieldSubmitted: (v) => cubit.setBudget(c, int.tryParse(v) ?? 0),
+                      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+                      onChanged: (v) => _debounced(c, v),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

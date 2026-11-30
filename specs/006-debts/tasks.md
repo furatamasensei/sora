@@ -28,13 +28,13 @@ money arithmetic here.
 - [X] T003 [P] Core: add the `"Pinjaman"` category in `core/src/finance.rs`, accepted for both `in` and `out`
   mirror records. Make the `summary` action skip it (income, spending, by category, budgets). Extend the
   finance tests: a Pinjaman txn leaves the summary unchanged.
-- [ ] T004 [P] App model: add `Debt` and `Payment` in `app/lib/features/finance/data/debt.dart`:
+- [X] T004 [P] App model: add `Debt` and `Payment` in `app/lib/features/finance/data/debt.dart`:
   - parse and serialize exactly the contract shape;
   - `paid`, `left`, `settled`, `late(today)` as in data-model.md Debt derived values.
 
   In `app/lib/features/finance/data/txn.dart`, `FinData` parses `debt: true` entries into `debts`, and `Txn`
   keeps its `debt` link.
-- [ ] T005 [P] App stats: `FinStats` in `app/lib/features/finance/data/fin_stats.dart` leaves
+- [X] T005 [P] App stats: `FinStats` in `app/lib/features/finance/data/fin_stats.dart` leaves
   `cat == 'Pinjaman'` out of every total, by-category, budget and insight. The transaction list still shows
   them. Test in `app/test/features/finance/fin_stats_test.dart`.
 
@@ -76,7 +76,7 @@ money arithmetic here.
 **Goal**: see, add, pay, settle, edit and delete by hand.
 **Independent test**: quickstart §3.
 
-- [ ] T010 [US3] Cubit actions in `app/lib/features/finance/bloc/finance_cubit.dart`: `addDebt`, `payDebt`,
+- [X] T010 [US3] Cubit actions in `app/lib/features/finance/bloc/finance_cubit.dart`: `addDebt`, `payDebt`,
   `settleDebt`, `editDebt`, `deleteDebt`, `deletePayment`.
   - Each builds the same entries as the core (contracts/finance-entries.md "One change, one request") in one
     `saveAll`.
@@ -92,7 +92,7 @@ money arithmetic here.
   - Follow `txn_sheet.dart`'s look.
 - [ ] T013 [US3] Third tab "Hutang Piutang" in `app/lib/features/finance/view/finance_page.dart`, with the add
   button opening the debt sheet on that tab.
-- [ ] T014 [US3] Tests in `app/test/features/finance/debt_test.dart`:
+- [X] T014 [US3] Tests in `app/test/features/finance/debt_test.dart`:
   - remaining amounts after pays/edits/deletes (SC-002);
   - the cubit's PUT for each action matches the contract table;
   - over-payment refused.
