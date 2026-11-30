@@ -53,6 +53,7 @@ class _SoraAppState extends State<SoraApp> {
       RepositoryProvider.value(value: s.notes),
       RepositoryProvider.value(value: s.finance),
       RepositoryProvider.value(value: s.glasses),
+      RepositoryProvider.value(value: s.sessions),
     ],
     child: MultiBlocProvider(
       providers: [

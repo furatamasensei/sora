@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../chat/view/session_list.dart';
+
 /// The menu: every page off the home screen.
 class HomeDrawer extends StatelessWidget {
   const HomeDrawer({super.key});
@@ -23,6 +25,7 @@ class HomeDrawer extends StatelessWidget {
     child: SafeArea(
       child: ListView(
         children: [
+          const SessionList(),
           for (final (icon, title, path) in _items)
             // only a phone scans a computer's QR
             if (path != '/link-computer' || Platform.isAndroid)

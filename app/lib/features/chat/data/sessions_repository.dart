@@ -1,0 +1,48 @@
+// The account's stored conversations (`/sessions`, sealed per account; the Rust agent writes them after each turn)
+// for the drawer's list, and the team-readable feedback on a reply.
+import '../../../core/network/api_client.dart';
+
+class SessionSummary {
+  const SessionSummary({required this.id, required this.title, required this.updated, required this.device});
+  final String id;
+
+  /// The first thing the user said, trimmed.
+  final String title;
+
+  /// Last activity, Unix seconds.
+  final int updated;
+  final String device;
+}
+
+class SessionsRepository {
+  SessionsRepository(this._api);
+  final ApiClient _api;
+
+  /// Newest activity first; null when the list could not be read (signed out, offline).
+  Future<List<SessionSummary>?> list() async {
+    final r = await _api.get('/sessions');
+    if (!r.ok || r.data is! Map) return null;
+    return summarize((r.data as Map).cast<String, Object?>());
+  }
+
+  /// The `/sessions` body as the drawer lists it.
+  static List<SessionSummary> summarize(Map<String, Object?> all) {
+    final out = <SessionSummary>[];
+    for (final MapEntry(:key, :value) in all.entries) {
+      if (value is! Map) continue;
+      final turns = (value['turns'] as List?) ?? const [];
+      final first = turns.whereType<Map>().where((t) => t['role'] == 'user').map((t) => '${t['text']}'.trim()).firstOrNull;
+      if (first == null || first.isEmpty) continue; // nothing said yet
+      final started = (value['started'] as num?)?.toInt() ?? 0;
+      out.add(
+        SessionSummary(
+          id: key,
+          title: first.length > 60 ? '${first.substring(0, 59).trimRight()}…' : first,
+          updated: (value['updated'] as num?)?.toInt() ?? started,
+          device: '${value['device'] ?? ''}',
+        ),
+      );
+    }
+    return out..sort((a, b) => b.updated.compareTo(a.updated));
+  }
+}
