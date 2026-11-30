@@ -11,7 +11,6 @@ serde_json = "1.0.154"
 ureq = { version = "3.5.2", optional = true }
 tract-onnx = { version = "0.23", optional = true }
 sonora = { version = "0.3", optional = true }
-workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [features]
 ureq = ["dep:ureq"]
@@ -20,3 +19,8 @@ aec = ["dep:sonora"]
 
 [dev-dependencies]
 ureq = "3.5.2"
+
+# The workspace's unified features (server, desktop, phone) must not reach the glasses firmware (ESP-IDF), which
+# builds this crate outside the workspace: tokio signal/net and rustls+ring do not compile there.
+[target.'cfg(not(target_os = "espidf"))'.dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

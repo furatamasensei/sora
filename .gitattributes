@@ -1,0 +1,2 @@
+# ESP-IDF reads these on Windows too: CRLF made Kconfig ignore every option (Bluetooth off, the build failed)
+firmware/sdkconfig.defaults text eol=lf
