@@ -200,7 +200,11 @@ impl Agent {
              konfirmasi untuk hal yang sudah jelas diucapkan. ⟦rahasia-N⟧ adalah rahasia pengguna (sandi, PIN, nomor \
              kartu) yang disembunyikan darimu: pakai apa adanya, jangan menebak isinya.\n\
              - keuangan saat pengguna menyebut uang masuk/keluar (\"tadi beli kopi 18 ribu\", \"gajian\"): langsung catat, \
-             pilih kategori yang paling tepat, ubah nominal ucapan ke rupiah utuh; juga untuk ringkasan/anggaran.\n\
+             pilih kategori yang paling tepat, ubah nominal ucapan ke rupiah utuh; juga untuk ringkasan/anggaran. \
+             Struk, nota, atau bukti bayar/transfer (di layar, foto, kamera) yang diminta disimpan atau dicatat, juga kalau \
+             pengguna bilang \"masukin ke todo/catatan\", dicatat lewat keuangan (toko, tanggal di struk, nominal), bukan \
+             daftar atau catatan; bilang bahwa kamu mencatatnya di Keuangan. Kalau hasilnya `sudah_ada`, bilang transaksi itu \
+             sudah tercatat dan jangan catat ulang.\n\
              - akhiri_percakapan saat pengguna bermaksud menyudahi obrolan, dalam bahasa atau cara apa pun \
              (\"udahan dulu\", \"that's all, thanks\", \"matur nuwun, wis\"); lalu pamit singkat.\n\
              - sesi_lama saat pengguna menanyakan hal dari obrolan sebelumnya (tiap wake word memulai obrolan baru).\n\

@@ -40,7 +40,8 @@ pub fn spec() -> Value {
             "at": s("add/update: the day, YYYY-MM-DD (default today); \"kemarin\" = yesterday."),
             "from": s("list/summary: first day YYYY-MM-DD (default the 1st of this month)."),
             "to": s("list/summary: last day YYYY-MM-DD (default today)."),
-            "query": s("list: words to find in merchant or note.")
+            "query": s("list: words to find in merchant or note."),
+            "ulang": {"type": "boolean", "description": "add: true only when the user says it is another purchase than one already recorded (same shop, day and amount)."}
         }, "required": ["action"]}}})
 }
 
@@ -150,6 +151,26 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
             }
             let mut m = json!({"type": kind, "amount": amount, "cat": cat, "at": today, "src": "sora"});
             fill(&mut m);
+            // the same shop, day and amount is the same purchase (a receipt already in Keuangan): say so, add nothing,
+            // unless the user says it is another one (`ulang`)
+            let shop = arg("merchant").to_lowercase();
+            if !shop.is_empty() && args["ulang"].as_bool() != Some(true) {
+                let day = |v: &Value| v["at"].as_str().unwrap_or("").chars().take(10).collect::<String>();
+                let same = all.iter().find(|(_, o)| {
+                    is_txn(o)
+                        && o["type"] == m["type"]
+                        && o["amount"] == m["amount"]
+                        && day(o) == day(&m)
+                        && o["merchant"].as_str().is_some_and(|x| x.trim().to_lowercase() == shop)
+                });
+                if let Some((k, o)) = same {
+                    return Ok(json!({
+                        "sudah_ada": brief(k, o),
+                        "catatan": "Sudah tercatat, tidak dicatat ulang. Bilang ke pengguna; tambahkan lagi (ulang: true) hanya kalau dia bilang ini pembelian lain."
+                    })
+                    .to_string());
+                }
+            }
             let tag: u32 = format!("{amount}{}", arg("note")).bytes().fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) % 10_000;
             let mut id = format!("t{}_{tag}", now.max(0) * 1000);
             // the same thing twice in one second (two coffees) is two records
@@ -341,6 +362,27 @@ mod tests {
         assert_eq!(srv.0.lock().unwrap().len(), 3, "two coffees in one second are two records");
         let r = v(run(json!({"action": "add", "amount": 5000, "at": "2026-11-03T08:30"})));
         assert_eq!(r["added"]["at"], "2026-11-03T08:30");
+    }
+
+    /// Seen: a receipt already in Keuangan (photographed earlier) was recorded again from the screen.
+    #[test]
+    fn the_same_purchase_is_not_recorded_twice() {
+        let (cfg, srv, h) = setup();
+        let run = |a: Value| run(&cfg, &srv, &h, &a);
+        let receipt = json!({"action": "add", "amount": 42500, "cat": "Belanja Harian", "merchant": "Laskar Buah Nganjuk 1", "at": "2026-11-25"});
+        v(run(receipt.clone()));
+        let r = v(run(json!({"action": "add", "amount": 42500, "cat": "Belanja Harian", "merchant": "laskar buah nganjuk 1", "at": "2026-11-25"})));
+        assert_eq!(r["sudah_ada"]["amount"], 42500, "told, not added: {r}");
+        assert!(r.get("added").is_none());
+        assert_eq!(srv.0.lock().unwrap().len(), 1);
+        // a second purchase the user says is a new one
+        let mut again = receipt.clone();
+        again["ulang"] = json!(true);
+        assert!(v(run(again)).get("added").is_some());
+        // another day or another amount is another purchase
+        v(run(json!({"action": "add", "amount": 42500, "cat": "Belanja Harian", "merchant": "Laskar Buah Nganjuk 1", "at": "2026-11-26"})));
+        v(run(json!({"action": "add", "amount": 12000, "cat": "Belanja Harian", "merchant": "Laskar Buah Nganjuk 1", "at": "2026-11-25"})));
+        assert_eq!(srv.0.lock().unwrap().len(), 4);
     }
 
     #[test]
