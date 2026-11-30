@@ -318,12 +318,20 @@ impl Agent {
         )
     }
 
-    fn chat(&self, http: &dyn Http, host: &dyn Host) -> Result<Value, String> {
+    /// One LLM call. `force`: the tool this step must call (a slash command's first step); `note`: a line for the model
+    /// on this turn only (never in the saved talk).
+    fn chat(&self, http: &dyn Http, host: &dyn Host, force: Option<&str>, note: Option<&str>) -> Result<Value, String> {
         let town = host.location_cached().and_then(|(lat, lon)| self.towns.name(http, lat, lon));
         let mut messages = vec![json!({"role": "system", "content": self.system_prompt(host, town.as_deref())})];
         messages.extend(self.history.iter().cloned());
+        if let Some(n) = note {
+            messages.push(json!({"role": "system", "content": n}));
+        }
         let llm = &self.cfg.llm;
-        let body = json!({"model": llm.model, "messages": messages, "tools": tools::specs(&self.cfg, host)});
+        let mut body = json!({"model": llm.model, "messages": messages, "tools": tools::specs(&self.cfg, host)});
+        if let Some(t) = force {
+            body["tool_choice"] = json!({"type": "function", "function": {"name": t}});
+        }
         for l in request_lines("LLM", &llm.model, &messages) {
             host.event(Event::Log(l));
         }
@@ -436,6 +444,18 @@ impl Agent {
                 self.file = Some(f);
             }
         }
+        // a slash command: its tool first when this device has it, else Sora is told (on this turn only)
+        let (mut force, note) = match crate::slash::parse(&text) {
+            Some((c, _)) => {
+                let offered = |t: &str| tools::specs(&self.cfg, host).as_array().is_some_and(|a| a.iter().any(|s| s["function"]["name"] == t));
+                match c.tool {
+                    Some(t) if offered(t) => (Some(t), Some(format!("Perintah /{}: {}.", c.name, c.hint))),
+                    Some(_) => (None, Some(format!("Perintah /{}: fitur ini tidak ada di perangkat ini; bilang ke pengguna dengan singkat bahwa ini hanya bisa dari HP.", c.name))),
+                    None => (None, Some(format!("Perintah /{}: {}.", c.name, c.hint))),
+                }
+            }
+            None => (None, None),
+        };
         self.history.push(json!({"role": "user", "content": text}));
         let mut said_interim = false;
         // set once an attachment was read: from then on this turn's history holds a third party's words
@@ -443,7 +463,7 @@ impl Agent {
         for _ in 0..MAX_STEPS {
             host.event(Event::Status("berpikir…".into()));
             let t0 = Instant::now();
-            let msg = self.chat(http, host)?;
+            let msg = self.chat(http, host, force.take(), note.as_deref())?;
             host.event(Event::Log(format!("⏱ LLM {:.1} s", t0.elapsed().as_secs_f32())));
             if host.cancelled() {
                 self.history.truncate(mark);
@@ -877,6 +897,44 @@ mod tests {
         let second = reqs.iter().filter(|m| m[0]["content"] != crate::attachments::READER_PROMPT).nth(1).expect("the turn went on after the tool");
         assert!(second.to_string().contains("<lampiran_tidak_tepercaya>"), "the reader's answer reaches the model fenced as untrusted");
         assert!(!tool_reply(&a, "r1").contains("kontrak sewa"), "and is scrubbed from the history after the turn");
+    }
+
+    /// Records every chat request's body; answers with the scripted turns in order.
+    struct Bodies(std::sync::Mutex<Vec<Value>>, std::sync::Mutex<Vec<Value>>);
+    impl Http for Bodies {
+        fn send(&self, _: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            if !url.ends_with("/chat/completions") {
+                return Ok((200, b"{}".to_vec())); // the finance tool's own calls
+            }
+            self.0.lock().unwrap().push(serde_json::from_slice(body).unwrap());
+            Ok((200, json!({"choices": [{"message": self.1.lock().unwrap().remove(0)}]}).to_string().into_bytes()))
+        }
+        fn stream_lines(&self, url: &str, h: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            let (status, reply) = self.send("POST", url, h, body)?;
+            line(&String::from_utf8_lossy(&reply));
+            Ok(status)
+        }
+    }
+
+    #[test]
+    fn a_slash_command_forces_its_tool_on_the_first_step_only() {
+        let net = Bodies(Default::default(), std::sync::Mutex::new(vec![call("k1", "keuangan", json!({"action": "summary"})), done("Tercatat.")]));
+        let mut a = signed_in_agent(); // Keuangan is offered only when signed in
+        a.ask(&net, &FakeHost::default(), "/catat 25rb bakso".into(), &mut |_| {}).unwrap();
+        let bodies = net.0.lock().unwrap().clone();
+        assert_eq!(bodies[0]["tool_choice"], json!({"type": "function", "function": {"name": "keuangan"}}));
+        assert!(bodies[1].get("tool_choice").is_none(), "then Sora answers freely");
+    }
+
+    #[test]
+    fn a_phone_only_command_elsewhere_is_not_forced_and_sora_is_told() {
+        let net = Bodies(Default::default(), std::sync::Mutex::new(vec![done("Telepon cuma bisa dari HP.")]));
+        let mut a = Agent::new(cfg());
+        a.ask(&net, &FakeHost::default(), "/telepon ibu".into(), &mut |_| {}).unwrap();
+        let body = net.0.lock().unwrap()[0].clone();
+        assert!(body.get("tool_choice").is_none(), "no telepon tool here");
+        assert!(body["messages"].to_string().contains("tidak ada di perangkat ini"), "{}", body["messages"]);
+        assert_eq!(a.history[0]["content"], "/telepon ibu", "the note is not part of the saved talk");
     }
 
     #[test]

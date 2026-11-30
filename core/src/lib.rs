@@ -19,6 +19,7 @@ pub mod place;
 pub mod redact;
 pub mod resample;
 pub mod sessions;
+pub mod slash;
 pub mod speech;
 pub mod text;
 pub mod time;
