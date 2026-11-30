@@ -387,7 +387,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             CANCEL.store(false, Ordering::SeqCst);
             let (result, cut) = std::thread::scope(|sc| {
                 let h = sc.spawn(|| handle(&mut agent, &host, &http, &out, &mut stt, listen, u, &heard_seq));
-                let cut = barge_watch(m, || h.is_finished());
+                let cut = barge_watch(m, || h.is_finished(), |pcm| owner_follow_up(pcm.to_vec(), vp.as_ref()).is_some());
                 (h.join().unwrap_or_else(|_| Err("jawaban berhenti mendadak".into())), cut)
             });
             pending = cut;
@@ -412,9 +412,13 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
 
 /// While Sora thinks and speaks (until `finished`), keeps reading the echo-cancelled mic: speech over the
 /// audible reply cuts it (`CANCEL`) and that utterance comes back as the next command.
-fn barge_watch(m: &mut audio::Mic, finished: impl Fn() -> bool) -> Option<Utterance> {
+/// Only the owner cuts: seen in the card, a child talking over Sora cut her off, and only afterwards did the voice
+/// check say "bukan pemilik". The speech so far is checked every half second of voice until it passes.
+fn barge_watch(m: &mut audio::Mic, finished: impl Fn() -> bool, owner: impl Fn(&[i16]) -> bool) -> Option<Utterance> {
+    const STEP: usize = protocol::MIC_RATE as usize / 2;
     let mut v = Vad::default();
     let mut until = None;
+    let mut checked = 0; // voiced samples at the last owner check of this utterance
     // Sora has started speaking in this turn; and whether the utterance in progress began after that.
     let (mut reply_began, mut begun_over_reply) = (false, false);
     while !finished() || until.is_some_and(|t| Instant::now() < t) {
@@ -430,8 +434,16 @@ fn barge_watch(m: &mut audio::Mic, finished: impl Fn() -> bool) -> Option<Uttera
         reply_began |= speak_level() > 0.0;
         if v.speaking() && !was_speaking {
             begun_over_reply = reply_began;
+            checked = 0;
         }
-        if until.is_none() && crate::actors::barge::cut_in(speak_level() > 0.0, begun_over_reply, v.voiced()) {
+        if until.is_none()
+            && crate::actors::barge::cut_in(speak_level() > 0.0, begun_over_reply, v.voiced())
+            && v.voiced() >= checked + STEP
+            && {
+                checked = v.voiced();
+                owner(v.current())
+            }
+        {
             CANCEL.store(true, Ordering::SeqCst);
             until = Some(Instant::now() + LISTEN_FOR);
             v.hold(); // the owner keeps talking: a short pause must not end the command
