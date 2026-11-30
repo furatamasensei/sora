@@ -8,10 +8,14 @@ import 'package:flutter_quill/flutter_quill.dart' show FlutterQuillLocalizations
 import 'package:material_ui/material_ui.dart';
 
 /// For `MaterialApp.localizationsDelegates`.
-const flutterMaterialDelegates = <LocalizationsDelegate<Object>>[fm.DefaultMaterialLocalizations.delegate, FlutterQuillLocalizations.delegate];
+const flutterMaterialDelegates = <LocalizationsDelegate<Object>>[
+  fm.DefaultMaterialLocalizations.delegate,
+  FlutterQuillLocalizations.delegate,
+];
 
 /// For `MaterialApp.builder`: the app's current theme, also as package:flutter's.
-Widget withFlutterMaterial(BuildContext context, Widget child) => fm.Theme(data: _flutterTheme(Theme.of(context)), child: child);
+Widget withFlutterMaterial(BuildContext context, Widget child) =>
+    fm.Theme(data: _flutterTheme(Theme.of(context)), child: child);
 
 /// The app's theme in package:flutter's Material types.
 fm.ThemeData _flutterTheme(ThemeData t) {

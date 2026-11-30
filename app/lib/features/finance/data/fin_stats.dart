@@ -1,4 +1,5 @@
 // Everything the dashboard shows, computed from the records (pure, so it is tested without a screen).
+import 'categories.dart' show loanCat;
 import 'fin_filter.dart';
 import 'txn.dart';
 
@@ -25,16 +26,27 @@ String rupiah(num v) {
 }
 
 /// A record's title: merchant, else note, else category.
-String txnTitle(Txn t) => (t.merchant?.isNotEmpty ?? false) ? t.merchant! : (t.note?.isNotEmpty ?? false) ? t.note! : t.cat;
+String txnTitle(Txn t) => (t.merchant?.isNotEmpty ?? false)
+    ? t.merchant!
+    : (t.note?.isNotEmpty ?? false)
+    ? t.note!
+    : t.cat;
 
 /// Short form for chart axes: 1,2jt, 850rb.
 String rupiahShort(num v) {
   final a = v.abs();
-  final s = a >= 1e9 ? '${_trim(a / 1e9)}M' : a >= 1e6 ? '${_trim(a / 1e6)}jt' : a >= 1e3 ? '${_trim(a / 1e3)}rb' : '${a.round()}';
+  final s = a >= 1e9
+      ? '${_trim(a / 1e9)}M'
+      : a >= 1e6
+      ? '${_trim(a / 1e6)}jt'
+      : a >= 1e3
+      ? '${_trim(a / 1e3)}rb'
+      : '${a.round()}';
   return v < 0 ? '-$s' : s;
 }
 
-String _trim(num v) => (v >= 10 ? v.round().toString() : v.toStringAsFixed(1)).replaceAll('.0', '').replaceAll('.', ',');
+String _trim(num v) =>
+    (v >= 10 ? v.round().toString() : v.toStringAsFixed(1)).replaceAll('.0', '').replaceAll('.', ',');
 
 /// A spending record's money per category: split by its receipt lines when they carry categories (scaled to what was
 /// paid, so discounts and tax land proportionally), else all in its own category.
@@ -53,32 +65,49 @@ Map<String, int> catSplit(Txn t) {
 }
 
 class FinStats {
-  FinStats._(this.filter, this.now, this.shown, this.before, this.all, this.budgetsMonthly);
+  FinStats._(this.filter, this.now, this.shown, this.before, this.all, this.budgetsMonthly)
+    : money = [
+        for (final t in shown)
+          if (t.cat != loanCat) t,
+      ];
 
   /// `all` the records, filtered by `filter` (period and the rest) on `now`.
   factory FinStats.of(Iterable<Txn> all, FinFilter filter, DateTime now, {Map<String, int> budgets = const {}}) {
     final list = all.where((t) => !t.reading).toList();
+    // loans (debts' mirror records) are money that changed hands: listed, never in a total, budget or insight
+    final counted = [
+      for (final t in list)
+        if (t.cat != loanCat) t,
+    ];
     final r = filter.range(now);
     final p = filter.previous(now);
-    final shown = [for (final t in list) if (FinFilter.within(t, r) && filter.matches(t)) t]
-      ..sort((a, b) => b.at.compareTo(a.at));
-    final before = [for (final t in list) if (FinFilter.within(t, p) && filter.matches(t)) t];
-    return FinStats._(filter, now, shown, before, list, budgets);
+    final shown = [
+      for (final t in list)
+        if (FinFilter.within(t, r) && filter.matches(t)) t,
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    final before = [
+      for (final t in counted)
+        if (FinFilter.within(t, p) && filter.matches(t)) t,
+    ];
+    return FinStats._(filter, now, shown, before, counted, budgets);
   }
 
   final FinFilter filter;
   final DateTime now;
 
-  /// The records in the period passing the filter, newest first.
+  /// The records in the period passing the filter, newest first (loans included, as listed).
   final List<Txn> shown;
+
+  /// `shown` without loans: what every total, chart and insight counts.
+  final List<Txn> money;
   final List<Txn> before;
   final List<Txn> all;
   final Map<String, int> budgetsMonthly;
 
   static int _sum(Iterable<Txn> l, bool income) => l.where((t) => t.income == income).fold(0, (s, t) => s + t.amount);
 
-  late final int income = _sum(shown, true);
-  late final int spending = _sum(shown, false);
+  late final int income = _sum(money, true);
+  late final int spending = _sum(money, false);
   int get net => income - spending;
 
   /// What part of the income was kept; null without income.
@@ -90,8 +119,8 @@ class FinStats {
   /// The change from `was` to `now` as a fraction; null when there was nothing before.
   static double? change(int now, int was) => was == 0 ? null : (now - was) / was.abs();
 
-  late final Map<String, int> spendingByCat = _byCat(shown.where((t) => !t.income));
-  late final Map<String, int> incomeByCat = _byCat(shown.where((t) => t.income));
+  late final Map<String, int> spendingByCat = _byCat(money.where((t) => !t.income));
+  late final Map<String, int> incomeByCat = _byCat(money.where((t) => t.income));
 
   static Map<String, int> _byCat(Iterable<Txn> l) {
     final m = <String, int>{};
@@ -106,7 +135,11 @@ class FinStats {
   /// Days for a month or less, weeks (from Monday) up to ~3 months, months beyond.
   String get bucketUnit {
     final d = filter.days(now);
-    return d <= 31 ? 'day' : d <= 92 ? 'week' : 'month';
+    return d <= 31
+        ? 'day'
+        : d <= 92
+        ? 'week'
+        : 'month';
   }
 
   DateTime _bucketOf(DateTime d) => switch (bucketUnit) {
@@ -121,10 +154,14 @@ class FinStats {
     final starts = <DateTime>[];
     for (var d = _bucketOf(a); !d.isAfter(b);) {
       starts.add(d);
-      d = switch (bucketUnit) { 'day' => DateTime(d.year, d.month, d.day + 1), 'week' => DateTime(d.year, d.month, d.day + 7), _ => DateTime(d.year, d.month + 1) };
+      d = switch (bucketUnit) {
+        'day' => DateTime(d.year, d.month, d.day + 1),
+        'week' => DateTime(d.year, d.month, d.day + 7),
+        _ => DateTime(d.year, d.month + 1),
+      };
     }
     final inc = <DateTime, int>{}, out = <DateTime, int>{};
-    for (final t in shown) {
+    for (final t in money) {
       final k = _bucketOf(t.day);
       (t.income ? inc : out)[k] = ((t.income ? inc : out)[k] ?? 0) + t.amount;
     }
@@ -134,7 +171,7 @@ class FinStats {
   /// Spending per day, for the calendar heat map.
   late final Map<DateTime, int> daily = () {
     final m = <DateTime, int>{};
-    for (final t in shown.where((t) => !t.income)) {
+    for (final t in money.where((t) => !t.income)) {
       m[t.day] = (m[t.day] ?? 0) + t.amount;
     }
     return m;
@@ -143,7 +180,7 @@ class FinStats {
   /// Spending per weekday, Monday first.
   late final List<int> weekday = () {
     final w = List.filled(7, 0);
-    for (final t in shown.where((t) => !t.income)) {
+    for (final t in money.where((t) => !t.income)) {
       w[t.day.weekday - 1] += t.amount;
     }
     return w;
@@ -151,22 +188,29 @@ class FinStats {
 
   late final List<Merchant> topMerchants = () {
     final m = <String, (String, int, int)>{};
-    for (final t in shown.where((t) => !t.income && (t.merchant ?? '').trim().isNotEmpty)) {
+    for (final t in money.where((t) => !t.income && (t.merchant ?? '').trim().isNotEmpty)) {
       final k = t.merchant!.trim().toLowerCase();
       final o = m[k];
       m[k] = (o?.$1 ?? t.merchant!.trim(), (o?.$2 ?? 0) + t.amount, (o?.$3 ?? 0) + 1);
     }
-    final l = [for (final v in m.values) (name: v.$1, total: v.$2, count: v.$3)]..sort((a, b) => b.total.compareTo(a.total));
+    final l = [for (final v in m.values) (name: v.$1, total: v.$2, count: v.$3)]
+      ..sort((a, b) => b.total.compareTo(a.total));
     return l.take(5).toList();
   }();
 
-  late final List<Txn> biggest = ([...shown.where((t) => !t.income)]..sort((a, b) => b.amount.compareTo(a.amount))).take(5).toList();
+  late final List<Txn> biggest = ([
+    ...money.where((t) => !t.income),
+  ]..sort((a, b) => b.amount.compareTo(a.amount))).take(5).toList();
 
   /// Needs, wants, and spending not marked either.
   late final ({int need, int want, int unknown}) needWant = () {
     var n = 0, w = 0, u = 0;
-    for (final t in shown.where((t) => !t.income)) {
-      t.need == true ? n += t.amount : t.need == false ? w += t.amount : u += t.amount;
+    for (final t in money.where((t) => !t.income)) {
+      t.need == true
+          ? n += t.amount
+          : t.need == false
+          ? w += t.amount
+          : u += t.amount;
     }
     return (need: n, want: w, unknown: u);
   }();
@@ -197,7 +241,8 @@ class FinStats {
     final monthly = filter.period == Period.month || filter.period == Period.lastMonth;
     final f = monthly ? 1.0 : filter.days(now) / 30.44;
     return [
-      for (final e in budgetsMonthly.entries) (cat: e.key, budget: (e.value * f).round(), spent: spendingByCat[e.key] ?? 0),
+      for (final e in budgetsMonthly.entries)
+        (cat: e.key, budget: (e.value * f).round(), spent: spendingByCat[e.key] ?? 0),
     ]..sort((a, b) => (b.spent / (b.budget == 0 ? 1 : b.budget)).compareTo(a.spent / (a.budget == 0 ? 1 : a.budget)));
   }();
 
@@ -214,46 +259,90 @@ class FinStats {
 
   late final List<Insight> insights = () {
     final out = <Insight>[];
-    final small = shown.where((t) => !t.income && t.amount < smallSpend).toList();
+    final small = money.where((t) => !t.income && t.amount < smallSpend).toList();
     if (small.length >= 5) {
       final total = small.fold(0, (s, t) => s + t.amount);
-      out.add(Insight(InsightKind.leak, '${small.length} pengeluaran kecil, total ${rupiah(total)}',
-          'Transaksi di bawah ${rupiah(smallSpend)} sering tidak terasa, tapi menumpuk. Coba batasi jajan & ongkir.'));
+      out.add(
+        Insight(
+          InsightKind.leak,
+          '${small.length} pengeluaran kecil, total ${rupiah(total)}',
+          'Transaksi di bawah ${rupiah(smallSpend)} sering tidak terasa, tapi menumpuk. Coba batasi jajan & ongkir.',
+        ),
+      );
     }
     final subs = recurring.where((r) => r.cat == 'Langganan' || r.cat == 'Hiburan').toList();
     if (subs.isNotEmpty) {
       final total = subs.fold(0, (s, r) => s + r.amount);
-      out.add(Insight(InsightKind.leak, 'Langganan rutin ${rupiah(total)}/bulan',
-          '${subs.map((r) => r.merchant).join(', ')}. Cek mana yang jarang dipakai.'));
+      out.add(
+        Insight(
+          InsightKind.leak,
+          'Langganan rutin ${rupiah(total)}/bulan',
+          '${subs.map((r) => r.merchant).join(', ')}. Cek mana yang jarang dipakai.',
+        ),
+      );
     }
     for (final b in budgets.where((b) => b.budget > 0 && b.spent > b.budget)) {
-      out.add(Insight(InsightKind.over, '${b.cat} lewat anggaran ${rupiah(b.spent - b.budget)}',
-          'Terpakai ${rupiah(b.spent)} dari anggaran ${rupiah(b.budget)}.'));
+      out.add(
+        Insight(
+          InsightKind.over,
+          '${b.cat} lewat anggaran ${rupiah(b.spent - b.budget)}',
+          'Terpakai ${rupiah(b.spent)} dari anggaran ${rupiah(b.budget)}.',
+        ),
+      );
     }
-    final over = {for (final b in budgets) if (b.spent > b.budget) b.cat};
+    final over = {
+      for (final b in budgets)
+        if (b.spent > b.budget) b.cat,
+    };
     for (final e in spendingByCat.entries.where((e) => !over.contains(e.key))) {
       final u = usual(e.key);
       if (u >= 50000 && e.value > u * 1.2) {
-        out.add(Insight(InsightKind.over, '${e.key} naik ${((e.value / u - 1) * 100).round()}% dari biasanya',
-            '${rupiah(e.value)} vs biasanya ${rupiah(u)} untuk periode sepanjang ini (rata-rata 3 bulan sebelumnya).'));
+        out.add(
+          Insight(
+            InsightKind.over,
+            '${e.key} naik ${((e.value / u - 1) * 100).round()}% dari biasanya',
+            '${rupiah(e.value)} vs biasanya ${rupiah(u)} untuk periode sepanjang ini (rata-rata 3 bulan sebelumnya).',
+          ),
+        );
       }
     }
     final left = budgets.fold(0, (s, b) => s + (b.budget - b.spent).clamp(0, 1 << 52));
     if (left > 0) {
-      out.add(Insight(InsightKind.maximize, 'Sisa anggaran ${rupiah(left)}', 'Pindahkan sisanya ke tabungan di akhir periode.'));
+      out.add(
+        Insight(
+          InsightKind.maximize,
+          'Sisa anggaran ${rupiah(left)}',
+          'Pindahkan sisanya ke tabungan di akhir periode.',
+        ),
+      );
     }
     final rate = savingsRate;
     if (rate != null && rate < 0.2) {
-      out.add(Insight(InsightKind.maximize, 'Kurang ${rupiah(income * 0.2 - net)} untuk tabungan 20%',
-          'Rasio tabungan sekarang ${(rate * 100).round()}%. Patokan umum: minimal 20% dari pemasukan.'));
+      out.add(
+        Insight(
+          InsightKind.maximize,
+          'Kurang ${rupiah(income * 0.2 - net)} untuk tabungan 20%',
+          'Rasio tabungan sekarang ${(rate * 100).round()}%. Patokan umum: minimal 20% dari pemasukan.',
+        ),
+      );
     } else if (rate != null) {
-      out.add(Insight(InsightKind.maximize, 'Tabungan ${(rate * 100).round()}%, sudah sehat',
-          'Pertimbangkan memindahkan kelebihannya ke investasi atau dana darurat.'));
+      out.add(
+        Insight(
+          InsightKind.maximize,
+          'Tabungan ${(rate * 100).round()}%, sudah sehat',
+          'Pertimbangkan memindahkan kelebihannya ke investasi atau dana darurat.',
+        ),
+      );
     }
     final nw = needWant;
     if (spending > 0 && nw.want / spending > 0.3) {
-      out.add(Insight(InsightKind.maximize, 'Keinginan ${(nw.want / spending * 100).round()}% dari pengeluaran',
-          'Memangkas separuhnya menghemat ${rupiah(nw.want / 2)} di periode ini.'));
+      out.add(
+        Insight(
+          InsightKind.maximize,
+          'Keinginan ${(nw.want / spending * 100).round()}% dari pengeluaran',
+          'Memangkas separuhnya menghemat ${rupiah(nw.want / 2)} di periode ini.',
+        ),
+      );
     }
     return out;
   }();

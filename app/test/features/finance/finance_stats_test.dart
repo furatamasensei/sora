@@ -14,8 +14,15 @@ class MockRepo extends Mock implements FinanceRepository {}
 
 class MockClassifier extends Mock implements Classifier {}
 
-Txn out(int amount, String at, {String cat = 'Makan & Minum', String? merchant, bool? need, String? method, List<TxnItem> items = const []}) =>
-    Txn(type: 'out', amount: amount, cat: cat, at: at, merchant: merchant, need: need, method: method, items: items);
+Txn out(
+  int amount,
+  String at, {
+  String cat = 'Makan & Minum',
+  String? merchant,
+  bool? need,
+  String? method,
+  List<TxnItem> items = const [],
+}) => Txn(type: 'out', amount: amount, cat: cat, at: at, merchant: merchant, need: need, method: method, items: items);
 
 void main() {
   final now = DateTime(2026, 11, 24, 10); // a Tuesday
@@ -26,10 +33,17 @@ void main() {
     expect(r(Period.month), (DateTime(2026, 11, 1), DateTime(2026, 11, 24)));
     expect(r(Period.lastMonth), (DateTime(2026, 10, 1), DateTime(2026, 10, 31)));
     expect(r(Period.threeMonths), (DateTime(2026, 9, 1), DateTime(2026, 11, 24)));
-    expect(const FinFilter().previous(now), (DateTime(2026, 10, 1), DateTime(2026, 10, 24)), reason: 'same days last month');
+    expect(const FinFilter().previous(now), (
+      DateTime(2026, 10, 1),
+      DateTime(2026, 10, 24),
+    ), reason: 'same days last month');
     expect(const FinFilter(period: Period.lastMonth).previous(now), (DateTime(2026, 9, 1), DateTime(2026, 9, 30)));
     expect(const FinFilter(period: Period.week).previous(now), (DateTime(2026, 11, 21), DateTime(2026, 11, 22)));
-    expect(FinFilter(period: Period.month).previous(DateTime(2026, 3, 31)).$2, DateTime(2026, 2, 28), reason: 'clamped to the shorter month');
+    expect(
+      FinFilter(period: Period.month).previous(DateTime(2026, 3, 31)).$2,
+      DateTime(2026, 2, 28),
+      reason: 'clamped to the shorter month',
+    );
   });
 
   test('every filter field', () {
@@ -51,12 +65,23 @@ void main() {
   });
 
   test('totals, change, categories split by receipt lines', () {
-    final s = FinStats.of([
-      const Txn(type: 'in', amount: 10000000, cat: 'Gaji', at: '2026-11-01'),
-      out(100000, '2026-11-02', items: const [TxnItem(name: 'beras', price: 60000, cat: 'Belanja Harian'), TxnItem(name: 'coklat', price: 60000, cat: 'Makan & Minum')]),
-      out(500000, '2026-10-05', cat: 'Hiburan'),
-      const Txn(type: 'out', amount: 1, cat: 'Lainnya', at: '2026-11-03', reading: true),
-    ], const FinFilter(), now);
+    final s = FinStats.of(
+      [
+        const Txn(type: 'in', amount: 10000000, cat: 'Gaji', at: '2026-11-01'),
+        out(
+          100000,
+          '2026-11-02',
+          items: const [
+            TxnItem(name: 'beras', price: 60000, cat: 'Belanja Harian'),
+            TxnItem(name: 'coklat', price: 60000, cat: 'Makan & Minum'),
+          ],
+        ),
+        out(500000, '2026-10-05', cat: 'Hiburan'),
+        const Txn(type: 'out', amount: 1, cat: 'Lainnya', at: '2026-11-03', reading: true),
+      ],
+      const FinFilter(),
+      now,
+    );
     expect((s.income, s.spending, s.net, s.prevSpending), (10000000, 100000, 9900000, 500000));
     expect(s.spendingByCat, {'Belanja Harian': 50000, 'Makan & Minum': 50000});
     expect(FinStats.change(100, 0), isNull);
@@ -80,7 +105,8 @@ void main() {
       out(54000, '2026-09-10', cat: 'Langganan', merchant: 'Netflix'),
       out(54000, '2026-10-10', cat: 'Langganan', merchant: 'Netflix'),
       out(54000, '2026-11-10', cat: 'Langganan', merchant: 'Netflix'),
-      for (var i = 1; i <= 6; i++) out(20000, '2026-11-${'$i'.padLeft(2, '0')}', merchant: 'Kopi Kenangan', need: false),
+      for (var i = 1; i <= 6; i++)
+        out(20000, '2026-11-${'$i'.padLeft(2, '0')}', merchant: 'Kopi Kenangan', need: false),
       out(2000000, '2026-11-15', cat: 'Belanja', merchant: 'Tokopedia', need: false),
       out(300000, '2026-11-16', cat: 'Hiburan', merchant: 'XXI'),
       out(100000, '2026-10-16', cat: 'Hiburan', merchant: 'CGV'),
@@ -124,7 +150,8 @@ void main() {
     });
 
     test('add shows at once, then the model sorts it', () async {
-      when(() => cls.classify(any(), rules: any(named: 'rules'))).thenAnswer((i) async => (i.positionalArguments.first as Txn).copyWith(cat: 'Hiburan'));
+      when(() => cls.classify(any(), rules: any(named: 'rules')))
+          .thenAnswer((i) async => (i.positionalArguments.first as Txn).copyWith(cat: 'Hiburan'));
       final c = FinanceCubit(repo, clock: () => now);
       final id = await c.add(out(50000, '2026-11-24', cat: 'Lainnya', merchant: 'Timezone'), sort: true);
       await Future<void>.delayed(Duration.zero);
@@ -148,7 +175,14 @@ void main() {
     test('a receipt shows a placeholder, then becomes a record; unreadable it is kept to complete', () async {
       final read = Completer<Txn?>();
       when(() => repo.uploadReceipt(any(), any())).thenAnswer((_) async => 'a1');
-      when(() => cls.readReceipt(any(), any(), today: any(named: 'today'), rules: any(named: 'rules'))).thenAnswer((_) => read.future);
+      when(
+        () => cls.readReceipt(
+          any(),
+          any(),
+          today: any(named: 'today'),
+          rules: any(named: 'rules'),
+        ),
+      ).thenAnswer((_) => read.future);
       final c = FinanceCubit(repo, clock: () => now);
       final f = c.addReceipt(Uint8List(3), 'image/jpeg');
       await Future<void>.delayed(Duration.zero);

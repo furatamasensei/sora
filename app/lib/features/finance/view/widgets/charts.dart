@@ -51,7 +51,9 @@ class DashCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Flexible(child: Text(title, style: t.textTheme.titleSmall, overflow: TextOverflow.ellipsis)),
+                Flexible(
+                  child: Text(title, style: t.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
+                ),
                 if (info != null) InfoTip(info!),
                 const Spacer(),
                 ?trailing,
@@ -80,7 +82,11 @@ class StatTile extends StatelessWidget {
     final t = Theme.of(context);
     final c = change;
     final good = c == null || c == 0 ? null : (c > 0) == goodWhenUp;
-    final tone = good == null ? t.colorScheme.onSurfaceVariant : good ? const Color(0xFF0CA30C) : t.colorScheme.error;
+    final tone = good == null
+        ? t.colorScheme.onSurfaceVariant
+        : good
+        ? const Color(0xFF0CA30C)
+        : t.colorScheme.error;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
       decoration: BoxDecoration(color: t.colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(12)),
@@ -90,18 +96,34 @@ class StatTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(label, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant))),
+              Expanded(
+                child: Text(label, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ),
               if (info != null) InfoTip(info!),
             ],
           ),
           const SizedBox(height: 4),
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600))),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+          ),
           const SizedBox(height: 2),
           Row(
             children: [
-              if (c != null && c != 0) Icon(c > 0 ? TablerIcons.arrowUpRight : TablerIcons.arrowDownRight, size: 14, color: tone),
-              Text(c == null ? '—' : '${(c.abs() * 100).round()}%', style: t.textTheme.labelSmall?.copyWith(color: tone)),
-              Flexible(child: Text(' vs lalu', overflow: TextOverflow.ellipsis, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
+              if (c != null && c != 0)
+                Icon(c > 0 ? TablerIcons.arrowUpRight : TablerIcons.arrowDownRight, size: 14, color: tone),
+              Text(
+                c == null ? '—' : '${(c.abs() * 100).round()}%',
+                style: t.textTheme.labelSmall?.copyWith(color: tone),
+              ),
+              Flexible(
+                child: Text(
+                  ' vs lalu',
+                  overflow: TextOverflow.ellipsis,
+                  style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                ),
+              ),
             ],
           ),
         ],
@@ -123,7 +145,11 @@ class _Legend extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 10, height: 10, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
+            ),
             const SizedBox(width: 6),
             Text(l, style: Theme.of(context).textTheme.labelSmall),
           ],
@@ -141,7 +167,12 @@ FlTitlesData _titles(BuildContext context, {required String Function(int) bottom
       sideTitles: SideTitles(
         showTitles: left,
         reservedSize: 40,
-        getTitlesWidget: (v, meta) => v == meta.max || v == meta.min && v != 0 ? const SizedBox() : SideTitleWidget(meta: meta, child: Text(rupiahShort(v), style: style)),
+        getTitlesWidget: (v, meta) => v == meta.max || v == meta.min && v != 0
+            ? const SizedBox()
+            : SideTitleWidget(
+                meta: meta,
+                child: Text(rupiahShort(v), style: style),
+              ),
       ),
     ),
     bottomTitles: AxisTitles(
@@ -151,7 +182,10 @@ FlTitlesData _titles(BuildContext context, {required String Function(int) bottom
         getTitlesWidget: (v, meta) {
           final i = v.round();
           if (i % every != 0) return const SizedBox();
-          return SideTitleWidget(meta: meta, child: Text(bottom(i), style: style));
+          return SideTitleWidget(
+            meta: meta,
+            child: Text(bottom(i), style: style),
+          );
         },
       ),
     ),
@@ -160,7 +194,8 @@ FlTitlesData _titles(BuildContext context, {required String Function(int) bottom
 
 FlGridData _grid(BuildContext context) => FlGridData(
   drawVerticalLine: false,
-  getDrawingHorizontalLine: (_) => FlLine(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5), strokeWidth: 1),
+  getDrawingHorizontalLine: (_) =>
+      FlLine(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5), strokeWidth: 1),
 );
 
 /// Income and spending per day/week/month, side by side.
@@ -168,13 +203,20 @@ class CashflowChart extends StatelessWidget {
   const CashflowChart(this.stats, {super.key});
   final FinStats stats;
 
-  String _label(DateTime d) => switch (stats.bucketUnit) { 'month' => _months[d.month - 1], _ => '${d.day}/${d.month}' };
+  String _label(DateTime d) => switch (stats.bucketUnit) {
+    'month' => _months[d.month - 1],
+    _ => '${d.day}/${d.month}',
+  };
 
   @override
   Widget build(BuildContext context) {
     final b = Theme.of(context).brightness;
     final s = stats.series;
-    final rod = s.length > 20 ? 4.0 : s.length > 8 ? 7.0 : 12.0;
+    final rod = s.length > 20
+        ? 4.0
+        : s.length > 8
+        ? 7.0
+        : 12.0;
     final cIn = incomeColor(b), cOut = spendColor(b);
     final r = const BorderRadius.vertical(top: Radius.circular(4));
     return Column(
@@ -188,7 +230,11 @@ class CashflowChart extends StatelessWidget {
             BarChartData(
               gridData: _grid(context),
               borderData: FlBorderData(show: false),
-              titlesData: _titles(context, bottom: (i) => i < s.length ? _label(s[i].start) : '', every: math.max(1, (s.length / 6).ceil())),
+              titlesData: _titles(
+                context,
+                bottom: (i) => i < s.length ? _label(s[i].start) : '',
+                every: math.max(1, (s.length / 6).ceil()),
+              ),
               barTouchData: BarTouchData(
                 touchTooltipData: BarTouchTooltipData(
                   getTooltipColor: (_) => Theme.of(context).colorScheme.inverseSurface,
@@ -234,12 +280,20 @@ class BalanceLine extends StatelessWidget {
         LineChartData(
           gridData: _grid(context),
           borderData: FlBorderData(show: false),
-          titlesData: _titles(context, bottom: (i) => i < s.length ? '${s[i].start.day}/${s[i].start.month}' : '', every: math.max(1, (s.length / 6).ceil())),
+          titlesData: _titles(
+            context,
+            bottom: (i) => i < s.length ? '${s[i].start.day}/${s[i].start.month}' : '',
+            every: math.max(1, (s.length / 6).ceil()),
+          ),
           lineTouchData: LineTouchData(
             touchTooltipData: LineTouchTooltipData(
               getTooltipColor: (_) => cs.inverseSurface,
               getTooltipItems: (spots) => [
-                for (final p in spots) LineTooltipItem('${dayLabel(s[p.x.round()].start)}\n${rupiah(p.y)}', TextStyle(color: cs.onInverseSurface, fontSize: 12)),
+                for (final p in spots)
+                  LineTooltipItem(
+                    '${dayLabel(s[p.x.round()].start)}\n${rupiah(p.y)}',
+                    TextStyle(color: cs.onInverseSurface, fontSize: 12),
+                  ),
               ],
             ),
           ),
@@ -280,7 +334,10 @@ class _CategoryDonutState extends State<CategoryDonut> {
     final e = widget.byCat.entries.toList();
     final top = e.take(5).toList();
     final rest = e.skip(5).fold(0, (s, x) => s + x.value);
-    final slices = [for (final x in top) (x.key, x.value, catColor(x.key)), if (rest > 0) ('Lain-lain', rest, t.colorScheme.outline)];
+    final slices = [
+      for (final x in top) (x.key, x.value, catColor(x.key)),
+      if (rest > 0) ('Lain-lain', rest, t.colorScheme.outline),
+    ];
     final hit = _touched != null && _touched! < slices.length ? slices[_touched!] : null;
     return Column(
       children: [
@@ -301,15 +358,26 @@ class _CategoryDonutState extends State<CategoryDonut> {
                   ),
                   sections: [
                     for (final (i, (_, v, c)) in slices.indexed)
-                      PieChartSectionData(value: v.toDouble(), color: c, radius: i == _touched ? 30 : 24, showTitle: false),
+                      PieChartSectionData(
+                        value: v.toDouble(),
+                        color: c,
+                        radius: i == _touched ? 30 : 24,
+                        showTitle: false,
+                      ),
                   ],
                 ),
               ),
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(hit?.$1 ?? 'Total', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                  Text(rupiahShort(hit?.$2 ?? total), style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  Text(
+                    hit?.$1 ?? 'Total',
+                    style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                  Text(
+                    rupiahShort(hit?.$2 ?? total),
+                    style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
                   if (hit != null) Text('${(hit.$2 / total * 100).round()}%', style: t.textTheme.labelSmall),
                 ],
               ),
@@ -328,9 +396,15 @@ class _CategoryDonutState extends State<CategoryDonut> {
                   Icon(catIcon(x.key), size: 18, color: catColor(x.key)),
                   const SizedBox(width: 10),
                   Expanded(child: Text(x.key, style: t.textTheme.bodyMedium)),
-                  Text('${(x.value / total * 100).round()}%', style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                  Text(
+                    '${(x.value / total * 100).round()}%',
+                    style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
                   const SizedBox(width: 12),
-                  SizedBox(width: 96, child: Text(rupiah(x.value), textAlign: TextAlign.right, style: t.textTheme.bodyMedium)),
+                  SizedBox(
+                    width: 96,
+                    child: Text(rupiah(x.value), textAlign: TextAlign.right, style: t.textTheme.bodyMedium),
+                  ),
                 ],
               ),
             ),
@@ -361,8 +435,12 @@ class BudgetBars extends StatelessWidget {
                     Icon(catIcon(b.cat), size: 16, color: catColor(b.cat)),
                     const SizedBox(width: 8),
                     Expanded(child: Text(b.cat, style: t.textTheme.bodyMedium)),
-                    Text('${rupiahShort(b.spent)} / ${rupiahShort(b.budget)}',
-                        style: t.textTheme.labelMedium?.copyWith(color: b.spent > b.budget ? t.colorScheme.error : t.colorScheme.onSurfaceVariant)),
+                    Text(
+                      '${rupiahShort(b.spent)} / ${rupiahShort(b.budget)}',
+                      style: t.textTheme.labelMedium?.copyWith(
+                        color: b.spent > b.budget ? t.colorScheme.error : t.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -372,7 +450,11 @@ class BudgetBars extends StatelessWidget {
                     value: b.budget == 0 ? 1 : (b.spent / b.budget).clamp(0, 1).toDouble(),
                     minHeight: 8,
                     backgroundColor: t.colorScheme.surfaceContainerHighest,
-                    color: b.spent > b.budget ? t.colorScheme.error : b.spent > b.budget * 0.8 ? const Color(0xFFEDA100) : catColor(b.cat),
+                    color: b.spent > b.budget
+                        ? t.colorScheme.error
+                        : b.spent > b.budget * 0.8
+                        ? const Color(0xFFEDA100)
+                        : catColor(b.cat),
                   ),
                 ),
               ],
@@ -409,7 +491,11 @@ class SpendHeatmap extends StatelessWidget {
               Column(
                 children: [
                   for (final d in days)
-                    SizedBox(height: cell + 3, width: 16, child: Text(d, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant))),
+                    SizedBox(
+                      height: cell + 3,
+                      width: 16,
+                      child: Text(d, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                    ),
                 ],
               ),
               for (var w = 0; w < weeks; w++)
@@ -468,14 +554,25 @@ class WeekdayBars extends StatelessWidget {
           barTouchData: BarTouchData(
             touchTooltipData: BarTouchTooltipData(
               getTooltipColor: (_) => cs.inverseSurface,
-              getTooltipItem: (g, _, r, _) => BarTooltipItem('${names[g.x]}\n${rupiah(r.toY)}', TextStyle(color: cs.onInverseSurface, fontSize: 12)),
+              getTooltipItem: (g, _, r, _) => BarTooltipItem(
+                '${names[g.x]}\n${rupiah(r.toY)}',
+                TextStyle(color: cs.onInverseSurface, fontSize: 12),
+              ),
             ),
           ),
           barGroups: [
             for (final (i, v) in weekday.indexed)
-              BarChartGroupData(x: i, barRods: [
-                BarChartRodData(toY: v.toDouble(), color: i >= 5 ? c : c.withValues(alpha: 0.6), width: 18, borderRadius: const BorderRadius.vertical(top: Radius.circular(4))),
-              ]),
+              BarChartGroupData(
+                x: i,
+                barRods: [
+                  BarChartRodData(
+                    toY: v.toDouble(),
+                    color: i >= 5 ? c : c.withValues(alpha: 0.6),
+                    width: 18,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -508,7 +605,10 @@ class NeedWantBar extends StatelessWidget {
               children: [
                 for (final (i, p) in parts.indexed) ...[
                   if (i > 0) SizedBox(width: 2, child: ColoredBox(color: t.colorScheme.surfaceContainerLow)),
-                  Expanded(flex: math.max(1, (p.$1 / total * 1000).round()), child: ColoredBox(color: p.$2)),
+                  Expanded(
+                    flex: math.max(1, (p.$1 / total * 1000).round()),
+                    child: ColoredBox(color: p.$2),
+                  ),
                 ],
               ],
             ),
@@ -520,10 +620,17 @@ class NeedWantBar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(
               children: [
-                Container(width: 10, height: 10, decoration: BoxDecoration(color: p.$2, borderRadius: BorderRadius.circular(3))),
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(color: p.$2, borderRadius: BorderRadius.circular(3)),
+                ),
                 const SizedBox(width: 8),
                 Expanded(child: Text(p.$3, style: t.textTheme.bodyMedium)),
-                Text('${(p.$1 / total * 100).round()}%  ', style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                Text(
+                  '${(p.$1 / total * 100).round()}%  ',
+                  style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                ),
                 Text(rupiah(p.$1), style: t.textTheme.bodyMedium),
               ],
             ),
@@ -547,12 +654,20 @@ class MiniTable extends StatelessWidget {
     Widget line(List<Widget> cells) => Row(
       children: [
         for (final (i, c) in cells.indexed)
-          i == 0 ? Expanded(child: c) : Padding(padding: const EdgeInsets.only(left: 12), child: Align(alignment: Alignment.centerRight, child: c)),
+          i == 0
+              ? Expanded(child: c)
+              : Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Align(alignment: Alignment.centerRight, child: c),
+                ),
       ],
     );
     return Column(
       children: [
-        line([for (final (i, h) in header.indexed) Text(h, style: head, textAlign: i == 0 ? TextAlign.left : TextAlign.right)]),
+        line([
+          for (final (i, h) in header.indexed)
+            Text(h, style: head, textAlign: i == 0 ? TextAlign.left : TextAlign.right),
+        ]),
         const Divider(height: 12),
         for (final (i, r) in rows.indexed)
           InkWell(

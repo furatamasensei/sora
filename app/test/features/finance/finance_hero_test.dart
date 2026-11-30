@@ -17,10 +17,15 @@ void main() {
     when(repo.cached).thenAnswer((_) async => null);
     when(repo.fetch).thenAnswer((_) async => null);
     final nav = GlobalKey<NavigatorState>();
-    await t.pumpWidget(RepositoryProvider<FinanceRepository>.value(
-      value: repo,
-      child: MaterialApp(navigatorKey: nav, home: Scaffold(floatingActionButton: FloatingActionButton(onPressed: () {}))),
-    ));
+    await t.pumpWidget(
+      RepositoryProvider<FinanceRepository>.value(
+        value: repo,
+        child: MaterialApp(
+          navigatorKey: nav,
+          home: Scaffold(floatingActionButton: FloatingActionButton(onPressed: () {})),
+        ),
+      ),
+    );
     nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => const FinancePage(demo: false)));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);

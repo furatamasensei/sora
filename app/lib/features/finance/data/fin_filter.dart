@@ -82,8 +82,10 @@ class FinFilter extends Equatable {
       final last = DateTime(t.year, t.month - months + 1, 0).day;
       return DateTime(t.year, t.month - months, t.day.clamp(1, last));
     }
+
     return switch (period) {
-      Period.month || Period.lastMonth => (back(a, 1), period == Period.lastMonth ? DateTime(a.year, a.month, 0) : back(b, 1)),
+      Period.month ||
+      Period.lastMonth => (back(a, 1), period == Period.lastMonth ? DateTime(a.year, a.month, 0) : back(b, 1)),
       Period.threeMonths => (back(a, 3), back(b, 3)),
       Period.year => (DateTime(a.year - 1), back(b, 12)),
       _ => (a.subtract(Duration(days: days(now))), a.subtract(const Duration(days: 1))),
@@ -200,5 +202,20 @@ class FinFilter extends Equatable {
   }
 
   @override
-  List<Object?> get props => [period, from, to, compare, type, cats, need, methods, merchant, minAmount, maxAmount, tags, weekend, sources];
+  List<Object?> get props => [
+    period,
+    from,
+    to,
+    compare,
+    type,
+    cats,
+    need,
+    methods,
+    merchant,
+    minAmount,
+    maxAmount,
+    tags,
+    weekend,
+    sources,
+  ];
 }

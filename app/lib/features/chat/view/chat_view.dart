@@ -1,6 +1,7 @@
 // The chat on Sora's home: the conversation (newest at the bottom, lazy) and the composer. Only this listens to the
 // chat cubit; a streaming reply rebuilds the list's visible rows, never the home page around it.
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -41,8 +42,30 @@ class _ChatViewState extends State<ChatView> {
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(() => _away.value = _scroll.offset > _scroll.position.viewportDimension);
+    // well above the newest message: 1.5 screens, and never less than 800 dp (the keyboard leaves a short screen)
+    _scroll.addListener(() => _away.value = _scroll.offset > max(_scroll.position.viewportDimension * 1.5, 800));
   }
+
+  /// The jump-to-newest button, faded and shrunk away when not `shown`.
+  Widget _jump(bool shown) => IgnorePointer(
+    ignoring: !shown,
+    child: AnimatedOpacity(
+      opacity: shown ? 1 : 0,
+      duration: const Duration(milliseconds: 200),
+      child: AnimatedScale(
+        scale: shown ? 1 : 0.8,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: Center(
+          child: IconButton.filledTonal(
+            tooltip: 'Ke pesan terbaru',
+            onPressed: _toBottom,
+            icon: const Icon(TablerIcons.arrowDown, size: 20),
+          ),
+        ),
+      ),
+    ),
+  );
 
   /// Back to the newest message: far up, a jump to a screen above it first, so the glide does not build every message
   /// in between.
@@ -66,7 +89,16 @@ class _ChatViewState extends State<ChatView> {
         child: IgnoreKeyboard(
           child: Stack(
             children: [
-              BlocBuilder<ChatCubit, ChatState>(
+              BlocConsumer<ChatCubit, ChatState>(
+                // another conversation opens at its newest message, without the button left from the last one
+                // another conversation, or the user's own new message: at the newest message, no button
+                listenWhen: (a, b) =>
+                    a.session != b.session ||
+                    (b.messages.length > a.messages.length && b.messages.isNotEmpty && b.messages.last.fromUser),
+                listener: (context, s) {
+                  if (_scroll.hasClients) _scroll.jumpTo(0);
+                  _away.value = false;
+                },
                 buildWhen: (a, b) => a.messages != b.messages,
                 builder: (context, s) {
                   final m = s.messages;
@@ -111,24 +143,10 @@ class _ChatViewState extends State<ChatView> {
                 bottom: 12,
                 child: ValueListenableBuilder(
                   valueListenable: _away,
-                  builder: (context, away, _) => IgnorePointer(
-                    ignoring: !away,
-                    child: AnimatedOpacity(
-                      opacity: away ? 1 : 0,
-                      duration: const Duration(milliseconds: 200),
-                      child: AnimatedScale(
-                        scale: away ? 1 : 0.8,
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                        child: Center(
-                          child: IconButton.filledTonal(
-                            tooltip: 'Ke pesan terbaru',
-                            onPressed: _toBottom,
-                            icon: const Icon(TablerIcons.arrowDown, size: 20),
-                          ),
-                        ),
-                      ),
-                    ),
+                  builder: (context, far, _) => BlocSelector<ChatCubit, ChatState, bool>(
+                    // never over an empty chat
+                    selector: (s) => s.messages.isNotEmpty,
+                    builder: (context, any) => _jump(far && any),
                   ),
                 ),
               ),

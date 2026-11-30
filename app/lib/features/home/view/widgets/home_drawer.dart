@@ -1,5 +1,3 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -22,11 +20,7 @@ class HomeDrawer extends StatelessWidget {
     (TablerIcons.checklist, 'To-do', '/todo'),
     (TablerIcons.notes, 'Catatan', '/notes'),
     (TablerIcons.wallet, 'Keuangan', '/finance'),
-    (TablerIcons.eyeglass, 'Kacamata', '/glasses'),
-    (TablerIcons.shieldCheck, 'Perangkat & izin', '/permissions'),
-    (TablerIcons.deviceDesktop, 'Tautkan komputer', '/link-computer'),
   ];
-
   void _go(BuildContext context, String path) {
     controller.hideDrawer();
     context.push(path);
@@ -75,9 +69,7 @@ class HomeDrawer extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   children: [
                     for (final (icon, title, path) in _pages)
-                      // only a phone scans a computer's QR
-                      if (path != '/link-computer' || Platform.isAndroid)
-                        DrawerTile(icon: icon, title: title, onTap: () => _go(context, path)),
+                      DrawerTile(icon: icon, title: title, onTap: () => _go(context, path)),
                     SessionList(drawer: controller),
                   ],
                 ),

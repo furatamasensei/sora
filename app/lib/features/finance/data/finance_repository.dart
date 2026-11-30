@@ -1,5 +1,6 @@
 // The account's money records on the Sorarin server (`/finance`; Sora's `keuangan` writes the same). Reads come from
 // memory (prefetched at sign-in), then the disk cache, then the network, like the notes.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
 import 'classifier.dart';
+import 'debt_reminders.dart';
 import 'fin_filter.dart';
 import 'txn.dart';
 
@@ -51,7 +53,9 @@ class FinanceRepository {
       final r = await _api.get('/finance', cachedOnly: true);
       if (r.ok && r.data is Map) _memory ??= {...(r.data as Map).cast<String, Object?>()};
     }
-    await fetch();
+    // a debt Sora recorded (here or on another device) gets its due-date reminder without opening Keuangan
+    final f = await fetch();
+    if (f != null) await DebtReminders.sync(f.data.debts);
   }
 
   /// Saves entries in one request (`null` deletes): server JSON per id.
@@ -75,4 +79,14 @@ class FinanceRepository {
   Future<Uint8List?> receipt(String id) async => (await _api.download('/attachments/$id')).$2;
 
   void forget() => _memory = null;
+
+  /// Sora changed a debt (`ChatEvent` kind `changed`, text `finance`): reload, so its due-date reminder is scheduled
+  /// without opening Keuangan.
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
+      .where((e) => e.kind == 'changed' && e.text == 'finance')
+      .asyncMap((_) async {
+        final f = await fetch();
+        if (f != null) await DebtReminders.sync(f.data.debts);
+      })
+      .listen(null);
 }

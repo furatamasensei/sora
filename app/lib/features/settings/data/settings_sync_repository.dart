@@ -30,7 +30,8 @@ class SettingsSyncRepository {
     return s == null ? {} : (jsonDecode(s) as Map).cast<String, Object?>();
   }
 
-  Future<void> _writeUnsent(Map<String, Object?> m) async => (await SharedPreferences.getInstance()).setString(_unsentKey, jsonEncode(m));
+  Future<void> _writeUnsent(Map<String, Object?> m) async =>
+      (await SharedPreferences.getInstance()).setString(_unsentKey, jsonEncode(m));
 
   /// Sends what is waiting; on failure it stays waiting.
   Future<void> flush() async {

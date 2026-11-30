@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'debt.dart';
+
 /// One line of a receipt.
 class TxnItem extends Equatable {
   const TxnItem({required this.name, this.qty = 1, this.price = 0, this.cat});
@@ -12,7 +14,12 @@ class TxnItem extends Equatable {
 
   factory TxnItem.fromJson(Object? v) {
     final m = v is Map ? v : const {};
-    return TxnItem(name: '${m['name'] ?? ''}', qty: (m['qty'] as num?) ?? 1, price: (m['price'] as num?)?.round() ?? 0, cat: m['cat'] as String?);
+    return TxnItem(
+      name: '${m['name'] ?? ''}',
+      qty: (m['qty'] as num?) ?? 1,
+      price: (m['price'] as num?)?.round() ?? 0,
+      cat: m['cat'] as String?,
+    );
   }
 
   Map<String, Object> toJson() => {'name': name, 'qty': qty, 'price': price, 'cat': ?cat};
@@ -39,6 +46,7 @@ class Txn extends Equatable {
     this.att,
     this.updated = 0,
     this.reading = false,
+    this.debt,
   });
   final String type;
   final int amount;
@@ -60,6 +68,9 @@ class Txn extends Equatable {
 
   /// A receipt still being read on this phone: shown as a placeholder, never saved.
   final bool reading;
+
+  /// A loan's mirror record: its debt (`d…`) or payment (`d…/p…`) id.
+  final String? debt;
 
   bool get income => type == 'in';
   DateTime get day => DateTime.tryParse(at.length >= 10 ? at.substring(0, 10) : at) ?? DateTime(1970);
@@ -83,6 +94,7 @@ class Txn extends Equatable {
       items: [for (final i in (m['items'] as List?) ?? const []) TxnItem.fromJson(i)],
       att: m['att'] as String?,
       updated: (m['updated'] as num?)?.toInt() ?? 0,
+      debt: m['debt'] as String?,
     );
   }
 
@@ -100,6 +112,7 @@ class Txn extends Equatable {
     if (items.isNotEmpty) 'items': [for (final i in items) i.toJson()],
     'att': ?att,
     'updated': updated,
+    'debt': ?debt,
   };
 
   Txn copyWith({
@@ -131,24 +144,56 @@ class Txn extends Equatable {
     att: att == null ? this.att : att(),
     updated: updated ?? this.updated,
     reading: reading ?? this.reading,
+    debt: debt,
   );
 
   @override
-  List<Object?> get props => [type, amount, cat, at, need, merchant, note, method, tags, src, items, att, updated, reading];
+  List<Object?> get props => [
+    type,
+    amount,
+    cat,
+    at,
+    need,
+    merchant,
+    note,
+    method,
+    tags,
+    src,
+    items,
+    att,
+    updated,
+    reading,
+    debt,
+  ];
 }
 
-/// Everything in `/finance`: transactions, monthly budgets (category → rupiah) and learned merchant rules
-/// (rule id → category).
+/// Everything in `/finance`: transactions, monthly budgets (category → rupiah), learned merchant rules
+/// (rule id → category) and debts.
 class FinData extends Equatable {
-  const FinData({this.txns = const {}, this.budgets = const {}, this.rules = const {}});
+  const FinData({this.txns = const {}, this.budgets = const {}, this.rules = const {}, this.debts = const {}});
   final Map<String, Txn> txns;
   final Map<String, int> budgets;
   final Map<String, String> rules;
+  final Map<String, Debt> debts;
+
+  /// The same data with some parts replaced (the rest, debts included, kept).
+  FinData copyWith({
+    Map<String, Txn>? txns,
+    Map<String, int>? budgets,
+    Map<String, String>? rules,
+    Map<String, Debt>? debts,
+  }) => FinData(
+    txns: txns ?? this.txns,
+    budgets: budgets ?? this.budgets,
+    rules: rules ?? this.rules,
+    debts: debts ?? this.debts,
+  );
 
   factory FinData.fromJson(Object? data) {
     final txns = <String, Txn>{};
     final budgets = <String, int>{};
     final rules = <String, String>{};
+    final debts = <String, Debt>{};
     if (data is Map) {
       for (final e in data.entries) {
         final v = e.value;
@@ -157,17 +202,20 @@ class FinData extends Equatable {
           budgets['${v['cat']}'] = (v['amount'] as num?)?.round() ?? 0;
         } else if (v['rule'] == true) {
           rules['${e.key}'] = '${v['cat']}';
+        } else if (v['debt'] == true) {
+          debts['${e.key}'] = Debt.fromJson(v);
         } else if (v['type'] is String) {
           txns['${e.key}'] = Txn.fromJson(v);
         }
       }
     }
-    return FinData(txns: txns, budgets: budgets, rules: rules);
+    return FinData(txns: txns, budgets: budgets, rules: rules, debts: debts);
   }
 
   @override
-  List<Object?> get props => [txns, budgets, rules];
+  List<Object?> get props => [txns, budgets, rules, debts];
 }
 
 /// The id a category's budget is saved under (as core: `budget_<slug>`).
-String budgetId(String cat) => 'budget_${cat.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '')}';
+String budgetId(String cat) =>
+    'budget_${cat.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '')}';

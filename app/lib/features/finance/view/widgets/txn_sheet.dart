@@ -14,20 +14,34 @@ import '../../data/txn.dart';
 import 'charts.dart' show dayLabel;
 
 /// Opens the sheet for a new record (`id` null) or an existing one.
-Future<void> openTxnSheet(BuildContext context, FinanceCubit cubit, {String? id, Future<Uint8List?> Function(String att)? receipt}) {
+Future<void> openTxnSheet(
+  BuildContext context,
+  FinanceCubit cubit, {
+  String? id,
+  Future<Uint8List?> Function(String att)? receipt,
+}) {
   // One instance: the sheet's route calls `builder` again on every keyboard frame, and a new widget rebuilt all fields.
   final sheet = _TxnSheet(cubit: cubit, id: id, receipt: receipt);
-  return showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true, builder: (_) => sheet);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => sheet,
+  );
 }
 
 /// Digits shown with dots between thousands as they are typed.
-class _Thousands extends TextInputFormatter {
+class Thousands extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue now) {
     final digits = now.text.replaceAll(RegExp(r'\D'), '');
     if (digits.isEmpty) return const TextEditingValue();
     final s = rupiah(int.parse(digits)).substring(2);
-    return TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length));
+    return TextEditingValue(
+      text: s,
+      selection: TextSelection.collapsed(offset: s.length),
+    );
   }
 }
 
@@ -44,7 +58,9 @@ class _TxnSheet extends StatefulWidget {
 class _TxnSheetState extends State<_TxnSheet> {
   late final Txn? _old = widget.id == null ? null : widget.cubit.state.data.txns[widget.id];
   late String _type = _old?.type ?? 'out';
-  late final _amount = TextEditingController(text: _old == null || _old.amount == 0 ? '' : rupiah(_old.amount).substring(2));
+  late final _amount = TextEditingController(
+    text: _old == null || _old.amount == 0 ? '' : rupiah(_old.amount).substring(2),
+  );
   late final _merchant = TextEditingController(text: _old?.merchant ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
   late final _tags = TextEditingController(text: _old?.tags.join(', ') ?? '');
@@ -88,7 +104,10 @@ class _TxnSheetState extends State<_TxnSheet> {
   void _save() {
     if (_value <= 0) return;
     String? clean(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
-    final tags = [for (final t in _tags.text.split(',')) if (t.trim().isNotEmpty) t.trim().toLowerCase()];
+    final tags = [
+      for (final t in _tags.text.split(','))
+        if (t.trim().isNotEmpty) t.trim().toLowerCase(),
+    ];
     final base = _old ?? Txn(type: _type, amount: 0, cat: _cat, at: _ymd);
     final t = base.copyWith(
       type: _type,
@@ -119,7 +138,12 @@ class _TxnSheetState extends State<_TxnSheet> {
   }
 
   Future<void> _pickDay() async {
-    final d = await showDatePicker(context: context, initialDate: _day, firstDate: DateTime(2000), lastDate: DateTime.now().add(const Duration(days: 365)));
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _day,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
     if (d != null) setState(() => _day = d);
   }
 
@@ -164,7 +188,12 @@ class _TxnSheetState extends State<_TxnSheet> {
                     }),
                   ),
                 ),
-                if (widget.id != null) IconButton(tooltip: 'Hapus', onPressed: _delete, icon: Icon(TablerIcons.trash, color: t.colorScheme.error)),
+                if (widget.id != null)
+                  IconButton(
+                    tooltip: 'Hapus',
+                    onPressed: _delete,
+                    icon: Icon(TablerIcons.trash, color: t.colorScheme.error),
+                  ),
               ],
             ),
             const SizedBox(height: 12),
@@ -172,7 +201,7 @@ class _TxnSheetState extends State<_TxnSheet> {
               controller: _amount,
               autofocus: widget.id == null,
               keyboardType: TextInputType.number,
-              inputFormatters: [_Thousands()],
+              inputFormatters: [Thousands()],
               style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
               decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0', border: InputBorder.none),
               onChanged: (_) => setState(() {}),
@@ -180,7 +209,10 @@ class _TxnSheetState extends State<_TxnSheet> {
             TextField(
               controller: _merchant,
               textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(labelText: _income ? 'Dari' : 'Toko / tujuan', prefixIcon: const Icon(TablerIcons.buildingStore)),
+              decoration: InputDecoration(
+                labelText: _income ? 'Dari' : 'Toko / tujuan',
+                prefixIcon: const Icon(TablerIcons.buildingStore),
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -234,15 +266,26 @@ class _TxnSheetState extends State<_TxnSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                ActionChip(avatar: const Icon(TablerIcons.calendar, size: 16), label: Text(dayLabel(_day)), onPressed: _pickDay),
+                ActionChip(
+                  avatar: const Icon(TablerIcons.calendar, size: 16),
+                  label: Text(dayLabel(_day)),
+                  onPressed: _pickDay,
+                ),
                 for (final e in methods.entries)
-                  ChoiceChip(label: Text(e.value), selected: _method == e.key, onSelected: (on) => setState(() => _method = on ? e.key : null)),
+                  ChoiceChip(
+                    label: Text(e.value),
+                    selected: _method == e.key,
+                    onSelected: (on) => setState(() => _method = on ? e.key : null),
+                  ),
               ],
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _tags,
-              decoration: const InputDecoration(labelText: 'Tag (pisahkan dengan koma)', prefixIcon: Icon(TablerIcons.tag)),
+              decoration: const InputDecoration(
+                labelText: 'Tag (pisahkan dengan koma)',
+                prefixIcon: Icon(TablerIcons.tag),
+              ),
             ),
             if (_old?.items.isNotEmpty ?? false) ...[
               const SizedBox(height: 16),
@@ -261,7 +304,11 @@ class _TxnSheetState extends State<_TxnSheet> {
                 ),
             ],
             if (_old?.att != null && widget.receipt != null)
-              TextButton.icon(onPressed: _showReceipt, icon: const Icon(TablerIcons.receipt), label: const Text('Lihat foto struk')),
+              TextButton.icon(
+                onPressed: _showReceipt,
+                icon: const Icon(TablerIcons.receipt),
+                label: const Text('Lihat foto struk'),
+              ),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,

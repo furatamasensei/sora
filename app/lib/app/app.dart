@@ -24,7 +24,14 @@ class SoraApp extends StatefulWidget {
 
 class _SoraAppState extends State<SoraApp> {
   Services get s => widget.services;
-  late final AppCubit _app = AppCubit(auth: s.auth, settings: s.settings, todo: s.todo, notes: s.notes, finance: s.finance, engine: s.engine);
+  late final AppCubit _app = AppCubit(
+    auth: s.auth,
+    settings: s.settings,
+    todo: s.todo,
+    notes: s.notes,
+    finance: s.finance,
+    engine: s.engine,
+  );
   late final EngineCubit _engine = EngineCubit(s.engine);
   late final GoRouter _router = appRouter(_app);
 
@@ -75,7 +82,10 @@ class _SoraAppState extends State<SoraApp> {
             routerConfig: _router,
             // One UI everywhere; a computer wraps it in its own window frame, title bar and island.
             localizationsDelegates: flutterMaterialDelegates,
-            builder: (context, child) => withFlutterMaterial(context, Platform.isAndroid ? child! : DesktopChrome(engine: s.engine, child: child!)),
+            builder: (context, child) => withFlutterMaterial(
+              context,
+              Platform.isAndroid ? child! : DesktopChrome(engine: s.engine, child: child!),
+            ),
           ),
         ),
       ),

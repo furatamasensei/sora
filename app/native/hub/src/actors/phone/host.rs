@@ -31,7 +31,11 @@ impl Host for PhoneHost {
                 with_view(|v| v.reply = s);
             }
             Event::Tool(s) => {
-                let a = sora_core::agent::activity(s.split_whitespace().next().unwrap_or_default());
+                let tool = s.split_whitespace().next().unwrap_or_default();
+                if tool == "hutang" {
+                    super::chat::changed("finance");
+                }
+                let a = sora_core::agent::activity(tool);
                 log(s);
                 super::chat::activity(a);
                 with_view(|v| v.activity = a.into());

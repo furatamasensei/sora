@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sora/features/finance/data/debt.dart';
 import 'package:sora/features/finance/data/fin_filter.dart';
 import 'package:sora/features/finance/data/finance_repository.dart';
 import 'package:sora/features/finance/data/txn.dart';
@@ -26,7 +27,12 @@ void main() {
     when(repo.cached).thenAnswer((_) async => data);
     when(() => repo.saveFilter(any())).thenAnswer((_) async {});
     when(repo.fetch).thenAnswer((_) async => (data: data, stale: false));
-    await t.pumpWidget(RepositoryProvider<FinanceRepository>.value(value: repo, child: MaterialApp(home: FinancePage(demo: demo))));
+    await t.pumpWidget(
+      RepositoryProvider<FinanceRepository>.value(
+        value: repo,
+        child: MaterialApp(home: FinancePage(demo: demo)),
+      ),
+    );
     await t.pumpAndSettle();
   }
 
@@ -42,7 +48,15 @@ void main() {
       FinData(
         txns: {
           't1': Txn(type: 'in', amount: 8000000, cat: 'Gaji', at: day(0)),
-          't2': Txn(type: 'out', amount: 25000, cat: 'Makan & Minum', at: day(0), merchant: 'Bakso Pak Kumis', need: false, src: 'sora'),
+          't2': Txn(
+            type: 'out',
+            amount: 25000,
+            cat: 'Makan & Minum',
+            at: day(0),
+            merchant: 'Bakso Pak Kumis',
+            need: false,
+            src: 'sora',
+          ),
         },
         budgets: const {'Makan & Minum': 20000},
       ),
@@ -61,7 +75,19 @@ void main() {
     await show(t, const FinData(), demo: true);
     t.view.physicalSize = const Size(400, 6000);
     await t.pumpAndSettle();
-    for (final title in ['Insight', 'Arus kas', 'Saldo berjalan', 'Pengeluaran per kategori', 'Anggaran', 'Kebutuhan vs keinginan', 'Kalender pengeluaran', 'Pola hari', 'Toko teratas', 'Pengeluaran terbesar', 'Tagihan & langganan rutin']) {
+    for (final title in [
+      'Insight',
+      'Arus kas',
+      'Saldo berjalan',
+      'Pengeluaran per kategori',
+      'Anggaran',
+      'Kebutuhan vs keinginan',
+      'Kalender pengeluaran',
+      'Pola hari',
+      'Toko teratas',
+      'Pengeluaran terbesar',
+      'Tagihan & langganan rutin',
+    ]) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
     for (final p in ['3 bulan', 'Tahun ini']) {
@@ -71,5 +97,35 @@ void main() {
       await t.pumpAndSettle();
     }
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('the debts tab shows both totals, late ones marked, and settled ones apart', (t) async {
+    final budi = Debt(
+      who: 'Budi',
+      dir: 'piutang',
+      amount: 500000,
+      at: day(10),
+      due: day(1),
+      pays: [Payment(id: 'p1', amount: 200000, at: day(5))],
+    );
+    final sinta = Debt(who: 'Sinta', dir: 'hutang', amount: 1000000, at: day(3));
+    final rina = Debt(
+      who: 'Rina',
+      dir: 'piutang',
+      amount: 50000,
+      at: day(20),
+      pays: [Payment(id: 'p1', amount: 50000, at: day(2))],
+    );
+    await show(
+      t,
+      FinData(debts: {'d1': budi, 'd2': sinta, 'd3': rina}, txns: {...budi.mirrors('d1'), ...sinta.mirrors('d2')}),
+    );
+    await t.tap(find.text('Hutang Piutang'));
+    await t.pumpAndSettle();
+    expect(find.text('Rp300.000'), findsWidgets, reason: 'owed to you: what Budi has left');
+    expect(find.text('Rp1.000.000'), findsWidgets, reason: 'you owe Sinta');
+    expect(find.textContaining('terlambat'), findsOneWidget, reason: "Budi's due date has passed");
+    expect(find.text('Lunas'), findsOneWidget);
+    expect(find.text('Rina'), findsOneWidget);
   });
 }

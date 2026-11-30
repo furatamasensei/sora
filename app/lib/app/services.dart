@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:http_cache_file_store/http_cache_file_store.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../src/bindings/bindings.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/session_store.dart';
 import '../features/assistant/engine/desktop_engine.dart';
@@ -50,12 +51,17 @@ class Services {
       settings: settings,
       todo: TodoRepository(api),
       notes: NotesRepository(api),
-      finance: FinanceRepository(api),
+      finance: FinanceRepository(api)
+        ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       glasses: GlassesRepository(api),
       sessions: SessionsRepository(api),
       // the platform under the shared UI: Sora on the phone, or the hub on a computer
       engine: Platform.isAndroid
-          ? PhoneEngine(settings: settings, calendar: calendar, tools: PhoneTools.all(dio: Dio()))
+          ? PhoneEngine(
+              settings: settings,
+              calendar: calendar,
+              tools: PhoneTools.all(dio: Dio()),
+            )
           : DesktopEngine(settings: settings),
     );
   }

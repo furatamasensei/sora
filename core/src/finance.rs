@@ -10,6 +10,9 @@ pub const OUT_CATS: [&str; 15] = [
     "Hiburan", "Langganan", "Belanja", "Keluarga", "Sosial & Donasi", "Cicilan & Utang", "Tabungan & Investasi", "Lainnya",
 ];
 pub const IN_CATS: [&str; 6] = ["Gaji", "Bonus", "Usaha", "Investasi", "Transfer Masuk", "Lainnya"];
+/// The mirror records of debts (`crate::debts`): money that changed hands as a loan, never spending or income, so every
+/// summary skips it.
+pub const LOAN_CAT: &str = "Pinjaman";
 const METHODS: [&str; 5] = ["tunai", "debit", "kredit", "ewallet", "transfer"];
 
 pub fn finance_url(cfg: &Config) -> Option<String> {
@@ -69,7 +72,7 @@ pub fn rule_id(merchant: &str) -> String {
 }
 
 /// `at` as the app reads it, `YYYY-MM-DD[THH:MM]` (zero-padded); None for anything else ("kemarin").
-fn norm_day(s: &str) -> Option<String> {
+pub(crate) fn norm_day(s: &str) -> Option<String> {
     let (date, time) = s.trim().split_once('T').map_or((s.trim(), None), |(d, t)| (d, Some(t)));
     let p: Vec<u32> = date.split('-').map(|x| x.parse().ok()).collect::<Option<_>>()?;
     let [y, m, d] = p[..] else { return None };
@@ -197,7 +200,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
         }
         "summary" => {
             let (mut inc, mut out, mut by_cat) = (0u64, 0u64, Map::new());
-            for m in all.values().filter(|m| is_txn(m) && in_period(m)) {
+            for m in all.values().filter(|m| is_txn(m) && in_period(m) && m["cat"] != LOAN_CAT) {
                 let a = m["amount"].as_u64().unwrap_or(0);
                 if m["type"] == "in" {
                     inc += a;
@@ -329,6 +332,9 @@ mod tests {
             m.insert("t3".into(), json!({"type": "in", "amount": 100000, "cat": "Gaji", "at": "2026-11-01"}));
             m.insert("t4".into(), json!({"type": "out", "amount": 99999, "cat": "Hiburan", "at": "2026-10-31"}));
             m.insert("budget_makan-minum".into(), json!({"budget": true, "cat": "Makan & Minum", "amount": 40000}));
+            // a loan and its repayment (debts): money that changed hands, not spending or income
+            m.insert("d1_0".into(), json!({"type": "out", "amount": 500000, "cat": "Pinjaman", "at": "2026-11-05", "debt": "d1"}));
+            m.insert("d1_p1".into(), json!({"type": "in", "amount": 200000, "cat": "Pinjaman", "at": "2026-11-06", "debt": "d1/p1"}));
         }
         let r = v(run(&cfg, &srv, &h, &json!({"action": "summary"})));
         assert_eq!((r["from"].as_str(), r["to"].as_str()), (Some("2026-11-01"), Some("2026-11-17")));
@@ -336,7 +342,7 @@ mod tests {
         assert_eq!(r["spending_by_category"], json!({"Makan & Minum": 50000}));
         assert_eq!(r["budgets"], json!([{"cat": "Makan & Minum", "budget": 40000, "spent": 50000}]));
         let l = v(run(&cfg, &srv, &h, &json!({"action": "list", "from": "2026-10-01"})));
-        assert_eq!(l["count"], 4);
+        assert_eq!(l["count"], 6, "loan records are listed, only left out of the totals");
         assert_eq!(l["records"][0]["id"], "t2", "newest first");
     }
 
