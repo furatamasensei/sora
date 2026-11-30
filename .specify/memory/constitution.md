@@ -1,50 +1,62 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# Sorarin Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Evidence Before Conclusions
+A cause, diagnosis or "done" MUST rest on data gathered in the session: logs, measurements, test
+output or a reproduction. When the data is missing, collect it first (measure, reproduce, A/B);
+if it cannot be collected, say it is unproven and what is missing. Code MUST NOT change on an
+unproven cause. Performance claims MUST come from measurements on the target device.
+Rationale: guessed fixes on a voice + hardware stack cost hours of rebuilds and hide real bugs.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### II. Smallest Complete Change
+Reuse what the codebase already has (helpers, widgets, theme, protocol messages) before adding
+anything. No abstraction, option or "for later" code nobody asked for. A change MUST still reach
+every caller, test and fixture it affects, and new non-trivial logic leaves one small test.
+Shared looks live in the app theme and shared widgets, never restyled per screen.
+Rationale: one maintainer, three devices; less code is less to keep consistent.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### III. The Owner's Privacy
+Speech MUST pass the owner's voice check before it leaves the device for STT (a cut-in over
+Sora's own voice included). Provider keys MUST NOT ship in the app: AI calls go through the
+Sorarin server with the session token. Per-account data on the server is sealed (AES-256-GCM).
+Location, mic and screen are used only while needed, never held "just in case".
+Rationale: Sora hears and sees the owner's life; trust is the product.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### IV. One Codebase, Three Devices
+Phone, laptop and glasses share the Rust core (`core`), the wire format (`protocol`) and the
+server. Behavior that exists on one device MUST be built in the shared layer (or mirrored with a
+note) rather than reinvented per device. A wire-format change MUST update every side that speaks it
+(firmware, host, phone) in the same change.
+Rationale: divergent copies are where the phone-only and glasses-only bugs come from.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### V. Plain Indonesian for Users
+Everything a user reads or hears is Indonesian in everyday words. Errors are told plainly
+("lagi nggak bisa dibuka, coba lagi nanti"), never as codes, HTTP statuses, URLs or service names.
+End users MUST never be asked to do technical steps.
+Rationale: Sora is a companion for non-technical people.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+## Build & Cost Constraints
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+- The dev laptop has 8 GB RAM and 4 threads: phone builds are arm64-only with the local cargokit
+  patch checked first; Cargo parallelism stays at 2; never a full test suite from a subagent, only
+  the tests affected by the change.
+- `workspace-hack` features reach the Android build: no dependency that pulls openssl/native-tls.
+- Paid APIs (per call, token or credit): fetch live pricing, run ONE real sample and read its cost,
+  only then compute totals; batch jobs stop above a budget.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+## Development Workflow
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+- `main` is protected: work on a branch, merge through a PR.
+- Features follow Spec Kit (specify → plan → tasks → implement); small fixes and config tweaks do not.
+- Show app changes on the phone with one attached `flutter run` and hot reload/restart; rebuild only
+  for native, plugin, asset or manifest changes.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution overrides other practice docs where they conflict; `AGENTS.md` and `CLAUDE.md`
+hold the runtime detail. Amendments are made in a PR that updates this file with a version bump:
+MAJOR for removing or redefining a principle, MINOR for a new principle or section, PATCH for
+wording. Every plan's Constitution Check MUST name any principle it bends and why.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
