@@ -178,6 +178,7 @@ impl Assistant {
         std::thread::spawn(move || {
             let mut agent = Agent::new(cfg);
             agent.expires = false; // the chat keeps its conversation until the user starts a new one
+            agent.rich_ui = true; // the desktop chat draws UI blocks
             let mut w = Worker { agent, host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w, owner_ok_until: None, fresh: fresh_w };
             // Load models up front so the first "sora …" isn't lost to a multi-second model load.
             if let Stt::Local(path) = &w.agent.cfg.stt {

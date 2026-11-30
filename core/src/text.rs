@@ -81,13 +81,27 @@ pub fn is_filler(text: &str) -> bool {
 
 /// Replies are written for the screen (markdown, links); read aloud only the words.
 pub fn plain_for_speech(t: &str) -> String {
-    t.lines()
+    without_ui(t)
+        .lines()
         .map(|l| l.trim_start_matches(|c: char| c == '#' || c == '-' || c == '>' || c.is_whitespace()))
         .filter(|l| !l.is_empty() && !l.starts_with("http"))
         .map(|l| l.replace(['*', '`', '_'], ""))
         .collect::<Vec<_>>()
         .join(". ")
         .replace("..", ".")
+}
+
+/// The text without its ```openui UI blocks (shown in the chat, never spoken); an unclosed one runs to the end.
+pub fn without_ui(t: &str) -> String {
+    let mut out = String::new();
+    let mut rest = t;
+    while let Some(i) = rest.find("```openui") {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + "```openui".len()..];
+        rest = after.find("```").map_or("", |j| &after[j + 3..]);
+    }
+    out.push_str(rest);
+    out
 }
 
 pub fn capitalize(s: &str) -> String {
@@ -163,5 +177,13 @@ mod tests {
     fn speech_text_drops_markdown() {
         let t = "## Hasil\nItu **Djarum Black**.\n- rasa *matcha*\nhttps://x.y\n";
         assert_eq!(plain_for_speech(t), "Hasil. Itu Djarum Black. rasa matcha");
+    }
+
+    #[test]
+    fn the_ui_block_under_a_reply_is_never_spoken() {
+        let t = "Bulan ini kamu habis Rp1,2 juta.\n\n```openui\nroot = Card(\"Pengeluaran\", [s])\ns = Stat(\"Total\", \"Rp1,2 jt\")\n```\nMau dirinci?";
+        assert_eq!(plain_for_speech(t), "Bulan ini kamu habis Rp1,2 juta.. Mau dirinci?".replace("..", "."));
+        let open = "Ini ringkasannya.\n```openui\nroot = Card(\"x\"";
+        assert_eq!(plain_for_speech(open), "Ini ringkasannya.", "a block still being written");
     }
 }

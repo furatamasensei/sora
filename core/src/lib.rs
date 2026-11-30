@@ -18,6 +18,7 @@ pub mod pairing;
 pub mod place;
 pub mod redact;
 pub mod resample;
+pub mod rich_ui;
 pub mod sessions;
 pub mod slash;
 pub mod speech;

@@ -149,6 +149,9 @@ pub struct Agent {
     synced: Option<(Instant, u64)>,
     /// Attached in the chat for the next message.
     attached: Option<crate::attachments::ChatFile>,
+    /// The reply is shown in the app's chat, which draws ```openui blocks (`rich_ui::PROMPT`); off for the assistant
+    /// card and the glasses.
+    pub rich_ui: bool,
     /// The file attached in this talk, for `baca_lampiran` (images go straight into the conversation instead).
     file: Option<crate::attachments::ChatFile>,
 }
@@ -172,7 +175,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false }
     }
 
     /// The last reply as `/sessions` keeps it (secrets read from notes as `[rahasia]`): what may leave the device
@@ -323,6 +326,9 @@ impl Agent {
     fn chat(&self, http: &dyn Http, host: &dyn Host, force: Option<&str>, note: Option<&str>) -> Result<Value, String> {
         let town = host.location_cached().and_then(|(lat, lon)| self.towns.name(http, lat, lon));
         let mut messages = vec![json!({"role": "system", "content": self.system_prompt(host, town.as_deref())})];
+        if self.rich_ui {
+            messages.push(json!({"role": "system", "content": crate::rich_ui::PROMPT}));
+        }
         messages.extend(self.history.iter().cloned());
         if let Some(n) = note {
             messages.push(json!({"role": "system", "content": n}));
@@ -935,6 +941,20 @@ mod tests {
         assert!(body.get("tool_choice").is_none(), "no telepon tool here");
         assert!(body["messages"].to_string().contains("tidak ada di perangkat ini"), "{}", body["messages"]);
         assert_eq!(a.history[0]["content"], "/telepon ibu", "the note is not part of the saved talk");
+    }
+
+    #[test]
+    fn only_the_chat_gets_the_rich_ui_rules() {
+        let first = |rich: bool| {
+            let net = Bodies(Default::default(), std::sync::Mutex::new(vec![done("Oke.")]));
+            let mut a = Agent::new(cfg());
+            a.rich_ui = rich;
+            a.ask(&net, &FakeHost::default(), "pengeluaranku?".into(), &mut |_| {}).unwrap();
+            let b = net.0.lock().unwrap()[0].clone();
+            b["messages"].to_string().contains("```openui")
+        };
+        assert!(first(true), "the app's chat");
+        assert!(!first(false), "the card and the glasses: plain replies");
     }
 
     #[test]

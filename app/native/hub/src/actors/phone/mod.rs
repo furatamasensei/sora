@@ -279,6 +279,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     let http = UreqHttp::new();
     let mut agent = Agent::new(cfg);
     agent.expires = false; // the chat keeps its conversation until the user starts a new one
+    agent.rich_ui = true; // the app's chat draws UI blocks; off while the assistant card holds its own talk
     // the app's conversation while the assistant card holds its own talk
     let mut aside: Option<sora_core::agent::Conversation> = None;
     let mut mic: Option<audio::Mic> = None;
@@ -301,6 +302,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 // the gesture is the owner's own act: listen now (no wake word), their voice trusted for a while
                 Cmd::AssistOpen => {
                     // each card is its own talk; the app's conversation waits aside, untouched
+                    agent.rich_ui = false;
                     if aside.is_none() {
                         aside = Some(agent.take_conversation());
                         log("🆕 percakapan baru (kartu asisten)");
@@ -312,6 +314,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                     if let Some(c) = aside.take() {
                         agent.save_session(&http, &host);
                         agent.put_conversation(c);
+                        agent.rich_ui = true;
                         listen = Listen::Idle;
                     }
                 }
