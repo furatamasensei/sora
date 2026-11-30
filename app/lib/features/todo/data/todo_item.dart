@@ -15,6 +15,8 @@ class TodoItem extends Equatable {
     this.children = const [],
     this.attachments = const [],
     this.desc = '',
+    this.gcalId,
+    this.gcalHash,
   });
   final String text;
   final bool done;
@@ -34,6 +36,12 @@ class TodoItem extends Equatable {
   /// The optional description written on the task's page (`desc`); empty when none.
   final String desc;
 
+  /// Linked Google Calendar event id (`gcal_id`); null when unsynced.
+  final String? gcalId;
+
+  /// Canonical sync hash (`gcal_hash`); null when unsynced.
+  final String? gcalHash;
+
   factory TodoItem.fromJson(Object? v) {
     if (v is Map) {
       final d = '${v['due'] ?? ''}';
@@ -47,13 +55,25 @@ class TodoItem extends Equatable {
         children: v['sub'] is List ? [for (final c in v['sub'] as List) TodoItem.fromJson(c)] : const [],
         attachments: v['att'] is List ? [for (final a in v['att'] as List) if (a is Map) TodoAttachment.fromJson(a)] : const [],
         desc: v['desc'] is String ? v['desc'] as String : '',
+        gcalId: v['gcal_id'] is String ? v['gcal_id'] as String : null,
+        gcalHash: v['gcal_hash'] is String ? v['gcal_hash'] as String : null,
       );
     }
     return TodoItem('$v');
   }
 
   Object toJson() {
-    if (!done && due == null && tags.isEmpty && by == null && children.isEmpty && attachments.isEmpty && desc.isEmpty) return text;
+    if (!done &&
+        due == null &&
+        tags.isEmpty &&
+        by == null &&
+        children.isEmpty &&
+        attachments.isEmpty &&
+        desc.isEmpty &&
+        gcalId == null &&
+        gcalHash == null) {
+      return text;
+    }
     return {
       'text': text,
       if (done) 'done': true,
@@ -63,6 +83,8 @@ class TodoItem extends Equatable {
       if (children.isNotEmpty) 'sub': [for (final c in children) c.toJson()],
       if (attachments.isNotEmpty) 'att': [for (final a in attachments) a.toJson()],
       if (desc.isNotEmpty) 'desc': desc,
+      if (gcalId != null) 'gcal_id': gcalId,
+      if (gcalHash != null) 'gcal_hash': gcalHash,
     };
   }
 
@@ -90,6 +112,8 @@ class TodoItem extends Equatable {
     List<TodoItem>? children,
     List<TodoAttachment>? attachments,
     String? desc,
+    String? gcalId,
+    String? gcalHash,
   }) => TodoItem(
     text ?? this.text,
     done: done ?? this.done,
@@ -100,10 +124,12 @@ class TodoItem extends Equatable {
     children: children ?? this.children,
     attachments: attachments ?? this.attachments,
     desc: desc ?? this.desc,
+    gcalId: gcalId ?? this.gcalId,
+    gcalHash: gcalHash ?? this.gcalHash,
   );
 
   @override
-  List<Object?> get props => [text, done, due, dueHasTime, tags, by, children, attachments, desc];
+  List<Object?> get props => [text, done, due, dueHasTime, tags, by, children, attachments, desc, gcalId, gcalHash];
 }
 
 /// A task's attachment: a file kept on the Sorarin server (`id`, `mime`) or a link (`url`). Sora reads both.

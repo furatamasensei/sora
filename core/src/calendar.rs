@@ -1,86 +1,392 @@
-//! The account's Google Calendar (`kalender`), through the Sorarin server's `/calendar/events`, so the phone,
-//! computers and glasses all see and change the same events, with or without the phone. The phone app connects
-//! the calendar once; until then the server answers 409.
+//! The account's built-in Agenda (`kalender`) and dated to-dos, through the Sorarin server's `/agenda` and `/notes`,
+//! so the phone, computers and glasses all see and change the same schedule—even offline or before Google Calendar is
+//! connected. When Google Calendar is connected, the server auto-syncs changes in the background.
 use crate::config::Config;
+use crate::lists::{notes_url, Item, INBOX, MAIN};
 use crate::{Host, Http};
 use serde_json::{json, Map, Value};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-/// The calendar endpoint, when this device talks to the Sorarin server (like [`crate::lists::notes_url`]).
+static NEXT_ID_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// The Agenda endpoint, when this device talks to the Sorarin server (like [`crate::lists::notes_url`]).
+pub fn agenda_url(cfg: &Config) -> Option<String> {
+    cfg.llm.url.starts_with(crate::pairing::SERVER).then(|| format!("{}/agenda", crate::pairing::SERVER))
+}
+
+/// Alias kept for callers gating the `kalender` tool.
 pub fn calendar_url(cfg: &Config) -> Option<String> {
-    cfg.llm.url.starts_with(crate::pairing::SERVER).then(|| format!("{}/calendar/events", crate::pairing::SERVER))
+    agenda_url(cfg)
 }
 
 pub fn spec() -> Value {
     let s = |d: &str| json!({"type": "string", "description": d});
     json!({"type": "function", "function": {"name": "kalender",
-        "description": "The user's Google Calendar, on every device. list events in a time range; add an event; \
-            update or delete one by the id from list; remind = an event that notifies the user at a time (for \
-            \"remind me to …\", also \"in 10 minutes\": compute from the current time). Times are local, \
-            ISO 8601 like 2026-11-21T15:30 (a date alone = all day).",
+        "description": "The user's built-in Agenda on every device (works even offline or without Google Calendar, \
+            and auto-syncs with Google Calendar when connected). list returns both Agenda events and dated to-dos in a \
+            time range; add creates an event; update or delete an Agenda event by its id from list (to-dos are managed \
+            with `daftar`); remind = an event that notifies the user at a time (for \"remind me to …\", also \"in 10 \
+            minutes\": compute from the current time). Times are local, ISO 8601 like 2026-11-21T15:30 (a date alone = \
+            all day).",
         "parameters": {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["list", "add", "update", "delete", "remind"]},
-            "from": s("list: range start."),
-            "to": s("list: range end."),
-            "id": s("update/delete: the event id from list."),
+            "from": s("list: range start (YYYY-MM-DD or YYYY-MM-DDTHH:MM)."),
+            "to": s("list: range end (YYYY-MM-DD or YYYY-MM-DDTHH:MM)."),
+            "id": s("update/delete: the agenda event id from list."),
             "title": s("add/remind/update: the event's title, in the user's words."),
             "start": s("add/update: start; remind: when to notify."),
-            "end": s("add/update: end (default: one hour after start)."),
+            "end": s("add/update: end (default: one hour after start, or next day for all-day)."),
             "location": s("add/update: optional place."),
-            "notify_minutes_before": {"type": "integer", "description": "add: optional notification this many minutes before."}
+            "desc": s("add/update: optional description or notes."),
+            "notify_minutes_before": {"type": "integer", "description": "add/update: optional notification this many minutes before (0..=40320)."}
         }, "required": ["action"]}}})
 }
 
-/// `2026-11-21T15:30` + offset → `2026-11-21T15:30:00+07:00`; a time that already has a zone stays as it is.
-fn rfc3339(local: &str, offset_secs: i32) -> Result<String, String> {
-    let t = local.trim();
-    let (date, time) = t.split_once('T').ok_or_else(|| format!("time \"{t}\" needs a date and a time (YYYY-MM-DDTHH:MM)"))?;
-    if time.ends_with('Z') || time.contains('+') || time.matches('-').count() > 0 {
-        return Ok(t.to_string());
-    }
-    let time = if time.len() == 5 { format!("{time}:00") } else { time.to_string() };
-    let (sign, o) = if offset_secs < 0 { ('-', -offset_secs) } else { ('+', offset_secs) };
-    Ok(format!("{date}T{time}{sign}{:02}:{:02}", o / 3600, o / 60 % 60))
+fn id_ok(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id != "_sync"
+        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-/// Google's start/end for a local time: `{"date"}` for a date alone (all day), else `{"dateTime"}`.
-fn when(local: &str, offset: i32) -> Result<Value, String> {
-    if local.trim().len() == 10 { Ok(json!({"date": local.trim()})) } else { Ok(json!({"dateTime": rfc3339(local, offset)?})) }
+fn next_id(host: &dyn Host) -> String {
+    let unix_ms = host.now().map_or(0, |(t, _, _)| t.max(0) as u64) * 1000;
+    let seq = NEXT_ID_SEQ.fetch_add(1, Ordering::Relaxed);
+    format!("ag{}", unix_ms + seq)
 }
 
-/// One hour after a local ISO time, or the next day for a date alone (Google's all-day end is exclusive).
+fn fmt_local(unix: i64, all_day: bool) -> String {
+    crate::time::format(unix, 0, "", if all_day { "%Y-%m-%d" } else { "%Y-%m-%dT%H:%M" })
+}
+
+fn parse_local_norm(s: &str) -> Result<(i64, bool, String), String> {
+    let t = s.trim();
+    let (unix, all_day) = crate::time::parse_local(t).ok_or_else(|| format!("time \"{t}\" is not YYYY-MM-DD[THH:MM]"))?;
+    Ok((unix, all_day, fmt_local(unix, all_day)))
+}
+
+/// One hour after a local ISO time, or the next day for a date alone (all-day end is exclusive).
 fn plus_hour_or_day(start: &str) -> Result<String, String> {
-    let (unix, all_day) = crate::time::parse_local(start.trim()).ok_or_else(|| format!("time \"{start}\" is not YYYY-MM-DD[THH:MM]"))?;
-    Ok(if all_day { crate::time::format(unix + 86_400, 0, "", "%Y-%m-%d") } else { crate::time::format(unix + 3600, 0, "", "%Y-%m-%dT%H:%M") })
+    let (unix, all_day, _) = parse_local_norm(start)?;
+    Ok(fmt_local(unix + if all_day { 86_400 } else { 3600 }, all_day))
 }
 
-/// Compact events for the model: id, title, start, end, place.
-fn brief(items: &Value) -> Value {
-    let pick = |e: &Value, k: &str| e[k]["dateTime"].as_str().or(e[k]["date"].as_str()).unwrap_or("").to_string();
-    Value::Array(
-        items
-            .as_array()
-            .map(|a| a.iter().map(|e| {
-                let mut m = Map::new();
-                m.insert("id".into(), e["id"].clone());
-                m.insert("title".into(), json!(e["summary"].as_str().unwrap_or("")));
-                m.insert("start".into(), json!(pick(e, "start")));
-                m.insert("end".into(), json!(pick(e, "end")));
-                if let Some(l) = e["location"].as_str().filter(|l| !l.is_empty()) {
-                    m.insert("location".into(), json!(l));
-                }
-                Value::Object(m)
-            }).collect())
-            .unwrap_or_default(),
-    )
-}
-
-fn call(http: &dyn Http, key: &str, method: &str, url: &str, body: Option<&Value>) -> Result<Value, String> {
-    let auth = format!("Bearer {key}");
-    let h = [("Authorization", auth.as_str()), ("User-Agent", crate::net::UA), ("Content-Type", "application/json")];
-    let (status, bytes) = http.send(method, url, &h, &body.map(|b| b.to_string().into_bytes()).unwrap_or_default())?;
-    if status == 409 {
-        return Err("Google Calendar is not connected yet: the user connects it once in the Sora phone app".into());
+fn plus_10_min(start: &str) -> Result<String, String> {
+    let (unix, all_day, _) = parse_local_norm(start)?;
+    if all_day {
+        Ok(fmt_local(unix + 86_400, true))
+    } else {
+        Ok(fmt_local(unix + 600, false))
     }
+}
+
+fn parse_range(from: &str, to: &str) -> Result<(i64, i64), String> {
+    let (start, _, _) = parse_local_norm(from)?;
+    let (end_base, to_day, _) = parse_local_norm(to)?;
+    let end = if to_day {
+        end_base + 86_400
+    } else if to.trim().ends_with("T23:59") || to.trim().ends_with("T23:59:59") {
+        end_base + 60
+    } else {
+        end_base
+    };
+    Ok((start, end.max(start)))
+}
+
+fn overlaps(ev_start: i64, ev_end: i64, range_start: i64, range_end: i64) -> bool {
+    if ev_end <= ev_start {
+        ev_start >= range_start && ev_start < range_end
+    } else {
+        ev_start < range_end && ev_end > range_start
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Freq {
+    Daily,
+    Weekly,
+    Monthly,
+    Yearly,
+}
+
+struct RRule {
+    freq: Freq,
+    interval: u32,
+    count: Option<u32>,
+    until: Option<i64>,
+    byday: Vec<(Option<i32>, u32)>,
+}
+
+fn parse_wday(s: &str) -> Option<(Option<i32>, u32)> {
+    let s = s.trim();
+    if s.len() < 2 {
+        return None;
+    }
+    let (ord_str, code) = s.split_at(s.len() - 2);
+    let wday = match code {
+        "SU" => 0,
+        "MO" => 1,
+        "TU" => 2,
+        "WE" => 3,
+        "TH" => 4,
+        "FR" => 5,
+        "SA" => 6,
+        _ => return None,
+    };
+    let ord = if ord_str.is_empty() {
+        None
+    } else {
+        Some(ord_str.parse::<i32>().ok()?)
+    };
+    Some((ord, wday))
+}
+
+fn parse_until(s: &str, offset: i32) -> Option<i64> {
+    let s = s.trim();
+    let utc = s.ends_with('Z');
+    let raw = s.trim_end_matches('Z');
+    if raw.len() == 8 {
+        let iso = format!("{}-{}-{}", &raw[0..4], &raw[4..6], &raw[6..8]);
+        let (u, _) = crate::time::parse_local(&iso)?;
+        return Some(u + 86_399);
+    }
+    if raw.len() == 15 && raw.as_bytes()[8] == b'T' {
+        let iso = format!(
+            "{}-{}-{}T{}:{}:{}",
+            &raw[0..4], &raw[4..6], &raw[6..8], &raw[9..11], &raw[11..13], &raw[13..15]
+        );
+        let (u, _) = crate::time::parse_local(&iso)?;
+        return Some(if utc { u + offset as i64 } else { u });
+    }
+    None
+}
+
+fn parse_rrule(recurrence: &Value, offset: i32) -> Option<RRule> {
+    let arr = recurrence.as_array()?;
+    let rule = arr
+        .iter()
+        .filter_map(Value::as_str)
+        .find_map(|s| {
+            let t = s.trim();
+            t.strip_prefix("RRULE:").or_else(|| t.contains("FREQ=").then_some(t))
+        })?;
+    let mut freq = None;
+    let mut interval = 1u32;
+    let mut count = None;
+    let mut until = None;
+    let mut byday = vec![];
+    for part in rule.split(';') {
+        let Some((k, v)) = part.split_once('=') else { continue };
+        match k.trim() {
+            "FREQ" => {
+                freq = match v.trim() {
+                    "DAILY" => Some(Freq::Daily),
+                    "WEEKLY" => Some(Freq::Weekly),
+                    "MONTHLY" => Some(Freq::Monthly),
+                    "YEARLY" => Some(Freq::Yearly),
+                    _ => None,
+                };
+            }
+            "INTERVAL" => {
+                if let Ok(n) = v.trim().parse::<u32>() {
+                    interval = n.max(1);
+                }
+            }
+            "COUNT" => {
+                count = v.trim().parse::<u32>().ok().filter(|&n| n > 0);
+            }
+            "UNTIL" => {
+                until = parse_until(v, offset);
+            }
+            "BYDAY" => {
+                byday = v.split(',').filter_map(parse_wday).collect();
+            }
+            _ => {}
+        }
+    }
+    Some(RRule { freq: freq?, interval, count, until, byday })
+}
+
+fn days_in_month(year: i64, month: u32) -> u32 {
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => if leap { 29 } else { 28 },
+        _ => 30,
+    }
+}
+
+fn ymd_unix(year: i64, month: u32, day: u32) -> Option<i64> {
+    crate::time::parse_local(&format!("{year:04}-{month:02}-{day:02}")).map(|(u, _)| u)
+}
+
+fn matches_monthly_byday(byday: &[(Option<i32>, u32)], day: u32, dim: u32, wday: u32) -> bool {
+    byday.iter().any(|(ord, target)| {
+        if *target != wday {
+            return false;
+        }
+        match *ord {
+            None => true,
+            Some(n) if n > 0 => ((day - 1) / 7 + 1) as i32 == n,
+            Some(n) if n < 0 => -(((dim - day) / 7 + 1) as i32) == n,
+            Some(_) => false,
+        }
+    })
+}
+
+fn expand_occurrences(ev: &Value, range_start: i64, range_end: i64, offset: i32) -> Vec<(i64, i64, bool)> {
+    let Some(start_str) = ev["start"].as_str() else { return vec![] };
+    let Ok((start_unix, all_day, _)) = parse_local_norm(start_str) else { return vec![] };
+    let end_unix = ev["end"]
+        .as_str()
+        .and_then(|s| parse_local_norm(s).ok().map(|(u, _, _)| u))
+        .unwrap_or_else(|| start_unix + if all_day { 86_400 } else { 3600 });
+    let dur = (end_unix - start_unix).max(0);
+    let Some(rule) = parse_rrule(&ev["recurrence"], offset) else {
+        return overlaps(start_unix, start_unix + dur, range_start, range_end)
+            .then_some((start_unix, start_unix + dur, all_day))
+            .into_iter()
+            .collect();
+    };
+    if start_unix >= range_end {
+        return vec![];
+    }
+    let mut out = vec![];
+    let mut seen = 0u32;
+    let mut push = |occ: i64| -> bool {
+        if occ < start_unix {
+            return true;
+        }
+        if rule.until.is_some_and(|u| occ > u) || occ >= range_end {
+            return false;
+        }
+        seen += 1;
+        if rule.count.is_some_and(|c| seen > c) {
+            return false;
+        }
+        if overlaps(occ, occ + dur, range_start, range_end) {
+            out.push((occ, occ + dur, all_day));
+        }
+        true
+    };
+
+    const MAX_STEPS: u32 = 50_000;
+    let tm = crate::time::local(start_unix, 0);
+    let tod = tm.hour as i64 * 3600 + tm.min as i64 * 60 + tm.sec as i64;
+    match rule.freq {
+        Freq::Daily => {
+            for step in 0..MAX_STEPS {
+                let occ = start_unix + (step as i64) * (rule.interval as i64) * 86_400;
+                if !rule.byday.is_empty() {
+                    let wd = crate::time::local(occ, 0).wday;
+                    if !rule.byday.iter().any(|(_, w)| *w == wd) {
+                        if rule.until.is_some_and(|u| occ > u) || occ >= range_end {
+                            break;
+                        }
+                        continue;
+                    }
+                }
+                if !push(occ) {
+                    break;
+                }
+            }
+        }
+        Freq::Weekly => {
+            if rule.byday.is_empty() {
+                for step in 0..MAX_STEPS {
+                    let occ = start_unix + (step as i64) * (rule.interval as i64) * 7 * 86_400;
+                    if !push(occ) {
+                        break;
+                    }
+                }
+            } else {
+                let start_day = start_unix - tod;
+                let days_since_mon = ((tm.wday + 6) % 7) as i64;
+                let week0_mon = start_day - days_since_mon * 86_400;
+                'weekly: for step in 0..MAX_STEPS {
+                    let week_mon = week0_mon + (step as i64) * (rule.interval as i64) * 7 * 86_400;
+                    for d in 0..7i64 {
+                        let day = week_mon + d * 86_400;
+                        let wd = crate::time::local(day, 0).wday;
+                        if rule.byday.iter().any(|(_, w)| *w == wd) && !push(day + tod) {
+                            break 'weekly;
+                        }
+                    }
+                }
+            }
+        }
+        Freq::Monthly => {
+            'monthly: for step in 0..MAX_STEPS {
+                let total_months = (tm.year * 12 + (tm.month as i64 - 1)) + (step as i64) * (rule.interval as i64);
+                let year = total_months.div_euclid(12);
+                let month = (total_months.rem_euclid(12) + 1) as u32;
+                let dim = days_in_month(year, month);
+                if rule.byday.is_empty() {
+                    if tm.day <= dim {
+                        if let Some(d) = ymd_unix(year, month, tm.day) {
+                            if !push(d + tod) {
+                                break;
+                            }
+                        }
+                    }
+                } else {
+                    for day in 1..=dim {
+                        if let Some(d) = ymd_unix(year, month, day) {
+                            let wd = crate::time::local(d, 0).wday;
+                            if matches_monthly_byday(&rule.byday, day, dim, wd) && !push(d + tod) {
+                                break 'monthly;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Freq::Yearly => {
+            for step in 0..MAX_STEPS {
+                let year = tm.year + (step as i64) * (rule.interval as i64);
+                if tm.day <= days_in_month(year, tm.month) {
+                    if let Some(d) = ymd_unix(year, tm.month, tm.day) {
+                        if !push(d + tod) {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn agenda_brief(id: &str, ev: &Value) -> Value {
+    let start = ev["start"].as_str().unwrap_or("");
+    let all_day = ev["all_day"].as_bool().unwrap_or_else(|| start.len() == 10);
+    let mut m = Map::new();
+    m.insert("id".into(), json!(id));
+    m.insert("title".into(), json!(ev["title"].as_str().unwrap_or("")));
+    m.insert("start".into(), json!(start));
+    m.insert("end".into(), json!(ev["end"].as_str().unwrap_or("")));
+    m.insert("all_day".into(), json!(all_day));
+    if let Some(l) = ev["location"].as_str().filter(|l| !l.is_empty()) {
+        m.insert("location".into(), json!(l));
+    }
+    if let Some(d) = ev["desc"].as_str().filter(|d| !d.is_empty()) {
+        m.insert("desc".into(), json!(d));
+    }
+    Value::Object(m)
+}
+
+fn call(http: &dyn Http, key: &str, offset: i32, method: &str, url: &str, body: Option<&Value>) -> Result<Value, String> {
+    let auth = format!("Bearer {key}");
+    let tz = offset.to_string();
+    let h = [
+        ("Authorization", auth.as_str()),
+        ("User-Agent", crate::net::UA),
+        ("Content-Type", "application/json"),
+        ("X-Timezone-Offset", tz.as_str()),
+    ];
+    let body = body.map(|b| b.to_string().into_bytes()).unwrap_or_default();
+    let (status, bytes) = http.send(method, url, &h, &body)?;
     if status == 204 {
         return Ok(Value::Null);
     }
@@ -88,68 +394,178 @@ fn call(http: &dyn Http, key: &str, method: &str, url: &str, body: Option<&Value
 }
 
 pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Result<String, String> {
-    let url = calendar_url(cfg).ok_or("the calendar works only when signed in to Sora (not with own API keys)")?;
+    let url = agenda_url(cfg).ok_or("the calendar works only when signed in to Sora (not with own API keys)")?;
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
-    let offset = host.now().map_or(0, |(_, o, _)| o);
+    let offset = host.now().map_or(7 * 3600, |(_, o, _)| o);
+    let now_s = host.now().map_or(0, |(t, _, _)| t.max(0) as u64);
     let key = &cfg.llm.key;
     let need = |k: &str| -> Result<String, String> { Some(arg(k)).filter(|v| !v.is_empty()).ok_or(format!("`{k}` is required")) };
-    let id_ok = |id: &str| id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     match arg("action").as_str() {
         "list" => {
-            let q = [("timeMin", rfc3339(&need("from")?, offset)?), ("timeMax", rfc3339(&need("to")?, offset)?)];
-            let qs: Vec<String> = q.iter().map(|(k, v)| format!("{k}={}", crate::net::encode(v))).collect();
-            let v = call(http, key, "GET", &format!("{url}?singleEvents=true&orderBy=startTime&maxResults=50&{}", qs.join("&")), None)?;
-            Ok(json!({"events": brief(&v["items"])}).to_string())
+            let (range_start, range_end) = parse_range(&need("from")?, &need("to")?)?;
+            let agenda = call(http, key, offset, "GET", &url, None)?;
+            let mut entries: Vec<(i64, bool, String, Value)> = vec![];
+            if let Some(map) = agenda.as_object() {
+                for (id, ev) in map {
+                    if id == "_sync" || !ev.is_object() {
+                        continue;
+                    }
+                    for (occ_start, occ_end, all_day) in expand_occurrences(ev, range_start, range_end, offset) {
+                        let start_s = fmt_local(occ_start, all_day);
+                        let end_s = fmt_local(occ_end, all_day);
+                        let title = ev["title"].as_str().unwrap_or("").to_string();
+                        let mut m = Map::new();
+                        m.insert("id".into(), json!(id));
+                        m.insert("title".into(), json!(title));
+                        m.insert("start".into(), json!(start_s));
+                        m.insert("end".into(), json!(end_s));
+                        m.insert("all_day".into(), json!(all_day));
+                        m.insert("source".into(), json!("agenda"));
+                        if let Some(l) = ev["location"].as_str().filter(|l| !l.is_empty()) {
+                            m.insert("location".into(), json!(l));
+                        }
+                        if let Some(d) = ev["desc"].as_str().filter(|d| !d.is_empty()) {
+                            m.insert("desc".into(), json!(d));
+                        }
+                        entries.push((occ_start, !all_day, title.to_lowercase(), Value::Object(m)));
+                    }
+                }
+            }
+            if let Some(nurl) = notes_url(cfg) {
+                if let Ok(Value::Object(lists)) = call(http, key, offset, "GET", &nurl, None) {
+                    for (list_name, val) in lists {
+                        let label = if list_name == INBOX { MAIN } else { list_name.as_str() };
+                        let Some(arr) = val.as_array() else { continue };
+                        for raw in arr {
+                            let Some(item) = Item::parse(raw) else { continue };
+                            for it in std::iter::once(&item).chain(item.sub.iter()) {
+                                if it.due.is_empty() {
+                                    continue;
+                                }
+                                let Ok((due_unix, all_day, start_s)) = parse_local_norm(&it.due) else { continue };
+                                let end_unix = due_unix + if all_day { 86_400 } else { 3600 };
+                                if !overlaps(due_unix, end_unix, range_start, range_end) {
+                                    continue;
+                                }
+                                let end_s = fmt_local(end_unix, all_day);
+                                let mut m = Map::new();
+                                m.insert("list".into(), json!(label));
+                                m.insert("done".into(), json!(it.done));
+                                m.insert("title".into(), json!(it.text));
+                                m.insert("start".into(), json!(start_s));
+                                m.insert("end".into(), json!(end_s));
+                                m.insert("all_day".into(), json!(all_day));
+                                m.insert("source".into(), json!("todo"));
+                                if !it.desc.is_empty() {
+                                    m.insert("desc".into(), json!(it.desc));
+                                }
+                                entries.push((due_unix, !all_day, it.text.to_lowercase(), Value::Object(m)));
+                            }
+                        }
+                    }
+                }
+            }
+            entries.sort_by(|a, b| (a.0, a.1, &a.2).cmp(&(b.0, b.1, &b.2)));
+            let events: Vec<Value> = entries.into_iter().map(|(_, _, _, v)| v).collect();
+            Ok(json!({"events": events}).to_string())
         }
         a @ ("add" | "remind") => {
             let title = need("title")?;
-            let start = need("start")?;
-            let end = if a == "remind" || arg("end").is_empty() { plus_hour_or_day(&start)? } else { arg("end") };
-            let mut ev = json!({"summary": title, "start": when(&start, offset)?, "end": when(&end, offset)?});
+            let (_, all_day, start) = parse_local_norm(&need("start")?)?;
+            let end = if a == "remind" {
+                plus_10_min(&start)?
+            } else if arg("end").is_empty() {
+                plus_hour_or_day(&start)?
+            } else {
+                parse_local_norm(&arg("end"))?.2
+            };
+            let id = next_id(host);
+            let mut ev = json!({
+                "title": title,
+                "start": start,
+                "end": end,
+                "all_day": all_day,
+                "updated": now_s,
+            });
             if a == "remind" {
-                // a short slot that notifies right at its start
-                ev["end"] = when(&crate::time::format(crate::time::parse_local(&start).ok_or("bad start")?.0 + 600, 0, "", "%Y-%m-%dT%H:%M"), offset)?;
-                ev["reminders"] = json!({"useDefault": false, "overrides": [{"method": "popup", "minutes": 0}]});
+                ev["notify_minutes_before"] = json!(0);
             } else if let Some(m) = args["notify_minutes_before"].as_i64() {
-                ev["reminders"] = json!({"useDefault": false, "overrides": [{"method": "popup", "minutes": m.clamp(0, 40320)}]});
+                ev["notify_minutes_before"] = json!(m.clamp(0, 40320));
             }
             if !arg("location").is_empty() {
                 ev["location"] = json!(arg("location"));
             }
-            let v = call(http, key, "POST", &url, Some(&ev))?;
-            Ok(json!({"added": brief(&json!([v]))[0]}).to_string())
+            if !arg("desc").is_empty() {
+                ev["desc"] = json!(arg("desc"));
+            }
+            let payload = json!({ &id: ev });
+            let resp = call(http, key, offset, "PUT", &url, Some(&payload))?;
+            let saved = resp.get(&id).filter(|v| v.is_object()).unwrap_or(&ev);
+            Ok(json!({"added": agenda_brief(&id, saved)}).to_string())
         }
         "update" => {
             let id = need("id")?;
             if !id_ok(&id) {
                 return Err(format!("bad event id \"{id}\""));
             }
-            let mut patch = Map::new();
+            let has_notify = args.get("notify_minutes_before").and_then(Value::as_i64);
+            if arg("title").is_empty()
+                && arg("start").is_empty()
+                && arg("end").is_empty()
+                && arg("location").is_empty()
+                && arg("desc").is_empty()
+                && has_notify.is_none()
+            {
+                return Err("update needs something to change: title, start, end, location, desc or notify_minutes_before".into());
+            }
+            let existing = call(http, key, offset, "GET", &url, None)?;
+            let mut ev = existing
+                .get(&id)
+                .filter(|v| v.is_object())
+                .cloned()
+                .ok_or_else(|| format!("no event \"{id}\""))?;
             if !arg("title").is_empty() {
-                patch.insert("summary".into(), json!(arg("title")));
+                ev["title"] = json!(arg("title"));
             }
             if !arg("start").is_empty() {
-                patch.insert("start".into(), when(&arg("start"), offset)?);
-                let end = if arg("end").is_empty() { plus_hour_or_day(&arg("start"))? } else { arg("end") };
-                patch.insert("end".into(), when(&end, offset)?);
+                let (_, all_day, start) = parse_local_norm(&arg("start"))?;
+                let end = if arg("end").is_empty() { plus_hour_or_day(&start)? } else { parse_local_norm(&arg("end"))?.2 };
+                ev["start"] = json!(start);
+                ev["end"] = json!(end);
+                ev["all_day"] = json!(all_day);
             } else if !arg("end").is_empty() {
-                patch.insert("end".into(), when(&arg("end"), offset)?);
+                ev["end"] = json!(parse_local_norm(&arg("end"))?.2);
             }
             if !arg("location").is_empty() {
-                patch.insert("location".into(), json!(arg("location")));
+                if arg("location") == "none" {
+                    ev.as_object_mut().map(|o| o.remove("location"));
+                } else {
+                    ev["location"] = json!(arg("location"));
+                }
             }
-            if patch.is_empty() {
-                return Err("update needs something to change: title, start, end or location".into());
+            if !arg("desc").is_empty() {
+                if arg("desc") == "none" {
+                    ev.as_object_mut().map(|o| o.remove("desc"));
+                } else {
+                    ev["desc"] = json!(arg("desc"));
+                }
             }
-            let v = call(http, key, "PATCH", &format!("{url}/{id}"), Some(&Value::Object(patch)))?;
-            Ok(json!({"updated": brief(&json!([v]))[0]}).to_string())
+            if let Some(m) = has_notify {
+                ev["notify_minutes_before"] = json!(m.clamp(0, 40320));
+            }
+            ev["updated"] = json!(now_s);
+            let payload = json!({ &id: ev });
+            let resp = call(http, key, offset, "PUT", &url, Some(&payload))?;
+            let saved = resp.get(&id).filter(|v| v.is_object()).unwrap_or(&ev);
+            Ok(json!({"updated": agenda_brief(&id, saved)}).to_string())
         }
         "delete" => {
             let id = need("id")?;
             if !id_ok(&id) {
                 return Err(format!("bad event id \"{id}\""));
             }
-            call(http, key, "DELETE", &format!("{url}/{id}"), None)?;
+            let payload = json!({ &id: Value::Null });
+            call(http, key, offset, "PUT", &url, Some(&payload))?;
             Ok(json!({"deleted": id}).to_string())
         }
         other => Err(format!("unknown action \"{other}\"")),
@@ -162,33 +578,37 @@ mod tests {
     use crate::tools::tests::FakeHost;
     use std::sync::Mutex;
 
-    /// The server's `/calendar/events`: records "METHOD url body", answers like Google.
     #[derive(Default)]
-    struct Cal {
-        seen: Mutex<Vec<String>>,
-        status: Mutex<u16>,
+    struct AgendaSrv {
+        agenda: Mutex<Map<String, Value>>,
+        notes: Mutex<Map<String, Value>>,
+        seen: Mutex<Vec<(String, String, Vec<(String, String)>, String)>>,
     }
 
-    impl Http for Cal {
+    impl Http for AgendaSrv {
         fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
             assert!(headers.contains(&("Authorization", "Bearer tok")));
-            self.seen.lock().unwrap().push(format!("{method} {url} {}", String::from_utf8_lossy(body)));
-            let st = *self.status.lock().unwrap();
-            if st != 0 {
-                return Ok((st, br#"{"error":"calendar not connected"}"#.to_vec()));
+            let body_str = String::from_utf8_lossy(body).into_owned();
+            let hdrs: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            self.seen.lock().unwrap().push((method.into(), url.into(), hdrs, body_str));
+            if url.ends_with("/notes") {
+                return Ok((200, Value::Object(self.notes.lock().unwrap().clone()).to_string().into_bytes()));
             }
-            let reply = match method {
-                "GET" => json!({"items": [{"id": "e1", "summary": "Rapat", "start": {"dateTime": "2026-11-21T09:00:00+07:00"},
-                    "end": {"dateTime": "2026-11-21T10:00:00+07:00"}, "location": "Kantor"},
-                    {"id": "e2", "summary": "Libur", "start": {"date": "2026-11-22"}, "end": {"date": "2026-11-23"}}]}),
-                "DELETE" => return Ok((204, vec![])),
-                _ => {
-                    let mut v: Value = serde_json::from_slice(body).unwrap();
-                    v["id"] = json!("e9");
-                    v
+            if url.ends_with("/agenda") {
+                let mut ag = self.agenda.lock().unwrap();
+                if method == "PUT" {
+                    let Value::Object(patch) = serde_json::from_slice(body).unwrap() else { panic!("object") };
+                    for (k, v) in patch {
+                        if v.is_null() {
+                            ag.remove(&k);
+                        } else {
+                            ag.insert(k, v);
+                        }
+                    }
                 }
-            };
-            Ok((200, reply.to_string().into_bytes()))
+                return Ok((200, Value::Object(ag.clone()).to_string().into_bytes()));
+            }
+            panic!("unexpected url {url}");
         }
         fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
             unreachable!()
@@ -212,53 +632,146 @@ mod tests {
     }
 
     #[test]
-    fn times_get_the_local_offset() {
-        assert_eq!(rfc3339("2026-11-21T15:30", 7 * 3600).unwrap(), "2026-11-21T15:30:00+07:00");
-        assert_eq!(rfc3339("2026-11-21T15:30:10", -5 * 3600 - 1800).unwrap(), "2026-11-21T15:30:10-05:30");
-        assert_eq!(rfc3339("2026-11-21T15:30:00Z", 7 * 3600).unwrap(), "2026-11-21T15:30:00Z");
-        assert!(rfc3339("besok", 0).is_err());
+    fn times_and_defaults() {
         assert_eq!(plus_hour_or_day("2026-11-21T23:30").unwrap(), "2026-11-22T00:30");
         assert_eq!(plus_hour_or_day("2026-11-30").unwrap(), "2026-12-01");
+        assert_eq!(plus_10_min("2026-11-21T20:00").unwrap(), "2026-11-21T20:10");
+        assert!(parse_local_norm("besok").is_err());
     }
 
     #[test]
-    fn crud_through_the_server() {
-        let (http, h, c) = (Cal::default(), FakeHost::default(), cfg(true));
-        let base = format!("{}/calendar/events", crate::pairing::SERVER);
-        let list = v(run(&c, &http, &h, &json!({"action": "list", "from": "2026-11-21T00:00", "to": "2026-11-22T00:00"})));
-        assert_eq!(list["events"][0], json!({"id": "e1", "title": "Rapat", "start": "2026-11-21T09:00:00+07:00",
-            "end": "2026-11-21T10:00:00+07:00", "location": "Kantor"}));
-        assert_eq!(list["events"][1]["start"], "2026-11-22", "all-day events keep their date");
-        let added = v(run(&c, &http, &h, &json!({"action": "add", "title": "Gym", "start": "2026-11-21T17:00", "notify_minutes_before": 15})));
-        assert_eq!(added["added"]["id"], "e9");
-        v(run(&c, &http, &h, &json!({"action": "remind", "title": "Minum obat", "start": "2026-11-21T20:00"})));
-        v(run(&c, &http, &h, &json!({"action": "update", "id": "e1", "start": "2026-11-21T10:00"})));
-        assert_eq!(v(run(&c, &http, &h, &json!({"action": "delete", "id": "e1"}))), json!({"deleted": "e1"}));
-        let seen = http.seen.lock().unwrap().clone();
-        // FakeHost's clock is UTC+7
-        assert!(seen[0].starts_with(&format!("GET {base}?singleEvents=true&orderBy=startTime&maxResults=50&timeMin=2026-11-21T00%3A00%3A00%2B07%3A00&timeMax=")), "{}", seen[0]);
-        let add: Value = serde_json::from_str(seen[1].splitn(3, ' ').nth(2).unwrap()).unwrap();
-        assert_eq!(add["start"], json!({"dateTime": "2026-11-21T17:00:00+07:00"}));
-        assert_eq!(add["end"], json!({"dateTime": "2026-11-21T18:00:00+07:00"}), "one hour by default");
-        assert_eq!(add["reminders"]["overrides"][0]["minutes"], 15);
-        let remind: Value = serde_json::from_str(seen[2].splitn(3, ' ').nth(2).unwrap()).unwrap();
-        assert_eq!(remind["reminders"]["overrides"][0], json!({"method": "popup", "minutes": 0}));
-        assert_eq!(remind["end"], json!({"dateTime": "2026-11-21T20:10:00+07:00"}));
-        assert!(seen[3].starts_with(&format!("PATCH {base}/e1 ")) && seen[3].contains("11:00:00+07:00"), "{}", seen[3]);
-        assert_eq!(seen[4], format!("DELETE {base}/e1 "));
+    fn list_merges_agenda_and_dated_todos_chronologically() {
+        let srv = AgendaSrv::default();
+        srv.agenda.lock().unwrap().insert(
+            "_sync".into(),
+            json!({"tz_offset": 25200}),
+        );
+        srv.agenda.lock().unwrap().insert(
+            "ag1".into(),
+            json!({"title": "Meeting tim", "start": "2026-11-21T09:00", "end": "2026-11-21T10:00", "all_day": false, "location": "Kantor"}),
+        );
+        srv.agenda.lock().unwrap().insert(
+            "ag_multi".into(),
+            json!({"title": "Konferensi", "start": "2026-11-20", "end": "2026-11-23", "all_day": true, "desc": "3 hari"}),
+        );
+        srv.agenda.lock().unwrap().insert(
+            "ag_other".into(),
+            json!({"title": "Minggu depan", "start": "2026-11-28T09:00", "end": "2026-11-28T10:00", "all_day": false}),
+        );
+        srv.notes.lock().unwrap().insert(
+            INBOX.into(),
+            json!([
+                {"text": "Bayar listrik", "due": "2026-11-21T08:00", "done": false, "desc": "PLN"},
+                {"text": "Tanpa tanggal"},
+                {"text": "Proyek", "due": "2026-11-21", "done": true, "sub": [
+                    {"text": "Kirim draft", "due": "2026-11-21T14:00", "done": false}
+                ]}
+            ]),
+        );
+
+        let (h, c) = (FakeHost::default(), cfg(true));
+        let res = v(run(&c, &srv, &h, &json!({"action": "list", "from": "2026-11-21", "to": "2026-11-21"})));
+        let events = res["events"].as_array().unwrap();
+        assert_eq!(events.len(), 5, "{events:?}");
+        // Multi-day all-day event (starts Nov 20, spans Nov 21) sorts first, then Nov 21 all-day todo, then timed items
+        assert_eq!(events[0]["id"], "ag_multi");
+        assert_eq!(events[0]["source"], "agenda");
+        assert_eq!(events[0]["desc"], "3 hari");
+        assert_eq!(events[1], json!({"list": MAIN, "done": true, "title": "Proyek", "start": "2026-11-21", "end": "2026-11-22", "all_day": true, "source": "todo"}));
+        assert_eq!(events[2], json!({"list": MAIN, "done": false, "title": "Bayar listrik", "start": "2026-11-21T08:00", "end": "2026-11-21T09:00", "all_day": false, "source": "todo", "desc": "PLN"}));
+        assert_eq!(events[3], json!({"id": "ag1", "title": "Meeting tim", "start": "2026-11-21T09:00", "end": "2026-11-21T10:00", "all_day": false, "source": "agenda", "location": "Kantor"}));
+        assert_eq!(events[4], json!({"list": MAIN, "done": false, "title": "Kirim draft", "start": "2026-11-21T14:00", "end": "2026-11-21T15:00", "all_day": false, "source": "todo"}));
+
+        let seen = srv.seen.lock().unwrap().clone();
+        assert!(seen.iter().all(|(_, u, _, _)| !u.contains("/calendar/")), "zero /calendar/ calls");
+        assert!(seen.iter().all(|(_, _, hdrs, _)| hdrs.contains(&("X-Timezone-Offset".into(), "25200".into()))));
     }
 
     #[test]
-    fn bad_input_and_not_connected() {
-        let (http, h, c) = (Cal::default(), FakeHost::default(), cfg(true));
-        assert!(run(&c, &http, &h, &json!({"action": "delete", "id": "../acl"})).unwrap_err().contains("bad event id"));
-        assert!(run(&c, &http, &h, &json!({"action": "update", "id": "e1"})).is_err());
-        assert!(run(&c, &http, &h, &json!({"action": "add", "title": "x"})).unwrap_err().contains("`start`"));
-        assert!(run(&c, &http, &h, &json!({"action": "fly"})).is_err());
-        assert!(http.seen.lock().unwrap().is_empty(), "nothing sent for bad input");
-        *http.status.lock().unwrap() = 409;
-        let e = run(&c, &http, &h, &json!({"action": "list", "from": "2026-11-21T00:00", "to": "2026-11-22T00:00"})).unwrap_err();
-        assert!(e.contains("not connected"), "{e}");
-        assert!(run(&cfg(false), &http, &h, &json!({"action": "list"})).unwrap_err().contains("signed in"));
+    fn rrule_expansion_daily_weekly_monthly_yearly() {
+        let srv = AgendaSrv::default();
+        srv.agenda.lock().unwrap().insert(
+            "d1".into(),
+            json!({"title": "Standup", "start": "2026-11-02T09:00", "end": "2026-11-02T09:15", "all_day": false, "recurrence": ["RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE;COUNT=4"]}),
+        );
+        srv.agenda.lock().unwrap().insert(
+            "d2".into(),
+            json!({"title": "Minum vitamin", "start": "2026-11-01", "end": "2026-11-02", "all_day": true, "recurrence": ["RRULE:FREQ=DAILY;INTERVAL=2;UNTIL=20261105"]}),
+        );
+        srv.agenda.lock().unwrap().insert(
+            "m1".into(),
+            json!({"title": "Gajian", "start": "2026-09-25", "end": "2026-09-26", "all_day": true, "recurrence": ["RRULE:FREQ=MONTHLY;INTERVAL=1"]}),
+        );
+        srv.agenda.lock().unwrap().insert(
+            "y1".into(),
+            json!({"title": "Anniv", "start": "2024-11-10", "end": "2024-11-11", "all_day": true, "recurrence": ["RRULE:FREQ=YEARLY"]}),
+        );
+        let (h, c) = (FakeHost::default(), cfg(true));
+        let res = v(run(&c, &srv, &h, &json!({"action": "list", "from": "2026-11-01", "to": "2026-11-30"})));
+        let events = res["events"].as_array().unwrap();
+        let titles_starts: Vec<(&str, &str)> = events
+            .iter()
+            .map(|e| (e["title"].as_str().unwrap(), e["start"].as_str().unwrap()))
+            .collect();
+        assert_eq!(
+            titles_starts,
+            vec![
+                ("Minum vitamin", "2026-11-01"),
+                ("Standup", "2026-11-02T09:00"),
+                ("Minum vitamin", "2026-11-03"),
+                ("Standup", "2026-11-04T09:00"),
+                ("Minum vitamin", "2026-11-05"),
+                ("Standup", "2026-11-09T09:00"),
+                ("Anniv", "2026-11-10"),
+                ("Standup", "2026-11-11T09:00"), // COUNT=4 stops before Nov 16
+                ("Gajian", "2026-11-25"),
+            ]
+        );
+    }
+
+    #[test]
+    fn crud_and_remind_through_agenda_endpoint() {
+        let srv = AgendaSrv::default();
+        let (h, c) = (FakeHost::default(), cfg(true));
+        let added = v(run(&c, &srv, &h, &json!({
+            "action": "add", "title": "Gym", "start": "2026-11-21T17:00",
+            "location": "FitHub", "desc": "Latihan kaki", "notify_minutes_before": 15
+        })));
+        let id1 = added["added"]["id"].as_str().unwrap().to_string();
+        assert!(id1.starts_with("ag"));
+        assert_eq!(added["added"]["end"], "2026-11-21T18:00");
+        assert_eq!(added["added"]["all_day"], false);
+        assert_eq!(added["added"]["location"], "FitHub");
+        assert_eq!(added["added"]["desc"], "Latihan kaki");
+
+        let rem = v(run(&c, &srv, &h, &json!({"action": "remind", "title": "Minum obat", "start": "2026-11-21T20:00"})));
+        let id2 = rem["added"]["id"].as_str().unwrap().to_string();
+        assert_ne!(id1, id2, "rapid calls produce distinct ids");
+        assert_eq!(rem["added"]["end"], "2026-11-21T20:10");
+        assert_eq!(srv.agenda.lock().unwrap()[&id2]["notify_minutes_before"], 0);
+
+        let upd = v(run(&c, &srv, &h, &json!({"action": "update", "id": id1, "start": "2026-11-22", "desc": "none"})));
+        assert_eq!(upd["updated"]["start"], "2026-11-22");
+        assert_eq!(upd["updated"]["end"], "2026-11-23");
+        assert_eq!(upd["updated"]["all_day"], true);
+        assert!(upd["updated"].get("desc").is_none());
+
+        assert_eq!(v(run(&c, &srv, &h, &json!({"action": "delete", "id": id1}))), json!({"deleted": id1}));
+        assert!(!srv.agenda.lock().unwrap().contains_key(&id1));
+    }
+
+    #[test]
+    fn bad_input_and_signed_out() {
+        let (srv, h, c) = (AgendaSrv::default(), FakeHost::default(), cfg(true));
+        assert!(run(&c, &srv, &h, &json!({"action": "delete", "id": "../acl"})).unwrap_err().contains("bad event id"));
+        assert!(run(&c, &srv, &h, &json!({"action": "delete", "id": "_sync"})).unwrap_err().contains("bad event id"));
+        assert!(run(&c, &srv, &h, &json!({"action": "update", "id": "ag1"})).is_err());
+        assert!(run(&c, &srv, &h, &json!({"action": "add", "title": "x"})).unwrap_err().contains("`start`"));
+        assert!(run(&c, &srv, &h, &json!({"action": "fly"})).is_err());
+        assert!(srv.seen.lock().unwrap().is_empty(), "nothing sent for bad input");
+
+        // update on missing id returns error after GET /agenda
+        assert!(run(&c, &srv, &h, &json!({"action": "update", "id": "missing", "title": "x"})).unwrap_err().contains("no event"));
+        assert!(run(&cfg(false), &srv, &h, &json!({"action": "list"})).unwrap_err().contains("signed in"));
     }
 }

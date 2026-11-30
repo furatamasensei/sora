@@ -21,6 +21,7 @@ class MemSessions implements SessionStore {
 /// Answers like the Sorarin server; `down` makes every request fail like no network.
 class FakeServer implements HttpClientAdapter {
   final calls = <String>[];
+  final lastHeaders = <String, Map<String, dynamic>>{};
   bool down = false;
   Map<String, Object?> notes = {
     'belanja': ['susu'],
@@ -29,6 +30,7 @@ class FakeServer implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? body, Future<void>? cancel) async {
     calls.add('${o.method} ${o.path} ${o.headers['Authorization'] ?? '-'}');
+    lastHeaders['${o.method} ${o.path}'] = Map<String, dynamic>.from(o.headers);
     if (down) throw DioException.connectionError(requestOptions: o, reason: 'offline');
     if (o.headers['Authorization'] == null) return _json(401, {'error': 'login dulu'});
     if (o.method == 'PUT') {
@@ -93,10 +95,14 @@ void main() {
     expect((r.status, r.ok), (0, false));
   });
 
-  test('writes send JSON and are never cached', () async {
+  test('writes send JSON, include X-Timezone-Offset, and are never cached', () async {
     final r = await api.send('PUT', '/notes', body: {'todo': ['a']});
     expect(r.ok, isTrue);
     expect(server.notes['todo'], ['a']);
+    expect(
+      server.lastHeaders['PUT /notes']?['X-Timezone-Offset'],
+      '${DateTime.now().timeZoneOffset.inSeconds}',
+    );
     server.down = true;
     expect((await api.send('PUT', '/notes', body: {'x': []})).status, 0);
   });

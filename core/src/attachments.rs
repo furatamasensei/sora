@@ -58,7 +58,8 @@ pub fn read_chat(cfg: &Config, http: &dyn Http, host: &dyn Host, f: &ChatFile, q
 pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Result<ToolOut, String> {
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
     let url = notes_url(cfg).ok_or("lampiran hanya bisa dibaca saat masuk ke akun Sorarin")?;
-    let sync = NotesSync { http, url: &url, key: &cfg.llm.key };
+    let tz_offset = host.now().map_or(7 * 3600, |(_, o, _)| o);
+    let sync = NotesSync { http, url: &url, key: &cfg.llm.key, tz_offset, skip_calendar_sync: false };
     let item = find_item(Some(sync), host, &arg("list"), &arg("item"), &arg("sub"))?;
     let att = pick(&item.att, &arg("lampiran"))?;
     let part = content(cfg, http, att)?;

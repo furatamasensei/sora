@@ -113,10 +113,10 @@ Runs an explicit 2-way incremental sync between Sorarin (`agenda` + `/notes` dat
      - Has `due` & `gcal_id` & `compute_hash != gcal_hash` → `PATCH` Google, update `gcal_hash`.
      - No `due` & has `gcal_id` → `DELETE` Google event, clear `gcal_id` & `gcal_hash`.
 4. **Pull Google Calendar changes (`syncToken`)**:
-   - If `_sync.sync_token` exists: `GET /events?syncToken={token}&maxResults=250` (and `pageToken` while `nextPageToken` exists).
+   - If `_sync.sync_token` exists: `GET /events?syncToken={token}&showDeleted=true&maxResults=250` (and `pageToken` while `nextPageToken` exists).
    - If `_sync.sync_token` is absent OR Google responds **`410 Gone`**:
      - Clear `_sync.sync_token`.
-     - Run full initial sync: `GET /events?singleEvents=true&timeMin={now-30d}&timeMax={now+365d}&maxResults=250` (paginated via `pageToken`) to collect events and obtain `nextSyncToken`.
+     - Run full initial sync: `GET /events?showDeleted=true&maxResults=250` (no `singleEvents`/`timeMin`/`timeMax` since Google API v3 refuses `nextSyncToken` with `singleEvents=true`; paginated via `pageToken`) to collect events and obtain `nextSyncToken`.
    - For each pulled Google event `ev`:
      - Ignore `ev` if it matches a `gcal_id` just pushed in step 2/3 with identical hash.
      - If `ev.id` matches a `TodoItem.gcal_id` in `/notes`:
@@ -124,7 +124,7 @@ Runs an explicit 2-way incremental sync between Sorarin (`agenda` + `/notes` dat
        - Otherwise → update `TodoItem.text` (from `summary`, if non-empty), `TodoItem.due` (mapped to local `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM` using `tz_offset`), `TodoItem.desc` (from `description` if present), and `gcal_hash` (mark `notes_updated = true`).
      - Else (Agenda event):
        - `ev.status == "cancelled"` → remove matching `AgendaEvent` from `agenda` if present.
-       - Otherwise → upsert `AgendaEvent` (reuse existing key matching `gcal_id` or create `gc_<id>`), setting `gcal_hash = compute_hash`.
+       - Otherwise → upsert `AgendaEvent` (reuse existing key matching `gcal_id` or create `gc_<id>`, preserving optional `recurrence`), setting `gcal_hash = compute_hash`.
 5. **Persist**: Save `_sync.sync_token = nextSyncToken`, `_sync.last_synced = now()`, seal `agenda` (and `notes` if `notes_updated`).
 
 ---

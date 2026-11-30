@@ -284,15 +284,14 @@ void main() {
       expect(server['b']!.single.children.single.desc, '');
     });
 
-    test('add saves the chosen due and tags', () async {
+    test('add saves the chosen due and tags without client-side remind calls', () async {
       final server = {'b': <TodoItem>[]};
       final cal = MockCalendar();
-      when(() => cal.remind(any(), any())).thenAnswer((_) async => true);
       final c = TodoListCubit(repo: fakeRepo(server), calendar: cal, name: 'b');
       final at = DateTime(2026, 11, 25, 9);
       await c.add('bayar', due: at, tags: const ['kerja']);
       expect(server['b']!.single, TodoItem('bayar', due: at, tags: const ['kerja']));
-      verify(() => cal.remind('bayar', at)).called(1);
+      verifyNever(() => cal.remind(any(), any()));
       await c.add('tanpa tenggat', tags: const ['rumah']);
       expect(server['b']![1].due, isNull, reason: 'the due date stays optional');
       expect(server['b']![1].tags, ['rumah']);
@@ -384,19 +383,19 @@ void main() {
       expect(c.state.items.map((i) => i.text), ['susu', 'telur ayam']);
     });
 
-    test('a due time saves and reminds; without the calendar it says how to connect', () async {
+    test('a due time saves cleanly without client-side calendar reminder warnings', () async {
       final cal = MockCalendar();
-      when(() => cal.remind(any(), any())).thenAnswer((_) async => false);
-      registerFallbackValue(DateTime(2026));
-      final c = TodoListCubit(repo: fakeRepo({'t': [susu]}), calendar: cal, name: 't');
+      final c = TodoListCubit(repo: fakeRepo({'t': [susu]}), name: 't');
       await c.load();
       final at = DateTime(2026, 11, 25, 9);
       await c.setDue(susu, at);
       expect(c.state.items.single.due, at);
-      verify(() => cal.remind('susu', at)).called(1);
-      expect(c.state.message, TodoListCubit.needCalendar);
+      expect(c.state.items.single.dueHasTime, isTrue);
+      expect(c.state.message, isNull);
+      verifyNever(() => cal.remind(any(), any()));
       await c.setDue(c.state.items.single, DateTime(2026, 12, 31), withTime: false);
-      verifyNever(() => cal.remind('susu', DateTime(2026, 12, 31)));
+      expect(c.state.items.single.due, DateTime(2026, 12, 31));
+      expect(c.state.items.single.dueHasTime, isFalse);
     });
 
     test('deleting the list empties it on the server and closes the page', () async {

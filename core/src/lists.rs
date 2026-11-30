@@ -30,12 +30,25 @@ pub struct NotesSync<'a> {
     pub http: &'a dyn Http,
     pub url: &'a str,
     pub key: &'a str,
+    pub tz_offset: i32,
+    pub skip_calendar_sync: bool,
 }
 
 impl NotesSync<'_> {
     fn send(&self, url: &str, method: &str, body: Option<&Value>) -> Result<(u16, Vec<u8>), String> {
         let auth = format!("Bearer {}", self.key);
-        let h = [("Authorization", auth.as_str()), ("User-Agent", crate::net::UA), ("Content-Type", "application/json")];
+        let tz = self.tz_offset.to_string();
+        let mut h = vec![
+            ("Authorization", auth.as_str()),
+            ("User-Agent", crate::net::UA),
+            ("Content-Type", "application/json"),
+        ];
+        if method == "PUT" && url == self.url {
+            h.push(("X-Timezone-Offset", tz.as_str()));
+            if self.skip_calendar_sync {
+                h.push(("X-Skip-Calendar-Sync", "1"));
+            }
+        }
         let body = body.map(|b| b.to_string().into_bytes()).unwrap_or_default();
         self.http.send(method, url, &h, &body)
     }
@@ -68,7 +81,7 @@ pub fn spec() -> Value {
     let step = json!({"type": "object", "properties": {
         "text": {"type": "string", "description": "Short, clear title: a few words, verb first (\"Sewa truk\", \"Bayar listrik\"), at most 60 characters."},
         "desc": {"type": "string", "description": "Every detail behind the title: how, where, who, amounts, links, notes, what the user said about it."},
-        "due": {"type": "string", "description": "Optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); with a time the user is also reminded then."},
+        "due": {"type": "string", "description": "Optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); any to-do with a due date or date+time appears in the Agenda and syncs automatically to Google Calendar."},
         "tags": {"type": "array", "items": {"type": "string"}, "description": "0-2 broad tags the user filters by (kerja, rumah, keuangan, penting)."}
     }, "required": ["text"]});
     let mut task = step.clone();
@@ -95,7 +108,8 @@ pub fn spec() -> Value {
             Due dates: set `due` only when the user gives or clearly implies a deadline; never invent one. Work dates out from \
             the current date and time in your instructions (\"besok\" = tomorrow, a weekday name = its next coming day, \"lusa\" = \
             the day after tomorrow). Add a time only when the user says one (\"jam 9\", \"jam 4 sore\" = 16:00), in their local \
-            24-hour time; a date alone means by the end of that day. A subtask is due no later than its task. A reply's \
+            24-hour time; a date alone means by the end of that day. Any to-do with a `due` (date or date+time) appears in the \
+            Agenda and syncs automatically to Google Calendar. A subtask is due no later than its task. A reply's \
             `past_due` names items whose deadline has already passed: fix the date if you worked it out wrong.\n\
             Tags: 0-2 per task, broad themes the user would filter by (kerja, rumah, keuangan, kesehatan); a priority the user \
             names (penting, mendesak) is a tag too. Reuse the user's existing tags (`all_tags` when unsure) before making new \
@@ -112,7 +126,7 @@ pub fn spec() -> Value {
             "sub": {"type": "string", "description": "update/check/uncheck/remove: a subtask of `item`, by its number within that task (1 = first) or its exact title."},
             "new_text": {"type": "string", "description": "update: the new short title."},
             "desc": {"type": "string", "description": "add (with `item`)/update: the details behind the title. \"none\" removes it on update."},
-            "due": {"type": "string", "description": "add (with `item`)/update: optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); with a time the user is also reminded then. \"none\" removes it."},
+            "due": {"type": "string", "description": "add (with `item`)/update: optional deadline, local ISO 8601 (2026-11-22 or 2026-11-22T09:00); any to-do with a due date or date+time appears in the Agenda and syncs automatically to Google Calendar. \"none\" removes it."},
             "tags": {"type": "array", "items": {"type": "string"}, "description": "add (with `item`)/update: the item's tags; on update the full new set ([] removes them all)."},
             "order": {"type": "array", "items": {"type": "integer"}, "description": "reorder: every current number from show, in the new order (e.g. [3, 1, 2])."},
             "tag": {"type": "string", "description": "rename_tag/delete_tag/color_tag: the tag."},
@@ -285,6 +299,9 @@ pub struct Item {
     pub att: Vec<Att>,
     /// The optional description written on the task's page.
     pub desc: String,
+    /// Linked Google Calendar event id and canonical sync hash (managed by server).
+    pub gcal_id: String,
+    pub gcal_hash: String,
 }
 
 /// An item's attachment: a file on the Sorarin server (`id`, `mime`) or a link (`url`).
@@ -324,7 +341,7 @@ impl Att {
 }
 
 impl Item {
-    fn parse(v: &Value) -> Option<Item> {
+    pub(crate) fn parse(v: &Value) -> Option<Item> {
         match v {
             Value::String(t) => Some(Item { text: t.clone(), ..Default::default() }),
             Value::Object(o) => Some(Item {
@@ -344,13 +361,24 @@ impl Item {
                     .unwrap_or_default(),
                 att: o.get("att").and_then(Value::as_array).map(|a| a.iter().filter_map(Att::parse).collect()).unwrap_or_default(),
                 desc: o.get("desc").and_then(Value::as_str).unwrap_or("").to_string(),
+                gcal_id: o.get("gcal_id").and_then(Value::as_str).unwrap_or("").to_string(),
+                gcal_hash: o.get("gcal_hash").and_then(Value::as_str).unwrap_or("").to_string(),
             }),
             _ => None,
         }
     }
 
     fn to_value(&self) -> Value {
-        if !self.done && self.due.is_empty() && self.tags.is_empty() && self.by.is_empty() && self.sub.is_empty() && self.att.is_empty() && self.desc.is_empty() {
+        if !self.done
+            && self.due.is_empty()
+            && self.tags.is_empty()
+            && self.by.is_empty()
+            && self.sub.is_empty()
+            && self.att.is_empty()
+            && self.desc.is_empty()
+            && self.gcal_id.is_empty()
+            && self.gcal_hash.is_empty()
+        {
             return json!(self.text);
         }
         let mut o = json!({"text": self.text});
@@ -374,6 +402,12 @@ impl Item {
         }
         if !self.desc.is_empty() {
             o["desc"] = json!(self.desc);
+        }
+        if !self.gcal_id.is_empty() {
+            o["gcal_id"] = json!(self.gcal_id);
+        }
+        if !self.gcal_hash.is_empty() {
+            o["gcal_hash"] = json!(self.gcal_hash);
         }
         o
     }
@@ -497,11 +531,26 @@ pub fn run(sync: Option<NotesSync>, host: &dyn Host, action: &str, list: &str, i
 
 /// Saves `lists` on this device and sends the `names`d ones up; false when they stay pending (offline), to go
 /// with the next call that reaches the server.
-fn commit(sync: Option<&NotesSync>, host: &dyn Host, lists: &Lists, names: &[String]) -> Result<bool, String> {
+fn commit(sync: Option<&NotesSync>, host: &dyn Host, lists: &mut Lists, names: &[String]) -> Result<bool, String> {
     save(host, LOCAL, Value::Object(lists.clone()))?;
     let Some(s) = sync.filter(|_| !names.is_empty()) else { return Ok(true) };
     let up: Lists = names.iter().map(|n| (n.clone(), lists.get(n).cloned().unwrap_or(json!([])))).collect();
     match s.call("PUT", Some(&Value::Object(up))) {
+        Ok(Value::Object(remote)) => {
+            let mut changed = false;
+            for n in names {
+                if lists.contains_key(n) {
+                    if let Some(v) = remote.get(n) {
+                        lists.insert(n.clone(), v.clone());
+                        changed = true;
+                    }
+                }
+            }
+            if changed {
+                save(host, LOCAL, Value::Object(lists.clone()))?;
+            }
+            return Ok(true);
+        }
         Ok(_) => return Ok(true),
         // kept on the device and retried later; the reason in the log (it was invisible: "synced": false only)
         Err(e) => host.event(crate::Event::Log(format!("daftar belum tersinkron: {e}"))),
@@ -771,7 +820,7 @@ pub fn run_args(sync: Option<NotesSync>, host: &dyn Host, args: &Value) -> Resul
     } else {
         lists.insert(name.clone(), to_json(&cur));
     }
-    if !commit(sync.as_ref(), host, &lists, std::slice::from_ref(&name))? {
+    if !commit(sync.as_ref(), host, &mut lists, std::slice::from_ref(&name))? {
         reply["synced"] = json!(false);
     }
     if let Some(new) = sync.as_ref().filter(|_| matches!(action.as_str(), "add" | "update")).and_then(|s| colour_new_tags(s, &cur)) {
@@ -1048,7 +1097,7 @@ mod tests {
         srv.settings.lock().unwrap().insert("todo_tags".into(), json!({"kerja": "#E57373"}));
         srv.settings.lock().unwrap().insert("todo_meta".into(), json!({"proyek": {"tags": ["kerja", "lama"]}}));
         srv.settings.lock().unwrap().insert("voiceprint".into(), json!("VP"));
-        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok" });
+        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok", tz_offset: 7 * 3600, skip_calendar_sync: false });
         let h = FakeHost::default();
         let run = |a: Value| v(run_args(s, &h, &a));
         // a new tag gets a palette colour the account does not use yet
@@ -1078,7 +1127,7 @@ mod tests {
     #[test]
     fn glasses_tag_tasks_but_leave_colours_to_the_phone() {
         let srv = Account { glasses: true, ..Default::default() };
-        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok" });
+        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok", tz_offset: 7 * 3600, skip_calendar_sync: false });
         let h = FakeHost::default();
         let r = v(run_args(s, &h, &json!({"action": "add", "list": "todo", "items": [{"text": "Rapat", "tags": ["kerja"]}]})));
         assert_eq!(srv.notes.lock().unwrap()["todo"][0]["tags"], json!(["kerja"]));
@@ -1122,7 +1171,7 @@ mod tests {
     #[test]
     fn lists_from_older_builds_are_kept_and_synced() {
         let srv = NotesServer::default();
-        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok" });
+        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok", tz_offset: 7 * 3600, skip_calendar_sync: false });
         let h = FakeHost::default();
         h.store("daftar_belanja", "[\"susu\"]").unwrap(); // older builds: one key per list
         h.store("daftar_todo", "[]").unwrap();
@@ -1177,7 +1226,7 @@ mod tests {
     #[test]
     fn lists_follow_the_account_across_devices() {
         let srv = NotesServer::default();
-        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok" });
+        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok", tz_offset: 7 * 3600, skip_calendar_sync: false });
         let (glasses, phone) = (FakeHost::default(), FakeHost::default());
         run(s, &glasses, "add", "belanja", "susu", "").unwrap();
         assert_eq!(v(run(s, &phone, "show", "belanja", "", ""))["items"], json!(["susu"]));
@@ -1201,7 +1250,7 @@ mod tests {
     #[test]
     fn offline_changes_are_kept_and_sent_later() {
         let srv = NotesServer::default();
-        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok" });
+        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok", tz_offset: 7 * 3600, skip_calendar_sync: false });
         let (glasses, phone) = (FakeHost::default(), FakeHost::default());
         run(s, &glasses, "add", "belanja", "susu", "").unwrap();
         srv.down.store(true, Ordering::Relaxed);
@@ -1227,5 +1276,61 @@ mod tests {
         assert!(notes_url(&cfg).is_none(), "own provider keys: lists stay on the device");
         cfg.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
         assert_eq!(notes_url(&cfg).unwrap(), format!("{}/notes", crate::pairing::SERVER));
+    }
+
+    #[test]
+    fn gcal_fields_survive_rewrite_and_block_compaction() {
+        let v = json!({
+            "text": "Bayar listrik",
+            "due": "2026-12-03T09:00",
+            "gcal_id": "td_123",
+            "gcal_hash": "9f8e7d6c5b4a3210",
+            "sub": [{"text": "Cek tagihan", "gcal_id": "td_sub", "gcal_hash": "abcdef0123456789"}]
+        });
+        let item = Item::parse(&v).unwrap();
+        assert_eq!(item.gcal_id, "td_123");
+        assert_eq!(item.gcal_hash, "9f8e7d6c5b4a3210");
+        assert_eq!(item.sub[0].gcal_id, "td_sub");
+        assert_eq!(item.to_value(), v);
+
+        // Plain-string compaction requires gcal_id and gcal_hash to both be empty.
+        let only_gcal = Item { text: "x".into(), gcal_id: "g1".into(), ..Default::default() };
+        assert_eq!(only_gcal.to_value(), json!({"text": "x", "gcal_id": "g1"}));
+        assert_eq!(Item::parse(&json!({"text": "x", "gcal_id": "", "gcal_hash": ""})).unwrap().to_value(), json!("x"));
+    }
+
+    #[test]
+    fn notes_sync_sends_tz_and_skip_calendar_headers_on_put() {
+        #[derive(Default)]
+        struct Cap(Mutex<Vec<(String, String, Vec<(String, String)>)>>);
+        impl Http for Cap {
+            fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], _: &[u8]) -> Result<(u16, Vec<u8>), String> {
+                self.0.lock().unwrap().push((
+                    method.into(),
+                    url.into(),
+                    headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+                ));
+                Ok((200, b"{}".to_vec()))
+            }
+            fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+                unreachable!()
+            }
+        }
+        let srv = Cap::default();
+        let h = FakeHost::default();
+        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok", tz_offset: -18000, skip_calendar_sync: true });
+        run_args(s, &h, &json!({"action": "add", "list": "todo", "item": "x", "due": "2026-12-03T09:00"})).unwrap();
+        let calls = srv.0.lock().unwrap().clone();
+        let put = calls.iter().find(|(m, u, _)| m == "PUT" && u == "https://srv/notes").unwrap();
+        assert!(put.2.contains(&("X-Timezone-Offset".into(), "-18000".into())));
+        assert!(put.2.contains(&("X-Skip-Calendar-Sync".into(), "1".into())));
+
+        srv.0.lock().unwrap().clear();
+        let s2 = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok", tz_offset: 25200, skip_calendar_sync: false });
+        run_args(s2, &h, &json!({"action": "add", "list": "todo", "item": "y"})).unwrap();
+        let calls = srv.0.lock().unwrap().clone();
+        let put = calls.iter().find(|(m, u, _)| m == "PUT" && u == "https://srv/notes").unwrap();
+        assert!(put.2.contains(&("X-Timezone-Offset".into(), "25200".into())));
+        assert!(!put.2.iter().any(|(k, _)| k == "X-Skip-Calendar-Sync"));
     }
 }

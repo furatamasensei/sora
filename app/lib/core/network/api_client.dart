@@ -84,7 +84,11 @@ class ApiClient {
   Future<ApiResponse> send(String method, String path, {Object? body}) async {
     final auth = await _auth();
     if (auth == null) return const ApiResponse(401, null);
-    return _seen(await _request(method, path, body: body, headers: auth));
+    final headers = {
+      ...auth,
+      'X-Timezone-Offset': '${DateTime.now().timeZoneOffset.inSeconds}',
+    };
+    return _seen(await _request(method, path, body: body, headers: headers));
   }
 
   /// A signed-in upload of raw bytes (`POST`), never cached; the name goes URL-encoded in `X-Name`.

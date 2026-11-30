@@ -52,7 +52,7 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
     if crate::lists::notes_url(cfg).is_some() && host.reads_attachments() {
         v.push(crate::attachments::spec());
     }
-    if crate::calendar::calendar_url(cfg).is_some() {
+    if crate::calendar::agenda_url(cfg).is_some() {
         v.push(crate::calendar::spec());
         v.push(crate::memos::spec());
         v.push(crate::finance::spec());
@@ -61,42 +61,6 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
     }
     v.extend(host.extra_tools());
     Value::Array(v)
-}
-
-/// A list item added or moved to a due time (not a date alone) also gets a calendar reminder then, when the calendar
-/// is reachable; the reply says whether it did.
-fn remind_due(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value, out: String) -> String {
-    let due = args["due"].as_str().unwrap_or("").trim();
-    let act = args["action"].as_str().unwrap_or("");
-    if !matches!(act, "add" | "update") || crate::calendar::calendar_url(cfg).is_none() {
-        return out;
-    }
-    let mut reply: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
-    // (title, due) of every item this call gave a due time: the one `item`, or each task and subtask of `items`
-    let mut ring: Vec<(Option<String>, String)> = vec![];
-    if due.contains('T') {
-        let title = args[if act == "add" { "item" } else { "new_text" }].as_str().filter(|t| !t.trim().is_empty());
-        let title = title.map(str::to_string).or_else(|| reply["to"].as_str().map(|s| s.split(" (due").next().unwrap_or(s).to_string()));
-        ring.push((title, due.to_string()));
-    }
-    if act == "add" {
-        let tasks = args["items"].as_array().into_iter().flatten();
-        for it in tasks.flat_map(|t| std::iter::once(t).chain(t["sub"].as_array().into_iter().flatten())) {
-            let d = it["due"].as_str().unwrap_or("").trim();
-            if d.contains('T') {
-                ring.push((it["text"].as_str().map(|t| t.trim().to_string()), d.to_string()));
-            }
-        }
-    }
-    if ring.is_empty() {
-        return out;
-    }
-    let ok = ring.into_iter().fold(true, |ok, (title, due)| {
-        let set = title.is_some_and(|t| crate::calendar::run(cfg, http, host, &json!({"action": "remind", "title": t, "start": due})).is_ok());
-        ok && set
-    });
-    reply["reminder"] = json!(ok);
-    reply.to_string()
 }
 
 /// Lookups that only touch the network: safe to run side by side.
@@ -175,9 +139,15 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
         crate::attachments::TOOL => crate::attachments::run(cfg, http, host, args),
         "daftar" => {
             let url = crate::lists::notes_url(cfg);
-            let sync = url.as_deref().map(|url| crate::lists::NotesSync { http, url, key: &cfg.llm.key });
-            let out = crate::lists::run_args(sync, host, args)?;
-            Ok(ToolOut::text(if remind { remind_due(cfg, http, host, args, out) } else { out }))
+            let tz_offset = host.now().map_or(7 * 3600, |(_, o, _)| o);
+            let sync = url.as_deref().map(|url| crate::lists::NotesSync {
+                http,
+                url,
+                key: &cfg.llm.key,
+                tz_offset,
+                skip_calendar_sync: !remind,
+            });
+            crate::lists::run_args(sync, host, args).map(ToolOut::text)
         }
         _ => host.run_extra(name, args).map(ToolOut::text),
     }
@@ -323,15 +293,19 @@ pub(crate) mod tests {
         assert!(out.image.is_some());
     }
 
-    /// The Sorarin server for `/notes` and `/calendar/events`: records "METHOD url".
+    /// The Sorarin server for `/notes`: records `(method, url, headers, body)`.
     #[derive(Default)]
-    struct Srv(Mutex<Vec<String>>);
+    struct Srv(Mutex<Vec<(String, String, Vec<(String, String)>, String)>>);
 
     impl Http for Srv {
-        fn send(&self, method: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
-            self.0.lock().unwrap().push(format!("{method} {url} {}", String::from_utf8_lossy(body)));
-            let reply = if url.ends_with("/notes") { json!({}) } else { json!({"id": "e9", "summary": "x"}) };
-            Ok((200, reply.to_string().into_bytes()))
+        fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            self.0.lock().unwrap().push((
+                method.into(),
+                url.into(),
+                headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+                String::from_utf8_lossy(body).into_owned(),
+            ));
+            Ok((200, b"{}".to_vec()))
         }
         fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
             unreachable!()
@@ -339,30 +313,25 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_due_time_on_a_list_item_also_reminds() {
+    fn daftar_due_syncs_through_notes_without_direct_calendar_calls() {
         let mut cfg = own_keys();
         cfg.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
         let (srv, h) = (Srv::default(), FakeHost::default());
         let out = run(&cfg, &srv, &h, "daftar", &json!({"action": "add", "list": "todo", "item": "bayar listrik", "due": "2026-11-25T09:00"})).unwrap();
         let r: Value = serde_json::from_str(&out.text).unwrap();
-        assert_eq!(r["reminder"], json!(true));
-        let cal: Vec<String> = srv.0.lock().unwrap().iter().filter(|l| l.contains("/calendar/events")).cloned().collect();
-        assert_eq!(cal.len(), 1);
-        assert!(cal[0].starts_with("POST ") && cal[0].contains("bayar listrik") && cal[0].contains("2026-11-25T09:00:00+07:00"), "{}", cal[0]);
-        // a date alone is a deadline, not a moment to ring at
-        let out = run(&cfg, &srv, &h, "daftar", &json!({"action": "add", "list": "todo", "item": "pajak", "due": "2026-12-31"})).unwrap();
-        assert!(!out.text.contains("reminder"));
-        // a whole plan: every step with a due time rings, subtasks too
+        assert!(r.get("reminder").is_none(), "server handles calendar sync via PUT /notes");
+        let calls = srv.0.lock().unwrap().clone();
+        assert!(calls.iter().all(|(_, u, _, _)| !u.contains("/calendar/") && !u.ends_with("/agenda")));
+        let put = calls.iter().find(|(m, u, _, _)| m == "PUT" && u.ends_with("/notes")).unwrap();
+        assert!(put.2.contains(&("X-Timezone-Offset".into(), "25200".into())));
+        assert!(!put.2.iter().any(|(k, _)| k == "X-Skip-Calendar-Sync"));
+
         srv.0.lock().unwrap().clear();
-        let plan = json!({"action": "add", "list": "pindahan", "items": [
-            {"text": "Sewa truk", "due": "2026-11-28T08:00"},
-            {"text": "Kemas", "due": "2026-11-27", "sub": [{"text": "Kemas dapur", "due": "2026-11-27T19:00"}]}
-        ]});
-        let out = run(&cfg, &srv, &h, "daftar", &plan).unwrap();
-        assert!(out.text.contains("\"reminder\":true"), "{}", out.text);
-        let cal: Vec<String> = srv.0.lock().unwrap().iter().filter(|l| l.contains("/calendar/events")).cloned().collect();
-        assert_eq!(cal.len(), 2, "{cal:?}");
-        assert!(cal[0].contains("Sewa truk") && cal[1].contains("Kemas dapur"));
+        run_with(&cfg, &srv, &h, "daftar", &json!({"action": "add", "list": "todo", "item": "pajak", "due": "2026-12-31"}), false).unwrap();
+        let calls = srv.0.lock().unwrap().clone();
+        let put = calls.iter().find(|(m, u, _, _)| m == "PUT" && u.ends_with("/notes")).unwrap();
+        assert!(put.2.contains(&("X-Timezone-Offset".into(), "25200".into())));
+        assert!(put.2.contains(&("X-Skip-Calendar-Sync".into(), "1".into())));
     }
 
     /// OpenStreetMap search: records each URL asked for.

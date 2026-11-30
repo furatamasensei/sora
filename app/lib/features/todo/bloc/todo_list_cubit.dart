@@ -30,15 +30,14 @@ class TodoListState extends Equatable {
 /// One list. Every change shows at once (optimistic) and is saved to the server's latest copy, matched by item text;
 /// a failed save puts the list back as it was.
 class TodoListCubit extends Cubit<TodoListState> {
-  TodoListCubit({required this._repo, required this._calendar, required this.name, List<TodoItem> items = const []})
+  // ignore: avoid_unused_constructor_parameters
+  TodoListCubit({required this._repo, CalendarRepository? calendar, required this.name, List<TodoItem> items = const []})
     : super(TodoListState(items: items));
 
   final TodoRepository _repo;
-  final CalendarRepository _calendar;
   final String name;
 
   static const saveFailed = 'Gagal menyimpan ke server';
-  static const needCalendar = 'Tenggat disimpan. Hubungkan Google Calendar di Perangkat & izin untuk pengingatnya.';
 
   Future<void> load() async {
     final cached = await _repo.cached();
@@ -85,10 +84,7 @@ class TodoListCubit extends Cubit<TodoListState> {
     final t = text.trim();
     if (t.isEmpty) return;
     TodoItem make() => TodoItem(t, due: due, dueHasTime: withTime, tags: tags);
-    final ok = await _apply([...state.items, make()], (l) => [...l, make()]);
-    if (!ok || due == null || !withTime) return;
-    final reminded = await _calendar.remind(t, due);
-    if (!reminded && !isClosed) emit(state.copyWith(message: needCalendar));
+    await _apply([...state.items, make()], (l) => [...l, make()]);
   }
 
   /// A new subtask under [parent] (one level only).
@@ -99,10 +95,7 @@ class TodoListCubit extends Cubit<TodoListState> {
     List<TodoItem> put(List<TodoItem> l) => [
       for (final i in l) i.text == parent.text ? i.copyWith(children: [...i.children, make()]) : i,
     ];
-    final ok = await _apply(put(state.items), put);
-    if (!ok || due == null || !withTime) return;
-    final reminded = await _calendar.remind(t, due);
-    if (!reminded && !isClosed) emit(state.copyWith(message: needCalendar));
+    await _apply(put(state.items), put);
   }
 
   /// Changes one subtask under [parent] (matched by text, like top-level items).
@@ -128,12 +121,8 @@ class TodoListCubit extends Cubit<TodoListState> {
   Future<void> setTagsSub(TodoItem parent, TodoItem child, List<String> tags) =>
       _sub(parent, child, (c) => c.copyWith(tags: tags));
 
-  Future<void> setDueSub(TodoItem parent, TodoItem child, DateTime? at, {bool withTime = true}) async {
-    final ok = await _sub(parent, child, (c) => c.copyWith(due: () => at, dueHasTime: withTime));
-    if (!ok || at == null || !withTime) return;
-    final reminded = await _calendar.remind(child.text, at);
-    if (!reminded && !isClosed) emit(state.copyWith(message: needCalendar));
-  }
+  Future<void> setDueSub(TodoItem parent, TodoItem child, DateTime? at, {bool withTime = true}) =>
+      _sub(parent, child, (c) => c.copyWith(due: () => at, dueHasTime: withTime));
 
   Future<void> removeSub(TodoItem parent, TodoItem child) {
     List<TodoItem> put(List<TodoItem> l) => [
@@ -170,12 +159,8 @@ class TodoListCubit extends Cubit<TodoListState> {
 
   Future<void> setTagsAt(List<String> path, List<String> tags) => changeAt(path, (i) => i.copyWith(tags: tags));
 
-  Future<void> setDueAt(List<String> path, DateTime? at, {bool withTime = true}) async {
-    final ok = await changeAt(path, (i) => i.copyWith(due: () => at, dueHasTime: withTime));
-    if (!ok || at == null || !withTime) return;
-    final reminded = await _calendar.remind(path.last, at);
-    if (!reminded && !isClosed) emit(state.copyWith(message: needCalendar));
-  }
+  Future<void> setDueAt(List<String> path, DateTime? at, {bool withTime = true}) =>
+      changeAt(path, (i) => i.copyWith(due: () => at, dueHasTime: withTime));
 
   /// The task's description, trimmed; empty removes it.
   Future<bool> setDescAt(List<String> path, String desc) => changeAt(path, (i) => i.copyWith(desc: desc.trim()));
@@ -272,13 +257,10 @@ class TodoListCubit extends Cubit<TodoListState> {
     });
   }
 
-  /// Sets (or clears, with null) an item's due date; a due time also puts a reminder in Google Calendar.
-  Future<void> setDue(TodoItem item, DateTime? at, {bool withTime = true}) async {
+  /// Sets (or clears, with null) an item's due date; server syncs dated items to Google Calendar when connected.
+  Future<void> setDue(TodoItem item, DateTime? at, {bool withTime = true}) {
     TodoItem f(TodoItem i) => i.copyWith(due: () => at, dueHasTime: withTime);
-    final ok = await _apply(_map(state.items, item.text, f), (l) => _map(l, item.text, f));
-    if (!ok || at == null || !withTime) return;
-    final reminded = await _calendar.remind(item.text, at);
-    if (!reminded && !isClosed) emit(state.copyWith(message: needCalendar));
+    return _apply(_map(state.items, item.text, f), (l) => _map(l, item.text, f));
   }
 
   /// Replaces an item's tags.

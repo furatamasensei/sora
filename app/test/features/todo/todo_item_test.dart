@@ -82,4 +82,39 @@ void main() {
     expect(m.toJson(), json);
     expect(m.copyWith(desc: '').copyWith(attachments: const []).isEmpty, isTrue);
   });
+
+  test('gcal_id and gcal_hash round-trip on tasks and subtasks, omitted when null', () {
+    final json = {
+      'text': 'bayar listrik',
+      'due': '2026-12-03T09:00',
+      'gcal_id': 'td_123',
+      'gcal_hash': 'abcdef1234567890',
+      'sub': [
+        {
+          'text': 'ambil token',
+          'due': '2026-12-03',
+          'gcal_id': 'td_456',
+          'gcal_hash': '0987654321fedcba',
+        },
+      ],
+    };
+    final item = TodoItem.fromJson(json);
+    expect(item.gcalId, 'td_123');
+    expect(item.gcalHash, 'abcdef1234567890');
+    expect(item.children.single.gcalId, 'td_456');
+    expect(item.children.single.gcalHash, '0987654321fedcba');
+    expect(item.toJson(), json);
+
+    // Toggling done preserves gcalId & gcalHash
+    final toggled = item.copyWith(done: true);
+    expect(toggled.gcalId, 'td_123');
+    expect(toggled.gcalHash, 'abcdef1234567890');
+
+    // Plain-string compaction when gcalId and gcalHash are null
+    expect(const TodoItem('beli susu').toJson(), 'beli susu');
+    expect(const TodoItem('beli susu', gcalId: 'td_1').toJson(), {
+      'text': 'beli susu',
+      'gcal_id': 'td_1',
+    });
+  });
 }

@@ -60,8 +60,9 @@ The decrypted `agenda` blob is a JSON object mapping keys to values:
 | `location` | string | No | Optional place, ≤ 300 characters |
 | `desc` | string | No | Optional description/notes, ≤ 2000 characters |
 | `notify_minutes_before` | integer | No | `0..=40320` (up to 4 weeks, matching Google Calendar limit) |
-| `gcal_id` | string | No | Google Calendar primary event id (`[A-Za-z0-9_]+`) |
+| `gcal_id` | string | No | Google Calendar primary event id (`[A-Za-z0-9_-]+`) |
 | `gcal_hash` | string | No | Canonical sync hash (see §5) |
+| `recurrence` | string[] | No | Optional RRULE/EXDATE strings (e.g. `["RRULE:FREQ=WEEKLY;BYDAY=MO"]`), allowed by `agenda_ok` |
 | `updated` | integer | No | Unix seconds of last local or synced change |
 
 **Server validation (`agenda_ok`)**:
