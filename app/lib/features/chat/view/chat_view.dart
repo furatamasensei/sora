@@ -53,8 +53,29 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
   bool? _wasEmpty;
   (Rect, Rect)? _flight;
 
+  /// The conversation's scroll (reversed: 0 = the newest message), and whether the user is more than a screen above
+  /// it (shows the jump-to-bottom button).
+  final _scroll = ScrollController();
+  final _away = ValueNotifier(false);
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() => _away.value = _scroll.offset > _scroll.position.viewportDimension);
+  }
+
+  /// Back to the newest message: far up, a jump to a screen above it first, so the glide does not build every message
+  /// in between.
+  void _toBottom() {
+    final vp = _scroll.position.viewportDimension;
+    if (_scroll.offset > vp * 3) _scroll.jumpTo(vp);
+    _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+  }
+
   @override
   void dispose() {
+    _scroll.dispose();
+    _away.dispose();
     _fly.dispose();
     super.dispose();
   }
@@ -119,6 +140,7 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
                     );
                   }
                   return ListView.builder(
+                    controller: _scroll,
                     // newest at the bottom and kept in view while it grows, unless the user scrolled up
                     reverse: true,
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -134,6 +156,36 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
                     },
                   );
                 },
+              ),
+              // content fades out under the app bar and above the composer (painted over a solid page: no layer)
+              const _Fade(top: true),
+              const _Fade(top: false),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 12,
+                child: ValueListenableBuilder(
+                  valueListenable: _away,
+                  builder: (context, away, _) => IgnorePointer(
+                    ignoring: !away,
+                    child: AnimatedOpacity(
+                      opacity: away ? 1 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: AnimatedScale(
+                        scale: away ? 1 : 0.8,
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        child: Center(
+                          child: IconButton.filledTonal(
+                            tooltip: 'Ke pesan terbaru',
+                            onPressed: _toBottom,
+                            icon: const Icon(TablerIcons.arrowDown, size: 20),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
               if (_flight != null)
                 AnimatedBuilder(
@@ -162,6 +214,35 @@ class _ChatViewState extends State<ChatView> with SingleTickerProviderStateMixin
       if (m[j].fromUser) return m[j].text;
     }
     return null;
+  }
+}
+
+/// A strip at the top or bottom edge of the conversation that fades the content into the page colour.
+class _Fade extends StatelessWidget {
+  const _Fade({required this.top});
+  final bool top;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: top ? 0 : null,
+      bottom: top ? null : 0,
+      height: 24,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+              end: top ? Alignment.bottomCenter : Alignment.topCenter,
+              colors: [bg, bg.withValues(alpha: 0)],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
