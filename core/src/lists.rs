@@ -495,8 +495,10 @@ fn commit(sync: Option<&NotesSync>, host: &dyn Host, lists: &Lists, names: &[Str
     save(host, LOCAL, Value::Object(lists.clone()))?;
     let Some(s) = sync.filter(|_| !names.is_empty()) else { return Ok(true) };
     let up: Lists = names.iter().map(|n| (n.clone(), lists.get(n).cloned().unwrap_or(json!([])))).collect();
-    if s.call("PUT", Some(&Value::Object(up))).is_ok() {
-        return Ok(true);
+    match s.call("PUT", Some(&Value::Object(up))) {
+        Ok(_) => return Ok(true),
+        // kept on the device and retried later; the reason in the log (it was invisible: "synced": false only)
+        Err(e) => host.event(crate::Event::Log(format!("daftar belum tersinkron: {e}"))),
     }
     let mut pending = load_pending(host);
     for n in names {
