@@ -18,6 +18,8 @@ import '../data/finance_repository.dart';
 import '../data/txn.dart';
 import 'widgets/charts.dart';
 import 'widgets/filter_sheet.dart';
+import 'widgets/debt_sheet.dart';
+import 'widgets/debts_tab.dart';
 import 'widgets/txn_sheet.dart';
 
 /// Money: a dashboard of the chosen period and the records, filled by Sora, by hand or from receipt photos.
@@ -50,7 +52,15 @@ class _FinanceViewState extends State<_FinanceView> {
     act();
   }
 
-  void _edit(String? id) => openTxnSheet(context, _cubit, id: id, receipt: context.read<FinanceRepository>().receipt);
+  void _edit(String? id) {
+    // a loan's money record opens its debt (it changes with it, never on its own)
+    final link = id == null ? null : _cubit.state.data.txns[id]?.debt;
+    if (link != null) {
+      openDebtDetail(context, _cubit, link.split('/').first);
+      return;
+    }
+    openTxnSheet(context, _cubit, id: id, receipt: context.read<FinanceRepository>().receipt);
+  }
 
   Future<void> _photo(ImageSource source) async {
     final x = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 85);
@@ -80,7 +90,7 @@ class _FinanceViewState extends State<_FinanceView> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(s.message!))),
     child: DefaultTabController(
-      length: 2,
+      length: 3,
       // no field of its own (its sheets keep above the keyboard)
       child: IgnoreKeyboard(
         child: Scaffold(
@@ -105,6 +115,7 @@ class _FinanceViewState extends State<_FinanceView> {
               tabs: [
                 Tab(text: 'Ringkasan'),
                 Tab(text: 'Transaksi'),
+                Tab(text: 'Hutang Piutang'),
               ],
             ),
           ),
@@ -138,6 +149,11 @@ class _FinanceViewState extends State<_FinanceView> {
             ),
             children: [
               _FabChoice(label: 'Catat manual', icon: TablerIcons.pencil, onTap: () => _fabDo(() => _edit(null))),
+              _FabChoice(
+                label: 'Hutang / piutang',
+                icon: TablerIcons.cashBanknoteMoveBack,
+                onTap: () => _fabDo(() => openDebtSheet(context, _cubit)),
+              ),
               _FabChoice(
                 label: 'Foto struk',
                 icon: TablerIcons.camera,
@@ -182,6 +198,10 @@ class _FinanceViewState extends State<_FinanceView> {
                         RefreshIndicator(
                           onRefresh: _cubit.load,
                           child: _Records(stats: stats, reading: s.reading.values.toList(), onOpen: _edit),
+                        ),
+                        RefreshIndicator(
+                          onRefresh: _cubit.load,
+                          child: DebtsTab(cubit: _cubit, debts: s.data.debts, today: _cubit.today),
                         ),
                       ],
                     ),

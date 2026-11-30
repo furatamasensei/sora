@@ -67,7 +67,7 @@ money arithmetic here.
 **Goal**: the mirrors appear and nothing double counts.
 **Independent test**: quickstart §2 step 5; SC-003.
 
-- [ ] T009 [US2] Verify on the phone after T006: the Transaksi tab lists the Pinjaman records with the person
+- [X] T009 [US2] Verify on the phone after T006: the Transaksi tab lists the Pinjaman records with the person
   as merchant, and the Ringkasan totals and budgets are unchanged (T003, T005). Fix the category's label and
   icon in `app/lib/features/finance/data/categories.dart` so "Pinjaman" shows like the others.
 
@@ -81,16 +81,16 @@ money arithmetic here.
   - Each builds the same entries as the core (contracts/finance-entries.md "One change, one request") in one
     `saveAll`.
   - A payment over `Debt.left` is refused with "Sisa RpX".
-- [ ] T011 [P] [US3] Tab view in `app/lib/features/finance/view/widgets/debts_tab.dart`:
+- [X] T011 [P] [US3] Tab view in `app/lib/features/finance/view/widgets/debts_tab.dart`:
   - two total cards (owed to you / you owe);
   - open debts, then late ones marked, then a "Lunas" section;
   - each row shows the name, what is left of the amount, a progress bar and the due date.
   - Use the finance page's existing widgets and spacing; the list is lazy (`ListView.builder`).
-- [ ] T012 [P] [US3] Sheets in `app/lib/features/finance/view/widgets/debt_sheet.dart`:
+- [X] T012 [P] [US3] Sheets in `app/lib/features/finance/view/widgets/debt_sheet.dart`:
   - add/edit a debt: name, direction toggle, amount, date, due date, note;
   - record a payment (prefilled with the amount left), "Tandai lunas", delete with a confirmation.
   - Follow `txn_sheet.dart`'s look.
-- [ ] T013 [US3] Third tab "Hutang Piutang" in `app/lib/features/finance/view/finance_page.dart`, with the add
+- [X] T013 [US3] Third tab "Hutang Piutang" in `app/lib/features/finance/view/finance_page.dart`, with the add
   button opening the debt sheet on that tab.
 - [X] T014 [US3] Tests in `app/test/features/finance/debt_test.dart`:
   - remaining amounts after pays/edits/deletes (SC-002);

@@ -32,7 +32,7 @@ Future<void> openTxnSheet(
 }
 
 /// Digits shown with dots between thousands as they are typed.
-class _Thousands extends TextInputFormatter {
+class Thousands extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue now) {
     final digits = now.text.replaceAll(RegExp(r'\D'), '');
@@ -201,7 +201,7 @@ class _TxnSheetState extends State<_TxnSheet> {
               controller: _amount,
               autofocus: widget.id == null,
               keyboardType: TextInputType.number,
-              inputFormatters: [_Thousands()],
+              inputFormatters: [Thousands()],
               style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
               decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0', border: InputBorder.none),
               onChanged: (_) => setState(() {}),
