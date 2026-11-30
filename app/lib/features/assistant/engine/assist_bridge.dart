@@ -2,7 +2,7 @@
 // screen it opened on, Sora listens at once, and the card shows what Sora hears and says. One brain: this is the same
 // running Sora as the app's (contracts: specs/002-default-assistant/contracts/assist-channel.md).
 import 'package:flutter/services.dart';
-import 'package:yui_companion/src/bindings/bindings.dart';
+import 'package:sora/src/bindings/bindings.dart';
 
 import 'engine.dart';
 
@@ -33,7 +33,7 @@ class AssistBridge {
     _engine.addListener(_relay);
   }
 
-  static const _channel = MethodChannel('yui/assist');
+  static const _channel = MethodChannel('sora/assist');
   final Engine _engine;
   bool _open = false;
   bool _wasBusy = false;

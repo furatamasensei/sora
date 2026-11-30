@@ -73,7 +73,7 @@ fn pole(v: f32, to: f32, steps: f32) -> f32 {
     to + (v - to) * (-steps).exp()
 }
 
-pub use yui_core::resample::Resampler;
+pub use sora_core::resample::Resampler;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::collections::VecDeque;
@@ -117,7 +117,7 @@ pub fn mic(chunk: usize, notify: crate::Notify, name: Option<String>) -> Result<
             let raw = raw.clone();
             let mut rs = Resampler::new(rate, protocol::MIC_RATE);
             let mut agc = Agc::new();
-            let mut aec = yui_core::aec::Aec::new();
+            let mut aec = sora_core::aec::Aec::new();
             let mut acc: Vec<i16> = Vec::with_capacity(chunk);
             let tx: Sender<Vec<i16>> = tx.clone();
             let notify = notify.clone();
@@ -235,11 +235,11 @@ impl Device {
                 let failed = Arc::new(AtomicBool::new(false));
                 let dev = Arc::new(Device { outs: Mutex::new(Vec::new()), rate, failed: failed.clone() });
                 let o = dev.clone();
-                // what the device is handed is the echo reference for the mic (`yui_core::aec`)
+                // what the device is handed is the echo reference for the mic (`sora_core::aec`)
                 let mut to_ref = Resampler::new(rate, protocol::MIC_RATE);
                 let mut play = move |frames: usize| -> Vec<f32> {
                     let v = mix(&mut o.outs.lock().unwrap(), frames);
-                    yui_core::aec::push_render(&to_ref.process(&v));
+                    sora_core::aec::push_render(&to_ref.process(&v));
                     v
                 };
                 let err = move |e| {

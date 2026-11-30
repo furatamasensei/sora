@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/todo/data/todo_item.dart';
+import 'package:sora/features/todo/data/todo_item.dart';
 
 void main() {
   test('attachments round-trip as `att`: a file and a link', () {

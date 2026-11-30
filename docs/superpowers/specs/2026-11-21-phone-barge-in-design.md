@@ -7,18 +7,18 @@ any speech over the reply cuts it and becomes the next command.
 
 ## Goals / non-goals / anti-goals
 - Goal: barge-in on the phone's own mic + speaker, no Android audio settings changed.
-- Non-goal: the glasses' mic; on-device Silero (the phone keeps `yui_core::vad::Vad`).
+- Non-goal: the glasses' mic; on-device Silero (the phone keeps `sora_core::vad::Vad`).
 - Anti-goal: Sora cutting itself off on its own reply.
 
 ## Approaches
-- **Shared in-app AEC (picked):** move `host/src/aec.rs` (sonora AEC3) to `yui-core` behind an `aec`
+- **Shared in-app AEC (picked):** move `host/src/aec.rs` (sonora AEC3) to `sora-core` behind an `aec`
   feature; the phone feeds it like the laptop. Proven on the laptop (#14).
 - Android VOICE_COMMUNICATION preset: platform AEC + forced NS/AGC (NS/AGC hurt the voiceprint on the
   laptop, 0.63 → 0.38), varies by phone.
 - `AcousticEchoCanceler` via JNI: AEC only, but per-device quality and Java plumbing.
 
 ## Design
-- `yui_core::aec` (feature `aec`): the module from #14, unchanged; host uses it from core.
+- `sora_core::aec` (feature `aec`): the module from #14, unchanged; host uses it from core.
 - Phone speaker: one AAudio output stream kept open, data callback mixes every sound's queue (reply,
   chime, onboarding clip), hands the mix to `aec::push_render`, and sets the orb level (lesson of #14:
   a stream per sound shifts the echo delay and the canceller starts over).

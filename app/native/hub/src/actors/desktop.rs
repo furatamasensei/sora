@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
-use yui_host::hub::{ChatKind, Hub, ListenView, View, fmt_uptime};
-use yui_host::protocol::WifiStatus;
+use sora_host::hub::{ChatKind, Hub, ListenView, View, fmt_uptime};
+use sora_host::protocol::WifiStatus;
 
 enum Msg {
     Cmd(UiCommand),
@@ -39,7 +39,7 @@ pub fn start() {
             if GEN.load(Ordering::SeqCst) != generation {
                 return; // a hot restart's newer start owns playback
             }
-            yui_host::assistant::play_clip(pack.binary);
+            sora_host::assistant::play_clip(pack.binary);
         }
     });
     *HUB.lock().unwrap() = Some(std::thread::spawn(move || {
@@ -81,7 +81,7 @@ pub fn start() {
             // only saves made here (never the one loaded at start: a stale copy must not overwrite the account's)
             if v.ai.voice_saved != sent_voice {
                 sent_voice = v.ai.voice_saved;
-                let json = yui_host::speaker::load_voiceprint().map(|p| p.to_json()).unwrap_or_default();
+                let json = sora_host::speaker::load_voiceprint().map(|p| p.to_json()).unwrap_or_default();
                 VoiceprintSaved { json }.send_signal_to_dart();
             }
             snapshot(&v).send_signal_to_dart();
@@ -115,7 +115,7 @@ fn apply(hub: &mut Hub, c: UiCommand) {
         UiCommand::UseMic { name } => hub.use_mic(name),
         UiCommand::KeepMic => hub.keep_mic(),
         UiCommand::Session { keys } => hub.set_session_env(format!("{}
-{keys}", yui_core::pairing::on_server(include_str!("../../phone.env")))),
+{keys}", sora_core::pairing::on_server(include_str!("../../phone.env")))),
     }
 }
 

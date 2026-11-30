@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/notes/data/memo.dart';
+import 'package:sora/features/notes/data/memo.dart';
 
 void main() {
   test('a folder round-trips without a body', () {

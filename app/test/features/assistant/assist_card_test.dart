@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/assistant/card/assist_card.dart';
-import 'package:yui_companion/ui/voice/voice_ring.dart';
+import 'package:sora/features/assistant/card/assist_card.dart';
+import 'package:sora/ui/voice/voice_ring.dart';
 
 void main() {
   test('the card orb follows the card state', () {

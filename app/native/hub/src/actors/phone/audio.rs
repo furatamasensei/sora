@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use yui_core::resample::Resampler;
-use yui_core::{Sink, Speaker};
+use sora_core::resample::Resampler;
+use sora_core::{Sink, Speaker};
 use super::{PLAY_GEN, SPEAK_LEVEL};
 use super::view::{log};
 
@@ -28,7 +28,7 @@ pub struct Mic {
 impl Mic {
     pub fn open() -> Result<Self, String> {
         let (tx, rx) = channel::<Vec<i16>>();
-        let mut aec = yui_core::aec::Aec::new();
+        let mut aec = sora_core::aec::Aec::new();
         let mut cb = move |_: &AudioStream, data: *const c_void, frames: i32| {
             // SAFETY: AAudio hands `frames` mono i16 frames (the format requested below).
             let b = unsafe { std::slice::from_raw_parts(data.cast::<i16>(), frames.max(0) as usize) };
@@ -98,7 +98,7 @@ fn device() -> Result<Arc<Mutex<Vec<Arc<Queue>>>>, String> {
             // SAFETY: AAudio hands a buffer of `frames` mono i16 frames (the format requested below).
             unsafe { std::ptr::copy_nonoverlapping(m.as_ptr(), data.cast::<i16>(), m.len()) };
             let x: Vec<f32> = m.iter().map(|&v| v as f32 / 32768.0).collect();
-            yui_core::aec::push_render(&to_ref.process(&x));
+            sora_core::aec::push_render(&to_ref.process(&x));
             set_speak_level(level(&m));
             AudioCallbackResult::Continue
         };
@@ -190,7 +190,7 @@ pub(super) fn speak_level() -> f32 {
 /// Plays a prerecorded clip until a newer `PhonePlay` arrives (the orb follows the speaker stream's level).
 pub(super) fn play(pcm: &[u8], id: u32) {
     let current = || PLAY_GEN.load(Ordering::SeqCst) == id;
-    let Ok(mut s) = yui_core::Speaker::open(&Out) else { return };
+    let Ok(mut s) = sora_core::Speaker::open(&Out) else { return };
     for c in pcm.chunks(4_800) {
         if !current() || !s.write(c) {
             break;
@@ -201,7 +201,7 @@ pub(super) fn play(pcm: &[u8], id: u32) {
 
 /// Two rising beeps when the wake word is recognised.
 pub(super) fn chime(out: &Out) {
-    let Ok(mut s) = yui_core::Speaker::open(out) else { return };
+    let Ok(mut s) = sora_core::Speaker::open(out) else { return };
     let tone = |hz: f32, ms: usize| {
         let n = 24 * ms;
         (0..n).flat_map(move |i| {

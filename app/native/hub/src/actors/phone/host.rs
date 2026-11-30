@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use yui_core::{Event, Host, Photo};
+use sora_core::{Event, Host, Photo};
 use super::{ASSIST, CANCEL, SCREEN};
 use super::view::{log, with_view};
 
@@ -18,7 +18,7 @@ pub(super) struct PhoneHost {
     pub(super) next_tool: AtomicU32,
     pub(super) tz: (i32, String),
     /// The last position fix, taken only when a nearby search needs one.
-    pub(super) place: yui_core::place::Place,
+    pub(super) place: sora_core::place::Place,
 }
 
 impl Host for PhoneHost {
@@ -30,7 +30,7 @@ impl Host for PhoneHost {
                 with_view(|v| v.reply = s);
             }
             Event::Tool(s) => {
-                let a = yui_core::agent::activity(s.split_whitespace().next().unwrap_or_default());
+                let a = sora_core::agent::activity(s.split_whitespace().next().unwrap_or_default());
                 log(s);
                 with_view(|v| v.activity = a.into());
             }
@@ -66,7 +66,7 @@ impl Host for PhoneHost {
 
     fn location(&self) -> Option<(f64, f64)> {
         self.place.fresh(|| match self.run_extra("lokasi_sekarang", &serde_json::json!({})) {
-            Ok(t) => yui_core::place::parse_fix(&t),
+            Ok(t) => sora_core::place::parse_fix(&t),
             Err(e) => {
                 log(format!("lokasi: {e}"));
                 None

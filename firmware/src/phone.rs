@@ -17,9 +17,9 @@ use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-pub const SERVICE: &str = "5a1e0001-6c75-4a1d-9b2e-7975695f6869";
-pub const RX: &str = "5a1e0002-6c75-4a1d-9b2e-7975695f6869";
-pub const TX: &str = "5a1e0003-6c75-4a1d-9b2e-7975695f6869";
+pub const SERVICE: &str = "5a1e0001-6c75-4a1d-9b2e-736f72615f68";
+pub const RX: &str = "5a1e0002-6c75-4a1d-9b2e-736f72615f68";
+pub const TX: &str = "5a1e0003-6c75-4a1d-9b2e-736f72615f68";
 
 #[derive(Default)]
 struct State {
@@ -132,13 +132,13 @@ pub fn tools() -> Vec<Value> {
 
 /// The user's position, from the phone: pushed once on connect, asked for (`lokasi_sekarang`) when a nearby search
 /// needs a fresh one. The phone holds no GPS stream for us.
-static PLACE: yui_core::place::Place = yui_core::place::Place::new();
+static PLACE: sora_core::place::Place = sora_core::place::Place::new();
 
 /// A fresh fix for a nearby search: the cached one while fresh, else one asked from the connected phone.
 pub fn location() -> Option<(f64, f64)> {
     PLACE.fresh(|| {
         device()?;
-        call("lokasi_sekarang", &json!({}), Duration::from_secs(10)).ok().and_then(|t| yui_core::place::parse_fix(&t))
+        call("lokasi_sekarang", &json!({}), Duration::from_secs(10)).ok().and_then(|t| sora_core::place::parse_fix(&t))
     })
 }
 
@@ -184,7 +184,7 @@ pub fn call(name: &str, args: &Value, timeout: Duration) -> Result<String, Strin
 /// utterance's first 1.5 s part, quantized, with the voiceprint. The phone's result text is the similarity.
 pub fn verify(pcm: &[i16], voiceprint: &str) -> Result<std::sync::mpsc::Receiver<(bool, String)>, String> {
     use base64::Engine;
-    use yui_core::voice;
+    use sora_core::voice;
     let first = voice::parts(pcm).into_iter().next().ok_or("ucapan kosong")?;
     let (f, n) = voice::features(first);
     if n < voice::MIN_FRAMES {

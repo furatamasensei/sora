@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:yui_companion/features/todo/data/todo_item.dart';
-import 'package:yui_companion/features/todo/view/widgets/todo_item_tile.dart';
+import 'package:sora/features/todo/data/todo_item.dart';
+import 'package:sora/features/todo/view/widgets/todo_item_tile.dart';
 
 void main() {
   testWidgets('a tap on the ring folds; a tap elsewhere opens the task', (t) async {

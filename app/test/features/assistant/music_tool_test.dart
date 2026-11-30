@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/assistant/phone_tools/tools/music_tools.dart';
+import 'package:sora/features/assistant/phone_tools/tools/music_tools.dart';
 
 Map<String, dynamic> song(String id, String plays, [String title = 'Negoro Angin']) => {
   'musicResponsiveListItemRenderer': {

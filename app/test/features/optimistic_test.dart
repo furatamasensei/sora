@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:yui_companion/features/todo/data/todo_filter.dart';
-import 'package:yui_companion/core/load_status.dart';
-import 'package:yui_companion/features/notes/bloc/notes_cubit.dart';
-import 'package:yui_companion/features/notes/data/notes_repository.dart';
-import 'package:yui_companion/features/todo/bloc/todo_lists_cubit.dart';
-import 'package:yui_companion/features/todo/data/todo_repository.dart';
+import 'package:sora/features/todo/data/todo_filter.dart';
+import 'package:sora/core/load_status.dart';
+import 'package:sora/features/notes/bloc/notes_cubit.dart';
+import 'package:sora/features/notes/data/notes_repository.dart';
+import 'package:sora/features/todo/bloc/todo_lists_cubit.dart';
+import 'package:sora/features/todo/data/todo_repository.dart';
 
 import '../support/fake_server.dart';
 

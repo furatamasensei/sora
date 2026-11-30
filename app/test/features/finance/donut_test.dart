@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:yui_companion/features/finance/view/widgets/charts.dart';
+import 'package:sora/features/finance/view/widgets/charts.dart';
 
 void main() {
   testWidgets('touching the donut off its slices (the hole, or sliding past the edge) does not crash', (t) async {

@@ -23,15 +23,15 @@ serde = { version = "1.0.219", features = ["derive"] }
 tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
 workspace-hack = { version = "0.1", path = "../../../workspace-hack" }
 
-# The computer side of Yui (link, presence, voice, assistant). On Android the app is the phone
+# The computer side of Sora (link, presence, voice, assistant). On Android the app is the phone
 # companion and talks Bluetooth from Dart, so the hub stays empty there.
 [target.'cfg(target_os = "android")'.dependencies]
 ndk = { version = "0.9", default-features = false, features = ["audio"] }
 serde_json = "1.0.154"
-yui-core = { path = "../../../core", features = ["ureq", "tract", "aec"] }
+sora-core = { path = "../../../core", features = ["ureq", "tract", "aec"] }
 base64 = "0.23"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-yui-host = { path = "../../../host" }
-# already built for yui-host; named here for the shared helpers (pairing::on_server)
-yui-core = { path = "../../../core", features = ["ureq", "tract", "aec"] }
+sora-host = { path = "../../../host" }
+# already built for sora-host; named here for the shared helpers (pairing::on_server)
+sora-core = { path = "../../../core", features = ["ureq", "tract", "aec"] }

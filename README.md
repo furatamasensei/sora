@@ -1,13 +1,13 @@
-# Yui: ESP32-S3 voice assistant
+# Sora: ESP32-S3 voice assistant
 
 Rust firmware + native desktop app (Rust + egui) turning a Freenove-style ESP32-S3 N16R8 CAM board
 (OV3660, SD slot) with an INMP441 mic into a voice assistant. The PC does speech-to-text, the LLM and
 speech; the board is ears, eyes and storage. WiFi and BLE are kept for upcoming device-to-device links
 (WiFi starts on first use to save ~40 KB of internal RAM).
 
-- `core/`     – **yui-core**: the assistant's brain (agent + tools, prompts, wake word, VAD, STT/TTS via
+- `core/`     – **sora-core**: the assistant's brain (agent + tools, prompts, wake word, VAD, STT/TTS via
   provider adapters), compiled for both the firmware and the apps. Platform bits come in via the `Http` and
-  `Host` traits. Headless check against real providers: `cargo run -p yui-core --example ask -- "…"`
+  `Host` traits. Headless check against real providers: `cargo run -p sora-core --example ask -- "…"`
 - `companion/` – Android app (Flutter) that lends the glasses the phone's abilities over Bluetooth:
   read/reply messages (notification access), calls, calendar (native CalendarContract), music
   (YouTube Music + media keys), Google Maps navigation, GPS. Build: `flutter build apk` (toolchain in
@@ -35,11 +35,11 @@ keeps ~3 s of frames in PSRAM and sends nothing until asked. The frame from the 
 talking is pinned (`CamMark`) and sent only if a tool asks: `lihat_kamera` (look) or `ambil_foto`
 (also saved to the SD card as `/DCIM/IMG_<time>.jpg`). Pipeline check: `--example cmd -- /dev/ttyACM0 photo`. Mic test: `cargo run --example mic`, STT test: `--example stt`.
 
-Standalone mode: with no app talking to the board for 5 s, the glasses run Yui themselves (WiFi →
+Standalone mode: with no app talking to the board for 5 s, the glasses run Sora themselves (WiFi →
 Groq STT / OpenRouter / Tavily directly, replies on the I2S speaker: MAX98357A BCLK 21, LRC 47, DIN 2).
 Send the settings once from the Asisten tab ("Kirim pengaturan ke kacamata": `.env` incl. `WIFI_SSID`,
 `WIFI_PASSWORD`, `TZ_OFFSET`); they're kept in NVS. Watch it without disturbing it: `--example cmd -- /dev/ttyACM0 listen 60`.
-Presence: the glasses always send a BLE beacon ("Yui", manufacturer data `Y`, counter, IPv4). The app
+Presence: the glasses always send a BLE beacon ("Sora", manufacturer data `Y`, counter, IPv4). The app
 is the brain only while it hears it at ≥ `PRESENCE_RSSI` dBm (default -85, 6 dB hysteresis, lost after 8 s);
 out of range it goes passive (sends nothing) and the glasses take over ~5 s later. Without a cable the app
 connects over WiFi (TCP port 7070) to the IP from the beacon. Checks: `--example presence`, `--example wifi_link -- <ip>`.

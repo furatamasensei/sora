@@ -1,4 +1,4 @@
-//! Yui's brain, shared by every place it runs: the glasses firmware (ESP32-S3, standalone over
+//! Sora's brain, shared by every place it runs: the glasses firmware (ESP32-S3, standalone over
 //! WiFi/4G) and the companion apps (laptop, phone). Everything platform-specific comes in through two
 //! traits: [`Http`] (the network stack) and [`Host`] (camera, storage, clock, sound, status).
 #[cfg(feature = "aec")]

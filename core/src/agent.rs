@@ -109,7 +109,7 @@ pub fn hear_command(stt: Stt, host: &dyn Host, cfg: &Config, pcm: &[i16]) -> Res
     if !t.chars().any(char::is_alphanumeric) {
         return Err("tidak ada suara yang dikenali".into());
     }
-    // Saying the wake word again while already listening: re-wake, don't chat about "yui".
+    // Saying the wake word again while already listening: re-wake, don't chat about "sora".
     if let Some(rest) = wake_match(&t, &cfg.wake) {
         if rest.split_whitespace().count() < 2 {
             return Ok(Heard::WakeOnly);
@@ -425,7 +425,7 @@ impl Agent {
 
 fn new_session() -> String {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
-    format!("yui-{:x}", t.as_nanos())
+    format!("sora-{:x}", t.as_nanos())
 }
 
 /// What is sent to a model, one line per message (content cut at 240 chars), for the device log: the provider's
@@ -485,7 +485,7 @@ mod tests {
 
     fn cfg() -> Config {
         crate::config::parse_config(
-            "LLM_PROVIDER=X\nX_BASE_URL=u\nX_API_KEY=k\nX_MODEL=m\nSTT_PROVIDER=X\nX_STT_MODEL=s\nTAVILY_API_KEY=t\nLOKASI=Nganjuk\nWAKE_WORD=yui\n",
+            "LLM_PROVIDER=X\nX_BASE_URL=u\nX_API_KEY=k\nX_MODEL=m\nSTT_PROVIDER=X\nX_STT_MODEL=s\nTAVILY_API_KEY=t\nLOKASI=Nganjuk\nWAKE_WORD=sora\n",
         )
         .unwrap()
     }
@@ -495,13 +495,13 @@ mod tests {
         let h = FakeHost::default();
         let pcm = vec![0i16; 16_000];
         let say = |s: &'static str| move |_: &[i16], _: Option<&str>| Ok::<_, String>(s.to_string());
-        assert_eq!(hear_wake(&mut say("Yui, ini apa sih?"), &h, "yui", &pcm).unwrap(), Heard::Command("ini apa sih".into()));
-        assert_eq!(hear_wake(&mut say("Hey Yui."), &h, "yui", &pcm).unwrap(), Heard::WakeOnly);
-        assert_eq!(hear_wake(&mut say("yuk makan"), &h, "yui", &pcm).unwrap(), Heard::NotWake);
+        assert_eq!(hear_wake(&mut say("Sora, ini apa sih?"), &h, "sora", &pcm).unwrap(), Heard::Command("ini apa sih".into()));
+        assert_eq!(hear_wake(&mut say("Hey Sora."), &h, "sora", &pcm).unwrap(), Heard::WakeOnly);
+        assert_eq!(hear_wake(&mut say("ayo makan"), &h, "sora", &pcm).unwrap(), Heard::NotWake);
         let c = cfg();
         assert_eq!(hear_command(&mut say("gak jadi deh"), &h, &c, &pcm).unwrap(), Heard::Stop);
-        assert_eq!(hear_command(&mut say("Yui"), &h, &c, &pcm).unwrap(), Heard::WakeOnly);
-        assert_eq!(hear_command(&mut say("Yui, cari kafe"), &h, &c, &pcm).unwrap(), Heard::Command("cari kafe".into()));
+        assert_eq!(hear_command(&mut say("Sora"), &h, &c, &pcm).unwrap(), Heard::WakeOnly);
+        assert_eq!(hear_command(&mut say("Sora, cari kafe"), &h, &c, &pcm).unwrap(), Heard::Command("cari kafe".into()));
         assert!(hear_command(&mut say(""), &h, &c, &pcm).is_err());
         // seen on the phone: room noise came back as "." and Sora answered a dot
         assert!(hear_command(&mut say("."), &h, &c, &pcm).is_err());
@@ -743,7 +743,7 @@ mod tests {
     fn prompt_has_time_and_device() {
         let a = Agent::new(cfg());
         let p = a.system_prompt(&FakeHost::default(), None);
-        assert!(p.starts_with("Kamu Yui,") && p.contains("Selasa, 17 November 2026, pukul 03.15 WIB") && p.contains("lokasi Nganjuk; tes."));
+        assert!(p.starts_with("Kamu Sora,") && p.contains("Selasa, 17 November 2026, pukul 03.15 WIB") && p.contains("lokasi Nganjuk; tes."));
     }
 
     /// The Sorarin server's notes plus the model's scripted turns; records every request body by URL.

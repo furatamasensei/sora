@@ -1,4 +1,4 @@
-package com.yui.yui_companion
+package org.atomiklabs.sora
 
 import android.app.role.RoleManager
 import android.content.Context
@@ -32,7 +32,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         engine = flutterEngine
         // The assistant: its settings row, and the card's view (Dart → SoraSession).
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yui/assist").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sora/assist").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isAssistant" -> result.success(
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
@@ -62,7 +62,7 @@ class MainActivity : FlutterActivity() {
             }
         }
         // Media keys reach whatever app is playing (Spotify, YouTube Music…) without extra permissions.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yui/media").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sora/media").setMethodCallHandler { call, result ->
             val key = when (call.argument<String>("aksi")) {
                 "putar" -> KeyEvent.KEYCODE_MEDIA_PLAY
                 "jeda" -> KeyEvent.KEYCODE_MEDIA_PAUSE
@@ -81,7 +81,7 @@ class MainActivity : FlutterActivity() {
             result.success(true)
         }
         // Alarms go to the phone's own Clock app (rings on the lock screen); SKIP_UI keeps it out of sight.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "yui/alarm").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sora/alarm").setMethodCallHandler { call, result ->
             try {
                 val i = Intent(AlarmClock.ACTION_SET_ALARM).apply {
                     putExtra(AlarmClock.EXTRA_HOUR, call.argument<Int>("hour")!!)

@@ -14,7 +14,7 @@ they already use, and derive the town name from the position instead of `LOKASI=
 **Language/Version**: Rust 2024 (core, hub, firmware), Dart/Flutter 3 (app)
 **Primary Dependencies**: geolocator (Dart, already used), ureq (core HTTP), rinf signals, esp32-nimble (firmware BLE)
 **Storage**: in-memory cache only (fix + town, per device)
-**Testing**: `cargo test -p yui-core --lib`, `cargo test -p hub`, `flutter test <file>`, firmware build check
+**Testing**: `cargo test -p sora-core --lib`, `cargo test -p hub`, `flutter test <file>`, firmware build check
 **Target Platform**: Android phone (arm64), ESP32-S3 glasses, Windows/Linux laptop
 **Project Type**: mobile app + shared Rust core + firmware
 **Performance Goals**: a fix within 8 s or give up; no GPS between requests

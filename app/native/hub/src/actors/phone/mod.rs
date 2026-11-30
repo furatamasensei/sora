@@ -10,11 +10,11 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use yui_core::agent::{hear_command, hear_wake, Heard};
-use yui_core::ureq_http::UreqHttp;
-use yui_core::vad::{Utterance, Vad};
-use yui_core::voice::{enroll_lines, Tract, Voiceprint, ENROLL_TAKES};
-use yui_core::{speech, Agent, Stt};
+use sora_core::agent::{hear_command, hear_wake, Heard};
+use sora_core::ureq_http::UreqHttp;
+use sora_core::vad::{Utterance, Vad};
+use sora_core::voice::{enroll_lines, Tract, Voiceprint, ENROLL_TAKES};
+use sora_core::{speech, Agent, Stt};
 
 mod audio;
 mod host;
@@ -205,8 +205,8 @@ const BUILT_ENV: &str = include_str!("../../../phone.env");
 fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx: Receiver<Cmd>) -> Result<(), String> {
     let dir = data_dir();
     let _ = std::fs::remove_file(dir.join("sora.env")); // an older build kept pasted API keys here
-    let env = format!("{}\n{env}", yui_core::pairing::on_server(BUILT_ENV)); // later lines win: the session's keys
-    let cfg = match yui_core::parse_config(&env) {
+    let env = format!("{}\n{env}", sora_core::pairing::on_server(BUILT_ENV)); // later lines win: the session's keys
+    let cfg = match sora_core::parse_config(&env) {
         Ok(c) => c,
         Err(m) => {
             with_view(|v| v.ai_missing = m.clone());
@@ -236,7 +236,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     let mut agent = Agent::new(cfg);
     let mut mic: Option<audio::Mic> = None;
     let out = audio::Out;
-    let lan = yui_core::claim::Lan::start("hp").map_err(log).ok();
+    let lan = sora_core::claim::Lan::start("hp").map_err(log).ok();
     let (mut vad, mut listen, mut ear) = (Vad::default(), Listen::Idle, None);
     // Like the desktop: no voiceprint yet = the voice setup comes first.
     let mut enroll: Option<Vec<Vec<f32>>> = vp.is_none().then(Vec::new);
@@ -379,9 +379,9 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             }
             // The laptop or the glasses may have heard it too: the nearest one answers.
             if let (Listen::Idle, Some(l), false) = (listen, &lan, trusted) {
-                let (score, end, at) = (yui_core::claim::clarity(&u.pcm, noise), yui_core::claim::ended_ms(u.tail_secs), Instant::now());
+                let (score, end, at) = (sora_core::claim::clarity(&u.pcm, noise), sora_core::claim::ended_ms(u.tail_secs), Instant::now());
                 if l.claim(score, end) {
-                    std::thread::sleep(yui_core::claim::WINDOW);
+                    std::thread::sleep(sora_core::claim::WINDOW);
                     log(l.verdict(score, end));
                     if l.beaten(score, end, at) {
                         log("🤝 perangkat lain lebih dekat ke pengguna, dia yang menjawab");
@@ -446,7 +446,7 @@ fn barge_watch(m: &mut audio::Mic, finished: impl Fn() -> bool, owner: impl Fn(&
         let Ok(chunk) = m.read(CHUNK) else { break };
         // Only speech that starts once the canceller has converged counts: an utterance opened on the cold
         // canceller's leak stayed open until it warmed and then cut at once.
-        if !yui_core::aec::warmed() {
+        if !sora_core::aec::warmed() {
             v = Vad::default();
             continue;
         }
@@ -479,10 +479,10 @@ fn barge_watch(m: &mut audio::Mic, finished: impl Fn() -> bool, owner: impl Fn(&
     None
 }
 
-// shortcut: same flow as firmware/src/engine.rs `handle` (no camera); move both into yui-core
+// shortcut: same flow as firmware/src/engine.rs `handle` (no camera); move both into sora-core
 // once a third copy would be needed.
 #[allow(clippy::too_many_arguments)]
-fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out, stt: yui_core::agent::Stt, listen: Listen, u: Utterance, seq: &AtomicU32) -> Result<Listen, String> {
+fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out, stt: sora_core::agent::Stt, listen: Listen, u: Utterance, seq: &AtomicU32) -> Result<Listen, String> {
     let heard = match listen {
         Listen::Idle => hear_wake(stt, host, &agent.cfg.wake, &u.pcm)?,
         Listen::Awake(_) => hear_command(stt, host, &agent.cfg, &u.pcm)?,

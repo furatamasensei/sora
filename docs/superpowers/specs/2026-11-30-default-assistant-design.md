@@ -36,7 +36,7 @@ photo gets an answer about the duck.
   `RecognitionService` (required for the assistant to be selectable), `res/xml/assist_service.xml`. The session enables
   `SHOW_WITH_SCREENSHOT | SHOW_WITH_ASSIST`; `onHandleScreenshot` keeps a JPEG; `onHandleAssist(AssistState)` walks the
   `AssistStructure` for visible text and reads `AssistContent.webUri`.
-- **Bridge:** the session sends `assist_start {jpeg, text, url}` to the Flutter engine (method channel `yui/assist`);
+- **Bridge:** the session sends `assist_start {jpeg, text, url}` to the Flutter engine (method channel `sora/assist`);
   Dart forwards it to Rust (`PhoneCommand::Assist`). Rust opens the mic for this session even when the app is not in
   front or the glasses are the brain, and starts listening at once (no wake word). Dart sends the view (status,
   heard, reply) back; the session card shows it. Closing the card ends the session's mic.

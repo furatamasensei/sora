@@ -1,4 +1,4 @@
-//! The computer side of Yui as one state machine, independent of any UI. Call [`Hub::poll`] often
+//! The computer side of Sora as one state machine, independent of any UI. Call [`Hub::poll`] often
 //! (every ~20-50 ms, and whenever `notify` fires), send it commands, and draw [`Hub::view`].
 use crate::assistant::{self, Job, Next, Out};
 use crate::link::{self, Event, Link};
@@ -8,7 +8,7 @@ use protocol::*;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use yui_core::vad::{Utterance, Vad};
+use sora_core::vad::{Utterance, Vad};
 
 /// How long to keep listening for a command without the wake word: after the chime, and after a
 /// reply (longer: the user may still be reading it).
@@ -220,7 +220,7 @@ pub struct Hub {
     pick: ears::Pick,
     laptop_mic: Option<std::sync::mpsc::Receiver<Vec<i16>>>,
     /// Claims with the other brains on the LAN (glasses on their own, phone) so one "hey sora" is answered once.
-    lan: Option<yui_core::claim::Lan>,
+    lan: Option<sora_core::claim::Lan>,
     /// Utterance waiting for rival claims: (audio, frame mark, our score, speech end in Unix ms, claimed at).
     claim_wait: Option<(Vec<i16>, Option<u32>, f32, i64, Instant)>,
     /// Noise cancelling for the meter/circle (level + RNNoise voice probability).
@@ -369,7 +369,7 @@ impl Hub {
             mic_err: None,
         };
         hub.open_laptop_mic();
-        match yui_core::claim::Lan::start("laptop") {
+        match sora_core::claim::Lan::start("laptop") {
             Ok(l) => hub.lan = Some(l),
             Err(e) => hub.log(e),
         }
@@ -668,7 +668,7 @@ impl Hub {
         self.send(Request::Ping(self.ping_seq));
     }
 
-    /// Glasses out of Bluetooth range: they run Yui themselves; the computer only watches.
+    /// Glasses out of Bluetooth range: they run Sora themselves; the computer only watches.
     fn passive(&self) -> bool {
         self.near == presence::State::Away
     }
@@ -711,7 +711,7 @@ impl Hub {
         if let Some(l) = &self.lan {
             l.tick();
         }
-        if self.claim_wait.as_ref().is_some_and(|w| w.4.elapsed() >= yui_core::claim::WINDOW) {
+        if self.claim_wait.as_ref().is_some_and(|w| w.4.elapsed() >= sora_core::claim::WINDOW) {
             let (pcm, photo, score, end, at) = self.claim_wait.take().unwrap();
             if let Some(v) = self.lan.as_ref().map(|l| l.verdict(score, end)) {
                 self.log(v);
@@ -1061,10 +1061,10 @@ impl Hub {
 
     /// While the reply plays on speakers, a plain mic hears Sora itself and the voiceprint is the only
     /// separator (any-speech trust made Sora cut itself). The laptop mic is echo-cancelled in the app
-    /// (`yui_core::aec`, Silero > 0.5 on 0–1% of the reply's echo), so there any speech is the user; the glasses' mic has no AEC.
+    /// (`sora_core::aec`, Silero > 0.5 on 0–1% of the reply's echo), so there any speech is the user; the glasses' mic has no AEC.
     /// Not before the canceller has heard ~3 s of the speaker (`aec::warmed`): until then the voiceprint decides.
     fn trusted(&self, ear: usize) -> bool {
-        ear == ears::LAPTOP && yui_core::aec::warmed()
+        ear == ears::LAPTOP && sora_core::aec::warmed()
     }
 
     /// Mic audio from one ear (the glasses' stream, or the laptop's own mic).
@@ -1234,7 +1234,7 @@ impl Hub {
             if std::mem::take(&mut self.kws_woke) {
                 // The detector already acked this phrase: no Whisper wake check, it's a command. Tell the other
                 // brains how clearly we heard it; wait for theirs only if there are any.
-                let (score, end) = (ears::clarity(&u.pcm, self.ears[ear].noise()), yui_core::claim::ended_ms(u.tail_secs));
+                let (score, end) = (ears::clarity(&u.pcm, self.ears[ear].noise()), sora_core::claim::ended_ms(u.tail_secs));
                 if self.lan.as_ref().is_some_and(|l| l.claim(score, end)) {
                     self.listen = Listen::Checking;
                     self.claim_wait = Some((u.pcm, photo, score, end, Instant::now()));

@@ -9,13 +9,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
-import 'package:yui_companion/features/assistant/engine/engine.dart';
-import 'package:yui_companion/app/app_cubit.dart';
-import 'package:yui_companion/ui/voice/orb_size.dart';
-import 'package:yui_companion/features/assistant/bloc/engine_cubit.dart';
-import 'package:yui_companion/features/assistant/engine/assist_bridge.dart';
-import 'package:yui_companion/ui/voice/voice_glow.dart';
-import 'package:yui_companion/ui/voice/voice_ring.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/app/app_cubit.dart';
+import 'package:sora/ui/voice/orb_size.dart';
+import 'package:sora/features/assistant/bloc/engine_cubit.dart';
+import 'package:sora/features/assistant/engine/assist_bridge.dart';
+import 'package:sora/ui/voice/voice_glow.dart';
+import 'package:sora/ui/voice/voice_ring.dart';
 
 /// Per permission: Sora's clip (`assets/onboarding/<clip>.pcm`), also the shape the orb takes (`ringShapes`).
 const _permClip = {

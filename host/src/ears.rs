@@ -2,7 +2,7 @@
 //! nearest the user (the glasses) unless it barely heard it. An utterance waits (≤ WINDOW) only while
 //! another ear is still mid-speech.
 use std::time::{Duration, Instant};
-use yui_core::vad::Utterance;
+use sora_core::vad::Utterance;
 
 pub const GLASSES: usize = 0;
 pub const LAPTOP: usize = 1;
@@ -11,7 +11,7 @@ pub const WINDOW: Duration = Duration::from_millis(300);
 /// junk they picked up must not displace a sentence the laptop clearly heard.
 const GLASSES_FLOOR: f32 = 0.6;
 
-pub use yui_core::claim::clarity;
+pub use sora_core::claim::clarity;
 
 #[derive(Default)]
 pub struct Pick {

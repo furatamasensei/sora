@@ -94,7 +94,7 @@ class PlayMusicTool extends PhoneTool {
 /// Media keys reach whatever app is playing.
 class MusicControlTool extends PhoneTool {
   const MusicControlTool();
-  static const _channel = MethodChannel('yui/media');
+  static const _channel = MethodChannel('sora/media');
 
   @override
   String get name => 'kontrol_musik';

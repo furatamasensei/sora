@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:yui_companion/features/todo/bloc/todo_list_cubit.dart';
-import 'package:yui_companion/features/todo/data/todo_item.dart';
-import 'package:yui_companion/features/todo/view/todo_task_page.dart';
-import 'package:yui_companion/features/todo/view/widgets/add_task_card.dart';
-import 'package:yui_companion/features/todo/view/widgets/attachment_chip.dart';
-import 'package:yui_companion/features/todo/view/widgets/attachment_grid.dart';
-import 'package:yui_companion/features/todo/view/widgets/link_card.dart';
-import 'package:yui_companion/features/todo/view/widgets/todo_item_tile.dart';
-import 'package:yui_companion/features/todo/view/widgets/tree_branch.dart';
+import 'package:sora/features/todo/bloc/todo_list_cubit.dart';
+import 'package:sora/features/todo/data/todo_item.dart';
+import 'package:sora/features/todo/view/todo_task_page.dart';
+import 'package:sora/features/todo/view/widgets/add_task_card.dart';
+import 'package:sora/features/todo/view/widgets/attachment_chip.dart';
+import 'package:sora/features/todo/view/widgets/attachment_grid.dart';
+import 'package:sora/features/todo/view/widgets/link_card.dart';
+import 'package:sora/features/todo/view/widgets/todo_item_tile.dart';
+import 'package:sora/features/todo/view/widgets/tree_branch.dart';
 
 import 'todo_cubit_test.dart' show MockCalendar, fakeRepo;
 

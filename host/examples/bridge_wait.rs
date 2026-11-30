@@ -1,8 +1,8 @@
 //! Starts only the browser bridge and reports how long until the extension (re)connects.
 fn main() {
     let t0 = std::time::Instant::now();
-    yui_host::browser::start();
-    while !yui_host::browser::connected() {
+    sora_host::browser::start();
+    while !sora_host::browser::connected() {
         if t0.elapsed().as_secs() > 120 {
             return println!("no connection within 120 s");
         }

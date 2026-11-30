@@ -24,7 +24,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
     <application
-        android:label="Yui"
+        android:label="Sora"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -52,7 +52,7 @@
         </activity>
         <!-- Message notifications for baca_pesan / balas_pesan (notification_listener_service plugin). -->
         <service
-            android:label="Yui: pesan"
+            android:label="Sora: pesan"
             android:name="notification.listener.service.NotificationListener"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">

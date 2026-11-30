@@ -1,4 +1,4 @@
-package com.yui.yui_companion
+package org.atomiklabs.sora
 
 import android.app.assist.AssistContent
 import android.app.assist.AssistStructure
@@ -27,7 +27,7 @@ import java.io.ByteArrayOutputStream
 /**
  * The assistant gesture's card: a small panel at the bottom over whatever app is on screen (that app stays visible).
  * It collects that screen (screenshot, visible text, the app's web link), hands it to the running Sora over
- * `yui/assist`, and shows what Sora hears and says. Sora's brain is the app's own (Flutter + Rust), never a copy.
+ * `sora/assist`, and shows what Sora hears and says. Sora's brain is the app's own (Flutter + Rust), never a copy.
  * Contract: specs/002-default-assistant/contracts/assist-channel.md.
  */
 class SoraSession(context: Context) : VoiceInteractionSession(context) {
@@ -45,7 +45,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
                     .setAutomaticallyRegisterPlugins(false), // draws only: the app's plugins belong to the main engine
             ).also { cardEngine = it }
 
-        private fun cardChannel(e: FlutterEngine) = MethodChannel(e.dartExecutor.binaryMessenger, "yui/card")
+        private fun cardChannel(e: FlutterEngine) = MethodChannel(e.dartExecutor.binaryMessenger, "sora/card")
     }
 
     private var jpeg: ByteArray? = null
@@ -77,7 +77,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         cardChannel(engine).setMethodCallHandler { call, result ->
             when (call.method) {
                 "close" -> current?.close()
-                "type" -> MainActivity.engine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "yui/assist").invokeMethod("type", call.arguments) }
+                "type" -> MainActivity.engine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "sora/assist").invokeMethod("type", call.arguments) }
                 "ready" -> current?.let { it.send("view", it.lastView) } // the card's first frame missed what came before
             }
             result.success(null)
@@ -140,7 +140,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
             startAssistantActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "yui/assist")
+        val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "sora/assist")
         channel.invokeMethod("start", mapOf("jpeg" to jpeg, "text" to screenText, "url" to url))
     }
 
@@ -193,7 +193,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
     private fun stopBrain() {
         if (current === this) current = null
         main.removeCallbacksAndMessages(null)
-        if (started) MainActivity.engine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "yui/assist").invokeMethod("stop", null) }
+        if (started) MainActivity.engine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "sora/assist").invokeMethod("stop", null) }
         started = false
         jpeg = null; screenText = ""; url = null // the screen leaves with the card
     }

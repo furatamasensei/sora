@@ -2,12 +2,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
-import 'package:yui_companion/features/todo/data/todo_repository.dart';
-import 'package:yui_companion/features/todo/view/todo_lists_page.dart';
-import 'package:yui_companion/features/todo/view/todo_task_page.dart';
-import 'package:yui_companion/features/todo/view/widgets/detail_sections.dart';
-import 'package:yui_companion/features/todo/view/widgets/todo_list_card.dart';
+import 'package:sora/features/calendar/data/calendar_repository.dart';
+import 'package:sora/features/todo/data/todo_repository.dart';
+import 'package:sora/features/todo/view/todo_lists_page.dart';
+import 'package:sora/features/todo/view/todo_task_page.dart';
+import 'package:sora/features/todo/view/widgets/detail_sections.dart';
+import 'package:sora/features/todo/view/widgets/todo_list_card.dart';
 
 import '../../support/fake_server.dart';
 import '../auth/auth_repository_test.dart' show NoGoogle;

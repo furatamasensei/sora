@@ -1553,11 +1553,11 @@ dependencies = [
  "protocol",
  "serde_json",
  "serialport",
+ "sora-core",
  "tokio",
  "ureq",
  "whisper-rs",
  "workspace-hack",
- "yui-core",
 ]
 
 [[package]]
@@ -2635,10 +2635,10 @@ dependencies = [
  "rinf",
  "serde",
  "serde_json",
+ "sora-core",
+ "sora-host",
  "tokio",
  "workspace-hack",
- "yui-core",
- "yui-host",
 ]
 
 [[package]]
@@ -5537,6 +5537,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "sora-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "protocol",
+ "serde_json",
+ "sonora",
+ "tract-onnx",
+ "ureq",
+ "workspace-hack",
+]
+
+[[package]]
+name = "sora-host"
+version = "0.1.0"
+dependencies = [
+ "ashpd",
+ "btleplug",
+ "cpal",
+ "futures",
+ "image",
+ "libc",
+ "nnnoiseless",
+ "nokhwa",
+ "ort",
+ "protocol",
+ "serde_json",
+ "serialport",
+ "sora-core",
+ "tokio",
+ "tungstenite",
+ "ureq",
+ "whisper-rs",
+ "workspace-hack",
+]
+
+[[package]]
 name = "sorarin-server"
 version = "0.1.0"
 dependencies = [
@@ -7754,43 +7791,6 @@ dependencies = [
  "quote",
  "syn 3.0.10",
  "synstructure",
-]
-
-[[package]]
-name = "yui-core"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "protocol",
- "serde_json",
- "sonora",
- "tract-onnx",
- "ureq",
- "workspace-hack",
-]
-
-[[package]]
-name = "yui-host"
-version = "0.1.0"
-dependencies = [
- "ashpd",
- "btleplug",
- "cpal",
- "futures",
- "image",
- "libc",
- "nnnoiseless",
- "nokhwa",
- "ort",
- "protocol",
- "serde_json",
- "serialport",
- "tokio",
- "tungstenite",
- "ureq",
- "whisper-rs",
- "workspace-hack",
- "yui-core",
 ]
 
 [[package]]

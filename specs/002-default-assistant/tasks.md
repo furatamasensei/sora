@@ -25,8 +25,8 @@
 - [x] T007 [P] [US2] Add app/android/app/src/main/res/xml/assist_service.xml and the services in AndroidManifest.xml
   (SoraAssistService with BIND_VOICE_INTERACTION, SoraSessionService, SoraRecognitionService stub)
 - [x] T008 [P] [US2] Kotlin: SoraAssistService.kt, SoraSessionService.kt, SoraRecognitionService.kt (stub) in
-  app/android/app/src/main/kotlin/com/yui/yui_companion/
-- [x] T009 [US2] MainActivity.kt: `yui/assist` channel methods `isAssistant` (RoleManager.isRoleHeld) and
+  app/android/app/src/main/kotlin/com/sora/sora/
+- [x] T009 [US2] MainActivity.kt: `sora/assist` channel methods `isAssistant` (RoleManager.isRoleHeld) and
   `openAssistantSettings` (ACTION_VOICE_INPUT_SETTINGS, fallback ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
 - [x] T010 [US2] Settings row "Jadikan Sora asisten default" with its state in app/lib/features/settings/view/
   settings_page.dart (and the same row in onboarding), using the house list tile style
@@ -36,7 +36,7 @@
 - [x] T011 [US1] SoraSession.kt: show with screenshot + assist; JPEG (≤1280 px, q80) from onHandleScreenshot;
   AssistStructure text (≤4,000 chars) and AssistContent.webUri from onHandleAssist (data-model.md AssistSession.jpeg,
   AssistSession.text, AssistSession.url); bottom card view (ring, status, heard, reply, close); `start`/`stop` over
-  `yui/assist` on MainActivity's engine; no engine → startAssistantActivity(MainActivity)
+  `sora/assist` on MainActivity's engine; no engine → startAssistantActivity(MainActivity)
 - [x] T012 [US1] app/lib/features/assistant/engine/assist_bridge.dart: handle `start`/`stop` → PhoneCommandAssist +
   AssistScreen; while open relay PhoneView → `view` (data-model.md CardView.state, CardView.heard, CardView.reply,
   CardView.note); `close` when the conversation ends; wire it in phone_engine.dart
@@ -57,7 +57,7 @@
 
 ## Phase 7: Polish
 
-- [x] T017 Run affected tests: `cargo test -p yui-core --lib`, `cargo test -p hub`, new Flutter tests
+- [x] T017 Run affected tests: `cargo test -p sora-core --lib`, `cargo test -p hub`, new Flutter tests
 - [x] T018 Rebuild the app (Kotlin + Rust changed) over USB and run quickstart steps 1–7; record results — done on the phone except US4 ("ringkas artikel ini" via baca_halaman), not run yet
 - [x] T019 Mark tasks done; commit on `002-default-assistant`
 

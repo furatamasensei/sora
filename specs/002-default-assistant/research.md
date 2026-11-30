@@ -22,7 +22,7 @@
 
 ## Reaching the brain
 - **Decision**: `MainActivity` publishes its `FlutterEngine` in a companion field; the session talks over the
-  `yui/assist` channel on it. No engine (Sora closed): the session opens Sora with `startAssistantActivity` (the full
+  `sora/assist` channel on it. No engine (Sora closed): the session opens Sora with `startAssistantActivity` (the full
   app; the overlay comes next time) — simpler and allowed for assistants despite background-start limits.
 - **Rationale**: one brain (FR-011); background activity starts are blocked except through the assistant session.
 

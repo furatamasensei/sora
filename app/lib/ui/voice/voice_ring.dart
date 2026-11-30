@@ -17,7 +17,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:yui_companion/ui/voice/ring_shapes.dart';
+import 'package:sora/ui/voice/ring_shapes.dart';
 
 import 'ring/ring_geometry.dart';
 import 'ring/ring_math.dart';

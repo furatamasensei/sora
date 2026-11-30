@@ -1,7 +1,7 @@
 // The assistant card drawn by Flutter (its own small engine, entrypoint `assistCard` in main.dart) inside the system's
 // assistant window (SoraSession.kt): the screen edges glow in the orb's colours, and a black glass card at the bottom
 // shows the orb, Sora's status, what she heard and her reply. It holds no brain: the main engine's AssistBridge sends
-// the view (`view`) and voice levels (`level`) through the session over `yui/card`.
+// the view (`view`) and voice levels (`level`) through the session over `sora/card`.
 import 'dart:math' as m;
 
 import 'package:flutter/services.dart';
@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../ui/voice/edge_glow.dart';
 import '../../../ui/voice/voice_ring.dart';
 
-const _channel = MethodChannel('yui/card');
+const _channel = MethodChannel('sora/card');
 
 /// The orb's state for the card's state (`cardView` in assist_bridge.dart).
 VoiceRingState cardRing(String? state) => switch (state) {

@@ -1,6 +1,6 @@
-//! Yui on a computer, without any UI: the link to the glasses (USB or WiFi), Bluetooth presence, the
+//! Sora on a computer, without any UI: the link to the glasses (USB or WiFi), Bluetooth presence, the
 //! always-on voice pipeline (VAD, wake word, owner voice, barge-in), the camera handling and the
-//! assistant (yui-core). A UI (Flutter via Rinf, or the old egui app) sends commands to [`hub::Hub`] and
+//! assistant (sora-core). A UI (Flutter via Rinf, or the old egui app) sends commands to [`hub::Hub`] and
 //! renders its [`hub::View`].
 pub mod assistant;
 pub mod audio;

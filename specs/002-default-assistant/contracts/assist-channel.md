@@ -1,4 +1,4 @@
-# Contract: `yui/assist` method channel (Kotlin session ⇄ Dart)
+# Contract: `sora/assist` method channel (Kotlin session ⇄ Dart)
 
 ## Kotlin → Dart
 - `start` `{jpeg: Uint8List?, text: String, url: String?}` — a session opened (gesture). Dart sends

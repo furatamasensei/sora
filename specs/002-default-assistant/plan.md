@@ -16,7 +16,7 @@ the camera source "layar" (core's `lihat_layar`) and the screen text/link in the
 **Language/Version**: Kotlin (Android), Dart/Flutter 3, Rust 2024 (core, hub)
 **Primary Dependencies**: Android `android.service.voice`, `android.app.role.RoleManager`; rinf signals; ureq (core)
 **Storage**: none new (screen data lives in memory for the session only)
-**Testing**: `cargo test -p yui-core --lib` (baca_halaman, page text), `cargo test -p hub` (mic decision),
+**Testing**: `cargo test -p sora-core --lib` (baca_halaman, page text), `cargo test -p hub` (mic decision),
 `flutter test` for the assist bridge; on-device check per quickstart
 **Target Platform**: Android 10+ (arm64 test phone)
 **Project Type**: mobile app + shared Rust core
@@ -48,12 +48,12 @@ specs/002-default-assistant/
 ```text
 app/android/app/src/main/AndroidManifest.xml          # assist + session + recognition services
 app/android/app/src/main/res/xml/assist_service.xml    # voice-interaction-service metadata
-app/android/app/src/main/kotlin/com/yui/yui_companion/
+app/android/app/src/main/kotlin/com/sora/sora/
 ├── SoraAssistService.kt        # VoiceInteractionService
 ├── SoraSessionService.kt       # VoiceInteractionSessionService
 ├── SoraSession.kt              # card window, screenshot + AssistStructure text + webUri, channel to Dart
 ├── SoraRecognitionService.kt   # stub (required for the assistant to be selectable)
-└── MainActivity.kt             # keeps a reference to the engine for the session; `yui/assist` channel
+└── MainActivity.kt             # keeps a reference to the engine for the session; `sora/assist` channel
 app/lib/features/assistant/engine/assist_bridge.dart   # channel <-> PhoneCommand::Assist*, view relay
 app/lib/features/settings/...                          # "Jadikan Sora asisten default" row (+ onboarding)
 app/native/hub/src/signals/mod.rs                      # PhoneCommand::Assist{on}, AssistScreen (binary jpeg)

@@ -21,7 +21,7 @@
 - An idle, online pair of glasses calls `GET /devices/me` every 5 minutes.
 - `device_id` = the glasses' WiFi STA MAC as `AABBCCDDEEFF` (uppercase hex, no separators).
 - QR payload: JSON `{"s": ssid, "p": password, "c": code}`.
-- NVS keys (namespace `yui`, ≤ 15 characters): `wifi_ssid`, `wifi_pass`, `dev_token`. The old `env` key is deleted at boot.
+- NVS keys (namespace `sora`, ≤ 15 characters): `wifi_ssid`, `wifi_pass`, `dev_token`. The old `env` key is deleted at boot.
 - LED: always white. Off = off, dim solid (≈ 8/255) = on and paired, aircraft-strobe double flash = pairing: bright white (255) 80 ms on, 120 ms off, 80 ms on, 1000 ms off, repeating.
 - Unpaired glasses answer only `Ping` and `GetInfo`. Every other request gets `Response::Error("kacamata belum dipasangkan")`.
 - The glasses build their env as `phone.env` (shared: `app/native/hub/phone.env`) + `WIFI_SSID`/`WIFI_PASSWORD` + `<P>_API_KEY=<device token>` for OPENROUTER, GROQ, OPENCODE, TAVILY.
@@ -56,9 +56,9 @@
   - `qr_rejects_garbage`: `parse_qr("hello")`, `{"s":"","p":"x","c":"y"}` and `{"s":"a","p":"x"}` are all `None`.
   - `glasses_env_has_keys`: `parse_config(&glasses_env("LLM_PROVIDER=openrouter\n…full phone.env-like base…", "w", "p", "tok"))` is `Ok`, and the text contains `GROQ_API_KEY=tok` and `WIFI_SSID=w`.
   - `only_410_unpairs`: `unpaired(410)` is true; `401`, `500`, `0` are false.
-- [ ] **Step 2: Run** `cargo test -p yui-core pairing`. Expected: FAIL (module missing).
+- [ ] **Step 2: Run** `cargo test -p sora-core pairing`. Expected: FAIL (module missing).
 - [ ] **Step 3: Implement** the functions above, with `serde_json` (already a dependency of core).
-- [ ] **Step 4: Run** `cargo test -p yui-core`. Expected: PASS, with the earlier tests still green.
+- [ ] **Step 4: Run** `cargo test -p sora-core`. Expected: PASS, with the earlier tests still green.
 - [ ] **Step 5: Commit** `core: pairing helpers (QR payload, glasses env)`.
 
 ### Task 2: Server storage seam (`Store`, in-memory + R2)
@@ -152,10 +152,10 @@
 
 **Files:**
 - Create: `firmware/src/pairing.rs`
-- Modify: `firmware/Cargo.toml` (add `rqrr`), `firmware/src/camera.rs` (`pub enum Mode { Photo, Scan }`, `pub fn reinit(mode: Mode) -> Result<(), EspError>`: `esp_camera_deinit` then init. Scan = `PIXFORMAT_GRAYSCALE`, `FRAMESIZE_VGA`, `fb_count 1`; Photo = today's config), `firmware/src/engine.rs` (load WiFi + token from NVS instead of `env`; build env with `yui_core::pairing::glasses_env(include_str!("../../app/native/hub/phone.env"), …)`; 5-minute `/devices/me` check; on `410`, wipe and restart), `firmware/src/main.rs` (delete the NVS `env` key at boot)
+- Modify: `firmware/Cargo.toml` (add `rqrr`), `firmware/src/camera.rs` (`pub enum Mode { Photo, Scan }`, `pub fn reinit(mode: Mode) -> Result<(), EspError>`: `esp_camera_deinit` then init. Scan = `PIXFORMAT_GRAYSCALE`, `FRAMESIZE_VGA`, `fb_count 1`; Photo = today's config), `firmware/src/engine.rs` (load WiFi + token from NVS instead of `env`; build env with `sora_core::pairing::glasses_env(include_str!("../../app/native/hub/phone.env"), …)`; 5-minute `/devices/me` check; on `410`, wipe and restart), `firmware/src/main.rs` (delete the NVS `env` key at boot)
 
 **Interfaces:**
-- Consumes: `yui_core::pairing::{parse_qr, glasses_env, unpaired, SERVER}` (Task 1), `led::set` (Task 5), `Board::wifi_connect` (existing), `EspHttp` (existing), server `/devices/claim` + `/devices/me` (Task 3).
+- Consumes: `sora_core::pairing::{parse_qr, glasses_env, unpaired, SERVER}` (Task 1), `led::set` (Task 5), `Board::wifi_connect` (existing), `EspHttp` (existing), server `/devices/claim` + `/devices/me` (Task 3).
 - Produces: `pub fn run_until_paired(board: &Arc<Mutex<Board>>, nvs: &EspDefaultNvsPartition, tx: &Tx)`: blocks in the engine thread until `dev_token` is stored. Then `pub fn forget(nvs)`: removes `wifi_ssid`, `wifi_pass` and `dev_token`, then calls `esp_restart()`.
 - Flow in `run_until_paired`: `led::set(Pairing)` → `camera::reinit(Scan)` + `standby(false)` → every 300 ms grab a frame and run `rqrr::PreparedImage::prepare_from_greyscale` → `parse_qr` → `wifi_connect` (on failure, log it and keep scanning) → `POST {SERVER}/devices/claim` → store the three NVS keys → `camera::reinit(Photo)` → `led::set(On)` → say "Kacamata sudah tersambung" through the TTS of the new env. A claim answered with `409`/`400` → speak the server's error text if the speaker works, otherwise log it, and keep scanning.
 - `engine::run`: `if !paired(&nvs) { pairing::run_until_paired(..) }` before the settings load; `set_status("belum dipasangkan: tunjukkan QR dari HP")` while scanning.

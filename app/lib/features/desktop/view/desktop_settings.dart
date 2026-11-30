@@ -1,8 +1,8 @@
 // The computer's own sections of the settings page: the glasses' USB link, the assistant, WiFi and Bluetooth.
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
-import 'package:yui_companion/src/bindings/bindings.dart';
-import 'package:yui_companion/features/assistant/engine/desktop_engine.dart';
+import 'package:sora/src/bindings/bindings.dart';
+import 'package:sora/features/assistant/engine/desktop_engine.dart';
 
 class UsbSection extends StatefulWidget {
   const UsbSection(this.e, {super.key});

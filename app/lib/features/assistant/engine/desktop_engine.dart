@@ -9,13 +9,13 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'package:universal_ble/universal_ble.dart' show AvailabilityState, UniversalBle;
 
-import 'package:yui_companion/features/assistant/engine/glasses_bridge.dart';
-import 'package:yui_companion/features/assistant/engine/engine.dart';
-import 'package:yui_companion/features/auth/data/session_token.dart';
-import 'package:yui_companion/features/glasses/data/pair_feed.dart';
-import 'package:yui_companion/features/settings/data/settings_sync_repository.dart';
-import 'package:yui_companion/features/desktop/view/desktop_settings.dart';
-import 'package:yui_companion/src/bindings/bindings.dart';
+import 'package:sora/features/assistant/engine/glasses_bridge.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/auth/data/session_token.dart';
+import 'package:sora/features/glasses/data/pair_feed.dart';
+import 'package:sora/features/settings/data/settings_sync_repository.dart';
+import 'package:sora/features/desktop/view/desktop_settings.dart';
+import 'package:sora/src/bindings/bindings.dart';
 
 /// The unpaired glasses for the pairing page, from whichever link hears them: USB (the hub forwards their
 /// `Scan`/`PairStatus`) or Bluetooth (the same `Bridge` the phone uses).

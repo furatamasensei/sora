@@ -1,10 +1,10 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:yui_companion/features/notes/bloc/notes_cubit.dart';
-import 'package:yui_companion/features/notes/data/memo.dart';
-import 'package:yui_companion/features/notes/data/notes_repository.dart';
-import 'package:yui_companion/core/load_status.dart';
+import 'package:sora/features/notes/bloc/notes_cubit.dart';
+import 'package:sora/features/notes/data/memo.dart';
+import 'package:sora/features/notes/data/notes_repository.dart';
+import 'package:sora/core/load_status.dart';
 
 class MockNotes extends Mock implements NotesRepository {}
 

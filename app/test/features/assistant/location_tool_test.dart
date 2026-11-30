@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/assistant/phone_tools/phone_tool.dart';
-import 'package:yui_companion/features/assistant/phone_tools/phone_tools.dart';
-import 'package:yui_companion/features/assistant/phone_tools/tools/location_tool.dart';
+import 'package:sora/features/assistant/phone_tools/phone_tool.dart';
+import 'package:sora/features/assistant/phone_tools/phone_tools.dart';
+import 'package:sora/features/assistant/phone_tools/tools/location_tool.dart';
 
 void main() {
   LocationTool tool({bool granted = true, (double, double)? now, (double, double)? last}) =>

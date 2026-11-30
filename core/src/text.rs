@@ -17,7 +17,7 @@ pub fn wake_match(text: &str, wake: &str) -> Option<String> {
     if w.is_empty() {
         return None;
     }
-    // Words of 3 letters or less must match exactly: one typo turns "yui" into "yuk", said all the time.
+    // Words of 3 letters or less must match exactly: one typo turns a wake word "ayu" into "ayo", said all the time.
     // Whisper often adds an "h" ("hey sora" → "eh surah", "Sarah"); ignore it unless the wake word has one.
     let trim = |a: &str, b: &str| -> String { if b.ends_with('h') { a } else { a.strip_suffix('h').unwrap_or(a) }.to_string() };
     let close = |a: &str, b: &str| edit_distance(&trim(a, b), b) <= usize::from(b.chars().count() > 3);
@@ -127,11 +127,11 @@ mod tests {
         let j = "jarvis";
         assert_eq!(wake_match("Jervis.", j).as_deref(), Some(""));
         assert_eq!(wake_match("jadi gitu", j), None);
-        let y = "yui";
-        assert_eq!(wake_match("Yui, ini apa?", y).as_deref(), Some("ini apa"));
-        assert_eq!(wake_match("Yui.", y).as_deref(), Some(""));
-        assert_eq!(wake_match("yuk makan", y), None); // one letter off, but a different word
-        assert_eq!(wake_match("yu ini apa", y), None);
+        let y = "ayu";
+        assert_eq!(wake_match("Ayu, ini apa?", y).as_deref(), Some("ini apa"));
+        assert_eq!(wake_match("Ayu.", y).as_deref(), Some(""));
+        assert_eq!(wake_match("ayo makan", y), None); // one letter off, but a different word
+        assert_eq!(wake_match("ay ini apa", y), None);
         // Whisper's spellings of "hey sora" from the mic log: a trailing "h" is added.
         let s = "sora";
         assert_eq!(wake_match("eh surah", s).as_deref(), Some(""));
@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn stop_phrases() {
-        for t in ["Stop.", "udah udah", "Gak jadi deh", "nggak jadi", "cukup, Yui", "berhenti"] {
+        for t in ["Stop.", "udah udah", "Gak jadi deh", "nggak jadi", "cukup, Sora", "berhenti"] {
             assert!(is_stop(t), "{t}");
         }
         for t in ["cari kafe yang sudah buka", "jadi gimana cuacanya", "ini apa?", "stop kontak di dekat sini ada di mana ya"] {

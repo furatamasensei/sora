@@ -1,9 +1,9 @@
 //! Speaks a line with Sora's own TTS (provider and voice from `.env`) into a raw 24 kHz mono PCM file,
 //! e.g. a realistic "hey sora" for wake-word tests:
-//! `cargo run -p yui-core --features ureq --example say -- out.pcm "Hey Sora, jam berapa?"` then
+//! `cargo run -p sora-core --features ureq --example say -- out.pcm "Hey Sora, jam berapa?"` then
 //! `aplay -q -f S16_LE -r 24000 -c 1 out.pcm`.
 use std::sync::{Arc, Mutex};
-use yui_core::{speech, Event, Host, Photo, Sink, Speaker};
+use sora_core::{speech, Event, Host, Photo, Sink, Speaker};
 
 struct H;
 
@@ -55,10 +55,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [out, text] = args.as_slice() else { return eprintln!("pakai: say <out.pcm> <teks>") };
     let env = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../.env")).expect(".env");
-    let cfg = yui_core::parse_config(&env).unwrap_or_else(|m| panic!("pengaturan kurang: {m:?}"));
+    let cfg = sora_core::parse_config(&env).unwrap_or_else(|m| panic!("pengaturan kurang: {m:?}"));
     let tts = cfg.tts.clone().expect("TTS_PROVIDER kosong");
     let file = ToFile(Arc::default());
-    speech::say(&yui_core::ureq_http::UreqHttp::new(), &H, &file, &tts, &cfg.voice, text);
+    speech::say(&sora_core::ureq_http::UreqHttp::new(), &H, &file, &tts, &cfg.voice, text);
     let pcm = file.0.lock().unwrap().clone();
     assert!(!pcm.is_empty(), "TTS tidak menghasilkan suara");
     std::fs::write(out, pcm).expect("tulis");

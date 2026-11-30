@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:yui_companion/core/load_status.dart';
-import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
-import 'package:yui_companion/features/todo/bloc/todo_list_cubit.dart';
-import 'package:yui_companion/features/todo/bloc/todo_lists_cubit.dart';
-import 'package:yui_companion/features/todo/data/todo_filter.dart';
-import 'package:yui_companion/features/todo/data/todo_item.dart';
-import 'package:yui_companion/features/todo/data/todo_repository.dart';
+import 'package:sora/core/load_status.dart';
+import 'package:sora/features/calendar/data/calendar_repository.dart';
+import 'package:sora/features/todo/bloc/todo_list_cubit.dart';
+import 'package:sora/features/todo/bloc/todo_lists_cubit.dart';
+import 'package:sora/features/todo/data/todo_filter.dart';
+import 'package:sora/features/todo/data/todo_item.dart';
+import 'package:sora/features/todo/data/todo_repository.dart';
 
 class MockRepo extends Mock implements TodoRepository {}
 

@@ -1,4 +1,4 @@
-package com.yui.yui_companion
+package org.atomiklabs.sora
 
 import android.os.Bundle
 import android.service.voice.VoiceInteractionService

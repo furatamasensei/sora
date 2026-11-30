@@ -5,9 +5,9 @@ use btleplug::platform::Manager;
 use futures::StreamExt;
 use std::time::Duration;
 
-const SVC: &str = "5a1e0001-6c75-4a1d-9b2e-7975695f6869";
-const RX: &str = "5a1e0002-6c75-4a1d-9b2e-7975695f6869";
-const TX: &str = "5a1e0003-6c75-4a1d-9b2e-7975695f6869";
+const SVC: &str = "5a1e0001-6c75-4a1d-9b2e-736f72615f68";
+const RX: &str = "5a1e0002-6c75-4a1d-9b2e-736f72615f68";
+const TX: &str = "5a1e0003-6c75-4a1d-9b2e-736f72615f68";
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {

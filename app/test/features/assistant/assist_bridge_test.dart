@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yui_companion/features/assistant/engine/assist_bridge.dart';
-import 'package:yui_companion/features/assistant/engine/sora_view.dart';
+import 'package:sora/features/assistant/engine/assist_bridge.dart';
+import 'package:sora/features/assistant/engine/sora_view.dart';
 
 SoraView view({String listen = 'awake', String heard = '', int heardId = 0, String reply = '', bool signedOut = false}) => SoraView(
   listen: listen,

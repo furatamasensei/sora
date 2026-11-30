@@ -1,4 +1,4 @@
-//! Desktop host for Yui's brain (`yui-core`): runs it on a worker thread and supplies what only the PC
+//! Desktop host for Sora's brain (`sora-core`): runs it on a worker thread and supplies what only the PC
 //! has — `ureq` networking, speech on the default speaker (cpal), local Whisper, the owner-voice model, and the board
 //! (camera, SD) reached through the GUI's serial link.
 use crate::speaker;
@@ -7,10 +7,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
-use yui_core::agent::{Heard, hear_command, hear_wake};
-pub use yui_core::{Config, Stt};
-use yui_core::voice::Embed;
-use yui_core::{Agent, Event, Host, Photo, speech};
+use sora_core::agent::{Heard, hear_command, hear_wake};
+pub use sora_core::{Config, Stt};
+use sora_core::voice::Embed;
+use sora_core::{Agent, Event, Host, Photo, speech};
 
 /// shortcut: one fixed .env at the repo root (works for `cargo run` and the ~/.local/bin copy on this machine);
 /// move to a config dir if the app is ever shipped to other machines.
@@ -24,7 +24,7 @@ pub fn load_config() -> Result<Config, Vec<String>> {
 /// The repo's .env when there is one (a dev machine with its own keys); else `fallback`: the app's built-in
 /// settings plus the signed-in session token as every provider's key (the server proxies the calls).
 pub fn load_config_or(fallback: &str) -> Result<Config, Vec<String>> {
-    let cfg = yui_core::parse_config(&std::fs::read_to_string(ENV_PATH).unwrap_or_else(|_| fallback.to_string()))?;
+    let cfg = sora_core::parse_config(&std::fs::read_to_string(ENV_PATH).unwrap_or_else(|_| fallback.to_string()))?;
     match &cfg.stt {
         Stt::Local(w) if !std::path::Path::new(w).is_file() => Err(vec![format!("WHISPER_MODEL (file tidak ada: {w})")]),
         _ => Ok(cfg),
@@ -51,7 +51,7 @@ pub enum Job {
     SetVoiceprint(speaker::Voiceprint),
 }
 
-pub use yui_core::voice::{enroll_lines, ENROLL_TAKES};
+pub use sora_core::voice::{enroll_lines, ENROLL_TAKES};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Next {
@@ -162,7 +162,7 @@ impl Assistant {
         let (phone_tools, location) = (host.phone_tools.clone(), host.location.clone());
         std::thread::spawn(move || {
             let mut w = Worker { agent: Agent::new(cfg), host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w, owner_ok_until: None, fresh: fresh_w };
-            // Load models up front so the first "yui …" isn't lost to a multi-second model load.
+            // Load models up front so the first "sora …" isn't lost to a multi-second model load.
             if let Stt::Local(path) = &w.agent.cfg.stt {
                 let path = path.clone();
                 if let Err(e) = w.load_whisper(&path) {
@@ -260,7 +260,7 @@ fn spawn_guard(emit: Emit, cancel: Arc<AtomicBool>) -> Sender<(u64, Vec<i16>, bo
     tx
 }
 
-/// What `yui-core` sees of the PC.
+/// What `sora-core` sees of the PC.
 struct DeskHost {
     emit: Emit,
     /// Set by the barge-in guard; the core checks it between steps and while speaking.
@@ -344,7 +344,7 @@ impl Host for DeskHost {
             (libc::localtime_s(&mut tm, &t) == 0).then_some((t, tm))?
         };
         let wall = format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
-        let (local, _) = yui_core::time::parse_local(&wall)?;
+        let (local, _) = sora_core::time::parse_local(&wall)?;
         Some((t, (local - t) as i32, String::new()))
     }
 
@@ -431,7 +431,7 @@ fn run_laptop_tool(name: &str, args: &serde_json::Value) -> Option<Result<String
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
     let url = match name {
         "buka_di_laptop" => laptop_url(&arg("apa")),
-        "putar_musik_laptop" => format!("https://music.youtube.com/search?q={}", yui_core::net::encode(&arg("cari"))),
+        "putar_musik_laptop" => format!("https://music.youtube.com/search?q={}", sora_core::net::encode(&arg("cari"))),
         _ => return None,
     };
     // In the user's own browser through the extension when it's there, so Sora can carry on inside the page.
@@ -465,12 +465,12 @@ fn laptop_url(a: &str) -> String {
     let n = words.len();
     words.retain(|w| !w.trim_matches(|c: char| !c.is_alphanumeric()).eq_ignore_ascii_case("youtube"));
     if words.len() == n {
-        return format!("https://www.google.com/search?q={}", yui_core::net::encode(a));
+        return format!("https://www.google.com/search?q={}", sora_core::net::encode(a));
     }
     while words.last().is_some_and(|w| ["di", "ke", "on", "in"].contains(&w.to_lowercase().as_str())) {
         words.pop();
     }
-    if words.is_empty() { "https://www.youtube.com".into() } else { format!("https://www.youtube.com/results?search_query={}", yui_core::net::encode(&words.join(" "))) }
+    if words.is_empty() { "https://www.youtube.com".into() } else { format!("https://www.youtube.com/results?search_query={}", sora_core::net::encode(&words.join(" "))) }
 }
 
 /// Lists and notes on the PC (on the glasses they live on the SD card).
@@ -480,9 +480,9 @@ fn store_dir() -> std::path::PathBuf {
     d
 }
 
-pub use yui_core::ureq_http::UreqHttp;
+pub use sora_core::ureq_http::UreqHttp;
 
-/// Yui's greeting when called by name, in the configured voice. Made once by the audio model and
+/// Sora's greeting when called by name, in the configured voice. Made once by the audio model and
 /// cached as raw 24 kHz PCM, so it plays instantly; until then the hub beeps.
 pub fn ack_path(voice: &str) -> std::path::PathBuf {
     // FNV-1a of text + style version keeps a reworded or restyled ack from being served the stale clip.
@@ -498,15 +498,15 @@ const ACK_STYLE_VERSION: u32 = 2;
 /// Collects the audio model's PCM into a file instead of playing it.
 struct ToFile(std::path::PathBuf);
 
-impl yui_core::Speaker for ToFile {
-    fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
+impl sora_core::Speaker for ToFile {
+    fn open(&self) -> Result<Box<dyn sora_core::Sink>, String> {
         Ok(Box::new(FileSink(self.0.clone(), vec![])))
     }
 }
 
 struct FileSink(std::path::PathBuf, Vec<u8>);
 
-impl yui_core::Sink for FileSink {
+impl sora_core::Sink for FileSink {
     fn write(&mut self, pcm: &[u8]) -> bool {
         self.1.extend_from_slice(pcm);
         true
@@ -524,8 +524,8 @@ impl yui_core::Sink for FileSink {
 /// Spoken replies on the computer's default speaker (24 kHz mono PCM from the audio model; any OS, see audio.rs).
 struct Aplay;
 
-impl yui_core::Speaker for Aplay {
-    fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
+impl sora_core::Speaker for Aplay {
+    fn open(&self) -> Result<Box<dyn sora_core::Sink>, String> {
         Ok(Box::new(AplaySink(crate::audio::Output::open()?)))
     }
 }
@@ -600,7 +600,7 @@ fn spoken_reset() {
     *SPOKEN.lock().unwrap() = (None, std::collections::VecDeque::new());
 }
 
-impl yui_core::Sink for AplaySink {
+impl sora_core::Sink for AplaySink {
     fn write(&mut self, pcm: &[u8]) -> bool {
         // +6 dB: the audio model's replies peak around -12.7 dBFS (measured), ~9 dB under ordinary clips,
         // so they played noticeably quieter; clamped so a rare loud peak saturates instead of wrapping.
@@ -639,10 +639,10 @@ enum ReplyOut {
     Glasses(Emit),
 }
 
-impl yui_core::Speaker for ReplyOut {
-    fn open(&self) -> Result<Box<dyn yui_core::Sink>, String> {
+impl sora_core::Speaker for ReplyOut {
+    fn open(&self) -> Result<Box<dyn sora_core::Sink>, String> {
         match self {
-            Self::Laptop => yui_core::Speaker::open(&Aplay),
+            Self::Laptop => sora_core::Speaker::open(&Aplay),
             Self::Glasses(emit) => Ok(Box::new(GlassesSink {
                 emit: emit.clone(),
                 sent: Instant::now(),
@@ -659,7 +659,7 @@ struct GlassesSink {
     bytes: usize,
 }
 
-impl yui_core::Sink for GlassesSink {
+impl sora_core::Sink for GlassesSink {
     fn write(&mut self, pcm: &[u8]) -> bool {
         // 1.1x real time: a burst truncates a serial frame (the port's write timeout is 50 ms), so the board
         // answers `frame rusak (CRC)` and its 64-chunk SAY_Q drops the rest of the reply.
@@ -706,7 +706,7 @@ impl Worker {
         }
     }
 
-    fn voice_on(&self) -> Option<yui_core::Endpoint> {
+    fn voice_on(&self) -> Option<sora_core::Endpoint> {
         self.speak.load(Ordering::Relaxed).then(|| self.agent.cfg.tts.clone()).flatten()
     }
 
@@ -736,7 +736,7 @@ impl Worker {
                 let line = enroll_lines(&self.agent.cfg.wake)[self.takes.len().min(ENROLL_TAKES - 1)].clone();
                 let heard = transcribe(&self.whisper, &self.http, &self.agent.cfg, &pcm, Some(&line))?;
                 publish_heard();
-                if !yui_core::text::said(&heard, &line) {
+                if !sora_core::text::said(&heard, &line) {
                     self.emit(Out::Log(format!("rekam suara: dengar \"{heard}\", bukan \"{line}\" → ulangi")));
                     return Ok(Next::Idle);
                 }
@@ -804,7 +804,7 @@ impl Worker {
                 match heard {
                     Heard::WakeOnly => return Ok(Next::Listen { chime: true }),
                     Heard::Stop | Heard::NotWake => return Ok(Next::Listen { chime: false }),
-                    Heard::Command(t) if yui_core::text::is_filler(&t) => {
+                    Heard::Command(t) if sora_core::text::is_filler(&t) => {
                         self.emit(Out::Log("🤔 filler, tetap mendengarkan".into()));
                         return Ok(Next::Listen { chime: false });
                     }
@@ -825,7 +825,7 @@ impl Worker {
                 match heard {
                     Heard::NotWake | Heard::Stop => return Ok(Next::Idle),
                     Heard::WakeOnly => return Ok(Next::Listen { chime: true }),
-                    Heard::Command(t) if yui_core::text::is_filler(&t) => {
+                    Heard::Command(t) if sora_core::text::is_filler(&t) => {
                         self.emit(Out::Log("🤔 filler, tetap mendengarkan".into()));
                         return Ok(Next::Listen { chime: true });
                     }
@@ -895,7 +895,7 @@ impl Worker {
 /// Whisper's (no_speech_prob, avg_logprob) for the latest API transcript; None from whisper.cpp.
 static LAST_SCORE: Mutex<Option<(f32, f32)>> = Mutex::new(None);
 
-/// Measured (yui-utt/log.tsv, laptop mic): the owner's clear commands -0.16..-0.21, people talking nearby
+/// Measured (sora-utt/log.tsv, laptop mic): the owner's clear commands -0.16..-0.21, people talking nearby
 /// -0.3..-0.5, made-up text ("Terima kasih.", "kita tarahnya mau nuuh") -0.55..-1.35. no_speech_prob stayed
 /// under 0.2 for all of them, so it can't tell. Loudest 100 ms RMS: the owner's commands 3157..4643, "Terima
 /// kasih." made up on a near-silent clip 887..1595 (its logprob -0.41 passed). Doubt only adds the local voice
@@ -938,7 +938,7 @@ fn set_heard(text: String) {
 /// Saves what was sent to speech-to-text (WAV + transcript) in the temp dir, so recognition errors can
 /// be replayed and measured (`cargo run --example stt_ab`). shortcut: last 40 only, drop once STT is settled.
 fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str, score: Option<(f32, f32)>, lang: &str) {
-    let dir = std::env::temp_dir().join("yui-utt");
+    let dir = std::env::temp_dir().join("sora-utt");
     let _ = std::fs::create_dir_all(&dir);
     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
     let wav = protocol::wav(&pcm.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>());

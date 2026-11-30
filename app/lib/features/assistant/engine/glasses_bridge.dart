@@ -1,4 +1,4 @@
-// Bluetooth link to the Yui glasses: finds them by their beacon, keeps a connection, offers this
+// Bluetooth link to the Sora glasses: finds them by their beacon, keeps a connection, offers this
 // phone's tools and answers the glasses' tool calls. Newline-delimited JSON (see firmware/src/phone.rs).
 // BLE via universal_ble (BSD): one code on Android, Linux (BlueZ), Windows and macOS; flutter_blue_plus 2.x needs a
 // paid license for commercial use.
@@ -8,11 +8,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:universal_ble/universal_ble.dart';
-import 'package:yui_companion/features/glasses/data/pair_feed.dart';
+import 'package:sora/features/glasses/data/pair_feed.dart';
 
-const serviceUuid = '5a1e0001-6c75-4a1d-9b2e-7975695f6869';
-const rxUuid = '5a1e0002-6c75-4a1d-9b2e-7975695f6869'; // companion writes
-const txUuid = '5a1e0003-6c75-4a1d-9b2e-7975695f6869'; // glasses notify
+const serviceUuid = '5a1e0001-6c75-4a1d-9b2e-736f72615f68';
+const rxUuid = '5a1e0002-6c75-4a1d-9b2e-736f72615f68'; // companion writes
+const txUuid = '5a1e0003-6c75-4a1d-9b2e-736f72615f68'; // glasses notify
 
 typedef ToolRunner = Future<String> Function(
   String name,
@@ -23,9 +23,9 @@ typedef ToolRunner = Future<String> Function(
 /// JSON) -> (ok, similarity or error).
 typedef VoiceCheck = Future<(bool, String)> Function(int frames, String feats, String voiceprint);
 
-/// True for the glasses' beacon: name "Yui" or manufacturer data 0xFFFF + 'Y' (see protocol BEACON_TAG).
-bool isYui(BleDevice d) =>
-    d.name == 'Yui' ||
+/// True for the glasses' beacon: name "Sora" or manufacturer data 0xFFFF + 'Y' (see protocol BEACON_TAG).
+bool isSora(BleDevice d) =>
+    d.name == 'Sora' ||
     d.manufacturerDataList.any((m) => m.companyId == 0xFFFF && m.payload.isNotEmpty && m.payload[0] == 0x59);
 
 class Bridge extends PairFeed {
@@ -119,7 +119,7 @@ class Bridge extends PairFeed {
     }
     status.add('mencari kacamata…');
     final BleDevice dev;
-    final found = UniversalBle.scanStream.firstWhere(isYui).timeout(const Duration(seconds: 12));
+    final found = UniversalBle.scanStream.firstWhere(isSora).timeout(const Duration(seconds: 12));
     await UniversalBle.startScan();
     try {
       dev = await found;

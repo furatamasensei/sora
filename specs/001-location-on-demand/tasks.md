@@ -70,7 +70,7 @@
 
 ## Phase 7: Polish
 
-- [x] T018 Run affected tests: `cargo test -p yui-core --lib`, `cargo test -p hub`, the new Flutter test
+- [x] T018 Run affected tests: `cargo test -p sora-core --lib`, `cargo test -p hub`, the new Flutter test
 - [ ] T019 Rebuild the phone app (Rust changed), run quickstart.md steps 1, 2, 4, 5 on the phone and record results
 - [ ] T020 Mark tasks done and commit on `001-location-on-demand`
 

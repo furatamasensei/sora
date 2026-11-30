@@ -14,15 +14,15 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'package:universal_ble/universal_ble.dart' show AvailabilityState, UniversalBle;
 
-import 'package:yui_companion/features/assistant/engine/glasses_bridge.dart';
-import 'package:yui_companion/features/assistant/engine/engine.dart';
-import 'package:yui_companion/features/glasses/data/pair_feed.dart';
-import 'package:yui_companion/features/settings/data/settings_sync_repository.dart';
-import 'package:yui_companion/features/auth/data/session_token.dart';
-import 'package:yui_companion/features/calendar/data/calendar_repository.dart';
-import 'package:yui_companion/src/bindings/bindings.dart';
-import 'package:yui_companion/features/assistant/phone_tools/phone_tools.dart';
-import 'package:yui_companion/features/assistant/phone_tools/tools/location_tool.dart';
+import 'package:sora/features/assistant/engine/glasses_bridge.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/glasses/data/pair_feed.dart';
+import 'package:sora/features/settings/data/settings_sync_repository.dart';
+import 'package:sora/features/auth/data/session_token.dart';
+import 'package:sora/features/calendar/data/calendar_repository.dart';
+import 'package:sora/src/bindings/bindings.dart';
+import 'package:sora/features/assistant/phone_tools/phone_tools.dart';
+import 'package:sora/features/assistant/phone_tools/tools/location_tool.dart';
 
 import 'assist_bridge.dart';
 
@@ -155,7 +155,7 @@ class PhoneEngine extends Engine {
     _session = session;
     if (_bridge != null || _perms['Mikrofon'] != true || _perms['Bluetooth'] != true) return;
     FlutterForegroundTask.init(
-      androidNotificationOptions: AndroidNotificationOptions(channelId: 'yui', channelName: 'Fenan tersambung'),
+      androidNotificationOptions: AndroidNotificationOptions(channelId: 'sora', channelName: 'Fenan tersambung'),
       iosNotificationOptions: const IOSNotificationOptions(),
       foregroundTaskOptions: ForegroundTaskOptions(eventAction: ForegroundTaskEventAction.nothing(), allowWakeLock: true),
     );

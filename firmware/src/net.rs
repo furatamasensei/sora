@@ -1,4 +1,4 @@
-//! `yui_core::Http` on the ESP-IDF HTTP client (mbedTLS with the built-in CA bundle).
+//! `sora_core::Http` on the ESP-IDF HTTP client (mbedTLS with the built-in CA bundle).
 use esp_idf_svc::http::client::{Configuration, EspHttpConnection};
 use esp_idf_svc::http::Method;
 use std::time::Duration;
@@ -34,7 +34,7 @@ fn start(c: &mut EspHttpConnection, method: &str, url: &str, headers: &[(&str, &
     Ok(c.status())
 }
 
-impl yui_core::Http for EspHttp {
+impl sora_core::Http for EspHttp {
     fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
         let mut c = connect()?;
         let status = start(&mut c, method, url, headers, body)?;

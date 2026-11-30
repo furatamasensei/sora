@@ -4,5 +4,5 @@
 set -e
 cd "$(dirname "$0")"
 grep -v '^#' lines.txt | while IFS='=' read -r name text; do
-  [ -n "$name" ] && cargo run -q -p yui-core --features ureq --example say -- "$PWD/$name.pcm" "$text" </dev/null
+  [ -n "$name" ] && cargo run -q -p sora-core --features ureq --example say -- "$PWD/$name.pcm" "$text" </dev/null
 done

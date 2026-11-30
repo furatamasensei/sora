@@ -13,10 +13,10 @@ use std::time::{Duration, Instant};
 
 fn main() -> eframe::Result {
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1180.0, 780.0]).with_title("Yui · ESP32-S3"),
+        viewport: egui::ViewportBuilder::default().with_inner_size([1180.0, 780.0]).with_title("Sora · ESP32-S3"),
         ..Default::default()
     };
-    eframe::run_native("Yui", opts, Box::new(|cc| Ok(Box::new(App::new(cc.egui_ctx.clone())))))
+    eframe::run_native("Sora", opts, Box::new(|cc| Ok(Box::new(App::new(cc.egui_ctx.clone())))))
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -57,7 +57,7 @@ struct App {
     ai_status: Option<String>,
     ai_input: String,
     listen: Listen,
-    vad: yui_core::vad::Vad,
+    vad: sora_core::vad::Vad,
     /// Last 3 s of the always-on mic stream (meter + waveform).
     live: VecDeque<i16>,
     last_audio: Option<Instant>,
@@ -120,7 +120,7 @@ impl App {
             ai_status: None,
             ai_input: String::new(),
             listen: Listen::Idle,
-            vad: yui_core::vad::Vad::default(),
+            vad: sora_core::vad::Vad::default(),
             live: VecDeque::new(),
             last_audio: None,
             cam_until: None,
@@ -333,7 +333,7 @@ impl App {
         if state != self.near {
             match state {
                 presence::State::Away => {
-                    self.log("🚶 kacamata di luar jangkauan Bluetooth → app mundur, Yui jalan mandiri di kacamata");
+                    self.log("🚶 kacamata di luar jangkauan Bluetooth → app mundur, Sora jalan mandiri di kacamata");
                     self.listen = Listen::Idle;
                     self.cam_until = None;
                 }
@@ -380,7 +380,7 @@ impl App {
         }
     }
 
-    /// Glasses out of Bluetooth range: they run Yui themselves; the app only watches.
+    /// Glasses out of Bluetooth range: they run Sora themselves; the app only watches.
     fn passive(&self) -> bool {
         self.near == presence::State::Away
     }
@@ -430,7 +430,7 @@ impl App {
             let seen = self.presence.seen();
             let (pc, pt) = match self.near {
                 presence::State::Near => (Color32::from_rgb(60, 190, 90), format!("📶 kacamata dekat ({:.0} dBm)", seen.rssi.unwrap_or(0.0))),
-                presence::State::Away => (Color32::from_rgb(230, 160, 0), "🚶 di luar jangkauan: Yui mandiri".to_string()),
+                presence::State::Away => (Color32::from_rgb(230, 160, 0), "🚶 di luar jangkauan: Sora mandiri".to_string()),
                 presence::State::Unknown => (Color32::GRAY, format!("Bluetooth: {}", seen.error.unwrap_or_else(|| "memindai…".into()))),
             };
             ui.colored_label(pc, pt).on_hover_text(format!(
@@ -529,11 +529,11 @@ impl App {
             }
             ui.separator();
             let mut adv = self.ble_adv;
-            if ui.checkbox(&mut adv, "Advertise sebagai \"ESP32S3-Yui\"").changed() {
+            if ui.checkbox(&mut adv, "Advertise sebagai \"ESP32S3-Sora\"").changed() {
                 self.send(Request::BleAdvertise(adv));
             }
         });
-        ui.label(RichText::new("Disiapkan untuk komunikasi antar perangkat. Advertise: cari \"ESP32S3-Yui\" dari HP (nRF Connect).").weak().small());
+        ui.label(RichText::new("Disiapkan untuk komunikasi antar perangkat. Advertise: cari \"ESP32S3-Sora\" dari HP (nRF Connect).").weak().small());
         ui.add_space(4.0);
         egui::ScrollArea::vertical().show(ui, |ui| {
             egui::Grid::new("ble").num_columns(3).striped(true).spacing([18.0, 4.0]).show(ui, |ui| {
@@ -591,7 +591,7 @@ impl App {
         self.cam_wake_for(CAM_IDLE);
     }
 
-    fn on_utterance(&mut self, u: yui_core::vad::Utterance) {
+    fn on_utterance(&mut self, u: sora_core::vad::Utterance) {
         if let (Some(_), Ok(a)) = (self.enroll, &self.ai) {
             a.send(assistant::Job::Enroll(u.pcm));
             return;

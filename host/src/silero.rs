@@ -1,13 +1,13 @@
 //! Silero VAD v6 (MIT): a small ONNX model that says how likely each 32 ms of 16 kHz audio is human
 //! speech. It cuts the mic stream into turns ([`Segmenter`]) and gates the saved ones; the energy VAD
-//! in `yui_core::vad` stays for the noise level and the barge-in state.
+//! in `sora_core::vad` stays for the noise level and the barge-in state.
 //!
 //! The model lives at `$SILERO_VAD`, else `~/.local/share/sora/silero_vad.onnx`. Missing is not an
 //! error: the hub keeps the RNNoise gate and the energy utterance cutter.
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use yui_core::vad::Utterance;
+use sora_core::vad::Utterance;
 
 /// 16 kHz frame size the v5/v6 models are trained on.
 const FRAME: usize = 512;

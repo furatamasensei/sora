@@ -1,8 +1,8 @@
 //! The owner's voice: checks for the glasses (they can't run the model), follow-ups, enrolment takes.
 use std::sync::atomic::AtomicU32;
-use yui_core::ureq_http::UreqHttp;
-use yui_core::voice::{self, Embed, Voiceprint};
-use yui_core::speech;
+use sora_core::ureq_http::UreqHttp;
+use sora_core::voice::{self, Embed, Voiceprint};
+use sora_core::speech;
 use super::MODEL_READY;
 use super::view::{log, set_heard};
 
@@ -43,10 +43,10 @@ pub(super) fn owner_audio(pcm: Vec<i16>, vp: Option<&Voiceprint>) -> Option<Vec<
 
 
 /// One voice-setup take: it counts only if it says the line on screen (like the desktop's).
-pub(super) fn enroll_take(http: &UreqHttp, stt: &yui_core::Endpoint, line: &str, pcm: &[i16], seq: &AtomicU32) -> Result<Vec<f32>, String> {
+pub(super) fn enroll_take(http: &UreqHttp, stt: &sora_core::Endpoint, line: &str, pcm: &[i16], seq: &AtomicU32) -> Result<Vec<f32>, String> {
     let heard = speech::transcribe(http, stt, pcm, Some(line))?;
     set_heard(&heard, seq);
-    if !yui_core::text::said(&heard, line) {
+    if !sora_core::text::said(&heard, line) {
         return Err(format!("rekam suara: dengar \"{heard}\", bukan \"{line}\" → ulangi"));
     }
     MODEL_READY.get().ok_or("model suara belum siap, ulangi sebentar lagi")?.lock().map_err(|e| e.to_string())?.embed(pcm)
