@@ -35,7 +35,11 @@ class ChatView extends StatelessWidget {
                 itemBuilder: (context, i) {
                   final msg = m[m.length - 1 - i];
                   final question = msg.fromUser ? null : _questionBefore(m, m.length - 1 - i);
-                  return _Row(key: ValueKey('${msg.fromUser}-${msg.id}-${m.length - 1 - i}'), message: msg, question: question);
+                  return _Row(
+                    key: ValueKey('${msg.fromUser}-${msg.id}-${m.length - 1 - i}'),
+                    message: msg,
+                    question: question,
+                  );
                 },
               );
             },
@@ -73,7 +77,10 @@ class _Row extends StatelessWidget {
           margin: const EdgeInsets.symmetric(vertical: 6),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(color: t.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(20)),
-          child: SelectableText(m.text, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onPrimaryContainer)),
+          child: SelectableText(
+            m.text,
+            style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onPrimaryContainer),
+          ),
         ),
       );
     }
@@ -104,7 +111,8 @@ class _Row extends StatelessWidget {
                   icon: const Icon(TablerIcons.refresh, size: 18),
                   label: const Text('Kirim ulang'),
                 ),
-              if ((m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty) _Actions(message: m),
+              if ((m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty)
+                _Actions(message: m),
             ],
           ),
         ),
@@ -130,9 +138,29 @@ class _Actions extends StatelessWidget {
           icon: Icon(TablerIcons.copy, size: 18, color: c),
           onPressed: () {
             Clipboard.setData(ClipboardData(text: message.text));
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Disalin'), duration: Duration(seconds: 1)));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('Disalin'), duration: Duration(seconds: 1)));
           },
         ),
+        for (final (r, icon, filled, tip) in const [
+          ('up', TablerIcons.thumbUp, TablerIcons.thumbUpFilled, 'Bagus'),
+          ('down', TablerIcons.thumbDown, TablerIcons.thumbDownFilled, 'Kurang tepat'),
+        ])
+          IconButton(
+            tooltip: tip,
+            visualDensity: VisualDensity.compact,
+            icon: Icon(message.rating == r ? filled : icon, size: 18, color: c),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final ok = await context.read<ChatCubit>().rate(message, r);
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(ok ? 'Terima kasih atas masukannya' : 'Masukan belum terkirim, coba lagi nanti'),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            },
+          ),
         IconButton(
           tooltip: 'Bacakan',
           visualDensity: VisualDensity.compact,
@@ -181,7 +209,10 @@ class _ComposerState extends State<_Composer> {
             constraints: const BoxConstraints(maxWidth: 760),
             child: Container(
               padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
-              decoration: BoxDecoration(color: t.colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(28)),
+              decoration: BoxDecoration(
+                color: t.colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(28),
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -211,7 +242,11 @@ class _ComposerState extends State<_Composer> {
                                 icon: const Icon(TablerIcons.playerStopFilled),
                                 onPressed: context.read<ChatCubit>().stop,
                               )
-                            : IconButton.filled(tooltip: 'Kirim', icon: const Icon(TablerIcons.arrowUp), onPressed: _send),
+                            : IconButton.filled(
+                                tooltip: 'Kirim',
+                                icon: const Icon(TablerIcons.arrowUp),
+                                onPressed: _send,
+                              ),
                       ],
                     ),
                   ),

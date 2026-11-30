@@ -5,6 +5,14 @@ import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/features/chat/data/chat_bridge.dart';
 import 'package:sora/src/bindings/bindings.dart';
 
+class FakeRater {
+  final sent = <Map<String, String>>[];
+  Future<bool> call({required String message, required String rating, required String question, required String answer}) async {
+    sent.add({'message': message, 'rating': rating, 'question': question, 'answer': answer});
+    return true;
+  }
+}
+
 class FakeBridge implements ChatBridge {
   final calls = <String>[];
   @override
@@ -28,11 +36,13 @@ void main() {
   late StreamController<ChatEvent> events;
   late FakeBridge bridge;
   late ChatCubit cubit;
+  late FakeRater rater;
 
   setUp(() {
     events = StreamController<ChatEvent>();
     bridge = FakeBridge();
-    cubit = ChatCubit(bridge: bridge, events: events.stream);
+    rater = FakeRater();
+    cubit = ChatCubit(bridge: bridge, events: events.stream, rate: rater.call);
   });
   tearDown(() => cubit.close());
 
@@ -112,5 +122,20 @@ void main() {
     await flush();
     expect(cubit.state.messages, isEmpty);
     expect(bridge.calls.last, 'new');
+  });
+
+  test('a rating sends the stored form of the exchange, never the secret shown on screen', () async {
+    events
+      ..add(ev('user', session: 'talk', id: 0, text: 'sandi wifi?'))
+      ..add(ev('start', session: 'talk', id: 1))
+      ..add(ev('done', session: 'talk', id: 1, text: 'Sandinya rahasia123.', turns: 'Sandinya [rahasia].'));
+    await flush();
+    final reply = cubit.state.messages.last;
+    expect(reply.text, 'Sandinya rahasia123.', reason: 'the screen shows the real note');
+    await cubit.rate(reply, 'down');
+    expect(rater.sent.single, {'message': 'talk_1', 'rating': 'down', 'question': 'sandi wifi?', 'answer': 'Sandinya [rahasia].'});
+    expect(cubit.state.messages.last.rating, 'down');
+    await cubit.rate(cubit.state.messages.last, 'up');
+    expect(cubit.state.messages.last.rating, 'up', reason: 'changeable');
   });
 }

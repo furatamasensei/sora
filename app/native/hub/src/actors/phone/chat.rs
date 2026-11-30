@@ -79,9 +79,10 @@ pub(super) fn activity(text: &str) {
     send("activity", with(|s| s.reply), text, "");
 }
 
-pub(super) fn done() {
+/// The reply finished; `saved` = its stored form (secrets as `[rahasia]`), the only text feedback may send.
+pub(super) fn done(saved: &str) {
     let (r, t) = with(|s| (s.reply, s.shown.clone()));
-    send("done", r, &t, "");
+    send("done", r, &t, saved);
 }
 
 pub(super) fn stopped() {

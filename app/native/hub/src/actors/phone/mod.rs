@@ -593,7 +593,7 @@ fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
         }
     });
     match &reply {
-        Ok(Some(_)) => chat::done(),
+        Ok(Some(_)) => chat::done(&agent.saved_reply().unwrap_or_default()),
         Ok(None) => chat::stopped(),
         Err(_) => chat::failed(),
     }

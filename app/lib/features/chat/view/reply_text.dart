@@ -67,7 +67,9 @@ class _ReplyTextState extends State<ReplyText> {
       case 'blockquote':
         return Container(
           padding: const EdgeInsets.only(left: 12),
-          decoration: BoxDecoration(border: Border(left: BorderSide(color: scheme.outlineVariant, width: 3))),
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: scheme.outlineVariant, width: 3)),
+          ),
           child: Text.rich(TextSpan(children: _inline(context, n, base))),
         );
       default:
@@ -81,14 +83,22 @@ class _ReplyTextState extends State<ReplyText> {
     final style = switch (n.tag) {
       'strong' => s.copyWith(fontWeight: FontWeight.w700),
       'em' => s.copyWith(fontStyle: FontStyle.italic),
-      'code' => s.copyWith(fontFamily: 'monospace', backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh),
+      'code' => s.copyWith(
+        fontFamily: 'monospace',
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      ),
       'a' => s.copyWith(color: Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline),
       _ => s,
     };
     if (n.tag == 'br') return [TextSpan(text: '\n', style: s)];
     // a nested list inside a list item: its items on their own lines
     if (n.tag == 'ul' || n.tag == 'ol') {
-      return [for (final li in n.children ?? const <md.Node>[]) ...[TextSpan(text: '\n• ', style: s), ..._inline(context, li, s)]];
+      return [
+        for (final li in n.children ?? const <md.Node>[]) ...[
+          TextSpan(text: '\n• ', style: s),
+          ..._inline(context, li, s),
+        ],
+      ];
     }
     return [for (final c in n.children ?? const <md.Node>[]) ..._inline(context, c, style)];
   }

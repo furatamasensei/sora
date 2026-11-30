@@ -30,7 +30,11 @@ class _SessionListState extends State<SessionList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ListTile(leading: const Icon(TablerIcons.edit), title: const Text('Percakapan baru'), onTap: () => _pick(chat.newChat)),
+        ListTile(
+          leading: const Icon(TablerIcons.edit),
+          title: const Text('Percakapan baru'),
+          onTap: () => _pick(chat.newChat),
+        ),
         FutureBuilder(
           future: _list,
           builder: (context, snap) {
@@ -41,7 +45,10 @@ class _SessionListState extends State<SessionList> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Text('Percakapan', style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                  child: Text(
+                    'Percakapan',
+                    style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
                 ),
                 for (final s in list.take(20))
                   ListTile(

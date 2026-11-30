@@ -1,5 +1,8 @@
 // The account's stored conversations (`/sessions`, sealed per account; the Rust agent writes them after each turn)
 // for the drawer's list, and the team-readable feedback on a reply.
+import 'dart:io';
+
+import '../../../core/config.dart';
 import '../../../core/network/api_client.dart';
 
 class SessionSummary {
@@ -25,13 +28,39 @@ class SessionsRepository {
     return summarize((r.data as Map).cast<String, Object?>());
   }
 
+  /// Thumbs up/down on reply `message` with its exchange, unsealed for the team (no email). False = not sent.
+  Future<bool> rate({
+    required String message,
+    required String rating,
+    required String question,
+    required String answer,
+  }) async {
+    final r = await _api.send(
+      'POST',
+      '/feedback',
+      body: {
+        'message': message.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_'),
+        'rating': rating,
+        'question': question,
+        'answer': answer,
+        'model': soraModel,
+        'platform': Platform.operatingSystem,
+      },
+    );
+    return r.ok;
+  }
+
   /// The `/sessions` body as the drawer lists it.
   static List<SessionSummary> summarize(Map<String, Object?> all) {
     final out = <SessionSummary>[];
     for (final MapEntry(:key, :value) in all.entries) {
       if (value is! Map) continue;
       final turns = (value['turns'] as List?) ?? const [];
-      final first = turns.whereType<Map>().where((t) => t['role'] == 'user').map((t) => '${t['text']}'.trim()).firstOrNull;
+      final first = turns
+          .whereType<Map>()
+          .where((t) => t['role'] == 'user')
+          .map((t) => '${t['text']}'.trim())
+          .firstOrNull;
       if (first == null || first.isEmpty) continue; // nothing said yet
       final started = (value['started'] as num?)?.toInt() ?? 0;
       out.add(

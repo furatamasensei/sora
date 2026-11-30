@@ -19,6 +19,7 @@ import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../auth/view/widgets/avatar.dart';
 import '../../chat/bloc/chat_cubit.dart';
+import '../../chat/data/sessions_repository.dart';
 import '../../chat/view/chat_view.dart';
 import '../../todo/view/todo_lists_page.dart';
 import 'widgets/enroll_view.dart';
@@ -31,7 +32,7 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     // every app start opens a new, empty conversation (old ones are in the drawer)
-    create: (_) => ChatCubit(),
+    create: (context) => ChatCubit(rate: context.read<SessionsRepository>().rate),
     child: BlocListener<AppCubit, AppState>(
       // a later launch with permissions missing opens their page once
       listenWhen: (a, b) => b.askPermissions && !a.askPermissions,

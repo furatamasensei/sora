@@ -60,6 +60,8 @@ struct ChatState {
     next: u32,
     reply: u32,
     shown: String,
+    /// The finished reply's stored form (secrets as `[rahasia]`).
+    saved: String,
     /// A reply is being written for a turn the chat showed.
     replying: bool,
     stopped: bool,
@@ -1501,6 +1503,7 @@ impl Hub {
                     self.chat_state.shown = t;
                 }
             }
+            Out::Saved(t) => self.chat_state.saved = t,
             Out::Session { id, turns } => {
                 if self.chat_state.session != id || turns.is_some() {
                     let n = turns.as_deref().and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok()).and_then(|v| v.as_array().map(Vec::len)).unwrap_or(0) as u32;
@@ -1526,7 +1529,8 @@ impl Hub {
                     } else if self.chat_state.stopped {
                         self.chat_ev("stopped", r, &t, "");
                     } else {
-                        self.chat_ev("done", r, &t, "");
+                        let saved = std::mem::take(&mut self.chat_state.saved);
+                        self.chat_ev("done", r, &t, &saved);
                     }
                 }
                 if matches!(next, Next::Idle) {

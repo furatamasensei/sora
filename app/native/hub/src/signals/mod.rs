@@ -45,7 +45,8 @@ pub enum UiCommand {
 
 /// The chat page's events, phone and desktop alike (contract: specs/003-chat-composer/contracts/chat-signals.md).
 /// Per exchange: `user` → `start` → (`activity` | `part`)* → `done` | `stopped` | `failed`; `session` when a conversation
-/// is opened or started (`turns` = its messages as JSON); `mode` = `text` | `voice`.
+/// is opened or started (`turns` = its messages as JSON); `mode` = `text` | `voice`. On `done`, `turns` carries the
+/// reply's stored form (secrets as `[rahasia]`): the only text the user's feedback may send.
 #[derive(Serialize, RustSignal)]
 pub struct ChatEvent {
     pub kind: String,

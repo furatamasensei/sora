@@ -171,6 +171,12 @@ impl Agent {
         Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None }
     }
 
+    /// The last reply as `/sessions` keeps it (secrets read from notes as `[rahasia]`): what may leave the device
+    /// with the user's feedback.
+    pub fn saved_reply(&self) -> Option<String> {
+        crate::sessions::turns(&self.history).into_iter().rev().find(|t| t["role"] == "assistant").and_then(|t| t["text"].as_str().map(str::to_string))
+    }
+
     /// The current conversation's id (its key in `/sessions`).
     pub fn session_id(&self) -> &str {
         &self.session
@@ -777,6 +783,13 @@ mod tests {
         a.save_session(&net, &FakeHost::default());
         let put = net.0.lock().unwrap().iter().find(|l| l.starts_with("PUT")).cloned().unwrap();
         assert!(put.contains("dari laptop") && put.contains("lanjut"), "saved with both devices' turns: {put}");
+    }
+
+    #[test]
+    fn the_saved_reply_never_holds_a_note_secret() {
+        let mut a = Agent::new(cfg());
+        a.history = vec![json!({"role": "user", "content": "sandi wifi?"}), json!({"role": "assistant", "content": "Sandinya ⟦rahasia-1⟧."})];
+        assert_eq!(a.saved_reply().as_deref(), Some("Sandinya [rahasia]."));
     }
 
     #[test]

@@ -11,8 +11,24 @@ import '../data/chat_bridge.dart';
 
 enum ReplyStatus { writing, done, stopped, failed }
 
+/// Sends a rating with its exchange (the `SessionsRepository`'s `rate`); false = not delivered.
+typedef Rate = Future<bool> Function({
+  required String message,
+  required String rating,
+  required String question,
+  required String answer,
+});
+
 class ChatMessage {
-  const ChatMessage({required this.id, required this.fromUser, required this.text, this.status = ReplyStatus.done, this.activity = ''});
+  const ChatMessage({
+    required this.id,
+    required this.fromUser,
+    required this.text,
+    this.status = ReplyStatus.done,
+    this.activity = '',
+    this.saved = '',
+    this.rating = '',
+  });
 
   /// The hub's message number in this conversation; -1 = typed here and not echoed by the hub yet.
   final int id;
@@ -23,13 +39,22 @@ class ChatMessage {
   /// What Sora is doing while no text has come yet ("Mencari di web…").
   final String activity;
 
-  ChatMessage copyWith({int? id, String? text, ReplyStatus? status, String? activity}) => ChatMessage(
-    id: id ?? this.id,
-    fromUser: fromUser,
-    text: text ?? this.text,
-    status: status ?? this.status,
-    activity: activity ?? this.activity,
-  );
+  /// Sora's reply as stored (secrets from notes as `[rahasia]`): the only text a rating sends.
+  final String saved;
+
+  /// '', 'up' or 'down'.
+  final String rating;
+
+  ChatMessage copyWith({int? id, String? text, ReplyStatus? status, String? activity, String? saved, String? rating}) =>
+      ChatMessage(
+        id: id ?? this.id,
+        fromUser: fromUser,
+        text: text ?? this.text,
+        status: status ?? this.status,
+        activity: activity ?? this.activity,
+        saved: saved ?? this.saved,
+        rating: rating ?? this.rating,
+      );
 }
 
 class ChatState {
@@ -47,19 +72,28 @@ class ChatState {
 }
 
 class ChatCubit extends Cubit<ChatState> {
-  ChatCubit({ChatBridge? bridge, Stream<ChatEvent>? events})
+  ChatCubit({ChatBridge? bridge, Stream<ChatEvent>? events, Rate? rate})
     : _bridge = bridge ?? ChatBridge(),
+      _rate = rate,
       super(const ChatState()) {
     _sub = (events ?? ChatEvent.rustSignalStream.map((p) => p.message)).listen(_on);
   }
 
   final ChatBridge _bridge;
+  final Rate? _rate;
   late final StreamSubscription<ChatEvent> _sub;
 
   void send(String text) {
     final t = text.trim();
     if (t.isEmpty || state.writing) return;
-    emit(state.copyWith(messages: [...state.messages, ChatMessage(id: -1, fromUser: true, text: t)]));
+    emit(
+      state.copyWith(
+        messages: [
+          ...state.messages,
+          ChatMessage(id: -1, fromUser: true, text: t),
+        ],
+      ),
+    );
     _bridge.send(t);
   }
 
@@ -68,6 +102,28 @@ class ChatCubit extends Cubit<ChatState> {
   void speak(String text) => _bridge.speak(text);
   void newChat() => _bridge.newSession();
   void open(String id) => _bridge.open(id);
+
+  /// Thumbs up/down on a reply: shown at once, sent to the team with the exchange in its stored form. False = not
+  /// sent (the choice stays shown, the page tells the user).
+  Future<bool> rate(ChatMessage reply, String rating) async {
+    final i = state.messages.indexOf(reply);
+    if (i < 0 || reply.fromUser) return false;
+    final m = [...state.messages]..[i] = reply.copyWith(rating: rating);
+    emit(state.copyWith(messages: m));
+    final question = state.messages
+        .take(i)
+        .lastWhere((x) => x.fromUser, orElse: () => const ChatMessage(id: -1, fromUser: true, text: ''))
+        .text;
+    final send = _rate;
+    if (send == null) return false;
+    return send(
+      message: '${state.session}_${reply.id}',
+      rating: rating,
+      question: question,
+      // a reply without a stored form (stopped) holds no note secret: only finished turns are stored
+      answer: reply.saved.isNotEmpty ? reply.saved : reply.text,
+    );
+  }
 
   void _on(ChatEvent e) {
     switch (e.kind) {
@@ -78,7 +134,13 @@ class ChatCubit extends Cubit<ChatState> {
           state.copyWith(
             session: e.session,
             messages: [
-              for (final t in turns.cast<Map>()) ChatMessage(id: i++, fromUser: t['role'] == 'user', text: '${t['text'] ?? ''}'),
+              for (final t in turns.cast<Map>())
+                ChatMessage(
+                  id: i++,
+                  fromUser: t['role'] == 'user',
+                  text: '${t['text'] ?? ''}',
+                  saved: '${t['text'] ?? ''}',
+                ),
             ],
           ),
         );
@@ -95,13 +157,23 @@ class ChatCubit extends Cubit<ChatState> {
         }
         emit(state.copyWith(session: e.session, messages: m));
       case 'start':
-        emit(state.copyWith(messages: [...state.messages, ChatMessage(id: e.id, fromUser: false, text: '', status: ReplyStatus.writing)]));
+        emit(
+          state.copyWith(
+            messages: [
+              ...state.messages,
+              ChatMessage(id: e.id, fromUser: false, text: '', status: ReplyStatus.writing),
+            ],
+          ),
+        );
       case 'part':
         _reply(e.id, (m) => m.copyWith(text: e.text));
       case 'activity':
         _reply(e.id, (m) => m.copyWith(activity: e.text));
       case 'done':
-        _reply(e.id, (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.done));
+        _reply(
+          e.id,
+          (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.done, saved: e.turns),
+        );
       case 'stopped':
         _reply(e.id, (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.stopped));
       case 'failed':

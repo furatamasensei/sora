@@ -76,6 +76,8 @@ pub enum Out {
     Reply(String),
     /// The reply being written: the whole text so far.
     ReplyPart(String),
+    /// The finished reply as `/sessions` keeps it (secrets as `[rahasia]`): what feedback may send.
+    Saved(String),
     /// The conversation the next turn belongs to; with `turns` (JSON) when it was just opened or started anew.
     Session { id: String, turns: Option<String> },
     Error(String),
@@ -886,6 +888,9 @@ impl Worker {
         })?;
         if let Some(h) = interim {
             let _ = h.join(); // finish "sebentar, aku cek dulu" before the answer starts
+        }
+        if reply.is_some() {
+            self.emit(Out::Saved(self.agent.saved_reply().unwrap_or_default()));
         }
         if let (Some(reply), Some(e)) = (reply, &voice) {
             if !self.host.cancelled() && !MEDIA_STARTED.load(Ordering::SeqCst) {
