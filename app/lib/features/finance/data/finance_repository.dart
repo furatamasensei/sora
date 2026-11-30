@@ -1,5 +1,6 @@
 // The account's money records on the Sorarin server (`/finance`; Sora's `keuangan` writes the same). Reads come from
 // memory (prefetched at sign-in), then the disk cache, then the network, like the notes.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -78,4 +79,14 @@ class FinanceRepository {
   Future<Uint8List?> receipt(String id) async => (await _api.download('/attachments/$id')).$2;
 
   void forget() => _memory = null;
+
+  /// Sora changed a debt (`ChatEvent` kind `changed`, text `finance`): reload, so its due-date reminder is scheduled
+  /// without opening Keuangan.
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
+      .where((e) => e.kind == 'changed' && e.text == 'finance')
+      .asyncMap((_) async {
+        final f = await fetch();
+        if (f != null) await DebtReminders.sync(f.data.debts);
+      })
+      .listen(null);
 }

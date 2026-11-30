@@ -63,6 +63,7 @@ pub fn activity(tool: &str) -> &'static str {
         "kalender" => "Membuka kalender…",
         "catatan" => "Membuka catatan…",
         "keuangan" => "Mencatat keuangan…",
+        "hutang" => "Mencatat hutang piutang…",
         "buka_di_laptop" => "Membuka di laptop…",
         "putar_musik_laptop" => "Memutar musik…",
         "browser_lihat" => "Membaca halaman…",

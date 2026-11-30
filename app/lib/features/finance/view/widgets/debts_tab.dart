@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../bloc/finance_cubit.dart';
 import '../../data/debt.dart';
 import '../../data/fin_stats.dart' show rupiah;
-import 'charts.dart' show StatTile, dayLabel;
+import 'charts.dart' show dayLabel;
 import 'debt_sheet.dart';
 
 class DebtsTab extends StatelessWidget {
@@ -30,17 +30,17 @@ class DebtsTab extends StatelessWidget {
     int total(String dir) => open.where((e) => e.value.dir == dir).fold(0, (s, e) => s + e.value.left);
     final rows = <Widget>[
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: SizedBox(
-          height: 96,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: IntrinsicHeight(
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 10,
             children: [
               Expanded(
-                child: StatTile(label: 'Orang lain berhutang ke kamu', value: rupiah(total('piutang'))),
+                child: _Total(label: 'Orang lain berhutang ke kamu', value: total('piutang')),
               ),
               Expanded(
-                child: StatTile(label: 'Kamu berhutang', value: rupiah(total('hutang'))),
+                child: _Total(label: 'Kamu berhutang', value: total('hutang')),
               ),
             ],
           ),
@@ -118,6 +118,35 @@ class _DebtRow extends StatelessWidget {
           Text(rupiah(d.settled ? d.amount : d.left), style: t.textTheme.titleSmall),
           if (!d.settled && d.paid > 0)
             Text('dari ${rupiah(d.amount)}', style: t.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}
+
+/// One of the two totals: a label (up to two lines) and what is left in rupiah.
+class _Total extends StatelessWidget {
+  const _Total({required this.label, required this.value});
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(color: t.colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        spacing: 8,
+        children: [
+          Text(label, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(rupiah(value), style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+          ),
         ],
       ),
     );

@@ -67,6 +67,17 @@ fn entries(id: &str, d: &Value) -> Map<String, Value> {
     m
 }
 
+/// What is left in each direction once `update` is applied to `all`: every reply carries it, so Sora never adds up
+/// the totals herself (seen: after a deletion she said Rp225.000 for Rp425.000).
+fn totals(all: &Map<String, Value>, update: &Map<String, Value>) -> Value {
+    let mut sum = [0u64; 2];
+    let merged = all.iter().filter(|(k, _)| !update.contains_key(*k)).chain(update.iter());
+    for (_, d) in merged.filter(|(_, d)| d["debt"] == true) {
+        sum[usize::from(d["dir"] == "hutang")] += left(d);
+    }
+    json!({"piutang_total": sum[0], "hutang_total": sum[1]})
+}
+
 /// The ids of a debt's mirror records (to delete them with it).
 fn mirror_ids(id: &str, d: &Value) -> Vec<String> {
     let mut v = vec![format!("{id}_0")];
@@ -145,8 +156,9 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
                 }
                 id = format!("d{}_{n}", now.max(0) * 1000);
             }
-            put(entries(&id, &d))?;
-            Ok(json!({"added": brief(&id, &d, &today)}).to_string())
+            let update = entries(&id, &d);
+            put(update.clone())?;
+            Ok(json!({"added": brief(&id, &d, &today), "sisa_semua": totals(&all, &update)}).to_string())
         }
         "pay" | "settle" => {
             let (id, d) = match find(&all, args, true, &today)? {
@@ -169,8 +181,9 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
             }
             d["pays"].as_array_mut().ok_or("broken debt record")?.push(json!({"id": pid, "amount": pay, "at": day("at")?.unwrap_or(today.clone())}));
             d["updated"] = json!(now.max(0));
-            put(entries(id, &d))?;
-            let mut r = json!({"paid": pay, "who": d["who"], "dir": d["dir"], "left": left(&d)});
+            let update = entries(id, &d);
+            put(update.clone())?;
+            let mut r = json!({"paid": pay, "who": d["who"], "dir": d["dir"], "left": left(&d), "sisa_semua": totals(&all, &update)});
             if left(&d) == 0 {
                 r["lunas"] = json!(true);
             }
@@ -225,8 +238,8 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
             for k in old {
                 update.entry(k).or_insert(Value::Null);
             }
-            put(update)?;
-            Ok(json!({"updated": brief(id, &d, &today)}).to_string())
+            put(update.clone())?;
+            Ok(json!({"updated": brief(id, &d, &today), "sisa_semua": totals(&all, &update)}).to_string())
         }
         "delete" => {
             let (id, d) = match find(&all, args, false, &today)? {
@@ -237,8 +250,8 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
             for k in mirror_ids(id, d) {
                 update.insert(k, Value::Null);
             }
-            put(update)?;
-            Ok(json!({"deleted": brief(id, d, &today)}).to_string())
+            put(update.clone())?;
+            Ok(json!({"deleted": brief(id, d, &today), "sisa_semua": totals(&all, &update)}).to_string())
         }
         other => Err(format!("unknown action \"{other}\"")),
     }
@@ -310,8 +323,9 @@ mod tests {
         assert_eq!(r["settled"].as_bool().or(r["lunas"].as_bool()), Some(true));
         assert_eq!(left(&store(&fin)[&id]), 0);
 
-        go(&fin, json!({"action": "delete", "who": "Budi"})).unwrap();
+        let r = go(&fin, json!({"action": "delete", "who": "Budi"})).unwrap();
         assert!(store(&fin).is_empty(), "the debt and all its money records gone");
+        assert_eq!(r["sisa_semua"], json!({"piutang_total": 0, "hutang_total": 0}));
     }
 
     #[test]
@@ -322,7 +336,8 @@ mod tests {
         let s = store(&fin);
         let sinta = s.iter().find(|(_, v)| v["debt"] == true && v["who"] == "Sinta").unwrap().0.clone();
         assert_eq!(s[&format!("{sinta}_0")]["type"], "in", "borrowing is money in");
-        go(&fin, json!({"action": "pay", "who": "Sinta", "amount": 250000})).unwrap();
+        let r = go(&fin, json!({"action": "pay", "who": "Sinta", "amount": 250000})).unwrap();
+        assert_eq!(r["sisa_semua"], json!({"piutang_total": 300000, "hutang_total": 750000}), "totals after the change");
         let p = store(&fin).into_iter().find(|(k, _)| k.starts_with(&format!("{sinta}_p"))).unwrap().1;
         assert_eq!(p["type"], "out", "paying back is money out");
 

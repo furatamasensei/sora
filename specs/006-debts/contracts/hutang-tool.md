@@ -37,6 +37,8 @@ direction or the amount is unclear.
 - settle: as pay, with the whole amount left, so the reply ends with `"lunas": true`
 - list: `{"piutang_total", "hutang_total", "debts": [{id, who, dir, amount, left, due?, late?}]}` (open only)
 - update and delete: `{"updated": ...}` / `{"deleted": ...}`
+- Every change (add, pay, settle, update, delete) also carries `"sisa_semua": {piutang_total, hutang_total}` after
+  it, so Sora quotes totals instead of adding them up.
 - Several debts match:
   `{"pilih": [{id, who, dir, left}], "catatan": "Tanya pengguna yang mana; jangan catat dulu."}`
 - Errors, written as plain notes for the model:

@@ -112,7 +112,7 @@ money arithmetic here.
 
 ## Phase 7: Polish
 
-- [ ] T018 Rebuild the app (a new plugin) with the cargokit patch checked, and restart the server. Run
+- [X] T018 Rebuild the app (a new plugin) with the cargokit patch checked, and restart the server. Run
   quickstart §2–§4 on the phone, including the 10-phrasing SC-001 count. Record the results in this file.
 - [X] T019 [P] Run the affected tests:
   - `cargo test -p sora-core --lib`
@@ -144,9 +144,19 @@ Each step is checked on the phone before the next.
 
 ## Status (2026-12-01)
 
-- Done and tested: T001–T017, T019 (core 157, server 43, app finance + chat 66, desktop host compiles).
-- T007: the tool is registered. The extra prompt line it allows was not added: whether the model also calls
-  `keuangan` for a loan is checked on the phone in T018 first.
-- T018 (phone run of quickstart §2–§4 and the SC-001 phrasing count): pending, the phone was not reachable
-  over adb.
-
+- Done and tested: all tasks (core 157, server 43, app finance + chat 66, desktop host compiles).
+- T018 on the phone (2311DRK48G):
+  - Sora: the four quickstart §2 sentences were recorded right.
+  - SC-001: the 10-phrasing list scored 10/10 (add both ways, pay, settle, list, total, delete,
+    "setengah juta", "minggu depan" → a due date). Sora called only `hutang`, never `keuangan`, so T007 needs
+    no extra prompt line.
+  - The tab: the totals, the late mark and the payment history show; a payment over what is left is refused
+    with "Sisa Rp300.000"; a payment of Rp100.000 recorded.
+  - Reminders: a debt Sora recorded is scheduled without opening Keuangan (alarms at 08:00 on its day). A
+    notification on the `debts` channel showed "Hari ini jatuh tempo: Dodi" / "Dodi masih berhutang
+    Rp75.000 ke kamu."
+- Found and fixed on the phone:
+  - The totals tile overflowed and the period chips showed on the debts tab.
+  - Sora-recorded debts got their reminder only once Keuangan was opened; now the hub signals the app.
+  - After a deletion Sora said the remaining total wrong (Rp225.000 for Rp425.000); each tool reply now
+    carries `sisa_semua` with the totals.

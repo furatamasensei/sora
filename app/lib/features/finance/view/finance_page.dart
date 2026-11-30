@@ -177,11 +177,22 @@ class _FinanceViewState extends State<_FinanceView> {
               final stats = s.stats(DateTime.now());
               return Column(
                 children: [
-                  _PeriodBar(
-                    filter: s.filter,
-                    onPick: _period,
-                    onClear: () => _cubit.setFilter(s.filter.cleared()),
-                    onOpen: () => openFilterSheet(context, _cubit),
+                  // the period and filters shape the first two tabs only; debts are shown whole
+                  Builder(
+                    builder: (context) {
+                      final tabs = DefaultTabController.of(context);
+                      return ListenableBuilder(
+                        listenable: tabs,
+                        builder: (context, _) => tabs.index == 2
+                            ? const SizedBox.shrink()
+                            : _PeriodBar(
+                                filter: s.filter,
+                                onPick: _period,
+                                onClear: () => _cubit.setFilter(s.filter.cleared()),
+                                onOpen: () => openFilterSheet(context, _cubit),
+                              ),
+                      );
+                    },
                   ),
                   Expanded(
                     child: TabBarView(

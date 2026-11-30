@@ -38,6 +38,12 @@ pub(super) fn session(id: &str, turns: &serde_json::Value) {
     send("session", 0, "", &turns.to_string());
 }
 
+/// Sora changed the account's `what` ("finance": a debt) on the server: the app reloads it (a debt's due-date reminder
+/// is scheduled from it). Sent even while the assistant card is open, which can record debts too.
+pub(super) fn changed(what: &str) {
+    ChatEvent { kind: "changed".into(), session: String::new(), id: 0, text: what.into(), turns: String::new() }.send_signal_to_dart();
+}
+
 /// The conversation's title (made after the first answer, or the stored one when opened).
 pub(super) fn title(t: &str) {
     send("title", 0, t, "");

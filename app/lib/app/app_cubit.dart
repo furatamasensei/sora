@@ -36,7 +36,12 @@ class AppState extends Equatable {
   /// A later launch with permissions still missing: home opens the permissions page once.
   final bool askPermissions;
 
-  AppState copyWith({AppPhase? phase, String? Function()? session, Profile? Function()? profile, bool? askPermissions}) => AppState(
+  AppState copyWith({
+    AppPhase? phase,
+    String? Function()? session,
+    Profile? Function()? profile,
+    bool? askPermissions,
+  }) => AppState(
     phase: phase ?? this.phase,
     session: session != null ? session() : this.session,
     profile: profile != null ? profile() : this.profile,

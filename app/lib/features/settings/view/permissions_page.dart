@@ -39,15 +39,18 @@ class PermissionsPage extends StatelessWidget {
               for (final c in caps)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(switch (c.state) {
-                    CapState.ready => TablerIcons.circleCheck,
-                    CapState.absent => TablerIcons.circleMinus,
-                    _ => TablerIcons.alertCircle,
-                  }, color: switch (c.state) {
-                    CapState.ready => Colors.green,
-                    CapState.absent => Colors.grey,
-                    _ => Colors.orange,
-                  }),
+                  leading: Icon(
+                    switch (c.state) {
+                      CapState.ready => TablerIcons.circleCheck,
+                      CapState.absent => TablerIcons.circleMinus,
+                      _ => TablerIcons.alertCircle,
+                    },
+                    color: switch (c.state) {
+                      CapState.ready => Colors.green,
+                      CapState.absent => Colors.grey,
+                      _ => Colors.orange,
+                    },
+                  ),
                   title: Text(c.name),
                   subtitle: Text(switch (c.state) {
                     CapState.absent => 'Tidak ada di perangkat ini. ${c.why}',

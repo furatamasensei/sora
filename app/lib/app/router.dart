@@ -49,7 +49,10 @@ GoRouter appRouter(AppCubit app) => GoRouter(
   routes: [
     GoRoute(path: '/starting', builder: (_, _) => const Scaffold()),
     GoRoute(path: '/syncing', builder: (_, _) => const SyncingPage()),
-    GoRoute(path: '/onboarding', builder: (_, _) => const PopScope(canPop: false, child: Onboarding())),
+    GoRoute(
+      path: '/onboarding',
+      builder: (_, _) => const PopScope(canPop: false, child: Onboarding()),
+    ),
     GoRoute(
       path: '/login',
       // no way past the sign-in page: no back gesture, it only closes with a session
@@ -65,10 +68,19 @@ GoRouter appRouter(AppCubit app) => GoRouter(
         GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
         GoRoute(path: 'link-computer', builder: (_, _) => const ScanLoginPage()),
         GoRoute(path: 'todo', builder: (_, _) => const TodoListsPage()),
-        GoRoute(path: 'todo/list', builder: (_, s) => TodoListPage(args: s.extra! as TodoListPageArgs)),
-        GoRoute(path: 'todo/task', builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs)),
+        GoRoute(
+          path: 'todo/list',
+          builder: (_, s) => TodoListPage(args: s.extra! as TodoListPageArgs),
+        ),
+        GoRoute(
+          path: 'todo/task',
+          builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs),
+        ),
         GoRoute(path: 'notes', builder: (_, _) => const NotesPage()),
-        GoRoute(path: 'notes/edit', builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs)),
+        GoRoute(
+          path: 'notes/edit',
+          builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs),
+        ),
         GoRoute(path: 'finance', builder: (_, _) => const FinancePage()),
         GoRoute(path: 'glasses', builder: (_, _) => const GlassesPage()),
       ],
