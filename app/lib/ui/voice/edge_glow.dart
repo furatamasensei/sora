@@ -6,8 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'ring/ring_palette.dart';
 
-/// Light all around the screen's edges in the orb's colours, turning slowly and swelling with `level` (0..1, read
+/// Light all around the screen's edges in the orb's colours, turning slowly and brightening with `level` (0..1, read
 /// every frame): the assistant card's frame.
+///
+/// The glow is blurred and coloured once into a quarter-size image; each frame is one draw that turns its hue: blurring the full screen every
+/// frame made the keyboard's slide-in stutter (raster p50 31 ms with it, 2.4 ms without, measured on the phone).
 class EdgeGlow extends StatefulWidget {
   const EdgeGlow({super.key, required this.level, this.cornerRadius = 44});
   final double Function() level;
@@ -21,6 +24,8 @@ class _EdgeGlowState extends State<EdgeGlow> with SingleTickerProviderStateMixin
   late final Ticker _ticker;
   final _tick = ValueNotifier(0);
   double _t = 0, _level = 0;
+  ui.Image? _mask;
+  Size _maskSize = Size.zero;
 
   @override
   void initState() {
@@ -37,10 +42,37 @@ class _EdgeGlowState extends State<EdgeGlow> with SingleTickerProviderStateMixin
     })..start();
   }
 
+  /// The glow, blurred and coloured once, at a quarter of the size (the blur leaves no detail a quarter-size image
+  /// loses); each frame only turns its hue.
+  ui.Image _imageFor(Size size, double radius) {
+    if (_mask != null && _maskSize == size) return _mask!;
+    _mask?.dispose();
+    const q = 0.25;
+    final rect = Offset.zero & size;
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec)..scale(q);
+    final edge = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    final shader = SweepGradient(colors: _EdgePainter._palette.$1, stops: _EdgePainter._palette.$2).createShader(rect);
+    for (final (width, blur, alpha) in const [(80.0, 32.0, 0.5), (26.0, 10.0, 0.8), (6.0, 1.5, 1.0)]) {
+      c.drawRRect(
+        edge,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..shader = shader
+          ..color = Color.fromRGBO(255, 255, 255, alpha)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
+      );
+    }
+    _maskSize = size;
+    return _mask = rec.endRecording().toImageSync((size.width * q).ceil(), (size.height * q).ceil());
+  }
+
   @override
   void dispose() {
     _ticker.dispose();
     _tick.dispose();
+    _mask?.dispose();
     super.dispose();
   }
 
@@ -55,31 +87,29 @@ class _EdgePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final edge = RRect.fromRectAndRadius(rect, Radius.circular(s.widget.cornerRadius));
-    final shader = SweepGradient(
-      colors: _palette.$1,
-      stops: _palette.$2,
-      transform: GradientRotation(s._t * 0.6),
-    ).createShader(rect);
+    if (size.isEmpty) return;
+    final img = s._imageFor(size, s.widget.cornerRadius);
     final l = s._level, breath = 0.5 + 0.5 * m.sin(s._t * 1.6);
-    // wide soft haze, then a brighter band, then the thin hot rim on the edge itself
-    for (final (width, blur, alpha) in [
-      (70.0 + 90 * l, 40.0 + 30 * l, 0.30 + 0.35 * l + 0.05 * breath),
-      (22.0 + 30 * l, 12.0 + 8 * l, 0.55 + 0.35 * l),
-      (5.0 + 4 * l, 2.0, 0.9),
-    ]) {
-      canvas.drawRRect(
-        edge,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width
-          ..shader = shader
-          ..color = Color.fromRGBO(255, 255, 255, alpha.clamp(0.0, 1.0))
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur)
-          ..blendMode = ui.BlendMode.srcOver,
-      );
-    }
+    // one draw a frame: the colours flow by turning the hue, brighter with the voice
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Offset.zero & size,
+      Paint()
+        ..filterQuality = FilterQuality.low
+        ..colorFilter = ColorFilter.matrix(_hue(s._t * 0.6, (0.6 + 0.35 * l + 0.05 * breath).clamp(0.0, 1.0))),
+    );
+  }
+
+  /// A hue rotation by `a` radians with opacity `alpha`.
+  static List<double> _hue(double a, double alpha) {
+    final c = m.cos(a), s = m.sin(a);
+    return [
+      0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0, 0, //
+      0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283, 0, 0, //
+      0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072, 0, 0, //
+      0, 0, 0, alpha, 0,
+    ];
   }
 
   @override

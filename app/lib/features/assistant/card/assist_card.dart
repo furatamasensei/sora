@@ -55,6 +55,7 @@ class _AssistCardAppState extends State<AssistCardApp> {
   // read every frame by the orb and the glow, so level updates repaint without rebuilding
   double _mic = 0, _voice = 0;
   bool _typing = false;
+  int _opened = 0; // each card gets a fresh glow
   final _text = TextEditingController();
 
   @override
@@ -79,7 +80,10 @@ class _AssistCardAppState extends State<AssistCardApp> {
           setState(() => _view = a.map((k, v) => MapEntry(k, '${v ?? ''}')));
         // a new card (this engine is kept between cards): back to voice
         case 'reset':
-          setState(() => _typing = false);
+          setState(() {
+            _typing = false;
+            _opened++;
+          });
           _text.clear();
         case 'level':
           _mic = (a['mic'] as num?)?.toDouble() ?? 0;
@@ -107,15 +111,15 @@ class _AssistCardAppState extends State<AssistCardApp> {
       home: Builder(
         builder: (context) {
           final t = Theme.of(context).textTheme;
-          // above the keyboard while typing
-          final bottom = m.max(MediaQuery.paddingOf(context).bottom, MediaQuery.viewInsetsOf(context).bottom);
           return Material(
             type: MaterialType.transparency,
             child: Stack(
               children: [
                 // the screen's edges glow in the orb's colours while the card is open
                 Positioned.fill(
-                  child: IgnorePointer(child: EdgeGlow(level: () => m.max(_mic, _voice))),
+                  child: IgnorePointer(
+                    child: EdgeGlow(key: ValueKey(_opened), level: () => m.max(_mic, _voice)),
+                  ),
                 ),
                 // a tap above the card closes it, like other assistants
                 Positioned.fill(
@@ -123,8 +127,7 @@ class _AssistCardAppState extends State<AssistCardApp> {
                 ),
                 Align(
                   alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + bottom),
+                  child: _AboveKeyboard(
                     child: GestureDetector(
                       onTap: () {}, // taps on the card stay on it
                       child: _Glass(
@@ -138,7 +141,7 @@ class _AssistCardAppState extends State<AssistCardApp> {
                                 SizedBox.square(
                                   dimension: 48,
                                   child: FittedBox(
-                                    child: VoiceRing(state: cardRing(_view['state']), level: () => _voice, size: 200),
+                                    child: VoiceRing(state: cardRing(_view['state']), level: () => _voice, size: 96),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -228,4 +231,17 @@ class _Glass extends StatelessWidget {
       child: Padding(padding: const EdgeInsets.fromLTRB(20, 16, 8, 20), child: child),
     ),
   );
+}
+
+/// Keeps the card above the keyboard. Only this reads the keyboard's height: read at the top, the whole card rebuilt
+/// on every frame of the keyboard's slide (BUILD p50 15 ms, measured).
+class _AboveKeyboard extends StatelessWidget {
+  const _AboveKeyboard({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = m.max(MediaQuery.paddingOf(context).bottom, MediaQuery.viewInsetsOf(context).bottom);
+    return Padding(padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + bottom), child: child);
+  }
 }

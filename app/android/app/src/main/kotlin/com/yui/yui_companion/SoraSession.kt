@@ -16,7 +16,7 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import io.flutter.FlutterInjector
-import io.flutter.embedding.android.FlutterTextureView
+import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineGroup
@@ -82,7 +82,9 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
             }
             result.success(null)
         }
-        val view = FlutterView(context, FlutterTextureView(context).apply { isOpaque = false })
+        // a SurfaceView, not a TextureView: TextureView hands every frame through the main thread, and while the
+        // keyboard animated (main thread busy) each frame's submit waited 27-37 ms (measured)
+        val view = FlutterView(context, FlutterSurfaceView(context, true))
         view.attachToFlutterEngine(engine)
         engine.lifecycleChannel.appIsResumed()
         flutter = view
@@ -97,6 +99,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         super.onShow(args, showFlags)
         Log.i("sora", "assist session show flags=$showFlags")
         current = this
+        cardEngine?.lifecycleChannel?.appIsResumed()
         render(mapOf("state" to "listening", "heard" to "", "reply" to "", "note" to "")) // the kept card starts empty
         send("reset", null)
         jpeg = null; screenText = ""; url = null; gotShot = false; gotAssist = false; started = false
@@ -158,6 +161,9 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         super.onHide()
         Log.i("sora", "assist session hide (started=$started)")
         stopBrain()
+        // a hidden card draws nothing. Back only hides the session (no onDestroy): the card engine kept rendering in
+        // the background, 79% of a core on its raster thread and half the main thread (measured)
+        cardEngine?.lifecycleChannel?.appIsPaused()
     }
 
     override fun onDestroy() {
