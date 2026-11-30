@@ -22,12 +22,27 @@ VoiceRingState cardRing(String? state) => switch (state) {
 /// Runs in the card engine: wires the channel; closing goes back to the session.
 void runAssistCard() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(AssistCardApp(onClose: () => _channel.invokeMethod('close'), channel: _channel));
+  runApp(
+    AssistCardApp(
+      onClose: () => _channel.invokeMethod('close'),
+      onType: (text) => _channel.invokeMethod('type', text),
+      channel: _channel,
+    ),
+  );
 }
 
 class AssistCardApp extends StatefulWidget {
-  const AssistCardApp({super.key, required this.onClose, this.channel, this.initial = const {'state': 'listening'}});
+  const AssistCardApp({
+    super.key,
+    required this.onClose,
+    required this.onType,
+    this.channel,
+    this.initial = const {'state': 'listening'},
+  });
   final VoidCallback onClose;
+
+  /// A message typed instead of spoken (the owner can't talk, e.g. in public).
+  final ValueChanged<String> onType;
   final MethodChannel? channel;
   final Map<String, String> initial;
 
@@ -39,6 +54,20 @@ class _AssistCardAppState extends State<AssistCardApp> {
   late Map<String, String> _view = widget.initial;
   // read every frame by the orb and the glow, so level updates repaint without rebuilding
   double _mic = 0, _voice = 0;
+  bool _typing = false;
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _send(String text) {
+    if (text.trim().isEmpty) return;
+    widget.onType(text.trim());
+    _text.clear();
+  }
 
   @override
   void initState() {
@@ -48,6 +77,10 @@ class _AssistCardAppState extends State<AssistCardApp> {
       switch (c.method) {
         case 'view':
           setState(() => _view = a.map((k, v) => MapEntry(k, '${v ?? ''}')));
+        // a new card (this engine is kept between cards): back to voice
+        case 'reset':
+          setState(() => _typing = false);
+          _text.clear();
         case 'level':
           _mic = (a['mic'] as num?)?.toDouble() ?? 0;
           _voice = (a['voice'] as num?)?.toDouble() ?? 0;
@@ -74,13 +107,16 @@ class _AssistCardAppState extends State<AssistCardApp> {
       home: Builder(
         builder: (context) {
           final t = Theme.of(context).textTheme;
-          final pad = MediaQuery.paddingOf(context);
+          // above the keyboard while typing
+          final bottom = m.max(MediaQuery.paddingOf(context).bottom, MediaQuery.viewInsetsOf(context).bottom);
           return Material(
             type: MaterialType.transparency,
             child: Stack(
               children: [
                 // the screen's edges glow in the orb's colours while the card is open
-                Positioned.fill(child: IgnorePointer(child: EdgeGlow(level: () => m.max(_mic, _voice)))),
+                Positioned.fill(
+                  child: IgnorePointer(child: EdgeGlow(level: () => m.max(_mic, _voice))),
+                ),
                 // a tap above the card closes it, like other assistants
                 Positioned.fill(
                   child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onClose),
@@ -88,7 +124,7 @@ class _AssistCardAppState extends State<AssistCardApp> {
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + pad.bottom),
+                    padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + bottom),
                     child: GestureDetector(
                       onTap: () {}, // taps on the card stay on it
                       child: _Glass(
@@ -107,6 +143,11 @@ class _AssistCardAppState extends State<AssistCardApp> {
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(child: Text(status, style: t.titleMedium)),
+                                IconButton(
+                                  onPressed: () => setState(() => _typing = !_typing),
+                                  tooltip: _typing ? 'Bicara' : 'Ketik',
+                                  icon: Icon(_typing ? Icons.mic_none : Icons.keyboard_outlined),
+                                ),
                                 IconButton(onPressed: widget.onClose, tooltip: 'Tutup', icon: const Icon(Icons.close)),
                               ],
                             ),
@@ -122,6 +163,33 @@ class _AssistCardAppState extends State<AssistCardApp> {
                                 child: SingleChildScrollView(
                                   padding: const EdgeInsets.only(top: 8),
                                   child: Text(reply, style: t.bodyLarge),
+                                ),
+                              ),
+                            if (_typing)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12, right: 12),
+                                child: TextField(
+                                  controller: _text,
+                                  autofocus: true,
+                                  minLines: 1,
+                                  maxLines: 4,
+                                  textInputAction: TextInputAction.send,
+                                  onSubmitted: _send,
+                                  decoration: InputDecoration(
+                                    hintText: 'Ketik pesan untuk Sora',
+                                    filled: true,
+                                    fillColor: Colors.white.withValues(alpha: 0.06),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(22),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                    suffixIcon: IconButton(
+                                      onPressed: () => _send(_text.text),
+                                      tooltip: 'Kirim',
+                                      icon: const Icon(Icons.arrow_upward),
+                                    ),
+                                  ),
                                 ),
                               ),
                           ],

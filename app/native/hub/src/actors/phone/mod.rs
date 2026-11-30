@@ -61,6 +61,8 @@ enum Cmd {
     Session(String),
     /// The assistant card opened: listen now, no wake word.
     AssistOpen,
+    /// Typed in the card: a command without STT, answered silently.
+    Typed(String),
 }
 
 pub fn start() {
@@ -92,6 +94,9 @@ pub fn start() {
                             with_view(|v| v.listen = "idle".into());
                         }
                     }));
+                }
+                PhoneCommand::Type { text } => {
+                    let _ = cmd_tx.send(Cmd::Typed(text));
                 }
                 PhoneCommand::Ear { on } => EAR.store(on, Ordering::SeqCst),
                 PhoneCommand::Front { on } => FRONT.store(on, Ordering::SeqCst),
@@ -239,10 +244,12 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     let mut pending: Option<Utterance> = None;
     // the owner's voice was verified (wake or follow-up) until then: see barge::trusted_follow_up
     let mut owner_until: Option<Instant> = None;
+    let mut typed: Option<String> = None;
     loop {
         while let Ok(c) = cmd_rx.try_recv() {
             match c {
                 Cmd::StartEnroll => enroll = Some(vec![]),
+                Cmd::Typed(t) => typed = Some(t),
                 // the gesture is the owner's own act: listen now (no wake word), their voice trusted for a while
                 Cmd::AssistOpen => {
                     if matches!(listen, Listen::Idle) {
@@ -286,6 +293,20 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 },
             }
             with_view(|v| v.voice = vp.as_ref().map_or(-1.0, |p| p.threshold));
+        }
+        // typed in the card: the owner's own words (no STT, no voice check), answered on screen only
+        if let Some(text) = typed.take().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) {
+            CANCEL.store(false, Ordering::SeqCst);
+            listen = answer(&mut agent, &host, &http, &out, text, &heard_seq, false).unwrap_or_else(|e| {
+                log(format!("⚠ {e}"));
+                Listen::Idle
+            });
+            with_view(|v| (v.listen, v.activity) = (if matches!(listen, Listen::Awake(_)) { "awake" } else { "idle" }.into(), String::new()));
+            if let Some(m) = mic.as_mut() {
+                m.drain();
+            }
+            vad = Vad::default();
+            continue;
         }
         let step = enroll.as_ref().map(|e| e.len());
         let lines = enroll_lines(&agent.cfg.wake);
@@ -483,11 +504,16 @@ fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
         }
         Heard::Command(t) => t,
     };
+    answer(agent, host, http, out, text, seq, true)
+}
+
+/// Answers one command; `speak` false = text only (typed in the card).
+fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out, text: String, seq: &AtomicU32, speak: bool) -> Result<Listen, String> {
     set_heard(&text, seq);
     log(format!("perintah: {text}"));
     let thanks = crate::actors::barge::is_thanks(&text);
     with_view(|v| (v.listen, v.activity) = ("busy".into(), "Berpikir…".into()));
-    let (tts, voice) = (agent.cfg.tts.clone().filter(|_| SPEAK.load(Ordering::SeqCst)), agent.cfg.voice.clone());
+    let (tts, voice) = (agent.cfg.tts.clone().filter(|_| speak && SPEAK.load(Ordering::SeqCst)), agent.cfg.voice.clone());
     let reply = agent.ask(http, host, text, &mut |line| {
         if let Some(e) = &tts {
             speech::say(http, host, out, e, &voice, line);

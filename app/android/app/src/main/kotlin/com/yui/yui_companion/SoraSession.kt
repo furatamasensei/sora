@@ -77,6 +77,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         cardChannel(engine).setMethodCallHandler { call, result ->
             when (call.method) {
                 "close" -> current?.close()
+                "type" -> MainActivity.engine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "yui/assist").invokeMethod("type", call.arguments) }
                 "ready" -> current?.let { it.send("view", it.lastView) } // the card's first frame missed what came before
             }
             result.success(null)
@@ -97,6 +98,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         Log.i("sora", "assist session show flags=$showFlags")
         current = this
         render(mapOf("state" to "listening", "heard" to "", "reply" to "", "note" to "")) // the kept card starts empty
+        send("reset", null)
         jpeg = null; screenText = ""; url = null; gotShot = false; gotAssist = false; started = false
         // the screenshot and the screen's text arrive separately; go with what came within a moment
         main.postDelayed({ start() }, 700)

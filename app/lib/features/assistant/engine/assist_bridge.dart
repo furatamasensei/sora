@@ -37,6 +37,7 @@ class AssistBridge {
   final Engine _engine;
   bool _open = false;
   bool _wasBusy = false;
+  bool _typed = false;
   Map<String, String>? _last;
   AssistBase _base = const AssistBase(-1, '');
 
@@ -52,12 +53,18 @@ class AssistBridge {
         final a = (c.arguments as Map).cast<String, Object?>();
         _open = true;
         _wasBusy = false;
+        _typed = false;
         _last = null;
         _base = AssistBase.of(_engine.view);
         PhoneCommandAssist(on: true).sendSignalToRust();
         AssistScreen(text: '${a['text'] ?? ''}', url: '${a['url'] ?? ''}').sendSignalToRust((a['jpeg'] as Uint8List?) ?? Uint8List(0));
         _relay();
         return _engine.view != null && !_engine.view!.signedOut;
+      case 'type':
+        // the owner types (in public): the card stays until they close it, the reply is not spoken
+        _typed = true;
+        PhoneCommandType(text: '${c.arguments}').sendSignalToRust();
+        return null;
       case 'stop':
         _open = false;
         PhoneCommandAssist(on: false).sendSignalToRust();
@@ -70,7 +77,7 @@ class AssistBridge {
     if (!_open) return;
     final v = _engine.view;
     // the conversation ended ("makasih", "udah"): the card goes away by itself
-    if (_wasBusy && v != null && v.listen == 'idle') {
+    if (_wasBusy && !_typed && v != null && v.listen == 'idle') {
       _open = false;
       PhoneCommandAssist(on: false).sendSignalToRust();
       _channel.invokeMethod('close');

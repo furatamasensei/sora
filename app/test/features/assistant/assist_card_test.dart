@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yui_companion/features/assistant/card/assist_card.dart';
 import 'package:yui_companion/ui/voice/voice_ring.dart';
@@ -12,7 +13,13 @@ void main() {
 
   testWidgets('shows status, what Sora heard and her reply; a tap above the card closes it', (t) async {
     var closed = 0;
-    await t.pumpWidget(AssistCardApp(onClose: () => closed++, initial: const {'state': 'speaking', 'heard': 'ini apa?', 'reply': 'Itu bebek.', 'note': ''}));
+    await t.pumpWidget(
+      AssistCardApp(
+        onClose: () => closed++,
+        onType: (_) {},
+        initial: const {'state': 'speaking', 'heard': 'ini apa?', 'reply': 'Itu bebek.', 'note': ''},
+      ),
+    );
     await t.pump();
     expect(find.text('Sora'), findsOneWidget);
     expect(find.text('ini apa?'), findsOneWidget);
@@ -21,5 +28,21 @@ void main() {
     expect(closed, 1);
     await t.tap(find.byTooltip('Tutup'));
     expect(closed, 2);
+  });
+
+  testWidgets('typing instead of talking: the keyboard button opens a field, send passes the text on', (t) async {
+    final sent = <String>[];
+    await t.pumpWidget(AssistCardApp(onClose: () {}, onType: sent.add));
+    await t.pump();
+    expect(find.byType(EditableText), findsNothing);
+    await t.tap(find.byTooltip('Ketik'));
+    await t.pump();
+    await t.enterText(find.byType(EditableText), '  catat beli kopi 18 ribu ');
+    await t.tap(find.byTooltip('Kirim'));
+    await t.pump();
+    expect(sent, ['catat beli kopi 18 ribu']);
+    expect(find.text('catat beli kopi 18 ribu'), findsNothing, reason: 'the field is cleared after sending');
+    await t.tap(find.byTooltip('Kirim'));
+    expect(sent, hasLength(1), reason: 'an empty field sends nothing');
   });
 }

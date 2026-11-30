@@ -173,6 +173,8 @@ pub enum PhoneCommand {
     VerifyGlasses { id: u32, frames: u32, feats: String, voiceprint: String },
     /// The phone's assistant card (system gesture) opened or closed: while open the mic is on and Sora listens at once.
     Assist { on: bool },
+    /// Typed in the assistant card (the owner can't talk, e.g. in public): answered in text only, never spoken.
+    Type { text: String },
 }
 
 /// What was on screen when the assistant card opened: its visible text and the app's web link; the binary is a JPEG
