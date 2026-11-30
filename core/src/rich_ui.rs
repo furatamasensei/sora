@@ -20,7 +20,7 @@ total = Stat("Total", "Rp1.240.000", "naik 8% dari Oktober")
 bud = Progress("Anggaran makan", 0.82, "Rp820rb dari Rp1jt")
 chart = BarChart(["Makan", "Transport", "Belanja"], [820000, 250000, 170000])
 ```
-Hasil cari_tempat yang punya foto: tiap tempat satu Card dengan fotonya, mis. `k1 = Card("Kopi Kenangan", [Text("Jl. A. Yani 5", "muted"), Button("Buka di Maps", @OpenUrl("https://maps.google.com/?cid=1"))], null, "https://lh3.googleusercontent.com/…")` dan `root = Stack([k1, k2, k3])`. Pakai hanya URL foto dari hasil tool, jangan mengarang.
+Hasil cari_tempat yang punya foto: tiap tempat satu Card dengan fotonya, mis. `k1 = Card("Kopi Kenangan", [Text("Jl. A. Yani 5", "muted"), Button("Buka di Maps", @OpenUrl("https://maps.google.com/?cid=1"))], null, "https://lh3.googleusercontent.com/…")` dan `root = Stack([k1, k2, k3])`. Pakai hanya URL foto dari hasil tool, persis apa adanya (termasuk bagian #oleh=…), jangan mengarang. Kalau ada rating, taruh di subtitle (mis. "★ 4,6 · 120 ulasan · buka sekarang").
 Contoh pilihan: `root = Chips(["Makan & Minum", "Belanja Harian"])`. Form: `root = Form([amt], Button("Simpan", @ToAssistant("Anggaran makan jadi $amt")))` dengan `amt = Input("amt", "Jumlah", "1000000")`."#;
 
 #[cfg(test)]

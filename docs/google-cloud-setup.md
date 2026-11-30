@@ -53,8 +53,9 @@ A real release key, or Play App Signing, gets its own Android client with that c
 2. **Credentials → Create credentials → API key**, restrict it to **Places API (New)**.
 3. `server/.env` and the deployed server: `GOOGLE_PLACES_KEY=…` (the key never goes into the app).
 
-Cost: only Text Search **Pro** fields are asked for (name, address, location, Maps link, photos; no rating or hours,
-which bill as Enterprise) and a photo for the first 3 places. The server counts calls per month (`places_usage`) and
-stops at Google's free caps, 5,000 searches and 1,000 photos (checked 2026-11-30 on
-developers.google.com/maps/billing-and-pricing/pricing); past them `cari_tempat` uses OpenStreetMap.
-
+Cost: each month the first 1,000 searches ask for Enterprise fields (rating, reviews, open now; 1,000 free), then
+only Pro fields (name, address, location, Maps link, photos; 5,000 free), and a photo for the first 3 places (1,000
+free). The server counts calls per month (`places_usage`) and stops at those free caps (checked 2026-11-30 on
+developers.google.com/maps/billing-and-pricing/pricing); past them `cari_tempat` uses OpenStreetMap. Results are not
+stored: Google's Places policy forbids caching names and addresses (place IDs and, for 30 days, coordinates are the
+exceptions). Photos always show their author (`#oleh=` in the photo URL), as the policy requires.

@@ -47,8 +47,9 @@ chart = BarChart(["Makan", "Transport"], [820000, 250000])
   });
 
   testWidgets('a place card shows its photo and opens Maps', (t) async {
-    final acts = await show(t, 'root = Card("Kopi Kenangan", [Button("Buka di Maps", @OpenUrl("https://maps.google.com/?cid=1"))], null, "https://lh3.googleusercontent.com/p")');
+    final acts = await show(t, 'root = Card("Kopi Kenangan", [Button("Buka di Maps", @OpenUrl("https://maps.google.com/?cid=1"))], null, "https://lh3.googleusercontent.com/p#oleh=Budi%20S%2E")');
     expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Foto: Budi S.'), findsOneWidget, reason: 'the author is always credited');
     await t.tap(find.text('Buka di Maps'));
     expect(acts, [('url', 'https://maps.google.com/?cid=1')]);
   });

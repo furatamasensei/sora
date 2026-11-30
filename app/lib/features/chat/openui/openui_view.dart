@@ -268,18 +268,39 @@ class _OpenUiViewState extends State<OpenUiView> {
     return null;
   }
 
-  /// A photo from the web (https only); nothing when it cannot load.
+  /// A photo from the web (https only); nothing when it cannot load. A `#oleh=` fragment (Google Places) names the
+  /// photo's author, shown on it: Google requires the credit whenever its photos are shown.
   Widget _photo(String url, {required double height, double radius = 12}) {
     if (!url.startsWith('https://')) return const SizedBox.shrink();
+    final hash = url.indexOf('#oleh=');
+    final src = hash < 0 ? url : url.substring(0, hash);
+    final author = hash < 0 ? null : Uri.decodeComponent(url.substring(hash + 6));
+    final t = Theme.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: Image.network(
-        url,
-        height: height,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        cacheHeight: (height * 3).round(),
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      child: Stack(
+        children: [
+          Image.network(
+            src,
+            height: height,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            cacheHeight: (height * 3).round(),
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+          if (author != null)
+            Positioned(
+              left: 8,
+              bottom: 6,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Text('Foto: $author', style: t.textTheme.labelSmall?.copyWith(color: Colors.white)),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
