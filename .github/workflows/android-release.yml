@@ -53,7 +53,7 @@ jobs:
       - run: flutter pub get
         working-directory: app
       # gradlew is gitignored (Flutter writes it): configure only, so the wrapper exists before the Gradle build
-      - run: flutter build appbundle --config-only
+      - run: flutter build apk --config-only
         working-directory: app
       # arm64 + armv7 only (no x86 phones to serve); lint skipped: its release check crashes in url_launcher
       - name: Build bundle
