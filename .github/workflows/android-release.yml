@@ -22,6 +22,15 @@ jobs:
       CARGO_BUILD_JOBS: 4 # the repo's .cargo/config.toml caps it at 2 for the laptop
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the previous tag, for the changelog
+      # Play's "what's new": commit subjects since the previous version tag, cut to Play's 500-character limit
+      - name: Changelog
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
+          mkdir whatsnew
+          git log --no-merges --format='• %s' ${prev:+$prev..}HEAD | python3 -c 'import sys; sys.stdout.write(sys.stdin.read()[:500])' > whatsnew/whatsnew-id-ID
+          cat whatsnew/whatsnew-id-ID
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -49,4 +58,5 @@ jobs:
           packageName: org.atomiklabs.sora
           releaseFiles: app/build/app/outputs/bundle/release/app-release.aab
           track: internal
+          whatsNewDirectory: whatsnew
           status: completed
