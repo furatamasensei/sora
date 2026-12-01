@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/agenda/view/agenda_page.dart';
 import '../features/auth/view/login_page.dart';
 import '../features/auth/view/profile_page.dart';
 import '../features/auth/view/qr_login_page.dart';
@@ -67,6 +68,7 @@ GoRouter appRouter(AppCubit app) => GoRouter(
         GoRoute(path: 'permissions', builder: (_, _) => const PermissionsPage()),
         GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
         GoRoute(path: 'link-computer', builder: (_, _) => const ScanLoginPage()),
+        GoRoute(path: 'agenda', builder: (_, _) => const AgendaPage()),
         GoRoute(path: 'todo', builder: (_, _) => const TodoListsPage()),
         GoRoute(
           path: 'todo/list',

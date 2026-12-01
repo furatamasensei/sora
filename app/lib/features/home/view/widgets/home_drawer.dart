@@ -17,6 +17,7 @@ class HomeDrawer extends StatelessWidget {
   final AdvancedDrawerController controller;
 
   static const _pages = [
+    (TablerIcons.calendarEvent, 'Agenda', '/agenda'),
     (TablerIcons.checklist, 'To-do', '/todo'),
     (TablerIcons.notes, 'Catatan', '/notes'),
     (TablerIcons.wallet, 'Keuangan', '/finance'),

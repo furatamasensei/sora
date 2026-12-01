@@ -90,8 +90,10 @@ class TodoRepository {
     final next = change([...?latest.lists[name]]);
     final r = await _api.send('PUT', '/notes', body: {name: [for (final i in next) i.toJson()]});
     if (!r.ok) return null;
-    _memory = {...?_memory, name: next};
-    return next;
+    final serverList = r.data is Map ? (r.data as Map)[name] : null;
+    final saved = serverList is List ? [for (final i in serverList) TodoItem.fromJson(i)] : next;
+    _memory = {...?_memory, name: saved};
+    return saved;
   }
 
   /// The lists' order as the user arranged it (in the account's settings, so every device has it); empty when none.
@@ -175,6 +177,10 @@ class TodoRepository {
     _memory = null;
     _settings = null;
   }
+
+  /// Sora changed a to-do list (`ChatEvent` kind `changed`, text `todo`): refresh memory so pages stay current.
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) =>
+      events.where((e) => e.kind == 'changed' && e.text == 'todo').listen((_) => unawaited(fetch()));
 
   static TodoLists _parse(Object? data) => data is Map
       ? {for (final e in data.entries) '${e.key}': [for (final i in (e.value as List? ?? const [])) TodoItem.fromJson(i)]}

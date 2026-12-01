@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../src/bindings/bindings.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/session_store.dart';
+import '../features/agenda/data/agenda_repository.dart';
 import '../features/assistant/engine/desktop_engine.dart';
 import '../features/assistant/engine/engine.dart';
 import '../features/assistant/engine/phone_engine.dart';
@@ -30,6 +31,7 @@ class Services {
     required this.calendar,
     required this.settings,
     required this.todo,
+    required this.agenda,
     required this.notes,
     required this.finance,
     required this.sessions,
@@ -49,7 +51,10 @@ class Services {
       auth: AuthRepository(api: api, sessions: sessions, google: google),
       calendar: calendar,
       settings: settings,
-      todo: TodoRepository(api),
+      todo: TodoRepository(api)
+        ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
+      agenda: AgendaRepository(api)
+        ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       notes: NotesRepository(api),
       finance: FinanceRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
@@ -71,6 +76,7 @@ class Services {
   final CalendarRepository calendar;
   final SettingsSyncRepository settings;
   final TodoRepository todo;
+  final AgendaRepository agenda;
   final NotesRepository notes;
   final FinanceRepository finance;
   final GlassesRepository glasses;

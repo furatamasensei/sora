@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sora/features/notes/view/widgets/note_image.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/network/api_client.dart';
+import 'package:sora/features/agenda/data/agenda_repository.dart';
+import 'package:sora/features/agenda/view/agenda_page.dart';
 import 'package:sora/features/auth/data/google_auth.dart';
 import 'package:sora/features/calendar/data/calendar_repository.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
@@ -29,6 +31,7 @@ class Store {
     'belanja': ['susu', {'text': 'telur', 'done': true}],
   };
   final settings = <String, Object?>{};
+  final agenda = <String, Object?>{};
   final memos = <String, Object?>{
     'a': {'title': 'Rapat', 'body': 'budget Q1', 'updated': 1},
   };
@@ -37,7 +40,8 @@ class Store {
 
   (int, Object?) handle(String m, String p, Object? b) {
     if (m == 'DELETE') deleted.add(p);
-    final store = switch (p) { '/notes' => notes, '/settings' => settings, _ => memos };
+    if (p == '/calendar/status') return (200, {'connected': false});
+    final store = switch (p) { '/notes' => notes, '/settings' => settings, '/agenda' => agenda, _ => memos };
     if (m == 'PUT') {
       for (final e in (b as Map).entries) {
         e.value == null ? store.remove(e.key) : store[e.key as String] = e.value;
@@ -55,6 +59,7 @@ Future<Store> pump(WidgetTester t, String start, {Store? store}) async {
     initialLocation: start,
     routes: [
       GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage()),
+      GoRoute(path: '/agenda', builder: (_, _) => const AgendaPage()),
       GoRoute(path: '/todo/list', builder: (_, s) => TodoListPage(args: s.extra! as TodoListPageArgs)),
       GoRoute(path: '/todo/task', builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs)),
       GoRoute(path: '/notes', builder: (_, _) => const NotesPage()),
@@ -65,6 +70,7 @@ Future<Store> pump(WidgetTester t, String start, {Store? store}) async {
     MultiRepositoryProvider(
       providers: [
         RepositoryProvider(create: (_) => TodoRepository(api)),
+        RepositoryProvider(create: (_) => AgendaRepository(api)),
         RepositoryProvider(create: (_) => NotesRepository(api)),
         RepositoryProvider(create: (_) => CalendarRepository(api: api, google: google)),
       ],
@@ -246,5 +252,17 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('belanja'), findsOneWidget);
     expect(find.byTooltip('Filter'), findsOneWidget);
+  });
+
+  testWidgets('agenda: renders calendar page and shows daily entries', (t) async {
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final today = '${now.year}-${two(now.month)}-${two(now.day)}';
+    final store = Store()
+      ..agenda['a1'] = {'title': 'Standup pagi', 'start': '${today}T09:00', 'end': '${today}T09:30'};
+    await pump(t, '/agenda', store: store);
+    expect(find.widgetWithText(AppBar, 'Agenda'), findsOneWidget);
+    expect(find.text('Standup pagi'), findsOneWidget);
+    expect(find.byTooltip('Tambah agenda'), findsOneWidget);
   });
 }

@@ -1492,8 +1492,18 @@ impl Hub {
                 self.chat.push(chat(ChatKind::User, format!("🎤 {t}")));
             }
             Out::Tool(t) => {
+                let tool = t.split_whitespace().next().unwrap_or_default();
+                match tool {
+                    "hutang" => self.chat_ev("changed", 0, "finance", ""),
+                    "kalender" => self.chat_ev("changed", 0, "agenda", ""),
+                    "daftar" => {
+                        self.chat_ev("changed", 0, "todo", "");
+                        self.chat_ev("changed", 0, "agenda", "");
+                    }
+                    _ => {}
+                }
                 if self.chat_state.replying {
-                    let a = sora_core::agent::activity(t.split_whitespace().next().unwrap_or_default());
+                    let a = sora_core::agent::activity(tool);
                     let r = self.chat_state.reply;
                     self.chat_ev("activity", r, a, "");
                 }

@@ -11,9 +11,9 @@ pub struct Command {
 
 pub const COMMANDS: &[Command] = &[
     Command { name: "catat", tool: Some("keuangan"), hint: "catat ke Keuangan (pemasukan/pengeluaran)" },
-    Command { name: "todo", tool: Some("daftar"), hint: "tambahkan ke To-do" },
+    Command { name: "todo", tool: Some("daftar"), hint: "tambahkan ke To-do (daftar) saja, jangan panggil kalender" },
     Command { name: "catatan", tool: Some("catatan"), hint: "simpan ke Catatan" },
-    Command { name: "jadwal", tool: Some("kalender"), hint: "atur di Kalender" },
+    Command { name: "jadwal", tool: Some("kalender"), hint: "atur di Agenda (kalender) saja, jangan panggil daftar" },
     Command { name: "alarm", tool: Some("pasang_alarm"), hint: "pasang alarm di HP" },
     Command { name: "cari", tool: Some("cari_web"), hint: "cari di web" },
     Command { name: "tempat", tool: Some("cari_tempat"), hint: "cari tempat di sekitar" },

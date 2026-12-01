@@ -18,7 +18,12 @@ class CalendarRepository {
   Future<bool> connect() async {
     final code = await _google.serverAuthCode(const [calendarScope]);
     if (code == null) return false;
-    return (await _api.send('POST', '/calendar/connect', body: {'code': code})).ok;
+    final ok = (await _api.send('POST', '/calendar/connect', body: {'code': code})).ok;
+    if (!ok) return false;
+    try {
+      await _api.send('POST', '/agenda/sync');
+    } catch (_) {}
+    return true;
   }
 
   /// A short event that notifies at `at` (false when the calendar is not connected).
