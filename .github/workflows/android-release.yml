@@ -24,14 +24,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the previous tag, for the changelog
-      # Play's "what's new": commit subjects since the previous version tag, cut to Play's 500-character limit
+      # Play's "what's new" (en-US, id-ID): the commits since the previous version tag, rewritten for users by an
+      # LLM (~USD 0.0006 a release); a generic note if it fails
       - name: Changelog
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           prev=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
-          mkdir whatsnew
-          git log --no-merges --format='• %s' ${prev:+$prev..}HEAD | python3 -c 'import sys; sys.stdout.write(sys.stdin.read()[:500])' > whatsnew/whatsnew-id-ID
-          cp whatsnew/whatsnew-id-ID whatsnew/whatsnew-en-US # commit subjects are already English
-          cat whatsnew/whatsnew-en-US
+          git log --no-merges --format='%s' ${prev:+$prev..}HEAD | python3 .github/scripts/whatsnew.py whatsnew
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
