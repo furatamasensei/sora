@@ -33,7 +33,13 @@ enum AppPhase {
 }
 
 class AppState extends Equatable {
-  const AppState({this.phase = AppPhase.starting, this.session, this.profile, this.askPermissions = false});
+  const AppState({
+    this.phase = AppPhase.starting,
+    this.session,
+    this.profile,
+    this.askPermissions = false,
+    this.permissionsOnly = false,
+  });
   final AppPhase phase;
 
   /// The signed-in session token (account calls go through the Sorarin server with it).
@@ -43,20 +49,25 @@ class AppState extends Equatable {
   /// A later launch with permissions still missing: home opens the permissions page once.
   final bool askPermissions;
 
+  /// Onboarding for an account already set up (it has a voiceprint): only the missing permissions.
+  final bool permissionsOnly;
+
   AppState copyWith({
     AppPhase? phase,
     String? Function()? session,
     Profile? Function()? profile,
     bool? askPermissions,
+    bool? permissionsOnly,
   }) => AppState(
     phase: phase ?? this.phase,
     session: session != null ? session() : this.session,
     profile: profile != null ? profile() : this.profile,
     askPermissions: askPermissions ?? this.askPermissions,
+    permissionsOnly: permissionsOnly ?? this.permissionsOnly,
   );
 
   @override
-  List<Object?> get props => [phase, session, profile, askPermissions];
+  List<Object?> get props => [phase, session, profile, askPermissions, permissionsOnly];
 }
 
 /// The device kind analytics groups people by.
@@ -123,10 +134,12 @@ class AppCubit extends Cubit<AppState> {
   /// The login page got a session.
   Future<void> signedIn(String token) {
     _analytics.event('login');
-    return _signedIn(token);
+    return _signedIn(token, login: true);
   }
 
-  Future<void> _signedIn(String token) async {
+  /// [login]: the login page, not a launch with a saved session. A login with permissions missing goes through
+  /// onboarding for them; a launch opens the permissions page once instead.
+  Future<void> _signedIn(String token, {bool login = false}) async {
     emit(state.copyWith(session: () => token));
     unawaited(_auth.profile().then((p) => isClosed ? null : emit(state.copyWith(profile: () => p))));
     // no reply (offline) opens the app: the server still refuses every call of an unpaid account
@@ -150,9 +163,9 @@ class AppCubit extends Cubit<AppState> {
     final vp = _synced?['voiceprint'];
     final inherited = vp is String && vp.isNotEmpty;
     if (inherited) _engine.setVoiceprint(vp);
-    if (first && !inherited) {
+    if ((first && !inherited) || (login && _engine.setupSteps.isNotEmpty)) {
       _engine.holdStart = true;
-      return emit(state.copyWith(phase: AppPhase.onboarding));
+      return emit(state.copyWith(phase: AppPhase.onboarding, permissionsOnly: inherited));
     }
     if (first) await Future<void>.delayed(syncHold);
     await _ready(askPermissions: !first && _engine.setupSteps.isNotEmpty);
@@ -161,7 +174,7 @@ class AppCubit extends Cubit<AppState> {
   /// The subscribe screen's purchase went through: on to the app.
   Future<void> subscribed() async {
     final t = state.session;
-    if (t != null) await _signedIn(t);
+    if (t != null) await _signedIn(t, login: true);
   }
 
   /// The server refused the account for having no active subscription.
