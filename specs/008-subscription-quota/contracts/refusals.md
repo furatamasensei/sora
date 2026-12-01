@@ -9,8 +9,10 @@ body, never by HTTP status alone.
 | `kuota` (with `reset`) | "Kuota Sora bulan ini sudah habis. Terisi lagi tanggal {d MMMM}." (e.g. "31 Desember") |
 | `kuota` (no `reset`) | "Kuota Sora bulan ini sudah habis." |
 
-- Phone: chat shows the line as Sora's reply; voice speaks it when TTS is still reachable — TTS is itself an AI call
-  and is refused too, so the phone shows it as text and plays the error chime.
-- Glasses: same; without TTS it logs the line and plays the error tone (firmware has no offline voice).
+- TTS exemption: the server lets an `openrouter/chat/completions` TTS request through, unmetered and even when
+  refused otherwise, when its only user text is exactly one of the lines above (date included). So voice mode and
+  glasses speak the line (≈ $0.0005 each).
+- Phone: chat shows the line as Sora's reply; voice mode speaks it.
+- Glasses: speak it.
 - Desktop: shown in the chat/status.
 - App UI (Flutter): 402 `langganan` from any call → subscribe screen; `kuota` → snackbar with the line.

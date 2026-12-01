@@ -26,7 +26,7 @@
 
 - [ ] T009 [US1] Failing tests in server/src/play.rs (mock Play API + token endpoint): `POST /subscription` ACTIVE + matching `obfuscatedExternalAccountId` → 200 and `/notes` opens; mismatch → 403; token stored for another `sub` → 403; Google 500 → 502; pending ack → acknowledge called
 - [ ] T010 [US1] Implement `POST /subscription` and `GET /quota` handlers in server/src/play.rs per contracts/server-api.md (`obfuscatedAccountId` = sha256 hex of `sub`, research.md R4); clear `subs_cache` for that `sub`
-- [ ] T011 [US1] Failing tests then add `require_subscription` middleware in server/src/main.rs: after `require_caller`, on all signed-in routes except `/subscription` and `/quota`; `FREE_SUBS` bypass; 60 s `subs_cache`; refetch once from Google when stored expiry passed but state was active (research.md R5); refusal `402 {"error":"langganan tidak aktif","kode":"langganan"}`; glasses device tokens use the owner `sub`
+- [ ] T011 [US1] Failing tests then add `require_subscription` middleware in server/src/main.rs: after `require_caller`, on all signed-in routes except `/subscription` and `/quota`; `FREE_SUBS` bypass; 60 s `subs_cache`; refetch once from Google when stored expiry passed but state was active (research.md R5); refusal `402 {"error":"langganan tidak aktif","kode":"langganan"}`; when the Google refetch fails keep the stored state (spec Edge Cases); glasses device tokens use the owner `sub`
 - [ ] T012 [P] [US1] Create app/lib/features/subscription/data/subscription_repository.dart: `quota()` (`GET /quota`), `verify(token, product)` (`POST /subscription`), purchase via `in_app_purchase` with `applicationUserName` = sha256 hex of the account `sub`, restore, `completePurchase` after the server says active
 - [ ] T013 [P] [US1] Failing widget/cubit tests in app/test/features/subscription/ for: `/quota aktif:false` → subscribe phase; purchase success → home; desktop shows "Berlangganan lewat app Sorarin di Android" + "Cek lagi" without buy buttons
 - [ ] T014 [US1] Add `AppPhase.subscribe` in app/lib/app/app_cubit.dart (checked after sign-in via `quota()`), route `/subscribe` in app/lib/app/router.dart, and a dio interceptor turning 402 `kode: langganan` into that phase (app/lib/app/services.dart)
@@ -45,6 +45,7 @@
 - [ ] T019 [US2] Failing tests in server/src/meter.rs: OpenRouter JSON `usage.cost`; SSE stream split across chunks with the usage chunk last → cost found and bytes unchanged; Groq `duration` 3.2 → billed 10 s, 65 → 65 s at $0.111/h; missing duration → request bytes/32000; Tavily basic $0.008, advanced $0.016; non-2xx without cost → 0
 - [ ] T020 [US2] Implement server/src/meter.rs (prices as constants with source + date 2026-12-01) and the stream tap (`futures_util::StreamExt::map`)
 - [ ] T021 [US2] Failing tests then wire metering into `forward` in server/src/main.rs: force `usage.include=true` in OpenRouter JSON bodies; pre-check `usage_get` ≥ `quota_usd` → `402 {"error":"kuota habis","kode":"kuota","reset":"YYYY-MM-DD"}` (WIB date of period end); after reply `usage_add` (data-model.md `usage.period_end` = current subscription expiry); `FREE_SUBS` not metered; non-AI routes unaffected
+- [ ] T022a [US2] Failing test then TTS exemption in `forward` (server/src/main.rs): a TTS request whose only user text equals a contracts/refusals.md line passes the gate and quota, unmetered; any other text is still refused
 - [ ] T022 [US2] Close `opencode` and `groq chat/completions` in server/src/proxy.rs and update its test
 - [ ] T023 [P] [US2] Switch `transcribe_file` to `verbose_json` in core/src/speech.rs (reads `text` only) and adjust its test
 
@@ -70,7 +71,7 @@
 ## Phase 7: Polish
 
 - [ ] T029 [P] Write docs/play-billing-setup.md: release upload key (replace debug signing in app/android/app/build.gradle.kts), Play Console app + merchant profile, product `sora_bulanan` (~$10, IDR), license testers + internal track, service account with Play API access, Pub/Sub topic + push subscription to `/play/rtdn` (audience, push SA), server env vars, `FREE_SUBS` for the team before deploy
-- [ ] T030 Run scoped checks: `cargo test -p sorarin-server` (subscription/quota/meter/rtdn), `cargo test -p sora-core --lib net speech`, `flutter test test/features/subscription test/features/settings`, `rtk tsc`-equivalent `flutter analyze` on touched files
+- [ ] T030 Run scoped checks: `cargo test -p sorarin-server` (subscription/quota/meter/rtdn), `cargo test -p sora-core --lib net speech`, `flutter test test/features/subscription test/features/settings`, `flutter analyze` + `cargo clippy` on touched crates; one real OpenRouter call through a local server: recorded `usage.usd` within 1% of `usage.cost` (SC-002)
 - [ ] T031 Hot reload on the phone (`flutter run` attached, cargokit patch checked) and walk quickstart.md App section with a mocked `/quota`
 
 ## Dependencies
