@@ -52,8 +52,42 @@ pub fn encode(s: &str) -> String {
         .collect()
 }
 
+/// What the user hears or reads when the Sorarin server refused a call for the account (specs/008-subscription-quota,
+/// contracts/refusals.md): decided by the body's `kode`, never by the status (providers answer 402/429 for their own
+/// reasons). None for every other failure.
+pub fn blocked(err: &str) -> Option<String> {
+    let body: Value = serde_json::from_str(&err[err.find('{')?..]).ok()?;
+    match body["kode"].as_str()? {
+        "langganan" => Some("Langganan kamu belum aktif. Buka app Sorarin di HP untuk berlangganan.".into()),
+        "kuota" => {
+            const MONTHS: [&str; 12] = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+            let date = body["reset"].as_str().and_then(|r| {
+                let mut p = r.split('-').skip(1).map(|x| x.parse::<usize>().ok());
+                let (m, d) = (p.next()??, p.next()??);
+                Some(format!(" Terisi lagi tanggal {d} {}.", MONTHS.get(m.checked_sub(1)?)?))
+            });
+            Some(format!("Kuota Sora bulan ini sudah habis.{}", date.unwrap_or_default()))
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn server_refusals_become_plain_lines() {
+        let sub = r#"https://x/v1/openrouter/chat/completions: HTTP 402: {"error":"langganan tidak aktif","kode":"langganan"}"#;
+        assert_eq!(super::blocked(sub).as_deref(), Some("Langganan kamu belum aktif. Buka app Sorarin di HP untuk berlangganan."));
+        let quota = r#"u → HTTP 402: {"error":"kuota habis","kode":"kuota","reset":"2026-12-31"}"#;
+        assert_eq!(super::blocked(quota).as_deref(), Some("Kuota Sora bulan ini sudah habis. Terisi lagi tanggal 31 Desember."));
+        let no_date = r#"HTTP 402: {"kode":"kuota","reset":null}"#;
+        assert_eq!(super::blocked(no_date).as_deref(), Some("Kuota Sora bulan ini sudah habis."));
+        assert_eq!(super::blocked(r#"HTTP 402: {"kode": "kuota", "reset": "2027-01-05"}"#).as_deref(), Some("Kuota Sora bulan ini sudah habis. Terisi lagi tanggal 5 Januari."));
+        // OpenRouter's own 402 (the server's credit ran out) and rate limits are not the account's fault
+        assert_eq!(super::blocked(r#"HTTP 402: {"error":{"message":"Insufficient credits","code":402}}"#), None);
+        assert_eq!(super::blocked("HTTP 429: rate limited"), None);
+    }
+
     #[test]
     fn encodes_query() {
         assert_eq!(super::encode("cafe in Nganjuk&x=é"), "cafe+in+Nganjuk%26x%3D%C3%A9");

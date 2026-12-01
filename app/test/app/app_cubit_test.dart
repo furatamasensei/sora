@@ -7,6 +7,7 @@ import 'package:sora/features/auth/data/auth_repository.dart';
 import 'package:sora/features/auth/data/profile.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
+import 'package:sora/features/subscription/data/subscription_repository.dart';
 import 'package:sora/features/todo/data/todo_repository.dart';
 
 class MockAuth extends Mock implements AuthRepository {}
@@ -20,6 +21,8 @@ class MockAgenda extends Mock implements AgendaRepository {}
 class MockNotes extends Mock implements NotesRepository {}
 
 class MockEngine extends Mock implements Engine {}
+
+class MockSubscription extends Mock implements SubscriptionRepository {}
 
 class MemFlag implements OnboardingFlag {
   MemFlag(this._done);
@@ -39,7 +42,7 @@ void main() {
   late MockEngine engine;
   var started = false;
 
-  AppCubit build({bool onboarded = false, Map<String, Object?>? synced, List<String> missing = const []}) {
+  AppCubit build({bool onboarded = false, Map<String, Object?>? synced, List<String> missing = const [], SubscriptionRepository? subscription}) {
     when(() => settings.pull()).thenAnswer((_) async => synced);
     when(() => engine.setupSteps).thenReturn(missing);
     return AppCubit(
@@ -51,6 +54,7 @@ void main() {
       engine: engine,
       onboarding: MemFlag(onboarded),
       syncHold: Duration.zero,
+      subscription: subscription,
     );
   }
 
@@ -70,6 +74,39 @@ void main() {
     when(() => engine.started).thenAnswer((_) => started);
     when(() => engine.refreshPermissions()).thenAnswer((_) async {});
     when(() => engine.start(any())).thenAnswer((_) async => started = true);
+  });
+
+  test('an account without a subscription stops at the subscribe screen until it buys', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    final sub = MockSubscription();
+    when(() => sub.quota()).thenAnswer((_) async => const Quota(active: false, percent: 0));
+    final c = build(onboarded: true, subscription: sub);
+    await c.start();
+    expect(c.state.phase, AppPhase.subscribe);
+    verifyNever(() => engine.start(any()));
+    when(() => sub.quota()).thenAnswer((_) async => const Quota(active: true, percent: 0));
+    await c.subscribed();
+    expect(c.state.phase, AppPhase.ready);
+    verify(() => engine.start('tok')).called(1);
+  });
+
+  test('the server unreachable at launch: the app opens (offline), the server still guards every call', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    final sub = MockSubscription();
+    when(() => sub.quota()).thenAnswer((_) async => null);
+    final c = build(onboarded: true, subscription: sub);
+    await c.start();
+    expect(c.state.phase, AppPhase.ready);
+  });
+
+  test('a subscription that ends while the app runs: back to the subscribe screen', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    final sub = MockSubscription();
+    when(() => sub.quota()).thenAnswer((_) async => const Quota(active: true, percent: 10));
+    final c = build(onboarded: true, subscription: sub);
+    await c.start();
+    c.unsubscribed();
+    expect(c.state.phase, AppPhase.subscribe);
   });
 
   test('no saved session: the login page', () async {

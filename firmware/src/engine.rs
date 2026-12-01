@@ -450,7 +450,14 @@ fn handle(agent: &mut Agent, host: &Arc<FwHost>, out: &I2sOut, listen: Listen, u
         if let Some(e) = &tts {
             speech::say(&EspHttp, &**host, out, e, &voice, line);
         }
-    })?;
+    });
+    // the account's subscription or quota: said plainly (the server lets exactly this line through to the voice)
+    if let (Err(err), Some(e)) = (&reply, &tts) {
+        if let Some(line) = sora_core::net::blocked(err) {
+            speech::say(&EspHttp, &**host, out, e, &voice, &line);
+        }
+    }
+    let reply = reply?;
     if let (Some(r), Some(e)) = (reply, &tts) {
         speech::say(&EspHttp, &**host, out, e, &voice, &r);
     }

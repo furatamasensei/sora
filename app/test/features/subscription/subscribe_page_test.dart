@@ -1,0 +1,49 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:sora/app/app_cubit.dart';
+import 'package:sora/app/flutter_material.dart';
+import 'package:sora/features/subscription/data/subscription_repository.dart';
+import 'package:sora/features/subscription/view/subscribe_page.dart';
+
+import 'subscribe_cubit_test.dart' show FakeStore, MockRepo;
+
+class MockApp extends MockCubit<AppState> implements AppCubit {}
+
+Future<void> pump(WidgetTester t, {FakeStore? store}) async {
+  final repo = MockRepo();
+  when(() => repo.quota()).thenAnswer((_) async => const Quota(active: false, percent: 0));
+  await t.pumpWidget(
+    RepositoryProvider<SubscriptionRepository>.value(
+      value: repo,
+      child: BlocProvider<AppCubit>.value(
+        value: MockApp(),
+        child: MaterialApp(
+          localizationsDelegates: flutterMaterialDelegates,
+          builder: (c, child) => withFlutterMaterial(c, child!),
+          home: SubscribePage(store: store),
+        ),
+      ),
+    ),
+  );
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 100)); // the orb animates forever: no pumpAndSettle
+}
+
+void main() {
+  testWidgets('phone: the price from Play, subscribe and restore', (t) async {
+    await pump(t, store: FakeStore());
+    expect(find.textContaining('Rp165.000'), findsOneWidget);
+    expect(find.text('Berlangganan'), findsOneWidget);
+    expect(find.text('Pulihkan pembelian'), findsOneWidget);
+  });
+
+  testWidgets('computer: no purchase here, only check again', (t) async {
+    await pump(t);
+    expect(find.textContaining('lewat app Sorarin di Android'), findsOneWidget);
+    expect(find.text('Cek lagi'), findsOneWidget);
+    expect(find.text('Berlangganan'), findsNothing);
+  });
+}
