@@ -3,6 +3,8 @@
 # (debug signing) and the Play upload. Tools live in /tools (a volume, so reruns skip the downloads); the checkout
 # and the pub cache are fresh every run, like the runner's.
 set -euo pipefail
+# disk the job wrote, printed however it ends (the private-repo runner has a 14 GB SSD)
+trap 'echo; echo "=== disk used"; du -sh /tools/* /work /root/.gradle /root/.android 2>/dev/null; du -sh --total /tools /work /root/.gradle 2>/dev/null | tail -1' EXIT
 export DEBIAN_FRONTEND=noninteractive
 step() { echo; echo "=== $* ($(date +%T))"; }
 
