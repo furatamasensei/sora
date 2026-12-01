@@ -39,10 +39,16 @@ class _ChatViewState extends State<ChatView> {
   /// it (shows the jump-to-bottom button).
   final _scroll = ScrollController();
   final _away = ValueNotifier(false);
+  String _seenSession = '';
+  int _initialCount = 0;
+  final Set<String> _animatedKeys = {};
 
   @override
   void initState() {
     super.initState();
+    final s = context.read<ChatCubit>().state;
+    _seenSession = s.session;
+    _initialCount = s.messages.length;
     // well above the newest message: 1.5 screens, and never less than 800 dp (the keyboard leaves a short screen)
     _scroll.addListener(() => _away.value = _scroll.offset > max(_scroll.position.viewportDimension * 1.5, 800));
   }
@@ -97,41 +103,62 @@ class _ChatViewState extends State<ChatView> {
                     a.session != b.session ||
                     (b.messages.length > a.messages.length && b.messages.isNotEmpty && b.messages.last.fromUser),
                 listener: (context, s) {
-                  if (_scroll.hasClients) _scroll.jumpTo(0);
+                  if (s.session != _seenSession) {
+                    _seenSession = s.session;
+                    _initialCount = s.messages.length;
+                    _animatedKeys.clear();
+                    if (_scroll.hasClients) _scroll.jumpTo(0);
+                  } else {
+                    if (_scroll.hasClients && _scroll.offset > 0) _toBottom();
+                  }
                   _away.value = false;
                 },
                 buildWhen: (a, b) => a.messages != b.messages,
                 builder: (context, s) {
                   final m = s.messages;
-                  if (m.isEmpty) {
-                    return Center(
-                      // scrolls when the keyboard and the command list leave little room
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const SizedBox.square(dimension: 120, child: LiveOrb()),
-                            if (widget.empty != null) widget.empty!,
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-                  return ListView.builder(
-                    controller: _scroll,
-                    // newest at the bottom and kept in view while it grows, unless the user scrolled up
-                    reverse: true,
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    itemCount: m.length,
-                    itemBuilder: (context, i) {
-                      final at = m.length - 1 - i;
-                      final msg = m[at];
-                      return _Row(
-                        key: ValueKey('${msg.fromUser}-${msg.id}-$at'),
-                        message: msg,
-                        question: msg.fromUser ? null : _questionBefore(m, at),
-                      );
-                    },
+                  return AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 280),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(anim), child: child),
+                    ),
+                    child: m.isEmpty
+                        ? Center(
+                            key: const ValueKey('empty'),
+                            // scrolls when the keyboard and the command list leave little room
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const SizedBox.square(dimension: 120, child: LiveOrb()),
+                                  if (widget.empty != null) widget.empty!,
+                                ],
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            key: const ValueKey('list'),
+                            controller: _scroll,
+                            // newest at the bottom and kept in view while it grows, unless the user scrolled up
+                            reverse: true,
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                            itemCount: m.length,
+                            itemBuilder: (context, i) {
+                              final at = m.length - 1 - i;
+                              final msg = m[at];
+                              final rowKey = '${msg.fromUser}-${msg.id}-$at';
+                              final animate = at >= _initialCount && !_animatedKeys.contains(rowKey);
+                              return _Row(
+                                key: ValueKey(rowKey),
+                                message: msg,
+                                question: msg.fromUser ? null : _questionBefore(m, at),
+                                animate: animate,
+                                onAnimated: () => _animatedKeys.add(rowKey),
+                              );
+                            },
+                          ),
                   );
                 },
               ),
@@ -211,9 +238,11 @@ class LiveOrb extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.message, this.question});
+  const _Row({super.key, required this.message, this.question, this.animate = false, this.onAnimated});
   final ChatMessage message;
   final String? question;
+  final bool animate;
+  final VoidCallback? onAnimated;
 
   @override
   Widget build(BuildContext context) {
@@ -223,79 +252,233 @@ class _Row extends StatelessWidget {
     final maxW = wide ? 640.0 : MediaQuery.sizeOf(context).width * 0.82;
     if (m.fromUser) {
       final a = m.attachment;
-      return Align(
-        alignment: Alignment.centerRight,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxW),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (a != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: a.isImage
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.memory(a.bytes, height: 180, fit: BoxFit.cover, cacheHeight: 540),
-                        )
-                      : _FileChip(a),
+      return _MessageEntrance(
+        animate: animate,
+        onAnimated: onAnimated,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxW),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (a != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: a.isImage
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.memory(a.bytes, height: 180, fit: BoxFit.cover, cacheHeight: 540),
+                          )
+                        : _FileChip(a),
+                  ),
+                Container(
+                  margin: const EdgeInsets.only(top: 20, bottom: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: t.colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: SelectableText(
+                    m.text,
+                    style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onPrimaryContainer),
+                  ),
                 ),
-              Container(
-                margin: const EdgeInsets.only(top: 20, bottom: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: t.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: SelectableText(
-                  m.text,
-                  style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onPrimaryContainer),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
     }
     final waiting = m.status == ReplyStatus.writing && m.text.isEmpty;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: wide ? 720 : double.infinity),
-        child: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (waiting)
-                Shimmer(child: Text(m.activity.isEmpty ? 'Berpikir…' : m.activity, style: t.textTheme.bodyLarge))
-              else if (m.status == ReplyStatus.failed)
-                Text(m.text, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error))
-              else
-                ReplyText(
-                  m.text,
-                  style: t.textTheme.bodyLarge,
-                  // the UI block's taps: a message to Sora, or a link in the browser
-                  onAction: (kind, value) => kind == 'url'
-                      ? launchUrl(Uri.parse(value), mode: LaunchMode.externalApplication)
-                      : context.read<ChatCubit>().send(value),
+    return _MessageEntrance(
+      animate: animate,
+      onAnimated: onAnimated,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: wide ? 720 : double.infinity),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topLeft,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
+                    child: waiting
+                        ? Shimmer(
+                            key: ValueKey('wait-${m.activity}'),
+                            child: Text(m.activity.isEmpty ? 'Berpikir…' : m.activity, style: t.textTheme.bodyLarge),
+                          )
+                        : m.status == ReplyStatus.failed
+                        ? Text(
+                            m.text,
+                            key: const ValueKey('failed'),
+                            style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error),
+                          )
+                        : ReplyText(
+                            m.text,
+                            key: const ValueKey('reply'),
+                            style: t.textTheme.bodyLarge,
+                            // the UI block's taps: a message to Sora, or a link in the browser
+                            onAction: (kind, value) => kind == 'url'
+                                ? launchUrl(Uri.parse(value), mode: LaunchMode.externalApplication)
+                                : context.read<ChatCubit>().send(value),
+                          ),
+                  ),
                 ),
-              if (m.status == ReplyStatus.stopped)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text('Dihentikan', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline)),
+                _SmoothReveal(
+                  shown: m.status == ReplyStatus.stopped,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Dihentikan', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline)),
+                  ),
                 ),
-              if (m.status == ReplyStatus.failed && question != null)
-                TextButton.icon(
-                  onPressed: () => context.read<ChatCubit>().send(question!),
-                  icon: const Icon(TablerIcons.refresh, size: 18),
-                  label: const Text('Kirim ulang'),
+                _SmoothReveal(
+                  shown: m.status == ReplyStatus.failed && question != null,
+                  child: TextButton.icon(
+                    onPressed: question == null ? null : () => context.read<ChatCubit>().send(question!),
+                    icon: const Icon(TablerIcons.refresh, size: 18),
+                    label: const Text('Kirim ulang'),
+                  ),
                 ),
-              if ((m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty)
-                _Actions(message: m),
-            ],
+                _SmoothReveal(
+                  shown: (m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty,
+                  child: _Actions(message: m),
+                ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Fades and slides in a newly arriving message once when mounted.
+class _MessageEntrance extends StatefulWidget {
+  const _MessageEntrance({required this.animate, this.onAnimated, required this.child});
+  final bool animate;
+  final VoidCallback? onAnimated;
+  final Widget child;
+
+  @override
+  State<_MessageEntrance> createState() => _MessageEntranceState();
+}
+
+class _MessageEntranceState extends State<_MessageEntrance> with SingleTickerProviderStateMixin {
+  AnimationController? _c;
+  Animation<double>? _curve;
+  Animation<Offset>? _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.animate) return;
+    widget.onAnimated?.call();
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 240))..forward();
+    _curve = CurvedAnimation(parent: _c!, curve: Curves.easeOutCubic);
+    _slide = Tween(begin: const Offset(0, 0.14), end: Offset.zero).animate(_curve!);
+  }
+
+  @override
+  void dispose() {
+    _c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_curve == null || _slide == null) return widget.child;
+    return FadeTransition(
+      opacity: _curve!,
+      child: SlideTransition(position: _slide!, child: widget.child),
+    );
+  }
+}
+
+/// Smoothly expands/collapses, fades, and optionally slides a child without popping or snapping.
+class _SmoothReveal extends StatefulWidget {
+  const _SmoothReveal({
+    required this.shown,
+    required this.child,
+    this.slideBegin = Offset.zero,
+    this.axisAlignment = -1.0,
+  });
+
+  final bool shown;
+  final Widget? child;
+  final Offset slideBegin;
+  final double axisAlignment;
+
+  @override
+  State<_SmoothReveal> createState() => _SmoothRevealState();
+}
+
+class _SmoothRevealState extends State<_SmoothReveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+  late final CurvedAnimation _curve;
+  Widget? _cachedChild;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+      reverseDuration: const Duration(milliseconds: 200),
+      value: widget.shown ? 1.0 : 0.0,
+    );
+    _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    if (widget.shown && widget.child != null) _cachedChild = widget.child;
+    _c.addStatusListener((s) {
+      if (s == AnimationStatus.dismissed && !widget.shown && mounted) {
+        setState(() => _cachedChild = null);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(_SmoothReveal old) {
+    super.didUpdateWidget(old);
+    if (widget.child != null && (widget.shown || _cachedChild != null)) {
+      _cachedChild = widget.child;
+    }
+    if (widget.shown != old.shown) {
+      widget.shown ? _c.forward() : _c.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_c.isDismissed && !widget.shown) return const SizedBox.shrink();
+    final content = (widget.shown ? widget.child : null) ?? _cachedChild;
+    if (content == null) return const SizedBox.shrink();
+    return SizeTransition(
+      sizeFactor: _curve,
+      alignment: Alignment(0, widget.axisAlignment),
+      child: FadeTransition(
+        opacity: _curve,
+        child: widget.slideBegin == Offset.zero
+            ? content
+            : SlideTransition(
+                position: Tween(begin: widget.slideBegin, end: Offset.zero).animate(_curve),
+                child: content,
+              ),
       ),
     );
   }
@@ -540,7 +723,7 @@ class _ComposerState extends State<_Composer> {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (voice) _ListeningIndicator(writing: writing),
+                    _ListeningIndicator(voice: voice, writing: writing),
                     Container(
                       padding: const EdgeInsets.all(4), // the send button sits 8 dp from the edge on every side
                       decoration: BoxDecoration(
@@ -551,8 +734,10 @@ class _ComposerState extends State<_Composer> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (!voice && _suggestions.isNotEmpty)
-                            ConstrainedBox(
+                          _SmoothReveal(
+                            shown: !voice && _suggestions.isNotEmpty,
+                            axisAlignment: 1.0,
+                            child: ConstrainedBox(
                               constraints: const BoxConstraints(maxHeight: 280),
                               child: ListView(
                                 shrinkWrap: true,
@@ -569,52 +754,72 @@ class _ComposerState extends State<_Composer> {
                                 ],
                               ),
                             ),
+                          ),
                           // the picked command above the field, like an attachment (in the row it squeezed the text)
-                          if (!voice && _command != null)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
-                              child: InputChip(
-                                avatar: Icon(_command!.icon, size: 16),
-                                label: Text('/${_command!.name}'),
-                                onDeleted: () => setState(() => _command = null),
-                              ),
-                            ),
-                          if (!voice && a != null)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
-                              child: a.isImage
-                                  ? Stack(
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(12),
-                                          child: Image.memory(
-                                            a.bytes,
-                                            height: 72,
-                                            width: 72,
-                                            fit: BoxFit.cover,
-                                            cacheHeight: 216,
-                                          ),
-                                        ),
-                                        Positioned(
-                                          top: 2,
-                                          right: 2,
-                                          child: IconButton.filledTonal(
-                                            tooltip: 'Hapus lampiran',
-                                            visualDensity: VisualDensity.compact,
-                                            iconSize: 14,
-                                            icon: const Icon(TablerIcons.x),
-                                            onPressed: () => setState(() => _attached = null),
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : _FileChip(a, onRemove: () => setState(() => _attached = null)),
-                            ),
+                          _SmoothReveal(
+                            shown: !voice && _command != null,
+                            axisAlignment: 1.0,
+                            child: _command == null
+                                ? null
+                                : Padding(
+                                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+                                    child: InputChip(
+                                      avatar: Icon(_command!.icon, size: 16),
+                                      label: Text('/${_command!.name}'),
+                                      onDeleted: () => setState(() => _command = null),
+                                    ),
+                                  ),
+                          ),
+                          _SmoothReveal(
+                            shown: !voice && a != null,
+                            axisAlignment: 1.0,
+                            child: a == null
+                                ? null
+                                : Padding(
+                                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+                                    child: a.isImage
+                                        ? Stack(
+                                            children: [
+                                              ClipRRect(
+                                                borderRadius: BorderRadius.circular(12),
+                                                child: Image.memory(
+                                                  a.bytes,
+                                                  height: 72,
+                                                  width: 72,
+                                                  fit: BoxFit.cover,
+                                                  cacheHeight: 216,
+                                                ),
+                                              ),
+                                              Positioned(
+                                                top: 2,
+                                                right: 2,
+                                                child: IconButton.filledTonal(
+                                                  tooltip: 'Hapus lampiran',
+                                                  visualDensity: VisualDensity.compact,
+                                                  iconSize: 14,
+                                                  icon: const Icon(TablerIcons.x),
+                                                  onPressed: () => setState(() => _attached = null),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : _FileChip(a, onRemove: () => setState(() => _attached = null)),
+                                  ),
+                          ),
                           Row(
-                            crossAxisAlignment: voice ? CrossAxisAlignment.center : CrossAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 220),
+                                duration: const Duration(milliseconds: 280),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeInCubic,
+                                transitionBuilder: (child, anim) => FadeTransition(
+                                  opacity: anim,
+                                  child: ScaleTransition(
+                                    scale: Tween(begin: 0.72, end: 1.0).animate(anim),
+                                    child: child,
+                                  ),
+                                ),
                                 child: voice
                                     ? const SizedBox.square(key: ValueKey('voice-orb'), dimension: 48, child: LiveOrb())
                                     : IconButton(
@@ -625,76 +830,59 @@ class _ComposerState extends State<_Composer> {
                                       ),
                               ),
                               Expanded(
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 220),
-                                  child: voice
-                                      ? Padding(
-                                          key: const ValueKey('waveform'),
-                                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                                          child: MicWaveform(
-                                            level: context.read<EngineCubit>().engine.liveMicLevel,
-                                            height: 48,
+                                child: AnimatedSize(
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: Alignment.centerLeft,
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 280),
+                                    switchInCurve: Curves.easeOutCubic,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    layoutBuilder: (cur, prev) => Stack(
+                                      alignment: Alignment.centerLeft,
+                                      children: [...prev, ?cur],
+                                    ),
+                                    transitionBuilder: (child, anim) => FadeTransition(
+                                      opacity: anim,
+                                      child: ScaleTransition(
+                                        scale: Tween(begin: 0.96, end: 1.0).animate(anim),
+                                        child: child,
+                                      ),
+                                    ),
+                                    child: voice
+                                        ? Padding(
+                                            key: const ValueKey('waveform'),
+                                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                                            child: MicWaveform(
+                                              level: context.read<EngineCubit>().engine.liveMicLevel,
+                                              height: 48,
+                                            ),
+                                          )
+                                        : TextField(
+                                            key: const ValueKey('input'),
+                                            controller: _text,
+                                            minLines: 1,
+                                            maxLines: 5,
+                                            textInputAction: TextInputAction.send,
+                                            onSubmitted: (_) => _send(),
+                                            // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
+                                            style: t.textTheme.bodyLarge,
+                                            decoration: const InputDecoration(
+                                              border: InputBorder.none,
+                                              isDense: true,
+                                              contentPadding: EdgeInsets.symmetric(vertical: 12),
+                                            ),
                                           ),
-                                        )
-                                      : TextField(
-                                          key: const ValueKey('input'),
-                                          controller: _text,
-                                          minLines: 1,
-                                          maxLines: 5,
-                                          textInputAction: TextInputAction.send,
-                                          onSubmitted: (_) => _send(),
-                                          // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
-                                          style: t.textTheme.bodyLarge,
-                                          decoration: const InputDecoration(
-                                            border: InputBorder.none,
-                                            isDense: true,
-                                            contentPadding: EdgeInsets.symmetric(vertical: 12),
-                                          ),
-                                        ),
+                                  ),
                                 ),
                               ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AnimatedSize(
-                                    duration: const Duration(milliseconds: 220),
-                                    curve: Curves.easeOutCubic,
-                                    alignment: Alignment.centerRight,
-                                    child: voice
-                                        ? const SizedBox.shrink()
-                                        : IconButton(
-                                            tooltip: 'Mode suara',
-                                            icon: const Icon(TablerIcons.microphone),
-                                            onPressed: _startVoice,
-                                          ),
-                                  ),
-                                  AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 220),
-                                    child: voice
-                                        ? IconButton.filled(
-                                            key: const ValueKey('voice-stop'),
-                                            style: stopAction,
-                                            tooltip: 'Hentikan mode suara',
-                                            icon: const Icon(TablerIcons.playerStopFilled),
-                                            onPressed: _stopVoice,
-                                          )
-                                        : writing
-                                        ? IconButton.filled(
-                                            key: const ValueKey('reply-stop'),
-                                            style: strongAction,
-                                            tooltip: 'Hentikan',
-                                            icon: const Icon(TablerIcons.playerStopFilled),
-                                            onPressed: context.read<ChatCubit>().stop,
-                                          )
-                                        : IconButton.filled(
-                                            key: const ValueKey('send'),
-                                            style: strongAction,
-                                            tooltip: 'Kirim',
-                                            icon: const Icon(TablerIcons.arrowUp),
-                                            onPressed: _send,
-                                          ),
-                                  ),
-                                ],
+                              _VoiceRightActions(
+                                voice: voice,
+                                writing: writing,
+                                onStartVoice: _startVoice,
+                                onStopVoice: _stopVoice,
+                                onStopReply: context.read<ChatCubit>().stop,
+                                onSend: _send,
                               ),
                             ],
                           ),
@@ -712,39 +900,149 @@ class _ComposerState extends State<_Composer> {
   }
 }
 
+/// Animates the mic button gliding into the send slot while the action button morphs smoothly into red stop.
+class _VoiceRightActions extends StatefulWidget {
+  const _VoiceRightActions({
+    required this.voice,
+    required this.writing,
+    required this.onStartVoice,
+    required this.onStopVoice,
+    required this.onStopReply,
+    required this.onSend,
+  });
+
+  final bool voice;
+  final bool writing;
+  final VoidCallback onStartVoice;
+  final VoidCallback onStopVoice;
+  final VoidCallback onStopReply;
+  final VoidCallback onSend;
+
+  @override
+  State<_VoiceRightActions> createState() => _VoiceRightActionsState();
+}
+
+class _VoiceRightActionsState extends State<_VoiceRightActions> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+  late final CurvedAnimation _curve;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+      value: widget.voice ? 1.0 : 0.0,
+    );
+    _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+  }
+
+  @override
+  void didUpdateWidget(_VoiceRightActions old) {
+    super.didUpdateWidget(old);
+    if (widget.voice != old.voice) {
+      widget.voice ? _c.forward() : _c.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final startBg = strongAction.backgroundColor?.resolve({});
+    final endBg = stopAction.backgroundColor?.resolve({});
+    return AnimatedBuilder(
+      animation: _curve,
+      builder: (context, _) {
+        final t = _curve.value;
+        final bg = Color.lerp(startBg, endBg, t);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!_c.isCompleted)
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  widthFactor: (1 - t).clamp(0.0, 1.0),
+                  child: Opacity(
+                    opacity: (1 - t).clamp(0.0, 1.0),
+                    child: Transform.translate(
+                      offset: Offset(t * 28, 0),
+                      child: IgnorePointer(
+                        ignoring: widget.voice,
+                        child: IconButton(
+                          tooltip: 'Mode suara',
+                          icon: const Icon(TablerIcons.microphone),
+                          onPressed: widget.onStartVoice,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            IconButton.filled(
+              style: IconButton.styleFrom(backgroundColor: bg, foregroundColor: Colors.white),
+              tooltip: widget.voice ? 'Hentikan mode suara' : widget.writing ? 'Hentikan' : 'Kirim',
+              onPressed: widget.voice
+                  ? widget.onStopVoice
+                  : widget.writing
+                  ? widget.onStopReply
+                  : widget.onSend,
+              icon: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: ScaleTransition(scale: Tween(begin: 0.55, end: 1.0).animate(anim), child: child),
+                ),
+                child: Icon(
+                  widget.voice || widget.writing ? TablerIcons.playerStopFilled : TablerIcons.arrowUp,
+                  key: ValueKey(widget.voice ? 'voice-stop' : widget.writing ? 'reply-stop' : 'send'),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// Indicator above the voice-mode composer while Sora is actively listening.
 class _ListeningIndicator extends StatelessWidget {
-  const _ListeningIndicator({required this.writing});
+  const _ListeningIndicator({required this.voice, required this.writing});
+  final bool voice;
   final bool writing;
 
   @override
-  Widget build(BuildContext context) => BlocSelector<EngineCubit, EngineState, bool>(
-    selector: (s) => s.view?.listen != 'busy' && !s.speaking,
-    builder: (context, listening) {
-      final shown = !writing && listening;
-      return AnimatedSize(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        child: AnimatedOpacity(
-          opacity: shown ? 1 : 0,
-          duration: const Duration(milliseconds: 200),
-          child: shown
-              ? Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox.square(dimension: 32, child: LiveOrb()),
-                      const SizedBox(width: 4),
-                      Shimmer(
-                        child: Text('Sora mendengarkan', style: Theme.of(context).textTheme.bodyMedium),
-                      ),
-                    ],
+  Widget build(BuildContext context) {
+    final listening = voice && !writing
+        ? context.select<EngineCubit, bool>((c) => c.state.view?.listen != 'busy' && !c.state.speaking)
+        : false;
+    return _SmoothReveal(
+      shown: voice && !writing && listening,
+      slideBegin: const Offset(0, 0.25),
+      child: voice
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox.square(dimension: 32, child: LiveOrb()),
+                  const SizedBox(width: 4),
+                  Shimmer(
+                    child: Text('Sora mendengarkan', style: Theme.of(context).textTheme.bodyMedium),
                   ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      );
-    },
-  );
+                ],
+              ),
+            )
+          : null,
+    );
+  }
 }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sora/app/theme.dart';
 import 'package:sora/core/widgets/shimmer.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
@@ -207,7 +208,7 @@ void main() {
 
     events.add(_ev('mode', text: 'voice'));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 350));
 
     expect(find.text('pesan 0'), findsOneWidget);
     expect(find.text('balasan 1'), findsOneWidget);
@@ -279,7 +280,7 @@ void main() {
 
     events.add(_ev('mode', text: 'voice'));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 350));
     expect(find.text('Sora mendengarkan'), findsOneWidget);
 
     events
@@ -337,14 +338,14 @@ void main() {
 
     events.add(_ev('mode', text: 'voice'));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 350));
 
     await t.tap(find.byTooltip('Hentikan mode suara'));
     expect(bridge.calls, containsAll(['stop', 'voice:false']));
 
     events.add(_ev('mode', text: 'text'));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 350));
 
     expect(find.byType(TextField), findsOneWidget);
     expect(find.byTooltip('Lampirkan'), findsOneWidget);
@@ -352,5 +353,150 @@ void main() {
     expect(find.byTooltip('Kirim'), findsOneWidget);
     expect(find.byType(MicWaveform), findsNothing);
     expect(find.text('Sora mendengarkan'), findsNothing);
+  });
+
+  testWidgets('voice mode transitions are animated (no instant pop-in or snap-out)', (t) async {
+    final events = StreamController<ChatEvent>();
+    final cubit = ChatCubit(bridge: FakeBridge(), events: events.stream);
+    final engine = _FakeEngine()..push(_view(listen: 'awake', micLevel: 0.4));
+    final engineCubit = EngineCubit(engine);
+    addTearDown(() async {
+      await cubit.close();
+      await engineCubit.close();
+      await events.close();
+    });
+
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: cubit),
+              BlocProvider.value(value: engineCubit),
+            ],
+            child: const ChatView(),
+          ),
+        ),
+      ),
+    );
+
+    final pillFinder = find.byWidgetPredicate(
+      (w) =>
+          w is Container &&
+          w.decoration is BoxDecoration &&
+          (w.decoration! as BoxDecoration).borderRadius == BorderRadius.circular(28),
+    );
+
+    // Enter voice mode: check mid-transition (~110ms)
+    events.add(_ev('mode', text: 'voice'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 110));
+
+    final listeningText = find.text('Sora mendengarkan');
+    expect(listeningText, findsOneWidget);
+    final enterFade = t.widget<FadeTransition>(
+      find.ancestor(of: listeningText, matching: find.byType(FadeTransition)).first,
+    );
+    expect(enterFade.opacity.value, greaterThan(0.0));
+    expect(enterFade.opacity.value, lessThan(1.0), reason: 'listening indicator fades in, never pops instantly');
+
+    final micFinder = find.byTooltip('Mode suara');
+    expect(micFinder, findsOneWidget, reason: 'mic button slides/fades out smoothly instead of vanishing');
+    final micOpacity = t.widget<Opacity>(find.ancestor(of: micFinder, matching: find.byType(Opacity)).first);
+    expect(micOpacity.opacity, greaterThan(0.0));
+    expect(micOpacity.opacity, lessThan(1.0));
+
+    final primaryButtons = find.descendant(
+      of: pillFinder,
+      matching: find.byWidgetPredicate((w) => w is IconButton && w.tooltip != 'Mode suara' && w.tooltip != 'Lampirkan'),
+    );
+    expect(primaryButtons, findsOneWidget);
+    final midColor = t.widget<IconButton>(primaryButtons).style?.backgroundColor?.resolve({});
+    expect(midColor, isNot(strongAction.backgroundColor?.resolve({})));
+    expect(midColor, isNot(stopAction.backgroundColor?.resolve({})));
+
+    // Settle enter transition
+    await t.pump(const Duration(milliseconds: 250));
+    expect(enterFade.opacity.value, 1.0);
+    expect(find.byTooltip('Mode suara'), findsNothing);
+    expect(t.widget<IconButton>(primaryButtons).style?.backgroundColor?.resolve({}), stopAction.backgroundColor?.resolve({}));
+
+    // Exit voice mode: check mid-transition (~90ms)
+    events.add(_ev('mode', text: 'text'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 90));
+
+    expect(listeningText, findsOneWidget, reason: 'listening indicator stays visible while fading out');
+    final exitFade = t.widget<FadeTransition>(
+      find.ancestor(of: listeningText, matching: find.byType(FadeTransition)).first,
+    );
+    expect(exitFade.opacity.value, greaterThan(0.0));
+    expect(exitFade.opacity.value, lessThan(1.0));
+
+    // Settle exit transition
+    await t.pump(const Duration(milliseconds: 260));
+    expect(listeningText, findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byTooltip('Mode suara'), findsOneWidget);
+    expect(find.byTooltip('Kirim'), findsOneWidget);
+  });
+
+  testWidgets('reply state changes and new messages animate smoothly', (t) async {
+    final events = StreamController<ChatEvent>();
+    final cubit = ChatCubit(bridge: FakeBridge(), events: events.stream);
+    final engine = _FakeEngine()..push(_view(listen: 'idle', micLevel: 0.0));
+    final engineCubit = EngineCubit(engine);
+    addTearDown(() async {
+      await cubit.close();
+      await engineCubit.close();
+      await events.close();
+    });
+
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: cubit),
+              BlocProvider.value(value: engineCubit),
+            ],
+            child: const ChatView(),
+          ),
+        ),
+      ),
+    );
+
+    // First message arrives: animated entrance
+    events
+      ..add(_ev('user', id: 0, text: 'tes'))
+      ..add(_ev('start', id: 1));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+
+    final msgFade = t.widget<FadeTransition>(
+      find.ancestor(of: find.text('tes'), matching: find.byType(FadeTransition)).first,
+    );
+    expect(msgFade.opacity.value, greaterThan(0.0));
+    expect(msgFade.opacity.value, lessThan(1.0));
+
+    await t.pump(const Duration(milliseconds: 250));
+
+    // Reply completes: actions bar fades/expands in smoothly
+    events
+      ..add(_ev('part', id: 1, text: 'Halo'))
+      ..add(_ev('done', id: 1, text: 'Halo'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 90));
+
+    final copyFinder = find.byTooltip('Salin');
+    expect(copyFinder, findsOneWidget);
+    final actionsFade = t.widget<FadeTransition>(
+      find.ancestor(of: copyFinder, matching: find.byType(FadeTransition)).first,
+    );
+    expect(actionsFade.opacity.value, greaterThan(0.0));
+    expect(actionsFade.opacity.value, lessThan(1.0));
+
+    await t.pump(const Duration(milliseconds: 250));
+    expect(actionsFade.opacity.value, 1.0);
   });
 }
