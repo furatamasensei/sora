@@ -169,6 +169,31 @@ void main() {
     expect(c.state.askPermissions, isFalse);
   });
 
+  test('signing in with permissions missing: onboarding for just those (account set up elsewhere)', () async {
+    final c = build(synced: {'voiceprint': 'VP'}, missing: ['Mikrofon']);
+    await c.signedIn('tok');
+    expect((c.state.phase, c.state.permissionsOnly), (AppPhase.onboarding, true));
+    verify(() => engine.holdStart = true).called(1);
+  });
+
+  test('signing in again on this device with permissions missing: onboarding too', () async {
+    final c = build(onboarded: true, synced: {'voiceprint': 'VP'}, missing: ['Kontak']);
+    await c.signedIn('tok');
+    expect((c.state.phase, c.state.permissionsOnly), (AppPhase.onboarding, true));
+  });
+
+  test('signing in with every permission granted and a voiceprint: straight home', () async {
+    final c = build(synced: {'voiceprint': 'VP'});
+    await c.signedIn('tok');
+    expect(c.state.phase, AppPhase.ready);
+  });
+
+  test('first use without a voiceprint: the full onboarding, not just permissions', () async {
+    final c = build(missing: ['Mikrofon']);
+    await c.signedIn('tok');
+    expect((c.state.phase, c.state.permissionsOnly), (AppPhase.onboarding, false));
+  });
+
   test('a later launch with permissions missing asks for them once', () async {
     when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
     final c = build(onboarded: true, missing: ['Kontak']);

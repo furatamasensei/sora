@@ -46,14 +46,16 @@ class Onboarding extends StatefulWidget {
 
 class _OnboardingState extends State<Onboarding> {
   late final Engine _engine = context.read<EngineCubit>().engine;
+  // an account set up elsewhere (it has a voiceprint) only asks for what this device is missing
+  late final bool _permissionsOnly = context.read<AppCubit>().state.permissionsOnly;
   late final List<String> _steps = [
     'welcome',
     // nothing to ask for (a computer, usually): no "a few permissions first" step
     if (_engine.setupSteps.isNotEmpty) 'info',
     ..._engine.setupSteps,
-    if (Platform.isAndroid) 'assistant', // Sora as the phone's assistant (gesture over any app)
-    'voice',
-    'glasses', // after voice: that step started the Bluetooth link the camera preview comes over
+    if (Platform.isAndroid) 'assistant', // Sora as the phone's assistant (gesture over any app); skipped if it is
+    if (!_permissionsOnly) 'voice',
+    if (!_permissionsOnly) 'glasses', // after voice: that step started the Bluetooth link the camera preview comes over
     'done',
   ];
   int _i = 0;
@@ -112,6 +114,10 @@ class _OnboardingState extends State<Onboarding> {
     final step = _step;
     final session = context.read<AppCubit>().state.session ?? '';
     if (step == 'glasses') return; // no clip recorded for it
+    if (step == 'assistant' && await AssistBridge.isAssistant()) {
+      if (mounted && _step == step) _next(); // already the phone's assistant: nothing to ask
+      return;
+    }
     final clip = _permClip[step] ?? (step == 'welcome' && !Platform.isAndroid ? 'welcome_pc' : step);
     await _say(clip);
     // Sora's own voice must not end up in the recording: the mic opens only after she has finished.
