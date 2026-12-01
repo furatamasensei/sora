@@ -30,7 +30,8 @@ jobs:
           prev=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
           mkdir whatsnew
           git log --no-merges --format='• %s' ${prev:+$prev..}HEAD | python3 -c 'import sys; sys.stdout.write(sys.stdin.read()[:500])' > whatsnew/whatsnew-id-ID
-          cat whatsnew/whatsnew-id-ID
+          cp whatsnew/whatsnew-id-ID whatsnew/whatsnew-en-US # commit subjects are already English
+          cat whatsnew/whatsnew-en-US
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
