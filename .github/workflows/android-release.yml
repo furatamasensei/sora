@@ -52,6 +52,13 @@ jobs:
           printf '%s\nstoreFile=upload.jks\n' "${{ secrets.ANDROID_KEY_PROPERTIES }}" > key.properties
       - run: flutter pub get
         working-directory: app
+      # the Rust<->Dart signal classes (lib/src/bindings) are generated, not committed: same rinf CLI as the laptop
+      - name: Rinf bindings
+        working-directory: app
+        run: |
+          cargo install rinf_cli --version 8.11.0 --locked
+          rinf gen
+          test -f lib/src/bindings/bindings.dart
       # cargokit reads compileSdk "android-37.0" as an int and fails ('For input string: "37.0"'); the laptop's pub
       # cache carries the same one-line fix (AGENTS.md)
       - name: Patch cargokit for compileSdk 37.0
