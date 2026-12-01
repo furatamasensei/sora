@@ -6,6 +6,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../features/agenda/data/agenda_repository.dart';
 import '../features/assistant/engine/engine.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/profile.dart';
@@ -73,6 +74,7 @@ class AppCubit extends Cubit<AppState> {
     required this._todo,
     required this._notes,
     required this._engine,
+    this._agenda,
     this._finance,
     this._onboarding = const PrefsOnboardingFlag(),
     this.syncHold = const Duration(milliseconds: 900),
@@ -81,6 +83,7 @@ class AppCubit extends Cubit<AppState> {
   final AuthRepository _auth;
   final SettingsSyncRepository _settings;
   final TodoRepository _todo;
+  final AgendaRepository? _agenda;
   final NotesRepository _notes;
   final FinanceRepository? _finance;
   final Engine _engine;
@@ -138,6 +141,7 @@ class AppCubit extends Cubit<AppState> {
     emit(state.copyWith(phase: AppPhase.ready, askPermissions: askPermissions));
     // data ready before its page opens
     unawaited(_todo.prefetch());
+    unawaited(_agenda?.prefetch());
     unawaited(_notes.prefetch());
     unawaited(_finance?.prefetch());
     final t = state.session;
@@ -151,6 +155,7 @@ class AppCubit extends Cubit<AppState> {
     if (state.phase == AppPhase.signedOut) return;
     await _auth.signOut();
     _todo.forget();
+    _agenda?.forget();
     _notes.forget();
     _finance?.forget();
     if (!isClosed) emit(state.copyWith(phase: AppPhase.signedOut, session: () => null, profile: () => null));
