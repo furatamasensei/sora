@@ -51,6 +51,15 @@ step checkout
 rm -rf /work && git clone -q /src /work && cd /work && git log --oneline -1
 
 # --- the workflow's own steps from here ---
+# the workflow's actions/cache of libhub.so, keyed on the same files (here: a dir in the tools volume)
+step "hub cache"
+key=$(git ls-files -z Cargo.lock Cargo.toml .cargo/config.toml app/native/hub core protocol host workspace-hack vendor   .github/workflows/android-release.yml | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
+H=$T/hub/$key SKIP_HUB=
+if [ -d "$H" ]; then
+  mkdir -p app/build/rinf/jniLibs && cp -r "$H" app/build/rinf/jniLibs/release
+  SKIP_HUB="-x :rinf:cargokitCargoBuildHubRelease"; echo "hit $key"
+else echo "miss $key"; fi
+
 step "flutter pub get"
 (cd app && flutter pub get >/dev/null)
 
@@ -70,9 +79,10 @@ step "bundle"
 # the laptop container has ~3.7 GB: 2 cargo jobs, not the runner's 4
 export CARGO_BUILD_JOBS=2
 (cd app/android && ./gradlew bundleRelease -Ptarget-platform=${PLATFORMS:-android-arm,android-arm64} \
-  -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease --no-daemon   "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m")
+  -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease $SKIP_HUB --no-daemon   "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m")
 # the repo asks for -Xmx8G (fine on the 16 GB runner); this container has ~3.7 GB, so the local run caps the heap
 
 step "rust hub in the bundle"
 unzip -l app/build/app/outputs/bundle/release/app-release.aab | grep 'libhub.so'
+[ -d "$H" ] || { mkdir -p $T/hub && cp -r app/build/rinf/jniLibs/release "$H"; du -sh "$H"; }
 echo "CI-LOCAL: PASS"

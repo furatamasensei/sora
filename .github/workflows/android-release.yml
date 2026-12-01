@@ -23,11 +23,22 @@ jobs:
       # bundle end to end in a clean ubuntu:24.04 with 5.8 GB (tools/ci-local/)
       CARGO_BUILD_JOBS: 2
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the previous tag, for the changelog
+      # The Rust hub (libhub.so per ABI, ~60 MB each) only changes with the Rust sources: on a hit, cargo and the disk
+      # clean-up are skipped (~18 of the 35 minutes). The key lists every crate the hub builds from.
+      - id: hub
+        uses: actions/cache@v4
+        with:
+          path: app/build/rinf/jniLibs/release
+          key: hub-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml', 'app/native/hub/**', 'core/**', 'protocol/**', 'host/**', 'workspace-hack/**', 'vendor/**', '.github/workflows/android-release.yml') }}
       # the private-repo runner has a 14 GB SSD and this job writes ~15 GB (NDK, Gradle caches, two Rust ABIs:
       # measured from an empty volume with tools/ci-local); v1.0.0+6/+7 died mid-build ("lost communication").
       # Remove preinstalled software this job never uses; the free space lands in the step summary, which survives
       # a dying runner.
       - name: Free disk
+        if: steps.hub.outputs.cache-hit != 'true'
         run: |
           before=$(df -h / | tail -1)
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost \
@@ -36,9 +47,6 @@ jobs:
           sudo docker image prune --all --force >/dev/null 2>&1 || true
           echo "### Disk: before \`$before\` / after \`$(df -h / | tail -1)\`" >> "$GITHUB_STEP_SUMMARY"
           df -h /
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # the previous tag, for the changelog
       # Play's "what's new" (en-US, id-ID): the commits since the previous version tag, rewritten for users by an
       # LLM (~USD 0.0006 a release), its opening line unlike every earlier release's (kept in GitHub Releases);
       # a generic note naming the version if it fails
@@ -59,7 +67,15 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.50.1
-          cache: true
+          # no SDK cache: it is 1.6 GB and restores no faster than the download (52 s); pub (122 MB) is cached below
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.PUB_CACHE }}
+          key: pub-${{ hashFiles('app/pubspec.lock') }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/rinf
+          key: rinf-cli-8.11.0
       - name: Upload key
         working-directory: app/android
         run: |
@@ -71,7 +87,7 @@ jobs:
       - name: Rinf bindings
         working-directory: app
         run: |
-          cargo install rinf_cli --version 8.11.0 --locked
+          command -v rinf >/dev/null || cargo install rinf_cli --version 8.11.0 --locked
           rinf gen
           test -f lib/src/bindings/bindings.dart
       # cargokit reads compileSdk "android-37.0" as an int and fails ('For input string: "37.0"'); the laptop's pub
@@ -91,6 +107,7 @@ jobs:
         run: >-
           ./gradlew bundleRelease -Ptarget-platform=android-arm,android-arm64
           -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease
+          ${{ steps.hub.outputs.cache-hit == 'true' && '-x :rinf:cargokitCargoBuildHubRelease' || '' }}
           "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
       # a bundle without the Rust hub opens to a black screen (dlopen "libhub.so" not found): never upload one
       - name: Rust hub in the bundle
