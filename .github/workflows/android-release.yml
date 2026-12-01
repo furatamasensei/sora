@@ -1,10 +1,13 @@
-# Builds the signed release bundle and uploads it to Play internal testing. Runs on a version tag (v1.0.0+3):
-# bump `version:` in app/pubspec.yaml first, Play refuses a versionCode it has already seen.
+# Builds the signed release bundle and uploads it to Play internal testing. Runs when a new `version:` in
+# app/pubspec.yaml lands on main (Play refuses a versionCode it has already seen); the GitHub Release step then tags
+# it (v1.0.0+9). Rerun a failed release with workflow_dispatch on main.
+# Runs on main, never on a tag: a cache saved by a tag run is visible to that tag only, so every release missed.
 name: android-release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [app/pubspec.yaml]
   workflow_dispatch:
 
 concurrency:
@@ -15,7 +18,30 @@ permissions:
   contents: write # the GitHub Release that keeps each version's notes
 
 jobs:
+  # a pubspec change without a new version (a dependency) stops here: the tag v<version> already exists
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: app/pubspec.yaml
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(sed -n 's/^version: *//p' app/pubspec.yaml)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh api "repos/${{ github.repository }}/git/ref/tags/$tag" >/dev/null 2>&1; then new=false; else new=true; fi
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "### $tag new: $new" >> "$GITHUB_STEP_SUMMARY"
+
   internal:
+    needs: version
+    if: needs.version.outputs.new == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -58,7 +84,7 @@ jobs:
           prev=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
           gh api --paginate repos/${{ github.repository }}/releases -q '[.[].body]' | jq -s add > previous.json
           git log --no-merges --format='%s' ${prev:+$prev..}HEAD |
-            python3 .github/scripts/whatsnew.py whatsnew "${{ github.ref_name }}" previous.json
+            python3 .github/scripts/whatsnew.py whatsnew "${{ needs.version.outputs.tag }}" previous.json
           mv whatsnew/release.md release.md
       - uses: actions/setup-java@v4
         with:
@@ -121,7 +147,8 @@ jobs:
           whatsNewDirectory: whatsnew
           status: completed
       - name: GitHub Release (the next release's opening history)
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" --title "${{ github.ref_name }}" --notes-file release.md --prerelease
+        run: >-
+          gh release create "${{ needs.version.outputs.tag }}" --target "${{ github.sha }}"
+          --title "${{ needs.version.outputs.tag }}" --notes-file release.md --prerelease

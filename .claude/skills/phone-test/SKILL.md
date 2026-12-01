@@ -19,7 +19,7 @@ A bug report about the installed app: reproduce on what is installed first (no b
 
 | Need | Do |
 |------|----|
-| New code on a Play-installed phone, keep data | bump `version:` in `app/pubspec.yaml`, merge, push a `v*` tag: the `android-release` workflow uploads to internal testing (~30 min); the user updates from Play |
+| New code on a Play-installed phone, keep data | bump `version:` in `app/pubspec.yaml` and merge to main: the `android-release` workflow uploads to internal testing (~30 min); the user updates from Play |
 | UI/Dart change, keep data | one `flutter run -d <serial>` in the background + Dart MCP hot reload (root `AGENTS.md` build rules first) |
 | Release behaviour (no debug demo data, real signing) | `cd app/android && FLUTTER_ROOT='C:\Users\donny\dev\flutter' ./gradlew assembleRelease -Ptarget-platform=android-arm64 -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease` |
 
