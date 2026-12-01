@@ -5,17 +5,17 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Add `subscriptions` (data-model.md `subscriptions.token`, `.sub`, `.product_id`, `.state`, `.expiry`, `.updated_at`) and `usage` (data-model.md `usage.sub`, `.period_end`, `.usd`) tables with `CREATE TABLE IF NOT EXISTS` + index on `subscriptions(sub)` in server/migrations/001_init.sql
-- [ ] T002 Add `futures-util` to server/Cargo.toml (rustls-only build stays clean); run `cargo hakari generate` and check `cargo tree -i openssl-sys --target aarch64-linux-android` in app/native/hub matches nothing
-- [ ] T003 [P] Add `in_app_purchase` to app/pubspec.yaml
+- [X] T001 Add `subscriptions` (data-model.md `subscriptions.token`, `.sub`, `.product_id`, `.state`, `.expiry`, `.updated_at`) and `usage` (data-model.md `usage.sub`, `.period_end`, `.usd`) tables with `CREATE TABLE IF NOT EXISTS` + index on `subscriptions(sub)` in server/migrations/001_init.sql
+- [X] T002 Add `futures-util` to server/Cargo.toml (rustls-only build stays clean); run `cargo hakari generate` and check `cargo tree -i openssl-sys --target aarch64-linux-android` in app/native/hub matches nothing
+- [X] T003 [P] Add `in_app_purchase` to app/pubspec.yaml
 
 ## Phase 2: Foundational
 
-- [ ] T004 Add state fields to `AppState` in server/src/main.rs: `play_api`, `play_token_url` (mockable bases), `play_package`, `play_sa` (parsed service-account JSON from `PLAY_SERVICE_ACCOUNT` base64), `play_token` cache, `subs_cache` (data-model.md Server state), `rtdn_audience`, `rtdn_push_sa`, `quota_usd` (default 4.82), `free_subs`; wire env reading in `main()` and the test state builder
-- [ ] T005 Write failing tests then add db queries in server/src/db.rs: `sub_upsert`, `sub_owner(token)`, `sub_status(sub) -> (active, period_end)` (active rule per data-model.md `subscriptions.state` + `.expiry`), `usage_get(sub, period_end)`, `usage_add(sub, period_end, usd)` atomic per data-model.md `usage.usd`
-- [ ] T006 Write failing tests then create server/src/play.rs core: service-account JWT (RS256 via `jsonwebtoken`) → access token from `play_token_url`, cached until 60 s before expiry; `fetch(token)` calling `{play_api}/applications/{pkg}/purchases/subscriptionsv2/tokens/{token}` and mapping `subscriptionState`, `lineItems[0].expiryTime`, `lineItems[0].productId`, `externalAccountIdentifiers.obfuscatedExternalAccountId`, `acknowledgementState` (research.md R3); `acknowledge(product, token)`
-- [ ] T007 [P] Write failing tests then add `pub fn blocked(err: &str) -> Option<String>` in core/src/net.rs per contracts/refusals.md (decide by `kode`, Indonesian month names for `reset`; OpenRouter's own 402 without `kode` → None)
-- [ ] T008 [P] Keep the first 300 chars of the body in non-2xx errors at core/src/agent.rs:386 (like `json_reply`) so `kode`/`reset` reach `blocked`
+- [X] T004 Add state fields to `AppState` in server/src/main.rs: `play_api`, `play_token_url` (mockable bases), `play_package`, `play_sa` (parsed service-account JSON from `PLAY_SERVICE_ACCOUNT` base64), `play_token` cache, `subs_cache` (data-model.md Server state), `rtdn_audience`, `rtdn_push_sa`, `quota_usd` (default 4.82), `free_subs`; wire env reading in `main()` and the test state builder
+- [X] T005 Write failing tests then add db queries in server/src/db.rs: `sub_upsert`, `sub_owner(token)`, `sub_status(sub) -> (active, period_end)` (active rule per data-model.md `subscriptions.state` + `.expiry`), `usage_get(sub, period_end)`, `usage_add(sub, period_end, usd)` atomic per data-model.md `usage.usd`
+- [X] T006 Write failing tests then create server/src/play.rs core: service-account JWT (RS256 via `jsonwebtoken`) → access token from `play_token_url`, cached until 60 s before expiry; `fetch(token)` calling `{play_api}/applications/{pkg}/purchases/subscriptionsv2/tokens/{token}` and mapping `subscriptionState`, `lineItems[0].expiryTime`, `lineItems[0].productId`, `externalAccountIdentifiers.obfuscatedExternalAccountId`, `acknowledgementState` (research.md R3); `acknowledge(product, token)`
+- [X] T007 [P] Write failing tests then add `pub fn blocked(err: &str) -> Option<String>` in core/src/net.rs per contracts/refusals.md (decide by `kode`, Indonesian month names for `reset`; OpenRouter's own 402 without `kode` → None)
+- [X] T008 [P] Keep the first 300 chars of the body in non-2xx errors at core/src/agent.rs:386 (like `json_reply`) so `kode`/`reset` reach `blocked`
 
 **Checkpoint**: storage, Play client and refusal mapping ready.
 

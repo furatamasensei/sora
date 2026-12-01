@@ -368,8 +368,13 @@ impl Agent {
         let mut a = crate::llm_stream::Assembler::default();
         let mut shown = Instant::now() - PART_EVERY;
         let mut pending = None;
+        // the start of what came back, for the error when it was refused (the server's `kode`, see net::blocked)
+        let mut raw = String::new();
         let status = http
             .stream_lines(&url, &headers, body.to_string().as_bytes(), &mut |line| {
+                if raw.len() < 300 {
+                    raw.extend(line.chars().take(300 - raw.len()));
+                }
                 if let Some(text) = a.push(line) {
                     pending = Some(text.to_string());
                     if shown.elapsed() >= PART_EVERY {
@@ -384,7 +389,7 @@ impl Agent {
             host.event(Event::Usage { usd: cost, searches: 0 });
         }
         if !(200..300).contains(&status) {
-            return Err(format!("{url}: HTTP {status}"));
+            return Err(format!("{url}: HTTP {status}: {raw}"));
         }
         a.finish()
     }
@@ -893,6 +898,23 @@ mod tests {
     /// The tool message answering call `id`.
     fn tool_reply(a: &Agent, id: &str) -> String {
         a.history.iter().find(|m| m["role"] == "tool" && m["tool_call_id"] == id).unwrap()["content"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn a_server_refusal_reaches_the_user_as_a_plain_line() {
+        struct Refuse;
+        impl Http for Refuse {
+            fn send(&self, _: &str, _: &str, _: &[(&str, &str)], _: &[u8]) -> Result<(u16, Vec<u8>), String> {
+                Ok((402, br#"{"error":"kuota habis","kode":"kuota","reset":"2026-12-31"}"#.to_vec()))
+            }
+            fn stream_lines(&self, url: &str, h: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+                let (status, reply) = self.send("POST", url, h, body)?;
+                line(&String::from_utf8_lossy(&reply));
+                Ok(status)
+            }
+        }
+        let err = signed_in_agent().ask(&Refuse, &FakeHost::default(), "hai".into(), &mut |_| {}).unwrap_err();
+        assert_eq!(crate::net::blocked(&err).as_deref(), Some("Kuota Sora bulan ini sudah habis. Terisi lagi tanggal 31 Desember."), "{err}");
     }
 
     #[test]
