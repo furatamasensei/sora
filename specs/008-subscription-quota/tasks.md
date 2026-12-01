@@ -65,8 +65,8 @@
 **Goal**: RTDN updates accounts immediately.
 **Independent test**: quickstart.md RTDN bullets.
 
-- [ ] T027 [US4] Failing tests in server/src/play.rs (mock JWKS): bad/foreign JWT → 401 and no change; valid `voidedPurchaseNotification` → state `revoked`, next call 402; `subscriptionNotification` renewal → new expiry, usage 0%; unknown token → 200, nothing stored
-- [ ] T028 [US4] Implement public `POST /play/rtdn` in server/src/play.rs + route in server/src/main.rs (verify OIDC `aud` = `rtdn_audience`, `email` = `rtdn_push_sa`, `email_verified`; refetch via `fetch`; clear `subs_cache`)
+- [X] T027 [US4] Failing tests in server/src/play.rs (mock JWKS): bad/foreign JWT → 401 and no change; valid `voidedPurchaseNotification` → state `revoked`, next call 402; `subscriptionNotification` renewal → new expiry, usage 0%; unknown token → 200, nothing stored
+- [X] T028 [US4] Implement public `POST /play/rtdn` in server/src/play.rs + route in server/src/main.rs (verify OIDC `aud` = `rtdn_audience`, `email` = `rtdn_push_sa`, `email_verified`; refetch via `fetch`; clear `subs_cache`)
 
 ## Phase 7: Polish
 
