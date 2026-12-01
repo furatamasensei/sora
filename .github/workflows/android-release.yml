@@ -50,9 +50,14 @@ jobs:
       # arm64 + armv7 only (no x86 phones to serve); lint skipped: its release check crashes in url_launcher
       - name: Build bundle
         working-directory: app/android
+        # cargokit runs Dart from $FLUTTER_ROOT; without it the Rust build is skipped silently (AGENTS.md)
         run: >-
+          FLUTTER_ROOT="$(dirname "$(dirname "$(which flutter)")")"
           ./gradlew bundleRelease -Ptarget-platform=android-arm,android-arm64
           -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease
+      # a bundle without the Rust hub opens to a black screen (dlopen "libhub.so" not found): never upload one
+      - name: Rust hub in the bundle
+        run: unzip -l app/build/app/outputs/bundle/release/app-release.aab | grep -q 'lib/arm64-v8a/libhub.so'
       - uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
