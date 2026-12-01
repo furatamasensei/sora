@@ -56,6 +56,9 @@ abstract class Engine extends ChangeNotifier {
   /// The user's voice alone, for the glow at the bottom edge.
   double micLevel() => addressed && (_view?.userVoice ?? false) ? _view!.micLevel : 0.0;
 
+  /// Raw live microphone loudness (0..1) while Sora is listening, for the composer's real-time sound wave.
+  double liveMicLevel() => addressed ? (_view?.micLevel ?? 0.0) : 0.0;
+
   /// What the ring moves with: the user's voice, or the reply at half strength (full TTS level bent the ring into
   /// spasms).
   double voiceLevel() => (micLevel() > 0.5 * (_view?.speakLevel ?? 0)) ? micLevel() : 0.5 * (_view?.speakLevel ?? 0);

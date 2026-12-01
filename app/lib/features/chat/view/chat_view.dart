@@ -15,6 +15,7 @@ import '../../../app/theme.dart';
 import '../../../core/config.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/shimmer.dart';
+import '../../../ui/voice/mic_waveform.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../bloc/chat_cubit.dart';
@@ -439,6 +440,17 @@ class _ComposerState extends State<_Composer> {
     });
   }
 
+  void _startVoice() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    context.read<ChatCubit>().setVoice(true);
+  }
+
+  void _stopVoice() {
+    final cubit = context.read<ChatCubit>();
+    cubit.stop();
+    cubit.setVoice(false);
+  }
+
   Future<void> _pick() async {
     final source = await showModalBottomSheet<String>(
       context: context,
@@ -520,129 +532,219 @@ class _ComposerState extends State<_Composer> {
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: Container(
-              padding: const EdgeInsets.all(4), // the send button sits 8 dp from the edge on every side
-              decoration: BoxDecoration(
-                color: t.colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_suggestions.isNotEmpty)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 280),
-                      child: ListView(
-                        shrinkWrap: true,
-                        padding: const EdgeInsets.only(top: 6),
+            child: BlocSelector<ChatCubit, ChatState, ({bool voice, bool writing})>(
+              selector: (s) => (voice: s.voice, writing: s.writing),
+              builder: (context, mode) {
+                final voice = mode.voice;
+                final writing = mode.writing;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (voice) _ListeningIndicator(writing: writing),
+                    Container(
+                      padding: const EdgeInsets.all(4), // the send button sits 8 dp from the edge on every side
+                      decoration: BoxDecoration(
+                        color: t.colorScheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final c in _suggestions)
-                            ListTile(
-                              dense: true,
-                              leading: Icon(c.icon, size: 20),
-                              title: Text('/${c.name}'),
-                              subtitle: Text(c.line),
-                              onTap: () => _pickCommand(c),
+                          if (!voice && _suggestions.isNotEmpty)
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 280),
+                              child: ListView(
+                                shrinkWrap: true,
+                                padding: const EdgeInsets.only(top: 6),
+                                children: [
+                                  for (final c in _suggestions)
+                                    ListTile(
+                                      dense: true,
+                                      leading: Icon(c.icon, size: 20),
+                                      title: Text('/${c.name}'),
+                                      subtitle: Text(c.line),
+                                      onTap: () => _pickCommand(c),
+                                    ),
+                                ],
+                              ),
                             ),
+                          // the picked command above the field, like an attachment (in the row it squeezed the text)
+                          if (!voice && _command != null)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+                              child: InputChip(
+                                avatar: Icon(_command!.icon, size: 16),
+                                label: Text('/${_command!.name}'),
+                                onDeleted: () => setState(() => _command = null),
+                              ),
+                            ),
+                          if (!voice && a != null)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+                              child: a.isImage
+                                  ? Stack(
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(12),
+                                          child: Image.memory(
+                                            a.bytes,
+                                            height: 72,
+                                            width: 72,
+                                            fit: BoxFit.cover,
+                                            cacheHeight: 216,
+                                          ),
+                                        ),
+                                        Positioned(
+                                          top: 2,
+                                          right: 2,
+                                          child: IconButton.filledTonal(
+                                            tooltip: 'Hapus lampiran',
+                                            visualDensity: VisualDensity.compact,
+                                            iconSize: 14,
+                                            icon: const Icon(TablerIcons.x),
+                                            onPressed: () => setState(() => _attached = null),
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : _FileChip(a, onRemove: () => setState(() => _attached = null)),
+                            ),
+                          Row(
+                            crossAxisAlignment: voice ? CrossAxisAlignment.center : CrossAxisAlignment.end,
+                            children: [
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 220),
+                                child: voice
+                                    ? const SizedBox.square(key: ValueKey('voice-orb'), dimension: 48, child: LiveOrb())
+                                    : IconButton(
+                                        key: const ValueKey('attach'),
+                                        tooltip: 'Lampirkan',
+                                        icon: const Icon(TablerIcons.plus),
+                                        onPressed: _pick,
+                                      ),
+                              ),
+                              Expanded(
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 220),
+                                  child: voice
+                                      ? Padding(
+                                          key: const ValueKey('waveform'),
+                                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                                          child: MicWaveform(
+                                            level: context.read<EngineCubit>().engine.liveMicLevel,
+                                            height: 48,
+                                          ),
+                                        )
+                                      : TextField(
+                                          key: const ValueKey('input'),
+                                          controller: _text,
+                                          minLines: 1,
+                                          maxLines: 5,
+                                          textInputAction: TextInputAction.send,
+                                          onSubmitted: (_) => _send(),
+                                          // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
+                                          style: t.textTheme.bodyLarge,
+                                          decoration: const InputDecoration(
+                                            border: InputBorder.none,
+                                            isDense: true,
+                                            contentPadding: EdgeInsets.symmetric(vertical: 12),
+                                          ),
+                                        ),
+                                ),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AnimatedSize(
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutCubic,
+                                    alignment: Alignment.centerRight,
+                                    child: voice
+                                        ? const SizedBox.shrink()
+                                        : IconButton(
+                                            tooltip: 'Mode suara',
+                                            icon: const Icon(TablerIcons.microphone),
+                                            onPressed: _startVoice,
+                                          ),
+                                  ),
+                                  AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 220),
+                                    child: voice
+                                        ? IconButton.filled(
+                                            key: const ValueKey('voice-stop'),
+                                            style: stopAction,
+                                            tooltip: 'Hentikan mode suara',
+                                            icon: const Icon(TablerIcons.playerStopFilled),
+                                            onPressed: _stopVoice,
+                                          )
+                                        : writing
+                                        ? IconButton.filled(
+                                            key: const ValueKey('reply-stop'),
+                                            style: strongAction,
+                                            tooltip: 'Hentikan',
+                                            icon: const Icon(TablerIcons.playerStopFilled),
+                                            onPressed: context.read<ChatCubit>().stop,
+                                          )
+                                        : IconButton.filled(
+                                            key: const ValueKey('send'),
+                                            style: strongAction,
+                                            tooltip: 'Kirim',
+                                            icon: const Icon(TablerIcons.arrowUp),
+                                            onPressed: _send,
+                                          ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
-                  // the picked command above the field, like an attachment (in the row it squeezed the text)
-                  if (_command case final c?)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
-                      child: InputChip(
-                        avatar: Icon(c.icon, size: 16),
-                        label: Text('/${c.name}'),
-                        onDeleted: () => setState(() => _command = null),
-                      ),
-                    ),
-                  if (a != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
-                      child: a.isImage
-                          ? Stack(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Image.memory(
-                                    a.bytes,
-                                    height: 72,
-                                    width: 72,
-                                    fit: BoxFit.cover,
-                                    cacheHeight: 216,
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 2,
-                                  right: 2,
-                                  child: IconButton.filledTonal(
-                                    tooltip: 'Hapus lampiran',
-                                    visualDensity: VisualDensity.compact,
-                                    iconSize: 14,
-                                    icon: const Icon(TablerIcons.x),
-                                    onPressed: () => setState(() => _attached = null),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : _FileChip(a, onRemove: () => setState(() => _attached = null)),
-                    ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      IconButton(tooltip: 'Lampirkan', icon: const Icon(TablerIcons.plus), onPressed: _pick),
-                      Expanded(
-                        child: TextField(
-                          controller: _text,
-                          minLines: 1,
-                          maxLines: 5,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _send(),
-                          // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
-                          style: t.textTheme.bodyLarge,
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                      BlocSelector<ChatCubit, ChatState, bool>(
-                        selector: (s) => s.writing,
-                        builder: (context, writing) => Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Mode suara',
-                              icon: const Icon(TablerIcons.microphone),
-                              onPressed: () => context.read<ChatCubit>().setVoice(true),
-                            ),
-                            writing
-                                ? IconButton.filled(
-                                    style: strongAction,
-                                    tooltip: 'Hentikan',
-                                    icon: const Icon(TablerIcons.playerStopFilled),
-                                    onPressed: context.read<ChatCubit>().stop,
-                                  )
-                                : IconButton.filled(
-                                    style: strongAction,
-                                    tooltip: 'Kirim',
-                                    icon: const Icon(TablerIcons.arrowUp),
-                                    onPressed: _send,
-                                  ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Indicator above the voice-mode composer while Sora is actively listening.
+class _ListeningIndicator extends StatelessWidget {
+  const _ListeningIndicator({required this.writing});
+  final bool writing;
+
+  @override
+  Widget build(BuildContext context) => BlocSelector<EngineCubit, EngineState, bool>(
+    selector: (s) => s.view?.listen != 'busy' && !s.speaking,
+    builder: (context, listening) {
+      final shown = !writing && listening;
+      return AnimatedSize(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: AnimatedOpacity(
+          opacity: shown ? 1 : 0,
+          duration: const Duration(milliseconds: 200),
+          child: shown
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox.square(dimension: 32, child: LiveOrb()),
+                      const SizedBox(width: 4),
+                      Shimmer(
+                        child: Text('Sora mendengarkan', style: Theme.of(context).textTheme.bodyMedium),
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+      );
+    },
+  );
 }
