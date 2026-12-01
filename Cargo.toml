@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["protocol", "core", "host", "desktop", "app/native/hub", "server", "workspace-hack"]
-exclude = ["firmware"]
+exclude = ["firmware", "vendor/ort-sys"]
 
 # Dependencies (nnnoiseless, tract, rustfft) unoptimised took ~16% CPU on the mic thread in debug runs.
 [profile.dev.package."*"]
@@ -11,3 +11,9 @@ opt-level = 3
 # take minutes, fill RAM and saturate this 4-thread laptop. Backtraces lose line numbers only.
 [profile.dev]
 debug = 0
+
+# ort-sys 2.0.0-rc.15 asks cargo to watch DLLs in target/debug/deps, a folder recent cargo no longer makes, so its
+# build script, ort, sora-host and hub rebuilt on every cargo run. vendor/ort-sys is rc.15 with upstream's fix
+# (pykeio/ort main, build/dynamic_link.rs). shortcut: a local copy, drop it once ort-sys > rc.15 is released.
+[patch.crates-io]
+ort-sys = { path = "vendor/ort-sys" }

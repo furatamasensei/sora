@@ -31,10 +31,16 @@
   features pull openssl/`native-tls` (e.g. `ort` defaults): it breaks the Android cross-compile. Use rustls
   features, run `cargo hakari generate`, and check `cargo tree -i openssl-sys --target aarch64-linux-android`
   (run in `app/native/hub`) matches nothing.
-- Windows desktop app (`flutter run -d windows`) or any host cargo build on Windows: run inside the MSVC env
-  (`vcvars64.bat` from VS Build Tools) with `LIBCLANG_PATH=C:\Program Files\LLVM\bin`. The user-wide
-  `LIBCLANG_PATH` is esp-clang (xtensa, for the firmware): whisper-rs-sys's bindgen fails with it
-  (`'stdio.h' file not found`).
+- Cargo on Windows needs no `vcvars64.bat` and no `LIBCLANG_PATH` by hand: `~/.cargo/config.toml` (block written by
+  `tools/msvc-cargo-env.ps1`, machine-local) pins the MSVC variables, and LLVM's libclang unless the shell sets its
+  own, for every cargo run from any shell. Without it, build scripts that watch them (ring's `cc`, whisper-rs-sys's
+  bindgen) rerun whenever a plain shell and the MSVC env alternate, rebuilding everything above them each time. Rerun
+  the script after a Visual Studio or Windows SDK update. Firmware (xtensa): run `~/export-esp.ps1` first, which sets
+  esp-clang's `LIBCLANG_PATH` for that shell (there is no user-wide `LIBCLANG_PATH` any more).
+- Cargo must not rebuild what it already built: after a change, a second `cargo check/build/test -v` of the same
+  package must print no `Dirty` line. One that does is a bug to fix at its cause (features differing between
+  packages → `.config/hakari.toml` platforms + `cargo hakari generate`; an env var a build script watches; a build
+  script watching a file that never exists, as ort-sys did → `vendor/ort-sys`), never by cleaning `target/`.
 - Paid APIs (anything billed per call, per token, by credits or pay-as-you-go: OpenRouter, Groq, Tavily, cloud
   GPUs): never estimate a cost from memory. In order: (1) fetch the live pricing from the source
   (`curl -s https://openrouter.ai/api/v1/models`), (2) run ONE sample with the exact request and read its real
