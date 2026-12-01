@@ -39,6 +39,16 @@ List<Capability> phoneCapabilities(Map<String, bool> perms, AvailabilityState bt
         : capability(e.key, granted: e.value),
 ];
 
+/// [f], with each call starting only after the previous one finished (failed or not); each call keeps its own result.
+Future<void> Function(String) oneAtATime(Future<void> Function(String) f) {
+  Future<void> last = Future.value();
+  return (arg) {
+    final next = last.then((_) => f(arg));
+    last = next.catchError((Object _) {}); // the failure still reaches this call's caller through `next`
+    return next;
+  };
+}
+
 class PhoneEngine extends Engine {
   PhoneEngine({required this._settings, required this._calendar, required this._tools}) {
     // Off screen the mic closes: held open it switches off "Ok Google" (this phone's DSP can't share it).
@@ -118,8 +128,14 @@ class PhoneEngine extends Engine {
     notifyListeners();
   }
 
+  // Android's permission_handler refuses a request while another is open (Crashlytics bba63a3e: "Izinkan semua"
+  // tapped again mid-loop); every caller (that page, its row buttons, onboarding) goes through this queue.
+  late final _grantNext = oneAtATime(_grant);
+
   @override
-  Future<void> grant(String name) async {
+  Future<void> grant(String name) => _grantNext(name);
+
+  Future<void> _grant(String name) async {
     switch (name) {
       case 'Mikrofon':
         await Permission.microphone.request();
