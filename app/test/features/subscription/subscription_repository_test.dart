@@ -35,7 +35,7 @@ void main() {
       return (200, {'aktif': true, 'persen': 0, 'reset': '2027-01-01'});
     }));
     final q = await SubscriptionRepository(api, MemSessions()).verify('T1', 'sora_bulanan');
-    expect(q?.active, true);
+    expect(q.active, true);
     expect(seen, ['POST /subscription {purchase_token: T1, product_id: sora_bulanan}']);
   });
 }

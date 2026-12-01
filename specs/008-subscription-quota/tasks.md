@@ -70,8 +70,8 @@
 
 ## Phase 7: Polish
 
-- [ ] T029 [P] Write docs/play-billing-setup.md: release upload key (replace debug signing in app/android/app/build.gradle.kts), Play Console app + merchant profile, product `sora_bulanan` (~$10, IDR), license testers + internal track, service account with Play API access, Pub/Sub topic + push subscription to `/play/rtdn` (audience, push SA), server env vars, `FREE_SUBS` for the team before deploy
-- [ ] T030 Run scoped checks: `cargo test -p sorarin-server` (subscription/quota/meter/rtdn), `cargo test -p sora-core --lib net speech`, `flutter test test/features/subscription test/features/settings`, `flutter analyze` + `cargo clippy` on touched crates; one real OpenRouter call through a local server: recorded `usage.usd` within 1% of `usage.cost` (SC-002)
+- [X] T029 [P] Write docs/play-billing-setup.md: release upload key (replace debug signing in app/android/app/build.gradle.kts), Play Console app + merchant profile, product `sora_bulanan` (~$10, IDR), license testers + internal track, service account with Play API access, Pub/Sub topic + push subscription to `/play/rtdn` (audience, push SA), server env vars, `FREE_SUBS` for the team before deploy
+- [X] T030 Run scoped checks: `cargo test -p sorarin-server` (subscription/quota/meter/rtdn), `cargo test -p sora-core --lib net speech`, `flutter test test/features/subscription test/features/settings`, `flutter analyze` + `cargo clippy` on touched crates; one real OpenRouter call through a local server: recorded `usage.usd` within 1% of `usage.cost` (SC-002)
 - [ ] T031 Hot reload on the phone (`flutter run` attached, cargokit patch checked) and walk quickstart.md App section with a mocked `/quota`
 
 ## Dependencies
