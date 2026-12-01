@@ -158,7 +158,7 @@ impl Host for FwHost {
         let b = self.board.lock().unwrap();
         let i = b.info();
         format!(
-            "perangkat: kacamata Fenan berjalan mandiri (tanpa HP/laptop) lewat WiFi, suhu chip {}, menyala {} menit, kamera {}, \
+            "perangkat: kacamata Sora berjalan mandiri (tanpa HP/laptop) lewat WiFi, suhu chip {}, menyala {} menit, kamera {}, \
              kartu SD untuk menyimpan foto; pesan/telepon/musik butuh HP yang terhubung",
             i.temp_c.map_or("-".into(), |t| format!("{t:.0} °C")),
             i.uptime_ms / 60_000,

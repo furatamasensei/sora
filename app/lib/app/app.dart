@@ -90,7 +90,7 @@ class _SoraAppState extends State<SoraApp> {
         listener: (context, _) => _app.signOut(),
         child: BlocBuilder<ThemeCubit, ThemeMode>(
           builder: (context, mode) => MaterialApp.router(
-            title: 'Fenan',
+            title: 'Sora',
             debugShowCheckedModeBanner: false,
             themeMode: mode,
             theme: lightTheme,

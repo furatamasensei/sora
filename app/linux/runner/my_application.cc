@@ -33,7 +33,7 @@ static void my_application_activate(GApplication* application) {
   // gtk_header_bar_set_show_close_button(header_bar, TRUE);
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
-  gtk_window_set_title(window, "Fenan");
+  gtk_window_set_title(window, "Sora");
 
   // Transparent window: the app draws its own rounded frame (VirtualWindowFrame, 6 px corners); an opaque
   // window showed square black corners outside them.
