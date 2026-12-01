@@ -159,7 +159,7 @@ impl Host for FwHost {
         let i = b.info();
         format!(
             "perangkat: kacamata Fenan berjalan mandiri (tanpa HP/laptop) lewat WiFi, suhu chip {}, menyala {} menit, kamera {}, \
-             kartu SD untuk menyimpan foto; pesan/telepon/kalender/musik butuh HP yang terhubung",
+             kartu SD untuk menyimpan foto; pesan/telepon/musik butuh HP yang terhubung",
             i.temp_c.map_or("-".into(), |t| format!("{t:.0} °C")),
             i.uptime_ms / 60_000,
             i.camera_sensor.unwrap_or_else(|| "tidak terdeteksi".into()),

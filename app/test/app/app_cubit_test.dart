@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/app_cubit.dart';
+import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/auth/data/auth_repository.dart';
 import 'package:sora/features/auth/data/profile.dart';
@@ -13,6 +14,8 @@ class MockAuth extends Mock implements AuthRepository {}
 class MockSettings extends Mock implements SettingsSyncRepository {}
 
 class MockTodo extends Mock implements TodoRepository {}
+
+class MockAgenda extends Mock implements AgendaRepository {}
 
 class MockNotes extends Mock implements NotesRepository {}
 
@@ -31,6 +34,7 @@ void main() {
   late MockAuth auth;
   late MockSettings settings;
   late MockTodo todo;
+  late MockAgenda agenda;
   late MockNotes notes;
   late MockEngine engine;
   var started = false;
@@ -38,19 +42,30 @@ void main() {
   AppCubit build({bool onboarded = false, Map<String, Object?>? synced, List<String> missing = const []}) {
     when(() => settings.pull()).thenAnswer((_) async => synced);
     when(() => engine.setupSteps).thenReturn(missing);
-    return AppCubit(auth: auth, settings: settings, todo: todo, notes: notes, engine: engine, onboarding: MemFlag(onboarded), syncHold: Duration.zero);
+    return AppCubit(
+      auth: auth,
+      settings: settings,
+      todo: todo,
+      agenda: agenda,
+      notes: notes,
+      engine: engine,
+      onboarding: MemFlag(onboarded),
+      syncHold: Duration.zero,
+    );
   }
 
   setUp(() {
     auth = MockAuth();
     settings = MockSettings();
     todo = MockTodo();
+    agenda = MockAgenda();
     notes = MockNotes();
     engine = MockEngine();
     started = false;
     when(() => auth.profile()).thenAnswer((_) async => const Profile('Donny', 'd@x', null));
     when(() => auth.signOut()).thenAnswer((_) async {});
     when(() => todo.prefetch()).thenAnswer((_) async {});
+    when(() => agenda.prefetch()).thenAnswer((_) async {});
     when(() => notes.prefetch()).thenAnswer((_) async {});
     when(() => engine.started).thenAnswer((_) => started);
     when(() => engine.refreshPermissions()).thenAnswer((_) async {});
@@ -109,5 +124,21 @@ void main() {
     await c.signedIn('tok2');
     verify(() => engine.session('tok2')).called(1);
     expect(c.state.phase, AppPhase.ready);
+  });
+
+  test('calls agenda.prefetch() on sign-in and agenda.forget() on signOut()', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => null);
+    final c = build(onboarded: true);
+    await c.start();
+    expect(c.state.phase, AppPhase.signedOut);
+    verifyNever(() => agenda.prefetch());
+
+    await c.signedIn('tok');
+    expect(c.state.phase, AppPhase.ready);
+    verify(() => agenda.prefetch()).called(1);
+
+    await c.signOut();
+    expect(c.state.phase, AppPhase.signedOut);
+    verify(() => agenda.forget()).called(1);
   });
 }

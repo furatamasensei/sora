@@ -150,6 +150,7 @@ Future<({
   Map<String, Object?>? agenda,
   Map<String, Object?>? notes,
   bool connected = false,
+  bool canConnectGoogle = true,
   DateTime? now,
 }) async {
   final server = _FakeServer(agenda: agenda, notes: notes, connected: connected);
@@ -171,7 +172,7 @@ Future<({
       child: MaterialApp(
         localizationsDelegates: flutterMaterialDelegates,
         builder: (c, child) => withFlutterMaterial(c, child!),
-        home: AgendaPage(clock: clock),
+        home: AgendaPage(clock: clock, canConnectGoogle: canConnectGoogle),
       ),
     ),
   );
@@ -343,5 +344,21 @@ void main() {
     expect(env.server.calls, contains('POST /agenda/sync'));
     expect(find.text('Dari Google'), findsOneWidget);
     expect(find.text('Tersinkron ke Google Calendar'), findsOneWidget);
+  });
+
+  testWidgets('desktop (canConnectGoogle: false) shows phone-link banner and SnackBar on Sync tap', (t) async {
+    final env = await _pumpAgenda(t, connected: false, canConnectGoogle: false);
+
+    expect(find.text('Hubungkan Google Calendar lewat aplikasi HP'), findsOneWidget);
+    expect(find.text('Hubungkan'), findsNothing);
+    expect(find.text('Hubungkan Google Calendar untuk sinkronisasi otomatis'), findsNothing);
+
+    await t.tap(find.byTooltip('Sinkronkan Google Calendar'));
+    await t.pumpAndSettle();
+
+    expect(find.text('Hubungkan Google Calendar lewat aplikasi HP dulu'), findsOneWidget);
+    expect(env.google.serverAuthCodeCalls, 0);
+    expect(env.server.calls, isNot(contains('POST /calendar/connect')));
+    expect(env.server.calls, isNot(contains('POST /agenda/sync')));
   });
 }

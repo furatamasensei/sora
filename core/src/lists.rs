@@ -1301,8 +1301,9 @@ mod tests {
 
     #[test]
     fn notes_sync_sends_tz_and_skip_calendar_headers_on_put() {
+        type CapturedReq = (String, String, Vec<(String, String)>);
         #[derive(Default)]
-        struct Cap(Mutex<Vec<(String, String, Vec<(String, String)>)>>);
+        struct Cap(Mutex<Vec<CapturedReq>>);
         impl Http for Cap {
             fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], _: &[u8]) -> Result<(u16, Vec<u8>), String> {
                 self.0.lock().unwrap().push((

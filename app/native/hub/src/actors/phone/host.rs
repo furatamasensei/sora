@@ -32,8 +32,14 @@ impl Host for PhoneHost {
             }
             Event::Tool(s) => {
                 let tool = s.split_whitespace().next().unwrap_or_default();
-                if tool == "hutang" {
-                    super::chat::changed("finance");
+                match tool {
+                    "hutang" => super::chat::changed("finance"),
+                    "kalender" => super::chat::changed("agenda"),
+                    "daftar" => {
+                        super::chat::changed("todo");
+                        super::chat::changed("agenda");
+                    }
+                    _ => {}
                 }
                 let a = sora_core::agent::activity(tool);
                 log(s);
@@ -90,7 +96,7 @@ impl Host for PhoneHost {
     }
 
     fn sysinfo(&self) -> String {
-        let base = "perangkat: Sora berjalan di HP pengguna (tidak ada kamera); pesan, telepon, kalender, musik dan \
+        let base = "perangkat: Sora berjalan di HP pengguna (tidak ada kamera); pesan, telepon, musik dan \
                     navigasi tersedia lewat tools HP";
         if !ASSIST.load(Ordering::SeqCst) {
             return base.into();

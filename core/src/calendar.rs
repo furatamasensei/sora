@@ -360,7 +360,7 @@ fn expand_occurrences(ev: &Value, range_start: i64, range_end: i64, offset: i32)
 
 fn agenda_brief(id: &str, ev: &Value) -> Value {
     let start = ev["start"].as_str().unwrap_or("");
-    let all_day = ev["all_day"].as_bool().unwrap_or_else(|| start.len() == 10);
+    let all_day = ev["all_day"].as_bool().unwrap_or(start.len() == 10);
     let mut m = Map::new();
     m.insert("id".into(), json!(id));
     m.insert("title".into(), json!(ev["title"].as_str().unwrap_or("")));
@@ -376,7 +376,40 @@ fn agenda_brief(id: &str, ev: &Value) -> Value {
     Value::Object(m)
 }
 
-fn call(http: &dyn Http, key: &str, offset: i32, method: &str, url: &str, body: Option<&Value>) -> Result<Value, String> {
+const LOCAL: &str = "agenda";
+const PENDING: &str = "agenda_pending";
+
+enum CallErr {
+    Client(String),
+    Offline(String),
+}
+
+fn load_agenda(host: &dyn Host) -> Map<String, Value> {
+    host.load(LOCAL).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+fn save_agenda(host: &dyn Host, map: &Map<String, Value>) -> Result<(), String> {
+    host.store(LOCAL, &Value::Object(map.clone()).to_string())
+}
+
+fn load_pending(host: &dyn Host) -> Vec<String> {
+    host.load(PENDING).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+fn save_pending(host: &dyn Host, pending: &[String]) -> Result<(), String> {
+    host.store(PENDING, &json!(pending).to_string())
+}
+
+fn queue_pending(host: &dyn Host, id: &str) -> Result<(), String> {
+    let mut pending = load_pending(host);
+    if !pending.iter().any(|p| p == id) {
+        pending.push(id.to_string());
+        save_pending(host, &pending)?;
+    }
+    Ok(())
+}
+
+fn call(http: &dyn Http, key: &str, offset: i32, method: &str, url: &str, body: Option<&Value>) -> Result<Value, CallErr> {
     let auth = format!("Bearer {key}");
     let tz = offset.to_string();
     let h = [
@@ -386,11 +419,43 @@ fn call(http: &dyn Http, key: &str, offset: i32, method: &str, url: &str, body: 
         ("X-Timezone-Offset", tz.as_str()),
     ];
     let body = body.map(|b| b.to_string().into_bytes()).unwrap_or_default();
-    let (status, bytes) = http.send(method, url, &h, &body)?;
+    let (status, bytes) = http.send(method, url, &h, &body).map_err(|e| CallErr::Offline(format!("{url}: {e}")))?;
     if status == 204 {
         return Ok(Value::Null);
     }
-    crate::net::json_reply(url, Ok((status, bytes)))
+    if !(200..300).contains(&status) {
+        let text = String::from_utf8_lossy(&bytes);
+        let msg = format!("{url} → HTTP {status}: {}", text.chars().take(500).collect::<String>());
+        return Err(if (400..500).contains(&status) { CallErr::Client(msg) } else { CallErr::Offline(msg) });
+    }
+    serde_json::from_slice(&bytes).map_err(|e| CallErr::Client(format!("{url}: JSON rusak: {e}")))
+}
+
+/// Flushes queued local changes (`PUT /agenda`). Returns `Ok(true)` when nothing remains pending, `Ok(false)` when offline.
+fn sync_pending(http: &dyn Http, key: &str, offset: i32, url: &str, host: &dyn Host) -> Result<bool, String> {
+    let pending = load_pending(host);
+    if pending.is_empty() {
+        return Ok(true);
+    }
+    let cached = load_agenda(host);
+    let mut patch = Map::new();
+    for id in &pending {
+        patch.insert(id.clone(), cached.get(id).cloned().unwrap_or(Value::Null));
+    }
+    match call(http, key, offset, "PUT", url, Some(&Value::Object(patch))) {
+        Ok(resp) => {
+            save_pending(host, &[])?;
+            if let Some(map) = resp.as_object() {
+                save_agenda(host, map)?;
+            }
+            Ok(true)
+        }
+        Err(CallErr::Offline(e)) => {
+            host.event(crate::Event::Log(format!("agenda belum tersinkron: {e}")));
+            Ok(false)
+        }
+        Err(CallErr::Client(e)) => Err(e),
+    }
 }
 
 pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Result<String, String> {
@@ -403,36 +468,71 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
     match arg("action").as_str() {
         "list" => {
             let (range_start, range_end) = parse_range(&need("from")?, &need("to")?)?;
-            let agenda = call(http, key, offset, "GET", &url, None)?;
+            let synced = sync_pending(http, key, offset, &url, host)?;
+            let mut offline = !synced;
+            let agenda_map = if synced {
+                match call(http, key, offset, "GET", &url, None) {
+                    Ok(Value::Object(map)) => {
+                        save_agenda(host, &map)?;
+                        map
+                    }
+                    Ok(_) => Map::new(),
+                    Err(CallErr::Client(e)) => return Err(e),
+                    Err(CallErr::Offline(e)) => {
+                        host.event(crate::Event::Log(format!("agenda offline: {e}")));
+                        offline = true;
+                        load_agenda(host)
+                    }
+                }
+            } else {
+                load_agenda(host)
+            };
             let mut entries: Vec<(i64, bool, String, Value)> = vec![];
-            if let Some(map) = agenda.as_object() {
-                for (id, ev) in map {
-                    if id == "_sync" || !ev.is_object() {
-                        continue;
+            for (id, ev) in &agenda_map {
+                if id == "_sync" || !ev.is_object() {
+                    continue;
+                }
+                for (occ_start, occ_end, all_day) in expand_occurrences(ev, range_start, range_end, offset) {
+                    let start_s = fmt_local(occ_start, all_day);
+                    let end_s = fmt_local(occ_end, all_day);
+                    let title = ev["title"].as_str().unwrap_or("").to_string();
+                    let mut m = Map::new();
+                    m.insert("id".into(), json!(id));
+                    m.insert("title".into(), json!(title));
+                    m.insert("start".into(), json!(start_s));
+                    m.insert("end".into(), json!(end_s));
+                    m.insert("all_day".into(), json!(all_day));
+                    m.insert("source".into(), json!("agenda"));
+                    if let Some(l) = ev["location"].as_str().filter(|l| !l.is_empty()) {
+                        m.insert("location".into(), json!(l));
                     }
-                    for (occ_start, occ_end, all_day) in expand_occurrences(ev, range_start, range_end, offset) {
-                        let start_s = fmt_local(occ_start, all_day);
-                        let end_s = fmt_local(occ_end, all_day);
-                        let title = ev["title"].as_str().unwrap_or("").to_string();
-                        let mut m = Map::new();
-                        m.insert("id".into(), json!(id));
-                        m.insert("title".into(), json!(title));
-                        m.insert("start".into(), json!(start_s));
-                        m.insert("end".into(), json!(end_s));
-                        m.insert("all_day".into(), json!(all_day));
-                        m.insert("source".into(), json!("agenda"));
-                        if let Some(l) = ev["location"].as_str().filter(|l| !l.is_empty()) {
-                            m.insert("location".into(), json!(l));
-                        }
-                        if let Some(d) = ev["desc"].as_str().filter(|d| !d.is_empty()) {
-                            m.insert("desc".into(), json!(d));
-                        }
-                        entries.push((occ_start, !all_day, title.to_lowercase(), Value::Object(m)));
+                    if let Some(d) = ev["desc"].as_str().filter(|d| !d.is_empty()) {
+                        m.insert("desc".into(), json!(d));
                     }
+                    entries.push((occ_start, !all_day, title.to_lowercase(), Value::Object(m)));
                 }
             }
             if let Some(nurl) = notes_url(cfg) {
-                if let Ok(Value::Object(lists)) = call(http, key, offset, "GET", &nurl, None) {
+                let mut lists_opt: Option<Map<String, Value>> = None;
+                let daftar_pending_empty = host
+                    .load("daftar_pending")
+                    .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
+                    .is_none_or(|p| p.is_empty());
+                if !offline && daftar_pending_empty {
+                    match call(http, key, offset, "GET", &nurl, None) {
+                        Ok(Value::Object(lists)) => lists_opt = Some(lists),
+                        Ok(_) => {}
+                        Err(CallErr::Client(e)) => return Err(e),
+                        Err(CallErr::Offline(e)) => {
+                            host.event(crate::Event::Log(format!("daftar offline: {e}")));
+                            offline = true;
+                        }
+                    }
+                }
+                if lists_opt.is_none() {
+                    lists_opt = host.load("daftar").and_then(|s| serde_json::from_str::<Map<String, Value>>(&s).ok());
+                }
+                if let Some(lists) = lists_opt {
                     for (list_name, val) in lists {
                         let label = if list_name == INBOX { MAIN } else { list_name.as_str() };
                         let Some(arr) = val.as_array() else { continue };
@@ -467,7 +567,11 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
             }
             entries.sort_by(|a, b| (a.0, a.1, &a.2).cmp(&(b.0, b.1, &b.2)));
             let events: Vec<Value> = entries.into_iter().map(|(_, _, _, v)| v).collect();
-            Ok(json!({"events": events}).to_string())
+            let mut out = json!({"events": events});
+            if offline {
+                out["offline"] = json!(true);
+            }
+            Ok(out.to_string())
         }
         a @ ("add" | "remind") => {
             let title = need("title")?;
@@ -498,10 +602,26 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
             if !arg("desc").is_empty() {
                 ev["desc"] = json!(arg("desc"));
             }
-            let payload = json!({ &id: ev });
-            let resp = call(http, key, offset, "PUT", &url, Some(&payload))?;
-            let saved = resp.get(&id).filter(|v| v.is_object()).unwrap_or(&ev);
-            Ok(json!({"added": agenda_brief(&id, saved)}).to_string())
+            let synced = sync_pending(http, key, offset, &url, host)?;
+            if synced {
+                let payload = json!({ &id: ev });
+                match call(http, key, offset, "PUT", &url, Some(&payload)) {
+                    Ok(resp) => {
+                        let saved = resp.get(&id).filter(|v| v.is_object()).unwrap_or(&ev);
+                        let mut cached = resp.as_object().filter(|m| !m.is_empty()).cloned().unwrap_or_else(|| load_agenda(host));
+                        cached.insert(id.clone(), saved.clone());
+                        save_agenda(host, &cached)?;
+                        return Ok(json!({"added": agenda_brief(&id, saved)}).to_string());
+                    }
+                    Err(CallErr::Client(e)) => return Err(e),
+                    Err(CallErr::Offline(e)) => host.event(crate::Event::Log(format!("agenda belum tersinkron: {e}"))),
+                }
+            }
+            let mut cached = load_agenda(host);
+            cached.insert(id.clone(), ev.clone());
+            save_agenda(host, &cached)?;
+            queue_pending(host, &id)?;
+            Ok(json!({"added": agenda_brief(&id, &ev), "offline": true}).to_string())
         }
         "update" => {
             let id = need("id")?;
@@ -518,7 +638,25 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
             {
                 return Err("update needs something to change: title, start, end, location, desc or notify_minutes_before".into());
             }
-            let existing = call(http, key, offset, "GET", &url, None)?;
+            let synced = sync_pending(http, key, offset, &url, host)?;
+            let mut offline = !synced;
+            let mut existing = if synced {
+                match call(http, key, offset, "GET", &url, None) {
+                    Ok(Value::Object(map)) => {
+                        save_agenda(host, &map)?;
+                        map
+                    }
+                    Ok(_) => Map::new(),
+                    Err(CallErr::Client(e)) => return Err(e),
+                    Err(CallErr::Offline(e)) => {
+                        host.event(crate::Event::Log(format!("agenda offline: {e}")));
+                        offline = true;
+                        load_agenda(host)
+                    }
+                }
+            } else {
+                load_agenda(host)
+            };
             let mut ev = existing
                 .get(&id)
                 .filter(|v| v.is_object())
@@ -554,19 +692,48 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
                 ev["notify_minutes_before"] = json!(m.clamp(0, 40320));
             }
             ev["updated"] = json!(now_s);
-            let payload = json!({ &id: ev });
-            let resp = call(http, key, offset, "PUT", &url, Some(&payload))?;
-            let saved = resp.get(&id).filter(|v| v.is_object()).unwrap_or(&ev);
-            Ok(json!({"updated": agenda_brief(&id, saved)}).to_string())
+            if !offline {
+                let payload = json!({ &id: ev });
+                match call(http, key, offset, "PUT", &url, Some(&payload)) {
+                    Ok(resp) => {
+                        let saved = resp.get(&id).filter(|v| v.is_object()).unwrap_or(&ev);
+                        let mut cached = resp.as_object().filter(|m| !m.is_empty()).cloned().unwrap_or(existing);
+                        cached.insert(id.clone(), saved.clone());
+                        save_agenda(host, &cached)?;
+                        return Ok(json!({"updated": agenda_brief(&id, saved)}).to_string());
+                    }
+                    Err(CallErr::Client(e)) => return Err(e),
+                    Err(CallErr::Offline(e)) => host.event(crate::Event::Log(format!("agenda belum tersinkron: {e}"))),
+                }
+            }
+            existing.insert(id.clone(), ev.clone());
+            save_agenda(host, &existing)?;
+            queue_pending(host, &id)?;
+            Ok(json!({"updated": agenda_brief(&id, &ev), "offline": true}).to_string())
         }
         "delete" => {
             let id = need("id")?;
             if !id_ok(&id) {
                 return Err(format!("bad event id \"{id}\""));
             }
-            let payload = json!({ &id: Value::Null });
-            call(http, key, offset, "PUT", &url, Some(&payload))?;
-            Ok(json!({"deleted": id}).to_string())
+            if sync_pending(http, key, offset, &url, host)? {
+                let payload = json!({ &id: Value::Null });
+                match call(http, key, offset, "PUT", &url, Some(&payload)) {
+                    Ok(resp) => {
+                        let mut cached = resp.as_object().cloned().unwrap_or_else(|| load_agenda(host));
+                        cached.remove(&id);
+                        save_agenda(host, &cached)?;
+                        return Ok(json!({"deleted": id}).to_string());
+                    }
+                    Err(CallErr::Client(e)) => return Err(e),
+                    Err(CallErr::Offline(e)) => host.event(crate::Event::Log(format!("agenda belum tersinkron: {e}"))),
+                }
+            }
+            let mut cached = load_agenda(host);
+            cached.remove(&id);
+            save_agenda(host, &cached)?;
+            queue_pending(host, &id)?;
+            Ok(json!({"deleted": id, "offline": true}).to_string())
         }
         other => Err(format!("unknown action \"{other}\"")),
     }
@@ -576,13 +743,18 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
 mod tests {
     use super::*;
     use crate::tools::tests::FakeHost;
+    use std::sync::atomic::{AtomicBool, AtomicU16};
     use std::sync::Mutex;
+
+    type SeenCall = (String, String, Vec<(String, String)>, String);
 
     #[derive(Default)]
     struct AgendaSrv {
         agenda: Mutex<Map<String, Value>>,
         notes: Mutex<Map<String, Value>>,
-        seen: Mutex<Vec<(String, String, Vec<(String, String)>, String)>>,
+        seen: Mutex<Vec<SeenCall>>,
+        down: AtomicBool,
+        status_override: AtomicU16,
     }
 
     impl Http for AgendaSrv {
@@ -591,6 +763,13 @@ mod tests {
             let body_str = String::from_utf8_lossy(body).into_owned();
             let hdrs: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
             self.seen.lock().unwrap().push((method.into(), url.into(), hdrs, body_str));
+            if self.down.load(Ordering::Relaxed) {
+                return Err("offline".into());
+            }
+            let st = self.status_override.load(Ordering::Relaxed);
+            if st != 0 {
+                return Ok((st, br#"{"error":"bad"}"#.to_vec()));
+            }
             if url.ends_with("/notes") {
                 return Ok((200, Value::Object(self.notes.lock().unwrap().clone()).to_string().into_bytes()));
             }
@@ -773,5 +952,89 @@ mod tests {
         // update on missing id returns error after GET /agenda
         assert!(run(&c, &srv, &h, &json!({"action": "update", "id": "missing", "title": "x"})).unwrap_err().contains("no event"));
         assert!(run(&cfg(false), &srv, &h, &json!({"action": "list"})).unwrap_err().contains("signed in"));
+    }
+
+    #[test]
+    fn offline_cache_list_and_pending_queue_flush_when_back_online() {
+        let srv = AgendaSrv::default();
+        srv.agenda.lock().unwrap().insert(
+            "ag_srv".into(),
+            json!({"title": "Rapat lama", "start": "2026-11-21T09:00", "end": "2026-11-21T10:00", "all_day": false}),
+        );
+        srv.agenda.lock().unwrap().insert(
+            "ag_del".into(),
+            json!({"title": "Batalin", "start": "2026-11-21T11:00", "end": "2026-11-21T12:00", "all_day": false}),
+        );
+        let (h, c) = (FakeHost::default(), cfg(true));
+        h.store("daftar", &json!({INBOX: [{"text": "Bayar air", "due": "2026-11-21T13:00"}]}).to_string()).unwrap();
+
+        // Warm cache while online
+        let online_list = v(run(&c, &srv, &h, &json!({"action": "list", "from": "2026-11-21", "to": "2026-11-21"})));
+        assert!(online_list.get("offline").is_none());
+        assert!(h.load("agenda").is_some(), "online GET caches agenda locally");
+
+        // Go offline: add, remind, update, delete, list
+        srv.down.store(true, Ordering::Relaxed);
+        let added = v(run(&c, &srv, &h, &json!({"action": "add", "title": "Kopi", "start": "2026-11-21T15:00"})));
+        assert_eq!(added["offline"], true);
+        let add_id = added["added"]["id"].as_str().unwrap().to_string();
+
+        let rem = v(run(&c, &srv, &h, &json!({"action": "remind", "title": "Obat", "start": "2026-11-21T16:00"})));
+        assert_eq!(rem["offline"], true);
+        let rem_id = rem["added"]["id"].as_str().unwrap().to_string();
+
+        let upd = v(run(&c, &srv, &h, &json!({"action": "update", "id": "ag_srv", "title": "Rapat baru"})));
+        assert_eq!(upd["offline"], true);
+        assert_eq!(upd["updated"]["title"], "Rapat baru");
+
+        let del = v(run(&c, &srv, &h, &json!({"action": "delete", "id": "ag_del"})));
+        assert_eq!(del, json!({"deleted": "ag_del", "offline": true}));
+
+        let pending: Vec<String> = serde_json::from_str(&h.load("agenda_pending").unwrap()).unwrap();
+        assert_eq!(pending, vec![add_id.clone(), rem_id.clone(), "ag_srv".to_string(), "ag_del".to_string()]);
+
+        let off_list = v(run(&c, &srv, &h, &json!({"action": "list", "from": "2026-11-21", "to": "2026-11-21"})));
+        assert_eq!(off_list["offline"], true);
+        let titles: Vec<&str> = off_list["events"].as_array().unwrap().iter().map(|e| e["title"].as_str().unwrap()).collect();
+        assert_eq!(titles, vec!["Rapat baru", "Bayar air", "Kopi", "Obat"]);
+
+        // Server hasn't received offline writes yet
+        assert!(srv.agenda.lock().unwrap().contains_key("ag_del"));
+        assert!(!srv.agenda.lock().unwrap().contains_key(&add_id));
+
+        // Back online: another device added ag_other on server; next list flushes pending BEFORE GET
+        srv.down.store(false, Ordering::Relaxed);
+        srv.agenda.lock().unwrap().insert(
+            "ag_other".into(),
+            json!({"title": "Dari HP lain", "start": "2026-11-21T18:00", "end": "2026-11-21T19:00", "all_day": false}),
+        );
+        srv.seen.lock().unwrap().clear();
+
+        let back = v(run(&c, &srv, &h, &json!({"action": "list", "from": "2026-11-21", "to": "2026-11-21"})));
+        assert!(back.get("offline").is_none());
+        let titles_back: Vec<&str> = back["events"].as_array().unwrap().iter().map(|e| e["title"].as_str().unwrap()).collect();
+        assert_eq!(titles_back, vec!["Rapat baru", "Kopi", "Obat", "Dari HP lain"]);
+        assert_eq!(load_pending(&h), Vec::<String>::new());
+
+        let seen = srv.seen.lock().unwrap().clone();
+        assert_eq!(seen[0].0, "PUT");
+        assert!(seen[0].1.ends_with("/agenda"));
+        assert_eq!(seen[1].0, "GET");
+        assert!(seen[1].1.ends_with("/agenda"));
+    }
+
+    #[test]
+    fn http_4xx_is_not_treated_as_offline() {
+        let srv = AgendaSrv::default();
+        srv.status_override.store(401, Ordering::Relaxed);
+        let (h, c) = (FakeHost::default(), cfg(true));
+        h.store("agenda", r#"{"ag1":{"title":"Cached","start":"2026-11-21T09:00","end":"2026-11-21T10:00"}}"#).unwrap();
+
+        let err_list = run(&c, &srv, &h, &json!({"action": "list", "from": "2026-11-21", "to": "2026-11-21"})).unwrap_err();
+        assert!(err_list.contains("HTTP 401"), "{err_list}");
+
+        let err_add = run(&c, &srv, &h, &json!({"action": "add", "title": "Test", "start": "2026-11-21T10:00"})).unwrap_err();
+        assert!(err_add.contains("HTTP 401"), "{err_add}");
+        assert!(load_pending(&h).is_empty());
     }
 }

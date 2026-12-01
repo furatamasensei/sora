@@ -51,7 +51,8 @@ class Services {
       auth: AuthRepository(api: api, sessions: sessions, google: google),
       calendar: calendar,
       settings: settings,
-      todo: TodoRepository(api),
+      todo: TodoRepository(api)
+        ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       agenda: AgendaRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       notes: NotesRepository(api),

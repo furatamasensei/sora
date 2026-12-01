@@ -293,9 +293,11 @@ pub(crate) mod tests {
         assert!(out.image.is_some());
     }
 
+    type RecordedReq = (String, String, Vec<(String, String)>, String);
+
     /// The Sorarin server for `/notes`: records `(method, url, headers, body)`.
     #[derive(Default)]
-    struct Srv(Mutex<Vec<(String, String, Vec<(String, String)>, String)>>);
+    struct Srv(Mutex<Vec<RecordedReq>>);
 
     impl Http for Srv {
         fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
