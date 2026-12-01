@@ -1,0 +1,13 @@
+{
+  "name": "sorarin-repo",
+  "private": true,
+  "description": "Repo tooling only: Conventional Commits enforced by a commit-msg hook (husky + commitlint).",
+  "scripts": {
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19",
+    "@commitlint/config-conventional": "^19",
+    "husky": "^9"
+  }
+}

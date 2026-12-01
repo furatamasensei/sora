@@ -5,6 +5,8 @@
   settings (an existing voiceprint otherwise skips the onboarding voice step). Back up first; the doc includes
   restore commands.
 - `main` is protected: commit on a branch, open a PR, merge through it. No direct pushes.
+- Commit messages follow Conventional Commits (`feat(server): ...`, `fix(app): ...`, `ci: ...`), enforced by a
+  husky `commit-msg` hook (commitlint). Run `npm install` once in the repo root after cloning to install the hook.
 - Scope checks while working: `agent-test`, `rtk tsc`, scoped lint. No full builds or suites from subagents.
 - Builds on this laptop (8 GB / 4 threads): to show app changes on the phone, keep one `flutter run -d <phone>`
   attached and hot reload/restart Dart edits (an incremental arm64-only rebuild took 76 s). Cargo parallelism
