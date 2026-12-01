@@ -20,7 +20,7 @@ const slashCommands = [
   SlashCommand('catat', 'Catat pemasukan atau pengeluaran', TablerIcons.wallet),
   SlashCommand('todo', 'Tambah ke To-do', TablerIcons.checklist),
   SlashCommand('catatan', 'Simpan ke Catatan', TablerIcons.notes),
-  SlashCommand('jadwal', 'Atur acara di Kalender', TablerIcons.calendarEvent),
+  SlashCommand('jadwal', 'Atur acara di Agenda', TablerIcons.calendarEvent),
   SlashCommand('alarm', 'Pasang alarm', TablerIcons.alarm, phoneOnly: true),
   SlashCommand('cari', 'Cari di web', TablerIcons.search),
   SlashCommand('tempat', 'Cari tempat di sekitar', TablerIcons.mapPin),

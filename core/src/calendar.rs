@@ -23,11 +23,13 @@ pub fn spec() -> Value {
     let s = |d: &str| json!({"type": "string", "description": d});
     json!({"type": "function", "function": {"name": "kalender",
         "description": "The user's built-in Agenda on every device (works even offline or without Google Calendar, \
-            and auto-syncs with Google Calendar when connected). list returns both Agenda events and dated to-dos in a \
-            time range; add creates an event; update or delete an Agenda event by its id from list (to-dos are managed \
-            with `daftar`); remind = an event that notifies the user at a time (for \"remind me to …\", also \"in 10 \
-            minutes\": compute from the current time). Times are local, ISO 8601 like 2026-11-21T15:30 (a date alone = \
-            all day).",
+            and auto-syncs with Google Calendar when connected). Use `kalender` (NOT `daftar`) for scheduled events, \
+            meetings, appointments, or time reminders when the user did NOT ask for a to-do/checklist; never call \
+            both `kalender` and `daftar` for the same item. list returns both Agenda events (`source:\"agenda\"`) and \
+            dated to-dos (`source:\"todo\"`) in a time range; add creates an event; update or delete an Agenda event \
+            by its id from list (items with `source:\"todo\"` must be updated/checked/removed via `daftar`, never this); \
+            remind = an event that notifies the user at a time (for \"remind me to …\", also \"in 10 minutes\": compute \
+            from the current time). Times are local, ISO 8601 like 2026-11-21T15:30 (a date alone = all day).",
         "parameters": {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["list", "add", "update", "delete", "remind"]},
             "from": s("list: range start (YYYY-MM-DD or YYYY-MM-DDTHH:MM)."),
@@ -626,7 +628,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
         "update" => {
             let id = need("id")?;
             if !id_ok(&id) {
-                return Err(format!("bad event id \"{id}\""));
+                return Err(format!("bad agenda event id \"{id}\" (if this is a to-do item with source:\"todo\", use the daftar tool instead)"));
             }
             let has_notify = args.get("notify_minutes_before").and_then(Value::as_i64);
             if arg("title").is_empty()
@@ -661,7 +663,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
                 .get(&id)
                 .filter(|v| v.is_object())
                 .cloned()
-                .ok_or_else(|| format!("no event \"{id}\""))?;
+                .ok_or_else(|| format!("no agenda event \"{id}\" (if this is a to-do item from list with source:\"todo\", use the daftar tool instead)"))?;
             if !arg("title").is_empty() {
                 ev["title"] = json!(arg("title"));
             }
@@ -714,7 +716,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
         "delete" => {
             let id = need("id")?;
             if !id_ok(&id) {
-                return Err(format!("bad event id \"{id}\""));
+                return Err(format!("bad agenda event id \"{id}\" (if this is a to-do item with source:\"todo\", use the daftar tool instead)"));
             }
             if sync_pending(http, key, offset, &url, host)? {
                 let payload = json!({ &id: Value::Null });
@@ -942,15 +944,17 @@ mod tests {
     #[test]
     fn bad_input_and_signed_out() {
         let (srv, h, c) = (AgendaSrv::default(), FakeHost::default(), cfg(true));
-        assert!(run(&c, &srv, &h, &json!({"action": "delete", "id": "../acl"})).unwrap_err().contains("bad event id"));
-        assert!(run(&c, &srv, &h, &json!({"action": "delete", "id": "_sync"})).unwrap_err().contains("bad event id"));
+        let bad_del = run(&c, &srv, &h, &json!({"action": "delete", "id": "../acl"})).unwrap_err();
+        assert!(bad_del.contains("bad agenda event id") && bad_del.contains("daftar"), "{bad_del}");
+        assert!(run(&c, &srv, &h, &json!({"action": "delete", "id": "_sync"})).unwrap_err().contains("bad agenda event id"));
         assert!(run(&c, &srv, &h, &json!({"action": "update", "id": "ag1"})).is_err());
         assert!(run(&c, &srv, &h, &json!({"action": "add", "title": "x"})).unwrap_err().contains("`start`"));
         assert!(run(&c, &srv, &h, &json!({"action": "fly"})).is_err());
         assert!(srv.seen.lock().unwrap().is_empty(), "nothing sent for bad input");
 
-        // update on missing id returns error after GET /agenda
-        assert!(run(&c, &srv, &h, &json!({"action": "update", "id": "missing", "title": "x"})).unwrap_err().contains("no event"));
+        // update on missing id returns error with daftar hint after GET /agenda
+        let miss = run(&c, &srv, &h, &json!({"action": "update", "id": "missing", "title": "x"})).unwrap_err();
+        assert!(miss.contains("no agenda event") && miss.contains("daftar"), "{miss}");
         assert!(run(&cfg(false), &srv, &h, &json!({"action": "list"})).unwrap_err().contains("signed in"));
     }
 

@@ -88,7 +88,10 @@ pub fn spec() -> Value {
     task["properties"]["sub"] = json!({"type": "array", "items": step, "description": "Its subtasks: the steps of this task. One level only: a subtask has no subtasks."});
     json!({"type": "function", "function": {"name": "daftar",
         "description": "The user's to-do and checklists (shopping, to-do, packing… any name, any language), kept for \
-            them and shared by all their devices. Free-text notes are `catatan`, not this. Items show as text, \"[x] \" in front when done, \"(due …)\" after when \
+            them and shared by all their devices. Use `daftar` (NOT `kalender`) whenever the user asks for a to-do, \
+            task, checklist, shopping list, or multi-step plan — even if it has a date/time; never also call `kalender` \
+            for the same item. (Use `kalender` instead for standalone meetings/appointments/events when no to-do is \
+            requested.) Free-text notes are `catatan`, not this. Items show as text, \"[x] \" in front when done, \"(due …)\" after when \
             they have a deadline, \"📎 name (pdf|gambar|audio|link)\" for each attachment (read it with baca_lampiran), \" — …\" for its description; \
             a task with subtasks shows as {\"task\", \"sub\": [its subtasks]}. `show` before changing items by number. For \"put this on my shopping list\" about \
             something in view: look with the camera first, then add its name.\n\
