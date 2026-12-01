@@ -19,7 +19,7 @@ Google accounts and cannot be done from code. Do them in order; each says what t
 ## 3. The subscription product
 Monetize → Products → Subscriptions → Create:
 - Product ID: `sora_bulanan` (the app and server use exactly this id).
-- One base plan, auto-renewing, monthly, price ≈ USD 10 (let Play set the IDR price).
+- One base plan, auto-renewing, monthly, price USD 20 with local taxes added on top (let Play set the IDR price).
 - Grace period: on (the server treats `IN_GRACE_PERIOD` as active). Account hold: on.
 - No free trial unless you want one (the server only reads the state Google reports).
 
@@ -49,6 +49,6 @@ Monetize → Products → Subscriptions → Create:
 ## 7. Server environment before deploying
 - `FREE_SUBS`: the team's account `sub`s (comma-separated), so the team is not locked out when the gate goes live.
   A `sub` is the `sub` claim of the account's session token (or the `owner_sub` of its paired glasses in `devices`).
-- `QUOTA_USD`: AI budget per account per subscription period; default `4.82` (see the cost report: $10 − 15% Play fee,
-  30% profit on cost, server cost shared by 10 accounts).
+- `QUOTA_USD`: AI budget per account per subscription period; default `10`. At USD 20: $17 after Play's 15%, worst case
+  cost $12.34 per account (AI $10, Azure $1.72, Worker $0.50, domain $0.12 for 10 accounts) = 37.8% profit on cost.
 - The gate is live as soon as this server deploys: every account outside `FREE_SUBS` needs a subscription.
