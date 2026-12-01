@@ -18,8 +18,12 @@
   upgraded). Stop it and fix the patch if the log shows `Building hub for` anything but `aarch64-linux-android`.
 - Release APK, only when a release build itself is needed (otherwise `flutter run`). Test phone is arm64: build
   only arm64 — all three ABIs triples the Rust build time:
-  `cd app/android && ./gradlew assembleRelease -Ptarget-platform=android-arm64
-  -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease`
+  `cd app/android && FLUTTER_ROOT='C:\Users\donny\dev\flutter' ./gradlew assembleRelease -Ptarget-platform=android-arm64
+  -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease` (`bundleRelease` for Play).
+  **`FLUTTER_ROOT` is required**: cargokit runs Dart from `%FLUTTER_ROOT%`; without it the Rust build fails silently
+  ("The system cannot find the path specified"), the build still succeeds, and the app ships without `libhub.so`
+  (black screen: `dlopen failed: library "libhub.so" not found`). Check the log shows `Building hub for
+  aarch64-linux-android` under `cargokitCargoBuildHubRelease`, and that `unzip -l` of the APK/AAB lists `libhub.so`.
   (`flutter build apk` fails in `url_launcher`'s release lint, a lint crash seen on JDK 17; `JAVA_HOME` is set
   user-wide to Temurin JDK 25). Install with `adb install -r app/build/app/outputs/apk/release/app-release.apk`
   (keeps app data; never uninstall).

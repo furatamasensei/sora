@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/analytics.dart';
 import '../data/play_store.dart';
 import '../data/subscription_repository.dart';
 
@@ -23,12 +24,14 @@ class SubscribeState extends Equatable {
 
 /// The subscribe screen: buy or restore on Android (`store`), or check again on a computer (no store).
 class SubscribeCubit extends Cubit<SubscribeState> {
-  SubscribeCubit(this._repo, this._store, {required this.onActive}) : super(const SubscribeState()) {
+  SubscribeCubit(this._repo, this._store, {required this.onActive, this._analytics = const NoAnalytics()})
+    : super(const SubscribeState()) {
     _sub = _store?.purchases.listen(_purchased);
   }
 
   final SubscriptionRepository _repo;
   final SubscriptionStore? _store;
+  final Analytics _analytics;
 
   /// The account is open now: the app moves on.
   final Future<void> Function() onActive;
@@ -37,6 +40,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   bool get canBuy => _store != null;
 
   Future<void> load() async {
+    _analytics.event('subscribe_view');
     final price = await _store?.price();
     if (!isClosed) emit(state.copyWith(price: price));
   }
@@ -46,6 +50,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     final store = _store;
     if (id == null || store == null) return;
     emit(state.copyWith(busy: true, error: ''));
+    _analytics.event('subscribe_start');
     if (!await store.buy(id) && !isClosed) {
       emit(state.copyWith(busy: false, error: 'Google Play belum bisa dibuka. Coba lagi.'));
     }
@@ -53,6 +58,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
 
   Future<void> restore() async {
     emit(state.copyWith(busy: true, error: ''));
+    _analytics.event('subscribe_restore');
     await _store?.restore();
   }
 
@@ -70,8 +76,10 @@ class SubscribeCubit extends Cubit<SubscribeState> {
       final q = await _repo.verify(p.token, p.product);
       if (!q.active) throw const SubscriptionError('Langganan belum aktif. Coba lagi sebentar lagi.');
       await p.complete();
+      _analytics.event('subscribe_success');
       await onActive();
     } on SubscriptionError catch (e) {
+      _analytics.event('subscribe_failed');
       if (!isClosed) emit(state.copyWith(busy: false, error: e.message));
     }
   }

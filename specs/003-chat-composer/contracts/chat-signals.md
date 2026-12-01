@@ -6,13 +6,13 @@ Shared by the phone hub (`actors/phone`) and the desktop hub (`actors/desktop.rs
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| kind | string | `user` · `start` · `part` · `activity` · `done` · `stopped` · `failed` · `session` · `mode` |
+| kind | string | `user` · `start` · `part` · `activity` · `tool` · `done` · `stopped` · `failed` · `session` · `mode` |
 | session | string | the conversation's id |
 | id | u32 | message number within the conversation (user and Sora each get one) |
-| text | string | `user`: the words (typed or heard); `part`: Sora's whole reply so far (vault-restored); `done`: final text; `activity`: tool line; `failed`: plain Indonesian note; `mode`: `text` \| `voice` |
+| text | string | `user`: the words (typed or heard); `part`: Sora's whole reply so far (vault-restored); `done`: final text; `activity`: tool line; `tool`: the tool's name only, for analytics (008, phone); `failed`: plain Indonesian note; `mode`: `text` \| `voice` |
 | turns | string | `session`: JSON array of `{role, text}` (an opened conversation's messages); `done`: the reply's stored form (secrets as `[rahasia]`), the text feedback sends; empty otherwise |
 
-Order per exchange: `user` → `start` → (`activity` \| `part`)* → `done` \| `stopped` \| `failed`.
+Order per exchange: `user` → `start` → (`activity` \| `tool` \| `part`)* → `done` \| `stopped` \| `failed`.
 `part` is sent at most every 50 ms; each carries the whole text so far (a dropped one loses nothing).
 
 ## Dart → Rust

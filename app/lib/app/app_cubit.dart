@@ -1,11 +1,13 @@
 // The app's flow on every device: sign-in, the account's settings, first-use onboarding, then Sora. The router follows
 // `phase`; nothing else decides which top-level screen shows.
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/analytics.dart';
 import '../features/agenda/data/agenda_repository.dart';
 import '../features/assistant/engine/engine.dart';
 import '../features/auth/data/auth_repository.dart';
@@ -57,6 +59,17 @@ class AppState extends Equatable {
   List<Object?> get props => [phase, session, profile, askPermissions];
 }
 
+/// The device kind analytics groups people by.
+String get platformName => Platform.isAndroid ? 'android' : 'desktop';
+
+/// The share of the period's quota used, in the bands analytics reports (never the amount).
+String quotaBand(int percent) => switch (percent) {
+  < 50 => '0-49',
+  < 80 => '50-79',
+  < 100 => '80-99',
+  _ => '100',
+};
+
 /// Whether onboarding is done on this device.
 abstract interface class OnboardingFlag {
   Future<bool> get done;
@@ -81,6 +94,7 @@ class AppCubit extends Cubit<AppState> {
     this._agenda,
     this._finance,
     this._subscription,
+    this._analytics = const NoAnalytics(),
     this._onboarding = const PrefsOnboardingFlag(),
     this.syncHold = const Duration(milliseconds: 900),
   }) : super(const AppState());
@@ -92,6 +106,7 @@ class AppCubit extends Cubit<AppState> {
   final NotesRepository _notes;
   final FinanceRepository? _finance;
   final SubscriptionRepository? _subscription;
+  final Analytics _analytics;
   final Engine _engine;
   final OnboardingFlag _onboarding;
 
@@ -106,13 +121,22 @@ class AppCubit extends Cubit<AppState> {
   }
 
   /// The login page got a session.
-  Future<void> signedIn(String token) => _signedIn(token);
+  Future<void> signedIn(String token) {
+    _analytics.event('login');
+    return _signedIn(token);
+  }
 
   Future<void> _signedIn(String token) async {
     emit(state.copyWith(session: () => token));
     unawaited(_auth.profile().then((p) => isClosed ? null : emit(state.copyWith(profile: () => p))));
     // no reply (offline) opens the app: the server still refuses every call of an unpaid account
-    if ((await _subscription?.quota())?.active == false) return emit(state.copyWith(phase: AppPhase.subscribe));
+    final quota = await _subscription?.quota();
+    _analytics.user('platform', platformName);
+    if (quota != null) {
+      _analytics.user('subscribed', quota.active ? 'yes' : 'no');
+      if (quota.reset != null) _analytics.user('quota_used', quotaBand(quota.percent));
+    }
+    if (quota?.active == false) return emit(state.copyWith(phase: AppPhase.subscribe));
     if (_engine.started) {
       // signed in again while Sora runs: just the new session for every AI call
       _engine.session(token);
@@ -147,6 +171,7 @@ class AppCubit extends Cubit<AppState> {
 
   /// The last onboarding step's button.
   Future<void> finishOnboarding() async {
+    _analytics.event('onboarding_complete');
     _engine.holdStart = false;
     await _ready(askPermissions: false);
   }

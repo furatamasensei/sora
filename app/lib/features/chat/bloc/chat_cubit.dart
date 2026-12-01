@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sora/src/bindings/bindings.dart';
+import '../../../core/analytics.dart';
 
 import '../data/chat_bridge.dart';
 
@@ -84,7 +85,7 @@ class ChatState {
 }
 
 class ChatCubit extends Cubit<ChatState> {
-  ChatCubit({ChatBridge? bridge, Stream<ChatEvent>? events, Rate? rate})
+  ChatCubit({ChatBridge? bridge, Stream<ChatEvent>? events, Rate? rate, this._analytics = const NoAnalytics()})
     : _bridge = bridge ?? ChatBridge(),
       _rate = rate,
       super(const ChatState()) {
@@ -93,6 +94,7 @@ class ChatCubit extends Cubit<ChatState> {
 
   final ChatBridge _bridge;
   final Rate? _rate;
+  final Analytics _analytics;
   late final StreamSubscription<ChatEvent> _sub;
 
   /// Sends the words, and a photo or file with them (words may then be empty).
@@ -108,8 +110,12 @@ class ChatCubit extends Cubit<ChatState> {
         ],
       ),
     );
+    if (attachment != null) _analytics.event('attachment', {'type': attachment.isImage ? 'image' : _kind(attachment.mime)});
     _bridge.send(t, attachment: attachment);
   }
+
+  /// A file's kind for analytics, never its name.
+  static String _kind(String mime) => mime == 'application/pdf' ? 'pdf' : mime.startsWith('audio/') ? 'audio' : 'file';
 
   void stop() => _bridge.stop();
   void setVoice(bool on) => _bridge.voice(on);
@@ -124,6 +130,7 @@ class ChatCubit extends Cubit<ChatState> {
     if (i < 0 || reply.fromUser) return false;
     final m = [...state.messages]..[i] = reply.copyWith(rating: rating);
     emit(state.copyWith(messages: m));
+    _analytics.event('reply_rated', {'rating': rating});
     final question = state.messages
         .take(i)
         .lastWhere((x) => x.fromUser, orElse: () => const ChatMessage(id: -1, fromUser: true, text: ''))
@@ -163,7 +170,11 @@ class ChatCubit extends Cubit<ChatState> {
         emit(state.copyWith(voice: e.text == 'voice'));
       case 'title':
         emit(state.copyWith(title: e.text));
+      case 'tool':
+        // the tool's name only (the hub sends no arguments)
+        _analytics.event('tool_used', {'tool': e.text});
       case 'user':
+        _analytics.event('turn', {'mode': state.voice ? 'voice' : 'text'});
         final m = [...state.messages];
         // the message typed here, now echoed by the hub
         final i = m.lastIndexWhere((x) => x.id == -1 && x.text == e.text);
@@ -187,6 +198,7 @@ class ChatCubit extends Cubit<ChatState> {
       case 'activity':
         _reply(e.id, (m) => m.copyWith(activity: e.text));
       case 'done':
+        _analytics.event('reply_done');
         _reply(
           e.id,
           (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.done, saved: e.turns),
@@ -194,6 +206,9 @@ class ChatCubit extends Cubit<ChatState> {
       case 'stopped':
         _reply(e.id, (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.stopped));
       case 'failed':
+        // the refusal lines of contracts/refusals.md (008), else a plain failure
+        final reason = e.text.startsWith('Kuota') ? 'quota' : e.text.startsWith('Langganan') ? 'subscription' : 'other';
+        _analytics.event('reply_failed', {'reason': reason});
         _reply(e.id, (m) => m.copyWith(text: e.text, status: ReplyStatus.failed));
     }
   }

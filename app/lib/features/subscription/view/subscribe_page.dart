@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_cubit.dart';
+import '../../../core/analytics.dart';
 import '../../../ui/voice/orb_size.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../bloc/subscribe_cubit.dart';
@@ -18,7 +19,12 @@ class SubscribePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BlocProvider(
-    create: (ctx) => SubscribeCubit(ctx.read<SubscriptionRepository>(), store, onActive: ctx.read<AppCubit>().subscribed)..load(),
+    create: (ctx) => SubscribeCubit(
+      ctx.read<SubscriptionRepository>(),
+      store,
+      onActive: ctx.read<AppCubit>().subscribed,
+      analytics: ctx.read<Analytics>(),
+    )..load(),
     child: const _SubscribeView(),
   );
 }

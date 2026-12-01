@@ -85,6 +85,11 @@ pub(super) fn shown(text: &str) {
     with(|s| s.shown = text.to_string());
 }
 
+/// The name of a tool Sora just used ("cari_web"), for the app's usage analytics; never its arguments.
+pub(super) fn tool(name: &str) {
+    send("tool", with(|s| s.reply), name, "");
+}
+
 /// What Sora is doing before any text ("Mencari di web…").
 pub(super) fn activity(text: &str) {
     send("activity", with(|s| s.reply), text, "");

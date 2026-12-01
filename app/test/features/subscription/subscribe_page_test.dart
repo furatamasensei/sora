@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/app/flutter_material.dart';
+import 'package:sora/core/analytics.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
 import 'package:sora/features/subscription/view/subscribe_page.dart';
 
@@ -16,8 +17,11 @@ Future<void> pump(WidgetTester t, {FakeStore? store}) async {
   final repo = MockRepo();
   when(() => repo.quota()).thenAnswer((_) async => const Quota(active: false, percent: 0));
   await t.pumpWidget(
-    RepositoryProvider<SubscriptionRepository>.value(
-      value: repo,
+    MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<SubscriptionRepository>.value(value: repo),
+        RepositoryProvider<Analytics>.value(value: const NoAnalytics()),
+      ],
       child: BlocProvider<AppCubit>.value(
         value: MockApp(),
         child: MaterialApp(

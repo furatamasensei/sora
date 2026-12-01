@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart' show openAppSettings
 
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/app/app_cubit.dart';
+import 'package:sora/core/analytics.dart';
 import 'package:sora/ui/voice/orb_size.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/assist_bridge.dart';
@@ -131,6 +132,7 @@ class _OnboardingState extends State<Onboarding> {
       _i++;
       _denied = false;
     });
+    context.read<Analytics>().event('onboarding_step', {'step': _step});
     _enter();
   }
 
@@ -142,6 +144,7 @@ class _OnboardingState extends State<Onboarding> {
     }
     await _engine.grant(name);
     if (!mounted || _step != name) return;
+    context.read<Analytics>().event('permission', {'name': name, 'granted': _engine.permissions[name] == true ? 'yes' : 'no'});
     if (_engine.permissions[name] == true) {
       _next();
     } else if (_required.contains(name)) {

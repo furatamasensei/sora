@@ -1,3 +1,4 @@
+import '../../../core/analytics.dart';
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
@@ -23,7 +24,9 @@ class PairingState extends Equatable {
 
 /// WiFi name and password → a one-time code → the QR; then polls the account until new glasses show up.
 class PairingCubit extends Cubit<PairingState> {
-  PairingCubit(this._repo, {this.pollEvery = const Duration(seconds: 2)}) : super(const PairingState());
+  PairingCubit(this._repo, {this.pollEvery = const Duration(seconds: 2), this._analytics = const NoAnalytics()})
+    : super(const PairingState());
+  final Analytics _analytics;
   final GlassesRepository _repo;
   final Duration pollEvery;
 
@@ -57,6 +60,8 @@ class PairingCubit extends Cubit<PairingState> {
       if (isClosed || _poll?.isActive != true) return;
       if (now.any((d) => _before[d.id] != d.pairedAt)) {
         _stop();
+        _analytics.event('glasses_paired');
+        _analytics.user('glasses', 'yes');
         emit(PairingState(payload: state.payload, paired: true));
       }
     } on GlassesFailure {

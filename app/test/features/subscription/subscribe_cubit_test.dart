@@ -6,6 +6,8 @@ import 'package:sora/features/subscription/bloc/subscribe_cubit.dart';
 import 'package:sora/features/subscription/data/play_store.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
 
+import '../../support/recording_analytics.dart';
+
 class MockRepo extends Mock implements SubscriptionRepository {}
 
 /// Play as the test drives it: `bought` adds a purchase to the stream.
@@ -43,6 +45,20 @@ void main() {
   });
 
   SubscribeCubit cubit() => SubscribeCubit(repo, store, onActive: () async => opened++);
+
+  test('the purchase funnel reaches analytics', () async {
+    final seen = RecordingAnalytics();
+    when(() => repo.verify('T1', storeProduct)).thenThrow(const SubscriptionError('pembelian ini milik akun lain'));
+    when(() => repo.verify('OLD', storeProduct)).thenAnswer((_) async => const Quota(active: true, percent: 0));
+    final c = SubscribeCubit(repo, store, onActive: () async => opened++, analytics: seen);
+    await c.load();
+    await c.buy();
+    store.bought('T1');
+    await pumpEventQueue();
+    await c.restore();
+    await pumpEventQueue();
+    expect(seen.events, ['subscribe_view', 'subscribe_start', 'subscribe_failed', 'subscribe_restore', 'subscribe_success']);
+  });
 
   test('shows the price, buys as this account, and opens the app once the server confirms', () async {
     when(() => repo.verify('T1', storeProduct)).thenAnswer((_) async => const Quota(active: true, percent: 0));

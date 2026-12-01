@@ -4,6 +4,8 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.google.gms.google-services") // reads google-services.json (Firebase project sora-516305)
+    id("com.google.firebase.crashlytics")
 }
 
 // The Play upload key (docs/play-billing-setup.md): app/android/key.properties, never committed. Without it the

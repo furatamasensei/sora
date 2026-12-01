@@ -90,6 +90,16 @@ bisa memutuskannya kapan saja dari pengaturan akun Google.</p>
 <p>Langganan dibayar lewat Google Play. Kami tidak pernah melihat data kartu atau rekeningmu. Kami hanya menyimpan bukti
 pembelian dari Google, status langganan, dan total pemakaian AI di periode langganan berjalan untuk menerapkan kuota.</p>
 
+<h2>Statistik pemakaian dan laporan error</h2>
+<ul>
+<li>Aplikasi Android memakai Google Analytics for Firebase untuk mengetahui cara aplikasi dipakai: layar yang dibuka, fitur dan
+alat Sora yang dipakai (misalnya "cari web" atau "daftar"), mode suara atau teks, langkah pendaftaran dan langganan, rating
+jawaban, serta data perangkat dan perkiraan negara yang dikumpulkan Google. Yang dicatat hanya jenis kejadiannya. Isi
+percakapan, ucapan, catatan, kontak, lokasi, dan email tidak pernah dikirim ke statistik ini.</li>
+<li>Saat aplikasi error atau berhenti mendadak, Firebase Crashlytics mengirim laporan teknis (jenis error, baris kode, model
+perangkat, versi aplikasi) supaya kami bisa memperbaikinya.</li>
+</ul>
+
 <h2>Yang tidak kami lakukan</h2>
 <ul>
 <li>Kami tidak menjual datamu dan tidak memakai datamu untuk iklan.</li>
