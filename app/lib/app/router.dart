@@ -20,6 +20,8 @@ import '../features/notes/view/notes_page.dart';
 import '../features/onboarding/view/onboarding_page.dart';
 import '../features/settings/view/permissions_page.dart';
 import '../features/settings/view/settings_page.dart';
+import '../features/subscription/data/play_store.dart';
+import '../features/subscription/view/subscribe_page.dart';
 import '../features/todo/view/todo_list_page.dart';
 import '../features/todo/view/todo_lists_page.dart';
 import '../features/todo/view/todo_task_page.dart';
@@ -30,11 +32,13 @@ String? _home(AppPhase p) => switch (p) {
   AppPhase.starting => '/starting',
   AppPhase.signedOut => '/login',
   AppPhase.syncing => '/syncing',
+  AppPhase.subscribe => '/subscribe',
   AppPhase.onboarding => '/onboarding',
   AppPhase.ready => null,
 };
 
-GoRouter appRouter(AppCubit app) => GoRouter(
+/// `store`: Google Play on Android, for the subscribe screen; null on a computer.
+GoRouter appRouter(AppCubit app, {SubscriptionStore? store}) => GoRouter(
   initialLocation: '/starting',
   refreshListenable: _StreamListenable(app.stream),
   redirect: (context, state) {
@@ -45,11 +49,15 @@ GoRouter appRouter(AppCubit app) => GoRouter(
     if (phase == AppPhase.onboarding && at == '/glasses/pair') return null;
     final want = _home(phase);
     if (want != null) return at == want ? null : want;
-    return const {'/starting', '/login', '/syncing', '/onboarding'}.contains(at) ? '/' : null;
+    return const {'/starting', '/login', '/syncing', '/subscribe', '/onboarding'}.contains(at) ? '/' : null;
   },
   routes: [
     GoRoute(path: '/starting', builder: (_, _) => const Scaffold()),
     GoRoute(path: '/syncing', builder: (_, _) => const SyncingPage()),
+    GoRoute(
+      path: '/subscribe',
+      builder: (_, _) => PopScope(canPop: false, child: SubscribePage(store: store)),
+    ),
     GoRoute(
       path: '/onboarding',
       builder: (_, _) => const PopScope(canPop: false, child: Onboarding()),

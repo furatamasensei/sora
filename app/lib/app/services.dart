@@ -22,6 +22,8 @@ import '../features/chat/data/sessions_repository.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/notes/data/notes_repository.dart';
 import '../features/settings/data/settings_sync_repository.dart';
+import '../features/subscription/data/play_store.dart';
+import '../features/subscription/data/subscription_repository.dart';
 import '../features/todo/data/todo_repository.dart';
 
 class Services {
@@ -37,6 +39,8 @@ class Services {
     required this.sessions,
     required this.glasses,
     required this.engine,
+    required this.subscription,
+    required this.store,
   });
 
   static Future<Services> create() async {
@@ -68,6 +72,9 @@ class Services {
               tools: PhoneTools.all(dio: Dio()),
             )
           : DesktopEngine(settings: settings),
+      subscription: SubscriptionRepository(api, sessions),
+      // Play Billing on Android; a computer has no store (bought on the phone)
+      store: Platform.isAndroid ? PlayStore() : null,
     );
   }
 
@@ -82,4 +89,6 @@ class Services {
   final GlassesRepository glasses;
   final SessionsRepository sessions;
   final Engine engine;
+  final SubscriptionRepository subscription;
+  final SubscriptionStore? store;
 }

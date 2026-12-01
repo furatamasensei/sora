@@ -66,6 +66,8 @@ struct ChatState {
     replying: bool,
     stopped: bool,
     failed: bool,
+    /// The plain line for a turn the server refused (subscription or quota), shown instead of the generic note.
+    blocked: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1533,6 +1535,9 @@ impl Hub {
             }
             Out::Error(e) => {
                 self.chat_state.failed |= self.chat_state.replying;
+                if let Some(line) = sora_core::net::blocked(&e) {
+                    self.chat_state.blocked = Some(line);
+                }
                 // also to the log: the chat panel that showed these is gone from the UI
                 self.log(format!("⚠ {e}"));
                 self.chat.push(chat(ChatKind::Error, e));
@@ -1543,7 +1548,8 @@ impl Hub {
                 if std::mem::take(&mut self.chat_state.replying) {
                     let (r, t) = (self.chat_state.reply, self.chat_state.shown.clone());
                     if self.chat_state.failed {
-                        self.chat_ev("failed", r, "Maaf, Sora gagal menjawab. Coba kirim lagi.", "");
+                        let note = self.chat_state.blocked.take().unwrap_or_else(|| "Maaf, Sora gagal menjawab. Coba kirim lagi.".into());
+                        self.chat_ev("failed", r, &note, "");
                     } else if self.chat_state.stopped {
                         self.chat_ev("stopped", r, &t, "");
                     } else {

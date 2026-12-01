@@ -13,6 +13,7 @@ import '../features/auth/data/profile.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/notes/data/notes_repository.dart';
 import '../features/settings/data/settings_sync_repository.dart';
+import '../features/subscription/data/subscription_repository.dart';
 import '../features/todo/data/todo_repository.dart';
 
 enum AppPhase {
@@ -22,6 +23,9 @@ enum AppPhase {
 
   /// The account was already set up on another device: its settings are applied (no onboarding).
   syncing,
+
+  /// Signed in, but the account has no active subscription: only the subscribe screen.
+  subscribe,
   onboarding,
   ready,
 }
@@ -76,6 +80,7 @@ class AppCubit extends Cubit<AppState> {
     required this._engine,
     this._agenda,
     this._finance,
+    this._subscription,
     this._onboarding = const PrefsOnboardingFlag(),
     this.syncHold = const Duration(milliseconds: 900),
   }) : super(const AppState());
@@ -86,6 +91,7 @@ class AppCubit extends Cubit<AppState> {
   final AgendaRepository? _agenda;
   final NotesRepository _notes;
   final FinanceRepository? _finance;
+  final SubscriptionRepository? _subscription;
   final Engine _engine;
   final OnboardingFlag _onboarding;
 
@@ -105,6 +111,8 @@ class AppCubit extends Cubit<AppState> {
   Future<void> _signedIn(String token) async {
     emit(state.copyWith(session: () => token));
     unawaited(_auth.profile().then((p) => isClosed ? null : emit(state.copyWith(profile: () => p))));
+    // no reply (offline) opens the app: the server still refuses every call of an unpaid account
+    if ((await _subscription?.quota())?.active == false) return emit(state.copyWith(phase: AppPhase.subscribe));
     if (_engine.started) {
       // signed in again while Sora runs: just the new session for every AI call
       _engine.session(token);
@@ -124,6 +132,17 @@ class AppCubit extends Cubit<AppState> {
     }
     if (first) await Future<void>.delayed(syncHold);
     await _ready(askPermissions: !first && _engine.setupSteps.isNotEmpty);
+  }
+
+  /// The subscribe screen's purchase went through: on to the app.
+  Future<void> subscribed() async {
+    final t = state.session;
+    if (t != null) await _signedIn(t);
+  }
+
+  /// The server refused the account for having no active subscription.
+  void unsubscribed() {
+    if (state.phase != AppPhase.signedOut && state.phase != AppPhase.starting) emit(state.copyWith(phase: AppPhase.subscribe));
   }
 
   /// The last onboarding step's button.

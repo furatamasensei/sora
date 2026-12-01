@@ -616,7 +616,13 @@ fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
     match &reply {
         Ok(Some(_)) => chat::done(&agent.saved_reply().unwrap_or_default()),
         Ok(None) => chat::stopped(),
-        Err(_) => chat::failed(),
+        Err(e) => {
+            chat::failed(e);
+            // spoken too in voice mode: the server lets exactly this line through to the voice (refusals.md)
+            if let (Some(line), Some(t)) = (sora_core::net::blocked(e), &tts) {
+                speech::say(http, host, out, t, &voice, &line);
+            }
+        }
     }
     let reply = reply?;
     if let Some(r) = reply {

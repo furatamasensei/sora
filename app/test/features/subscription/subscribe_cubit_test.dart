@@ -1,0 +1,86 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:sora/features/subscription/bloc/subscribe_cubit.dart';
+import 'package:sora/features/subscription/data/play_store.dart';
+import 'package:sora/features/subscription/data/subscription_repository.dart';
+
+class MockRepo extends Mock implements SubscriptionRepository {}
+
+/// Play as the test drives it: `bought` adds a purchase to the stream.
+class FakeStore implements SubscriptionStore {
+  final _purchases = StreamController<StorePurchase>.broadcast();
+  final completed = <String>[];
+  String? buyer;
+
+  void bought(String token) => _purchases.add(StorePurchase(token: token, product: storeProduct, complete: () async => completed.add(token)));
+
+  @override
+  Stream<StorePurchase> get purchases => _purchases.stream;
+  @override
+  Future<String?> price() async => 'Rp165.000';
+  @override
+  Future<bool> buy(String accountId) async {
+    buyer = accountId;
+    return true;
+  }
+
+  @override
+  Future<void> restore() async => bought('OLD');
+}
+
+void main() {
+  late MockRepo repo;
+  late FakeStore store;
+  var opened = 0;
+
+  setUp(() {
+    repo = MockRepo();
+    store = FakeStore();
+    opened = 0;
+    when(() => repo.accountId()).thenAnswer((_) async => 'acc');
+  });
+
+  SubscribeCubit cubit() => SubscribeCubit(repo, store, onActive: () async => opened++);
+
+  test('shows the price, buys as this account, and opens the app once the server confirms', () async {
+    when(() => repo.verify('T1', storeProduct)).thenAnswer((_) async => const Quota(active: true, percent: 0));
+    final c = cubit();
+    await c.load();
+    expect(c.state.price, 'Rp165.000');
+    await c.buy();
+    expect(store.buyer, 'acc');
+    store.bought('T1');
+    await pumpEventQueue();
+    expect(opened, 1);
+    expect(store.completed, ['T1']);
+  });
+
+  test('a purchase the server refuses stays uncompleted and says why', () async {
+    when(() => repo.verify('T1', storeProduct)).thenThrow(const SubscriptionError('pembelian ini milik akun lain'));
+    final c = cubit();
+    store.bought('T1');
+    await pumpEventQueue();
+    expect((opened, c.state.error), (0, 'pembelian ini milik akun lain'));
+    expect(store.completed, isEmpty);
+  });
+
+  test('restore hands an earlier purchase to the server', () async {
+    when(() => repo.verify('OLD', storeProduct)).thenAnswer((_) async => const Quota(active: true, percent: 0));
+    final c = cubit();
+    await c.restore();
+    await pumpEventQueue();
+    expect(opened, 1);
+  });
+
+  test('without a store (computer): "Cek lagi" opens the app once the phone bought it', () async {
+    when(() => repo.quota()).thenAnswer((_) async => const Quota(active: false, percent: 0));
+    final c = SubscribeCubit(repo, null, onActive: () async => opened++);
+    await c.check();
+    expect((opened, c.state.error), (0, 'Belum ada langganan aktif di akun ini.'));
+    when(() => repo.quota()).thenAnswer((_) async => const Quota(active: true, percent: 0));
+    await c.check();
+    expect(opened, 1);
+  });
+}

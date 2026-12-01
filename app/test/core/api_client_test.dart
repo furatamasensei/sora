@@ -116,6 +116,19 @@ void main() {
     expect(refused, 2);
   });
 
+  test('a 402 for the subscription or quota tells the app; a provider 402 does not', () async {
+    var locked = 0;
+    final quota = <String>[];
+    ApiClient on(String body) => ApiClient(sessions: MemSessions('t'), cacheStore: MemCacheStore(), adapter: _Says(402, body))
+      ..onUnsubscribed = (() => locked++)
+      ..onQuota = quota.add;
+    await on('{"error":"langganan tidak aktif","kode":"langganan"}').get('/notes');
+    await on('{"error":"kuota habis","kode":"kuota","reset":"2026-12-31"}').send('POST', '/x', body: {});
+    await on('{"error":{"message":"Insufficient credits"}}').send('POST', '/x', body: {});
+    expect(locked, 1);
+    expect(quota, ['Kuota Sora bulan ini sudah habis. Terisi lagi tanggal 31 Desember.']);
+  });
+
   test('clearCache forgets the previous account', () async {
     await api.get('/notes');
     await api.clearCache();
@@ -128,6 +141,19 @@ class _Refuses implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? body, Future<void>? cancel) async =>
       ResponseBody.fromString('{"error":"login dulu"}', 401, headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      });
+  @override
+  void close({bool force = false}) {}
+}
+
+class _Says implements HttpClientAdapter {
+  _Says(this.status, this.body);
+  final int status;
+  final String body;
+  @override
+  Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? body, Future<void>? cancel) async =>
+      ResponseBody.fromString(this.body, status, headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
       });
   @override

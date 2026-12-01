@@ -24,16 +24,16 @@
 **Goal**: unsubscribed accounts are locked everywhere; a verified Play purchase opens the app on all devices.
 **Independent test**: quickstart.md "Server" gate + subscription bullets; app subscribe phase test.
 
-- [ ] T009 [US1] Failing tests in server/src/play.rs (mock Play API + token endpoint): `POST /subscription` ACTIVE + matching `obfuscatedExternalAccountId` → 200 and `/notes` opens; mismatch → 403; token stored for another `sub` → 403; Google 500 → 502; pending ack → acknowledge called
-- [ ] T010 [US1] Implement `POST /subscription` and `GET /quota` handlers in server/src/play.rs per contracts/server-api.md (`obfuscatedAccountId` = sha256 hex of `sub`, research.md R4); clear `subs_cache` for that `sub`
-- [ ] T011 [US1] Failing tests then add `require_subscription` middleware in server/src/main.rs: after `require_caller`, on all signed-in routes except `/subscription` and `/quota`; `FREE_SUBS` bypass; 60 s `subs_cache`; refetch once from Google when stored expiry passed but state was active (research.md R5); refusal `402 {"error":"langganan tidak aktif","kode":"langganan"}`; when the Google refetch fails keep the stored state (spec Edge Cases); glasses device tokens use the owner `sub`
-- [ ] T012 [P] [US1] Create app/lib/features/subscription/data/subscription_repository.dart: `quota()` (`GET /quota`), `verify(token, product)` (`POST /subscription`), purchase via `in_app_purchase` with `applicationUserName` = sha256 hex of the account `sub`, restore, `completePurchase` after the server says active
-- [ ] T013 [P] [US1] Failing widget/cubit tests in app/test/features/subscription/ for: `/quota aktif:false` → subscribe phase; purchase success → home; desktop shows "Berlangganan lewat app Sorarin di Android" + "Cek lagi" without buy buttons
-- [ ] T014 [US1] Add `AppPhase.subscribe` in app/lib/app/app_cubit.dart (checked after sign-in via `quota()`), route `/subscribe` in app/lib/app/router.dart, and a dio interceptor turning 402 `kode: langganan` into that phase (app/lib/app/services.dart)
-- [ ] T015 [US1] Create app/lib/features/subscription/view/subscribe_page.dart and its cubit (product price from Play, "Langganan", "Pulihkan pembelian", plain Indonesian errors; desktop variant), reusing the To-do screen's widgets and spacing
-- [ ] T016 [P] [US1] Phone hub: on `agent.ask` Err, use `net::blocked` line as Sora's chat reply instead of the generic failure in app/native/hub/src/actors/phone/mod.rs and app/native/hub/src/actors/phone/chat.rs
-- [ ] T017 [P] [US1] Desktop: same in host/src/assistant.rs and host/src/hub.rs (chat_ev "failed" text)
-- [ ] T018 [P] [US1] Glasses: same in firmware/src/engine.rs (log the line, play the error tone)
+- [X] T009 [US1] Failing tests in server/src/play.rs (mock Play API + token endpoint): `POST /subscription` ACTIVE + matching `obfuscatedExternalAccountId` → 200 and `/notes` opens; mismatch → 403; token stored for another `sub` → 403; Google 500 → 502; pending ack → acknowledge called
+- [X] T010 [US1] Implement `POST /subscription` and `GET /quota` handlers in server/src/play.rs per contracts/server-api.md (`obfuscatedAccountId` = sha256 hex of `sub`, research.md R4); clear `subs_cache` for that `sub`
+- [X] T011 [US1] Failing tests then add `require_subscription` middleware in server/src/main.rs: after `require_caller`, on all signed-in routes except `/subscription` and `/quota`; `FREE_SUBS` bypass; 60 s `subs_cache`; refetch once from Google when stored expiry passed but state was active (research.md R5); refusal `402 {"error":"langganan tidak aktif","kode":"langganan"}`; when the Google refetch fails keep the stored state (spec Edge Cases); glasses device tokens use the owner `sub`
+- [X] T012 [P] [US1] Create app/lib/features/subscription/data/subscription_repository.dart: `quota()` (`GET /quota`), `verify(token, product)` (`POST /subscription`), purchase via `in_app_purchase` with `applicationUserName` = sha256 hex of the account `sub`, restore, `completePurchase` after the server says active
+- [X] T013 [P] [US1] Failing widget/cubit tests in app/test/features/subscription/ for: `/quota aktif:false` → subscribe phase; purchase success → home; desktop shows "Berlangganan lewat app Sorarin di Android" + "Cek lagi" without buy buttons
+- [X] T014 [US1] Add `AppPhase.subscribe` in app/lib/app/app_cubit.dart (checked after sign-in via `quota()`), route `/subscribe` in app/lib/app/router.dart, and a dio interceptor turning 402 `kode: langganan` into that phase (app/lib/app/services.dart)
+- [X] T015 [US1] Create app/lib/features/subscription/view/subscribe_page.dart and its cubit (product price from Play, "Langganan", "Pulihkan pembelian", plain Indonesian errors; desktop variant), reusing the To-do screen's widgets and spacing
+- [X] T016 [P] [US1] Phone hub: on `agent.ask` Err, use `net::blocked` line as Sora's chat reply instead of the generic failure in app/native/hub/src/actors/phone/mod.rs and app/native/hub/src/actors/phone/chat.rs
+- [X] T017 [P] [US1] Desktop: same in host/src/assistant.rs and host/src/hub.rs (chat_ev "failed" text)
+- [X] T018 [P] [US1] Glasses: same in firmware/src/engine.rs (log the line, play the error tone)
 
 **Checkpoint**: US1 works with a mocked Google; owner-only Play setup documented in T029.
 

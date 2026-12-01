@@ -23,6 +23,14 @@ class ApiResponse {
   String get error => (data is Map ? (data as Map)['error'] as String? : null) ?? (status == 0 ? 'tidak ada koneksi' : 'server menolak ($status)');
 }
 
+/// The quota refusal as the user reads it (mirrors core's `net::blocked`, which the devices speak).
+String quotaLine(String? reset) {
+  const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  final d = reset == null ? null : DateTime.tryParse(reset);
+  final when = d == null ? '' : ' Terisi lagi tanggal ${d.day} ${months[d.month - 1]}.';
+  return 'Kuota Sora bulan ini sudah habis.$when';
+}
+
 class ApiClient {
   ApiClient({required this._sessions, required CacheStore cacheStore, HttpClientAdapter? adapter, String baseUrl = sorarinServer})
     : _store = cacheStore,
@@ -53,8 +61,20 @@ class ApiClient {
   /// Called when the server refuses the session (expired, revoked): the app signs in again. Set once at startup.
   void Function()? onUnauthorized;
 
+  /// Called when the server refuses the account for having no active subscription: the subscribe screen.
+  void Function()? onUnsubscribed;
+
+  /// Called with the plain line when the period's AI quota is used up.
+  void Function(String line)? onQuota;
+
   ApiResponse _seen(ApiResponse r) {
     if (r.status == 401) onUnauthorized?.call();
+    // decided by `kode`, never the status alone: a provider's own 402 is not the account's (core's net::blocked)
+    final d = r.data;
+    if (r.status == 402 && d is Map) {
+      if (d['kode'] == 'langganan') onUnsubscribed?.call();
+      if (d['kode'] == 'kuota') onQuota?.call(quotaLine(d['reset'] as String?));
+    }
     return r;
   }
   final String _baseUrl;

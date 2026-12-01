@@ -32,15 +32,20 @@ class _SoraAppState extends State<SoraApp> {
     notes: s.notes,
     finance: s.finance,
     engine: s.engine,
+    subscription: s.subscription,
   );
   late final EngineCubit _engine = EngineCubit(s.engine);
-  late final GoRouter _router = appRouter(_app);
+  late final GoRouter _router = appRouter(_app, store: s.store);
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void initState() {
     super.initState();
     // a refused session anywhere signs in again
     s.api.onUnauthorized = _app.signOut;
+    // no active subscription → the subscribe screen; the period's quota used up → said once, plainly
+    s.api.onUnsubscribed = _app.unsubscribed;
+    s.api.onQuota = (line) => _messenger.currentState?.showSnackBar(SnackBar(content: Text(line)));
     _app.start();
   }
 
@@ -63,6 +68,7 @@ class _SoraAppState extends State<SoraApp> {
       RepositoryProvider.value(value: s.finance),
       RepositoryProvider.value(value: s.glasses),
       RepositoryProvider.value(value: s.sessions),
+      RepositoryProvider.value(value: s.subscription),
     ],
     child: MultiBlocProvider(
       providers: [
@@ -82,6 +88,7 @@ class _SoraAppState extends State<SoraApp> {
             theme: lightTheme,
             darkTheme: darkTheme,
             routerConfig: _router,
+            scaffoldMessengerKey: _messenger,
             // One UI everywhere; a computer wraps it in its own window frame, title bar and island.
             localizationsDelegates: flutterMaterialDelegates,
             builder: (context, child) => withFlutterMaterial(
