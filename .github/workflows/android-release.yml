@@ -23,6 +23,19 @@ jobs:
       # bundle end to end in a clean ubuntu:24.04 with 5.8 GB (tools/ci-local/)
       CARGO_BUILD_JOBS: 2
     steps:
+      # the private-repo runner has a 14 GB SSD and this job writes ~15 GB (NDK, Gradle caches, two Rust ABIs:
+      # measured from an empty volume with tools/ci-local); v1.0.0+6/+7 died mid-build ("lost communication").
+      # Remove preinstalled software this job never uses; the free space lands in the step summary, which survives
+      # a dying runner.
+      - name: Free disk
+        run: |
+          before=$(df -h / | tail -1)
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/ndk /usr/local/share/powershell /usr/local/julia* \
+            /opt/az /usr/share/miniconda /usr/local/aws-cli /usr/local/lib/node_modules
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          echo "### Disk: before \`$before\` / after \`$(df -h / | tail -1)\`" >> "$GITHUB_STEP_SUMMARY"
+          df -h /
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the previous tag, for the changelog
