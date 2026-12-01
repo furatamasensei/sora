@@ -33,9 +33,10 @@ class _SoraAppState extends State<SoraApp> {
     finance: s.finance,
     engine: s.engine,
     subscription: s.subscription,
+    analytics: s.analytics,
   );
   late final EngineCubit _engine = EngineCubit(s.engine);
-  late final GoRouter _router = appRouter(_app, store: s.store);
+  late final GoRouter _router = appRouter(_app, store: s.store, analytics: s.analytics);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   @override
@@ -44,8 +45,14 @@ class _SoraAppState extends State<SoraApp> {
     // a refused session anywhere signs in again
     s.api.onUnauthorized = _app.signOut;
     // no active subscription → the subscribe screen; the period's quota used up → said once, plainly
-    s.api.onUnsubscribed = _app.unsubscribed;
-    s.api.onQuota = (line) => _messenger.currentState?.showSnackBar(SnackBar(content: Text(line)));
+    s.api.onUnsubscribed = () {
+      s.analytics.event('refused', {'reason': 'subscription'});
+      _app.unsubscribed();
+    };
+    s.api.onQuota = (line) {
+      s.analytics.event('refused', {'reason': 'quota'});
+      _messenger.currentState?.showSnackBar(SnackBar(content: Text(line)));
+    };
     _app.start();
   }
 
@@ -69,6 +76,7 @@ class _SoraAppState extends State<SoraApp> {
       RepositoryProvider.value(value: s.glasses),
       RepositoryProvider.value(value: s.sessions),
       RepositoryProvider.value(value: s.subscription),
+      RepositoryProvider.value(value: s.analytics),
     ],
     child: MultiBlocProvider(
       providers: [

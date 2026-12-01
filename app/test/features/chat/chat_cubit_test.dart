@@ -7,6 +7,8 @@ import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/features/chat/data/chat_bridge.dart';
 import 'package:sora/src/bindings/bindings.dart';
 
+import '../../support/recording_analytics.dart';
+
 class FakeRater {
   final sent = <Map<String, String>>[];
   Future<bool> call({
@@ -55,6 +57,35 @@ void main() {
   tearDown(() => cubit.close());
 
   Future<void> flush() => Future<void>.delayed(Duration.zero);
+
+  test('behaviour reaches analytics, never the words', () async {
+    final seen = RecordingAnalytics();
+    final events = StreamController<ChatEvent>();
+    final c = ChatCubit(bridge: bridge, events: events.stream, rate: rater.call, analytics: seen);
+    c.send('rahasia', attachment: Attachment(name: 'a.jpg', mime: 'image/jpeg', bytes: Uint8List(1)));
+    events
+      ..add(ev('user', id: 0, text: 'rahasia'))
+      ..add(ev('tool', id: 1, text: 'cari_web'))
+      ..add(ev('start', id: 1))
+      ..add(ev('done', id: 1, text: 'jawaban rahasia'))
+      ..add(ev('mode', text: 'voice'))
+      ..add(ev('user', id: 2, text: 'lagi'))
+      ..add(ev('start', id: 3))
+      ..add(ev('failed', id: 3, text: 'Kuota Sora bulan ini sudah habis.'));
+    await flush();
+    await c.rate(c.state.messages.firstWhere((m) => !m.fromUser), 'up');
+    expect(seen.events, [
+      'attachment {type: image}',
+      'turn {mode: text}',
+      'tool_used {tool: cari_web}',
+      'reply_done',
+      'turn {mode: voice}',
+      'reply_failed {reason: quota}',
+      'reply_rated {rating: up}',
+    ]);
+    expect(seen.events.join(), isNot(contains('rahasia')));
+    await c.close();
+  });
 
   test('a sent message shows at once, then the reply grows and ends', () async {
     expect(cubit.state.messages, isEmpty);

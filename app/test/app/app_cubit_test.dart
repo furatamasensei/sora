@@ -8,6 +8,8 @@ import 'package:sora/features/auth/data/profile.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
+
+import '../support/recording_analytics.dart';
 import 'package:sora/features/todo/data/todo_repository.dart';
 
 class MockAuth extends Mock implements AuthRepository {}
@@ -42,7 +44,7 @@ void main() {
   late MockEngine engine;
   var started = false;
 
-  AppCubit build({bool onboarded = false, Map<String, Object?>? synced, List<String> missing = const [], SubscriptionRepository? subscription}) {
+  AppCubit build({bool onboarded = false, Map<String, Object?>? synced, List<String> missing = const [], SubscriptionRepository? subscription, RecordingAnalytics? analytics}) {
     when(() => settings.pull()).thenAnswer((_) async => synced);
     when(() => engine.setupSteps).thenReturn(missing);
     return AppCubit(
@@ -55,6 +57,7 @@ void main() {
       onboarding: MemFlag(onboarded),
       syncHold: Duration.zero,
       subscription: subscription,
+      analytics: analytics ?? RecordingAnalytics(),
     );
   }
 
@@ -74,6 +77,30 @@ void main() {
     when(() => engine.started).thenAnswer((_) => started);
     when(() => engine.refreshPermissions()).thenAnswer((_) async {});
     when(() => engine.start(any())).thenAnswer((_) async => started = true);
+  });
+
+  test('sign-in, subscription state and quota reach analytics as traits, never the account', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    final sub = MockSubscription();
+    final seen = RecordingAnalytics();
+    when(() => sub.quota()).thenAnswer((_) async => const Quota(active: false, percent: 0));
+    final c = build(onboarded: true, subscription: sub, analytics: seen);
+    await c.start();
+    expect(seen.users, {'platform': platformName, 'subscribed': 'no'});
+    when(() => sub.quota()).thenAnswer((_) async => Quota(active: true, percent: 83, reset: DateTime(2026, 12, 31)));
+    await c.subscribed();
+    expect(seen.users, {'platform': platformName, 'subscribed': 'yes', 'quota_used': '80-99'});
+    await c.signedIn('tok2');
+    expect(seen.events, contains('login'));
+  });
+
+  test('finishing onboarding reaches analytics', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    final seen = RecordingAnalytics();
+    final c = build(analytics: seen);
+    await c.start();
+    await c.finishOnboarding();
+    expect(seen.events, contains('onboarding_complete'));
   });
 
   test('an account without a subscription stops at the subscribe screen until it buys', () async {

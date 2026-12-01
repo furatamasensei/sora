@@ -10,6 +10,10 @@ import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/glasses/bloc/pairing_cubit.dart';
 import 'package:sora/features/glasses/data/glasses_repository.dart';
+
+import 'package:sora/core/analytics.dart';
+
+import '../../support/recording_analytics.dart';
 import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/features/glasses/view/pairing_page.dart';
 import 'package:sora/ui/voice/voice_ring.dart';
@@ -46,13 +50,17 @@ Future<(Offset, Offset)> _layout(WidgetTester t, Size size) async {
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await t.pumpWidget(
-    RepositoryProvider<GlassesRepository>.value(
-      value: MockGlasses(),
+    MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<GlassesRepository>.value(value: MockGlasses()),
+        RepositoryProvider<Analytics>.value(value: const NoAnalytics()),
+      ],
       child: BlocProvider(create: (_) => EngineCubit(mockEngine()), child: const MaterialApp(home: PairingPage())),
     ),
   );
   return (t.getCenter(find.text('QR muncul di sini')), t.getCenter(find.text('Yang dilihat kacamata')));
 }
+
 
 void main() {
   // Same values as core's qr_roundtrip_odd_password: quotes, backslash and non-ASCII survive.
@@ -99,6 +107,18 @@ void main() {
         PairingState(payload: pairingPayload('Rumah', 'pw', 'K7Q2'), paired: true),
       ],
     );
+
+    test('a pairing reaches analytics', () async {
+      final seen = RecordingAnalytics();
+      final c = PairingCubit(repo, pollEvery: const Duration(milliseconds: 10), analytics: seen);
+      await c.makeCode('Rumah', 'pw');
+      lists.add([const PairedGlasses('A', 1), const PairedGlasses('B', 9)]);
+      lists.removeAt(0);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(seen.events, ['glasses_paired']);
+      expect(seen.users, {'glasses': 'yes'});
+      await c.close();
+    });
 
     blocTest<PairingCubit, PairingState>(
       'a refused code shows the server message',

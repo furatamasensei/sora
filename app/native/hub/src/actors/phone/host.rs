@@ -41,6 +41,7 @@ impl Host for PhoneHost {
                     }
                     _ => {}
                 }
+                super::chat::tool(tool);
                 let a = sora_core::agent::activity(tool);
                 log(s);
                 super::chat::activity(a);

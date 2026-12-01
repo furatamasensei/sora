@@ -7,6 +7,7 @@ import 'package:http_cache_file_store/http_cache_file_store.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../src/bindings/bindings.dart';
+import '../core/analytics.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/session_store.dart';
 import '../features/agenda/data/agenda_repository.dart';
@@ -41,6 +42,7 @@ class Services {
     required this.engine,
     required this.subscription,
     required this.store,
+    required this.analytics,
   });
 
   static Future<Services> create() async {
@@ -75,6 +77,7 @@ class Services {
       subscription: SubscriptionRepository(api, sessions),
       // Play Billing on Android; a computer has no store (bought on the phone)
       store: Platform.isAndroid ? PlayStore() : null,
+      analytics: FirebaseAnalyticsSink.forPlatform(),
     );
   }
 
@@ -91,4 +94,5 @@ class Services {
   final Engine engine;
   final SubscriptionRepository subscription;
   final SubscriptionStore? store;
+  final Analytics analytics;
 }

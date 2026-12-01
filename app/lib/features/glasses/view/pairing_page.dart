@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../core/analytics.dart';
 import '../../../core/config.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../assistant/bloc/engine_cubit.dart';
@@ -20,7 +21,7 @@ class PairingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BlocProvider(
-    create: (ctx) => PairingCubit(ctx.read<GlassesRepository>()),
+    create: (ctx) => PairingCubit(ctx.read<GlassesRepository>(), analytics: ctx.read<Analytics>()),
     child: _PairingView(feed: context.read<EngineCubit>().engine.pairFeed),
   );
 }
