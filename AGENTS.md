@@ -27,6 +27,8 @@
   (`flutter build apk` fails in `url_launcher`'s release lint, a lint crash seen on JDK 17; `JAVA_HOME` is set
   user-wide to Temurin JDK 25). Install with `adb install -r app/build/app/outputs/apk/release/app-release.apk`
   (keeps app data; never uninstall).
+- CI changes (`.github/workflows/android-release.yml`): run the job locally first with `tools/ci-local/` (clean
+  ubuntu:24.04 in Docker, same steps) and push a tag only after it ends with `CI-LOCAL: PASS`.
 - `workspace-hack` (cargo hakari) unifies features into the Android build too. Never add a dependency whose
   features pull openssl/`native-tls` (e.g. `ort` defaults): it breaks the Android cross-compile. Use rustls
   features, run `cargo hakari generate`, and check `cargo tree -i openssl-sys --target aarch64-linux-android`

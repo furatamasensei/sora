@@ -19,7 +19,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      CARGO_BUILD_JOBS: 4 # the repo's .cargo/config.toml caps it at 2 for the laptop
+      # 4 rustc + Gradle's 8 GB heap starved the runner ("lost communication", v1.0.0+6); 2 + 2 GB built the same
+      # bundle end to end in a clean ubuntu:24.04 with 5.8 GB (tools/ci-local/)
+      CARGO_BUILD_JOBS: 2
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,6 +78,7 @@ jobs:
         run: >-
           ./gradlew bundleRelease -Ptarget-platform=android-arm,android-arm64
           -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease
+          "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
       # a bundle without the Rust hub opens to a black screen (dlopen "libhub.so" not found): never upload one
       - name: Rust hub in the bundle
         run: unzip -l app/build/app/outputs/bundle/release/app-release.aab | grep -q 'lib/arm64-v8a/libhub.so'
