@@ -52,6 +52,13 @@ jobs:
           printf '%s\nstoreFile=upload.jks\n' "${{ secrets.ANDROID_KEY_PROPERTIES }}" > key.properties
       - run: flutter pub get
         working-directory: app
+      # cargokit reads compileSdk "android-37.0" as an int and fails ('For input string: "37.0"'); the laptop's pub
+      # cache carries the same one-line fix (AGENTS.md)
+      - name: Patch cargokit for compileSdk 37.0
+        run: |
+          f=$(ls "$PUB_CACHE"/hosted/pub.dev/rinf-*/cargokit/gradle/plugin.gradle)
+          sed -i 's/compileSdkVersion.substring(8) as int/compileSdkVersion.substring(8).tokenize(".")[0] as int/' $f
+          grep -q 'substring(8).tokenize(".")\[0\] as int' $f
       # gradlew is gitignored (Flutter writes it): configure only, so the wrapper exists before the Gradle build
       - run: flutter build apk --config-only
         working-directory: app
