@@ -13,6 +13,7 @@ import '../../../core/widgets/readable.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../assistant/engine/assist_bridge.dart';
 import '../../auth/view/widgets/avatar.dart';
+import '../../subscription/view/usage_row.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -40,6 +41,7 @@ class SettingsPage extends StatelessWidget {
                       trailing: const Icon(TablerIcons.chevronRight),
                       onTap: () => context.push('/profile'),
                     ),
+                    const UsageRow(),
                   ],
                 ),
                 _Group(

@@ -56,9 +56,9 @@
 **Goal**: Settings shows "Pemakaian" with a bar and percent only.
 **Independent test**: `persen: 37` → bar ≈ 0.37 and "37%"; `/quota` body has only `aktif`, `persen`, `reset`.
 
-- [ ] T024 [US3] Failing server test: `/quota` keys are exactly `aktif`, `persen`, `reset`; `persen` capped at 100 (data-model.md `usage.usd` rule) in server/src/play.rs
-- [ ] T025 [P] [US3] Failing widget test in app/test/features/settings/usage_row_test.dart, then add the "Pemakaian" row (`LinearProgressIndicator` + "NN%") to app/lib/features/settings/view/settings_page.dart using `SubscriptionRepository.quota()`
-- [ ] T026 [P] [US3] App snackbar for 402 `kode: kuota` with the `blocked` wording (date) in the dio interceptor (app/lib/app/services.dart)
+- [X] T024 [US3] Failing server test: `/quota` keys are exactly `aktif`, `persen`, `reset`; `persen` capped at 100 (data-model.md `usage.usd` rule) in server/src/play.rs
+- [X] T025 [P] [US3] Failing widget test in app/test/features/settings/usage_row_test.dart, then add the "Pemakaian" row (`LinearProgressIndicator` + "NN%") to app/lib/features/settings/view/settings_page.dart using `SubscriptionRepository.quota()`
+- [X] T026 [P] [US3] App snackbar for 402 `kode: kuota` with the `blocked` wording (date) in the dio interceptor (app/lib/app/services.dart)
 
 ## Phase 6: User Story 4 - Status mengikuti Google langsung (P2)
 
