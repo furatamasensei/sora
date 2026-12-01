@@ -16,11 +16,13 @@ resolver = "2"
 
 # Add triples corresponding to platforms commonly used by developers here.
 # https://doc.rust-lang.org/rustc/platform-support.html
+# Without platforms, hakari skips every target-specific dependency (reqwest's tokio is one): the server then built
+# tokio with "fs" and every other crate without, so each switch rebuilt the tree as a new copy in target/.
+# The targets this workspace builds: the laptop, the phone, and Linux (the server image, CI).
 platforms = [
-    # "x86_64-unknown-linux-gnu",
-    # "x86_64-apple-darwin",
-    # "aarch64-apple-darwin",
-    # "x86_64-pc-windows-msvc",
+    "x86_64-pc-windows-msvc",
+    "aarch64-linux-android",
+    "x86_64-unknown-linux-gnu",
 ]
 
 # Write out exact versions rather than a semver range. (Defaults to false.)
