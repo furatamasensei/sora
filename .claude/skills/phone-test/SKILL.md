@@ -19,7 +19,7 @@ A bug report about the installed app: reproduce on what is installed first (no b
 
 | Need | Do |
 |------|----|
-| New code on a Play-installed phone, keep data | bump `version:` in `app/pubspec.yaml`, merge, push a `v*` tag: the `android-release` workflow uploads to internal testing (~30 min); the user updates from Play |
+| New code on a Play-installed phone, keep data | bump `version:` in `app/pubspec.yaml` and merge to main: the `android-release` workflow uploads to internal testing (~30 min); the user updates from Play |
 | UI/Dart change, keep data | one `flutter run -d <serial>` in the background + Dart MCP hot reload (root `AGENTS.md` build rules first) |
 | Release behaviour (no debug demo data, real signing) | `cd app/android && FLUTTER_ROOT='C:\Users\donny\dev\flutter' ./gradlew assembleRelease -Ptarget-platform=android-arm64 -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease` |
 
@@ -31,7 +31,7 @@ Install with `adb install -r <apk>` (keeps data). Never uninstall on your own.
 | Install / run symptom | Cause | Fix |
 |---|---|---|
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE ... signatures do not match` | installed copy came from Play (`dumpsys package org.atomiklabs.sora` → `installerPackageName=com.android.vending`), signed by the Play app-signing key | ask the user: update through Play internal testing (keeps data) or uninstall (wipes data) |
-| Sign-in: `masuk Google gagal: canceled [16] Account reauth failed` | the signing cert's SHA-1 is not on an Android OAuth client in project sora-516305 | debug key `82:7B:D1:41:...:8F:CB`, upload key `DE:8F:B5:E5:...:1D:79`; the user adds the client in Cloud Console |
+| Sign-in: `masuk Google gagal: canceled [16] Account reauth failed` | the signing cert's SHA-1 is not on an Android OAuth client in project sora-516305 | debug key `82:7B:D1:41:...:8F:CB`, upload key `DE:8F:B5:E5:...:1D:79`, Play app-signing key (Play installs) `F5:AC:5D:B9:...:D9:C0`; GMS logs `UNREGISTERED_ON_API_CONSOLE`. Adding the SHA in Firebase does not create the client: the user adds an Android OAuth client in Cloud Console |
 | Sign-in: `token google ditolak: InvalidAudience` | the deployed server's `GOOGLE_CLIENT_IDS` lacks the app's `webClientId` | compare `az containerapp show -n sorarin-api -g sorarin` env with `app/lib/core/config.dart` |
 | Copy step fails `PathExistsException` / errno 183 in `compileFlutterBuild*` | two Gradle builds share `app/build` | check `GradleWrapperMain` processes, wait for the other build, rerun |
 

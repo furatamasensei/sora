@@ -1,10 +1,13 @@
-# Builds the signed release bundle and uploads it to Play internal testing. Runs on a version tag (v1.0.0+3):
-# bump `version:` in app/pubspec.yaml first, Play refuses a versionCode it has already seen.
+# Builds the signed release bundle and uploads it to Play internal testing. Runs when a new `version:` in
+# app/pubspec.yaml lands on main (Play refuses a versionCode it has already seen); the GitHub Release step then tags
+# it (v1.0.0+9). Rerun a failed release with workflow_dispatch on main.
+# Runs on main, never on a tag: a cache saved by a tag run is visible to that tag only, so every release missed.
 name: android-release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [app/pubspec.yaml]
   workflow_dispatch:
 
 concurrency:
@@ -15,7 +18,30 @@ permissions:
   contents: write # the GitHub Release that keeps each version's notes
 
 jobs:
+  # a pubspec change without a new version (a dependency) stops here: the tag v<version> already exists
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: app/pubspec.yaml
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(sed -n 's/^version: *//p' app/pubspec.yaml)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh api "repos/${{ github.repository }}/git/ref/tags/$tag" >/dev/null 2>&1; then new=false; else new=true; fi
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "### $tag new: $new" >> "$GITHUB_STEP_SUMMARY"
+
   internal:
+    needs: version
+    if: needs.version.outputs.new == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -23,11 +49,22 @@ jobs:
       # bundle end to end in a clean ubuntu:24.04 with 5.8 GB (tools/ci-local/)
       CARGO_BUILD_JOBS: 2
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the previous tag, for the changelog
+      # The Rust hub (libhub.so per ABI, ~60 MB each) only changes with the Rust sources: on a hit, cargo and the disk
+      # clean-up are skipped (~18 of the 35 minutes). The key lists every crate the hub builds from.
+      - id: hub
+        uses: actions/cache@v4
+        with:
+          path: app/build/rinf/jniLibs/release
+          key: hub-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml', 'app/native/hub/**', 'core/**', 'protocol/**', 'host/**', 'workspace-hack/**', 'vendor/**', '.github/workflows/android-release.yml') }}
       # the private-repo runner has a 14 GB SSD and this job writes ~15 GB (NDK, Gradle caches, two Rust ABIs:
       # measured from an empty volume with tools/ci-local); v1.0.0+6/+7 died mid-build ("lost communication").
       # Remove preinstalled software this job never uses; the free space lands in the step summary, which survives
       # a dying runner.
       - name: Free disk
+        if: steps.hub.outputs.cache-hit != 'true'
         run: |
           before=$(df -h / | tail -1)
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost \
@@ -36,9 +73,6 @@ jobs:
           sudo docker image prune --all --force >/dev/null 2>&1 || true
           echo "### Disk: before \`$before\` / after \`$(df -h / | tail -1)\`" >> "$GITHUB_STEP_SUMMARY"
           df -h /
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # the previous tag, for the changelog
       # Play's "what's new" (en-US, id-ID): the commits since the previous version tag, rewritten for users by an
       # LLM (~USD 0.0006 a release), its opening line unlike every earlier release's (kept in GitHub Releases);
       # a generic note naming the version if it fails
@@ -50,7 +84,7 @@ jobs:
           prev=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
           gh api --paginate repos/${{ github.repository }}/releases -q '[.[].body]' | jq -s add > previous.json
           git log --no-merges --format='%s' ${prev:+$prev..}HEAD |
-            python3 .github/scripts/whatsnew.py whatsnew "${{ github.ref_name }}" previous.json
+            python3 .github/scripts/whatsnew.py whatsnew "${{ needs.version.outputs.tag }}" previous.json
           mv whatsnew/release.md release.md
       - uses: actions/setup-java@v4
         with:
@@ -59,7 +93,15 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.50.1
-          cache: true
+          # no SDK cache: it is 1.6 GB and restores no faster than the download (52 s); pub (122 MB) is cached below
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.PUB_CACHE }}
+          key: pub-${{ hashFiles('app/pubspec.lock') }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/rinf
+          key: rinf-cli-8.11.0
       - name: Upload key
         working-directory: app/android
         run: |
@@ -71,7 +113,7 @@ jobs:
       - name: Rinf bindings
         working-directory: app
         run: |
-          cargo install rinf_cli --version 8.11.0 --locked
+          command -v rinf >/dev/null || cargo install rinf_cli --version 8.11.0 --locked
           rinf gen
           test -f lib/src/bindings/bindings.dart
       # cargokit reads compileSdk "android-37.0" as an int and fails ('For input string: "37.0"'); the laptop's pub
@@ -91,6 +133,7 @@ jobs:
         run: >-
           ./gradlew bundleRelease -Ptarget-platform=android-arm,android-arm64
           -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease
+          ${{ steps.hub.outputs.cache-hit == 'true' && '-x :rinf:cargokitCargoBuildHubRelease' || '' }}
           "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
       # a bundle without the Rust hub opens to a black screen (dlopen "libhub.so" not found): never upload one
       - name: Rust hub in the bundle
@@ -104,7 +147,8 @@ jobs:
           whatsNewDirectory: whatsnew
           status: completed
       - name: GitHub Release (the next release's opening history)
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" --title "${{ github.ref_name }}" --notes-file release.md --prerelease
+        run: >-
+          gh release create "${{ needs.version.outputs.tag }}" --target "${{ github.sha }}"
+          --title "${{ needs.version.outputs.tag }}" --notes-file release.md --prerelease
