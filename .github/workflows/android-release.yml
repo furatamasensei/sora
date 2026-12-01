@@ -52,12 +52,14 @@ jobs:
           printf '%s\nstoreFile=upload.jks\n' "${{ secrets.ANDROID_KEY_PROPERTIES }}" > key.properties
       - run: flutter pub get
         working-directory: app
+      # gradlew is gitignored (Flutter writes it): configure only, so the wrapper exists before the Gradle build
+      - run: flutter build appbundle --config-only
+        working-directory: app
       # arm64 + armv7 only (no x86 phones to serve); lint skipped: its release check crashes in url_launcher
       - name: Build bundle
         working-directory: app/android
-        # cargokit runs Dart from $FLUTTER_ROOT; without it the Rust build is skipped silently (AGENTS.md)
+        # cargokit runs Dart from $FLUTTER_ROOT (AGENTS.md); flutter-action sets it, the check below proves it
         run: >-
-          FLUTTER_ROOT="$(dirname "$(dirname "$(which flutter)")")"
           ./gradlew bundleRelease -Ptarget-platform=android-arm,android-arm64
           -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease
       # a bundle without the Rust hub opens to a black screen (dlopen "libhub.so" not found): never upload one
