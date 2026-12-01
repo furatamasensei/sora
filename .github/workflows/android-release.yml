@@ -1,0 +1,52 @@
+# Builds the signed release bundle and uploads it to Play internal testing. Runs on a version tag (v1.0.0+3):
+# bump `version:` in app/pubspec.yaml first, Play refuses a versionCode it has already seen.
+name: android-release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  internal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: 4 # the repo's .cargo/config.toml caps it at 2 for the laptop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          cache: true
+      - name: Upload key
+        working-directory: app/android
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > app/upload.jks
+          printf '%s\nstoreFile=upload.jks\n' "${{ secrets.ANDROID_KEY_PROPERTIES }}" > key.properties
+      - run: flutter pub get
+        working-directory: app
+      # arm64 + armv7 only (no x86 phones to serve); lint skipped: its release check crashes in url_launcher
+      - name: Build bundle
+        working-directory: app/android
+        run: >-
+          ./gradlew bundleRelease -Ptarget-platform=android-arm,android-arm64
+          -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease
+      - uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: org.atomiklabs.sora
+          releaseFiles: app/build/app/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
