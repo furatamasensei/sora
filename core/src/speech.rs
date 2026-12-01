@@ -32,10 +32,11 @@ fn scores(v: &Value) -> Option<(f32, f32)> {
     Some((segs.iter().map(|s| f(s, "no_speech_prob")).fold(0.0, f32::max), segs.iter().map(|s| f(s, "avg_logprob")).fold(0.0, f32::min)))
 }
 
-/// `POST {base}/audio/transcriptions` with an audio file as it is (mp3, m4a, ogg, wav, webm…).
+/// `POST {base}/audio/transcriptions` with an audio file as it is (mp3, m4a, ogg, wav, webm…). `verbose_json`: its
+/// `duration` is what the Sorarin server charges the account for.
 pub fn transcribe_file(http: &dyn Http, e: &Endpoint, bytes: &[u8], filename: &str, mime: &str) -> Result<String, String> {
     let url = format!("{}/audio/transcriptions", e.url);
-    let fields = [("model", e.model.as_str()), ("response_format", "json"), ("temperature", "0")];
+    let fields = [("model", e.model.as_str()), ("response_format", "verbose_json"), ("temperature", "0")];
     let (ct, body) = multipart(&fields, ("file", filename, mime, bytes));
     let auth = format!("Bearer {}", e.key);
     let v = json_reply(&url, http.send("POST", &url, &[("Authorization", &auth), ("User-Agent", UA), ("Content-Type", &ct)], &body))?;
@@ -132,6 +133,24 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_audio_file_asks_for_its_length_so_the_server_can_charge_it() {
+        struct Seen(std::sync::Mutex<String>);
+        impl Http for Seen {
+            fn send(&self, _: &str, _: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+                *self.0.lock().unwrap() = String::from_utf8_lossy(body).into_owned();
+                Ok((200, br#"{"text":" halo ","duration":12.5}"#.to_vec()))
+            }
+            fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+                unreachable!()
+            }
+        }
+        let net = Seen(Default::default());
+        let e = Endpoint { provider: "GROQ".into(), url: "https://g".into(), key: "k".into(), model: "whisper-large-v3".into() };
+        assert_eq!(transcribe_file(&net, &e, b"ID3", "a.mp3", "audio/mpeg").unwrap(), "halo");
+        assert!(net.0.lock().unwrap().contains("verbose_json"));
+    }
 
     #[test]
     fn scores_take_the_least_sure_segment() {

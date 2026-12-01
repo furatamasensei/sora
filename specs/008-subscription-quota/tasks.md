@@ -42,12 +42,12 @@
 **Goal**: real cost of every AI call is recorded; AI refused at `QUOTA_USD` until the period renews.
 **Independent test**: quickstart.md metering + quota bullets.
 
-- [ ] T019 [US2] Failing tests in server/src/meter.rs: OpenRouter JSON `usage.cost`; SSE stream split across chunks with the usage chunk last → cost found and bytes unchanged; Groq `duration` 3.2 → billed 10 s, 65 → 65 s at $0.111/h; missing duration → request bytes/32000; Tavily basic $0.008, advanced $0.016; non-2xx without cost → 0
-- [ ] T020 [US2] Implement server/src/meter.rs (prices as constants with source + date 2026-12-01) and the stream tap (`futures_util::StreamExt::map`)
-- [ ] T021 [US2] Failing tests then wire metering into `forward` in server/src/main.rs: force `usage.include=true` in OpenRouter JSON bodies; pre-check `usage_get` ≥ `quota_usd` → `402 {"error":"kuota habis","kode":"kuota","reset":"YYYY-MM-DD"}` (WIB date of period end); after reply `usage_add` (data-model.md `usage.period_end` = current subscription expiry); `FREE_SUBS` not metered; non-AI routes unaffected
-- [ ] T022a [US2] Failing test then TTS exemption in `forward` (server/src/main.rs): a TTS request whose only user text equals a contracts/refusals.md line passes the gate and quota, unmetered; any other text is still refused
-- [ ] T022 [US2] Close `opencode` and `groq chat/completions` in server/src/proxy.rs and update its test
-- [ ] T023 [P] [US2] Switch `transcribe_file` to `verbose_json` in core/src/speech.rs (reads `text` only) and adjust its test
+- [X] T019 [US2] Failing tests in server/src/meter.rs: OpenRouter JSON `usage.cost`; SSE stream split across chunks with the usage chunk last → cost found and bytes unchanged; Groq `duration` 3.2 → billed 10 s, 65 → 65 s at $0.111/h; missing duration → request bytes/32000; Tavily basic $0.008, advanced $0.016; non-2xx without cost → 0
+- [X] T020 [US2] Implement server/src/meter.rs (prices as constants with source + date 2026-12-01) and the stream tap (`futures_util::StreamExt::map`)
+- [X] T021 [US2] Failing tests then wire metering into `forward` in server/src/main.rs: force `usage.include=true` in OpenRouter JSON bodies; pre-check `usage_get` ≥ `quota_usd` → `402 {"error":"kuota habis","kode":"kuota","reset":"YYYY-MM-DD"}` (WIB date of period end); after reply `usage_add` (data-model.md `usage.period_end` = current subscription expiry); `FREE_SUBS` not metered; non-AI routes unaffected
+- [X] T022a [US2] Failing test then TTS exemption in `forward` (server/src/main.rs): a TTS request whose only user text equals a contracts/refusals.md line passes the gate and quota, unmetered; any other text is still refused
+- [X] T022 [US2] Close `opencode` and `groq chat/completions` in server/src/proxy.rs and update its test
+- [X] T023 [P] [US2] Switch `transcribe_file` to `verbose_json` in core/src/speech.rs (reads `text` only) and adjust its test
 
 **Checkpoint**: quota enforced; renewal (new expiry) resets to 0.
 
