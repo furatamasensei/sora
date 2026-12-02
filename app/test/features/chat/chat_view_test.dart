@@ -520,5 +520,7 @@ void main() {
 
     await t.pump(const Duration(milliseconds: 250));
     expect(actionsFade.opacity.value, 1.0);
+    // the buttons sit under the reply's start, not centred across the chat
+    expect(t.getTopLeft(copyFinder).dx, lessThanOrEqualTo(t.getTopLeft(find.text('Halo', findRichText: true)).dx));
   });
 }

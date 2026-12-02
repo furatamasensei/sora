@@ -419,12 +419,14 @@ class _SmoothReveal extends StatefulWidget {
     required this.child,
     this.slideBegin = Offset.zero,
     this.axisAlignment = -1.0,
+    this.centered = false,
   });
 
   final bool shown;
   final Widget? child;
   final Offset slideBegin;
   final double axisAlignment;
+  final bool centered; // across: the start of the column by default, like everything in a reply
 
   @override
   State<_SmoothReveal> createState() => _SmoothRevealState();
@@ -478,7 +480,7 @@ class _SmoothRevealState extends State<_SmoothReveal> with SingleTickerProviderS
     if (content == null) return const SizedBox.shrink();
     return SizeTransition(
       sizeFactor: _curve,
-      alignment: Alignment(0, widget.axisAlignment),
+      alignment: AlignmentDirectional(widget.centered ? 0 : -1, widget.axisAlignment),
       child: FadeTransition(
         opacity: _curve,
         child: widget.slideBegin == Offset.zero
@@ -1092,6 +1094,7 @@ class _ListeningIndicator extends StatelessWidget {
     return _SmoothReveal(
       shown: voice && !writing && listening,
       slideBegin: const Offset(0, 0.25),
+      centered: true,
       child: voice
           ? Padding(
               padding: const EdgeInsets.only(bottom: 8),
