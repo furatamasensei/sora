@@ -13,6 +13,7 @@ import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/chat/data/sessions_repository.dart';
 import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/features/home/view/home_page.dart';
+import 'package:sora/features/home/view/home_shell.dart';
 import 'package:sora/features/home/view/widgets/home_drawer.dart';
 import 'package:sora/features/todo/data/todo_repository.dart';
 
@@ -22,7 +23,7 @@ class _Sessions extends Mock implements SessionsRepository {}
 
 class _Todo extends Mock implements TodoRepository {}
 
-class _Engine extends Engine {
+class FakeEngine extends Engine {
   @override
   List<DeviceStatus> get devices => const [];
   @override
@@ -82,13 +83,13 @@ Future<void> pumpHome(WidgetTester t) async {
       child: MultiBlocProvider(
         providers: [
           BlocProvider<AppCubit>.value(value: app),
-          BlocProvider<EngineCubit>(create: (_) => EngineCubit(_Engine())),
+          BlocProvider<EngineCubit>(create: (_) => EngineCubit(FakeEngine())),
         ],
         child: MaterialApp(
           localizationsDelegates: flutterMaterialDelegates,
           supportedLocales: appLocales,
           locale: const Locale('id'),
-          home: const HomePage(),
+          home: const HomeShell(location: '/', child: HomePage()),
         ),
       ),
     ),

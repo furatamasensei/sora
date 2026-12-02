@@ -4,49 +4,34 @@
 // listen to the engine's ~10 snapshots a second; the chat has its own cubit.
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/app_cubit.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../l10n/l10n.dart';
-import '../../assistant/engine/engine_texts.dart';
 import '../../../core/widgets/device_icon.dart';
 import '../../../core/widgets/theme_switch.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../auth/view/widgets/avatar.dart';
 import '../../chat/bloc/chat_cubit.dart';
-import '../../chat/data/sessions_repository.dart';
 import '../../chat/view/chat_view.dart';
 import '../../todo/view/todo_lists_page.dart';
-import '../../../core/analytics.dart';
 import 'widgets/enroll_view.dart';
 import 'widgets/home_drawer.dart';
 
+/// The chat page. The menu, the chat's cubit and the permissions prompt live in [HomeShell] around it.
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    // every app start opens a new, empty conversation (old ones are in the drawer)
-    create: (context) => ChatCubit(rate: context.read<SessionsRepository>().rate, analytics: context.read<Analytics>()),
-    child: BlocListener<AppCubit, AppState>(
-      // a later launch with permissions missing opens their page once
-      listenWhen: (a, b) => b.askPermissions && !a.askPermissions,
-      listener: (context, _) {
-        context.read<AppCubit>().permissionsAsked();
-        context.push('/permissions');
-      },
-      child: BlocSelector<EngineCubit, EngineState, bool>(
-        selector: (s) => s.view != null && s.view!.enrollStep > 0 && s.view!.aiMissing.isEmpty,
-        builder: (context, enrolling) => enrolling
-            ? BlocBuilder<EngineCubit, EngineState>(
-                builder: (context, s) => EnrollView(state: s, engine: context.read<EngineCubit>().engine),
-              )
-            : const _Home(),
-      ),
-    ),
+  Widget build(BuildContext context) => BlocSelector<EngineCubit, EngineState, bool>(
+    selector: (s) => s.view != null && s.view!.enrollStep > 0 && s.view!.aiMissing.isEmpty,
+    builder: (context, enrolling) => enrolling
+        ? BlocBuilder<EngineCubit, EngineState>(
+            builder: (context, s) => EnrollView(state: s, engine: context.read<EngineCubit>().engine),
+          )
+        : const _Home(),
   );
 }
 
@@ -69,11 +54,9 @@ class _HomeState extends State<_Home> {
 
   @override
   Widget build(BuildContext context) {
-    engineTexts = context.l10n; // the engine's own texts (notifications, status lines) follow this language too
-    // Expanded: the menu is a panel beside the content instead of a drawer over it. Pages still open on top of
-    // home with `push`: they are full pages with their own app bar and back button (a shell route would nest two
-    // Scaffolds and duplicate every page's chrome for no gain).
+    // Expanded: the menu is a panel beside every page (HomeShell), so home is just the screen.
     final panel = WindowSize.of(context) == WindowSize.expanded;
+    if (panel) return _screen(menu: false);
     return ValueListenableBuilder(
       valueListenable: _drawer,
       // Back closes the menu first
@@ -82,15 +65,7 @@ class _HomeState extends State<_Home> {
         onPopInvokedWithResult: (popped, _) => popped ? null : _drawer.hideDrawer(),
         child: child!,
       ),
-      child: panel
-          ? Row(
-              children: [
-                SizedBox(width: 288, child: HomeDrawer(controller: _drawer, permanent: true)),
-                VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
-                Expanded(child: _screen(menu: false)),
-              ],
-            )
-          : SlidingDrawer(controller: _drawer, drawer: HomeDrawer(controller: _drawer), child: _screen(menu: true)),
+      child: SlidingDrawer(controller: _drawer, drawer: HomeDrawer(controller: _drawer), child: _screen(menu: true)),
     );
   }
 
@@ -244,7 +219,7 @@ class _TopBar extends StatelessWidget {
           IconButton(
             tooltip: context.l10n.shellProfile,
             icon: Avatar(context.select((AppCubit c) => c.state.profile), radius: 16),
-            onPressed: () => context.push('/profile'),
+            onPressed: () => openPage(context, '/profile'),
           ),
         ],
       ),

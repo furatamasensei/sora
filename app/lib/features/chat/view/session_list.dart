@@ -2,8 +2,10 @@
 // read again each time the drawer opens. Hidden when the list cannot be read (signed out with own API keys, offline).
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/layout/window_size.dart';
 import '../../../l10n/l10n.dart';
 import '../../home/view/widgets/home_drawer.dart' show DrawerTile;
 import '../bloc/chat_cubit.dart';
@@ -74,6 +76,8 @@ class _SessionListState extends State<SessionList> {
                 onTap: () {
                   chat.open(s.id);
                   widget.drawer.hideDrawer();
+                  // the panel beside another page: the conversation shows on home
+                  if (WindowSize.of(context) == WindowSize.expanded) GoRouter.maybeOf(context)?.go('/');
                 },
               ),
             ],
