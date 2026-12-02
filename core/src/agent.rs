@@ -821,6 +821,13 @@ mod tests {
     }
 
     #[test]
+    fn activity_is_a_code_the_app_translates() {
+        assert_eq!(activity("cari_web"), "activity.web_search");
+        assert_eq!(activity("browser_kembali"), "activity.back");
+        assert_eq!(activity("tool_baru"), "activity.working");
+    }
+
+    #[test]
     fn a_draft_is_sent_only_after_the_user_answered_and_only_once() {
         let mut a = Agent::new(cfg());
         let send = json!({"draft": "d1", "confirmed": true});
