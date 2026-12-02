@@ -15,3 +15,5 @@ __pycache__/
 
 # root tooling (husky + commitlint)
 /node_modules/
+# Firebase client config: per deployment, kept out of the public repo
+app/android/app/google-services.json

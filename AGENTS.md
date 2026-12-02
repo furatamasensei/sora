@@ -9,10 +9,10 @@
   (`gh pr merge <n> --merge --delete-branch`, `git branch -D`, `git worktree remove`). At rest only `main` and branches
   with live unmerged work remain. Prove the work is in main first (`git cherry origin/main <branch>` has no `+`).
 - When resolving PR review comments, load the `resolving-review-comments` skill: read every thread, fix or answer each finding, reply with the commit, then resolve. Never resolve an unaddressed thread.
-- Commit messages follow Conventional Commits (`feat(server): ...`, `fix(app): ...`, `ci: ...`), enforced by a
+- Commit messages follow Conventional Commits (`feat(app): ...`, `fix(core): ...`, `ci: ...`), enforced by a
   husky `commit-msg` hook (commitlint). Run `npm install` once in the repo root after cloning to install the hook.
 - Subagents: use them for independent, parallelizable work when faster. Run the smallest capable model, never larger than the parent (Opus 5.5 → Sonnet 5.5; DeepSeek V4 Pro → DeepSeek V4.1 Flash; Sonnet 5.5 → same; DeepSeek V4.1 Flash → same). Each prompt states name, role, context, goal, constraints, verification and report; review every result yourself.
-- Tell every subagent that skills are available and must be used: it should invoke the relevant skill (OpenCode `skill` tool) before working, including the Laravel Rust skills in `.agents/skills/` and any other installed skill. Never assume a subagent knows the framework or the project conventions.
+- Tell every subagent that skills are available and must be used: it should invoke the relevant skill (OpenCode `skill` tool) before working, including the skills in `.agents/skills/` and any other installed skill. Never assume a subagent knows the framework or the project conventions.
 - Match the model to the job: read-only file checks, searching and reconnaissance use the provider's lowest tier (Claude → Haiku, DeepSeek → V4.1 Flash 1017); implementation and execution default to DeepSeek V4.1 Flash 1017, with Sonnet 5.5 as fallback when it is unavailable. Never spend the parent's high tier on plain file reading.
 - DeepSeek V4.1 Flash 1017 is reachable through the OpenCode CLI on the Go subscription; run the executor default there and use Sonnet 5.5 only when it is unavailable.
 - Depth: at most 3 levels total (root → subagent → sub-subagent); the bottom level reports back and must not spawn further. A child may split only when its files are independent and its task is smaller than the parent's remaining work. One file/module has one owner at each level, and the parent owns integration and reviews every child result.
@@ -56,19 +56,19 @@
   packages → `.config/hakari.toml` platforms + `cargo hakari generate`; an env var a build script watches; a build
   script watching a file that never exists, as ort-sys did → `vendor/ort-sys`), never by cleaning `target/`.
 - **Batch verification: do not run `cargo check/build/test` after every edit.** Finish a coherent change, then run ONE `cargo check` plus only the affected tests once, right before opening the PR — not before each commit. Commit freely without rebuilding; the PR is the single verification gate. The existing build is reused; iterate only when that gate fails. Run cargo from PowerShell (Git Bash's coreutils `/usr/bin/link` shadows MSVC `link.exe`, so build scripts fail to link) and run only the affected tests (`cargo test -p <pkg> --lib <module>::` or `--test <file>`).
-  - Main tree: dependencies are already built. Measured on `sorarin-server`: every test binary after a change in two
+  - Main tree: dependencies are already built. Measured on the former server crate: every test binary after a change in two
     workspace crates 82 s, with no change 2 s, 429 crates `Fresh`.
   - Anywhere else (a git worktree, a `git archive` snapshot, a subagent with `isolation: worktree`): never an empty
     target dir, which rebuilds every dependency (11+ min). Point it at the main tree's target and give each workspace
     crate the run compiles its own unit hash, so it never overwrites the main tree's artifacts (no file edits):
     ```powershell
     $env:CARGO_TARGET_DIR = "C:\Users\donny\dev\sorarin\target"
-    cargo test -p sorarin-server --lib actions:: `
-      --config "profile.dev.package.sorarin-server.codegen-units=255" `
+    cargo test -p sora-core --lib net:: `
+      --config "profile.dev.package.sora-core.codegen-units=255" `
       --config "profile.dev.package.workspace-hack.codegen-units=255"
     ```
     Measured: 38 s, 427 crates `Fresh`, and the main tree stayed all `Fresh` (2 s) afterwards. Add a `--config` line
-    for each other workspace crate in the run's graph (`protocol`, `sora-core`, `sora-host`, `desktop`, `hub`).
+    for each other workspace crate in the run's graph (`protocol`, `sora-host`, `desktop`, `hub`).
     Without the `workspace-hack` line the main tree's next build was `Dirty` and rebuilt for 82 s.
   - Check with `-v`: dependencies print `Fresh`, and workspace crates print `Compiling` with no `Dirty` line. A `Dirty`
     line means a workspace crate still shares the main tree's hash: stop and add its `--config` line.

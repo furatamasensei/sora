@@ -1,30 +1,6 @@
 {
   "version": 2,
   "skills": {
-    "auth-and-authorization": {
-      "source": "laravel/rust",
-      "commit": "af5a71e6cc376e17101377af2498388d3012c1b6",
-      "sourceType": "github",
-      "skillPath": ".agents/skills/auth-and-authorization/SKILL.md",
-      "computedHash": "6f504b3a5c2c2d2574ba9719429946dd47ff8870a66b0021a4d263683c3a3b6f",
-      "installMode": "copy"
-    },
-    "database-and-models": {
-      "source": "laravel/rust",
-      "commit": "af5a71e6cc376e17101377af2498388d3012c1b6",
-      "sourceType": "github",
-      "skillPath": ".agents/skills/database-and-models/SKILL.md",
-      "computedHash": "645c37a280816c435d7abdfb4d3eb1e2d6318a1879d78148cce62fcf19f6da5d",
-      "installMode": "copy"
-    },
-    "inertia-frontend": {
-      "source": "laravel/rust",
-      "commit": "af5a71e6cc376e17101377af2498388d3012c1b6",
-      "sourceType": "github",
-      "skillPath": ".agents/skills/inertia-frontend/SKILL.md",
-      "computedHash": "39bc071ddfc5b955e428f15ae35ac99c5890d5b4015e23124bc1e90573049bd6",
-      "installMode": "copy"
-    },
     "neon": {
       "source": "neondatabase/agent-skills",
       "commit": "d3601d9e1f9398b96a1ee25047bafba5f04199eb",
@@ -38,38 +14,6 @@
       "sourceType": "github",
       "skillPath": "skills/neon-postgres/SKILL.md",
       "computedHash": "0e1db49f25e9208cb24fa2084a542d52d60a85c09271b915acc3dad6901de6a0"
-    },
-    "queues-and-workflows": {
-      "source": "laravel/rust",
-      "commit": "af5a71e6cc376e17101377af2498388d3012c1b6",
-      "sourceType": "github",
-      "skillPath": ".agents/skills/queues-and-workflows/SKILL.md",
-      "computedHash": "7b9f730553ba98e07f4897306ae83a0a34353c736e30acbffa62d3d4a865b582",
-      "installMode": "copy"
-    },
-    "testing-laravel-rust-apps": {
-      "source": "laravel/rust",
-      "commit": "af5a71e6cc376e17101377af2498388d3012c1b6",
-      "sourceType": "github",
-      "skillPath": ".agents/skills/testing-laravel-rust-apps/SKILL.md",
-      "computedHash": "c66e198967be1f5f6c866c5133815f87d88a99245b73276bb1654f811f6350a4",
-      "installMode": "copy"
-    },
-    "validation-and-input": {
-      "source": "laravel/rust",
-      "commit": "af5a71e6cc376e17101377af2498388d3012c1b6",
-      "sourceType": "github",
-      "skillPath": ".agents/skills/validation-and-input/SKILL.md",
-      "computedHash": "82826c007a6c5aa08cf462c5bf9eb6cadd8602f059efd9de853fa978c713fc16",
-      "installMode": "copy"
-    },
-    "writing-laravel-rust-apps": {
-      "source": "laravel/rust",
-      "commit": "af5a71e6cc376e17101377af2498388d3012c1b6",
-      "sourceType": "github",
-      "skillPath": ".agents/skills/writing-laravel-rust-apps/SKILL.md",
-      "computedHash": "86a125e75f78bb1a95069e4d6f858109da94bdf2a8fa96ecebd3e939c7317d45",
-      "installMode": "copy"
     }
   }
 }

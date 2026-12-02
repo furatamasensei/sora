@@ -1,5 +1,5 @@
 {
-  "name": "sorarin-repo",
+  "name": "sora-repo",
   "private": true,
   "description": "Repo tooling only: Conventional Commits enforced by a commit-msg hook (husky + commitlint).",
   "scripts": {

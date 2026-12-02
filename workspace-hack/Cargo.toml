@@ -20,222 +20,134 @@ base64 = { version = "0.23" }
 bytemuck = { version = "1", default-features = false, features = ["align_offset", "derive", "extern_crate_alloc", "min_const_generics"] }
 byteorder = { version = "1" }
 crc32fast = { version = "1" }
-crossbeam-utils = { version = "0.8" }
-either = { version = "1", features = ["use_std"] }
-futures-channel = { version = "0.3", default-features = false, features = ["sink", "std"] }
-futures-io = { version = "0.3" }
-futures-util = { version = "0.3", default-features = false, features = ["async-await-macro", "channel", "io", "sink"] }
+either = { version = "1", default-features = false, features = ["use_std"] }
 getrandom-6f8ce4dd05d13bba = { package = "getrandom", version = "0.2", default-features = false, features = ["js", "rdrand"] }
-hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["default-hasher"] }
-hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
 http = { version = "1" }
 httparse = { version = "1" }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
-indexmap = { version = "2", features = ["serde"] }
-jiff = { version = "1", features = ["serde", "tzdb-bundle-always"] }
-jiff-core = { version = "1", default-features = false, features = ["std", "tz-fat"] }
 libc = { version = "0.2" }
 log = { version = "0.4", default-features = false, features = ["std"] }
 memchr = { version = "2" }
 ndarray = { version = "0.17" }
-num-bigint = { version = "0.4" }
 num-complex = { version = "0.4", features = ["serde"] }
 num-integer = { version = "0.1", features = ["i128"] }
 num-traits = { version = "0.2", features = ["i128", "libm"] }
 once_cell = { version = "1" }
-rand = { version = "0.10", features = ["chacha"] }
-regex = { version = "1" }
-regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
-regex-syntax = { version = "0.8" }
 rustfft = { version = "6", features = ["wasm_simd"] }
-rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 scopeguard = { version = "1" }
-serde = { version = "1", features = ["alloc", "derive", "rc"] }
-serde_core = { version = "1", features = ["alloc", "rc"] }
-serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order", "raw_value"] }
+serde = { version = "1", features = ["alloc", "derive"] }
+serde_core = { version = "1", default-features = false, features = ["alloc", "result", "std"] }
+serde_json = { version = "1" }
 simd-adler32 = { version = "0.3" }
 smallvec = { version = "1", default-features = false, features = ["const_new"] }
-spin = { version = "0.9" }
-subtle = { version = "2" }
 thiserror = { version = "2" }
-tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
-tokio-stream = { version = "0.1", features = ["fs", "sync"] }
-tokio-util = { version = "0.7", features = ["io"] }
-tracing = { version = "0.1", features = ["log"] }
-tracing-core = { version = "0.1" }
-typenum = { version = "1", default-features = false, features = ["const-generics"] }
-unicode-properties = { version = "0.1" }
+tracing = { version = "0.1" }
 ureq = { version = "3", features = ["json", "socks-proxy"] }
-uuid = { version = "1", features = ["serde"] }
 zerocopy = { version = "0.8", default-features = false, features = ["derive", "simd"] }
-zeroize = { version = "1", features = ["derive"] }
 
 [build-dependencies]
 base64 = { version = "0.23" }
 cc = { version = "1", default-features = false, features = ["parallel"] }
 crc32fast = { version = "1" }
-either = { version = "1", features = ["use_std"] }
+either = { version = "1", default-features = false, features = ["use_std"] }
 getrandom-6f8ce4dd05d13bba = { package = "getrandom", version = "0.2", default-features = false, features = ["js", "rdrand"] }
-hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["default-hasher"] }
 http = { version = "1" }
 httparse = { version = "1" }
-indexmap = { version = "2", features = ["serde"] }
-jiff = { version = "1", features = ["serde", "tzdb-bundle-always"] }
-jiff-core = { version = "1", default-features = false, features = ["std", "tz-fat"] }
 libc = { version = "0.2" }
 log = { version = "0.4", default-features = false, features = ["std"] }
 memchr = { version = "2" }
 num-traits = { version = "0.2", features = ["i128", "libm"] }
 once_cell = { version = "1" }
-regex = { version = "1" }
-regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
-regex-syntax = { version = "0.8" }
-rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
-serde = { version = "1", features = ["alloc", "derive", "rc"] }
-serde_core = { version = "1", features = ["alloc", "rc"] }
-serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order", "raw_value"] }
+serde = { version = "1", features = ["alloc", "derive"] }
+serde_core = { version = "1", default-features = false, features = ["alloc", "result", "std"] }
+serde_json = { version = "1" }
 simd-adler32 = { version = "0.3" }
-subtle = { version = "2" }
-syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
-syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full", "visit", "visit-mut"] }
+syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["full", "visit-mut"] }
+syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full", "visit-mut"] }
 ureq = { version = "3", features = ["json", "socks-proxy"] }
 zerocopy = { version = "0.8", default-features = false, features = ["derive", "simd"] }
-zeroize = { version = "1", features = ["derive"] }
 
 [target.x86_64-pc-windows-msvc.dependencies]
 foldhash = { version = "0.2", default-features = false, features = ["std"] }
-form_urlencoded = { version = "1" }
-futures-channel = { version = "0.3" }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 half = { version = "2", features = ["num-traits"] }
-hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["inline-more", "raw-entry"] }
-icu_locale_core = { version = "2", default-features = false, features = ["alloc", "zerovec"] }
-icu_provider = { version = "2", default-features = false, features = ["alloc", "baked"] }
-idna = { version = "1" }
+hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
 image = { version = "0.25", default-features = false, features = ["bmp"] }
-litemap = { version = "0.8", default-features = false, features = ["alloc"] }
-potential_utf = { version = "0.1", default-features = false, features = ["alloc", "zerovec"] }
-ring = { version = "0.17", features = ["std"] }
 smallvec = { version = "1", default-features = false, features = ["union"] }
-stable_deref_trait = { version = "1", default-features = false, features = ["alloc"] }
-tinystr = { version = "0.8", default-features = false, features = ["alloc", "zerovec"] }
-url = { version = "2" }
-winapi = { version = "0.3", default-features = false, features = ["consoleapi", "fibersapi", "handleapi", "impl-default", "processenv", "synchapi", "winbase", "winerror", "winuser"] }
 windows = { version = "0.62", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Display", "Win32_Globalization", "Win32_Graphics_Direct3D12", "Win32_Graphics_Direct3D_Dxc", "Win32_Graphics_Direct3D_Fxc", "Win32_Graphics_DirectComposition", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Graphics_OpenGL", "Win32_Media_DirectShow", "Win32_Media_KernelStreaming", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_System_Com", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_Performance", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 windows-core = { version = "0.62" }
 windows-sys-b21d60becc0929df = { package = "windows-sys", version = "0.52", features = ["Win32_Devices_Communication", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_HumanInterfaceDevice", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Com_StructuredStorage", "Win32_System_Diagnostics_Debug", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_Ime", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_Pointer", "Win32_UI_Input_Touch", "Win32_UI_Shell", "Win32_UI_TextServices", "Win32_UI_WindowsAndMessaging"] }
-windows-sys-d4189bed749088b6 = { package = "windows-sys", version = "0.61", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Wdk_System_IO", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Networking_WinSock", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Performance", "Win32_System_Pipes", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-writeable = { version = "0.6", default-features = false, features = ["alloc"] }
-yoke = { version = "0.8", default-features = false, features = ["alloc", "derive"] }
-zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
-zerotrie = { version = "0.2", default-features = false, features = ["alloc", "yoke", "zerofrom"] }
-zerovec = { version = "0.11", default-features = false, features = ["alloc", "derive", "yoke"] }
+windows-sys-d4189bed749088b6 = { package = "windows-sys", version = "0.61", features = ["Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_SystemInformation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.x86_64-pc-windows-msvc.build-dependencies]
-foldhash = { version = "0.2", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 half = { version = "2", features = ["num-traits"] }
-hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["inline-more", "raw-entry"] }
-ring = { version = "0.17", features = ["std"] }
-windows-sys-d4189bed749088b6 = { package = "windows-sys", version = "0.61", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Wdk_System_IO", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Networking_WinSock", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Performance", "Win32_System_Pipes", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", default-features = false, features = ["extra-traits", "fold", "visit"] }
+windows-sys-d4189bed749088b6 = { package = "windows-sys", version = "0.61", features = ["Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_SystemInformation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.aarch64-linux-android.dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
-errno = { version = "0.3" }
 foldhash = { version = "0.2", default-features = false, features = ["std"] }
-form_urlencoded = { version = "1" }
-futures-channel = { version = "0.3" }
 half = { version = "2", features = ["num-traits"] }
-hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["inline-more", "raw-entry"] }
-icu_locale_core = { version = "2", default-features = false, features = ["alloc", "zerovec"] }
-icu_provider = { version = "2", default-features = false, features = ["alloc", "baked"] }
-idna = { version = "1" }
-jni = { version = "0.22" }
+hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["default-hasher", "inline-more", "raw-entry"] }
+hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
+indexmap = { version = "2" }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
-linux-raw-sys-5ef9efb8ec2df382 = { package = "linux-raw-sys", version = "0.12", default-features = false, features = ["general", "ioctl", "no_std", "prctl"] }
-litemap = { version = "0.8", default-features = false, features = ["alloc"] }
-miniz_oxide = { version = "0.9", features = ["simd"] }
 ndk = { version = "0.9", default-features = false, features = ["audio", "rwh_06"] }
 ndk-sys = { version = "0.6", default-features = false, features = ["audio"] }
-potential_utf = { version = "0.1", default-features = false, features = ["alloc", "zerovec"] }
 raw-window-handle = { version = "0.6", default-features = false, features = ["std"] }
-ring = { version = "0.17", features = ["std"] }
-rustix-dff4ba8e3ae991db = { package = "rustix", version = "1", features = ["fs", "process", "stdio", "termios", "time"] }
-simdutf8 = { version = "0.1", features = ["aarch64_neon", "public_imp"] }
 smallvec = { version = "1", default-features = false, features = ["union"] }
-stable_deref_trait = { version = "1", default-features = false, features = ["alloc"] }
-tinystr = { version = "0.8", default-features = false, features = ["alloc", "zerovec"] }
-url = { version = "2" }
-writeable = { version = "0.6", default-features = false, features = ["alloc"] }
-yoke = { version = "0.8", default-features = false, features = ["alloc", "derive"] }
-zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
-zerotrie = { version = "0.2", default-features = false, features = ["alloc", "yoke", "zerofrom"] }
-zerovec = { version = "0.11", default-features = false, features = ["alloc", "derive", "yoke"] }
 
 [target.aarch64-linux-android.build-dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
 foldhash = { version = "0.2", default-features = false, features = ["std"] }
 half = { version = "2", features = ["num-traits"] }
-hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["inline-more", "raw-entry"] }
+hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["default-hasher", "inline-more", "raw-entry"] }
+indexmap = { version = "2" }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
-miniz_oxide = { version = "0.9", features = ["simd"] }
-ring = { version = "0.17", features = ["std"] }
-simdutf8 = { version = "0.1", features = ["aarch64_neon", "public_imp"] }
+syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", default-features = false, features = ["extra-traits", "fold", "visit"] }
 
 [target.x86_64-unknown-linux-gnu.dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
 bytemuck = { version = "1", default-features = false, features = ["aarch64_simd"] }
+either = { version = "1" }
 fastrand = { version = "2" }
 foldhash = { version = "0.2", default-features = false, features = ["std"] }
-form_urlencoded = { version = "1" }
-futures-channel = { version = "0.3" }
-futures-util = { version = "0.3" }
-getrandom-468e82937335b1c9 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 half = { version = "2", features = ["num-traits"] }
-hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["inline-more", "raw-entry"] }
-icu_locale_core = { version = "2", default-features = false, features = ["alloc", "zerovec"] }
-icu_provider = { version = "2", default-features = false, features = ["alloc", "baked"] }
-idna = { version = "1" }
+hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["default-hasher", "inline-more", "raw-entry"] }
+hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
+indexmap = { version = "2" }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 linux-raw-sys-5ef9efb8ec2df382 = { package = "linux-raw-sys", version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "system", "xdp"] }
 linux-raw-sys-9fbad63c4bcf4a8f = { package = "linux-raw-sys", version = "0.4", default-features = false, features = ["elf", "errno", "general", "ioctl", "no_std", "prctl", "system"] }
-litemap = { version = "0.8", default-features = false, features = ["alloc"] }
-miniz_oxide = { version = "0.9", features = ["simd"] }
 phf_shared = { version = "0.14", default-features = false, features = ["std"] }
-potential_utf = { version = "0.1", default-features = false, features = ["alloc", "zerovec"] }
-proc-macro2 = { version = "1" }
-quote = { version = "1" }
-ring = { version = "0.17", features = ["std"] }
 rustc-hash = { version = "1" }
 rustix-d585fab2519d2d1 = { package = "rustix", version = "0.38", features = ["event", "pipe", "process", "shm", "system", "thread"] }
-rustix-dff4ba8e3ae991db = { package = "rustix", version = "1", features = ["event", "net", "pipe", "process", "shm", "stdio", "system", "termios", "time"] }
+rustix-dff4ba8e3ae991db = { package = "rustix", version = "1", features = ["event", "net", "pipe", "process", "shm", "system", "time"] }
 slab = { version = "0.4" }
 smallvec = { version = "1", default-features = false, features = ["union"] }
-stable_deref_trait = { version = "1", default-features = false, features = ["alloc"] }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
-tinystr = { version = "0.8", default-features = false, features = ["alloc", "zerovec"] }
-url = { version = "2" }
-writeable = { version = "0.6", default-features = false, features = ["alloc"] }
-yoke = { version = "0.8", default-features = false, features = ["alloc", "derive"] }
-zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
-zerotrie = { version = "0.2", default-features = false, features = ["alloc", "yoke", "zerofrom"] }
-zerovec = { version = "0.11", default-features = false, features = ["alloc", "derive", "yoke"] }
+tracing = { version = "0.1", default-features = false, features = ["log"] }
+zbus_utils = { version = "6" }
 
 [target.x86_64-unknown-linux-gnu.build-dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
+either = { version = "1" }
 fastrand = { version = "2" }
 foldhash = { version = "0.2", default-features = false, features = ["std"] }
 half = { version = "2", features = ["num-traits"] }
-hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["inline-more", "raw-entry"] }
+hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["default-hasher", "inline-more", "raw-entry"] }
+indexmap = { version = "2" }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 linux-raw-sys-9fbad63c4bcf4a8f = { package = "linux-raw-sys", version = "0.4", default-features = false, features = ["elf", "errno", "general", "ioctl", "no_std", "prctl", "system"] }
-miniz_oxide = { version = "0.9", features = ["simd"] }
 phf_shared = { version = "0.14", default-features = false, features = ["std"] }
-proc-macro2 = { version = "1" }
-quote = { version = "1" }
-ring = { version = "0.17", features = ["std"] }
+regex = { version = "1", default-features = false, features = ["std", "unicode"] }
+regex-automata = { version = "0.4", default-features = false, features = ["meta", "std", "unicode"] }
+regex-syntax = { version = "0.8", default-features = false, features = ["std", "unicode"] }
 rustc-hash = { version = "1" }
 rustix-d585fab2519d2d1 = { package = "rustix", version = "0.38", features = ["event", "pipe", "process", "shm", "system", "thread"] }
+syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", default-features = false, features = ["extra-traits", "fold", "visit"] }
+zbus_utils = { version = "6" }
 
 ### END HAKARI SECTION
