@@ -38,7 +38,7 @@ class _ScanViewState extends State<_ScanView> {
     listener: (context, _) async {
       await _scanner.stop();
       await Future<void>.delayed(const Duration(seconds: 1));
-      if (context.mounted) context.pop();
+      if (context.mounted) context.canPop() ? context.pop() : context.go('/');
     },
     builder: (context, s) => Scaffold(
       appBar: AppBar(title: Text(context.l10n.authScanTitle)),

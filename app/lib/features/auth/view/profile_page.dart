@@ -76,7 +76,7 @@ class ProfilePage extends StatelessWidget {
       action: context.l10n.authSignOut,
     );
     if (!ok || !context.mounted) return;
-    context.pop();
+    // the redirect to /login closes the page; popping first throws when it was opened with go
     context.read<AppCubit>().signOut();
   }
 }

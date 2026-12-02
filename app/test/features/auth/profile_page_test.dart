@@ -21,6 +21,7 @@ Future<void> pump(
   MockApp? app,
   Size size = const Size(800, 1600),
   double textScale = 1,
+  bool viaGo = false,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -57,7 +58,8 @@ Future<void> pump(
       ),
     ),
   );
-  router.push('/profile');
+  // the wide window's menu panel opens pages with `go`: nothing below them to pop
+  viaGo ? router.go('/profile') : router.push('/profile');
   await t.pumpAndSettle();
 }
 
@@ -131,5 +133,16 @@ void main() {
     await t.pumpAndSettle();
     verify(() => app.signOut()).called(1);
     expect(find.text('Beranda'), findsOneWidget);
+  });
+
+  testWidgets('a wide window opens the page with go: signing out still reaches signOut', (t) async {
+    final app = MockApp();
+    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null), app: app, size: const Size(1280, 800), viaGo: true);
+    await t.tap(find.text('Keluar'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Keluar'));
+    await t.pumpAndSettle();
+    verify(() => app.signOut()).called(1);
+    expect(t.takeException(), isNull);
   });
 }
