@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/assistant/engine/engine_texts.dart';
 import 'package:sora/features/settings/view/permissions_page.dart';
 
 class MockEngineCubit extends MockCubit<EngineState> implements EngineCubit {}
@@ -18,7 +19,13 @@ const _caps = [
   Capability('Kamera', 'Kamera', CapState.absent, 'Melihat yang kamu tunjukkan.'),
 ];
 
-Future<void> pump(WidgetTester t, {Size size = const Size(400, 800), double textScale = 1}) async {
+Future<MockEngine> pump(
+  WidgetTester t, {
+  Size size = const Size(400, 800),
+  double textScale = 1,
+  List<Capability> caps = _caps,
+  Locale locale = const Locale('id'),
+}) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   t.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -28,20 +35,21 @@ Future<void> pump(WidgetTester t, {Size size = const Size(400, 800), double text
   when(() => engine.grant(any())).thenAnswer((_) async {});
   final cubit = MockEngineCubit();
   when(() => cubit.engine).thenReturn(engine);
-  whenListen(cubit, const Stream<EngineState>.empty(), initialState: const EngineState(capabilities: _caps));
+  whenListen(cubit, const Stream<EngineState>.empty(), initialState: EngineState(capabilities: caps));
   await t.pumpWidget(
     BlocProvider<EngineCubit>.value(
       value: cubit,
       child: MaterialApp(
         localizationsDelegates: flutterMaterialDelegates,
         supportedLocales: appLocales,
-        locale: const Locale('id'),
-        builder: (c, child) => withFlutterMaterial(c, child!),
+        locale: locale,
+        builder: (c, child) => EngineTextsScope(child: withFlutterMaterial(c, child!)),
         home: const PermissionsPage(),
       ),
     ),
   );
   await t.pumpAndSettle();
+  return engine;
 }
 
 void main() {
@@ -66,5 +74,27 @@ void main() {
     await pump(t, size: const Size(1280, 800));
     expect(t.getSize(find.byType(ListView)).width, 640);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Allow all in English leaves the two system-settings screens alone', (t) async {
+    // The ids are the language-free keys; the names a snapshot baked in must not matter.
+    const caps = [
+      Capability('Mikrofon', 'x', CapState.needsPermission, 'x'),
+      Capability('Baca notifikasi (pesan)', 'Read notifications', CapState.needsPermission, 'x'),
+      Capability('Tampil di atas app lain', 'Display over other apps', CapState.needsPermission, 'x'),
+    ];
+    final engine = await pump(t, caps: caps, locale: const Locale('en'));
+    await t.tap(find.text('Allow all'));
+    await t.pumpAndSettle();
+    verify(() => engine.grant('Mikrofon')).called(1);
+    verifyNever(() => engine.grant('Baca notifikasi (pesan)'));
+    verifyNever(() => engine.grant('Tampil di atas app lain'));
+  });
+
+  testWidgets('the capability name follows the language, not the snapshot', (t) async {
+    const caps = [Capability('Kamera', 'Kamera', CapState.needsPermission, 'stale')];
+    await pump(t, caps: caps, locale: const Locale('en'));
+    expect(find.text('Camera'), findsOneWidget);
+    expect(find.text('Kamera'), findsNothing);
   });
 }

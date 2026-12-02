@@ -6,6 +6,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
+import '../../assistant/engine/capability.dart' show capabilityHint, capabilityLabel;
 import '../../assistant/engine/engine.dart';
 
 /// Devices & permissions, the same page everywhere: every capability this device could have, what it is for, and
@@ -17,14 +18,14 @@ class PermissionsPage extends StatelessWidget {
   Widget build(BuildContext context) => BlocBuilder<EngineCubit, EngineState>(
     builder: (context, st) {
       final engine = context.read<EngineCubit>().engine;
-      Future<void> grant(String name) => engine.grant(name);
+      Future<void> grant(String id) => engine.grant(id);
       final caps = st.capabilities;
       final small = Theme.of(context).textTheme.bodySmall;
-      // These two open a system settings screen instead of a dialog, so "all" leaves them to their own button.
+      // By id (the language-free key): these two open a system settings screen instead of a dialog, so "all" leaves them to their own button.
       const settingsScreens = {'Baca notifikasi (pesan)', 'Tampil di atas app lain'};
       final missing = [
         for (final c in caps)
-          if (c.state == CapState.needsPermission && !settingsScreens.contains(c.name)) c.name,
+          if (c.state == CapState.needsPermission && !settingsScreens.contains(c.id)) c.id,
       ];
       return Scaffold(
         appBar: AppBar(title: Text(context.l10n.permissionsTitle)),
@@ -49,23 +50,23 @@ class PermissionsPage extends StatelessWidget {
                       _ => Colors.orange,
                     },
                   ),
-                  title: Text(c.name),
+                  title: Text(capabilityLabel(c.id)),
                   subtitle: Text(switch (c.state) {
-                    CapState.absent => context.l10n.permissionsAbsent(c.why),
-                    CapState.off => context.l10n.permissionsOff(c.why),
-                    CapState.denied => context.l10n.permissionsDenied(c.why),
-                    _ => c.why,
+                    CapState.absent => context.l10n.permissionsAbsent(capabilityHint(c.id)),
+                    CapState.off => context.l10n.permissionsOff(capabilityHint(c.id)),
+                    CapState.denied => context.l10n.permissionsDenied(capabilityHint(c.id)),
+                    _ => capabilityHint(c.id),
                   }, style: c.state == CapState.ready ? null : small),
                   trailing: c.state == CapState.needsPermission || c.state == CapState.denied
-                      ? TextButton(onPressed: () => grant(c.name), child: Text(context.l10n.permissionsAllow))
+                      ? TextButton(onPressed: () => grant(c.id), child: Text(context.l10n.permissionsAllow))
                       : null,
                 ),
               const SizedBox(height: 16),
               if (missing.isNotEmpty)
                 FilledButton(
                   onPressed: () async {
-                    for (final name in missing) {
-                      await grant(name);
+                    for (final id in missing) {
+                      await grant(id);
                     }
                   },
                   child: Text(context.l10n.permissionsAllowAll),

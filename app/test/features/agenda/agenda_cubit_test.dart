@@ -43,7 +43,7 @@ class _FakeAgendaAdapter implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? body, Future<void>? cancel) async {
     calls.add('${o.method} ${o.path}');
-    if (o.path == '/calendar/connect') {
+    if (o.path == '/integrations/calendar/install') {
       return _json(200, {'connected': true});
     }
     if (o.path == '/agenda/sync') {
@@ -293,7 +293,7 @@ void main() {
       final cal = CalendarRepository(api: api, google: _FakeGoogleAuth('auth-code'));
 
       expect(await cal.connect(), isTrue);
-      expect(server.calls, ['POST /calendar/connect', 'POST /agenda/sync']);
+      expect(server.calls, ['POST /integrations/calendar/install', 'POST /agenda/sync']);
     });
   });
 

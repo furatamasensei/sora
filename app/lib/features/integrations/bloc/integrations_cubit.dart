@@ -43,8 +43,14 @@ class IntegrationsCubit extends Cubit<IntegrationsState> {
 
   Future<ApiResponse?> install(String id) async {
     emit(state.copyWith(busy: id));
-    final r = await _repo.install(id);
-    if (!isClosed) emit(state.copyWith(clearBusy: true));
+    ApiResponse? r;
+    try {
+      r = await _repo.install(id);
+    } catch (_) {
+      r = const ApiResponse(400, null); // Google failed (not a cancel): the page shows the generic request error
+    } finally {
+      if (!isClosed) emit(state.copyWith(clearBusy: true));
+    }
     if (r != null && r.ok) await load();
     return r;
   }

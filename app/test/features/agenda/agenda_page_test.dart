@@ -81,7 +81,7 @@ class _FakeServer implements HttpClientAdapter {
     if (o.path == '/calendar/status') {
       return _json(200, {'connected': connected});
     }
-    if (o.path == '/calendar/connect') {
+    if (o.path == '/integrations/calendar/install') {
       connected = true;
       return _json(200, {'connected': true});
     }
@@ -345,7 +345,7 @@ void main() {
     await t.tap(find.text('Integrasi'));
     await t.pumpAndSettle();
     expect(find.text('Halaman Integrasi'), findsOneWidget, reason: 'the link opens the Integrasi page');
-    expect(env.server.calls, isNot(contains('POST /calendar/connect')));
+    expect(env.server.calls, isNot(contains('POST /integrations/calendar/install')));
   });
 
   testWidgets('with Calendar installed the sync button pulls Google events', (t) async {
