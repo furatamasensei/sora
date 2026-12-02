@@ -1,0 +1,63 @@
+// The Integrasi page and a tool's page share this: the installed state comes from the server, and every action
+// reloads it, so uninstalling on one device shows everywhere.
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../core/load_status.dart';
+import '../../../core/network/api_client.dart';
+import '../data/integrations_repository.dart';
+
+class IntegrationsState {
+  const IntegrationsState({this.status = LoadStatus.loading, this.tools = const [], this.busy});
+
+  final LoadStatus status;
+  final List<IntegrationTool> tools;
+
+  /// The tool whose install/uninstall is running.
+  final String? busy;
+
+  IntegrationTool? tool(String id) {
+    for (final t in tools) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  IntegrationsState copyWith({LoadStatus? status, List<IntegrationTool>? tools, String? busy, bool clearBusy = false}) =>
+      IntegrationsState(status: status ?? this.status, tools: tools ?? this.tools, busy: clearBusy ? null : busy ?? this.busy);
+}
+
+class IntegrationsCubit extends Cubit<IntegrationsState> {
+  IntegrationsCubit(this._repo) : super(const IntegrationsState());
+
+  final IntegrationsRepository _repo;
+
+  Future<void> load() async {
+    final tools = await _repo.load();
+    if (isClosed) return;
+    if (tools == null) {
+      if (state.tools.isEmpty) emit(state.copyWith(status: LoadStatus.failed));
+      return;
+    }
+    emit(state.copyWith(status: LoadStatus.ready, tools: tools));
+  }
+
+  Future<ApiResponse?> install(String id) async {
+    emit(state.copyWith(busy: id));
+    final r = await _repo.install(id);
+    if (!isClosed) emit(state.copyWith(clearBusy: true));
+    if (r != null && r.ok) await load();
+    return r;
+  }
+
+  Future<ApiResponse> uninstall(String id) async {
+    emit(state.copyWith(busy: id));
+    final r = await _repo.uninstall(id);
+    if (!isClosed) emit(state.copyWith(clearBusy: true));
+    if (r.ok) await load();
+    return r;
+  }
+
+  Future<int> localOnly() => _repo.localOnly();
+
+  Future<(int, int)?> syncAgenda() => _repo.syncAgenda();
+}

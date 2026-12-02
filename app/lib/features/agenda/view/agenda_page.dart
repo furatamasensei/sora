@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
@@ -8,6 +7,7 @@ import '../../../core/load_status.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/readable.dart';
+import '../../../l10n/l10n.dart';
 import '../../calendar/data/calendar_repository.dart';
 import '../../todo/data/todo_repository.dart';
 import '../bloc/agenda_cubit.dart';
@@ -18,10 +18,9 @@ import 'widgets/event_sheet.dart';
 
 /// Unified built-in schedule screen showing monthly/weekly calendar and daily events + dated to-dos.
 class AgendaPage extends StatelessWidget {
-  const AgendaPage({super.key, this.clock, this.canConnectGoogle});
+  const AgendaPage({super.key, this.clock});
 
   final DateTime Function()? clock;
-  final bool? canConnectGoogle;
 
   @override
   Widget build(BuildContext context) => BlocProvider(
@@ -31,18 +30,14 @@ class AgendaPage extends StatelessWidget {
       calendar: ctx.read<CalendarRepository>(),
       clock: clock,
     )..load(),
-    child: _AgendaView(
-      clock: clock ?? DateTime.now,
-      canConnectGoogle: canConnectGoogle ?? Platform.isAndroid,
-    ),
+    child: _AgendaView(clock: clock ?? DateTime.now),
   );
 }
 
 class _AgendaView extends StatelessWidget {
-  const _AgendaView({required this.clock, required this.canConnectGoogle});
+  const _AgendaView({required this.clock});
 
   final DateTime Function() clock;
-  final bool canConnectGoogle;
 
   bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
@@ -81,31 +76,15 @@ class _AgendaView extends StatelessWidget {
                   ),
                   onPressed: cubit.toggleView,
                 ),
-                IconButton(
-                  tooltip: s.connected || !canConnectGoogle ? 'Sinkronkan Google Calendar' : 'Hubungkan Google Calendar',
-                  onPressed: s.syncing
-                      ? null
-                      : () {
-                          if (s.connected) {
-                            cubit.syncNow();
-                          } else if (canConnectGoogle) {
-                            cubit.connectGoogle();
-                          } else {
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                const SnackBar(content: Text('Hubungkan Google Calendar lewat aplikasi HP dulu')),
-                              );
-                          }
-                        },
-                  icon: s.syncing
-                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Icon(
-                          TablerIcons.refresh,
-                          size: 20,
-                          color: s.connected ? null : scheme.onSurfaceVariant,
-                        ),
-                ),
+                // syncing only exists once Calendar is installed (Integrasi); no nudge anywhere else
+                if (s.connected)
+                  IconButton(
+                    tooltip: 'Sinkronkan Google Calendar',
+                    onPressed: s.syncing ? null : cubit.syncNow,
+                    icon: s.syncing
+                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(TablerIcons.refresh, size: 20),
+                  ),
               ],
             ),
             floatingActionButton: FloatingActionButton(
@@ -125,8 +104,7 @@ class _AgendaView extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (!s.connected)
-                                  _ConnectBanner(canConnect: canConnectGoogle, onConnect: cubit.connectGoogle),
+                                if (!s.connected) const _IntegrationsLink(),
                                 CalendarGrid(
                                   focusedDate: s.focusedDate,
                                   selectedDate: s.selectedDate,
@@ -195,43 +173,27 @@ class _AgendaView extends StatelessWidget {
   }
 }
 
-class _ConnectBanner extends StatelessWidget {
-  const _ConnectBanner({required this.canConnect, required this.onConnect});
-
-  final bool canConnect;
-  final VoidCallback onConnect;
+/// Where the connect banner used to be: a quiet way to the Integrasi page, never a request to connect Google.
+class _IntegrationsLink extends StatelessWidget {
+  const _IntegrationsLink();
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final scheme = t.colorScheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: canConnect ? 8 : 12),
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(TablerIcons.brandGoogle, size: 18, color: scheme.onSecondaryContainer),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              canConnect
-                  ? 'Hubungkan Google Calendar untuk sinkronisasi otomatis'
-                  : 'Hubungkan Google Calendar lewat aplikasi HP',
-              style: t.textTheme.bodySmall?.copyWith(color: scheme.onSecondaryContainer),
-            ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: t.colorScheme.onSurfaceVariant,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            minimumSize: const Size(0, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          if (canConnect) ...[
-            const SizedBox(width: 8),
-            TextButton(
-              onPressed: onConnect,
-              child: const Text('Hubungkan'),
-            ),
-          ],
-        ],
+          onPressed: () => context.push('/integrations'),
+          child: Text(context.l10n.integrationsTitle, style: t.textTheme.labelMedium),
+        ),
       ),
     );
   }

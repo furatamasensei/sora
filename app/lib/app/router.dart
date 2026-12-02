@@ -15,6 +15,8 @@ import '../features/glasses/view/glasses_page.dart';
 import '../features/glasses/view/pairing_page.dart';
 import '../features/home/view/home_page.dart';
 import '../features/home/view/syncing_page.dart';
+import '../features/integrations/view/integration_detail_page.dart';
+import '../features/integrations/view/integrations_page.dart';
 import '../features/notes/view/note_editor_page.dart';
 import '../features/notes/view/notes_page.dart';
 import '../features/onboarding/view/onboarding_page.dart';
@@ -99,6 +101,13 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
           builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs),
         ),
         GoRoute(path: 'finance', builder: (_, _) => const FinancePage()),
+        GoRoute(
+          path: 'integrations',
+          builder: (_, _) => const IntegrationsPage(),
+          routes: [
+            GoRoute(path: ':id', builder: (_, s) => IntegrationDetailPage(toolId: s.pathParameters['id']!)),
+          ],
+        ),
         GoRoute(path: 'glasses', redirect: (_, _) => _glassesRedirect, builder: (_, _) => const GlassesPage()),
       ],
     ),

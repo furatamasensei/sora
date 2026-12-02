@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sora/app/flutter_material.dart';
@@ -153,7 +154,6 @@ Future<({
   Map<String, Object?>? agenda,
   Map<String, Object?>? notes,
   bool connected = false,
-  bool canConnectGoogle = true,
   DateTime? now,
 }) async {
   final server = _FakeServer(agenda: agenda, notes: notes, connected: connected);
@@ -164,6 +164,14 @@ Future<({
   final calendarRepo = CalendarRepository(api: api, google: google);
 
   DateTime clock() => now ?? DateTime(2026, 12, 1, 8, 0);
+  // the agenda's quiet link goes to the Integrasi page
+  final router = GoRouter(
+    initialLocation: '/agenda',
+    routes: [
+      GoRoute(path: '/agenda', builder: (_, _) => AgendaPage(clock: clock)),
+      GoRoute(path: '/integrations', builder: (_, _) => const Scaffold(body: Center(child: Text('Halaman Integrasi')))),
+    ],
+  );
 
   await t.pumpWidget(
     MultiRepositoryProvider(
@@ -172,10 +180,12 @@ Future<({
         RepositoryProvider<TodoRepository>.value(value: todoRepo),
         RepositoryProvider<CalendarRepository>.value(value: calendarRepo),
       ],
-      child: MaterialApp(
+      child: MaterialApp.router(
+        routerConfig: router,
         localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         builder: (c, child) => withFlutterMaterial(c, child!),
-        home: AgendaPage(clock: clock, canConnectGoogle: canConnectGoogle),
       ),
     ),
   );
@@ -314,24 +324,26 @@ void main() {
     expect(env.server.agenda, isEmpty);
   });
 
-  testWidgets('banner Hubungkan calls connectGoogle when disconnected, and sync button calls syncNow when connected', (t) async {
+  testWidgets('no connect banner: a quiet Integrasi link, and no sync button while Calendar is not installed', (t) async {
     final env = await _pumpAgenda(t, connected: false);
 
-    // Disconnected banner visible
-    expect(find.text('Hubungkan Google Calendar untuk sinkronisasi otomatis'), findsOneWidget);
-    expect(find.text('Hubungkan'), findsOneWidget);
-
-    await t.tap(find.text('Hubungkan'));
-    await t.pumpAndSettle();
-
-    expect(env.google.serverAuthCodeCalls, 1);
-    expect(env.server.calls, contains('POST /calendar/connect'));
-    expect(env.server.calls, contains('POST /agenda/sync'));
+    expect(find.text('Hubungkan'), findsNothing);
     expect(find.text('Hubungkan Google Calendar untuk sinkronisasi otomatis'), findsNothing);
-    expect(find.text('Google Calendar terhubung'), findsOneWidget);
+    expect(find.byTooltip('Sinkronkan Google Calendar'), findsNothing);
+    expect(env.google.serverAuthCodeCalls, 0);
 
-    // Prepare server sync payload and tap AppBar sync button
-    env.server.calls.clear();
+    await t.tap(find.text('Integrasi'));
+    await t.pumpAndSettle();
+    expect(find.text('Halaman Integrasi'), findsOneWidget, reason: 'the link opens the Integrasi page');
+    expect(env.server.calls, isNot(contains('POST /calendar/connect')));
+  });
+
+  testWidgets('with Calendar installed the sync button pulls Google events', (t) async {
+    final env = await _pumpAgenda(t, connected: true);
+
+    expect(find.byTooltip('Sinkronkan Google Calendar'), findsOneWidget);
+    expect(find.text('Integrasi'), findsNothing, reason: 'nothing to install when Calendar is working');
+
     env.server.syncPulledEvents = {
       'gcal_ev': {
         'title': 'Dari Google',
@@ -347,21 +359,5 @@ void main() {
     expect(env.server.calls, contains('POST /agenda/sync'));
     expect(find.text('Dari Google'), findsOneWidget);
     expect(find.text('Tersinkron ke Google Calendar'), findsOneWidget);
-  });
-
-  testWidgets('desktop (canConnectGoogle: false) shows phone-link banner and SnackBar on Sync tap', (t) async {
-    final env = await _pumpAgenda(t, connected: false, canConnectGoogle: false);
-
-    expect(find.text('Hubungkan Google Calendar lewat aplikasi HP'), findsOneWidget);
-    expect(find.text('Hubungkan'), findsNothing);
-    expect(find.text('Hubungkan Google Calendar untuk sinkronisasi otomatis'), findsNothing);
-
-    await t.tap(find.byTooltip('Sinkronkan Google Calendar'));
-    await t.pumpAndSettle();
-
-    expect(find.text('Hubungkan Google Calendar lewat aplikasi HP dulu'), findsOneWidget);
-    expect(env.google.serverAuthCodeCalls, 0);
-    expect(env.server.calls, isNot(contains('POST /calendar/connect')));
-    expect(env.server.calls, isNot(contains('POST /agenda/sync')));
   });
 }
