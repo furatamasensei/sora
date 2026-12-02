@@ -8,8 +8,6 @@
   "errorNotAllowed": "Akun ini nggak bisa melakukan itu.",
   "errorNotFound": "Yang kamu cari sudah nggak ada.",
   "errorRequest": "Belum berhasil. Cek lagi isiannya, lalu coba lagi.",
-  "errorSubscriptionInactive": "Langgananmu sudah berakhir. Perpanjang dulu untuk lanjut pakai Sora.",
-  "errorQuotaExceeded": "Kuota Sora bulan ini sudah habis. Nanti terisi lagi bulan depan.",
   "shellMenu": "Menu",
   "shellGreeting": "Halo! Ada yang bisa aku bantu?",
   "shellNewChat": "Percakapan baru",

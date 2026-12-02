@@ -8,8 +8,6 @@
   "errorNotAllowed": "このアカウントではその操作はできません。",
   "errorNotFound": "見つかりませんでした。すでに削除された可能性があります。",
   "errorRequest": "うまくいきませんでした。入力内容を確認して、もう一度お試しください。",
-  "errorSubscriptionInactive": "サブスクリプションが終了しています。続けて使うには更新してください。",
-  "errorQuotaExceeded": "今月のSoraの利用枠を使い切りました。来月になるとまた使えます。",
   "shellMenu": "メニュー",
   "shellGreeting": "こんにちは！何かお手伝いできることはありますか？",
   "shellNewChat": "新しいチャット",

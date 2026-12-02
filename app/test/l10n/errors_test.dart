@@ -12,11 +12,13 @@ void main() {
   String of(int status, [Object? data]) => userError(id, ApiResponse(status, data));
 
   test('a known code reads in the user\'s language', () {
-    expect(of(400, {'code': 'subscription_inactive', 'error': 'subscription is not active'}), id.errorSubscriptionInactive);
-    expect(of(429, {'code': 'quota_exceeded'}), id.errorQuotaExceeded);
+    expect(of(400, {'code': 'subscription_inactive', 'error': 'subscription is not active'}), id.serverErrorSubscriptionInactive);
+    expect(of(429, {'code': 'quota_exceeded'}), id.serverErrorQuotaExceeded);
+    // any code the server lists, not only the two that used to be special
+    expect(of(409, {'code': 'integration_not_installed'}), id.serverErrorIntegrationNotInstalled);
     // the old field and values keep working
-    expect(of(402, {'kode': 'langganan'}), id.errorSubscriptionInactive);
-    expect(of(402, {'kode': 'kuota'}), id.errorQuotaExceeded);
+    expect(of(402, {'kode': 'langganan'}), id.serverErrorSubscriptionInactive);
+    expect(of(402, {'kode': 'kuota'}), id.serverErrorQuotaExceeded);
   });
 
   test('no code: a generic line by the kind of failure, never the server text', () {

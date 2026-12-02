@@ -37,14 +37,6 @@
   "@errorRequest": {
     "description": "Generic error: other 4xx without a known code"
   },
-  "errorSubscriptionInactive": "Your subscription has ended. Renew it to keep using Sora.",
-  "@errorSubscriptionInactive": {
-    "description": "Server error code subscription_inactive: the account has no active subscription"
-  },
-  "errorQuotaExceeded": "You've used all of this month's Sora quota. It comes back next month.",
-  "@errorQuotaExceeded": {
-    "description": "Server error code quota_exceeded: the period's AI quota is used up"
-  },
   "shellMenu": "Menu",
   "@shellMenu": {
     "description": "Home's menu button tooltip"

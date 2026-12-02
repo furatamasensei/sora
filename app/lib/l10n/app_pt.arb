@@ -8,8 +8,6 @@
   "errorNotAllowed": "Esta conta não pode fazer isso.",
   "errorNotFound": "Isso não está mais aqui.",
   "errorRequest": "Não deu certo. Confira o que você digitou e tente de novo.",
-  "errorSubscriptionInactive": "Sua assinatura terminou. Renove para continuar usando o Sora.",
-  "errorQuotaExceeded": "Você usou toda a cota do Sora deste mês. Ela volta no mês que vem.",
   "shellMenu": "Menu",
   "shellGreeting": "Oi! Como posso ajudar?",
   "shellNewChat": "Nova conversa",
