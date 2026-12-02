@@ -18,7 +18,9 @@ void main() {
     final router = appRouter(app);
     for (final at in ['/glasses', '/glasses/pair']) {
       final match = router.configuration.findMatch(Uri.parse(at));
-      final route = match.matches.last.route;
+      // the page is inside the shell's match
+      final inner = match.matches.last;
+      final route = (inner is ShellRouteMatch ? inner.matches.last : inner).route;
       expect(route, isA<GoRoute>(), reason: at);
       expect((route as GoRoute).redirect, isNotNull, reason: at);
       expect(route.redirect!(_Context(), _State()), '/', reason: at);

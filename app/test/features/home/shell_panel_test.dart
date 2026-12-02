@@ -25,6 +25,12 @@ class _Sessions extends Mock implements SessionsRepository {}
 
 class _Todo extends Mock implements TodoRepository {}
 
+/// Home's orb animates forever, so pumpAndSettle never returns: one frame, then a second for route and drawer motion.
+Future<void> settle(WidgetTester t) async {
+  await t.pump();
+  await t.pump(const Duration(seconds: 1));
+}
+
 /// The app's shape: a shell around home and sibling pages (a stub for the agenda: its own bar, like a real page).
 Future<void> pumpApp(WidgetTester t) async {
   final app = _App();
@@ -70,7 +76,7 @@ Future<void> pumpApp(WidgetTester t) async {
       ),
     ),
   );
-  await t.pumpAndSettle();
+  await settle(t);
 }
 
 void main() {
@@ -78,7 +84,7 @@ void main() {
     size(t, 1280, 800);
     await pumpApp(t);
     await t.tap(find.text('Agenda')); // the panel's row (see shellPageAgenda in the ARB)
-    await t.pumpAndSettle();
+    await settle(t);
     expect(t.takeException(), isNull);
     expect(find.byType(HomeDrawer), findsOneWidget);
     expect(find.text('Halaman agenda'), findsOneWidget);
@@ -88,7 +94,7 @@ void main() {
     expect(tile.selected, isTrue);
     // and the way back to the chat is still there
     await t.tap(find.text('Percakapan baru'));
-    await t.pumpAndSettle();
+    await settle(t);
     expect(find.text('Halaman agenda'), findsNothing);
     expect(find.text('Halo! Ada yang bisa aku bantu?'), findsOneWidget);
   });
@@ -97,13 +103,13 @@ void main() {
     size(t, 360, 740);
     await pumpApp(t);
     await t.tap(find.byTooltip('Menu'));
-    await t.pumpAndSettle();
+    await settle(t);
     await t.tap(find.text('Agenda'));
-    await t.pumpAndSettle();
+    await settle(t);
     expect(find.text('Halaman agenda'), findsOneWidget);
     expect(find.byType(BackButton), findsOneWidget);
     await t.tap(find.byType(BackButton));
-    await t.pumpAndSettle();
+    await settle(t);
     expect(find.text('Halaman agenda'), findsNothing);
   });
 
@@ -111,7 +117,7 @@ void main() {
     size(t, 360, 740, text: 1.6);
     await pumpApp(t);
     await t.tap(find.byTooltip('Menu'));
-    await t.pumpAndSettle();
+    await settle(t);
     expect(t.takeException(), isNull);
   });
 
@@ -119,7 +125,7 @@ void main() {
     size(t, 1280, 800, text: 1.6);
     await pumpApp(t);
     await t.tap(find.text('Agenda'));
-    await t.pumpAndSettle();
+    await settle(t);
     expect(t.takeException(), isNull);
   });
 }
