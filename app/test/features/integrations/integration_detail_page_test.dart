@@ -18,7 +18,7 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Pasang'));
     await t.pumpAndSettle();
 
-    expect(env.google.asked.single, [calendarScope], reason: 'only the events permission');
+    expect(env.google.asked.single, [calendarScope, 'openid', 'email'], reason: 'the events permission and the account identity');
     expect(env.server.calls, contains('POST /integrations/calendar/install'));
     expect(find.text('Terpasang'), findsOneWidget);
 
@@ -67,6 +67,19 @@ void main() {
     await t.pumpAndSettle();
     expect(env.server.calls, contains('DELETE /integrations/gmail'));
     expect(env.server.tools['gmail']!['installed'], isFalse);
+  });
+
+  testWidgets('a failed uninstall shows the error and keeps the tool installed', (t) async {
+    final env = await pumpMarket(t, tools: allTools(installed: {'gmail': true}, account: 'sora@gmail.com'), at: '/integrations/gmail');
+    env.server.failRemove = true;
+    await t.tap(find.widgetWithText(OutlinedButton, 'Copot'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Copot'));
+    await t.pumpAndSettle();
+    expect(env.server.calls, contains('DELETE /integrations/gmail'));
+    expect(find.text('Google belum menjawab, jadi belum ada yang berubah. Coba lagi sebentar lagi.'), findsOneWidget);
+    expect(find.text('Terhubung dengan sora@gmail.com'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Copot'), findsOneWidget);
   });
 
   testWidgets('large text on a tool page does not overflow', (t) async {

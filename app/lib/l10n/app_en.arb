@@ -3368,14 +3368,6 @@
   "@serverErrorCalendarCodeRejected": {
     "description": "Server code calendar_code_rejected: Google refused the code the phone sent"
   },
-  "serverErrorCalendarConsentIncomplete": "Google didn't give Sora full calendar access. Remove Sora from your Google account, then connect again in Integrations.",
-  "@serverErrorCalendarConsentIncomplete": {
-    "description": "Server code calendar_consent_incomplete: Google granted too few calendar scopes"
-  },
-  "serverErrorCalendarConnectFailed": "We couldn't save the calendar connection. Open Integrations and try again.",
-  "@serverErrorCalendarConnectFailed": {
-    "description": "Server code calendar_connect_failed: the calendar token could not be stored"
-  },
   "serverErrorInvalidQuery": "Type the name of the place you're looking for.",
   "@serverErrorInvalidQuery": {
     "description": "Server code invalid_query: the place search text is empty or too long"
@@ -3732,7 +3724,7 @@
   "@serverErrorIntegrationGrantMissing": {
     "description": "Server code integration_grant_missing: Google gave no long-lived access, the user must remove Sora in their Google account and connect again"
   },
-  "serverErrorGoogleUnavailable": "Google isn't answering. Try again in a moment.",
+  "serverErrorGoogleUnavailable": "Google isn't answering, so nothing changed. Try again in a moment.",
   "@serverErrorGoogleUnavailable": {
     "description": "Server code google_unavailable: Google did not answer"
   },
@@ -3833,5 +3825,17 @@
   "todoSelectTask": "Select a task to see it here",
   "@todoSelectTask": {
     "description": "Detail pane of the to-do list page on a wide window when no task is selected"
+  },
+  "serverErrorIntegrationNotConfigured": "This integration isn't set up on our side yet. Try again later.",
+  "@serverErrorIntegrationNotConfigured": {
+    "description": "Server code integration_not_configured: the server has no Google credentials"
+  },
+  "serverErrorIntegrationCodeRejected": "Google turned down the connection. Open Integrations and try again.",
+  "@serverErrorIntegrationCodeRejected": {
+    "description": "Server code integration_code_rejected: Google refused the code the phone sent for a Sheets, Docs, Drive or Gmail integration"
+  },
+  "serverErrorIntegrationAccountMismatch": "Sora is connected to another Google account. Remove your integrations in Integrations first, or pick that same account.",
+  "@serverErrorIntegrationAccountMismatch": {
+    "description": "Server code integration_account_mismatch: the user picked a different Google account than the one already connected"
   }
 }

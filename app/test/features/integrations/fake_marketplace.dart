@@ -57,6 +57,7 @@ class FakeServer implements HttpClientAdapter {
   int localOnly = 0;
   int sent = 2, received = 1;
   bool fail = false;
+  bool failRemove = false;
 
   @override
   Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? body, Future<void>? cancel) async {
@@ -77,6 +78,7 @@ class FakeServer implements HttpClientAdapter {
     }
     final remove = RegExp(r'^/integrations/(\w+)$').firstMatch(o.path);
     if (remove != null && o.method == 'DELETE') {
+      if (failRemove) return _json(502, {'error': 'Google is not reachable right now, try again', 'code': 'google_unavailable'});
       tools[remove.group(1)!]!['installed'] = false;
       return _json(200, {'ok': true});
     }

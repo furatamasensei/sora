@@ -705,8 +705,6 @@
   "serverErrorCalendarUnreachable": "Google Calendar belum menjawab. Coba lagi sebentar lagi.",
   "serverErrorCalendarNotConfigured": "Google Calendar belum diatur di server. Coba lagi nanti, ya.",
   "serverErrorCalendarCodeRejected": "Google menolak sambungannya. Buka Integrasi lalu coba lagi.",
-  "serverErrorCalendarConsentIncomplete": "Google belum memberi Sora akses kalender penuh. Hapus Sora dari akun Google-mu, lalu hubungkan lagi di Integrasi.",
-  "serverErrorCalendarConnectFailed": "Sambungan kalender belum bisa disimpan. Buka Integrasi lalu coba lagi.",
   "serverErrorInvalidQuery": "Ketik nama tempat yang mau dicari.",
   "serverErrorPlacesNotConfigured": "Pencarian tempat belum tersedia. Coba cari lewat peta.",
   "serverErrorPlacesQuotaExceeded": "Jatah pencarian tempat gratis bulan ini sudah habis. Coba cari lewat peta.",
@@ -789,7 +787,7 @@
   "integrationsSyncFailed": "Penyamaannya belum berhasil. Coba lagi ya.",
   "serverErrorIntegrationUnknown": "Integrasi itu belum tersedia. Buka Integrasi untuk lihat yang bisa dipasang.",
   "serverErrorIntegrationGrantMissing": "Google belum memberi Sora akses yang bertahan. Hapus Sora dari akun Google-mu, lalu pasang lagi di Integrasi.",
-  "serverErrorGoogleUnavailable": "Google belum menjawab. Coba lagi sebentar lagi.",
+  "serverErrorGoogleUnavailable": "Google belum menjawab, jadi belum ada yang berubah. Coba lagi sebentar lagi.",
   "serverErrorInvalidInput": "Belum berhasil. Periksa isiannya lalu coba lagi.",
   "glassesLinkBtOff": "Bluetooth mati",
   "glassesLinkBtDenied": "izin Bluetooth belum diberikan",
@@ -806,5 +804,8 @@
   "financeDebtPaidMe": "{who} bayar pinjaman",
   "financeDebtPaidBack": "Bayar pinjaman ke {who}",
   "authDesktopDone": "Login selesai, kembali ke aplikasi.",
-  "todoSelectTask": "Pilih tugas untuk melihatnya di sini"
+  "todoSelectTask": "Pilih tugas untuk melihatnya di sini",
+  "serverErrorIntegrationNotConfigured": "Integrasi ini belum disiapkan di sisi kami. Coba lagi nanti.",
+  "serverErrorIntegrationCodeRejected": "Google menolak sambungannya. Buka Integrasi lalu coba lagi.",
+  "serverErrorIntegrationAccountMismatch": "Sora sudah terhubung ke akun Google lain. Hapus dulu integrasinya di Integrasi, atau pilih akun yang sama."
 }
