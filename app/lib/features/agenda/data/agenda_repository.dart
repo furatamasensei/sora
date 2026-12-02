@@ -88,7 +88,8 @@ class AgendaRepository {
 
   /// Runs an explicit 2-way incremental sync with Google Calendar (`POST /agenda/sync`).
   Future<AgendaSyncResult> syncGoogle() async {
-    final r = await _api.send('POST', '/agenda/sync');
+    // the server allows this route 2 minutes (it waits on Google), longer than any other route's 30 s
+    final r = await _api.send('POST', '/agenda/sync', receiveTimeout: const Duration(minutes: 2));
     if (r.status == 409) return const AgendaSyncResult(AgendaSyncStatus.notConnected);
     if (!r.ok) return const AgendaSyncResult(AgendaSyncStatus.failed);
     if (r.data is Map) {

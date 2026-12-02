@@ -22,6 +22,10 @@ abstract interface class GoogleAuth {
   /// The account Google already knows, without any UI; null when there is none (or on a computer).
   Future<Profile?> quietProfile();
 
+  /// That same account's ID token, without any UI: a session the server refuses is renewed from it. Null when
+  /// there is no account to reuse (a computer) or Google gives no token.
+  Future<GoogleIdentity?> quietSignIn();
+
   /// A server auth code for `scopes` (the server trades it for a refresh token); null when declined.
   Future<String?> serverAuthCode(List<String> scopes);
 
@@ -61,6 +65,18 @@ class PlatformGoogleAuth implements GoogleAuth {
     try {
       final a = await (await _google()).attemptLightweightAuthentication();
       return a == null ? null : _profileOf(a);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<GoogleIdentity?> quietSignIn() async {
+    if (!Platform.isAndroid) return null; // no Google Sign-In plugin on a computer: the browser sign-in asks
+    try {
+      final a = await (await _google()).attemptLightweightAuthentication();
+      final idToken = a?.authentication.idToken;
+      return a == null || idToken == null ? null : (idToken: idToken, profile: _profileOf(a));
     } catch (_) {
       return null;
     }

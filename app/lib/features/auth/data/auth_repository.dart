@@ -45,6 +45,19 @@ class AuthRepository {
     return token;
   }
 
+  /// The session the server refused is traded for a new one from the Google account already on the phone, with no
+  /// UI; null when there is none to reuse (a computer) or Google refuses, and the app signs in by hand.
+  Future<String?> renewSession() async {
+    final id = await _google.quietSignIn();
+    if (id == null) return null;
+    final r = await _api.public('POST', '/auth/google', body: {'id_token': id.idToken});
+    final token = r.ok && r.data is Map ? (r.data as Map)['token'] : null;
+    if (token is! String) return null;
+    await _profiles.write(id.profile);
+    await _sessions.write(token);
+    return token;
+  }
+
   bool get signInCancellable => _google.cancellable;
   void cancelSignIn() => _google.cancel();
 

@@ -215,6 +215,28 @@ void main() {
     expect(c.state.phase, AppPhase.ready);
   });
 
+  test('a refused session signs in again from the Google account on the phone (no login page)', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    when(() => auth.renewSession()).thenAnswer((_) async => 'tok2');
+    final c = build(onboarded: true);
+    await c.start();
+    await c.sessionRefused();
+    expect((c.state.phase, c.state.session), (AppPhase.ready, 'tok2'));
+    verify(() => engine.session('tok2')).called(1);
+    verifyNever(() => auth.signOut());
+    verifyNever(() => todo.forget());
+  });
+
+  test('no silent Google sign-in (a computer): the login page, as before', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    when(() => auth.renewSession()).thenAnswer((_) async => null);
+    final c = build(onboarded: true);
+    await c.start();
+    await c.sessionRefused();
+    expect(c.state.phase, AppPhase.signedOut);
+    verify(() => auth.signOut()).called(1);
+  });
+
   test('calls agenda.prefetch() on sign-in and agenda.forget() on signOut()', () async {
     when(() => auth.savedSession()).thenAnswer((_) async => null);
     final c = build(onboarded: true);

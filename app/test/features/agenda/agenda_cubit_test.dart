@@ -37,6 +37,7 @@ class _FakeAgendaAdapter implements HttpClientAdapter {
   Map<String, Object?> agenda = {};
   bool failSync = false;
   int syncStatus = 200;
+  Duration? syncTimeout;
   final calls = <String>[];
 
   @override
@@ -46,6 +47,7 @@ class _FakeAgendaAdapter implements HttpClientAdapter {
       return _json(200, {'connected': true});
     }
     if (o.path == '/agenda/sync') {
+      syncTimeout = o.receiveTimeout;
       if (failSync) return _json(502, {'error': 'google: down'});
       if (syncStatus != 200) return _json(syncStatus, {'error': 'calendar not connected'});
       return _json(200, {'events': agenda, 'notes_updated': false, 'synced_at': 1764547300});
@@ -276,6 +278,13 @@ void main() {
       await soraSub.cancel();
       await changeSub.cancel();
       await ctrl.close();
+    });
+
+    test('a Google sync waits 2 minutes (its own route), not the 30 s default', () async {
+      final server = _FakeAgendaAdapter();
+      final repo = AgendaRepository(ApiClient(sessions: _MemSessions(), cacheStore: MemCacheStore(), adapter: server));
+      await repo.syncGoogle();
+      expect(server.syncTimeout, const Duration(minutes: 2));
     });
 
     test('CalendarRepository.connect triggers best-effort POST /agenda/sync and ignores sync errors', () async {

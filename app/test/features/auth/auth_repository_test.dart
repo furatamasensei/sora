@@ -16,6 +16,8 @@ class NoGoogle implements GoogleAuth {
   @override
   Future<GoogleIdentity> signIn() async => (idToken: 'id', profile: const Profile('Donny', 'd@x', null));
   @override
+  Future<GoogleIdentity?> quietSignIn() async => null;
+  @override
   Future<Profile?> quietProfile() async => null;
   @override
   Future<String?> serverAuthCode(List<String> scopes) async => null;
@@ -25,6 +27,14 @@ class NoGoogle implements GoogleAuth {
   bool get cancellable => false;
   @override
   void cancel() {}
+}
+
+/// A phone whose Google account is still there: no account picker.
+class _QuietGoogle extends NoGoogle {
+  _QuietGoogle(this.identity);
+  final GoogleIdentity? identity;
+  @override
+  Future<GoogleIdentity?> quietSignIn() async => identity;
 }
 
 String _token(DateTime exp) {
@@ -49,6 +59,27 @@ void main() {
     final auth = AuthRepository(api: apiOn(ScriptedServer((m, p, b) => (403, {'error': 'akun diblokir'})), token: null), sessions: sessions, google: NoGoogle());
     await expectLater(auth.signInWithGoogle(), throwsA('akun diblokir'));
     expect(sessions.token, isNull);
+  });
+
+  test('a refused session is renewed from the Google account already on the phone', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sessions = MemSessions('old');
+    final server = ScriptedServer((m, p, b) => p == '/auth/google' && (b as Map)['id_token'] == 'id2' ? (200, {'token': 'tok2'}) : (400, {'error': 'no'}));
+    final auth = AuthRepository(
+      api: apiOn(server, token: 'old'),
+      sessions: sessions,
+      google: _QuietGoogle((idToken: 'id2', profile: const Profile('Donny', 'd@x', null))),
+    );
+    expect(await auth.renewSession(), 'tok2');
+    expect(sessions.token, 'tok2');
+  });
+
+  test('no Google account to renew with (a computer): nothing is sent and the session stays', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sessions = MemSessions('old');
+    final auth = AuthRepository(api: apiOn(ScriptedServer((m, p, b) => (500, {})), token: 'old'), sessions: sessions, google: NoGoogle());
+    expect(await auth.renewSession(), isNull);
+    expect(sessions.token, 'old');
   });
 
   final now = DateTime(2026, 11, 19);
