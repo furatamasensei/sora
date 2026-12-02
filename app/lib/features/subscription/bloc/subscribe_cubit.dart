@@ -9,7 +9,7 @@ import '../data/play_store.dart';
 import '../data/subscription_repository.dart';
 
 /// What went wrong here, worded by the page; a server refusal keeps its response instead ([refusal]).
-enum SubscribeError { play, notActive, noneActive, noConnection }
+enum SubscribeError { play, notActive, noneActive, noConnection, noPurchase, purchaseFailed }
 
 class SubscribeState extends Equatable {
   const SubscribeState({this.price, this.busy = false, this.error, this.refusal});
@@ -38,6 +38,9 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   SubscribeCubit(this._repo, this._store, {required this.onActive, this._analytics = const NoAnalytics()})
     : super(const SubscribeState()) {
     _sub = _store?.purchases.listen(_purchased);
+    _notBought = _store?.notBought.listen((cancelled) {
+      if (!isClosed) emit(SubscribeState(price: state.price, error: cancelled ? null : SubscribeError.purchaseFailed));
+    });
   }
 
   final SubscriptionRepository _repo;
@@ -47,6 +50,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   /// The account is open now: the app moves on.
   final Future<void> Function() onActive;
   StreamSubscription<StorePurchase>? _sub;
+  StreamSubscription<bool>? _notBought;
 
   bool get canBuy => _store != null;
 
@@ -68,9 +72,19 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   }
 
   Future<void> restore() async {
+    final store = _store;
+    if (store == null) return;
     emit(SubscribeState(price: state.price, busy: true));
     _analytics.event('subscribe_restore');
-    await _store?.restore();
+    // a purchase found goes on through _purchased, which ends the wait; nothing found would leave the buttons off
+    SubscribeError error;
+    try {
+      if (await store.restore()) return;
+      error = SubscribeError.noPurchase;
+    } catch (_) {
+      error = SubscribeError.play;
+    }
+    if (!isClosed) emit(SubscribeState(price: state.price, error: error));
   }
 
   /// A computer: the subscription was bought on the phone.
@@ -106,6 +120,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   @override
   Future<void> close() async {
     await _sub?.cancel();
+    await _notBought?.cancel();
     return super.close();
   }
 }

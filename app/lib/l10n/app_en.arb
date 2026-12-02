@@ -3935,6 +3935,14 @@
       }
     }
   },
+  "subscribeNoPurchase": "You have no subscription on this Google Play account.",
+  "@subscribeNoPurchase": {
+    "description": "Subscribe page: restore found no earlier purchase on the Play account"
+  },
+  "subscribePurchaseFailed": "The purchase didn't go through. Try again.",
+  "@subscribePurchaseFailed": {
+    "description": "Subscribe page: Play's purchase sheet closed with a failure"
+  },
   "updateTitle": "There's a new version of Sora",
   "@updateTitle": {
     "description": "Title of the page that blocks the app until the new version from Google Play is installed."

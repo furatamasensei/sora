@@ -52,6 +52,8 @@ class _SubscribeView extends StatelessWidget {
                 SubscribeError.notActive => context.l10n.subscribeNotActive,
                 SubscribeError.noneActive => context.l10n.subscribeNoneActive,
                 SubscribeError.noConnection => context.l10n.subscribeNoConnection,
+                SubscribeError.noPurchase => context.l10n.subscribeNoPurchase,
+                SubscribeError.purchaseFailed => context.l10n.subscribePurchaseFailed,
                 null => '',
               };
         return Scaffold(

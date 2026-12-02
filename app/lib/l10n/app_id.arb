@@ -831,6 +831,8 @@
   "nativeActivityLoadingWhisper": "memuat model Whisper…",
   "nativeNoticeUnpaired": "Kacamata belum dipasangkan. Pasangkan lewat menu Kacamata (HP atau komputer).",
   "nativeNoticeBoardError": "{detail}",
+  "subscribeNoPurchase": "Belum ada langganan di akun Google Play ini.",
+  "subscribePurchaseFailed": "Pembelian belum berhasil. Coba lagi.",
   "updateTitle": "Ada versi baru Sora",
   "updateBody": "Perbarui dulu supaya Sora tetap lancar.",
   "updateButton": "Perbarui sekarang"

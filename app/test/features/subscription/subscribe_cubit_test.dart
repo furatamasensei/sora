@@ -16,6 +16,14 @@ class FakeStore implements SubscriptionStore {
   final _purchases = StreamController<StorePurchase>.broadcast();
   final completed = <String>[];
   String? buyer;
+  var past = true; // this Play account bought before
+  Object? playDown;
+
+  final _notBought = StreamController<bool>.broadcast();
+  void closedSheet({required bool cancelled}) => _notBought.add(cancelled);
+
+  @override
+  Stream<bool> get notBought => _notBought.stream;
 
   void bought(String token) =>
       _purchases.add(StorePurchase(token: token, product: storeProduct, complete: () async => completed.add(token)));
@@ -31,7 +39,11 @@ class FakeStore implements SubscriptionStore {
   }
 
   @override
-  Future<void> restore() async => bought('OLD');
+  Future<bool> restore() async {
+    if (playDown != null) throw playDown!;
+    if (past) bought('OLD');
+    return past;
+  }
 }
 
 void main() {
@@ -96,6 +108,30 @@ void main() {
     await c.restore();
     await pumpEventQueue();
     expect(opened, 1);
+  });
+
+  test('closing the Play sheet gives the buttons back; a Play failure says so', () async {
+    final c = cubit();
+    await c.buy();
+    store.closedSheet(cancelled: true);
+    await pumpEventQueue();
+    expect((c.state.busy, c.state.error), (false, null));
+    await c.buy();
+    store.closedSheet(cancelled: false);
+    await pumpEventQueue();
+    expect((c.state.busy, c.state.error), (false, SubscribeError.purchaseFailed));
+    expect(opened, 0);
+  });
+
+  test('restore with nothing to restore, or Play down, gives the buttons back with the reason', () async {
+    final c = cubit();
+    store.past = false;
+    await c.restore();
+    expect((c.state.busy, c.state.error), (false, SubscribeError.noPurchase));
+    store.playDown = Exception('BillingResponse.serviceUnavailable');
+    await c.restore();
+    expect((c.state.busy, c.state.error), (false, SubscribeError.play));
+    expect(opened, 0);
   });
 
   test('without a store (computer): "Cek lagi" opens the app once the phone bought it', () async {
