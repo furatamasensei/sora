@@ -207,7 +207,11 @@ class ChatCubit extends Cubit<ChatState> {
         _reply(e.id, (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.stopped));
       case 'failed':
         // the refusal lines of contracts/refusals.md (008), else a plain failure
-        final reason = e.text.startsWith('Kuota') ? 'quota' : e.text.startsWith('Langganan') ? 'subscription' : 'other';
+        final reason = e.text.startsWith('error.quota') || e.text.startsWith('Kuota')
+            ? 'quota'
+            : e.text.startsWith('error.subscription') || e.text.startsWith('Langganan')
+            ? 'subscription'
+            : 'other';
         _analytics.event('reply_failed', {'reason': reason});
         _reply(e.id, (m) => m.copyWith(text: e.text, status: ReplyStatus.failed));
     }

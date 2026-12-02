@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:sora/src/bindings/bindings.dart';
 import 'package:sora/features/assistant/engine/desktop_engine.dart';
+import 'package:sora/l10n/l10n.dart';
+import 'package:sora/l10n/native_text.dart';
 
 class UsbSection extends StatefulWidget {
   const UsbSection(this.e, {super.key});
@@ -25,10 +27,10 @@ class UsbSectionState extends State<UsbSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        if (v.infoText.isNotEmpty) Text(v.infoText),
-        if (v.infoHint.isNotEmpty) Text(v.infoHint, style: small),
-        Text(v.presenceText),
-        if (v.presenceHint.isNotEmpty) Text(v.presenceHint, style: small),
+        if (v.infoText.isNotEmpty) Text(nativeText(context.l10n, v.infoText)),
+        if (v.infoHint.isNotEmpty) Text(nativeText(context.l10n, v.infoHint), style: small),
+        Text(nativeText(context.l10n, v.presenceText)),
+        if (v.presenceHint.isNotEmpty) Text(nativeText(context.l10n, v.presenceHint), style: small),
         if (v.corrupt > 0) Text('${v.corrupt} paket rusak', style: small),
         Wrap(
           spacing: 8,
@@ -76,7 +78,7 @@ class AssistantSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        if (v.costText.isNotEmpty) Text(v.costText),
+        if (v.costText.isNotEmpty) Text(nativeText(context.l10n, v.costText)),
         if (v.standalone.isNotEmpty)
           Text('Mode mandiri kacamata: ${v.standalone}', style: Theme.of(context).textTheme.bodySmall),
         OutlinedButton(onPressed: () => UiCommandReloadEnv().sendSignalToRust(), child: const Text('Muat ulang .env')),
@@ -120,7 +122,7 @@ class WifiSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        if (v.wifiText.isNotEmpty) Text(v.wifiText),
+        if (v.wifiText.isNotEmpty) Text(nativeText(context.l10n, v.wifiText)),
         Wrap(
           spacing: 8,
           children: [

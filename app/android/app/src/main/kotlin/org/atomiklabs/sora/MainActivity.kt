@@ -71,7 +71,7 @@ class MainActivity : FlutterActivity() {
                 else -> null
             }
             if (key == null) {
-                result.error("aksi", "aksi tidak dikenal", null)
+                result.error("unknown_action", "unknown action", null)
                 return@setMethodCallHandler
             }
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -90,7 +90,11 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("label")?.takeIf { it.isNotEmpty() }?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it) }
                     call.argument<List<Int>>("days")?.takeIf { it.isNotEmpty() }?.let { putExtra(AlarmClock.EXTRA_DAYS, ArrayList(it)) }
                 }
-                if (i.resolveActivity(packageManager) == null) throw Exception("tidak ada app Jam yang menerima alarm")
+                // a stable code: the app turns it into a sentence for Sora in the user's language
+                if (i.resolveActivity(packageManager) == null) {
+                    result.error("no_clock_app", "no clock app on this phone", null)
+                    return@setMethodCallHandler
+                }
                 // No NEW_TASK: the Clock's handler stacks on Sora's task and finishing it returns to Sora
                 // (with NEW_TASK it joined the Clock's task and left the alarm list in front).
                 startActivity(i)

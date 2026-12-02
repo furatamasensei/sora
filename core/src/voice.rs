@@ -17,7 +17,8 @@ pub const PART: usize = protocol::MIC_RATE as usize * 3 / 2;
 
 pub const ENROLL_TAKES: usize = 5;
 
-/// What the owner reads aloud for each enrollment take.
+/// What the owner reads aloud for each enrollment take. Indonesian on purpose: the same string is Whisper's prompt
+/// and the exact-words check, so translating only the screen would make every take fail.
 pub fn enroll_lines(wake: &str) -> [String; ENROLL_TAKES] {
     [
         // A lone short word is hard for Whisper to catch; "hai sora" is still the wake phrase.
