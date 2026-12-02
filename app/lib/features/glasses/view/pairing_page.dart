@@ -55,7 +55,7 @@ class _PairingViewState extends State<_PairingView> {
   /// Buzz when the glasses have read the QR ("wifi" is their first state after a scan) and when pairing succeeds.
   void _buzz() {
     final s = widget.feed?.pairStatus.value?.$1;
-    if (s == 'wifi' || s == 'berhasil') HapticFeedback.heavyImpact();
+    if (s == 'wifi' || s == 'berhasil') HapticFeedback.heavyImpact(); // l10n-ignore: status word the glasses send, not shown
   }
 
   /// After a failed attempt: back to the form, the glasses keep scanning.
@@ -152,7 +152,7 @@ class _PairingViewState extends State<_PairingView> {
             valueListenable: f.pairStatus,
             builder: (_, p, _) {
               if (p == null) return const SizedBox.shrink();
-              final failed = const {'wifi_gagal', 'ditolak', 'gagal'}.contains(p.$1);
+              final failed = const {'wifi_gagal', 'ditolak', 'gagal'}.contains(p.$1); // l10n-ignore: status word the glasses send, not shown
               return Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Column(

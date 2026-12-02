@@ -15,7 +15,7 @@ void main() {
   test('no hard-coded user text in lib', () {
     final report = checkL10n();
     expect(report.hardcoded, isEmpty, reason: report.hardcoded.take(20).join('\n'));
-  }, skip: 'until the area workers finish');
+  });
 
   test('finds a missing key, a changed placeholder and user text', () {
     final dir = Directory.systemTemp.createTempSync('l10n_check');
@@ -37,14 +37,16 @@ void main() {
     File('${dir.path}/lib/page.dart').writeAsStringSync(
       "Widget a() => Text('Hapus');\n"
       "void b() => debugPrint('yang ini hanya log');\n"
-      "Widget c() => const Text('Sora'); // l10n-ignore\n",
+      "Widget c() => const Text('Sora'); // l10n-ignore\n"
+      "void d(r) => r.write('<p class=\"x\">Done, go back.</p>');\n",
     );
 
     final report = checkL10n(dir);
     expect(report.missing.join('\n'), contains('app_id.arb'));
     expect(report.placeholders.join('\n'), contains('nama'));
-    expect(report.hardcoded, hasLength(1));
-    expect(report.hardcoded.single.line, 1);
-    expect(report.hardcoded.single.text, contains('Hapus'));
+    expect(report.hardcoded, hasLength(2));
+    expect(report.hardcoded.map((f) => f.line), [1, 4]);
+    expect(report.hardcoded.first.text, contains('Hapus'));
+    expect(report.hardcoded.last.text, contains('Done, go back'));
   });
 }

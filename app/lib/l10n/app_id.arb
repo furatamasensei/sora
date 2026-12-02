@@ -790,5 +790,20 @@
   "serverErrorIntegrationUnknown": "Integrasi itu belum tersedia. Buka Integrasi untuk lihat yang bisa dipasang.",
   "serverErrorIntegrationGrantMissing": "Google belum memberi Sora akses yang bertahan. Hapus Sora dari akun Google-mu, lalu pasang lagi di Integrasi.",
   "serverErrorGoogleUnavailable": "Google belum menjawab. Coba lagi sebentar lagi.",
-  "serverErrorInvalidInput": "Belum berhasil. Periksa isiannya lalu coba lagi."
+  "serverErrorInvalidInput": "Belum berhasil. Periksa isiannya lalu coba lagi.",
+  "glassesLinkBtOff": "Bluetooth mati",
+  "glassesLinkBtDenied": "izin Bluetooth belum diberikan",
+  "glassesLinkBtUnsupported": "perangkat ini tidak mendukung Bluetooth LE",
+  "glassesLinkBtNotReady": "Bluetooth belum siap ({state})",
+  "glassesLinkScanning": "mencari kacamata…",
+  "glassesLinkNotFound": "kacamata tidak terlihat",
+  "glassesLinkConnecting": "menghubungkan…",
+  "glassesLinkLost": "terputus, mencari lagi…",
+  "glassesLinkConnected": "tersambung ke kacamata",
+  "engineVoiceUnavailable": "cek suara tidak tersedia di HP ini",
+  "financeDebtLoanTo": "Pinjaman ke {who}",
+  "financeDebtLoanFrom": "Pinjaman dari {who}",
+  "financeDebtPaidMe": "{who} bayar pinjaman",
+  "financeDebtPaidBack": "Bayar pinjaman ke {who}",
+  "authDesktopDone": "Login selesai, kembali ke aplikasi."
 }

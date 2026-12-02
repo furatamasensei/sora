@@ -35,7 +35,7 @@ class LocationTool extends PhoneTool {
   @override
   String get name => 'lokasi_sekarang';
   @override
-  String get description => 'Posisi pengguna saat ini.';
+  String get description => 'Posisi pengguna saat ini.'; // l10n-ignore: tool spec or result for the model
   @override
   Map<String, dynamic> get properties => const {};
   @override
@@ -49,9 +49,9 @@ class LocationTool extends PhoneTool {
 
   @override
   Future<String> run(ToolArgs args) async {
-    if (!await _granted()) throw 'izin lokasi belum diberikan';
+    if (!await _granted()) throw 'izin lokasi belum diberikan'; // l10n-ignore: tool spec or result for the model
     final f = await _current() ?? await _lastKnown();
-    if (f == null) throw 'lokasi tidak tersedia';
+    if (f == null) throw 'lokasi tidak tersedia'; // l10n-ignore: tool spec or result for the model
     return '${f.$1.toStringAsFixed(6)},${f.$2.toStringAsFixed(6)}';
   }
 }

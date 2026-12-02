@@ -155,7 +155,7 @@ class DesktopEngine extends Engine {
     final b = Bridge(
       deviceName: 'Komputer', // native/hub/src/desktop.rs keeps the HP icon off for this name
       tools: const [],
-      run: (name, _) async => throw 'komputer tidak meminjamkan tool lewat Bluetooth',
+      run: (name, _) async => throw 'komputer tidak meminjamkan tool lewat Bluetooth', // l10n-ignore: error text for the AI tool channel
       log: (_) {},
     );
     _bridge = b;
