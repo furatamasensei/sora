@@ -22,6 +22,9 @@ class StorePurchase {
 abstract interface class SubscriptionStore {
   Stream<StorePurchase> get purchases;
 
+  /// The purchase sheet closed without a purchase: true when the buyer cancelled it, false when Play failed.
+  Stream<bool> get notBought;
+
   /// The price as Play shows it in the buyer's currency; null when the product cannot be loaded.
   Future<String?> price();
 
@@ -48,11 +51,20 @@ class PlayStore implements SubscriptionStore {
             complete: () async {
               if (p.pendingCompletePurchase) await _iap.completePurchase(p);
             },
-          )
+          ),
+    ],
+  );
+
+  @override
+  Stream<bool> get notBought => _iap.purchaseStream.expand(
+    (list) => [
+      for (final p in list)
+        if (p.status == PurchaseStatus.canceled)
+          true
         else if (p.status == PurchaseStatus.error)
           ...() {
             debugPrint('pembelian Play gagal: ${p.error}');
-            return const <StorePurchase>[];
+            return const [false];
           }(),
     ],
   );

@@ -18,6 +18,12 @@ class FakeStore implements SubscriptionStore {
   var past = true; // this Play account bought before
   Object? playDown;
 
+  final _notBought = StreamController<bool>.broadcast();
+  void closedSheet({required bool cancelled}) => _notBought.add(cancelled);
+
+  @override
+  Stream<bool> get notBought => _notBought.stream;
+
   void bought(String token) => _purchases.add(StorePurchase(token: token, product: storeProduct, complete: () async => completed.add(token)));
 
   @override
@@ -94,6 +100,19 @@ void main() {
     await c.restore();
     await pumpEventQueue();
     expect(opened, 1);
+  });
+
+  test('closing the Play sheet gives the buttons back; a Play failure says so', () async {
+    final c = cubit();
+    await c.buy();
+    store.closedSheet(cancelled: true);
+    await pumpEventQueue();
+    expect((c.state.busy, c.state.error), (false, ''));
+    await c.buy();
+    store.closedSheet(cancelled: false);
+    await pumpEventQueue();
+    expect((c.state.busy, c.state.error), (false, 'Pembelian belum berhasil. Coba lagi.'));
+    expect(opened, 0);
   });
 
   test('restore with nothing to restore, or Play down, gives the buttons back with the reason', () async {

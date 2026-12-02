@@ -27,6 +27,9 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   SubscribeCubit(this._repo, this._store, {required this.onActive, this._analytics = const NoAnalytics()})
     : super(const SubscribeState()) {
     _sub = _store?.purchases.listen(_purchased);
+    _notBought = _store?.notBought.listen((cancelled) {
+      if (!isClosed) emit(state.copyWith(busy: false, error: cancelled ? '' : 'Pembelian belum berhasil. Coba lagi.'));
+    });
   }
 
   final SubscriptionRepository _repo;
@@ -36,6 +39,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   /// The account is open now: the app moves on.
   final Future<void> Function() onActive;
   StreamSubscription<StorePurchase>? _sub;
+  StreamSubscription<bool>? _notBought;
 
   bool get canBuy => _store != null;
 
@@ -97,6 +101,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   @override
   Future<void> close() async {
     await _sub?.cancel();
+    await _notBought?.cancel();
     return super.close();
   }
 }
