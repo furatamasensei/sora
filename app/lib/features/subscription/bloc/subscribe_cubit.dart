@@ -4,22 +4,33 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/analytics.dart';
+import '../../../core/network/api_client.dart';
 import '../data/play_store.dart';
 import '../data/subscription_repository.dart';
 
+/// What went wrong here, worded by the page; a server refusal keeps its response instead ([refusal]).
+enum SubscribeError { play, notActive, noneActive, noConnection }
+
 class SubscribeState extends Equatable {
-  const SubscribeState({this.price, this.busy = false, this.error = ''});
+  const SubscribeState({this.price, this.busy = false, this.error, this.refusal});
 
   /// Play's price in the buyer's currency; null until loaded (or on a computer).
   final String? price;
   final bool busy;
-  final String error;
+  final SubscribeError? error;
 
-  SubscribeState copyWith({String? price, bool? busy, String? error}) =>
-      SubscribeState(price: price ?? this.price, busy: busy ?? this.busy, error: error ?? this.error);
+  /// The server's refusal of a purchase.
+  final ApiResponse? refusal;
+
+  SubscribeState copyWith({String? price, bool? busy, SubscribeError? error, ApiResponse? refusal}) => SubscribeState(
+    price: price ?? this.price,
+    busy: busy ?? this.busy,
+    error: error ?? this.error,
+    refusal: refusal ?? this.refusal,
+  );
 
   @override
-  List<Object?> get props => [price, busy, error];
+  List<Object?> get props => [price, busy, error, refusal];
 }
 
 /// The subscribe screen: buy or restore on Android (`store`), or check again on a computer (no store).
@@ -49,38 +60,42 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     final id = await _repo.accountId();
     final store = _store;
     if (id == null || store == null) return;
-    emit(state.copyWith(busy: true, error: ''));
+    emit(const SubscribeState(busy: true));
     _analytics.event('subscribe_start');
     if (!await store.buy(id) && !isClosed) {
-      emit(state.copyWith(busy: false, error: 'Google Play belum bisa dibuka. Coba lagi.'));
+      emit(const SubscribeState(error: SubscribeError.play));
     }
   }
 
   Future<void> restore() async {
-    emit(state.copyWith(busy: true, error: ''));
+    emit(const SubscribeState(busy: true));
     _analytics.event('subscribe_restore');
     await _store?.restore();
   }
 
   /// A computer: the subscription was bought on the phone.
   Future<void> check() async {
-    emit(state.copyWith(busy: true, error: ''));
+    emit(const SubscribeState(busy: true));
     final q = await _repo.quota();
     if (q?.active == true) return onActive();
-    if (!isClosed) emit(state.copyWith(busy: false, error: q == null ? 'Tidak ada koneksi. Coba lagi.' : 'Belum ada langganan aktif di akun ini.'));
+    if (!isClosed) emit(SubscribeState(error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive));
   }
 
   Future<void> _purchased(StorePurchase p) async {
-    emit(state.copyWith(busy: true, error: ''));
+    emit(const SubscribeState(busy: true));
     try {
       final q = await _repo.verify(p.token, p.product);
-      if (!q.active) throw const SubscriptionError('Langganan belum aktif. Coba lagi sebentar lagi.');
+      if (!q.active) {
+        _analytics.event('subscribe_failed');
+        if (!isClosed) emit(const SubscribeState(error: SubscribeError.notActive));
+        return;
+      }
       await p.complete();
       _analytics.event('subscribe_success');
       await onActive();
     } on SubscriptionError catch (e) {
       _analytics.event('subscribe_failed');
-      if (!isClosed) emit(state.copyWith(busy: false, error: e.message));
+      if (!isClosed) emit(SubscribeState(refusal: e.response));
     }
   }
 

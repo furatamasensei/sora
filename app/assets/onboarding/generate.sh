@@ -1,8 +1,14 @@
 #!/bin/sh
-# Speaks every line of lines.txt with Sora's TTS from the repo's .env into <name>.pcm (24 kHz mono PCM16).
+# Speaks one language's lines into assets/onboarding/<lang>/<key>.pcm (24 kHz mono PCM16): id, en, ja or pt.
 # Costs TTS tokens once; the app only plays these files.
 set -e
 cd "$(dirname "$0")"
-grep -v '^#' lines.txt | while IFS='=' read -r name text; do
-  [ -n "$name" ] && cargo run -q -p sora-core --features ureq --example say -- "$PWD/$name.pcm" "$text" </dev/null
+lang=${1:?usage: ./generate.sh id|en|ja|pt}
+case "$lang" in
+  id) src=lines.txt ;;
+  *) src="lines_${lang}.txt" ;;
+esac
+mkdir -p "$lang"
+grep -v '^#' "$src" | while IFS='=' read -r name text; do
+  [ -n "$name" ] && cargo run -q -p sora-core --features ureq --example say -- "$PWD/$lang/$name.pcm" "$text" </dev/null
 done

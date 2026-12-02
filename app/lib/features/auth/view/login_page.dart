@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/app_cubit.dart';
+import '../../../l10n/l10n.dart';
 import '../../../ui/voice/orb_size.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../bloc/login_cubit.dart';
@@ -17,7 +18,8 @@ class LoginPage extends StatelessWidget {
   const LoginPage({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocProvider(create: (ctx) => LoginCubit(ctx.read<AuthRepository>()), child: const _LoginView());
+  Widget build(BuildContext context) =>
+      BlocProvider(create: (ctx) => LoginCubit(ctx.read<AuthRepository>()), child: const _LoginView());
 }
 
 class _LoginView extends StatelessWidget {
@@ -55,23 +57,28 @@ class _LoginView extends StatelessWidget {
                             const SizedBox(height: 40),
                             Text('Sora', style: t.headlineSmall),
                             const SizedBox(height: 12),
-                            Text('Masuk untuk mulai memakai Sora.', style: t.bodyLarge, textAlign: TextAlign.center),
+                            Text(context.l10n.authSignInSubtitle, style: t.bodyLarge, textAlign: TextAlign.center),
                             const Spacer(),
-                            if (s.error.isNotEmpty)
+                            if (s.failed)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
-                                child: Text(s.error, textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
+                                child: Text(
+                                  context.l10n.authSignInFailed,
+                                  textAlign: TextAlign.center,
+                                  style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+                                ),
                               ),
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton.icon(
                                 onPressed: s.busy ? null : () => unawaited(cubit.signIn()),
                                 icon: const Icon(TablerIcons.brandGoogle, size: 20),
-                                label: Text(s.busy ? 'Masuk…' : 'Masuk dengan Google'),
+                                label: Text(s.busy ? context.l10n.authSignInBusy : context.l10n.authSignInGoogle),
                               ),
                             ),
                             // a computer signs in in the browser: closing that tab must not leave this waiting
-                            if (s.busy && cubit.cancellable) TextButton(onPressed: cubit.cancel, child: const Text('Batal')),
+                            if (s.busy && cubit.cancellable)
+                              TextButton(onPressed: cubit.cancel, child: Text(context.l10n.authCancel)),
                             if (!Platform.isAndroid) ...[
                               const SizedBox(height: 12),
                               SizedBox(
@@ -79,7 +86,7 @@ class _LoginView extends StatelessWidget {
                                 child: OutlinedButton.icon(
                                   onPressed: s.busy ? null : () => _qr(context),
                                   icon: const Icon(TablerIcons.qrcode, size: 20),
-                                  label: const Text('Masuk dengan QR'),
+                                  label: Text(context.l10n.authSignInQr),
                                 ),
                               ),
                             ],

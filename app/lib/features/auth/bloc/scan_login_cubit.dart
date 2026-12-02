@@ -27,8 +27,8 @@ class ScanGate {
 enum ScanStep { looking, linking, linked, failed }
 
 /// The phone's side: approves a scanned computer QR, so that computer signs in to this account.
-class ScanLoginCubit extends Cubit<(ScanStep, String)> {
-  ScanLoginCubit(this._auth) : super((ScanStep.looking, 'Arahkan kamera ke QR di komputer'));
+class ScanLoginCubit extends Cubit<ScanStep> {
+  ScanLoginCubit(this._auth) : super(ScanStep.looking);
   final AuthRepository _auth;
   final _gate = ScanGate();
 
@@ -36,14 +36,14 @@ class ScanLoginCubit extends Cubit<(ScanStep, String)> {
   Future<void> scanned(Iterable<String> values) async {
     final code = _gate.take(values);
     if (code == null) return;
-    emit((ScanStep.linking, 'Menautkan…'));
+    emit(ScanStep.linking);
     try {
       await _auth.approveLoginCode(code);
       _gate.done();
-      if (!isClosed) emit((ScanStep.linked, 'Komputer sudah masuk'));
+      if (!isClosed) emit(ScanStep.linked);
     } catch (e) {
       _gate.failed(code);
-      if (!isClosed) emit((ScanStep.failed, 'Gagal: $e. Pindai kode baru di komputer.'));
+      if (!isClosed) emit(ScanStep.failed);
     }
   }
 }
