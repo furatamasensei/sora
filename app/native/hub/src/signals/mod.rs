@@ -122,7 +122,7 @@ pub struct UiView {
     pub heard_id: u32,
     /// Loudness (0..1) of the spoken reply playing now.
     pub speak_level: f32,
-    /// What Sora is doing right now ("Mencari di web…"), empty when idle.
+    /// What Sora is doing right now ("activity.web_search", a code), empty when idle.
     pub activity: String,
     /// Sora's latest reply.
     pub reply: String,

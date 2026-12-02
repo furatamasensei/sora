@@ -12,6 +12,7 @@ import 'package:sora/features/assistant/engine/desktop_engine.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/assistant/engine/engine_texts.dart';
 import 'package:sora/l10n/l10n.dart';
+import 'package:sora/l10n/native_text.dart';
 import 'package:sora/ui/voice/island.dart';
 import 'package:sora/ui/voice/voice_ring.dart';
 
@@ -176,7 +177,7 @@ class _DesktopChromeState extends State<DesktopChrome> {
         : speaking && v.reply.isNotEmpty
         ? (v.reply, false, null)
         : busy
-        ? (v.activity.isNotEmpty ? _capitalize(v.activity) : context.l10n.shellThinking, true, null)
+        ? (v.activity.isNotEmpty ? _capitalize(nativeText(context.l10n, v.activity)) : context.l10n.shellThinking, true, null)
         : (v.reply, false, muted);
     final orb = SizedBox.square(
       dimension: islandThick,

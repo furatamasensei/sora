@@ -3837,5 +3837,102 @@
   "serverErrorIntegrationAccountMismatch": "Sora is connected to another Google account. Remove your integrations in Integrations first, or pick that same account.",
   "@serverErrorIntegrationAccountMismatch": {
     "description": "Server code integration_account_mismatch: the user picked a different Google account than the one already connected"
+  },
+  "nativeActivityWebSearch": "Searching the web…",
+  "@nativeActivityWebSearch": {
+    "description": "What Sora is doing: web search"
+  },
+  "nativeActivityPlaceSearch": "Looking for places…",
+  "@nativeActivityPlaceSearch": {
+    "description": "What Sora is doing: place search"
+  },
+  "nativeActivityWeather": "Checking the weather…",
+  "@nativeActivityWeather": {
+    "description": "What Sora is doing: weather"
+  },
+  "nativeActivityCamera": "Looking through the camera…",
+  "@nativeActivityCamera": {
+    "description": "What Sora is doing: camera"
+  },
+  "nativeActivityLists": "Updating your lists…",
+  "@nativeActivityLists": {
+    "description": "What Sora is doing: lists"
+  },
+  "nativeActivityCalendar": "Opening the calendar…",
+  "@nativeActivityCalendar": {
+    "description": "What Sora is doing: calendar"
+  },
+  "nativeActivityNotes": "Opening your notes…",
+  "@nativeActivityNotes": {
+    "description": "What Sora is doing: notes"
+  },
+  "nativeActivityFinance": "Recording your finances…",
+  "@nativeActivityFinance": {
+    "description": "What Sora is doing: finance"
+  },
+  "nativeActivityDebts": "Recording debts and loans…",
+  "@nativeActivityDebts": {
+    "description": "What Sora is doing: debts"
+  },
+  "nativeActivityOpenLaptop": "Opening it on the laptop…",
+  "@nativeActivityOpenLaptop": {
+    "description": "What Sora is doing: open something on the laptop"
+  },
+  "nativeActivityMusic": "Playing music…",
+  "@nativeActivityMusic": {
+    "description": "What Sora is doing: music"
+  },
+  "nativeActivityReadPage": "Reading the page…",
+  "@nativeActivityReadPage": {
+    "description": "What Sora is doing: reading a web page"
+  },
+  "nativeActivityClick": "Clicking…",
+  "@nativeActivityClick": {
+    "description": "What Sora is doing: browser click"
+  },
+  "nativeActivityType": "Typing…",
+  "@nativeActivityType": {
+    "description": "What Sora is doing: browser typing"
+  },
+  "nativeActivityScroll": "Scrolling the page…",
+  "@nativeActivityScroll": {
+    "description": "What Sora is doing: browser scroll"
+  },
+  "nativeActivityBack": "Going back a page…",
+  "@nativeActivityBack": {
+    "description": "What Sora is doing: browser back"
+  },
+  "nativeActivityWorking": "Working on it…",
+  "@nativeActivityWorking": {
+    "description": "What Sora is doing: any other tool"
+  },
+  "nativeActivityThinking": "Thinking…",
+  "@nativeActivityThinking": {
+    "description": "What Sora is doing: waiting for the model"
+  },
+  "nativeActivityHearing": "recognizing your voice…",
+  "@nativeActivityHearing": {
+    "description": "Computer status: speech recognition"
+  },
+  "nativeActivitySpeaking": "speaking…",
+  "@nativeActivitySpeaking": {
+    "description": "Computer status: Sora speaks"
+  },
+  "nativeActivityLoadingWhisper": "loading the Whisper model…",
+  "@nativeActivityLoadingWhisper": {
+    "description": "Computer status: loading the speech model"
+  },
+  "nativeNoticeUnpaired": "The glasses aren't paired yet. Pair them from the Glasses menu (phone or computer).",
+  "@nativeNoticeUnpaired": {
+    "description": "Notice: the glasses are not paired"
+  },
+  "nativeNoticeBoardError": "The glasses reported a problem: {detail}",
+  "@nativeNoticeBoardError": {
+    "description": "Notice: the glasses board reported an error, with its own detail text",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
   }
 }

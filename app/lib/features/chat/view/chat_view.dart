@@ -318,7 +318,7 @@ class _Row extends StatelessWidget {
                         ? Shimmer(
                             key: ValueKey('wait-${m.activity}'),
                             child: Text(
-                              m.activity.isEmpty ? context.l10n.chatThinking : m.activity,
+                              m.activity.isEmpty ? context.l10n.chatThinking : nativeText(context.l10n, m.activity),
                               style: t.textTheme.bodyLarge,
                             ),
                           )

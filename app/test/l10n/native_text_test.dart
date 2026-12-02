@@ -48,6 +48,14 @@ void main() {
       ('wifi.connecting', 'menghubungkan…'),
       ('wifi.ok|192.168.1.7|192.168.1.1|-60', 'terhubung · IP 192.168.1.7 · gateway 192.168.1.1 · -60 dBm'),
       ('wifi.failed|salah sandi', 'gagal — salah sandi'),
+      ('wifi.failed|a|b', 'gagal — a|b'),
+      ('activity.web_search', 'Mencari di web…'),
+      ('activity.working', 'Mengerjakan…'),
+      ('activity.thinking', 'Berpikir…'),
+      ('activity.hearing', 'mengenali suara…'),
+      ('listen.busy|activity.web_search', '⏳ Mencari di web…'),
+      ('notice.unpaired', 'Kacamata belum dipasangkan. Pasangkan lewat menu Kacamata (HP atau komputer).'),
+      ('notice.board_error|frame rusak | lagi', 'frame rusak | lagi'),
     ]) {
       expect(nativeText(id, code), text, reason: code);
     }
@@ -59,6 +67,20 @@ void main() {
     expect(nativeText(await l10n('ja'), 'error.quota|2026-12-31'), '今月のSoraのクォータを使い切りました。12月31日に回復します。');
     expect(nativeText(await l10n('pt'), 'presence.away'), '🚶 fora de alcance: os óculos Sora funcionam sozinhos');
     expect(nativeText(await l10n('pt'), 'cost|0.0123|203|1'), r'Custo desta sessão: $0.0123 (≈ Rp203) · Tavily 1 pesquisa');
+  });
+
+  test('an argument that holds a pipe is kept whole in every language', () async {
+    for (final code in ['en', 'id', 'ja', 'pt']) {
+      final l = await l10n(code);
+      expect(nativeText(l, 'wifi.failed|a|b'), contains('a|b'), reason: code);
+      expect(nativeText(l, 'notice.board_error|x | y'), contains('x | y'), reason: code);
+    }
+  });
+
+  test('activity codes read naturally and none is left untranslated', () async {
+    expect(nativeText(await l10n('en'), 'activity.web_search'), 'Searching the web…');
+    expect(nativeText(await l10n('ja'), 'activity.thinking'), '考えています…');
+    expect(nativeText(await l10n('pt'), 'notice.unpaired'), startsWith('Os óculos ainda não'));
   });
 
   test('a date it cannot read still says the quota ran out', () async {
