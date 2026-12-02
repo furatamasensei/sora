@@ -293,7 +293,7 @@ class FinStats {
         ),
       );
     }
-    final subs = recurring.where((r) => r.cat == 'Langganan' || r.cat == 'Hiburan').toList();
+    final subs = recurring.where((r) => r.cat == 'Langganan' || r.cat == 'Hiburan').toList(); // l10n-ignore: stored category key
     if (subs.isNotEmpty) {
       final total = subs.fold(0, (s, r) => s + r.amount);
       out.add(

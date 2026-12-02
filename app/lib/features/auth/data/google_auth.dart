@@ -56,7 +56,7 @@ class PlatformGoogleAuth implements GoogleAuth {
   Future<GoogleIdentity> signIn() async {
     if (!Platform.isAndroid) return _desktop();
     final a = await (await _google()).authenticate();
-    return (idToken: a.authentication.idToken ?? (throw 'Google tidak memberi token'), profile: _profileOf(a));
+    return (idToken: a.authentication.idToken ?? (throw 'Google tidak memberi token'), profile: _profileOf(a)); // l10n-ignore: internal exception, the page shows authSignInFailed
   }
 
   @override
@@ -100,7 +100,7 @@ class PlatformGoogleAuth implements GoogleAuth {
 
   /// The browser, back to a one-shot server on 127.0.0.1 (loopback + PKCE), the code traded for an ID token.
   Future<GoogleIdentity> _desktop() async {
-    if (desktopClientId.isEmpty) throw 'login desktop belum disiapkan (OAuth client Desktop belum ada)';
+    if (desktopClientId.isEmpty) throw 'login desktop belum disiapkan (OAuth client Desktop belum ada)'; // l10n-ignore: internal exception, the page shows authSignInFailed
     final rnd = Random.secure();
     String random(int n) => base64Url.encode(List.generate(n, (_) => rnd.nextInt(256))).replaceAll('=', '');
     final (verifier, state) = (random(48), random(16));
@@ -119,10 +119,10 @@ class PlatformGoogleAuth implements GoogleAuth {
         'state': state,
         'prompt': 'select_account',
       });
-      if (!await launchUrl(auth)) throw 'browser tidak terbuka';
+      if (!await launchUrl(auth)) throw 'browser tidak terbuka'; // l10n-ignore: internal exception, the page shows authSignInFailed
       final HttpRequest req;
       try {
-        req = await server.first.timeout(const Duration(minutes: 5), onTimeout: () => throw 'login tidak selesai dalam 5 menit');
+        req = await server.first.timeout(const Duration(minutes: 5), onTimeout: () => throw 'login tidak selesai dalam 5 menit'); // l10n-ignore: internal exception, the page shows authSignInFailed
       } on StateError {
         throw 'login dibatalkan'; // cancel() closed the server: no request will come
       }
@@ -131,7 +131,7 @@ class PlatformGoogleAuth implements GoogleAuth {
         ..headers.contentType = ContentType.html
         ..write('<p style="font-family:sans-serif">Login selesai, kembali ke aplikasi.</p>');
       await req.response.close();
-      if (q['state'] != state) throw 'login ditolak (state tidak cocok)';
+      if (q['state'] != state) throw 'login ditolak (state tidak cocok)'; // l10n-ignore: internal exception, the page shows authSignInFailed
       final code = q['code'] ?? (throw 'login dibatalkan: ${q['error'] ?? 'tanpa kode'}');
       final r = await _dio.post<Map<String, dynamic>>(
         'https://oauth2.googleapis.com/token',

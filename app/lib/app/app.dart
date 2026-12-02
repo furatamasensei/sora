@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/assistant/bloc/engine_cubit.dart';
+import '../features/assistant/engine/engine_texts.dart';
 import '../features/desktop/desktop_chrome.dart';
+import '../l10n/native_text.dart';
 import 'app_cubit.dart';
 import 'flutter_material.dart';
 import 'router.dart';
@@ -51,9 +53,9 @@ class _SoraAppState extends State<SoraApp> {
       s.analytics.event('refused', {'reason': 'subscription'});
       _app.unsubscribed();
     };
-    s.api.onQuota = (line) {
+    s.api.onQuota = (reset) {
       s.analytics.event('refused', {'reason': 'quota'});
-      _messenger.currentState?.showSnackBar(SnackBar(content: Text(line)));
+      _messenger.currentState?.showSnackBar(SnackBar(content: Text(nativeText(engineTexts, 'error.quota|${reset ?? ''}'))));
     };
     _app.start();
   }

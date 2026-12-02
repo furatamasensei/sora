@@ -10,11 +10,10 @@ import 'txn.dart';
 
 // l10n-ignore: instructions to the model; the categories in them are the stored keys, and none of this is shown.
 const _rules =
-    '''
-Kategori pengeluaran: ${'Makan & Minum, Belanja Harian, Transportasi, Tagihan & Utilitas, Tempat Tinggal, Kesehatan, Pendidikan, Hiburan, Langganan, Belanja, Keluarga, Sosial & Donasi, Cicilan & Utang, Tabungan & Investasi, Lainnya'}.
-Kategori pemasukan: Gaji, Bonus, Usaha, Investasi, Transfer Masuk, Lainnya.
-Panduan: makanan siap saji, kopi, jajan, ojek makanan (GoFood/GrabFood) = Makan & Minum; kebutuhan dapur, toiletries, minimarket/supermarket (Indomaret, Alfamart) = Belanja Harian; ojek/taksi online, bensin, parkir, tol, KRL = Transportasi; listrik/PLN, air, internet, pulsa, BPJS, pajak = Tagihan & Utilitas; kos/sewa = Tempat Tinggal; Netflix/Spotify/gym/aplikasi bulanan = Langganan; marketplace, pakaian, gadget = Belanja; paylater/cicilan/pinjaman = Cicilan & Utang.
-need: true bila kebutuhan pokok (makan sehari-hari, tagihan, transport kerja, kesehatan), false bila keinginan (jajan, nongkrong, hiburan, barang non-pokok).''';
+    '\nKategori pengeluaran: Makan & Minum, Belanja Harian, Transportasi, Tagihan & Utilitas, Tempat Tinggal, Kesehatan, Pendidikan, Hiburan, Langganan, Belanja, Keluarga, Sosial & Donasi, Cicilan & Utang, Tabungan & Investasi, Lainnya.\n' // l10n-ignore: instructions to the model, not shown
+    'Kategori pemasukan: Gaji, Bonus, Usaha, Investasi, Transfer Masuk, Lainnya.\n' // l10n-ignore: instructions to the model, not shown
+    'Panduan: makanan siap saji, kopi, jajan, ojek makanan (GoFood/GrabFood) = Makan & Minum; kebutuhan dapur, toiletries, minimarket/supermarket (Indomaret, Alfamart) = Belanja Harian; ojek/taksi online, bensin, parkir, tol, KRL = Transportasi; listrik/PLN, air, internet, pulsa, BPJS, pajak = Tagihan & Utilitas; kos/sewa = Tempat Tinggal; Netflix/Spotify/gym/aplikasi bulanan = Langganan; marketplace, pakaian, gadget = Belanja; paylater/cicilan/pinjaman = Cicilan & Utang.\n' // l10n-ignore: instructions to the model, not shown
+    'need: true bila kebutuhan pokok (makan sehari-hari, tagihan, transport kerja, kesehatan), false bila keinginan (jajan, nongkrong, hiburan, barang non-pokok).'; // l10n-ignore: instructions to the model, not shown
 
 class Classifier {
   Classifier(this._api);
@@ -67,8 +66,8 @@ class Classifier {
       {
         'type': 'text',
         'text':
-            'Baca struk belanja ini. $_rules\nBalas HANYA JSON: {"merchant": "<nama toko>", "date": "YYYY-MM-DD"|null, '
-            '"total": <rupiah utuh yang dibayar>, "method": "tunai"|"debit"|"kredit"|"ewallet"|"transfer"|null, '
+            'Baca struk belanja ini. $_rules\nBalas HANYA JSON: {"merchant": "<nama toko>", "date": "YYYY-MM-DD"|null, ' // l10n-ignore: prompt sent to the model
+            '"total": <rupiah utuh yang dibayar>, "method": "tunai"|"debit"|"kredit"|"ewallet"|"transfer"|null, ' // l10n-ignore: prompt sent to the model
             '"items": [{"name": "<nama>", "qty": <n>, "price": <total baris rupiah>, "cat": "<kategori>", "need": true|false}]}',
       },
       {

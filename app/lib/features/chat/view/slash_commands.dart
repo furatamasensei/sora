@@ -20,7 +20,7 @@ class SlashCommand {
   String hint(AppLocalizations l) => switch (name) {
     'catat' => l.chatCmdRecord,
     'todo' => l.chatCmdTodo,
-    'catatan' => l.chatCmdNote,
+    'catatan' => l.chatCmdNote, // l10n-ignore: slash command word typed to Sora, not a label
     'jadwal' => l.chatCmdSchedule,
     'alarm' => l.chatCmdAlarm,
     'cari' => l.chatCmdSearch,
@@ -37,7 +37,7 @@ class SlashCommand {
 const slashCommands = [
   SlashCommand('catat', TablerIcons.wallet),
   SlashCommand('todo', TablerIcons.checklist),
-  SlashCommand('catatan', TablerIcons.notes),
+  SlashCommand('catatan', TablerIcons.notes), // l10n-ignore: slash command word typed to Sora, not a label
   SlashCommand('jadwal', TablerIcons.calendarEvent),
   SlashCommand('alarm', TablerIcons.alarm, phoneOnly: true),
   SlashCommand('cari', TablerIcons.search),

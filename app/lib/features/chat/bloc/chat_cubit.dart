@@ -206,9 +206,9 @@ class ChatCubit extends Cubit<ChatState> {
         _reply(e.id, (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.stopped));
       case 'failed':
         // the refusal lines of contracts/refusals.md (008), else a plain failure
-        final reason = e.text.startsWith('error.quota') || e.text.startsWith('Kuota')
+        final reason = e.text.startsWith('error.quota') || e.text.startsWith('Kuota') // l10n-ignore: server refusal prefix matched for analytics, not shown
             ? 'quota'
-            : e.text.startsWith('error.subscription') || e.text.startsWith('Langganan')
+            : e.text.startsWith('error.subscription') || e.text.startsWith('Langganan') // l10n-ignore: server refusal prefix matched for analytics, not shown
             ? 'subscription'
             : 'other';
         _analytics.event('reply_failed', {'reason': reason});

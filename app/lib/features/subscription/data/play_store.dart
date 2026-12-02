@@ -51,7 +51,7 @@ class PlayStore implements SubscriptionStore {
           )
         else if (p.status == PurchaseStatus.error)
           ...() {
-            debugPrint('pembelian Play gagal: ${p.error}');
+            debugPrint('pembelian Play gagal: ${p.error}'); // l10n-ignore: log line
             return const <StorePurchase>[];
           }(),
     ],

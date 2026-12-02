@@ -15,7 +15,7 @@ void main() {
   test('no hard-coded user text in lib', () {
     final report = checkL10n();
     expect(report.hardcoded, isEmpty, reason: report.hardcoded.take(20).join('\n'));
-  }, skip: 'until the area workers finish');
+  });
 
   test('finds a missing key, a changed placeholder and user text', () {
     final dir = Directory.systemTemp.createTempSync('l10n_check');

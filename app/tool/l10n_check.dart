@@ -1,5 +1,5 @@
 // Checks the four ARB catalogues against the English template and lists user-facing text still hard-coded in
-// lib/. Run from app/: `dart run tool/l10n_check.dart` (exit code 1 when something is wrong).
+// lib/. Run from app/: `dart tool/l10n_check.dart` (exit code 1 when something is wrong).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;

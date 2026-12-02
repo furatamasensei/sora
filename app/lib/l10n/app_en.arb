@@ -3739,5 +3739,91 @@
   "serverErrorInvalidInput": "That didn't go through. Check what you entered and try again.",
   "@serverErrorInvalidInput": {
     "description": "Server code invalid_input: an integration or calendar request body was missing or malformed, nothing changed"
+  },
+  "glassesLinkBtOff": "Bluetooth is off",
+  "@glassesLinkBtOff": {
+    "description": "Status line while linking the glasses: the phone or computer has Bluetooth switched off"
+  },
+  "glassesLinkBtDenied": "Bluetooth permission not granted",
+  "@glassesLinkBtDenied": {
+    "description": "Status line while linking the glasses: the app lacks the Bluetooth permission"
+  },
+  "glassesLinkBtUnsupported": "this device doesn't support Bluetooth LE",
+  "@glassesLinkBtUnsupported": {
+    "description": "Status line while linking the glasses: no Bluetooth Low Energy on this device"
+  },
+  "glassesLinkBtNotReady": "Bluetooth isn't ready ({state})",
+  "@glassesLinkBtNotReady": {
+    "description": "Status line while linking the glasses: Bluetooth is in some other state",
+    "placeholders": {
+      "state": {
+        "type": "String",
+        "example": "unauthorized"
+      }
+    }
+  },
+  "glassesLinkScanning": "looking for the glasses…",
+  "@glassesLinkScanning": {
+    "description": "Status line while linking the glasses: scanning for them"
+  },
+  "glassesLinkNotFound": "can't see the glasses",
+  "@glassesLinkNotFound": {
+    "description": "Status line while linking the glasses: the scan ended without finding them"
+  },
+  "glassesLinkConnecting": "connecting…",
+  "@glassesLinkConnecting": {
+    "description": "Status line while linking the glasses: connecting to the one found"
+  },
+  "glassesLinkLost": "disconnected, looking again…",
+  "@glassesLinkLost": {
+    "description": "Status line while linking the glasses: the link dropped and the scan restarts"
+  },
+  "glassesLinkConnected": "connected to the glasses",
+  "@glassesLinkConnected": {
+    "description": "Status line while linking the glasses: linked"
+  },
+  "engineVoiceUnavailable": "voice check isn't available on this phone",
+  "@engineVoiceUnavailable": {
+    "description": "Sent to the glasses when they ask the phone to check a voice and it cannot"
+  },
+  "financeDebtLoanTo": "Loan to {who}",
+  "@financeDebtLoanTo": {
+    "description": "Note of the money record made when the user lends to someone",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Budi"
+      }
+    }
+  },
+  "financeDebtLoanFrom": "Loan from {who}",
+  "@financeDebtLoanFrom": {
+    "description": "Note of the money record made when the user borrows from someone",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Budi"
+      }
+    }
+  },
+  "financeDebtPaidMe": "{who} paid back a loan",
+  "@financeDebtPaidMe": {
+    "description": "Note of the money record made when someone pays the user back",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Budi"
+      }
+    }
+  },
+  "financeDebtPaidBack": "Loan payment to {who}",
+  "@financeDebtPaidBack": {
+    "description": "Note of the money record made when the user pays a loan back",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Budi"
+      }
+    }
   }
 }

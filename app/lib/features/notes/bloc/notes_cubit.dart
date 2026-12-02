@@ -102,7 +102,7 @@ class NotesCubit extends Cubit<NotesState> {
   final AppLocalizations _l10n;
 
   // The Indonesian text the default (id) catalogue gives, kept for the tests' plain cubits.
-  static const saveFailed = 'Gagal menyimpan catatan ke server';
+  static String get saveFailed => lookupAppLocalizations(const Locale('id')).notesSaveFailed;
 
   Future<void> load() async {
     final cached = await _repo.cached();

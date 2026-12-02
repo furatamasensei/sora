@@ -113,10 +113,11 @@ class FinanceCubit extends Cubit<FinanceState> {
   }
 
   // The Indonesian texts the default (id) catalogue gives, kept for the tests' plain cubits.
-  static const saveFailed = 'Gagal menyimpan ke server';
-  static const unreadable = 'Struk belum terbaca, lengkapi manual';
-  static const keptOffline = 'Belum tersimpan ke server, dikirim lagi saat online';
-  static const readingReceipt = 'Membaca struk…';
+  static String get saveFailed => _id.financeSaveFailed;
+  static String get unreadable => _id.financeUnreadableReceipt;
+  static String get keptOffline => _id.financeKeptOffline;
+  static String get readingReceipt => _id.financeReadingReceipt;
+  static final _id = lookupAppLocalizations(const Locale('id'));
 
   /// The confirmation once the server has a new record.
   String saved(Txn t) => _l10n.financeSaved(txnTitle(t), _money(t.amount));
@@ -243,7 +244,7 @@ class FinanceCubit extends Cubit<FinanceState> {
 
   /// "Sisa Rp…": a payment larger than what is left is refused with this.
   // The Indonesian text, kept for the tests' plain cubits.
-  static String tooMuch(int left) => 'Lebih dari sisanya. Sisa ${rupiah(left)}';
+  static String tooMuch(int left) => _id.financeTooMuch(rupiah(left));
 
   int _p = 0;
   String _payId() => 'p${_clock().millisecondsSinceEpoch}_${_p++}';
@@ -251,8 +252,8 @@ class FinanceCubit extends Cubit<FinanceState> {
   /// Saves debt `id` as `d` (null deletes it), replacing its mirror records; rolled back when the server refuses.
   Future<bool> _debt(String id, Debt? d) async {
     final before = state.data;
-    final old = before.debts[id]?.mirrors(id) ?? const <String, Txn>{};
-    final mirrors = d?.mirrors(id) ?? const <String, Txn>{};
+    final old = before.debts[id]?.mirrors(id, _l10n) ?? const <String, Txn>{};
+    final mirrors = d?.mirrors(id, _l10n) ?? const <String, Txn>{};
     final txns = {...before.txns}
       ..removeWhere((k, _) => old.containsKey(k))
       ..addAll(mirrors);
