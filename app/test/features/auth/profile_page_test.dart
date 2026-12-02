@@ -19,10 +19,14 @@ Future<void> pump(
   Profile? profile,
   Quota? quota = const Quota(active: true, percent: 37),
   MockApp? app,
+  Size size = const Size(800, 1600),
+  double textScale = 1,
 }) async {
-  t.view.physicalSize = const Size(800, 1600);
+  t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
+  t.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(t.view.reset);
+  addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
   final cubit = app ?? MockApp();
   whenListen(cubit, const Stream<AppState>.empty(), initialState: AppState(profile: profile));
   when(() => cubit.signOut()).thenAnswer((_) async {});
@@ -31,7 +35,10 @@ Future<void> pump(
   final router = GoRouter(
     initialLocation: '/',
     routes: [
-      GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('Beranda'))),
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const Scaffold(body: Text('Beranda')),
+      ),
       GoRoute(path: '/profile', builder: (_, _) => const ProfilePage()),
     ],
   );
@@ -43,6 +50,8 @@ Future<void> pump(
         child: MaterialApp.router(
           routerConfig: router,
           localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
           builder: (c, child) => withFlutterMaterial(c, child!),
         ),
       ),
@@ -85,12 +94,24 @@ void main() {
   });
 
   testWidgets('at a large text size the page scrolls instead of overflowing', (t) async {
-    t.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null));
+    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null), textScale: 2);
     await t.drag(find.text('Donny'), const Offset(0, -400));
     await t.pumpAndSettle();
     expect(find.text('Keluar'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a 360 dp phone at a large text size: the rows fit and scroll', (t) async {
+    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null), size: const Size(360, 740), textScale: 1.6);
+    await t.drag(find.text('Donny'), const Offset(0, -600));
+    await t.pumpAndSettle();
+    expect(find.text('Keluar'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a desktop window: the grouped list stays at a readable width', (t) async {
+    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null), size: const Size(1280, 800));
+    expect(t.getSize(find.byType(ListView)).width, 640);
     expect(t.takeException(), isNull);
   });
 

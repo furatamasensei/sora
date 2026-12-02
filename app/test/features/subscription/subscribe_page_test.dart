@@ -13,7 +13,12 @@ import 'subscribe_cubit_test.dart' show FakeStore, MockRepo;
 
 class MockApp extends MockCubit<AppState> implements AppCubit {}
 
-Future<void> pump(WidgetTester t, {FakeStore? store}) async {
+Future<void> pump(WidgetTester t, {FakeStore? store, Size size = const Size(400, 800), double textScale = 1}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  t.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(t.view.reset);
+  addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
   final repo = MockRepo();
   when(() => repo.quota()).thenAnswer((_) async => const Quota(active: false, percent: 0));
   await t.pumpWidget(
@@ -26,6 +31,8 @@ Future<void> pump(WidgetTester t, {FakeStore? store}) async {
         value: MockApp(),
         child: MaterialApp(
           localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
           builder: (c, child) => withFlutterMaterial(c, child!),
           home: SubscribePage(store: store),
         ),
@@ -49,5 +56,16 @@ void main() {
     expect(find.textContaining('lewat app Sorarin di Android'), findsOneWidget);
     expect(find.text('Cek lagi'), findsOneWidget);
     expect(find.text('Berlangganan'), findsNothing);
+  });
+
+  testWidgets('360 dp and a large text size: the card scrolls, no overflow', (t) async {
+    await pump(t, store: FakeStore(), size: const Size(360, 740), textScale: 1.6);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('desktop: the card keeps a readable width', (t) async {
+    await pump(t, store: FakeStore(), size: const Size(1280, 800));
+    expect(t.getSize(find.byType(CustomScrollView)).width, 480);
+    expect(t.takeException(), isNull);
   });
 }

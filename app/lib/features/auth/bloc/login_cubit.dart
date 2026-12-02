@@ -6,15 +6,17 @@ import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInException, 
 import '../data/auth_repository.dart';
 
 class LoginState extends Equatable {
-  const LoginState({this.busy = false, this.error = '', this.token});
+  const LoginState({this.busy = false, this.failed = false, this.token});
   final bool busy;
-  final String error;
+
+  /// Google's refusal or any other failure; the page words it in the app's language.
+  final bool failed;
 
   /// Set once signed in: the app takes it from here.
   final String? token;
 
   @override
-  List<Object?> get props => [busy, error, token];
+  List<Object?> get props => [busy, failed, token];
 }
 
 class LoginCubit extends Cubit<LoginState> {
@@ -33,9 +35,9 @@ class LoginCubit extends Cubit<LoginState> {
       debugPrint('masuk Google gagal: ${e.code.name} ${e.description ?? ''}'); // in the log even when not shown
       // closing Google's picker is not an error
       final quiet = e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted;
-      if (!isClosed) emit(LoginState(error: quiet ? '' : 'Gagal masuk: ${e.description ?? e.code.name}'));
+      if (!isClosed) emit(LoginState(failed: !quiet));
     } catch (e) {
-      if (!isClosed) emit(LoginState(error: 'Gagal masuk: $e'));
+      if (!isClosed) emit(const LoginState(failed: true));
     }
   }
 }

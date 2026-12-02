@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/app_cubit.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
+import '../../../l10n/l10n.dart';
 import '../../subscription/data/play_store.dart';
 import '../../subscription/data/subscription_repository.dart';
 import '../../subscription/view/usage_row.dart';
@@ -23,7 +24,7 @@ class ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.select((AppCubit c) => c.state.profile);
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
+      appBar: AppBar(title: Text(context.l10n.authProfileTitle)),
       body: Readable(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -31,12 +32,12 @@ class ProfilePage extends StatelessWidget {
             _Header(p),
             const _Subscription(),
             _Group(
-              title: 'Akun',
+              title: context.l10n.authProfileAccount,
               children: [
                 ListTile(
                   leading: const Icon(TablerIcons.settings),
-                  title: const Text('Pengaturan'),
-                  subtitle: const Text('Tema, perangkat, dan suara Sora'),
+                  title: Text(context.l10n.authSettingsRow),
+                  subtitle: Text(context.l10n.authSettingsRowSubtitle),
                   trailing: const Icon(TablerIcons.chevronRight),
                   onTap: () => context.push('/settings'),
                 ),
@@ -44,8 +45,8 @@ class ProfilePage extends StatelessWidget {
                 if (Platform.isAndroid)
                   ListTile(
                     leading: const Icon(TablerIcons.deviceDesktop),
-                    title: const Text('Hubungkan komputer'),
-                    subtitle: const Text('Pakai Sora di laptop dengan akun ini'),
+                    title: Text(context.l10n.authLinkComputer),
+                    subtitle: Text(context.l10n.authLinkComputerSubtitle),
                     trailing: const Icon(TablerIcons.chevronRight),
                     onTap: () => context.push('/link-computer'),
                   ),
@@ -55,7 +56,7 @@ class ProfilePage extends StatelessWidget {
               children: [
                 ListTile(
                   leading: Icon(TablerIcons.logout, color: Theme.of(context).colorScheme.error),
-                  title: Text('Keluar', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  title: Text(context.l10n.authSignOut, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   onTap: () => _signOut(context),
                 ),
               ],
@@ -70,9 +71,9 @@ class ProfilePage extends StatelessWidget {
   static Future<void> _signOut(BuildContext context) async {
     final ok = await confirm(
       context,
-      title: 'Keluar dari Sora?',
-      body: 'Kamu bisa masuk lagi kapan saja dengan akun Google yang sama.',
-      action: 'Keluar',
+      title: context.l10n.authSignOutTitle,
+      body: context.l10n.authSignOutBody,
+      action: context.l10n.authSignOut,
     );
     if (!ok || !context.mounted) return;
     context.pop();
@@ -94,10 +95,10 @@ class _Header extends StatelessWidget {
         children: [
           Avatar(p, radius: 44),
           const SizedBox(height: 16),
-          Text(p?.name ?? 'Memuat profil…', style: t.textTheme.titleLarge, textAlign: TextAlign.center),
+          Text(p?.name ?? context.l10n.authProfileLoading, style: t.textTheme.titleLarge, textAlign: TextAlign.center),
           const SizedBox(height: 2),
           Text(
-            p?.email ?? 'Sebentar…',
+            p?.email ?? context.l10n.authProfileMoment,
             style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
@@ -129,25 +130,27 @@ class _SubscriptionState extends State<_Subscription> {
     builder: (context, snap) {
       final q = snap.data;
       final status = snap.connectionState == ConnectionState.waiting
-          ? 'Memeriksa…'
+          ? context.l10n.authSubscriptionChecking
           : q == null
-          ? 'Tidak bisa dimuat'
+          ? context.l10n.authSubscriptionUnavailable
           : q.active
-          ? 'Aktif'
-          : 'Belum aktif';
+          ? context.l10n.authSubscriptionActive
+          : context.l10n.authSubscriptionInactive;
       return _Group(
         children: [
           ListTile(
             leading: const Icon(TablerIcons.creditCard),
-            title: const Text('Langganan'),
+            title: Text(context.l10n.authSubscriptionRow),
             subtitle: Text(status),
-            trailing: q?.active == true ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary) : null,
+            trailing: q?.active == true
+                ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary)
+                : null,
           ),
           const UsageRow(),
           if (Platform.isAndroid && q?.active == true)
             ListTile(
               leading: const Icon(TablerIcons.settings),
-              title: const Text('Kelola langganan'),
+              title: Text(context.l10n.authManageSubscription),
               trailing: const Icon(TablerIcons.chevronRight),
               onTap: () => launchUrl(_manageUrl, mode: LaunchMode.externalApplication),
             ),

@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/widgets/readable.dart';
+import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../assistant/engine/engine.dart';
+import 'capability_label.dart';
 
 /// Devices & permissions, the same page everywhere: every capability this device could have, what it is for, and
 /// where it stands (not on this device / switched off / needs permission / ready). Asks only when the user taps.
@@ -26,15 +28,12 @@ class PermissionsPage extends StatelessWidget {
           if (c.state == CapState.needsPermission && !settingsScreens.contains(c.name)) c.name,
       ];
       return Scaffold(
-        appBar: AppBar(title: const Text('Perangkat & izin')),
+        appBar: AppBar(title: Text(context.l10n.permissionsTitle)),
         body: Readable(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
             children: [
-              Text(
-                'Yang dipakai Sora di perangkat ini. Yang tidak ada atau tidak diizinkan hanya mematikan fitur terkait.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
+              Text(context.l10n.permissionsIntro, style: Theme.of(context).textTheme.bodyMedium),
               const SizedBox(height: 16),
               for (final c in caps)
                 ListTile(
@@ -51,15 +50,15 @@ class PermissionsPage extends StatelessWidget {
                       _ => Colors.orange,
                     },
                   ),
-                  title: Text(c.name),
+                  title: Text(capabilityLabel(context.l10n, c.name)),
                   subtitle: Text(switch (c.state) {
-                    CapState.absent => 'Tidak ada di perangkat ini. ${c.why}',
-                    CapState.off => 'Mati: nyalakan di pengaturan perangkat. ${c.why}',
-                    CapState.denied => 'Ditolak: izinkan di pengaturan perangkat. ${c.why}',
+                    CapState.absent => context.l10n.permissionsAbsent(c.why),
+                    CapState.off => context.l10n.permissionsOff(c.why),
+                    CapState.denied => context.l10n.permissionsDenied(c.why),
                     _ => c.why,
                   }, style: c.state == CapState.ready ? null : small),
                   trailing: c.state == CapState.needsPermission || c.state == CapState.denied
-                      ? TextButton(onPressed: () => grant(c.name), child: const Text('Izinkan'))
+                      ? TextButton(onPressed: () => grant(c.name), child: Text(context.l10n.permissionsAllow))
                       : null,
                 ),
               const SizedBox(height: 16),
@@ -70,9 +69,9 @@ class PermissionsPage extends StatelessWidget {
                       await grant(name);
                     }
                   },
-                  child: const Text('Izinkan semua'),
+                  child: Text(context.l10n.permissionsAllowAll),
                 ),
-              TextButton(onPressed: () => context.pop(), child: const Text('Lanjut')),
+              TextButton(onPressed: () => context.pop(), child: Text(context.l10n.permissionsContinue)),
             ],
           ),
         ),

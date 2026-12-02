@@ -8,6 +8,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/analytics.dart';
 import '../../../core/config.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../../l10n/errors.dart';
+import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../bloc/pairing_cubit.dart';
 import '../data/glasses_repository.dart';
@@ -76,7 +78,7 @@ class _PairingViewState extends State<_PairingView> {
   Widget build(BuildContext context) => BlocConsumer<PairingCubit, PairingState>(
     listenWhen: (a, b) => !a.paired && b.paired,
     listener: (context, _) {
-      toast(context, 'Kacamata tersambung');
+      toast(context, context.l10n.glassesPairedToast);
       context.pop(true);
     },
     builder: (context, s) {
@@ -84,12 +86,19 @@ class _PairingViewState extends State<_PairingView> {
       final c = Theme.of(context).colorScheme;
       final form = <Widget>[
         if (s.payload == null) ...[
-          TextField(controller: _ssid, decoration: const InputDecoration(labelText: 'Nama WiFi')),
-          TextField(controller: _pass, obscureText: true, decoration: const InputDecoration(labelText: 'Kata sandi WiFi')),
+          TextField(
+            controller: _ssid,
+            decoration: InputDecoration(labelText: context.l10n.glassesWifiName),
+          ),
+          TextField(
+            controller: _pass,
+            obscureText: true,
+            decoration: InputDecoration(labelText: context.l10n.glassesWifiPassword),
+          ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: s.busy ? null : () => context.read<PairingCubit>().makeCode(_ssid.text, _pass.text),
-            child: Text(s.busy ? 'Membuat…' : 'Buat QR'),
+            child: Text(s.busy ? context.l10n.glassesMaking : context.l10n.glassesMakeQr),
           ),
           const SizedBox(height: 16),
         ],
@@ -109,11 +118,18 @@ class _PairingViewState extends State<_PairingView> {
                   : Container(
                       alignment: Alignment.center,
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+                      decoration: BoxDecoration(
+                        color: c.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                       child: Text(
-                        s.error.isEmpty ? 'QR muncul di sini' : s.error,
+                        s.failure != null
+                            ? userError(context.l10n, s.failure!)
+                            : s.expired
+                            ? context.l10n.glassesCodeExpired
+                            : context.l10n.glassesQrHere,
                         textAlign: TextAlign.center,
-                        style: t.bodyMedium?.copyWith(color: s.error.isEmpty ? null : c.error),
+                        style: t.bodyMedium?.copyWith(color: s.failure != null || s.expired ? c.error : null),
                       ),
                     ),
             ),
@@ -124,10 +140,10 @@ class _PairingViewState extends State<_PairingView> {
       List<Widget> view(bool wide) => [
         if (s.payload != null) ...[
           const SizedBox(height: 8),
-          Text('Arahkan kacamata ke QR ini', style: t.bodyLarge, textAlign: TextAlign.center),
+          Text(context.l10n.glassesAimAtQr, style: t.bodyLarge, textAlign: TextAlign.center),
         ],
         const SizedBox(height: 16),
-        Text('Yang dilihat kacamata', style: t.titleSmall),
+        Text(context.l10n.glassesCameraTitle, style: t.titleSmall),
         const SizedBox(height: 8),
         // bigger beside the QR on a wide screen, where there is room
         SizedBox(height: wide ? 320 : 140, child: CameraView(widget.feed)),
@@ -141,8 +157,14 @@ class _PairingViewState extends State<_PairingView> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Column(
                   children: [
-                    Text(p.$2, textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: failed ? c.error : null)),
-                    if (failed) TextButton(onPressed: () => _reset(f), child: const Text('Coba lagi')),
+                    Text(
+                      p.$2,
+                      textAlign: TextAlign.center,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodySmall?.copyWith(color: failed ? c.error : null),
+                    ),
+                    if (failed) TextButton(onPressed: () => _reset(f), child: Text(context.l10n.glassesTryAgain)),
                   ],
                 ),
               );
@@ -152,7 +174,7 @@ class _PairingViewState extends State<_PairingView> {
       // One screen, no scrolling: the QR and what the glasses see stay in view together while aiming. Wide (a
       // computer): side by side; narrow (a phone): the camera view under the QR.
       return Scaffold(
-        appBar: AppBar(title: const Text('Pasangkan kacamata')),
+        appBar: AppBar(title: Text(context.l10n.glassesPairTitle)),
         body: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: LayoutBuilder(
@@ -161,9 +183,15 @@ class _PairingViewState extends State<_PairingView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 32,
                     children: [
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr])),
                       Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.center, children: view(true)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr]),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: view(true),
+                        ),
                       ),
                     ],
                   )

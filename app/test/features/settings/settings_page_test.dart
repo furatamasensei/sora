@@ -1,0 +1,100 @@
+import 'dart:io';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:sora/app/app_cubit.dart';
+import 'package:sora/app/flutter_material.dart';
+import 'package:sora/app/locale_cubit.dart';
+import 'package:sora/app/theme_cubit.dart';
+import 'package:sora/features/assistant/bloc/engine_cubit.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/auth/data/profile.dart';
+import 'package:sora/features/settings/view/settings_page.dart';
+import 'package:sora/features/subscription/data/subscription_repository.dart';
+import 'package:sora/ui/voice/voice_ring.dart';
+
+class MockApp extends MockCubit<AppState> implements AppCubit {}
+
+class MockSubscription extends Mock implements SubscriptionRepository {}
+
+class MockEngine extends Mock implements Engine {}
+
+Future<void> pump(WidgetTester t, {Size size = const Size(400, 800), double textScale = 1}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  t.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(t.view.reset);
+  addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+  final dir = Directory.systemTemp.createTempSync('sora_settings_test');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  final app = MockApp();
+  whenListen(
+    app,
+    const Stream<AppState>.empty(),
+    initialState: const AppState(profile: Profile('Donny', 'donny@contoh.id', null)),
+  );
+  final repo = MockSubscription();
+  when(() => repo.quota()).thenAnswer((_) async => null);
+  final engine = MockEngine();
+  when(() => engine.view).thenReturn(null);
+  when(() => engine.ringState).thenReturn(VoiceRingState.idle);
+  when(() => engine.devices).thenReturn(const []);
+  when(() => engine.capabilities).thenReturn(const []);
+  when(() => engine.blocked).thenReturn('');
+  when(() => engine.glassesListening).thenReturn(false);
+  when(() => engine.showHeard).thenReturn(false);
+  when(() => engine.speaking).thenReturn(false);
+  when(() => engine.linkText).thenReturn('');
+  when(() => engine.extraSettings).thenReturn(const []);
+  await t.pumpWidget(
+    MultiRepositoryProvider(
+      providers: [RepositoryProvider<SubscriptionRepository>.value(value: repo)],
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<AppCubit>.value(value: app),
+          BlocProvider<EngineCubit>.value(value: EngineCubit(engine)),
+          BlocProvider<ThemeCubit>.value(value: ThemeCubit(file: File('${dir.path}/theme'))),
+          BlocProvider<LocaleCubit>.value(value: LocaleCubit(file: File('${dir.path}/locale'))),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
+          builder: (c, child) => withFlutterMaterial(c, child!),
+          home: const SettingsPage(),
+        ),
+      ),
+    ),
+  );
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('the grouped rows, in Indonesian', (t) async {
+    await pump(t);
+    expect(find.text('Pengaturan'), findsOneWidget);
+    expect(find.text('Donny'), findsOneWidget);
+    expect(find.text('Asisten'), findsOneWidget);
+    expect(find.text('Perangkat'), findsOneWidget);
+    expect(find.text('Tampilan'), findsOneWidget);
+    expect(find.text('Bahasa'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a 360 dp phone at a large text size: the list scrolls, no overflow', (t) async {
+    await pump(t, size: const Size(360, 740), textScale: 1.6);
+    expect(t.takeException(), isNull);
+    await t.drag(find.text('Asisten'), const Offset(0, -600));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a desktop window: the grouped list stays at a readable width', (t) async {
+    await pump(t, size: const Size(1280, 800));
+    expect(t.getSize(find.byType(ListView)).width, 640);
+    expect(t.takeException(), isNull);
+  });
+}
