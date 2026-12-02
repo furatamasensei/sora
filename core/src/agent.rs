@@ -364,7 +364,13 @@ impl Agent {
         let url = format!("{}/chat/completions", llm.url);
         let auth = format!("Bearer {}", llm.key);
         // OpenCode Go requires the session header; other providers ignore unknown headers.
-        let headers = [("Authorization", auth.as_str()), ("User-Agent", crate::net::UA), ("Content-Type", "application/json"), ("x-opencode-session", self.session.as_str())];
+        let headers = [
+            ("Authorization", auth.as_str()),
+            ("User-Agent", crate::net::UA),
+            ("Content-Type", "application/json"),
+            ("Accept", "application/json"),
+            ("x-opencode-session", self.session.as_str()),
+        ];
         let mut a = crate::llm_stream::Assembler::default();
         let mut shown = Instant::now() - PART_EVERY;
         let mut pending = None;

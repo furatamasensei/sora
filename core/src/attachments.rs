@@ -100,7 +100,7 @@ fn content(cfg: &Config, http: &dyn Http, att: &Att) -> Result<Value, String> {
     }
     let url = format!("{}/attachments/{}", crate::pairing::SERVER, att.id);
     let auth = format!("Bearer {}", cfg.llm.key);
-    let (status, bytes) = http.send("GET", &url, &[("Authorization", &auth), ("User-Agent", UA)], &[])?;
+    let (status, bytes) = http.send("GET", &url, &[("Authorization", &auth), ("User-Agent", UA), ("Accept", "application/json")], &[])?;
     if !(200..300).contains(&status) {
         return Err(format!("lampiran tidak bisa diambil (HTTP {status})"));
     }

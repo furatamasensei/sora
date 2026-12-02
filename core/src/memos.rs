@@ -37,7 +37,7 @@ pub fn spec() -> Value {
 
 fn call(http: &dyn Http, url: &str, key: &str, method: &str, body: Option<&Value>) -> Result<Map<String, Value>, String> {
     let auth = format!("Bearer {key}");
-    let h = [("Authorization", auth.as_str()), ("User-Agent", crate::net::UA), ("Content-Type", "application/json")];
+    let h = [("Authorization", auth.as_str()), ("User-Agent", crate::net::UA), ("Content-Type", "application/json"), ("Accept", "application/json")];
     let body = body.map(|b| b.to_string().into_bytes()).unwrap_or_default();
     match crate::net::json_reply(url, http.send(method, url, &h, &body))? {
         Value::Object(m) => Ok(m),
@@ -354,6 +354,8 @@ mod tests {
         fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
             assert_eq!(url, format!("{}/memos", crate::pairing::SERVER));
             assert!(headers.contains(&("Authorization", "Bearer k")));
+            // the framework answers a refusal as JSON only when asked: `message` puts it in the error line
+            assert!(headers.contains(&("Accept", "application/json")));
             let mut m = self.0.lock().unwrap();
             if method == "PUT" {
                 let Value::Object(u) = serde_json::from_slice(body).unwrap() else { panic!() };

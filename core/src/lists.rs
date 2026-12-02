@@ -42,6 +42,7 @@ impl NotesSync<'_> {
             ("Authorization", auth.as_str()),
             ("User-Agent", crate::net::UA),
             ("Content-Type", "application/json"),
+            ("Accept", "application/json"),
         ];
         if method == "PUT" && url == self.url {
             h.push(("X-Timezone-Offset", tz.as_str()));
@@ -1211,6 +1212,7 @@ mod tests {
         fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
             assert_eq!(url, "https://srv/notes");
             assert!(headers.contains(&("Authorization", "Bearer tok")));
+            assert!(headers.contains(&("Accept", "application/json")));
             if self.down.load(Ordering::Relaxed) {
                 return Err("offline".into());
             }
