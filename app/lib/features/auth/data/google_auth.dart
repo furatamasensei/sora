@@ -84,8 +84,15 @@ class PlatformGoogleAuth implements GoogleAuth {
   }
 
   @override
-  Future<String?> serverAuthCode(List<String> scopes) async =>
-      (await (await _google()).authorizationClient.authorizeServer(scopes))?.serverAuthCode;
+  Future<String?> serverAuthCode(List<String> scopes) async {
+    try {
+      return (await (await _google()).authorizationClient.authorizeServer(scopes))?.serverAuthCode;
+    } on GoogleSignInException catch (e) {
+      // The owner closed Google's screen: nothing to show. Anything else is a real failure.
+      if (e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted) return null;
+      rethrow;
+    }
+  }
 
   @override
   Future<void> signOut() async {
