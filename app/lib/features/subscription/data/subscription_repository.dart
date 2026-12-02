@@ -1,9 +1,5 @@
 // The account's subscription as the app sees it (specs/008-subscription-quota): whether it is open, how much of the
 // period's AI quota is used (a percentage only), and the Play purchase handed to the server to check with Google.
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
-
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_store.dart';
 
@@ -41,15 +37,9 @@ class SubscriptionRepository {
     return r.ok && r.data is Map ? Quota.fromJson(r.data! as Map) : null;
   }
 
-  /// What Play keeps as the buyer (`obfuscatedAccountId`): SHA-256 of the account's `sub` from the session token, so
-  /// the server can tell the purchase belongs to this account. Null when signed out.
-  Future<String?> accountId() async {
-    final parts = (await _sessions.read())?.split('.');
-    if (parts == null || parts.length != 3) return null;
-    final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1])))) as Map;
-    final sub = payload['sub'] as String?;
-    return sub == null ? null : sha256.convert(utf8.encode(sub)).toString();
-  }
+  /// What Play keeps as the buyer (`obfuscatedAccountId`): the account id the server sent with the session (SHA-256
+  /// of the account's `sub`), so it can tell the purchase belongs to this account. Null when signed out.
+  Future<String?> accountId() => _sessions.account();
 
   /// Hands a Play purchase to the server, which checks it with Google; the new quota row when it is good.
   Future<Quota> verify(String purchaseToken, String productId) async {

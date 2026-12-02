@@ -1,15 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
 
 import '../../support/fake_server.dart';
-
-/// A session token shaped like the server's (HS256 JWT): only its payload is read here.
-String sessionFor(String sub) {
-  String part(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
-  return '${part({'alg': 'HS256'})}.${part({'sub': sub, 'email': 'a@b.c', 'exp': 9999999999})}.sig';
-}
 
 void main() {
   test('the quota row reads only what the server shows', () async {
@@ -23,8 +15,9 @@ void main() {
     expect(await SubscriptionRepository(api, MemSessions()).quota(), isNull);
   });
 
-  test('the account id given to Play is a hash of the account, never the email', () async {
-    final repo = SubscriptionRepository(apiOn(ScriptedServer((m, p, b) => (200, {}))), MemSessions(sessionFor('123')));
+  test('the account id given to Play is the one the server sent with the opaque session', () async {
+    final sessions = MemSessions('eyJpdiI6IkFBQSJ9', 'a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3');
+    final repo = SubscriptionRepository(apiOn(ScriptedServer((m, p, b) => (200, {}))), sessions);
     expect(await repo.accountId(), 'a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3');
   });
 
