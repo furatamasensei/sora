@@ -804,5 +804,6 @@
   "financeDebtLoanTo": "Empréstimo para {who}",
   "financeDebtLoanFrom": "Empréstimo de {who}",
   "financeDebtPaidMe": "{who} pagou o empréstimo",
-  "financeDebtPaidBack": "Pagamento do empréstimo para {who}"
+  "financeDebtPaidBack": "Pagamento do empréstimo para {who}",
+  "authDesktopDone": "Login concluído. Volte para o app."
 }

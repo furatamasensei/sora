@@ -10,6 +10,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config.dart';
+import '../../assistant/engine/engine_texts.dart';
 import 'profile.dart';
 
 /// A Google ID token and who it belongs to.
@@ -129,7 +130,7 @@ class PlatformGoogleAuth implements GoogleAuth {
       final q = req.uri.queryParameters;
       req.response
         ..headers.contentType = ContentType.html
-        ..write('<p style="font-family:sans-serif">Login selesai, kembali ke aplikasi.</p>');
+        ..write('<p style="font-family:sans-serif">${engineTexts.authDesktopDone}</p>');
       await req.response.close();
       if (q['state'] != state) throw 'login ditolak (state tidak cocok)'; // l10n-ignore: internal exception, the page shows authSignInFailed
       final code = q['code'] ?? (throw 'login dibatalkan: ${q['error'] ?? 'tanpa kode'}');

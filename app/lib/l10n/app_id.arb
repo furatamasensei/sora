@@ -804,5 +804,6 @@
   "financeDebtLoanTo": "Pinjaman ke {who}",
   "financeDebtLoanFrom": "Pinjaman dari {who}",
   "financeDebtPaidMe": "{who} bayar pinjaman",
-  "financeDebtPaidBack": "Bayar pinjaman ke {who}"
+  "financeDebtPaidBack": "Bayar pinjaman ke {who}",
+  "authDesktopDone": "Login selesai, kembali ke aplikasi."
 }

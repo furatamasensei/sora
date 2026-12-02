@@ -145,7 +145,7 @@ void _scanLib(Directory lib, String appPath, L10nReport report) {
       final sourceLine = source.substring(lineStarts[line - 1], line < lineStarts.length ? lineStarts[line] : source.length);
       if (sourceLine.contains('// l10n-ignore')) continue;
       if (_allowedValues.contains(literal.text.trim())) continue;
-      if (_looksUserFacing(before) || _indonesian.hasMatch(literal.text)) {
+      if (_looksUserFacing(before) || _indonesian.hasMatch(literal.text) || _markupText.hasMatch(literal.text.replaceAll(RegExp(r'\$\{[^}]*}|\$\w+'), ''))) {
         report.hardcoded.add(Finding(rel, line, "'${literal.text}'"));
       }
     }
@@ -266,6 +266,9 @@ bool _isLog(String before) {
   final text = before.trimRight();
   return text.endsWith('debugPrint(') || text.endsWith('print(') || text.endsWith('log(') || text.endsWith('report(');
 }
+
+/// Words between tags in a markup string (an HTML page the app serves, a rich-text snippet): `<p>Done</p>`.
+final _markupText = RegExp(r'<[A-Za-z][^<>]*>[^<>]*[A-Za-z][^<>]*</');
 
 final _indonesian = RegExp(
   r'\b(' +

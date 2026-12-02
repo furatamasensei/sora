@@ -804,5 +804,6 @@
   "financeDebtLoanTo": "{who}への貸し出し",
   "financeDebtLoanFrom": "{who}からの借り入れ",
   "financeDebtPaidMe": "{who}から返済",
-  "financeDebtPaidBack": "{who}への返済"
+  "financeDebtPaidBack": "{who}への返済",
+  "authDesktopDone": "ログインが完了しました。アプリに戻ってください。"
 }

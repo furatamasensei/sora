@@ -3825,5 +3825,9 @@
         "example": "Budi"
       }
     }
+  },
+  "authDesktopDone": "You're signed in. Go back to the app.",
+  "@authDesktopDone": {
+    "description": "Page the browser shows after the desktop Google sign-in finishes, telling the user to return to the app"
   }
 }
