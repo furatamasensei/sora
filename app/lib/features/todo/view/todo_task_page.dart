@@ -47,18 +47,36 @@ class TodoTaskActions {
 /// What the list card hands the task page.
 typedef TodoTaskArgs = ({TodoListCubit cubit, List<String> path, Map<String, String> tags, TodoTaskActions actions});
 
-/// One task to read, Notion-like: its title, chips, attachments and subtasks; its actions sit in the app bar.
-class TodoTaskPage extends StatelessWidget {
-  const TodoTaskPage({super.key, required this.args});
-  final TodoTaskArgs args;
+/// Where a tap on a task goes: a list page on a wide window shows it beside the list (see [TodoListPage]),
+/// anywhere else it is a page of its own.
+class TaskOpener extends InheritedWidget {
+  const TaskOpener({super.key, required this.open, required super.child});
+  final ValueChanged<TodoTaskArgs> open;
+
+  static void of(BuildContext context, TodoTaskArgs args) {
+    final o = context.getInheritedWidgetOfExactType<TaskOpener>();
+    o == null ? context.push('/todo/task', extra: args) : o.open(args);
+  }
 
   @override
-  Widget build(BuildContext context) => BlocProvider.value(value: args.cubit, child: _Task(args: args));
+  bool updateShouldNotify(TaskOpener old) => false;
+}
+
+/// One task to read, Notion-like: its title, chips, attachments and subtasks; its actions sit in the app bar.
+class TodoTaskPage extends StatelessWidget {
+  /// [onClose] replaces popping the route when the task sits beside its list instead of being a page.
+  const TodoTaskPage({super.key, required this.args, this.onClose});
+  final TodoTaskArgs args;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) => BlocProvider.value(value: args.cubit, child: _Task(args: args, onClose: onClose));
 }
 
 class _Task extends StatefulWidget {
-  const _Task({required this.args});
+  const _Task({required this.args, this.onClose});
   final TodoTaskArgs args;
+  final VoidCallback? onClose;
 
   @override
   State<_Task> createState() => _TaskState();
@@ -72,12 +90,14 @@ class _TaskState extends State<_Task> {
   TodoTaskActions get _actions => widget.args.actions;
   TodoListCubit get _cubit => context.read<TodoListCubit>();
 
+  void _leave() => widget.onClose != null ? widget.onClose!() : context.pop();
+
   /// The task went away (deleted here, on another device or by Sora): this page has nothing left to show.
   void _close() {
     if (_closing) return;
     _closing = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.pop();
+      if (mounted) _leave();
     });
   }
 
@@ -93,7 +113,7 @@ class _TaskState extends State<_Task> {
     if (!ok || !mounted) return;
     _closing = true;
     await _actions.remove(_path, item);
-    if (mounted) context.pop();
+    if (mounted) _leave();
   }
 
   @override
@@ -136,7 +156,7 @@ class _TaskState extends State<_Task> {
             tagColors: widget.args.tags,
             editing: _editing == c.text,
             onToggle: () => _cubit.toggleAt(path),
-            onTap: () => context.push('/todo/task', extra: (cubit: _cubit, path: path, tags: widget.args.tags, actions: _actions)),
+            onTap: () => TaskOpener.of(context, (cubit: _cubit, path: path, tags: widget.args.tags, actions: _actions)),
             onEditMode: () => setState(() => _editing = _editing == c.text ? null : c.text),
             onRename: (t) {
               setState(() => _editing = null);

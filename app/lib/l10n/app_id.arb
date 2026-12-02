@@ -790,5 +790,6 @@
   "serverErrorIntegrationUnknown": "Integrasi itu belum tersedia. Buka Integrasi untuk lihat yang bisa dipasang.",
   "serverErrorIntegrationGrantMissing": "Google belum memberi Sora akses yang bertahan. Hapus Sora dari akun Google-mu, lalu pasang lagi di Integrasi.",
   "serverErrorGoogleUnavailable": "Google belum menjawab. Coba lagi sebentar lagi.",
-  "serverErrorInvalidInput": "Belum berhasil. Periksa isiannya lalu coba lagi."
+  "serverErrorInvalidInput": "Belum berhasil. Periksa isiannya lalu coba lagi.",
+  "todoSelectTask": "Pilih tugas untuk melihatnya di sini"
 }

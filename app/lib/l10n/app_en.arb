@@ -3739,5 +3739,9 @@
   "serverErrorInvalidInput": "That didn't go through. Check what you entered and try again.",
   "@serverErrorInvalidInput": {
     "description": "Server code invalid_input: an integration or calendar request body was missing or malformed, nothing changed"
+  },
+  "todoSelectTask": "Select a task to see it here",
+  "@todoSelectTask": {
+    "description": "Detail pane of the to-do list page on a wide window when no task is selected"
   }
 }

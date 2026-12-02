@@ -790,5 +790,6 @@
   "serverErrorIntegrationUnknown": "その連携は利用できません。連携を開いて、追加できるものを確認してください。",
   "serverErrorIntegrationGrantMissing": "GoogleがSoraに継続的なアクセスを渡していません。GoogleアカウントでSoraを解除してから、連携でもう一度追加してください。",
   "serverErrorGoogleUnavailable": "Googleが応答していません。少し待ってからもう一度お試しください。",
-  "serverErrorInvalidInput": "うまくいきませんでした。入力内容を確認して、もう一度お試しください。"
+  "serverErrorInvalidInput": "うまくいきませんでした。入力内容を確認して、もう一度お試しください。",
+  "todoSelectTask": "タスクを選ぶとここに表示されます"
 }

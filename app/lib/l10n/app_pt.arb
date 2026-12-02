@@ -790,5 +790,6 @@
   "serverErrorIntegrationUnknown": "Essa integração não está disponível. Abra Integrações para ver o que dá para instalar.",
   "serverErrorIntegrationGrantMissing": "O Google não deu ao Sora acesso duradouro. Remova o Sora da sua conta Google e instale de novo em Integrações.",
   "serverErrorGoogleUnavailable": "O Google não respondeu. Tente de novo daqui a pouco.",
-  "serverErrorInvalidInput": "Não deu certo. Confira o que você digitou e tente de novo."
+  "serverErrorInvalidInput": "Não deu certo. Confira o que você digitou e tente de novo.",
+  "todoSelectTask": "Selecione uma tarefa para vê-la aqui"
 }
