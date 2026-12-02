@@ -1,7 +1,7 @@
 # Sora's onboarding lines in Japanese: name=text. Regenerate after editing: ./generate.sh ja
 # No "Sora" after the permission steps: by then the mic is on and she would wake on her own voice.
-welcome=こんにちは、Sora です！スマホの中の、あなた専用のアシスタントです。名前を呼んで、してほしいことを話してください。
-welcome_pc=こんにちは、Sora です！パソコンの中の、あなた専用のアシスタントです。名前を呼んで、してほしいことを話してください。
+welcome=こんにちは、Soraです！スマホの中の、あなた専用のアシスタントです。名前を呼んで、してほしいことを話してください。
+welcome_pc=こんにちは、Soraです！パソコンの中の、あなた専用のアシスタントです。名前を呼んで、してほしいことを話してください。
 info=お手伝いするために、先にいくつか許可が必要です。ひとつずつ説明しますね。
 mic=マイクの許可です。あなたが呼びかける声や、指示を聞き取れるようになります。
 location=位置情報の許可です。近くのお店を探したり、道案内ができます。
