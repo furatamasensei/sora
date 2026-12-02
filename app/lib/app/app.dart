@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/assistant/bloc/engine_cubit.dart';
 import '../features/desktop/desktop_chrome.dart';
+import '../features/update/update_gate.dart';
 import 'app_cubit.dart';
 import 'flutter_material.dart';
 import 'router.dart';
@@ -102,7 +103,9 @@ class _SoraAppState extends State<SoraApp> {
             localizationsDelegates: flutterMaterialDelegates,
             builder: (context, child) => withFlutterMaterial(
               context,
-              Platform.isAndroid ? child! : DesktopChrome(engine: s.engine, child: child!),
+              Platform.isAndroid
+                  ? UpdateGate(updater: s.updater!, child: child!)
+                  : DesktopChrome(engine: s.engine, child: child!),
             ),
           ),
         ),
