@@ -130,7 +130,7 @@ Each installed tool can be uninstalled from its page ("Copot"), after a confirma
 - **FR-014**: Drive: Sora MUST be able to save a file from the conversation (e.g. a photo or an attachment), list the files it saved, and give a link to any of them.
 - **FR-015**: Files Sora creates MUST be placed in a "Sora" folder in the owner's Drive, and Sora's reply MUST include each created file's name and link.
 - **FR-016**: Gmail: Sora MUST be able to compose and send an email from the owner's address. It MUST read back the recipient, subject and body, and send only after the owner's explicit confirmation in the same conversation. It MUST NOT offer to read, search or summarise email.
-- **FR-017**: Uninstalling MUST require a confirmation, withdraw Sorarin's access at Google, remove the stored grant, and keep Sorarin's own data.
+- **FR-017**: Uninstalling MUST require a confirmation, stop Sora from using that tool at once, and keep Sorarin's own data. It MUST withdraw Sorarin's access at Google and delete the stored grant when no installed tool still needs it.
 - **FR-018**: When a tool's grant stops working (withdrawn or expired), the tool MUST show "Perlu disambungkan ulang" on every device, and Sora MUST say so the next time it needs the tool. Calendar writes made meanwhile MUST be kept and sent after reconnecting.
 - **FR-019**: Accounts that connected Google Calendar before this feature MUST show Calendar as installed, with their sync continuing unchanged.
 - **FR-020**: Tool grants MUST be stored sealed on the server, like the existing Calendar grant, and never sent to devices.
