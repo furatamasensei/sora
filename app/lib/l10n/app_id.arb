@@ -28,7 +28,7 @@
   "desktopListenAwake": "🎙 Mendengarkan… bicara sekarang",
   "desktopListenBusy": "⏳ {status}",
   "desktopWorking": "memproses…",
-  "desktopCost": "Biaya sesi ini: ${usd} (≈ Rp{idr}) · Tavily {count, plural, =1{pencarian} other{pencarian}}",
+  "desktopCost": "Biaya sesi ini: ${usd} (≈ Rp{idr}) · Tavily {count, plural, other{{count} pencarian}}",
   "desktopWifiOff": "tidak terhubung",
   "desktopWifiConnecting": "menghubungkan…",
   "desktopWifiOk": "terhubung · IP {ip} · gateway {gateway} · {rssi} dBm",

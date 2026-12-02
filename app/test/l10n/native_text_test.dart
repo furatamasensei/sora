@@ -58,7 +58,7 @@ void main() {
         "You've used up this month's Sora quota. It refills on December 31.");
     expect(nativeText(await l10n('ja'), 'error.quota|2026-12-31'), '今月のSoraのクォータを使い切りました。12月31日に回復します。');
     expect(nativeText(await l10n('pt'), 'presence.away'), '🚶 fora de alcance: os óculos Sora funcionam sozinhos');
-    expect(nativeText(await l10n('pt'), 'cost|0.0123|203|1'), r'Custo desta sessão: $0.0123 (≈ Rp203) · Tavily pesquisa');
+    expect(nativeText(await l10n('pt'), 'cost|0.0123|203|1'), r'Custo desta sessão: $0.0123 (≈ Rp203) · Tavily 1 pesquisa');
   });
 
   test('a date it cannot read still says the quota ran out', () async {

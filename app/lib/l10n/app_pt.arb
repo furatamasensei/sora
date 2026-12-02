@@ -28,7 +28,7 @@
   "desktopListenAwake": "🎙 Ouvindo… pode falar",
   "desktopListenBusy": "⏳ {status}",
   "desktopWorking": "processando…",
-  "desktopCost": "Custo desta sessão: ${usd} (≈ Rp{idr}) · Tavily {count, plural, =1{pesquisa} other{pesquisas}}",
+  "desktopCost": "Custo desta sessão: ${usd} (≈ Rp{idr}) · Tavily {count, plural, =1{{count} pesquisa} other{{count} pesquisas}}",
   "desktopWifiOff": "sem conexão",
   "desktopWifiConnecting": "conectando…",
   "desktopWifiOk": "conectado · IP {ip} · gateway {gateway} · {rssi} dBm",

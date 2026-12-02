@@ -56,7 +56,7 @@
   "@desktopListenBusy": {"description": "Computer settings: Sora is busy, with what it is doing", "placeholders": {"status": {"type": "String"}}},
   "desktopWorking": "working…",
   "@desktopWorking": {"description": "Computer settings: Sora is busy and did not say what"},
-  "desktopCost": "This session's cost: ${usd} (≈ Rp{idr}) · Tavily {count, plural, =1{search} other{searches}}",
+  "desktopCost": "This session's cost: ${usd} (≈ Rp{idr}) · Tavily {count, plural, =1{{count} search} other{{count} searches}}",
   "@desktopCost": {"description": "Computer settings: what this session has cost so far", "placeholders": {"usd": {"type": "String"}, "idr": {"type": "String"}, "count": {"type": "int"}}},
   "desktopWifiOff": "not connected",
   "@desktopWifiOff": {"description": "Computer settings: the glasses are not on Wi-Fi"},
