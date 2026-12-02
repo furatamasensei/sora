@@ -127,4 +127,14 @@ c = Card("C", [])''');
     final skel = t.getSize(find.descendant(of: find.byKey(const ValueKey('ou-skeleton')), matching: find.byType(Card)));
     expect(skel, real);
   });
+
+  testWidgets('a carousel of one place draws that place full width, not in a sideways row', (t) async {
+    await show(t, '''
+root = Carousel([a])
+a = Place("Candi Borobudur", "Magelang", "★ 4,8", null, "https://maps.google.com/?cid=3")
+''');
+    final card = find.ancestor(of: find.text('Candi Borobudur'), matching: find.byType(Card));
+    expect(find.ancestor(of: card, matching: find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal)), findsNothing);
+    expect(t.getSize(card).width, t.getSize(find.byType(OpenUiView)).width);
+  });
 }

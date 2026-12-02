@@ -215,7 +215,9 @@ class _OpenUiViewState extends State<OpenUiView> {
       case 'Row':
         return Wrap(spacing: 12, runSpacing: 12, children: _kids(c, 0));
       case 'Carousel':
-        // cards side by side, scrolled sideways; the row's tallest card sets the height of all
+        // cards side by side, scrolled sideways; the row's tallest card sets the height of all. One card: full width
+        final kids = _kids(c, 0);
+        if (kids.length == 1) return kids.single;
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
@@ -223,7 +225,7 @@ class _OpenUiViewState extends State<OpenUiView> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
-              children: [for (final k in _kids(c, 0)) SizedBox(width: 260, child: k)],
+              children: [for (final k in kids) SizedBox(width: 260, child: k)],
             ),
           ),
         );
