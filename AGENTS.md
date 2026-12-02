@@ -8,6 +8,7 @@
 - After a PR merges, delete its branch locally and on origin and remove its worktree in the same step
   (`gh pr merge <n> --merge --delete-branch`, `git branch -D`, `git worktree remove`). At rest only `main` and branches
   with live unmerged work remain. Prove the work is in main first (`git cherry origin/main <branch>` has no `+`).
+- When resolving PR review comments, load the `resolving-review-comments` skill: read every thread, fix or answer each finding, reply with the commit, then resolve. Never resolve an unaddressed thread.
 - Commit messages follow Conventional Commits (`feat(server): ...`, `fix(app): ...`, `ci: ...`), enforced by a
   husky `commit-msg` hook (commitlint). Run `npm install` once in the repo root after cloning to install the hook.
 - Subagents: use them for independent, parallelizable work when faster. Run the smallest capable model, never larger than the parent (Opus 5.5 → Sonnet 5.5; DeepSeek V4 Pro → DeepSeek V4.1 Flash; Sonnet 5.5 → same; DeepSeek V4.1 Flash → same). Each prompt states name, role, context, goal, constraints, verification and report; review every result yourself.
