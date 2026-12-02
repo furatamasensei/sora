@@ -48,9 +48,7 @@
   package must print no `Dirty` line. One that does is a bug to fix at its cause (features differing between
   packages → `.config/hakari.toml` platforms + `cargo hakari generate`; an env var a build script watches; a build
   script watching a file that never exists, as ort-sys did → `vendor/ort-sys`), never by cleaning `target/`.
-- **Tests after every change reuse the build that already exists; never skip them.** Run cargo from PowerShell (Git
-  Bash's coreutils `/usr/bin/link` shadows MSVC `link.exe`, so build scripts fail to link) and run only the affected
-  tests (`cargo test -p <pkg> --lib <module>::` or `--test <file>`).
+- **Batch verification: do not run `cargo check/build/test` after every edit.** Finish a coherent change, then run ONE `cargo check` plus only the affected tests once, right before opening the PR — not before each commit. Commit freely without rebuilding; the PR is the single verification gate. The existing build is reused; iterate only when that checkpoint fails. Run cargo from PowerShell (Git Bash's coreutils `/usr/bin/link` shadows MSVC `link.exe`, so build scripts fail to link) and run only the affected tests (`cargo test -p <pkg> --lib <module>::` or `--test <file>`).
   - Main tree: dependencies are already built. Measured on `sorarin-server`: every test binary after a change in two
     workspace crates 82 s, with no change 2 s, 429 crates `Fresh`.
   - Anywhere else (a git worktree, a `git archive` snapshot, a subagent with `isolation: worktree`): never an empty
