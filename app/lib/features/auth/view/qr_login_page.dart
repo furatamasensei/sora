@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/qr_login_cubit.dart';
 import '../data/auth_repository.dart';
@@ -78,7 +79,7 @@ class _QrView extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(
-                        context.l10n.authQrFailed,
+                        s.failure == null ? context.l10n.authQrFailed : userError(context.l10n, s.failure!),
                         textAlign: TextAlign.center,
                         style: t.bodySmall?.copyWith(color: c.error),
                       ),

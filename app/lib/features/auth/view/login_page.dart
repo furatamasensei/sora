@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/app_cubit.dart';
+import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
 import '../../../ui/voice/orb_size.dart';
 import '../../../ui/voice/voice_ring.dart';
@@ -63,7 +64,7 @@ class _LoginView extends StatelessWidget {
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: Text(
-                                  context.l10n.authSignInFailed,
+                                  s.failure == null ? context.l10n.authSignInFailed : userError(context.l10n, s.failure!),
                                   textAlign: TextAlign.center,
                                   style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
                                 ),
