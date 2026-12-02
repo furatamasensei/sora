@@ -184,14 +184,22 @@ class _OnboardingState extends State<Onboarding> {
     }
   }
 
-  Widget _page(TextTheme t, {required String title, required Widget body, required List<Widget> actions}) => Column(
+  // scrolls when big text or a small phone leaves no room; otherwise the actions sit at the bottom
+  Widget _page(TextTheme t, {required String title, required Widget body, required List<Widget> actions}) => CustomScrollView(
     key: ValueKey(_i),
-    children: [
-      Text(title, style: t.headlineSmall, textAlign: TextAlign.center),
-      const SizedBox(height: 12),
-      body,
-      const Spacer(),
-      ...actions,
+    slivers: [
+      SliverFillRemaining(
+        hasScrollBody: false,
+        child: Column(
+          children: [
+            Text(title, style: t.headlineSmall, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            body,
+            const Spacer(),
+            ...actions,
+          ],
+        ),
+      ),
     ],
   );
 
