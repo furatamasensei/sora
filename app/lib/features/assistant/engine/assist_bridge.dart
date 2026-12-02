@@ -18,8 +18,9 @@ class AssistBase {
 
 /// What the card shows for Sora's current view.
 Map<String, String> cardView(SoraView? v, {required bool speaking, AssistBase base = const AssistBase(-1, '')}) {
-  if (v == null)
+  if (v == null) {
     return {'state': 'listening', 'heard': '', 'reply': '', 'note': engineTexts.engineCardPreparing};
+  }
   final state = v.listen == 'busy' ? (speaking ? 'speaking' : 'thinking') : 'listening';
   return {
     'state': state,
