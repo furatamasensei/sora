@@ -10,4 +10,9 @@ void main() {
       expect(t.dividerColor, line);
     }
   });
+
+  test('stopAction is red with a white icon in both themes', () {
+    expect(stopAction.backgroundColor?.resolve({}), const Color(0xFFE53935));
+    expect(stopAction.foregroundColor?.resolve({}), Colors.white);
+  });
 }

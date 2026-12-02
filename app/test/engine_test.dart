@@ -1,9 +1,55 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:universal_ble/universal_ble.dart' show AvailabilityState;
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/assistant/engine/desktop_engine.dart' show desktopCapabilities, desktopVoiceBlocker;
 import 'package:sora/features/assistant/engine/phone_engine.dart' show phoneCapabilities;
+import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/src/bindings/bindings.dart';
+
+class _FakeEngine extends Engine {
+  void push(SoraView v) => publish(v);
+
+  @override
+  List<DeviceStatus> get devices => const [];
+  @override
+  PairFeed? get pairFeed => null;
+  @override
+  List<Capability> get capabilities => const [];
+  @override
+  Future<void> refreshPermissions() async {}
+  @override
+  Future<void> grant(String name) async {}
+  @override
+  String get blocked => '';
+  @override
+  bool get glassesListening => false;
+  @override
+  Future<void> start(String session) async {}
+  @override
+  bool get started => true;
+  @override
+  void session(String token) {}
+  @override
+  String get linkText => '';
+  @override
+  void startEnroll() {}
+  @override
+  void forgetVoice() {}
+  @override
+  void setThreshold(double v) {}
+  @override
+  void setSpeak(bool on) {}
+  @override
+  void setVoiceprint(String json) {}
+  @override
+  void play(Uint8List pcm) {}
+  @override
+  void clearNotice() {}
+  @override
+  List<SettingsSection> get extraSettings => const [];
+}
 
 UiView _ui({
   double micVoice = 0,
@@ -65,6 +111,8 @@ UiView _ui({
   speakLevel: 0,
   activity: '',
   reply: '',
+  micDead: '',
+  micOffer: '',
 );
 
 void main() {
@@ -139,5 +187,44 @@ void main() {
     expect(desktopVoiceBlocker(_ui()), contains('mikrofon'));
     expect(desktopVoiceBlocker(_ui(mics: ['default'], aiMissing: ['GROQ_API_KEY'])), contains('GROQ_API_KEY'));
     expect(desktopVoiceBlocker(null), isNotEmpty); // the hub hasn't spoken yet: don't wait on it forever
+  });
+
+  test('liveMicLevel reflects raw mic loudness while listening even before VAD triggers', () {
+    final e = _FakeEngine();
+    SoraView view(String listen, double mic, {bool userVoice = false}) => SoraView(
+      listen: listen,
+      heard: '',
+      heardId: 0,
+      speakLevel: 0,
+      micLevel: mic,
+      userVoice: userVoice,
+      ear: listen == 'awake',
+      enrollStep: 0,
+      enrollTotal: 3,
+      enrollLine: '',
+      aiMissing: const [],
+      aiHint: '',
+      activity: '',
+      reply: '',
+      voice: 0.4,
+      wake: 'sora',
+      providers: '',
+      hasTts: true,
+      speak: true,
+      log: const [],
+      notice: '',
+      signedOut: false,
+    );
+
+    expect(e.liveMicLevel(), 0.0);
+    e.push(view('awake', 0.45, userVoice: false));
+    expect(e.liveMicLevel(), 0.45);
+    expect(e.micLevel(), 0.0, reason: 'existing micLevel stays VAD-gated');
+
+    e.push(view('busy', 0.6, userVoice: true));
+    expect(e.liveMicLevel(), 0.0);
+
+    e.push(view('idle', 0.5, userVoice: true));
+    expect(e.liveMicLevel(), 0.0);
   });
 }

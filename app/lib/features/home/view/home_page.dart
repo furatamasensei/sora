@@ -10,13 +10,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/app_cubit.dart';
 import '../../../core/widgets/device_icon.dart';
-import '../../../core/widgets/shimmer.dart';
 import '../../../core/widgets/theme_switch.dart';
-import '../../../ui/voice/orb_size.dart';
-import '../../../ui/voice/orb_with_text.dart';
-import '../../../ui/voice/transcript.dart';
-import '../../../ui/voice/voice_glow.dart';
-import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../auth/view/widgets/avatar.dart';
 import '../../chat/bloc/chat_cubit.dart';
@@ -26,7 +20,6 @@ import '../../todo/view/todo_lists_page.dart';
 import '../../../core/analytics.dart';
 import 'widgets/enroll_view.dart';
 import 'widgets/home_drawer.dart';
-import 'widgets/log_overlay.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -110,7 +103,6 @@ class _HomeState extends State<_Home> {
             ],
           ),
           const _Notice(),
-          const _VoiceMode(),
           // the to-do page built once offstage, so its first open has no delay
           const TodoWarmup(),
         ],
@@ -221,77 +213,4 @@ class _Notice extends StatelessWidget {
             ),
           ),
   );
-}
-
-/// Voice mode: the orb large in the middle over the chat, listening; what Sora hears and does below it.
-class _VoiceMode extends StatelessWidget {
-  const _VoiceMode();
-
-  @override
-  Widget build(BuildContext context) => BlocSelector<ChatCubit, ChatState, bool>(
-    selector: (s) => s.voice,
-    builder: (context, voice) => IgnorePointer(
-      ignoring: !voice,
-      child: AnimatedOpacity(
-        opacity: voice ? 1 : 0,
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-        child: AnimatedScale(
-          scale: voice ? 1 : 0.92,
-          duration: const Duration(milliseconds: 420),
-          curve: Curves.easeOutBack,
-          child: voice ? const _VoiceStage() : const SizedBox.expand(),
-        ),
-      ),
-    ),
-  );
-}
-
-class _VoiceStage extends StatelessWidget {
-  const _VoiceStage();
-
-  @override
-  Widget build(BuildContext context) {
-    final engine = context.read<EngineCubit>().engine;
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surface,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: VoiceGlow(level: engine.micLevel, active: () => engine.addressed),
-            ),
-          ),
-          BlocBuilder<EngineCubit, EngineState>(
-            builder: (context, s) {
-              final v = s.view;
-              final t = Theme.of(context).textTheme;
-              return OrbWithText(
-                orb: VoiceRing(state: s.ringState, level: engine.voiceLevel, size: orbSize(context)),
-                children: [
-                  if (v != null && s.showHeard) Transcript(v.heard, v.heardId),
-                  if (v != null && v.listen == 'busy' && !s.speaking && v.activity.isNotEmpty)
-                    Shimmer(child: Text(v.activity, style: t.bodyLarge)),
-                ],
-              );
-            },
-          ),
-          Positioned(
-            top: 8,
-            right: 8,
-            child: IconButton(
-              tooltip: 'Kembali ke teks',
-              icon: const Icon(TablerIcons.x),
-              onPressed: () => context.read<ChatCubit>().setVoice(false),
-            ),
-          ),
-          // the log, for development, where it was on the old home
-          BlocSelector<EngineCubit, EngineState, List<String>>(
-            selector: (s) => s.view?.log ?? const [],
-            builder: (context, log) => Positioned(left: 8, right: 8, bottom: 24, child: LogOverlay(log)),
-          ),
-        ],
-      ),
-    );
-  }
 }
