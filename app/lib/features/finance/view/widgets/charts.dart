@@ -104,7 +104,12 @@ class StatTile extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(label, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                ),
               ),
               if (info != null) InfoTip(info!),
             ],
@@ -635,12 +640,19 @@ class NeedWantBar extends StatelessWidget {
                   decoration: BoxDecoration(color: p.$2, borderRadius: BorderRadius.circular(3)),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(p.$3, style: t.textTheme.bodyMedium)),
-                Text(
-                  '${(p.$1 / total * 100).round()}%  ',
-                  style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                Expanded(child: Text(p.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodyMedium)),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${(p.$1 / total * 100).round()}%  ',
+                      style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
                 ),
-                Text(context.money(p.$1), style: t.textTheme.bodyMedium),
+                Flexible(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(context.money(p.$1), style: t.textTheme.bodyMedium)),
+                ),
               ],
             ),
           ),
@@ -665,9 +677,11 @@ class MiniTable extends StatelessWidget {
         for (final (i, c) in cells.indexed)
           i == 0
               ? Expanded(child: c)
-              : Padding(
-                  padding: const EdgeInsets.only(left: 12),
-                  child: Align(alignment: Alignment.centerRight, child: c),
+              : Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: c),
+                  ),
                 ),
       ],
     );
