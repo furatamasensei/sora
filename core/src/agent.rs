@@ -251,6 +251,8 @@ impl Agent {
         self.attached = None;
         self.file = None;
         self.title = None;
+        // a new conversation asks what is installed again: a tool installed in the Integrasi page shows up next talk
+        self.installed = None;
     }
 
     /// Starts over when the conversation is older than `SESSION_MAX`; true when it did.

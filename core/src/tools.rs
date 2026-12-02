@@ -5,6 +5,7 @@ use crate::net::{get_json, post_json};
 use crate::{Host, Http};
 use serde_json::{json, Value};
 
+#[derive(Debug)]
 pub struct ToolOut {
     pub text: String,
     pub image: Option<Vec<u8>>,

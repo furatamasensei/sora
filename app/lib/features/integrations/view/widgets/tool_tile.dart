@@ -27,7 +27,7 @@ class IntegrationStateChip extends StatelessWidget {
         : tool.installed
         ? l10n.integrationsStateInstalled
         : l10n.integrationsStateInstall;
-    return Chip(label: Text(label), visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap);
+    return Chip(label: Text(label));
   }
 }
 
@@ -42,8 +42,6 @@ class ToolTile extends StatelessWidget {
     final t = Theme.of(context);
     final l10n = context.l10n;
     return ListTile(
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-      contentPadding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       leading: CircleAvatar(backgroundColor: t.colorScheme.secondaryContainer, child: Icon(integrationIcon(tool.id), size: 20)),
       title: Text(l10n.toolName(tool.id), style: t.textTheme.titleSmall),
       subtitle: Column(

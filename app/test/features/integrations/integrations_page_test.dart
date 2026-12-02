@@ -82,7 +82,9 @@ void main() {
 
   testWidgets('large text at 360 dp does not overflow', (t) async {
     await pumpMarket(t, tools: allTools(installed: {'sheets': true}), scale: 1.6);
-    expect(find.byType(ToolTile), findsNWidgets(5));
+    expect(find.byType(ToolTile), findsWidgets);
+    await t.scrollUntilVisible(find.text('Gmail'), 200);
+    expect(find.text('Gmail'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

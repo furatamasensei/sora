@@ -8,7 +8,6 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
-import '../../../core/network/api_client.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/errors.dart';

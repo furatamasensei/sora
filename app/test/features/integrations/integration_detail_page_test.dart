@@ -71,7 +71,7 @@ void main() {
 
   testWidgets('large text on a tool page does not overflow', (t) async {
     await pumpMarket(t, tools: allTools(installed: {'calendar': true}, account: 'sora@gmail.com'), at: '/integrations/calendar', scale: 1.6);
-    expect(find.text('Yang bisa dilakukan Sora'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Google Calendar'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
@@ -83,7 +83,7 @@ void main() {
     expect(wideCan.dx, lessThan(wideNever.dx));
     expect(t.takeException(), isNull);
 
-    await pumpMarket(t, tools: allTools(), at: '/integrations/docs');
+    await pumpMarket(t, tools: allTools(), at: '/integrations/docs', size: const Size(360, 1400));
     final tallCan = t.getTopLeft(find.text('Yang bisa dilakukan Sora'));
     final tallNever = t.getTopLeft(find.text('Yang tidak dilakukan Sora'));
     expect(tallNever.dy, greaterThan(tallCan.dy), reason: 'stacked on a phone');
