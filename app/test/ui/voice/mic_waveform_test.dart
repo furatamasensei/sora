@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/ui/voice/mic_waveform.dart';
 
 void main() {
@@ -27,6 +28,9 @@ void main() {
     var level = 0.0;
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: SizedBox(
             width: 240,

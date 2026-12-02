@@ -18,6 +18,8 @@ import 'package:sora/features/settings/data/settings_sync_repository.dart';
 import 'package:sora/features/desktop/view/desktop_settings.dart';
 import 'package:sora/src/bindings/bindings.dart';
 
+import 'engine_texts.dart';
+
 /// The unpaired glasses for the pairing page, from whichever link hears them: USB (the hub forwards their
 /// `Scan`/`PairStatus`) or Bluetooth (the same `Bridge` the phone uses).
 class _UsbFeed extends PairFeed {
@@ -51,11 +53,11 @@ List<Capability> desktopCapabilities(UiView? v, AvailabilityState bt) => [
 
 /// Why this computer can't record the owner's voice now ('' = it can).
 String desktopVoiceBlocker(UiView? v) => v == null
-    ? 'Asisten belum siap.'
+    ? engineTexts.engineDesktopNotReady
     : v.mics.isEmpty
-    ? 'Komputer ini tidak punya mikrofon, jadi suaramu belum bisa direkam di sini.'
+    ? engineTexts.engineDesktopNoMic
     : v.aiMissing.isNotEmpty
-    ? 'Asisten mati: isi ${v.aiMissing.join(', ')} di ${v.envPath}, lalu rekam suara di Pengaturan.'
+    ? engineTexts.engineDesktopAiMissingVoice(v.aiMissing.join(', '), v.envPath)
     : '';
 
 class DesktopEngine extends Engine {
@@ -108,13 +110,13 @@ class DesktopEngine extends Engine {
   List<DeviceStatus> get devices {
     final v = raw;
     return [
-      DeviceStatus(icon: TablerIcons.deviceMobile, label: 'HP', on: v?.phoneLinked ?? false),
+      DeviceStatus(icon: TablerIcons.deviceMobile, label: engineTexts.shellDevicePhone, on: v?.phoneLinked ?? false),
       // This app is the computer, so it's online whenever it's drawing.
-      const DeviceStatus(icon: TablerIcons.deviceDesktop, label: 'Komputer', on: true),
+      DeviceStatus(icon: TablerIcons.deviceDesktop, label: engineTexts.shellDeviceComputer, on: true),
       if (glassesEnabled)
         DeviceStatus(
           icon: TablerIcons.eyeglass,
-          label: 'Kacamata',
+          label: engineTexts.shellDeviceGlasses,
           on: v?.linkState == 'ok' || (_bridge?.connected ?? false),
           detail: v?.presenceRssi != null
               ? '${v!.presenceRssi!.round()} dBm'
@@ -137,7 +139,7 @@ class DesktopEngine extends Engine {
   /// The only permission a computer can lack is macOS's Bluetooth: its System Settings pane grants it.
   @override
   Future<void> grant(String name) async {
-    if (name == 'Bluetooth' && Platform.isMacOS) {
+    if (capabilityKey(name) == 'Bluetooth' && Platform.isMacOS) {
       await Process.run('open', ['x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth']);
     }
   }
@@ -197,9 +199,7 @@ class DesktopEngine extends Engine {
   String get voiceBlocked => desktopVoiceBlocker(raw);
 
   @override
-  String get blocked => raw != null && raw!.mics.isEmpty
-      ? 'Komputer ini tidak punya mikrofon: Sora tidak bisa mendengar di sini. Ketik pesan saja.'
-      : '';
+  String get blocked => raw != null && raw!.mics.isEmpty ? engineTexts.engineDesktopBlocked : '';
 
   @override
   bool get glassesListening => false;
@@ -235,10 +235,10 @@ class DesktopEngine extends Engine {
 
   @override
   List<SettingsSection> get extraSettings => [
-    if (glassesEnabled) SettingsSection('Kacamata lewat USB / WiFi', (c) => UsbSection(this)),
-    SettingsSection('Asisten di komputer', (c) => AssistantSection(this)),
-    if (glassesEnabled) SettingsSection('WiFi kacamata', (c) => WifiSection(this)),
-    if (glassesEnabled) SettingsSection('Bluetooth kacamata', (c) => BleSection(this)),
+    if (glassesEnabled) SettingsSection(engineTexts.engineSectionUsb, (c) => UsbSection(this)),
+    SettingsSection(engineTexts.engineSectionAssistant, (c) => AssistantSection(this)),
+    if (glassesEnabled) SettingsSection(engineTexts.engineSectionWifi, (c) => WifiSection(this)),
+    if (glassesEnabled) SettingsSection(engineTexts.engineSectionBle, (c) => BleSection(this)),
   ];
 
   @override

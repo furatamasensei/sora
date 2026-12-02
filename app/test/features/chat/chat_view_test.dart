@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/app/theme.dart';
 import 'package:sora/core/widgets/shimmer.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
@@ -103,6 +104,9 @@ void main() {
     );
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: BlocProvider.value(value: cubit, child: const ChatView()),
         ),
@@ -147,6 +151,9 @@ void main() {
     );
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: BlocProvider.value(value: cubit, child: const ChatView()),
         ),
@@ -191,6 +198,9 @@ void main() {
 
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: MultiBlocProvider(
             providers: [
@@ -266,6 +276,9 @@ void main() {
 
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: MultiBlocProvider(
             providers: [
@@ -324,6 +337,9 @@ void main() {
 
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: MultiBlocProvider(
             providers: [
@@ -368,6 +384,9 @@ void main() {
 
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: MultiBlocProvider(
             providers: [
@@ -454,6 +473,9 @@ void main() {
 
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: MultiBlocProvider(
             providers: [

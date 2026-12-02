@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:sora/src/bindings/bindings.dart';
 
 import 'engine.dart';
+import 'engine_texts.dart';
 
 /// What the view held when a card opened: only words after that are the card's (seen: a reopened card showed the
 /// last session's question and answer).
@@ -17,13 +18,14 @@ class AssistBase {
 
 /// What the card shows for Sora's current view.
 Map<String, String> cardView(SoraView? v, {required bool speaking, AssistBase base = const AssistBase(-1, '')}) {
-  if (v == null) return const {'state': 'listening', 'heard': '', 'reply': '', 'note': 'Menyiapkan Sora…'};
+  if (v == null)
+    return {'state': 'listening', 'heard': '', 'reply': '', 'note': engineTexts.engineCardPreparing};
   final state = v.listen == 'busy' ? (speaking ? 'speaking' : 'thinking') : 'listening';
   return {
     'state': state,
     'heard': v.heardId != base.heardId ? v.heard : '',
     'reply': v.reply != base.reply ? v.reply : '',
-    'note': v.signedOut ? 'Masuk ke app Sora dulu' : '',
+    'note': v.signedOut ? engineTexts.engineCardSignedOut : '',
   };
 }
 

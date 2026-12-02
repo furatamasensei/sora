@@ -10,6 +10,8 @@ import 'package:window_manager/window_manager.dart';
 import 'package:sora/core/widgets/shimmer.dart';
 import 'package:sora/features/assistant/engine/desktop_engine.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/assistant/engine/engine_texts.dart';
+import 'package:sora/l10n/l10n.dart';
 import 'package:sora/ui/voice/island.dart';
 import 'package:sora/ui/voice/voice_ring.dart';
 
@@ -170,11 +172,11 @@ class _DesktopChromeState extends State<DesktopChrome> {
         : listening && widget.engine.showHeard && v.heard.isNotEmpty
         ? (v.heard, false, null)
         : listening
-        ? ('Mendengarkan…', true, null)
+        ? (context.l10n.shellListening, true, null)
         : speaking && v.reply.isNotEmpty
         ? (v.reply, false, null)
         : busy
-        ? (v.activity.isNotEmpty ? _capitalize(v.activity) : 'Berpikir…', true, null)
+        ? (v.activity.isNotEmpty ? _capitalize(v.activity) : context.l10n.shellThinking, true, null)
         : (v.reply, false, muted);
     final orb = SizedBox.square(
       dimension: islandThick,
@@ -223,6 +225,7 @@ class _DesktopChromeState extends State<DesktopChrome> {
 
   @override
   Widget build(BuildContext context) {
+    engineTexts = context.l10n; // the engine's own texts (notifications, status lines) follow this language too
     final t = Theme.of(context);
     final cs = t.colorScheme;
     // Our own frame (window_manager's VirtualWindowFrame paints a BoxShadow under the whole window, which showed
@@ -326,12 +329,12 @@ class _MicOffer extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Sora tidak mendengar apa pun dari "${o.dead}". Dengarkan lewat "${o.offer}"?',
+                  context.l10n.shellMicOffer(o.dead, o.offer),
                   style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSecondaryContainer),
                 ),
               ),
-              TextButton(onPressed: engine.keepMic, child: const Text('Biarkan')),
-              FilledButton(onPressed: () => engine.useMic(o.offer), child: const Text('Pakai')),
+              TextButton(onPressed: engine.keepMic, child: Text(context.l10n.shellMicKeep)),
+              FilledButton(onPressed: () => engine.useMic(o.offer), child: Text(context.l10n.shellMicUse)),
             ],
           ),
         ),
@@ -353,13 +356,13 @@ class _TitleBar extends StatelessWidget {
       children: [
         // Not const: the incremental compiler rejects DragToMoveArea's const constructor.
         Expanded(child: DragToMoveArea(child: const SizedBox.expand())),
-        _WinButton(icon: TablerIcons.minus, tooltip: 'Minimize', onTap: () => _win?.minimize()),
+        _WinButton(icon: TablerIcons.minus, tooltip: context.l10n.shellWindowMinimize, onTap: () => _win?.minimize()),
         _WinButton(
           icon: TablerIcons.square,
-          tooltip: 'Maximize',
+          tooltip: context.l10n.shellWindowMaximize,
           onTap: () => _win?.isMaximized == true ? _win?.unmaximize() : _win?.maximize(),
         ),
-        _WinButton(icon: TablerIcons.x, tooltip: 'Tutup', onTap: () => _win?.close()),
+        _WinButton(icon: TablerIcons.x, tooltip: context.l10n.shellWindowClose, onTap: () => _win?.close()),
       ],
     ),
   );

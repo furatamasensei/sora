@@ -17,6 +17,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:sora/l10n/l10n.dart';
 import 'package:sora/ui/voice/ring_shapes.dart';
 
 import 'ring/idle_motion.dart';
@@ -248,10 +249,10 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
     _dpr = MediaQuery.devicePixelRatioOf(context);
     return Semantics(
       label: switch (widget.state) {
-        VoiceRingState.idle => 'Menunggu',
-        VoiceRingState.listening => 'Mendengarkan',
-        VoiceRingState.speaking => 'Berbicara',
-        VoiceRingState.processing => 'Berpikir',
+        VoiceRingState.idle => context.l10n.shellVoiceWaiting,
+        VoiceRingState.listening => context.l10n.shellVoiceListening,
+        VoiceRingState.speaking => context.l10n.shellVoiceSpeaking,
+        VoiceRingState.processing => context.l10n.shellVoiceThinking,
       },
       child: SizedBox.square(
         dimension: widget.size,
