@@ -15,8 +15,8 @@
 - Tell every subagent that skills are available and must be used: it should invoke the relevant skill (OpenCode `skill` tool) before working, including the Laravel Rust skills in `.agents/skills/` and any other installed skill. Never assume a subagent knows the framework or the project conventions.
 - Match the model to the job: read-only file checks, searching and reconnaissance use the provider's lowest tier (Claude → Haiku, DeepSeek → V4.1 Flash 1017); implementation and execution use the mid tier (Claude → Sonnet, DeepSeek → V4.1 Flash when it is also the lowest). Never spend the parent's high tier on plain file reading.
 - Depth: at most 3 levels total (root → subagent → sub-subagent); the bottom level reports back and must not spawn further. A child may split only when its files are independent and its task is smaller than the parent's remaining work. One file/module has one owner at each level, and the parent owns integration and reviews every child result.
-- Subagents never run `cargo build/test` or full suites; the parent runs the single PR gate after integrating their work.
-- Scope checks while working: `agent-test`, `rtk tsc`, scoped lint. No full builds or suites from subagents.
+- Subagents run no tests and no builds of any kind (`cargo build/check/test`, `flutter test`, `flutter run/build`, gradle, suites), not even one file: they write or adjust tests and list the commands; the parent runs them once at the PR gate after integrating their work.
+- Subagent checks while working are static only: `rtk tsc`, `flutter analyze` on touched files, scoped lint, `rg`.
 - Builds on this laptop (8 GB / 4 threads): to show app changes on the phone, keep one `flutter run -d <phone>`
   attached and hot reload/restart Dart edits (an incremental arm64-only rebuild took 76 s). Cargo parallelism
   is capped at 2 in `.cargo/config.toml` (debuginfo is off for dev profiles); do not override with `-j`.
