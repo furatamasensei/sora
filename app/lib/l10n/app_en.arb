@@ -1,23 +1,512 @@
 {
   "@@locale": "en",
   "languageTitle": "Language",
-  "@languageTitle": {"description": "Settings row and sheet title for choosing the app's language"},
+  "@languageTitle": {
+    "description": "Settings row and sheet title for choosing the app's language"
+  },
   "languageDevice": "Phone's language",
-  "@languageDevice": {"description": "Language option: follow the device's language (on a computer it is the same key)"},
+  "@languageDevice": {
+    "description": "Language option: follow the device's language (on a computer it is the same key)"
+  },
   "languageDeviceSubtitle": "Now: {language}",
-  "@languageDeviceSubtitle": {"description": "Under the device option: which language the device uses now", "placeholders": {"language": {"type": "String"}}},
+  "@languageDeviceSubtitle": {
+    "description": "Under the device option: which language the device uses now",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
   "errorOffline": "You're offline. Check your connection and try again.",
-  "@errorOffline": {"description": "Generic error: no network or the server could not be reached"},
+  "@errorOffline": {
+    "description": "Generic error: no network or the server could not be reached"
+  },
   "errorServer": "Something went wrong on our side. Try again in a moment.",
-  "@errorServer": {"description": "Generic error: the server failed (5xx) or answered something unexpected"},
+  "@errorServer": {
+    "description": "Generic error: the server failed (5xx) or answered something unexpected"
+  },
   "errorNotAllowed": "You can't do that with this account.",
-  "@errorNotAllowed": {"description": "Generic error: 401/403 without a known code"},
+  "@errorNotAllowed": {
+    "description": "Generic error: 401/403 without a known code"
+  },
   "errorNotFound": "That's no longer here.",
-  "@errorNotFound": {"description": "Generic error: 404 without a known code"},
+  "@errorNotFound": {
+    "description": "Generic error: 404 without a known code"
+  },
   "errorRequest": "That didn't work. Check what you entered and try again.",
-  "@errorRequest": {"description": "Generic error: other 4xx without a known code"},
+  "@errorRequest": {
+    "description": "Generic error: other 4xx without a known code"
+  },
   "errorSubscriptionInactive": "Your subscription has ended. Renew it to keep using Sora.",
-  "@errorSubscriptionInactive": {"description": "Server error code subscription_inactive: the account has no active subscription"},
+  "@errorSubscriptionInactive": {
+    "description": "Server error code subscription_inactive: the account has no active subscription"
+  },
   "errorQuotaExceeded": "You've used all of this month's Sora quota. It comes back next month.",
-  "@errorQuotaExceeded": {"description": "Server error code quota_exceeded: the period's AI quota is used up"}
+  "@errorQuotaExceeded": {
+    "description": "Server error code quota_exceeded: the period's AI quota is used up"
+  },
+  "shellMenu": "Menu",
+  "@shellMenu": {
+    "description": "Home's menu button tooltip"
+  },
+  "shellGreeting": "Hi! What can I help you with?",
+  "@shellGreeting": {
+    "description": "Empty chat greeting on the home page"
+  },
+  "shellNewChat": "New chat",
+  "@shellNewChat": {
+    "description": "Drawer button that starts a new conversation"
+  },
+  "shellProfile": "Profile",
+  "@shellProfile": {
+    "description": "Tooltip of the avatar button opening the profile page"
+  },
+  "shellSettings": "Settings",
+  "@shellSettings": {
+    "description": "Tooltip of the settings button in the drawer"
+  },
+  "shellPageAgenda": "Agenda",
+  "@shellPageAgenda": {
+    "description": "Drawer entry: the agenda page"
+  },
+  "shellPageTodo": "To-do",
+  "@shellPageTodo": {
+    "description": "Drawer entry: the to-do lists page"
+  },
+  "shellPageNotes": "Notes",
+  "@shellPageNotes": {
+    "description": "Drawer entry: the notes page"
+  },
+  "shellPageFinance": "Finance",
+  "@shellPageFinance": {
+    "description": "Drawer entry: the finance page"
+  },
+  "shellThemeDark": "Dark mode",
+  "@shellThemeDark": {
+    "description": "Tooltip of the theme switch while the dark theme is on"
+  },
+  "shellThemeLight": "Light mode",
+  "@shellThemeLight": {
+    "description": "Tooltip of the theme switch while the light theme is on"
+  },
+  "shellDevicePhone": "Phone",
+  "@shellDevicePhone": {
+    "description": "Label of the phone in the device icons"
+  },
+  "shellDeviceComputer": "Computer",
+  "@shellDeviceComputer": {
+    "description": "Label of the computer in the device icons"
+  },
+  "shellDeviceGlasses": "Glasses",
+  "@shellDeviceGlasses": {
+    "description": "Label of the glasses in the device icons"
+  },
+  "shellDeviceConnected": "connected",
+  "@shellDeviceConnected": {
+    "description": "Device icon tooltip when the device is online"
+  },
+  "shellDeviceOffline": "not connected",
+  "@shellDeviceOffline": {
+    "description": "Device icon tooltip when the device is offline"
+  },
+  "shellSyncing": "Getting Sora ready from your account…",
+  "@shellSyncing": {
+    "description": "Syncing page: the account set up on another device is being applied"
+  },
+  "shellEnrollStep": "Recording {step}/{total}: say",
+  "@shellEnrollStep": {
+    "description": "Voice setup page: which recording of how many, followed by the line to say",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "shellEnrollMic": "getting the microphone ready…",
+  "@shellEnrollMic": {
+    "description": "Voice setup page while the microphone is not ready yet"
+  },
+  "shellDialogCancel": "Cancel",
+  "@shellDialogCancel": {
+    "description": "Cancel button of dialogs"
+  },
+  "shellDialogDelete": "Delete",
+  "@shellDialogDelete": {
+    "description": "Delete button of a confirmation dialog"
+  },
+  "shellListening": "Listening…",
+  "@shellListening": {
+    "description": "Desktop island: Sora is listening"
+  },
+  "shellThinking": "Thinking…",
+  "@shellThinking": {
+    "description": "Desktop island: Sora is working"
+  },
+  "shellMicOffer": "Sora can't hear anything from \"{dead}\". Listen through \"{offer}\"?",
+  "@shellMicOffer": {
+    "description": "Desktop banner: the chosen microphone is silent, another one hears the room",
+    "placeholders": {
+      "dead": {
+        "type": "String"
+      },
+      "offer": {
+        "type": "String"
+      }
+    }
+  },
+  "shellMicKeep": "Keep",
+  "@shellMicKeep": {
+    "description": "Desktop banner button: keep the current microphone"
+  },
+  "shellMicUse": "Use",
+  "@shellMicUse": {
+    "description": "Desktop banner button: switch to the other microphone"
+  },
+  "shellWindowMinimize": "Minimize",
+  "@shellWindowMinimize": {
+    "description": "Title bar button: minimize the window"
+  },
+  "shellWindowMaximize": "Maximize",
+  "@shellWindowMaximize": {
+    "description": "Title bar button: maximize the window"
+  },
+  "shellWindowClose": "Close",
+  "@shellWindowClose": {
+    "description": "Title bar button: close the window"
+  },
+  "shellVoiceWaiting": "Waiting",
+  "@shellVoiceWaiting": {
+    "description": "Screen reader label of the orb while idle"
+  },
+  "shellVoiceListening": "Listening",
+  "@shellVoiceListening": {
+    "description": "Screen reader label of the orb while listening"
+  },
+  "shellVoiceSpeaking": "Speaking",
+  "@shellVoiceSpeaking": {
+    "description": "Screen reader label of the orb while Sora speaks"
+  },
+  "shellVoiceThinking": "Thinking",
+  "@shellVoiceThinking": {
+    "description": "Screen reader label of the orb while it processes"
+  },
+  "shellMicWave": "Microphone sound wave",
+  "@shellMicWave": {
+    "description": "Screen reader label of the live microphone waveform"
+  },
+  "shellCardType": "Type",
+  "@shellCardType": {
+    "description": "Assist card button: type instead of talking"
+  },
+  "shellCardSpeak": "Speak",
+  "@shellCardSpeak": {
+    "description": "Assist card button: back to voice"
+  },
+  "shellCardClose": "Close",
+  "@shellCardClose": {
+    "description": "Assist card button: close the card"
+  },
+  "shellCardSend": "Send",
+  "@shellCardSend": {
+    "description": "Assist card button: send the typed message"
+  },
+  "shellCardHint": "Type a message to Sora",
+  "@shellCardHint": {
+    "description": "Assist card text field hint"
+  },
+  "engineBlockedMic": "Allow the microphone in Devices & permissions.",
+  "@engineBlockedMic": {
+    "description": "Home greeting: Sora cannot start without the microphone"
+  },
+  "engineBlockedMicBluetooth": "Allow the microphone and Bluetooth in Devices & permissions.",
+  "@engineBlockedMicBluetooth": {
+    "description": "Home greeting: Sora cannot start without the microphone and Bluetooth"
+  },
+  "engineLinkGlasses": "{status}\nYour glasses (or the computer through them) are listening; the phone lends its tools and checks the owner's voice for the glasses.",
+  "@engineLinkGlasses": {
+    "description": "Settings: the glasses link while they hear for the phone",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "engineLinkPhone": "{status}\nThe phone itself is listening for \"{wake}\" until the glasses are nearby again.",
+  "@engineLinkPhone": {
+    "description": "Settings: the phone hears by itself until the glasses are near",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "wake": {
+        "type": "String"
+      }
+    }
+  },
+  "engineNotifyChannel": "Sora connected",
+  "@engineNotifyChannel": {
+    "description": "Android notification channel while Sora runs in the background"
+  },
+  "engineNotifyReady": "Sora is ready",
+  "@engineNotifyReady": {
+    "description": "Android foreground-service notification text"
+  },
+  "engineVoiceTimeout": "the phone's voice model didn't answer",
+  "@engineVoiceTimeout": {
+    "description": "Glasses owner check failed because the phone's voice model timed out"
+  },
+  "engineStatusNotStarted": "not started",
+  "@engineStatusNotStarted": {
+    "description": "Glasses link status before it starts"
+  },
+  "engineDesktopBlocked": "This computer has no microphone, so Sora can't hear you here. Just type.",
+  "@engineDesktopBlocked": {
+    "description": "Home greeting on a computer without a microphone"
+  },
+  "engineDesktopNotReady": "The assistant isn't ready yet.",
+  "@engineDesktopNotReady": {
+    "description": "Voice setup on a computer before the hub has spoken"
+  },
+  "engineDesktopNoMic": "This computer has no microphone, so your voice can't be recorded here.",
+  "@engineDesktopNoMic": {
+    "description": "Voice setup: a computer without a microphone"
+  },
+  "engineDesktopAiMissing": "Assistant off: set {missing} in {path}, then record your voice in Settings.",
+  "@engineDesktopAiMissing": {
+    "description": "Voice setup: the assistant's model keys are missing",
+    "placeholders": {
+      "missing": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "engineSectionUsb": "Glasses over USB / WiFi",
+  "@engineSectionUsb": {
+    "description": "Computer settings section: the glasses' USB link"
+  },
+  "engineSectionAssistant": "Assistant on this computer",
+  "@engineSectionAssistant": {
+    "description": "Computer settings section: the assistant"
+  },
+  "engineSectionWifi": "Glasses WiFi",
+  "@engineSectionWifi": {
+    "description": "Computer settings section: the glasses' WiFi"
+  },
+  "engineSectionBle": "Glasses Bluetooth",
+  "@engineSectionBle": {
+    "description": "Computer settings section: the glasses' Bluetooth"
+  },
+  "engineBrokenPackets": "{count, plural, =1{1 broken packet} other{{count} broken packets}}",
+  "@engineBrokenPackets": {
+    "description": "Computer settings: how many USB packets arrived corrupted",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "enginePort": "Port",
+  "@enginePort": {
+    "description": "Computer settings: the serial port dropdown"
+  },
+  "engineReloadPorts": "Reload ports",
+  "@engineReloadPorts": {
+    "description": "Computer settings button: look for serial ports again"
+  },
+  "engineDisconnect": "Disconnect",
+  "@engineDisconnect": {
+    "description": "Computer settings button: drop the glasses link"
+  },
+  "engineConnect": "Connect",
+  "@engineConnect": {
+    "description": "Computer settings button: link the glasses"
+  },
+  "engineResetBoard": "Reset board",
+  "@engineResetBoard": {
+    "description": "Computer settings button: reset the glasses board"
+  },
+  "engineCameraOn": "Camera on",
+  "@engineCameraOn": {
+    "description": "Computer settings button while the glasses' camera is awake"
+  },
+  "engineCameraStart": "Turn the camera on for 10 s",
+  "@engineCameraStart": {
+    "description": "Computer settings button: wake the glasses' camera for ten seconds"
+  },
+  "engineReloadEnv": "Reload .env",
+  "@engineReloadEnv": {
+    "description": "Computer settings button: reload the environment file"
+  },
+  "engineStandalone": "Glasses standalone mode: {mode}",
+  "@engineStandalone": {
+    "description": "Computer settings line: the glasses' standalone mode",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "enginePassword": "Password",
+  "@enginePassword": {
+    "description": "WiFi join dialog: the network password field"
+  },
+  "engineScanning": "Scanning…",
+  "@engineScanning": {
+    "description": "Computer settings button while a WiFi or Bluetooth scan runs"
+  },
+  "engineScanWifi": "Scan WiFi",
+  "@engineScanWifi": {
+    "description": "Computer settings button: look for WiFi networks"
+  },
+  "engineWifiDisconnect": "Disconnect WiFi",
+  "@engineWifiDisconnect": {
+    "description": "Computer settings button: leave the glasses' WiFi"
+  },
+  "engineHidden": "(hidden)",
+  "@engineHidden": {
+    "description": "Computer settings: a WiFi network that does not broadcast its name"
+  },
+  "engineAdvertise": "Advertise",
+  "@engineAdvertise": {
+    "description": "Computer settings switch: advertise the glasses over Bluetooth"
+  },
+  "engineScanBluetooth": "Scan Bluetooth",
+  "@engineScanBluetooth": {
+    "description": "Computer settings button: look for Bluetooth devices"
+  },
+  "engineCapMicrophone": "Microphone",
+  "@engineCapMicrophone": {
+    "description": "Capability name: microphone"
+  },
+  "engineCapSpeaker": "Speaker",
+  "@engineCapSpeaker": {
+    "description": "Capability name: speaker"
+  },
+  "engineCapCamera": "Camera",
+  "@engineCapCamera": {
+    "description": "Capability name: camera"
+  },
+  "engineCapBluetooth": "Bluetooth",
+  "@engineCapBluetooth": {
+    "description": "Capability name: Bluetooth"
+  },
+  "engineCapLocation": "Location",
+  "@engineCapLocation": {
+    "description": "Capability name: location"
+  },
+  "engineCapNotifications": "App notifications",
+  "@engineCapNotifications": {
+    "description": "Capability name: the app's notifications"
+  },
+  "engineCapReadNotifications": "Read notifications (messages)",
+  "@engineCapReadNotifications": {
+    "description": "Capability name: read message notifications"
+  },
+  "engineCapContacts": "Contacts",
+  "@engineCapContacts": {
+    "description": "Capability name: contacts"
+  },
+  "engineCapPhone": "Phone",
+  "@engineCapPhone": {
+    "description": "Capability name: phone calls"
+  },
+  "engineCapCalendar": "Calendar",
+  "@engineCapCalendar": {
+    "description": "Capability name: calendar"
+  },
+  "engineCapOverlay": "Appear over other apps",
+  "@engineCapOverlay": {
+    "description": "Capability name: draw over other apps"
+  },
+  "engineHintMicrophone": "Hear the \"Sora\" wake word and your commands.",
+  "@engineHintMicrophone": {
+    "description": "Capability hint: microphone"
+  },
+  "engineHintSpeaker": "Read Sora's answers out loud.",
+  "@engineHintSpeaker": {
+    "description": "Capability hint: speaker"
+  },
+  "engineHintCamera": "See what you show it.",
+  "@engineHintCamera": {
+    "description": "Capability hint: camera"
+  },
+  "engineHintBluetooth": "Connect to the glasses.",
+  "@engineHintBluetooth": {
+    "description": "Capability hint: Bluetooth"
+  },
+  "engineHintLocation": "Find places nearby and guide the way.",
+  "@engineHintLocation": {
+    "description": "Capability hint: location"
+  },
+  "engineHintNotifications": "Show that Sora is active in the background.",
+  "@engineHintNotifications": {
+    "description": "Capability hint: app notifications"
+  },
+  "engineHintReadNotifications": "Read incoming messages when you ask.",
+  "@engineHintReadNotifications": {
+    "description": "Capability hint: read notifications"
+  },
+  "engineHintContacts": "Find the person you name to call or message.",
+  "@engineHintContacts": {
+    "description": "Capability hint: contacts"
+  },
+  "engineHintPhone": "Make calls when you ask.",
+  "@engineHintPhone": {
+    "description": "Capability hint: phone"
+  },
+  "engineHintCalendar": "Manage your Google Calendar agenda from the phone or computer.",
+  "@engineHintCalendar": {
+    "description": "Capability hint: calendar"
+  },
+  "engineHintOverlay": "Open Maps, music or the phone while the phone is in your pocket.",
+  "@engineHintOverlay": {
+    "description": "Capability hint: draw over other apps"
+  },
+  "engineAiMissingPhone": "Assistant off: {missing}",
+  "@engineAiMissingPhone": {
+    "description": "Home greeting on a phone: the assistant's keys are missing",
+    "placeholders": {
+      "missing": {
+        "type": "String"
+      }
+    }
+  },
+  "engineAiMissingDesktop": "Assistant off: set {missing} in {path}",
+  "@engineAiMissingDesktop": {
+    "description": "Home greeting on a computer: the assistant's keys are missing in its env file",
+    "placeholders": {
+      "missing": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "engineCardPreparing": "Getting Sora ready…",
+  "@engineCardPreparing": {
+    "description": "Assist card status before the first snapshot arrives"
+  },
+  "engineCardSignedOut": "Sign in to the Sora app first",
+  "@engineCardSignedOut": {
+    "description": "Assist card status when the session was refused"
+  },
+  "engineDesktopAiMissingVoice": "Assistant off: set {missing} in {path}, then record your voice in Settings.",
+  "@engineDesktopAiMissingVoice": {
+    "description": "Voice setup: the assistant's keys are missing; record the voice after filling them",
+    "placeholders": {
+      "missing": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
+
 /// Rolling history of smoothed microphone loudness samples for a scrolling bar waveform.
 class WaveformBuffer {
   WaveformBuffer({this.capacity = 64, this.sampleInterval = 0.06})
@@ -83,7 +85,7 @@ class _MicWaveformState extends State<MicWaveform> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final c = widget.color ?? Theme.of(context).colorScheme.onSurfaceVariant;
     return Semantics(
-      label: 'Gelombang suara mikrofon',
+      label: context.l10n.shellMicWave,
       child: SizedBox(
         height: widget.height,
         width: double.infinity,

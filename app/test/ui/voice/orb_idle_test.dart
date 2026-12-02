@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/ui/voice/voice_ring.dart';
 
 /// The idle motion the painted frame was built from (the painter only draws from it).
@@ -8,10 +9,14 @@ IdleMotion motionOf(WidgetTester tester) =>
 
 Widget orb({bool still = false}) => MediaQuery(
   data: MediaQueryData(disableAnimations: still),
-  child: Directionality(
-    textDirection: TextDirection.ltr,
-    child: Center(
-      child: VoiceRing(state: VoiceRingState.idle, level: () => 0, size: 200),
+  child: Localizations(
+    locale: const Locale('id'),
+    delegates: flutterMaterialDelegates,
+    child: Directionality(
+      textDirection: TextDirection.ltr,
+      child: Center(
+        child: VoiceRing(state: VoiceRingState.idle, level: () => 0, size: 200),
+      ),
     ),
   ),
 );

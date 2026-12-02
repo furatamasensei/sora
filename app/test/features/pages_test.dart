@@ -74,7 +74,13 @@ Future<Store> pump(WidgetTester t, String start, {Store? store}) async {
         RepositoryProvider(create: (_) => NotesRepository(api)),
         RepositoryProvider(create: (_) => CalendarRepository(api: api, google: google)),
       ],
-      child: MaterialApp.router(routerConfig: router, localizationsDelegates: flutterMaterialDelegates, builder: (c, child) => withFlutterMaterial(c, child!)),
+      child: MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
+        builder: (c, child) => withFlutterMaterial(c, child!),
+      ),
     ),
   );
   await t.pumpAndSettle();

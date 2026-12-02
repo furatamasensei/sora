@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/app_cubit.dart';
+import '../../../core/layout/window_size.dart';
+import '../../../l10n/l10n.dart';
+import '../../assistant/engine/engine_texts.dart';
 import '../../../core/widgets/device_icon.dart';
 import '../../../core/widgets/theme_switch.dart';
 import '../../assistant/bloc/engine_cubit.dart';
@@ -65,24 +68,39 @@ class _HomeState extends State<_Home> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _drawer,
-    // Back closes the menu first
-    builder: (context, v, child) => PopScope(
-      canPop: !v.visible,
-      onPopInvokedWithResult: (popped, _) => popped ? null : _drawer.hideDrawer(),
-      child: child!,
-    ),
-    child: SlidingDrawer(controller: _drawer, drawer: HomeDrawer(controller: _drawer), child: _screen()),
-  );
+  Widget build(BuildContext context) {
+    engineTexts = context.l10n; // the engine's own texts (notifications, status lines) follow this language too
+    // Expanded: the menu is a panel beside the content instead of a drawer over it. Pages still open on top of
+    // home with `push`: they are full pages with their own app bar and back button (a shell route would nest two
+    // Scaffolds and duplicate every page's chrome for no gain).
+    final panel = WindowSize.of(context) == WindowSize.expanded;
+    return ValueListenableBuilder(
+      valueListenable: _drawer,
+      // Back closes the menu first
+      builder: (context, v, child) => PopScope(
+        canPop: !v.visible,
+        onPopInvokedWithResult: (popped, _) => popped ? null : _drawer.hideDrawer(),
+        child: child!,
+      ),
+      child: panel
+          ? Row(
+              children: [
+                SizedBox(width: 288, child: HomeDrawer(controller: _drawer, permanent: true)),
+                VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
+                Expanded(child: _screen(menu: false)),
+              ],
+            )
+          : SlidingDrawer(controller: _drawer, drawer: HomeDrawer(controller: _drawer), child: _screen(menu: true)),
+    );
+  }
 
-  Widget _screen() => Scaffold(
+  Widget _screen({required bool menu}) => Scaffold(
     body: SafeArea(
       child: Stack(
         children: [
           Column(
             children: [
-              _TopBar(drawer: _drawer),
+              _TopBar(drawer: _drawer, menu: menu),
               const Expanded(child: ChatView(empty: _Greeting())),
             ],
           ),
@@ -173,8 +191,11 @@ class _EasedAnimation extends AnimationController {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.drawer});
+  const _TopBar({required this.drawer, required this.menu});
   final AdvancedDrawerController drawer;
+
+  /// Compact and medium: the menu button; expanded: the panel is always there.
+  final bool menu;
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +204,12 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
       child: Row(
         children: [
-          IconButton(tooltip: 'Menu', icon: const Icon(TablerIcons.menu2, size: 20), onPressed: drawer.showDrawer),
+          if (menu)
+            IconButton(
+              tooltip: context.l10n.shellMenu,
+              icon: const Icon(TablerIcons.menu2, size: 20),
+              onPressed: drawer.showDrawer,
+            ),
           // the conversation's title, written by Sora after her first answer (Sora's logo is in the menu)
           Expanded(
             child: BlocSelector<ChatCubit, ChatState, String>(
@@ -216,7 +242,7 @@ class _TopBar extends StatelessWidget {
             const ThemeSwitch(),
           ],
           IconButton(
-            tooltip: 'Profil',
+            tooltip: context.l10n.shellProfile,
             icon: Avatar(context.select((AppCubit c) => c.state.profile), radius: 16),
             onPressed: () => context.push('/profile'),
           ),
@@ -240,7 +266,7 @@ class _Greeting extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.all(32),
         child: Text(
-          note.isNotEmpty ? note : 'Halo! Ada yang bisa aku bantu?',
+          note.isNotEmpty ? note : context.l10n.shellGreeting,
           style: note.isNotEmpty ? t.bodyMedium : t.headlineSmall,
           textAlign: TextAlign.center,
         ),

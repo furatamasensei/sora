@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../app/app_cubit.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../auth/view/widgets/avatar.dart';
 import '../../../chat/bloc/chat_cubit.dart';
 import '../../../chat/view/chat_view.dart' show LiveOrb;
@@ -13,23 +14,27 @@ import '../../../chat/view/session_list.dart';
 /// The menu behind the home screen (the screen slides aside to show it): a new conversation, the pages off the home
 /// screen, the stored conversations, and the account.
 class HomeDrawer extends StatelessWidget {
-  const HomeDrawer({super.key, required this.controller});
+  const HomeDrawer({super.key, required this.controller, this.permanent = false});
   final AdvancedDrawerController controller;
 
-  static const _pages = [
-    (TablerIcons.calendarEvent, 'Agenda', '/agenda'),
-    (TablerIcons.checklist, 'To-do', '/todo'),
-    (TablerIcons.notes, 'Catatan', '/notes'),
-    (TablerIcons.wallet, 'Keuangan', '/finance'),
-  ];
+  /// Expanded width: the menu is a panel beside the content, so there is nothing to close.
+  final bool permanent;
+
   void _go(BuildContext context, String path) {
-    controller.hideDrawer();
+    if (!permanent) controller.hideDrawer();
     context.push(path);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final l = context.l10n;
+    final pages = [
+      (TablerIcons.calendarEvent, l.shellPageAgenda, '/agenda'),
+      (TablerIcons.checklist, l.shellPageTodo, '/todo'),
+      (TablerIcons.notes, l.shellPageNotes, '/notes'),
+      (TablerIcons.wallet, l.shellPageFinance, '/finance'),
+    ];
     final profile = context.select((AppCubit c) => c.state.profile);
     // the drawer package draws on Flutter's own Material; ink here needs material_ui's
     return Material(
@@ -58,10 +63,10 @@ class HomeDrawer extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
                 icon: const Icon(TablerIcons.edit, size: 20),
-                label: const Text('Percakapan baru'),
+                label: Text(l.shellNewChat),
                 onPressed: () {
                   context.read<ChatCubit>().newChat();
-                  controller.hideDrawer();
+                  if (!permanent) controller.hideDrawer();
                 },
               ),
               const SizedBox(height: 12),
@@ -69,7 +74,7 @@ class HomeDrawer extends StatelessWidget {
                 child: ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    for (final (icon, title, path) in _pages)
+                    for (final (icon, title, path) in pages)
                       DrawerTile(icon: icon, title: title, onTap: () => _go(context, path)),
                     SessionList(drawer: controller),
                   ],
@@ -94,7 +99,7 @@ class HomeDrawer extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    profile?.name ?? 'Profil',
+                                    profile?.name ?? l.shellProfile,
                                     style: t.textTheme.titleSmall,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -115,7 +120,7 @@ class HomeDrawer extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Pengaturan',
+                    tooltip: l.shellSettings,
                     icon: const Icon(TablerIcons.settings),
                     onPressed: () => _go(context, '/settings'),
                   ),

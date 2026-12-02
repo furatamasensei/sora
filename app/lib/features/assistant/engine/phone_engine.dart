@@ -26,6 +26,7 @@ import 'package:sora/features/assistant/phone_tools/phone_tools.dart';
 import 'package:sora/features/assistant/phone_tools/tools/location_tool.dart';
 
 import 'assist_bridge.dart';
+import 'engine_texts.dart';
 
 /// A phone's capabilities: its permissions, plus whether Bluetooth is switched on once it may be used.
 List<Capability> phoneCapabilities(Map<String, bool> perms, AvailabilityState bt) => [
@@ -86,7 +87,7 @@ class PhoneEngine extends Engine {
   PhoneView? _raw;
   Bridge? _bridge;
   int _verifyId = 0;
-  String _status = 'belum mulai';
+  String _status = '';
   bool _connected = false;
   String? _session;
   final _perms = <String, bool>{};
@@ -94,10 +95,14 @@ class PhoneEngine extends Engine {
   @override
   List<DeviceStatus> get devices => [
     // This app is the phone, so it's online whenever it's drawing.
-    const DeviceStatus(icon: TablerIcons.deviceMobile, label: 'HP', on: true),
-    DeviceStatus(icon: TablerIcons.deviceDesktop, label: 'Komputer', on: _raw?.lanPeers.contains('laptop') ?? false),
+    DeviceStatus(icon: TablerIcons.deviceMobile, label: engineTexts.shellDevicePhone, on: true),
+    DeviceStatus(
+      icon: TablerIcons.deviceDesktop,
+      label: engineTexts.shellDeviceComputer,
+      on: _raw?.lanPeers.contains('laptop') ?? false,
+    ),
     if (glassesEnabled)
-      DeviceStatus(icon: TablerIcons.eyeglass, label: 'Kacamata', on: _connected, detail: _status),
+      DeviceStatus(icon: TablerIcons.eyeglass, label: engineTexts.shellDeviceGlasses, on: _connected, detail: _status),
   ];
 
   @override
@@ -138,6 +143,7 @@ class PhoneEngine extends Engine {
   Future<void> grant(String name) => _grantNext(name);
 
   Future<void> _grant(String name) async {
+    name = capabilityKey(name);
     switch (name) {
       case 'Mikrofon':
         await Permission.microphone.request();
@@ -174,7 +180,7 @@ class PhoneEngine extends Engine {
     _session = session;
     if (_bridge != null || _perms['Mikrofon'] != true || _bluetoothMissing) return;
     FlutterForegroundTask.init(
-      androidNotificationOptions: AndroidNotificationOptions(channelId: 'sora', channelName: 'Sora tersambung'),
+      androidNotificationOptions: AndroidNotificationOptions(channelId: 'sora', channelName: engineTexts.engineNotifyChannel),
       iosNotificationOptions: const IOSNotificationOptions(),
       foregroundTaskOptions: ForegroundTaskOptions(eventAction: ForegroundTaskEventAction.nothing(), allowWakeLock: true),
     );
@@ -185,7 +191,7 @@ class PhoneEngine extends Engine {
         ForegroundServiceTypes.microphone,
       ],
       notificationTitle: 'Sora',
-      notificationText: 'Sora siap',
+      notificationText: engineTexts.engineNotifyReady,
     );
     final b = Bridge(deviceName: 'HP Android', tools: _tools.specs, run: _tools.run, log: (_) {}, verify: _verify);
     _bridge = b;
@@ -230,21 +236,22 @@ class PhoneEngine extends Engine {
       final v = await answer.timeout(const Duration(seconds: 5));
       return (v.ok, v.text);
     } on TimeoutException {
-      return (false, 'model suara HP tidak menjawab');
+      return (false, engineTexts.engineVoiceTimeout);
     }
   }
 
+  /// The glasses link, or "not started" before the hub has said anything (blank would leave an empty first line).
+  String get _statusLine => _status.isEmpty ? engineTexts.engineStatusNotStarted : _status;
+
   @override
   String get linkText => _connected
-      ? '$_status\nKacamata (atau laptop lewat kacamata) yang mendengarkan; HP meminjamkan tools-nya dan memeriksa suara pemilik untuk kacamata.'
-      : '$_status\nHP sendiri yang mendengarkan "${_raw?.wake ?? 'sora'}" sampai kacamata dekat lagi.';
+      ? engineTexts.engineLinkGlasses(_statusLine)
+      : engineTexts.engineLinkPhone(_statusLine, _raw?.wake ?? 'sora');
 
   @override
   String get blocked {
     if (_perms.isEmpty || (_perms['Mikrofon'] == true && !_bluetoothMissing)) return '';
-    return glassesEnabled
-        ? 'Izinkan mikrofon dan Bluetooth di menu Perangkat & izin.'
-        : 'Izinkan mikrofon di menu Perangkat & izin.';
+    return glassesEnabled ? engineTexts.engineBlockedMicBluetooth : engineTexts.engineBlockedMic;
   }
 
   @override
