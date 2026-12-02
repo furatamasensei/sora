@@ -158,3 +158,8 @@ flutter_launcher_icons:
   macos:
     generate: true
     image_path: assets/icon/icon.png
+
+dependency_overrides:
+  # 5.0.0 with one patch: its activity lifecycle callback is registered once, not on every update check
+  in_app_update:
+    path: ../vendor/in_app_update

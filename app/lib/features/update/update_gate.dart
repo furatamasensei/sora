@@ -15,7 +15,7 @@ class UpdateGate extends StatefulWidget {
   State<UpdateGate> createState() => _UpdateGateState();
 }
 
-class _UpdateGateState extends State<UpdateGate> {
+class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   late final AppLifecycleListener _life;
   bool _busy = false, _blocked = false;
 
@@ -26,6 +26,8 @@ class _UpdateGateState extends State<UpdateGate> {
   @override
   void initState() {
     super.initState();
+    // registered before the router's (this widget is above it): back is answered here first
+    WidgetsBinding.instance.addObserver(this);
     _life = AppLifecycleListener(
       onResume: () {
         if (_skipResume) {
@@ -40,9 +42,14 @@ class _UpdateGateState extends State<UpdateGate> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _life.dispose();
     super.dispose();
   }
+
+  /// Back does nothing behind the update page (it would move the hidden app or close it).
+  @override
+  Future<bool> didPopRoute() async => _blocked;
 
   Future<void> _check() async {
     if (_busy) return; // Play's update is already up, or still being asked
@@ -50,7 +57,8 @@ class _UpdateGateState extends State<UpdateGate> {
     try {
       bool newer;
       try {
-        newer = await widget.updater.available();
+        // Play sometimes never answers: give up, so the next resume asks again
+        newer = await widget.updater.available().timeout(const Duration(seconds: 30));
       } catch (_) {
         newer = false; // Play can't be asked (offline, not installed from Play): nobody is blocked
       }

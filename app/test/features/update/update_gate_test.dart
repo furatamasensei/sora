@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sora/features/update/app_updater.dart';
 import 'package:sora/features/update/update_gate.dart';
@@ -117,6 +118,39 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('back while blocked stays on the update page', (t) async {
+    up.newer = true;
+    // like the app: the router (and its back handling) is below the gate
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const Text('first')),
+        GoRoute(path: '/second', builder: (_, _) => const Text('second')),
+      ],
+    );
+    await t.pumpWidget(
+      MaterialApp.router(routerConfig: router, builder: (_, child) => UpdateGate(updater: up, child: child!)),
+    );
+    unawaited(router.push('/second'));
+    await t.pumpAndSettle();
+    expect(await t.binding.handlePopRoute(), isTrue);
+    await t.pumpAndSettle();
+    expect(find.text('second', skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('a Play check that never answers gives up, so the next one runs', (t) async {
+    up.newer = true;
+    final never = Completer<bool>();
+    var asked = 0;
+    final slow = _SlowUpdater(() {
+      asked++;
+      return asked == 1 ? never.future : Future.value(false);
+    });
+    await t.pumpWidget(MaterialApp(home: UpdateGate(updater: slow, child: const Text('app'))));
+    await t.pump(const Duration(seconds: 31));
+    await resume(t);
+    expect(asked, 2);
+  });
+
   group('Play', () {
     const channel = MethodChannel('de.ffuf.in_app_update/methods');
     Future<bool> availableWhen(int availability, {bool immediate = true}) async {
@@ -144,4 +178,13 @@ void main() {
       expect(await availableWhen(3, immediate: false), isTrue);
     });
   });
+}
+
+class _SlowUpdater implements AppUpdater {
+  _SlowUpdater(this._available);
+  final Future<bool> Function() _available;
+  @override
+  Future<bool> available() => _available();
+  @override
+  Future<bool> update() async => false;
 }
