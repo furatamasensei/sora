@@ -13,7 +13,6 @@ import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/core/analytics.dart';
 import 'package:sora/core/config.dart';
-import 'package:sora/features/settings/view/capability_label.dart';
 import 'package:sora/l10n/l10n.dart';
 import 'package:sora/ui/voice/orb_size.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
@@ -281,7 +280,7 @@ class _OnboardingState extends State<Onboarding> {
         final name = _step;
         return _page(
           t,
-          title: capabilityLabel(context.l10n, name),
+          title: capabilityLabel(name),
           body: body(_denied ? context.l10n.onboardingRequiredPermission : capabilityWhy[name] ?? ''),
           actions: [
             primary(_denied ? context.l10n.onboardingOpenSettings : context.l10n.onboardingAllow, _grant),

@@ -2831,42 +2831,6 @@
   "@permissionsContinue": {
     "description": "Leaves the permissions page"
   },
-  "permissionMic": "Microphone",
-  "@permissionMic": {
-    "description": "Permission name: microphone"
-  },
-  "permissionBluetooth": "Bluetooth",
-  "@permissionBluetooth": {
-    "description": "Permission name: Bluetooth"
-  },
-  "permissionLocation": "Location",
-  "@permissionLocation": {
-    "description": "Permission name: location"
-  },
-  "permissionNotifications": "App notifications",
-  "@permissionNotifications": {
-    "description": "Permission name: post notifications"
-  },
-  "permissionReadNotifications": "Read notifications (messages)",
-  "@permissionReadNotifications": {
-    "description": "Permission name: read the messages arriving in notifications"
-  },
-  "permissionContacts": "Contacts",
-  "@permissionContacts": {
-    "description": "Permission name: contacts"
-  },
-  "permissionPhone": "Phone",
-  "@permissionPhone": {
-    "description": "Permission name: place calls"
-  },
-  "permissionCalendar": "Calendar",
-  "@permissionCalendar": {
-    "description": "Permission name: calendar"
-  },
-  "permissionOverlay": "Show over other apps",
-  "@permissionOverlay": {
-    "description": "Permission name: draw over other apps"
-  },
   "onboardingWelcomeTitle": "Hi, I'm Sora",
   "@onboardingWelcomeTitle": {
     "description": "Onboarding welcome step title"

@@ -18,7 +18,6 @@ import 'package:sora/core/network/api_client.dart';
 import '../../support/recording_analytics.dart';
 
 import 'package:sora/features/glasses/data/pair_feed.dart';
-import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/glasses/view/pairing_page.dart';
 import 'package:sora/ui/voice/voice_ring.dart';
 

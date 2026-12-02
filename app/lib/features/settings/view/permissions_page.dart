@@ -7,7 +7,6 @@ import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../assistant/engine/engine.dart';
-import 'capability_label.dart';
 
 /// Devices & permissions, the same page everywhere: every capability this device could have, what it is for, and
 /// where it stands (not on this device / switched off / needs permission / ready). Asks only when the user taps.
@@ -50,7 +49,7 @@ class PermissionsPage extends StatelessWidget {
                       _ => Colors.orange,
                     },
                   ),
-                  title: Text(capabilityLabel(context.l10n, c.name)),
+                  title: Text(c.name),
                   subtitle: Text(switch (c.state) {
                     CapState.absent => context.l10n.permissionsAbsent(c.why),
                     CapState.off => context.l10n.permissionsOff(c.why),

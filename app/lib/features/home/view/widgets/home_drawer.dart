@@ -10,7 +10,6 @@ import '../../../auth/view/widgets/avatar.dart';
 import '../../../chat/bloc/chat_cubit.dart';
 import '../../../chat/view/chat_view.dart' show LiveOrb;
 import '../../../chat/view/session_list.dart';
-import '../../../../l10n/l10n.dart';
 
 /// The menu behind the home screen (the screen slides aside to show it): a new conversation, the pages off the home
 /// screen, the stored conversations, and the account.

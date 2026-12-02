@@ -13,9 +13,9 @@ class MockEngineCubit extends MockCubit<EngineState> implements EngineCubit {}
 class MockEngine extends Mock implements Engine {}
 
 const _caps = [
-  Capability('Mikrofon', CapState.needsPermission, 'Mendengar panggilan "Sora" dan perintahmu.'),
-  Capability('Speaker', CapState.ready, 'Membacakan jawaban Sora.'),
-  Capability('Kamera', CapState.absent, 'Melihat yang kamu tunjukkan.'),
+  Capability('Mikrofon', 'Mikrofon', CapState.needsPermission, 'Mendengar panggilan "Sora" dan perintahmu.'),
+  Capability('Speaker', 'Speaker', CapState.ready, 'Membacakan jawaban Sora.'),
+  Capability('Kamera', 'Kamera', CapState.absent, 'Melihat yang kamu tunjukkan.'),
 ];
 
 Future<void> pump(WidgetTester t, {Size size = const Size(400, 800), double textScale = 1}) async {
