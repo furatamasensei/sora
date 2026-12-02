@@ -1,0 +1,16 @@
+# Sora's onboarding lines in English (US): name=text. Regenerate after editing: ./generate.sh en
+# No "Sora" after the permission steps: by then the mic is on and she would wake on her own voice.
+welcome=Hi, I'm Sora! Your personal assistant on your phone. Call my name, then just say what you need.
+welcome_pc=Hi, I'm Sora! Your personal assistant on your computer. Call my name, then just say what you need.
+info=To help you, I need a few permissions first. I'll explain them one by one.
+mic=Microphone permission, so I can hear you call me and give commands.
+location=Location permission, to find places nearby and guide you there.
+notif=Notification permission, so you know I'm active in the background.
+notif_read=Notification reading permission, so I can read your messages aloud when you ask.
+contacts=Contacts permission, so I know who you mean when you call or message someone.
+phone=Phone permission, so I can make calls when you ask.
+calendar=Calendar permission, so I can read and add your events.
+overlay=Show over other apps permission, so I can open maps, music or calls even with your phone in your pocket.
+assistant=One more thing: make me your default assistant. Then just hold the power button, and I can see your screen to help explain anything.
+voice=Now let me get to know your voice. Say the line that appears on screen.
+done=Great, everything's ready! Call me whenever you need.

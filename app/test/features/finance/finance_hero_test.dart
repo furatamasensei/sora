@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/finance/data/fin_filter.dart';
 import 'package:sora/features/finance/data/finance_repository.dart';
 import 'package:sora/features/finance/data/txn.dart';
@@ -23,6 +24,9 @@ void main() {
         child: MaterialApp(
           navigatorKey: nav,
           home: Scaffold(floatingActionButton: FloatingActionButton(onPressed: () {})),
+          localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
         ),
       ),
     );

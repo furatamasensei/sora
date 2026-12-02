@@ -1,0 +1,3946 @@
+{
+  "@@locale": "en",
+  "languageTitle": "Language",
+  "@languageTitle": {
+    "description": "Settings row and sheet title for choosing the app's language"
+  },
+  "languageDevice": "Phone's language",
+  "@languageDevice": {
+    "description": "Language option: follow the device's language (on a computer it is the same key)"
+  },
+  "languageDeviceSubtitle": "Now: {language}",
+  "@languageDeviceSubtitle": {
+    "description": "Under the device option: which language the device uses now",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "errorOffline": "You're offline. Check your connection and try again.",
+  "@errorOffline": {
+    "description": "Generic error: no network or the server could not be reached"
+  },
+  "errorServer": "Something went wrong on our side. Try again in a moment.",
+  "@errorServer": {
+    "description": "Generic error: the server failed (5xx) or answered something unexpected"
+  },
+  "errorNotAllowed": "You can't do that with this account.",
+  "@errorNotAllowed": {
+    "description": "Generic error: 401/403 without a known code"
+  },
+  "errorNotFound": "That's no longer here.",
+  "@errorNotFound": {
+    "description": "Generic error: 404 without a known code"
+  },
+  "errorRequest": "That didn't work. Check what you entered and try again.",
+  "@errorRequest": {
+    "description": "Generic error: other 4xx without a known code"
+  },
+  "shellMenu": "Menu",
+  "@shellMenu": {
+    "description": "Home's menu button tooltip"
+  },
+  "shellGreeting": "Hi! What can I help you with?",
+  "@shellGreeting": {
+    "description": "Empty chat greeting on the home page"
+  },
+  "shellNewChat": "New chat",
+  "@shellNewChat": {
+    "description": "Drawer button that starts a new conversation"
+  },
+  "shellProfile": "Profile",
+  "@shellProfile": {
+    "description": "Tooltip of the avatar button opening the profile page"
+  },
+  "shellSettings": "Settings",
+  "@shellSettings": {
+    "description": "Tooltip of the settings button in the drawer"
+  },
+  "shellPageAgenda": "Agenda",
+  "@shellPageAgenda": {
+    "description": "Drawer entry: the agenda page"
+  },
+  "shellPageTodo": "To-do",
+  "@shellPageTodo": {
+    "description": "Drawer entry: the to-do lists page"
+  },
+  "shellPageNotes": "Notes",
+  "@shellPageNotes": {
+    "description": "Drawer entry: the notes page"
+  },
+  "shellPageFinance": "Finance",
+  "@shellPageFinance": {
+    "description": "Drawer entry: the finance page"
+  },
+  "shellThemeDark": "Dark mode",
+  "@shellThemeDark": {
+    "description": "Tooltip of the theme switch while the dark theme is on"
+  },
+  "shellThemeLight": "Light mode",
+  "@shellThemeLight": {
+    "description": "Tooltip of the theme switch while the light theme is on"
+  },
+  "shellDevicePhone": "Phone",
+  "@shellDevicePhone": {
+    "description": "Label of the phone in the device icons"
+  },
+  "shellDeviceComputer": "Computer",
+  "@shellDeviceComputer": {
+    "description": "Label of the computer in the device icons"
+  },
+  "shellDeviceGlasses": "Glasses",
+  "@shellDeviceGlasses": {
+    "description": "Label of the glasses in the device icons"
+  },
+  "shellDeviceConnected": "connected",
+  "@shellDeviceConnected": {
+    "description": "Device icon tooltip when the device is online"
+  },
+  "shellDeviceOffline": "not connected",
+  "@shellDeviceOffline": {
+    "description": "Device icon tooltip when the device is offline"
+  },
+  "shellSyncing": "Getting Sora ready from your account…",
+  "@shellSyncing": {
+    "description": "Syncing page: the account set up on another device is being applied"
+  },
+  "shellEnrollStep": "Recording {step}/{total}: say",
+  "@shellEnrollStep": {
+    "description": "Voice setup page: which recording of how many, followed by the line to say",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "shellEnrollMic": "getting the microphone ready…",
+  "@shellEnrollMic": {
+    "description": "Voice setup page while the microphone is not ready yet"
+  },
+  "shellDialogCancel": "Cancel",
+  "@shellDialogCancel": {
+    "description": "Cancel button of dialogs"
+  },
+  "shellDialogDelete": "Delete",
+  "@shellDialogDelete": {
+    "description": "Delete button of a confirmation dialog"
+  },
+  "shellListening": "Listening…",
+  "@shellListening": {
+    "description": "Desktop island: Sora is listening"
+  },
+  "shellThinking": "Thinking…",
+  "@shellThinking": {
+    "description": "Desktop island: Sora is working"
+  },
+  "shellMicOffer": "Sora can't hear anything from \"{dead}\". Listen through \"{offer}\"?",
+  "@shellMicOffer": {
+    "description": "Desktop banner: the chosen microphone is silent, another one hears the room",
+    "placeholders": {
+      "dead": {
+        "type": "String"
+      },
+      "offer": {
+        "type": "String"
+      }
+    }
+  },
+  "shellMicKeep": "Keep",
+  "@shellMicKeep": {
+    "description": "Desktop banner button: keep the current microphone"
+  },
+  "shellMicUse": "Use",
+  "@shellMicUse": {
+    "description": "Desktop banner button: switch to the other microphone"
+  },
+  "shellWindowMinimize": "Minimize",
+  "@shellWindowMinimize": {
+    "description": "Title bar button: minimize the window"
+  },
+  "shellWindowMaximize": "Maximize",
+  "@shellWindowMaximize": {
+    "description": "Title bar button: maximize the window"
+  },
+  "shellWindowClose": "Close",
+  "@shellWindowClose": {
+    "description": "Title bar button: close the window"
+  },
+  "shellVoiceWaiting": "Waiting",
+  "@shellVoiceWaiting": {
+    "description": "Screen reader label of the orb while idle"
+  },
+  "shellVoiceListening": "Listening",
+  "@shellVoiceListening": {
+    "description": "Screen reader label of the orb while listening"
+  },
+  "shellVoiceSpeaking": "Speaking",
+  "@shellVoiceSpeaking": {
+    "description": "Screen reader label of the orb while Sora speaks"
+  },
+  "shellVoiceThinking": "Thinking",
+  "@shellVoiceThinking": {
+    "description": "Screen reader label of the orb while it processes"
+  },
+  "shellMicWave": "Microphone sound wave",
+  "@shellMicWave": {
+    "description": "Screen reader label of the live microphone waveform"
+  },
+  "shellCardType": "Type",
+  "@shellCardType": {
+    "description": "Assist card button: type instead of talking"
+  },
+  "shellCardSpeak": "Speak",
+  "@shellCardSpeak": {
+    "description": "Assist card button: back to voice"
+  },
+  "shellCardClose": "Close",
+  "@shellCardClose": {
+    "description": "Assist card button: close the card"
+  },
+  "shellCardSend": "Send",
+  "@shellCardSend": {
+    "description": "Assist card button: send the typed message"
+  },
+  "shellCardHint": "Type a message to Sora",
+  "@shellCardHint": {
+    "description": "Assist card text field hint"
+  },
+  "engineBlockedMic": "Allow the microphone in Devices & permissions.",
+  "@engineBlockedMic": {
+    "description": "Home greeting: Sora cannot start without the microphone"
+  },
+  "engineBlockedMicBluetooth": "Allow the microphone and Bluetooth in Devices & permissions.",
+  "@engineBlockedMicBluetooth": {
+    "description": "Home greeting: Sora cannot start without the microphone and Bluetooth"
+  },
+  "engineLinkGlasses": "{status}\nYour glasses (or the computer through them) are listening; the phone lends its tools and checks the owner's voice for the glasses.",
+  "@engineLinkGlasses": {
+    "description": "Settings: the glasses link while they hear for the phone",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "engineLinkPhone": "{status}\nThe phone itself is listening for \"{wake}\" until the glasses are nearby again.",
+  "@engineLinkPhone": {
+    "description": "Settings: the phone hears by itself until the glasses are near",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "wake": {
+        "type": "String"
+      }
+    }
+  },
+  "engineNotifyChannel": "Sora connected",
+  "@engineNotifyChannel": {
+    "description": "Android notification channel while Sora runs in the background"
+  },
+  "engineNotifyReady": "Sora is ready",
+  "@engineNotifyReady": {
+    "description": "Android foreground-service notification text"
+  },
+  "engineVoiceTimeout": "the phone's voice model didn't answer",
+  "@engineVoiceTimeout": {
+    "description": "Glasses owner check failed because the phone's voice model timed out"
+  },
+  "engineStatusNotStarted": "not started",
+  "@engineStatusNotStarted": {
+    "description": "Glasses link status before it starts"
+  },
+  "engineDesktopBlocked": "This computer has no microphone, so Sora can't hear you here. Just type.",
+  "@engineDesktopBlocked": {
+    "description": "Home greeting on a computer without a microphone"
+  },
+  "engineDesktopNotReady": "The assistant isn't ready yet.",
+  "@engineDesktopNotReady": {
+    "description": "Voice setup on a computer before the hub has spoken"
+  },
+  "engineDesktopNoMic": "This computer has no microphone, so your voice can't be recorded here.",
+  "@engineDesktopNoMic": {
+    "description": "Voice setup: a computer without a microphone"
+  },
+  "engineDesktopAiMissing": "Assistant off: set {missing} in {path}, then record your voice in Settings.",
+  "@engineDesktopAiMissing": {
+    "description": "Voice setup: the assistant's model keys are missing",
+    "placeholders": {
+      "missing": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "engineSectionUsb": "Glasses over USB / WiFi",
+  "@engineSectionUsb": {
+    "description": "Computer settings section: the glasses' USB link"
+  },
+  "engineSectionAssistant": "Assistant on this computer",
+  "@engineSectionAssistant": {
+    "description": "Computer settings section: the assistant"
+  },
+  "engineSectionWifi": "Glasses WiFi",
+  "@engineSectionWifi": {
+    "description": "Computer settings section: the glasses' WiFi"
+  },
+  "engineSectionBle": "Glasses Bluetooth",
+  "@engineSectionBle": {
+    "description": "Computer settings section: the glasses' Bluetooth"
+  },
+  "engineBrokenPackets": "{count, plural, =1{1 broken packet} other{{count} broken packets}}",
+  "@engineBrokenPackets": {
+    "description": "Computer settings: how many USB packets arrived corrupted",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "enginePort": "Port",
+  "@enginePort": {
+    "description": "Computer settings: the serial port dropdown"
+  },
+  "engineReloadPorts": "Reload ports",
+  "@engineReloadPorts": {
+    "description": "Computer settings button: look for serial ports again"
+  },
+  "engineDisconnect": "Disconnect",
+  "@engineDisconnect": {
+    "description": "Computer settings button: drop the glasses link"
+  },
+  "engineConnect": "Connect",
+  "@engineConnect": {
+    "description": "Computer settings button: link the glasses"
+  },
+  "engineResetBoard": "Reset board",
+  "@engineResetBoard": {
+    "description": "Computer settings button: reset the glasses board"
+  },
+  "engineCameraOn": "Camera on",
+  "@engineCameraOn": {
+    "description": "Computer settings button while the glasses' camera is awake"
+  },
+  "engineCameraStart": "Turn the camera on for 10 s",
+  "@engineCameraStart": {
+    "description": "Computer settings button: wake the glasses' camera for ten seconds"
+  },
+  "engineReloadEnv": "Reload .env",
+  "@engineReloadEnv": {
+    "description": "Computer settings button: reload the environment file"
+  },
+  "engineStandalone": "Glasses standalone mode: {mode}",
+  "@engineStandalone": {
+    "description": "Computer settings line: the glasses' standalone mode",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "enginePassword": "Password",
+  "@enginePassword": {
+    "description": "WiFi join dialog: the network password field"
+  },
+  "engineScanning": "Scanning…",
+  "@engineScanning": {
+    "description": "Computer settings button while a WiFi or Bluetooth scan runs"
+  },
+  "engineScanWifi": "Scan WiFi",
+  "@engineScanWifi": {
+    "description": "Computer settings button: look for WiFi networks"
+  },
+  "engineWifiDisconnect": "Disconnect WiFi",
+  "@engineWifiDisconnect": {
+    "description": "Computer settings button: leave the glasses' WiFi"
+  },
+  "engineHidden": "(hidden)",
+  "@engineHidden": {
+    "description": "Computer settings: a WiFi network that does not broadcast its name"
+  },
+  "engineAdvertise": "Advertise",
+  "@engineAdvertise": {
+    "description": "Computer settings switch: advertise the glasses over Bluetooth"
+  },
+  "engineScanBluetooth": "Scan Bluetooth",
+  "@engineScanBluetooth": {
+    "description": "Computer settings button: look for Bluetooth devices"
+  },
+  "engineCapMicrophone": "Microphone",
+  "@engineCapMicrophone": {
+    "description": "Capability name: microphone"
+  },
+  "engineCapSpeaker": "Speaker",
+  "@engineCapSpeaker": {
+    "description": "Capability name: speaker"
+  },
+  "engineCapCamera": "Camera",
+  "@engineCapCamera": {
+    "description": "Capability name: camera"
+  },
+  "engineCapBluetooth": "Bluetooth",
+  "@engineCapBluetooth": {
+    "description": "Capability name: Bluetooth"
+  },
+  "engineCapLocation": "Location",
+  "@engineCapLocation": {
+    "description": "Capability name: location"
+  },
+  "engineCapNotifications": "App notifications",
+  "@engineCapNotifications": {
+    "description": "Capability name: the app's notifications"
+  },
+  "engineCapReadNotifications": "Read notifications (messages)",
+  "@engineCapReadNotifications": {
+    "description": "Capability name: read message notifications"
+  },
+  "engineCapContacts": "Contacts",
+  "@engineCapContacts": {
+    "description": "Capability name: contacts"
+  },
+  "engineCapPhone": "Phone",
+  "@engineCapPhone": {
+    "description": "Capability name: phone calls"
+  },
+  "engineCapCalendar": "Calendar",
+  "@engineCapCalendar": {
+    "description": "Capability name: calendar"
+  },
+  "engineCapOverlay": "Appear over other apps",
+  "@engineCapOverlay": {
+    "description": "Capability name: draw over other apps"
+  },
+  "engineHintMicrophone": "Hear the \"Sora\" wake word and your commands.",
+  "@engineHintMicrophone": {
+    "description": "Capability hint: microphone"
+  },
+  "engineHintSpeaker": "Read Sora's answers out loud.",
+  "@engineHintSpeaker": {
+    "description": "Capability hint: speaker"
+  },
+  "engineHintCamera": "See what you show it.",
+  "@engineHintCamera": {
+    "description": "Capability hint: camera"
+  },
+  "engineHintBluetooth": "Connect to the glasses.",
+  "@engineHintBluetooth": {
+    "description": "Capability hint: Bluetooth"
+  },
+  "engineHintLocation": "Find places nearby and guide the way.",
+  "@engineHintLocation": {
+    "description": "Capability hint: location"
+  },
+  "engineHintNotifications": "Show that Sora is active in the background.",
+  "@engineHintNotifications": {
+    "description": "Capability hint: app notifications"
+  },
+  "engineHintReadNotifications": "Read incoming messages when you ask.",
+  "@engineHintReadNotifications": {
+    "description": "Capability hint: read notifications"
+  },
+  "engineHintContacts": "Find the person you name to call or message.",
+  "@engineHintContacts": {
+    "description": "Capability hint: contacts"
+  },
+  "engineHintPhone": "Make calls when you ask.",
+  "@engineHintPhone": {
+    "description": "Capability hint: phone"
+  },
+  "engineHintCalendar": "Manage your Google Calendar agenda from the phone or computer.",
+  "@engineHintCalendar": {
+    "description": "Capability hint: calendar"
+  },
+  "engineHintOverlay": "Open Maps, music or the phone while the phone is in your pocket.",
+  "@engineHintOverlay": {
+    "description": "Capability hint: draw over other apps"
+  },
+  "engineAiMissingPhone": "Assistant off: {missing}",
+  "@engineAiMissingPhone": {
+    "description": "Home greeting on a phone: the assistant's keys are missing",
+    "placeholders": {
+      "missing": {
+        "type": "String"
+      }
+    }
+  },
+  "engineAiMissingDesktop": "Assistant off: set {missing} in {path}",
+  "@engineAiMissingDesktop": {
+    "description": "Home greeting on a computer: the assistant's keys are missing in its env file",
+    "placeholders": {
+      "missing": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "engineCardPreparing": "Getting Sora ready…",
+  "@engineCardPreparing": {
+    "description": "Assist card status before the first snapshot arrives"
+  },
+  "engineCardSignedOut": "Sign in to the Sora app first",
+  "@engineCardSignedOut": {
+    "description": "Assist card status when the session was refused"
+  },
+  "engineDesktopAiMissingVoice": "Assistant off: set {missing} in {path}, then record your voice in Settings.",
+  "@engineDesktopAiMissingVoice": {
+    "description": "Voice setup: the assistant's keys are missing; record the voice after filling them",
+    "placeholders": {
+      "missing": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "chatJumpToNewest": "Jump to latest",
+  "@chatJumpToNewest": {
+    "description": "Tooltip on the button that scrolls the chat back down to its newest message"
+  },
+  "chatThinking": "Thinking…",
+  "@chatThinking": {
+    "description": "Shown in a reply that has started but not said yet what Sora is doing"
+  },
+  "chatStopped": "Stopped",
+  "@chatStopped": {
+    "description": "Small note under a reply the user stopped"
+  },
+  "chatResend": "Send again",
+  "@chatResend": {
+    "description": "Button under a failed reply that sends the question again"
+  },
+  "chatCopy": "Copy",
+  "@chatCopy": {
+    "description": "Tooltip on the copy button under a finished reply"
+  },
+  "chatCopied": "Copied",
+  "@chatCopied": {
+    "description": "Snackbar after a reply was copied"
+  },
+  "chatRateUp": "Good",
+  "@chatRateUp": {
+    "description": "Tooltip on the thumbs-up button under a reply"
+  },
+  "chatRateDown": "Not quite",
+  "@chatRateDown": {
+    "description": "Tooltip on the thumbs-down button under a reply"
+  },
+  "chatRatedThanks": "Thanks for the feedback",
+  "@chatRatedThanks": {
+    "description": "Snackbar after a rating reached the server"
+  },
+  "chatRateFailed": "That feedback didn't go through. Try again later.",
+  "@chatRateFailed": {
+    "description": "Snackbar when a rating could not be sent"
+  },
+  "chatSpeak": "Read aloud",
+  "@chatSpeak": {
+    "description": "Tooltip on the button that reads a reply out loud"
+  },
+  "chatPhotoFromGallery": "Photo from gallery",
+  "@chatPhotoFromGallery": {
+    "description": "Attachment sheet: pick an existing photo"
+  },
+  "chatTakePhoto": "Take a photo",
+  "@chatTakePhoto": {
+    "description": "Attachment sheet: use the camera, on a phone only"
+  },
+  "chatFileOrPdf": "File or PDF",
+  "@chatFileOrPdf": {
+    "description": "Attachment sheet: pick any file"
+  },
+  "chatFileTooLarge": "That file is too big (15 MB max).",
+  "@chatFileTooLarge": {
+    "description": "Snackbar when the picked attachment is over the size limit"
+  },
+  "chatRemoveAttachment": "Remove attachment",
+  "@chatRemoveAttachment": {
+    "description": "Tooltip on the button that removes the attached photo"
+  },
+  "chatAttach": "Attach",
+  "@chatAttach": {
+    "description": "Tooltip on the composer's attach button"
+  },
+  "chatVoiceMode": "Voice mode",
+  "@chatVoiceMode": {
+    "description": "Tooltip on the composer's microphone button"
+  },
+  "chatStopVoice": "Stop voice mode",
+  "@chatStopVoice": {
+    "description": "Tooltip on the composer's stop button while in voice mode"
+  },
+  "chatStop": "Stop",
+  "@chatStop": {
+    "description": "Tooltip on the composer's stop button while Sora writes"
+  },
+  "chatSend": "Send",
+  "@chatSend": {
+    "description": "Tooltip on the composer's send button"
+  },
+  "chatListening": "Sora is listening",
+  "@chatListening": {
+    "description": "Line above the composer in voice mode while Sora listens"
+  },
+  "chatSessionToday": "Today",
+  "@chatSessionToday": {
+    "description": "Conversation list heading: active today"
+  },
+  "chatSessionYesterday": "Yesterday",
+  "@chatSessionYesterday": {
+    "description": "Conversation list heading: active yesterday"
+  },
+  "chatSessionLast7Days": "Last 7 days",
+  "@chatSessionLast7Days": {
+    "description": "Conversation list heading: active in the last seven days"
+  },
+  "chatSessionLast30Days": "Last 30 days",
+  "@chatSessionLast30Days": {
+    "description": "Conversation list heading: active in the last thirty days"
+  },
+  "chatSessionOlder": "Older",
+  "@chatSessionOlder": {
+    "description": "Conversation list heading: active longer ago than a month"
+  },
+  "chatCmdRecord": "Log money in or out",
+  "@chatCmdRecord": {
+    "description": "Slash command hint: /catat adds a finance record"
+  },
+  "chatCmdTodo": "Add to your to-do list",
+  "@chatCmdTodo": {
+    "description": "Slash command hint: /todo adds a task"
+  },
+  "chatCmdNote": "Save to notes",
+  "@chatCmdNote": {
+    "description": "Slash command hint: /catatan saves a note"
+  },
+  "chatCmdSchedule": "Add a calendar event",
+  "@chatCmdSchedule": {
+    "description": "Slash command hint: /jadwal creates an agenda event"
+  },
+  "chatCmdAlarm": "Set an alarm",
+  "@chatCmdAlarm": {
+    "description": "Slash command hint: /alarm sets an alarm, on a phone only"
+  },
+  "chatCmdSearch": "Search the web",
+  "@chatCmdSearch": {
+    "description": "Slash command hint: /cari searches the web"
+  },
+  "chatCmdPlace": "Find places nearby",
+  "@chatCmdPlace": {
+    "description": "Slash command hint: /tempat looks for places around the user"
+  },
+  "chatCmdSummarize": "Summarize a page, file or text",
+  "@chatCmdSummarize": {
+    "description": "Slash command hint: /ringkas summarizes something"
+  },
+  "chatCmdMessage": "Reply to a message",
+  "@chatCmdMessage": {
+    "description": "Slash command hint: /pesan replies to a message, on a phone only"
+  },
+  "chatCmdCall": "Call a contact",
+  "@chatCmdCall": {
+    "description": "Slash command hint: /telepon calls a contact, on a phone only"
+  },
+  "chatCmdMusic": "Play music",
+  "@chatCmdMusic": {
+    "description": "Slash command hint: /putar plays music, on a phone only"
+  },
+  "chatCmdNavigate": "Open navigation",
+  "@chatCmdNavigate": {
+    "description": "Slash command hint: /arah opens navigation, on a phone only"
+  },
+  "chatCmdNew": "Start a new chat",
+  "@chatCmdNew": {
+    "description": "Slash command hint: /baru starts a new conversation"
+  },
+  "chatOpenInMaps": "Open in Maps",
+  "@chatOpenInMaps": {
+    "description": "Button on a place card in a reply that opens Google Maps"
+  },
+  "chatPhotoCredit": "Photo: {author}",
+  "@chatPhotoCredit": {
+    "description": "Credit drawn on a photo that came from Google Places",
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "chatPlaceNamePlaceholder": "Café name",
+  "@chatPlaceNamePlaceholder": {
+    "description": "Grey placeholder text of a place card that is still arriving"
+  },
+  "chatPlaceAddressPlaceholder": "Street address",
+  "@chatPlaceAddressPlaceholder": {
+    "description": "Grey placeholder text of a place card that is still arriving"
+  },
+  "chatPlaceInfoPlaceholder": "★ 4.5 · 100 reviews",
+  "@chatPlaceInfoPlaceholder": {
+    "description": "Grey placeholder text of a place card that is still arriving"
+  },
+  "chatBoolYes": "yes",
+  "@chatBoolYes": {
+    "description": "A true value in a table inside a reply"
+  },
+  "chatBoolNo": "no",
+  "@chatBoolNo": {
+    "description": "A false value in a table inside a reply"
+  },
+  "chatLookAtPhoto": "Take a look at this photo.",
+  "@chatLookAtPhoto": {
+    "description": "Sent as the user's message when they attach a photo without typing anything"
+  },
+  "chatLookAtFile": "Take a look at this file.",
+  "@chatLookAtFile": {
+    "description": "Sent as the user's message when they attach a file without typing anything"
+  },
+  "agendaTitle": "Agenda",
+  "@agendaTitle": {
+    "description": "Agenda page title in the app bar"
+  },
+  "agendaToday": "Today",
+  "@agendaToday": {
+    "description": "Agenda app bar button that jumps back to today"
+  },
+  "agendaViewWeek": "Week view",
+  "@agendaViewWeek": {
+    "description": "Calendar view toggle tooltip: switch to the week strip"
+  },
+  "agendaViewMonth": "Month view",
+  "@agendaViewMonth": {
+    "description": "Calendar view toggle tooltip: switch to the month grid"
+  },
+  "agendaSyncTooltip": "Sync Google Calendar",
+  "@agendaSyncTooltip": {
+    "description": "App bar button tooltip: sync with Google Calendar"
+  },
+  "agendaConnectTooltip": "Connect Google Calendar",
+  "@agendaConnectTooltip": {
+    "description": "App bar button tooltip: connect Google Calendar"
+  },
+  "agendaConnectOnPhone": "Connect Google Calendar from the phone app first",
+  "@agendaConnectOnPhone": {
+    "description": "Snack bar on a computer, where the calendar can only be linked from the phone app"
+  },
+  "agendaAdd": "Add event",
+  "@agendaAdd": {
+    "description": "Floating button tooltip: create an event"
+  },
+  "agendaCount": "{count, plural, =1{1 event} other{{count} events}}",
+  "@agendaCount": {
+    "description": "How many events and dated to-dos the selected day has",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agendaEmptyTitle": "Nothing on the agenda today",
+  "@agendaEmptyTitle": {
+    "description": "Empty day: what is missing"
+  },
+  "agendaEmptyBody": "Tap + to add a new event.",
+  "@agendaEmptyBody": {
+    "description": "Empty day: what to do about it"
+  },
+  "agendaConnectBanner": "Connect Google Calendar to sync automatically",
+  "@agendaConnectBanner": {
+    "description": "Banner above the calendar when Google Calendar is not connected"
+  },
+  "agendaConnectBannerPhone": "Connect Google Calendar from the phone app",
+  "@agendaConnectBannerPhone": {
+    "description": "Same banner on a computer: the link has to be made on the phone"
+  },
+  "agendaConnect": "Connect",
+  "@agendaConnect": {
+    "description": "Banner button that links Google Calendar"
+  },
+  "agendaPrevMonth": "Previous month",
+  "@agendaPrevMonth": {
+    "description": "Calendar arrow tooltip in the month grid"
+  },
+  "agendaNextMonth": "Next month",
+  "@agendaNextMonth": {
+    "description": "Calendar arrow tooltip in the month grid"
+  },
+  "agendaPrevWeek": "Previous week",
+  "@agendaPrevWeek": {
+    "description": "Calendar arrow tooltip in the week strip"
+  },
+  "agendaNextWeek": "Next week",
+  "@agendaNextWeek": {
+    "description": "Calendar arrow tooltip in the week strip"
+  },
+  "agendaAllDay": "All day",
+  "@agendaAllDay": {
+    "description": "An all-day event, in the day list and the event form"
+  },
+  "agendaMainTodoList": "Main to-do",
+  "@agendaMainTodoList": {
+    "description": "Day-list label for a task from the default to-do list"
+  },
+  "agendaSaved": "Event saved",
+  "@agendaSaved": {
+    "description": "Snack bar after saving an event"
+  },
+  "agendaDeleted": "Event deleted",
+  "@agendaDeleted": {
+    "description": "Snack bar after deleting an event"
+  },
+  "agendaSynced": "Synced to Google Calendar",
+  "@agendaSynced": {
+    "description": "Snack bar after a Google Calendar sync, and the badge on a synced event"
+  },
+  "agendaSaveFailed": "Couldn't save. Try again.",
+  "@agendaSaveFailed": {
+    "description": "Snack bar when saving an event failed"
+  },
+  "agendaDeleteFailed": "Couldn't delete. Try again.",
+  "@agendaDeleteFailed": {
+    "description": "Snack bar when deleting an event failed"
+  },
+  "agendaNotConnected": "Google Calendar isn't connected yet",
+  "@agendaNotConnected": {
+    "description": "Snack bar when a sync is asked for without a linked calendar"
+  },
+  "agendaConnected": "Google Calendar connected",
+  "@agendaConnected": {
+    "description": "Snack bar after linking Google Calendar"
+  },
+  "agendaSyncFailed": "Couldn't sync. Try again.",
+  "@agendaSyncFailed": {
+    "description": "Snack bar when a Google Calendar sync failed"
+  },
+  "agendaConnectFailed": "Couldn't connect Google Calendar",
+  "@agendaConnectFailed": {
+    "description": "Snack bar when linking Google Calendar failed"
+  },
+  "agendaNew": "New event",
+  "@agendaNew": {
+    "description": "Event form title when creating an event"
+  },
+  "agendaEdit": "Edit event",
+  "@agendaEdit": {
+    "description": "Event form title when editing an event"
+  },
+  "agendaTitleLabel": "Event title",
+  "@agendaTitleLabel": {
+    "description": "Event form: label of the title field"
+  },
+  "agendaTitleHint": "e.g. Team meeting",
+  "@agendaTitleHint": {
+    "description": "Event form: example in the title field"
+  },
+  "agendaDateLabel": "Date: {date}",
+  "@agendaDateLabel": {
+    "description": "Event form: date button with the chosen date",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "agendaStartLabel": "Starts: {time}",
+  "@agendaStartLabel": {
+    "description": "Event form: start time button",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "agendaEndLabel": "Ends: {time}",
+  "@agendaEndLabel": {
+    "description": "Event form: end time button",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "agendaLocationLabel": "Location (optional)",
+  "@agendaLocationLabel": {
+    "description": "Event form: label of the location field"
+  },
+  "agendaDescLabel": "Description (optional)",
+  "@agendaDescLabel": {
+    "description": "Event form: label of the description field"
+  },
+  "agendaReminder": "Reminder",
+  "@agendaReminder": {
+    "description": "Event form: label of the reminder choice"
+  },
+  "agendaReminderNone": "None",
+  "@agendaReminderNone": {
+    "description": "Event form: no reminder"
+  },
+  "agendaReminderAtStart": "At start time",
+  "@agendaReminderAtStart": {
+    "description": "Event form: reminder at the start of the event"
+  },
+  "agendaReminderMinutes": "{count, plural, =1{1 minute before} other{{count} minutes before}}",
+  "@agendaReminderMinutes": {
+    "description": "Event form: reminder some minutes before the event",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agendaReminderHour": "1 hour before",
+  "@agendaReminderHour": {
+    "description": "Event form: reminder one hour before the event"
+  },
+  "agendaDeleteTitle": "Delete event?",
+  "@agendaDeleteTitle": {
+    "description": "Event form: confirmation title when deleting"
+  },
+  "agendaDeleteBody": "“{title}” will be deleted.",
+  "@agendaDeleteBody": {
+    "description": "Event form: confirmation body when deleting an event",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "agendaTitleRequired": "Please add a title",
+  "@agendaTitleRequired": {
+    "description": "Event form: error when the title is empty"
+  },
+  "agendaEndAfterStart": "The end time must be after the start time",
+  "@agendaEndAfterStart": {
+    "description": "Event form: error when the end is not after the start"
+  },
+  "agendaSave": "Save",
+  "@agendaSave": {
+    "description": "Event form: save button"
+  },
+  "agendaCancel": "Cancel",
+  "@agendaCancel": {
+    "description": "Event form: cancel button"
+  },
+  "agendaDelete": "Delete",
+  "@agendaDelete": {
+    "description": "Event form: delete button"
+  },
+  "todoTitle": "To-do",
+  "@todoTitle": {
+    "description": "To-do page title in the app bar"
+  },
+  "todoFilter": "Filter",
+  "@todoFilter": {
+    "description": "To-do app bar filter button tooltip"
+  },
+  "todoFilterActive": "Filter (on)",
+  "@todoFilterActive": {
+    "description": "To-do filter button tooltip while a filter is on"
+  },
+  "todoTabOpen": "Open",
+  "@todoTabOpen": {
+    "description": "To-do tab: work still open"
+  },
+  "todoTabDone": "Done",
+  "@todoTabDone": {
+    "description": "To-do tab: everything done"
+  },
+  "todoNewListHint": "New list…",
+  "@todoNewListHint": {
+    "description": "To-do overview: the row that creates a new list"
+  },
+  "todoLoadFailed": "Couldn't load from the server. Pull down to try again.",
+  "@todoLoadFailed": {
+    "description": "To-do overview: the server could not be reached"
+  },
+  "todoFilterEmptyTitle": "Nothing matches the filter",
+  "@todoFilterEmptyTitle": {
+    "description": "Empty tab because of the filter"
+  },
+  "todoFilterEmptyBody": "Change or reset the filter in the top right.",
+  "@todoFilterEmptyBody": {
+    "description": "Empty tab because of the filter: what to do"
+  },
+  "todoDoneEmptyTitle": "Nothing done yet",
+  "@todoDoneEmptyTitle": {
+    "description": "Empty done tab"
+  },
+  "todoDoneEmptyBody": "Lists with every task checked show up here.",
+  "@todoDoneEmptyBody": {
+    "description": "Empty done tab: what appears there"
+  },
+  "todoOpenEmptyTitle": "No tasks waiting",
+  "@todoOpenEmptyTitle": {
+    "description": "Empty open tab"
+  },
+  "todoOpenEmptyBody": "Ask Sora: “add milk to the shopping list”.",
+  "@todoOpenEmptyBody": {
+    "description": "Empty open tab: how to add something"
+  },
+  "todoTag": "Tag",
+  "@todoTag": {
+    "description": "A tag: the chip, the filter section and the tag sheet title"
+  },
+  "todoDue": "Due",
+  "@todoDue": {
+    "description": "A deadline: the chip that adds one and the filter section"
+  },
+  "todoFilterBy": "Created by",
+  "@todoFilterBy": {
+    "description": "Filter section: who made it"
+  },
+  "todoOverdue": "Overdue",
+  "@todoOverdue": {
+    "description": "Filter option: late tasks"
+  },
+  "todoToday": "Today",
+  "@todoToday": {
+    "description": "Filter option and due chip: today"
+  },
+  "todoNextWeek": "Next 7 days",
+  "@todoNextWeek": {
+    "description": "Filter option: due within the next week"
+  },
+  "todoByMe": "Me",
+  "@todoByMe": {
+    "description": "Who made it: the account's owner"
+  },
+  "todoBySora": "Sora",
+  "@todoBySora": {
+    "description": "Who made it: the assistant"
+  },
+  "todoReset": "Reset",
+  "@todoReset": {
+    "description": "Filter sheet: clear every filter"
+  },
+  "todoDeleteListTitle": "Delete list?",
+  "@todoDeleteListTitle": {
+    "description": "Confirm title before deleting a list"
+  },
+  "todoDeleteListBody": "“{name}” and all its tasks will be deleted.",
+  "@todoDeleteListBody": {
+    "description": "Confirm body before deleting a list",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todoDeleteList": "Delete list",
+  "@todoDeleteList": {
+    "description": "List page app bar tooltip: delete the list"
+  },
+  "todoDeleteTaskTitle": "Delete task?",
+  "@todoDeleteTaskTitle": {
+    "description": "Confirm title before deleting a task"
+  },
+  "todoDeleteTaskBody": "“{task}” will be deleted.",
+  "@todoDeleteTaskBody": {
+    "description": "Confirm body before deleting a task",
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  },
+  "todoDelete": "Delete",
+  "@todoDelete": {
+    "description": "Delete button and the delete row in a task's actions"
+  },
+  "todoCancel": "Cancel",
+  "@todoCancel": {
+    "description": "Cancel button"
+  },
+  "todoSave": "Save",
+  "@todoSave": {
+    "description": "Save button"
+  },
+  "todoTime": "Time",
+  "@todoTime": {
+    "description": "Add-task row: the chip that sets a time"
+  },
+  "todoAddHint": "Add…",
+  "@todoAddHint": {
+    "description": "Add-task row: its empty field"
+  },
+  "todoTask": "Task",
+  "@todoTask": {
+    "description": "Task title field while it is edited in place"
+  },
+  "todoNewTag": "New tag",
+  "@todoNewTag": {
+    "description": "Tag sheet: create a tag"
+  },
+  "todoEditTag": "Edit tag",
+  "@todoEditTag": {
+    "description": "Tag dialog title when editing a tag"
+  },
+  "todoTagName": "Tag name",
+  "@todoTagName": {
+    "description": "Tag dialog: the name field"
+  },
+  "todoNoTags": "No tags yet.",
+  "@todoNoTags": {
+    "description": "Tag sheet with no tags yet"
+  },
+  "todoDeleteTag": "Delete tag",
+  "@todoDeleteTag": {
+    "description": "Tag dialog: delete this tag"
+  },
+  "todoDeleteTagTitle": "Delete the tag “{tag}”?",
+  "@todoDeleteTagTitle": {
+    "description": "Confirm title before deleting a tag",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "todoDeleteTagBody": "The tag is removed from every task in every list.",
+  "@todoDeleteTagBody": {
+    "description": "Confirm body before deleting a tag"
+  },
+  "todoSaveFailed": "Couldn't save to the server",
+  "@todoSaveFailed": {
+    "description": "Shown when a change could not be saved"
+  },
+  "todoAttachment": "Attachment",
+  "@todoAttachment": {
+    "description": "Attachments: the task actions row and the section under the description"
+  },
+  "todoAttachmentSemantics": "Attachment {name}",
+  "@todoAttachmentSemantics": {
+    "description": "Screen reader label of an attachment chip",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todoAddAttachment": "Add",
+  "@todoAddAttachment": {
+    "description": "The card that adds an attachment"
+  },
+  "todoAttachmentLink": "Link",
+  "@todoAttachmentLink": {
+    "description": "Kind of attachment: a link"
+  },
+  "todoAttachmentPdf": "PDF",
+  "@todoAttachmentPdf": {
+    "description": "Kind of attachment: a PDF"
+  },
+  "todoAttachmentImage": "Image",
+  "@todoAttachmentImage": {
+    "description": "Kind of attachment: an image"
+  },
+  "todoAttachmentAudio": "Audio",
+  "@todoAttachmentAudio": {
+    "description": "Kind of attachment: an audio file"
+  },
+  "todoAttachmentFile": "File",
+  "@todoAttachmentFile": {
+    "description": "Kind of attachment: any other file"
+  },
+  "todoDescSection": "Task description",
+  "@todoDescSection": {
+    "description": "Eyebrow above a task's or list's description"
+  },
+  "todoDescHint": "Add a description…",
+  "@todoDescHint": {
+    "description": "Empty description field"
+  },
+  "todoTomorrow": "Tomorrow",
+  "@todoTomorrow": {
+    "description": "Due chip: tomorrow"
+  },
+  "todoYesterday": "Yesterday",
+  "@todoYesterday": {
+    "description": "Due chip: yesterday"
+  },
+  "todoInDays": "{count, plural, =1{in 1 day} other{in {count} days}}",
+  "@todoInDays": {
+    "description": "Due chip: a few days from now",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoDaysAgo": "{count, plural, =1{1 day late} other{{count} days late}}",
+  "@todoDaysAgo": {
+    "description": "Due chip: how many days late",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoShowSubtasks": "Show or hide subtasks",
+  "@todoShowSubtasks": {
+    "description": "Screen reader label of the ring that folds a task's subtasks"
+  },
+  "todoEdit": "Edit",
+  "@todoEdit": {
+    "description": "Task actions: edit the text"
+  },
+  "todoSetDue": "Set due date",
+  "@todoSetDue": {
+    "description": "Task actions: add a deadline"
+  },
+  "todoChangeDue": "Change due date",
+  "@todoChangeDue": {
+    "description": "Task actions: change the deadline"
+  },
+  "todoClearDue": "Clear due date",
+  "@todoClearDue": {
+    "description": "Task actions: remove the deadline"
+  },
+  "todoSubtask": "Subtask",
+  "@todoSubtask": {
+    "description": "Task actions: add a subtask"
+  },
+  "todoSubtaskHint": "Subtask…",
+  "@todoSubtaskHint": {
+    "description": "The row that adds a subtask"
+  },
+  "todoUnsupportedFile": "That file type isn't supported",
+  "@todoUnsupportedFile": {
+    "description": "Toast: the picked file's type cannot be attached"
+  },
+  "todoFileTooLarge": "The file is too large (10 MB max)",
+  "@todoFileTooLarge": {
+    "description": "Toast: the picked file is over the limit"
+  },
+  "todoUploading": "Uploading {name}…",
+  "@todoUploading": {
+    "description": "Toast while a file uploads",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todoUploadFailed": "Couldn't upload {name}",
+  "@todoUploadFailed": {
+    "description": "Toast: the upload failed",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todoLinkOpenFailed": "Couldn't open the link",
+  "@todoLinkOpenFailed": {
+    "description": "Toast: a link attachment did not open"
+  },
+  "todoAttachmentFetchFailed": "Couldn't get the attachment",
+  "@todoAttachmentFetchFailed": {
+    "description": "Toast: an attachment could not be downloaded"
+  },
+  "todoNoAppToOpen": "No app can open {name}",
+  "@todoNoAppToOpen": {
+    "description": "Toast: nothing on the device opens this file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todoDeleteAttachmentTitle": "Delete attachment?",
+  "@todoDeleteAttachmentTitle": {
+    "description": "Confirm title before removing an attachment"
+  },
+  "todoDeleteAttachmentListBody": "“{name}” will be removed from this list.",
+  "@todoDeleteAttachmentListBody": {
+    "description": "Confirm body before removing a list's attachment",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todoDeleteAttachmentTaskBody": "“{name}” will be removed from this task.",
+  "@todoDeleteAttachmentTaskBody": {
+    "description": "Confirm body before removing a task's attachment",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todoMarkAllSubtasksDone": "Mark every subtask done?",
+  "@todoMarkAllSubtasksDone": {
+    "description": "Confirm title when checking a task that has subtasks"
+  },
+  "todoMarkAllSubtasksOpen": "Mark every subtask not done?",
+  "@todoMarkAllSubtasksOpen": {
+    "description": "Confirm title when unchecking a task that has subtasks"
+  },
+  "todoMarkAllSubtasksBody": "{count, plural, =1{1 subtask in “{title}” changes too.} other{{count} subtasks in “{title}” change too.}}",
+  "@todoMarkAllSubtasksBody": {
+    "description": "Confirm body: a task's subtasks change with it",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "todoMark": "Mark",
+  "@todoMark": {
+    "description": "Confirm button: mark done or not done"
+  },
+  "todoTaskDeleted": "“{task}” deleted",
+  "@todoTaskDeleted": {
+    "description": "Snack bar after deleting a task",
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  },
+  "todoUndo": "Undo",
+  "@todoUndo": {
+    "description": "Snack bar button that puts a deleted task back"
+  },
+  "todoMarkAllDone": "Mark everything done?",
+  "@todoMarkAllDone": {
+    "description": "Confirm title when checking a whole list"
+  },
+  "todoMarkAllOpen": "Mark everything not done?",
+  "@todoMarkAllOpen": {
+    "description": "Confirm title when unchecking a whole list"
+  },
+  "todoMarkAllDoneBody": "{count, plural, =1{1 task in “{name}” will be marked done.} other{All {count} tasks in “{name}” will be marked done.}}",
+  "@todoMarkAllDoneBody": {
+    "description": "Confirm body when checking a whole list",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todoMarkAllOpenBody": "{count, plural, =1{1 task in “{name}” will be marked not done.} other{All {count} tasks in “{name}” will be marked not done.}}",
+  "@todoMarkAllOpenBody": {
+    "description": "Confirm body when unchecking a whole list",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todoOpenList": "Open or close the list",
+  "@todoOpenList": {
+    "description": "Screen reader label of the ring that opens a list in place"
+  },
+  "todoProgress": "{done} of {total} done",
+  "@todoProgress": {
+    "description": "Screen reader progress of a list",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSubtaskProgress": "{done} of {total} subtasks done",
+  "@todoSubtaskProgress": {
+    "description": "Screen reader progress of a task's subtasks",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "todoAddSemantics": "Add {label}",
+  "@todoAddSemantics": {
+    "description": "Screen reader label of a \"+ something\" chip",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "todoTagCount": "Tag ({count})",
+  "@todoTagCount": {
+    "description": "The tag chip on a new task while some are chosen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesTitle": "Notes",
+  "@notesTitle": {
+    "description": "Notes page title and the top of the notes path"
+  },
+  "notesUntitled": "Untitled",
+  "@notesUntitled": {
+    "description": "A note or folder with no name"
+  },
+  "notesSearchHint": "Search notes",
+  "@notesSearchHint": {
+    "description": "Placeholder of the notes search field"
+  },
+  "notesSearch": "Search",
+  "@notesSearch": {
+    "description": "Tooltip of the search button on the notes page"
+  },
+  "notesCloseSearch": "Close search",
+  "@notesCloseSearch": {
+    "description": "Tooltip of the back button while searching notes"
+  },
+  "notesBack": "Back",
+  "@notesBack": {
+    "description": "Tooltip of the back button in a notes folder"
+  },
+  "notesAdd": "Add",
+  "@notesAdd": {
+    "description": "Tooltip of the add button on the notes page"
+  },
+  "notesClose": "Close",
+  "@notesClose": {
+    "description": "Tooltip of the button that closes the add menu"
+  },
+  "notesNewNote": "New note",
+  "@notesNewNote": {
+    "description": "Add menu choice: write a new note"
+  },
+  "notesNewFolder": "New folder",
+  "@notesNewFolder": {
+    "description": "Add menu choice: create a folder; also the default folder name"
+  },
+  "notesCreate": "Create",
+  "@notesCreate": {
+    "description": "Button that creates a folder"
+  },
+  "notesFolderName": "Folder name",
+  "@notesFolderName": {
+    "description": "Title of the dialog that asks for a folder name"
+  },
+  "notesRename": "Rename",
+  "@notesRename": {
+    "description": "Folder menu choice: rename it"
+  },
+  "notesOpen": "Open",
+  "@notesOpen": {
+    "description": "Folder or note menu choice: open it"
+  },
+  "notesStar": "Star",
+  "@notesStar": {
+    "description": "Folder menu choice: star it"
+  },
+  "notesUnstar": "Remove star",
+  "@notesUnstar": {
+    "description": "Folder menu choice: remove its star"
+  },
+  "notesPin": "Pin",
+  "@notesPin": {
+    "description": "Note menu choice: pin it to the top"
+  },
+  "notesUnpin": "Unpin",
+  "@notesUnpin": {
+    "description": "Note menu choice: unpin it"
+  },
+  "notesColor": "Color…",
+  "@notesColor": {
+    "description": "Folder menu choice: pick its colour"
+  },
+  "notesFolderColor": "Folder color",
+  "@notesFolderColor": {
+    "description": "Title of the folder colour picker"
+  },
+  "notesColorDefault": "Default",
+  "@notesColorDefault": {
+    "description": "Colour picker choice: no colour"
+  },
+  "notesColorNumber": "Color {n}",
+  "@notesColorNumber": {
+    "description": "Accessibility label of a colour swatch",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "notesMoveTo": "Move to…",
+  "@notesMoveTo": {
+    "description": "Folder or note menu choice: choose its folder"
+  },
+  "notesMoveToFolder": "Move to folder",
+  "@notesMoveToFolder": {
+    "description": "Tooltip of the note editor's folder button"
+  },
+  "notesDelete": "Delete",
+  "@notesDelete": {
+    "description": "Delete action in the notes menus and selection menu"
+  },
+  "notesDeleteFolderTitle": "Delete this folder?",
+  "@notesDeleteFolderTitle": {
+    "description": "Confirmation title before deleting a folder"
+  },
+  "notesDeleteFolderBody": "Its contents move up a folder.",
+  "@notesDeleteFolderBody": {
+    "description": "Confirmation body before deleting a folder"
+  },
+  "notesDeleteNoteTitle": "Delete this note?",
+  "@notesDeleteNoteTitle": {
+    "description": "Confirmation title before deleting a note"
+  },
+  "notesDeleteNoteBody": "It's deleted on all your devices.",
+  "@notesDeleteNoteBody": {
+    "description": "Confirmation body before deleting a note"
+  },
+  "notesDeleteNote": "Delete note",
+  "@notesDeleteNote": {
+    "description": "Tooltip of the note editor's delete button"
+  },
+  "notesLoadFailed": "Couldn't load from the server. Pull down to try again.",
+  "@notesLoadFailed": {
+    "description": "Shown above the notes grid when the server could not be reached and nothing is cached"
+  },
+  "notesEmpty": "No notes yet. Write one here, or ask Sora: \"note this idea…\".",
+  "@notesEmpty": {
+    "description": "Empty state of the notes page at the top level"
+  },
+  "notesNoMatch": "Nothing matches.",
+  "@notesNoMatch": {
+    "description": "Shown when a note search finds nothing"
+  },
+  "notesFolderEmpty": "This folder is empty. Drag a note here, or write a new one.",
+  "@notesFolderEmpty": {
+    "description": "Empty state of an open notes folder"
+  },
+  "notesFolderCountFolders": "{count, plural, =1{1 folder} other{{count} folders}}",
+  "@notesFolderCountFolders": {
+    "description": "A folder card's number of folders inside",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesFolderCountNotes": "{count, plural, =1{1 note} other{{count} notes}}",
+  "@notesFolderCountNotes": {
+    "description": "A folder card's number of notes inside",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesEditorTitle": "Title",
+  "@notesEditorTitle": {
+    "description": "Placeholder of the note editor's title field"
+  },
+  "notesEditorBody": "Write your note…",
+  "@notesEditorBody": {
+    "description": "Placeholder of the note editor's body"
+  },
+  "notesImage": "Image",
+  "@notesImage": {
+    "description": "Tooltip of the toolbar button that adds an image to a note"
+  },
+  "notesImageUnsupported": "That image type isn't supported",
+  "@notesImageUnsupported": {
+    "description": "Toast when the picked image's format cannot be uploaded"
+  },
+  "notesImageTooLarge": "Image too large (10 MB max)",
+  "@notesImageTooLarge": {
+    "description": "Toast when the picked image is over the 10 MB limit"
+  },
+  "notesSaveFailed": "Couldn't save the note to the server",
+  "@notesSaveFailed": {
+    "description": "Toast when saving a note fails; the change is undone"
+  },
+  "notesMenuCut": "Cut",
+  "@notesMenuCut": {
+    "description": "Text selection menu: cut"
+  },
+  "notesMenuCopy": "Copy",
+  "@notesMenuCopy": {
+    "description": "Text selection menu: copy"
+  },
+  "notesMenuPaste": "Paste",
+  "@notesMenuPaste": {
+    "description": "Text selection menu: paste"
+  },
+  "notesMenuSelectAll": "Select all",
+  "@notesMenuSelectAll": {
+    "description": "Text selection menu: select all"
+  },
+  "notesMenuShare": "Share",
+  "@notesMenuShare": {
+    "description": "Text selection menu: share"
+  },
+  "notesMenuSearchWeb": "Search the web",
+  "@notesMenuSearchWeb": {
+    "description": "Text selection menu: search the selected text on the web"
+  },
+  "notesMenuLookUp": "Look up",
+  "@notesMenuLookUp": {
+    "description": "Text selection menu: look up the selected word"
+  },
+  "financeTitle": "Finance",
+  "@financeTitle": {
+    "description": "Finance page title"
+  },
+  "financeTabSummary": "Overview",
+  "@financeTabSummary": {
+    "description": "Finance tab: the dashboard"
+  },
+  "financeTabRecords": "Transactions",
+  "@financeTabRecords": {
+    "description": "Finance tab: the list of records"
+  },
+  "financeTabDebts": "Debts",
+  "@financeTabDebts": {
+    "description": "Finance tab: money owed between people"
+  },
+  "financeBudgetTooltip": "Budget",
+  "@financeBudgetTooltip": {
+    "description": "Tooltip of the finance page's budget button"
+  },
+  "financeFilter": "Filter",
+  "@financeFilter": {
+    "description": "Tooltip of the finance page's filter button; also the filter sheet's title"
+  },
+  "financeAdd": "Add",
+  "@financeAdd": {
+    "description": "Tooltip of the finance page's add button"
+  },
+  "financeClose": "Close",
+  "@financeClose": {
+    "description": "Tooltip of the button that closes the add menu"
+  },
+  "financeAddManual": "Add by hand",
+  "@financeAddManual": {
+    "description": "Add menu choice: type a record"
+  },
+  "financeAddDebt": "Money owed",
+  "@financeAddDebt": {
+    "description": "Add menu choice: record money owed between people"
+  },
+  "financePhotoReceipt": "Photo a receipt",
+  "@financePhotoReceipt": {
+    "description": "Add menu choice: photograph a receipt; also the filter's receipt source"
+  },
+  "financeReceiptGallery": "Receipt from gallery",
+  "@financeReceiptGallery": {
+    "description": "Add menu choice: pick a receipt photo from the gallery"
+  },
+  "financeSetBudget": "Set budget",
+  "@financeSetBudget": {
+    "description": "Add menu choice: set a category's monthly budget"
+  },
+  "financePeriodToday": "Today",
+  "@financePeriodToday": {
+    "description": "Finance period: today"
+  },
+  "financePeriodWeek": "This week",
+  "@financePeriodWeek": {
+    "description": "Finance period: this week"
+  },
+  "financePeriodMonth": "This month",
+  "@financePeriodMonth": {
+    "description": "Finance period: this month"
+  },
+  "financePeriodLastMonth": "Last month",
+  "@financePeriodLastMonth": {
+    "description": "Finance period: last month"
+  },
+  "financePeriodThreeMonths": "3 months",
+  "@financePeriodThreeMonths": {
+    "description": "Finance period: the last three months"
+  },
+  "financePeriodYear": "This year",
+  "@financePeriodYear": {
+    "description": "Finance period: this year"
+  },
+  "financePeriodCustom": "Pick dates",
+  "@financePeriodCustom": {
+    "description": "Finance period: a custom range"
+  },
+  "financeIncome": "Income",
+  "@financeIncome": {
+    "description": "Income: the stat tile, chart legend and filter"
+  },
+  "financeSpending": "Spending",
+  "@financeSpending": {
+    "description": "Spending: the stat tile, chart legend and filter"
+  },
+  "financeNeed": "Needs",
+  "@financeNeed": {
+    "description": "Needs: a spending marked as a necessity"
+  },
+  "financeWant": "Wants",
+  "@financeWant": {
+    "description": "Wants: a spending marked as a want"
+  },
+  "financeWeekend": "Weekend",
+  "@financeWeekend": {
+    "description": "The weekend, as a filter and chart note"
+  },
+  "financeWeekday": "Weekdays",
+  "@financeWeekday": {
+    "description": "Monday to Friday, as a filter"
+  },
+  "financeNet": "Net balance",
+  "@financeNet": {
+    "description": "Stat tile: income minus spending"
+  },
+  "financeSavingsRate": "Savings rate",
+  "@financeSavingsRate": {
+    "description": "Stat tile: the part of income kept"
+  },
+  "financeNetInfo": "Income minus spending for this period.",
+  "@financeNetInfo": {
+    "description": "Tooltip explaining the net balance tile"
+  },
+  "financeSavingsRateInfo": "The part of your income you didn't spend. A healthy rule of thumb: at least 20%.",
+  "@financeSavingsRateInfo": {
+    "description": "Tooltip explaining the savings rate tile"
+  },
+  "financeInsight": "Insights",
+  "@financeInsight": {
+    "description": "Dashboard card title: patterns found in the records"
+  },
+  "financeInsightInfo": "Leaks: small, frequent spending and regular subscriptions. Over: past a budget or 20% above your 3-month average. Room to grow: budget left, savings rate, the share of wants.",
+  "@financeInsightInfo": {
+    "description": "Tooltip explaining the insights card"
+  },
+  "financeCashflow": "Cash flow",
+  "@financeCashflow": {
+    "description": "Dashboard card title: income and spending per bucket"
+  },
+  "financeCashflowInfo": "Income and spending per {unit}. Tap a bar for details.",
+  "@financeCashflowInfo": {
+    "description": "Tooltip explaining the cash flow chart",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "financeUnitDay": "day",
+  "@financeUnitDay": {
+    "description": "Time unit: a day, for the cash flow chart"
+  },
+  "financeUnitWeek": "week",
+  "@financeUnitWeek": {
+    "description": "Time unit: a week, for the cash flow chart"
+  },
+  "financeUnitMonth": "month",
+  "@financeUnitMonth": {
+    "description": "Time unit: a month, for the cash flow chart"
+  },
+  "financeBalance": "Running balance",
+  "@financeBalance": {
+    "description": "Dashboard card title: the balance through the period"
+  },
+  "financeBalanceInfo": "Income minus spending, added up since the period began.",
+  "@financeBalanceInfo": {
+    "description": "Tooltip explaining the running balance chart"
+  },
+  "financeSpendingByCat": "Spending by category",
+  "@financeSpendingByCat": {
+    "description": "Dashboard card title: the category donut"
+  },
+  "financeSpendingByCatInfo": "Receipt purchases are split item by item into their categories. Tap a category to filter.",
+  "@financeSpendingByCatInfo": {
+    "description": "Tooltip explaining the category donut"
+  },
+  "financeBudget": "Budget",
+  "@financeBudget": {
+    "description": "Dashboard card title: each category's budget use"
+  },
+  "financeBudgetInfo": "Used against the monthly budget, scaled to the length of the period.",
+  "@financeBudgetInfo": {
+    "description": "Tooltip explaining the budget bars"
+  },
+  "financeNeedWant": "Needs vs wants",
+  "@financeNeedWant": {
+    "description": "Dashboard card title: needs against wants"
+  },
+  "financeSpendCalendar": "Spending calendar",
+  "@financeSpendCalendar": {
+    "description": "Dashboard card title: the daily spending heat map"
+  },
+  "financeSpendCalendarInfo": "Darker means more spent that day. Tap a square for the amount.",
+  "@financeSpendCalendarInfo": {
+    "description": "Tooltip explaining the spending calendar"
+  },
+  "financeDayPattern": "Day pattern",
+  "@financeDayPattern": {
+    "description": "Dashboard card title: spending per weekday"
+  },
+  "financeDayPatternInfo": "Total spending per weekday; weekends are marked darker.",
+  "@financeDayPatternInfo": {
+    "description": "Tooltip explaining the weekday bars"
+  },
+  "financeTopMerchants": "Top shops",
+  "@financeTopMerchants": {
+    "description": "Dashboard card title: where most money went"
+  },
+  "financeBiggest": "Biggest expenses",
+  "@financeBiggest": {
+    "description": "Dashboard card title: the largest records"
+  },
+  "financeRecurring": "Bills & subscriptions",
+  "@financeRecurring": {
+    "description": "Dashboard card title: shops charged in several months"
+  },
+  "financeRecurringInfo": "Shops charged in two or more different months with a similar amount (±10%), across all records.",
+  "@financeRecurringInfo": {
+    "description": "Tooltip explaining the recurring bills table"
+  },
+  "financeHeaderShop": "Shop",
+  "@financeHeaderShop": {
+    "description": "Table header: the shop"
+  },
+  "financeHeaderTransactions": "Transactions",
+  "@financeHeaderTransactions": {
+    "description": "Table header: how many transactions"
+  },
+  "financeHeaderTotal": "Total",
+  "@financeHeaderTotal": {
+    "description": "Table header: the total amount"
+  },
+  "financeHeaderDate": "Date",
+  "@financeHeaderDate": {
+    "description": "Table header: the date"
+  },
+  "financeHeaderAmount": "Amount",
+  "@financeHeaderAmount": {
+    "description": "Table header: the amount"
+  },
+  "financeHeaderMonth": "Month",
+  "@financeHeaderMonth": {
+    "description": "Table header: the number of months"
+  },
+  "financeHeaderPerMonth": "Per month",
+  "@financeHeaderPerMonth": {
+    "description": "Table header: the amount per month"
+  },
+  "financeNoTxnsInPeriod": "No transactions in this period with these filters.",
+  "@financeNoTxnsInPeriod": {
+    "description": "Shown on the overview when the period has no records"
+  },
+  "financeEmptyTitle": "No money records yet",
+  "@financeEmptyTitle": {
+    "description": "Empty state title on the finance overview"
+  },
+  "financeEmptyBody": "Tell Sora \"I just bought coffee for 18k\", add one by hand, or photograph a receipt.",
+  "@financeEmptyBody": {
+    "description": "Empty state body on the finance overview"
+  },
+  "financeReadingReceipt": "Reading the receipt…",
+  "@financeReadingReceipt": {
+    "description": "Placeholder row while a receipt photo is being read"
+  },
+  "financeNoTxnsTitle": "No transactions",
+  "@financeNoTxnsTitle": {
+    "description": "Empty state title on the transactions tab"
+  },
+  "financeNoTxnsBody": "Change the period or filters, or add a new one.",
+  "@financeNoTxnsBody": {
+    "description": "Empty state body on the transactions tab"
+  },
+  "financeIncomplete": "needs details",
+  "@financeIncomplete": {
+    "description": "Under a record whose amount is still zero, to be completed"
+  },
+  "financeClearFilter": "Clear filters",
+  "@financeClearFilter": {
+    "description": "Chip that clears every filter but the period"
+  },
+  "financeVsPrevious": "vs last",
+  "@financeVsPrevious": {
+    "description": "Under a stat tile's percentage change, meaning against the previous period"
+  },
+  "financeComparePrevious": "Compare with the previous period",
+  "@financeComparePrevious": {
+    "description": "Filter sheet switch: show the change against the previous period"
+  },
+  "financeReset": "Reset",
+  "@financeReset": {
+    "description": "Filter sheet button: clear every filter"
+  },
+  "financeType": "Type",
+  "@financeType": {
+    "description": "Filter sheet section: income or spending"
+  },
+  "financeAll": "All",
+  "@financeAll": {
+    "description": "Filter: both income and spending"
+  },
+  "financeCategory": "Category",
+  "@financeCategory": {
+    "description": "Filter sheet section: categories"
+  },
+  "financeNeedWantFilter": "Needs or wants",
+  "@financeNeedWantFilter": {
+    "description": "Filter sheet section: needs against wants"
+  },
+  "financePaymentMethod": "Payment method",
+  "@financePaymentMethod": {
+    "description": "Filter sheet section: how it was paid"
+  },
+  "financeMerchantFilter": "Shop or note",
+  "@financeMerchantFilter": {
+    "description": "Filter sheet section: text search"
+  },
+  "financeMerchantHint": "e.g. Indomaret",
+  "@financeMerchantHint": {
+    "description": "Placeholder of the filter's text search field"
+  },
+  "financeMin": "Min",
+  "@financeMin": {
+    "description": "Filter field: smallest amount"
+  },
+  "financeMax": "Max",
+  "@financeMax": {
+    "description": "Filter field: largest amount"
+  },
+  "financeSmallOnly": "Only small transactions (under {amount})",
+  "@financeSmallOnly": {
+    "description": "Filter shortcut: transactions below the small-spending line",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeTag": "Tag",
+  "@financeTag": {
+    "description": "Filter sheet section: tags"
+  },
+  "financeDay": "Day",
+  "@financeDay": {
+    "description": "Filter sheet section: weekday or weekend"
+  },
+  "financeRecordedVia": "Recorded via",
+  "@financeRecordedVia": {
+    "description": "Filter sheet section: how the record was made"
+  },
+  "financeSourceManual": "Manual",
+  "@financeSourceManual": {
+    "description": "Filter: records typed by hand"
+  },
+  "financeBudgetMonthly": "Monthly budget",
+  "@financeBudgetMonthly": {
+    "description": "Budget sheet title"
+  },
+  "financeBudgetMonthlyInfo": "A monthly spending limit per category. For periods that are not a month, it is scaled to the number of days.",
+  "@financeBudgetMonthlyInfo": {
+    "description": "Tooltip explaining the monthly budget sheet"
+  },
+  "financeFrom": "From",
+  "@financeFrom": {
+    "description": "Record form field: where income came from"
+  },
+  "financeStore": "Shop or payee",
+  "@financeStore": {
+    "description": "Record form field: where the money went"
+  },
+  "financeNote": "Note",
+  "@financeNote": {
+    "description": "Record form field: a short note"
+  },
+  "financeGuessInfo": "The category is guessed from the shop and the note, then checked again by Sora after saving. Pick one yourself to lock it.",
+  "@financeGuessInfo": {
+    "description": "Tooltip beside the record form's category choices"
+  },
+  "financeReceiptItems": "Receipt items",
+  "@financeReceiptItems": {
+    "description": "Record form section: the lines of a receipt"
+  },
+  "financeViewReceipt": "View receipt photo",
+  "@financeViewReceipt": {
+    "description": "Record form button: open the receipt photo"
+  },
+  "financeSave": "Save",
+  "@financeSave": {
+    "description": "Button that saves a record or a debt"
+  },
+  "financeDeleteTxnTitle": "Delete this transaction?",
+  "@financeDeleteTxnTitle": {
+    "description": "Confirmation title before deleting a record"
+  },
+  "financeDeleteTxnBody": "It's deleted on all your devices.",
+  "@financeDeleteTxnBody": {
+    "description": "Confirmation body before deleting a record"
+  },
+  "financeTagsHint": "Tags (separate with commas)",
+  "@financeTagsHint": {
+    "description": "Record form field: its tags"
+  },
+  "financeDebtOwedToMe": "They owe me",
+  "@financeDebtOwedToMe": {
+    "description": "Debt form: the other person owes the owner"
+  },
+  "financeDebtIOwe": "I owe them",
+  "@financeDebtIOwe": {
+    "description": "Debt form: the owner owes the other person"
+  },
+  "financeName": "Name",
+  "@financeName": {
+    "description": "Debt form field: the other person's name"
+  },
+  "financeDue": "Due",
+  "@financeDue": {
+    "description": "Debt form: the optional due date"
+  },
+  "financeDueOn": "Due {date}",
+  "@financeDueOn": {
+    "description": "Debt form chip once a due date is picked",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "financeDebtFormError": "Enter a name and an amount",
+  "@financeDebtFormError": {
+    "description": "Debt form error: the name or the amount is missing"
+  },
+  "financeOwedToYou": "Owes you",
+  "@financeOwedToYou": {
+    "description": "A debt where the other person owes the owner"
+  },
+  "financeYouOwe": "You owe them",
+  "@financeYouOwe": {
+    "description": "A debt where the owner owes the other person"
+  },
+  "financeEdit": "Edit",
+  "@financeEdit": {
+    "description": "Debt detail tooltip: edit it"
+  },
+  "financeDelete": "Delete",
+  "@financeDelete": {
+    "description": "Debt detail tooltip: delete it"
+  },
+  "financeSettled": "Settled",
+  "@financeSettled": {
+    "description": "A debt with nothing left to pay"
+  },
+  "financeLeft": "{amount} left",
+  "@financeLeft": {
+    "description": "A debt's remaining amount",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeOfAmount": "of {amount} · {date}",
+  "@financeOfAmount": {
+    "description": "A debt's original amount and when it started",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "financeDueDateNote": "due {date}",
+  "@financeDueDateNote": {
+    "description": "A debt's due date on its detail",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "financePayment": "Payment",
+  "@financePayment": {
+    "description": "Debt detail field: the amount being paid"
+  },
+  "financeRecord": "Record",
+  "@financeRecord": {
+    "description": "Button that records a debt payment"
+  },
+  "financeMarkSettled": "Mark as settled ({amount})",
+  "@financeMarkSettled": {
+    "description": "Button that pays off the rest of a debt",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financePayments": "Payments",
+  "@financePayments": {
+    "description": "Debt detail section: its payments"
+  },
+  "financeDeletePayment": "Delete payment",
+  "@financeDeletePayment": {
+    "description": "Debt payment tooltip: delete it"
+  },
+  "financeDeleteDebtTitle": "Delete {name}'s record?",
+  "@financeDeleteDebtTitle": {
+    "description": "Confirmation title before deleting a debt",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "financeDeleteDebtBody": "This debt and all its payments are deleted on all your devices.",
+  "@financeDeleteDebtBody": {
+    "description": "Confirmation body before deleting a debt"
+  },
+  "financeLate": "overdue since {date}",
+  "@financeLate": {
+    "description": "A debt past its due date",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "financeSettledLower": "settled",
+  "@financeSettledLower": {
+    "description": "A settled debt, in the middle of a row's summary"
+  },
+  "financeDebtsTotalOwed": "Others owe you",
+  "@financeDebtsTotalOwed": {
+    "description": "Debts tab total: what others owe the owner"
+  },
+  "financeDebtsTotalOwe": "You owe",
+  "@financeDebtsTotalOwe": {
+    "description": "Debts tab total: what the owner owes others"
+  },
+  "financeDebtsEmpty": "No debts yet. Add one with +, or tell Sora: \"note that Budi borrowed 500k\".",
+  "@financeDebtsEmpty": {
+    "description": "Empty state of the debts tab"
+  },
+  "financeDebtsSettledTitle": "Settled",
+  "@financeDebtsSettledTitle": {
+    "description": "Debts tab heading: the debts already paid off"
+  },
+  "financeSaved": "Saved: {title} {amount}",
+  "@financeSaved": {
+    "description": "Confirmation once the server has a new record",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeSaveFailed": "Couldn't save to the server",
+  "@financeSaveFailed": {
+    "description": "Toast when saving a record fails"
+  },
+  "financeKeptOffline": "Not saved to the server yet; it'll be sent when you're back online",
+  "@financeKeptOffline": {
+    "description": "Toast when a record could not be sent because the app is offline"
+  },
+  "financeUnreadableReceipt": "The receipt couldn't be read; fill it in by hand",
+  "@financeUnreadableReceipt": {
+    "description": "Toast when a receipt photo could not be read"
+  },
+  "financeAmountRequired": "Enter an amount",
+  "@financeAmountRequired": {
+    "description": "Error when a debt payment has no amount"
+  },
+  "financeTooMuch": "That's more than what's left. {left}",
+  "@financeTooMuch": {
+    "description": "Error when a debt payment is larger than what is left",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "financeBelowPaid": "It can't be less than what's already been paid ({amount})",
+  "@financeBelowPaid": {
+    "description": "Error when a debt's amount would fall below its payments",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeInsightSmallTitle": "{count, plural, =1{1 small expense, {total} in all} other{{count} small expenses, {total} in all}}",
+  "@financeInsightSmallTitle": {
+    "description": "Insight title: how many small expenses add up to",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "financeInsightSmallDetail": "Spending under {small} rarely feels like much, but it adds up. Try limiting snacks and delivery.",
+  "@financeInsightSmallDetail": {
+    "description": "Insight detail: small expenses add up",
+    "placeholders": {
+      "small": {
+        "type": "String"
+      }
+    }
+  },
+  "financeInsightSubsTitle": "Regular subscriptions {amount}/month",
+  "@financeInsightSubsTitle": {
+    "description": "Insight title: recurring subscriptions per month",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeInsightSubsDetail": "{merchants}. Check which ones you rarely use.",
+  "@financeInsightSubsDetail": {
+    "description": "Insight detail: the subscription merchants",
+    "placeholders": {
+      "merchants": {
+        "type": "String"
+      }
+    }
+  },
+  "financeInsightOverTitle": "{category} went {amount} over budget",
+  "@financeInsightOverTitle": {
+    "description": "Insight title: a category over its budget",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeInsightOverDetail": "Used {spent} of the {budget} budget.",
+  "@financeInsightOverDetail": {
+    "description": "Insight detail: budget use",
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "financeInsightUpTitle": "{category} is up {percent}% from usual",
+  "@financeInsightUpTitle": {
+    "description": "Insight title: a category well above its usual spending",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "financeInsightUpDetail": "{spent} against a usual {usual} for a period this long (3-month average).",
+  "@financeInsightUpDetail": {
+    "description": "Insight detail: this period against the usual",
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "usual": {
+        "type": "String"
+      }
+    }
+  },
+  "financeInsightBudgetLeftTitle": "Budget left: {amount}",
+  "@financeInsightBudgetLeftTitle": {
+    "description": "Insight title: budget still unspent",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeInsightBudgetLeftDetail": "Move what is left into savings at the end of the period.",
+  "@financeInsightBudgetLeftDetail": {
+    "description": "Insight detail: budget left"
+  },
+  "financeInsightSavingsShortTitle": "{amount} short of a 20% savings",
+  "@financeInsightSavingsShortTitle": {
+    "description": "Insight title: income minus spending below a 20% savings rate",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeInsightSavingsShortDetail": "Your savings rate is {percent}%. A common rule: keep at least 20% of your income.",
+  "@financeInsightSavingsShortDetail": {
+    "description": "Insight detail: savings rate below 20%",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "financeInsightSavingsGoodTitle": "Savings at {percent}%: healthy",
+  "@financeInsightSavingsGoodTitle": {
+    "description": "Insight title: savings rate of 20% or more",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "financeInsightSavingsGoodDetail": "Consider moving the extra into investments or an emergency fund.",
+  "@financeInsightSavingsGoodDetail": {
+    "description": "Insight detail: savings rate at or above 20%"
+  },
+  "financeInsightWantsTitle": "Wants are {percent}% of spending",
+  "@financeInsightWantsTitle": {
+    "description": "Insight title: the share of spending marked as wants",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "financeInsightWantsDetail": "Cutting them in half would save {amount} this period.",
+  "@financeInsightWantsDetail": {
+    "description": "Insight detail: what halving wants would save",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeCatFoodDrink": "Food & drink",
+  "@financeCatFoodDrink": {
+    "description": "Category: food and drink"
+  },
+  "financeCatGroceries": "Groceries",
+  "@financeCatGroceries": {
+    "description": "Category: everyday groceries and household items"
+  },
+  "financeCatTransport": "Transport",
+  "@financeCatTransport": {
+    "description": "Category: transport"
+  },
+  "financeCatBills": "Bills & utilities",
+  "@financeCatBills": {
+    "description": "Category: bills and utilities"
+  },
+  "financeCatHousing": "Housing",
+  "@financeCatHousing": {
+    "description": "Category: rent, housing"
+  },
+  "financeCatHealth": "Health",
+  "@financeCatHealth": {
+    "description": "Category: health"
+  },
+  "financeCatEducation": "Education",
+  "@financeCatEducation": {
+    "description": "Category: education"
+  },
+  "financeCatFun": "Fun",
+  "@financeCatFun": {
+    "description": "Category: entertainment"
+  },
+  "financeCatSubscriptions": "Subscriptions",
+  "@financeCatSubscriptions": {
+    "description": "Category: subscriptions"
+  },
+  "financeCatShopping": "Shopping",
+  "@financeCatShopping": {
+    "description": "Category: shopping"
+  },
+  "financeCatFamily": "Family",
+  "@financeCatFamily": {
+    "description": "Category: family"
+  },
+  "financeCatGiving": "Giving & social",
+  "@financeCatGiving": {
+    "description": "Category: donations and social events"
+  },
+  "financeCatInstalments": "Instalments & debt",
+  "@financeCatInstalments": {
+    "description": "Category: instalments and debt payments"
+  },
+  "financeCatSavings": "Savings & investing",
+  "@financeCatSavings": {
+    "description": "Category: savings and investing"
+  },
+  "financeCatOther": "Other",
+  "@financeCatOther": {
+    "description": "Category: anything else; also the fallback for an unknown category"
+  },
+  "financeCatLoanMirror": "Loans",
+  "@financeCatLoanMirror": {
+    "description": "Category of the money records that mirror a debt"
+  },
+  "financeCatSalary": "Salary",
+  "@financeCatSalary": {
+    "description": "Income category: salary"
+  },
+  "financeCatBonus": "Bonus",
+  "@financeCatBonus": {
+    "description": "Income category: bonus"
+  },
+  "financeCatBusiness": "Business",
+  "@financeCatBusiness": {
+    "description": "Income category: business"
+  },
+  "financeCatInvestment": "Investments",
+  "@financeCatInvestment": {
+    "description": "Income category: investments"
+  },
+  "financeCatIncomingTransfer": "Incoming transfer",
+  "@financeCatIncomingTransfer": {
+    "description": "Income category: money transferred in"
+  },
+  "financeCatRest": "Other",
+  "@financeCatRest": {
+    "description": "The folded-away rest of the categories in the donut"
+  },
+  "financeMethodCash": "Cash",
+  "@financeMethodCash": {
+    "description": "Payment method: cash"
+  },
+  "financeMethodDebit": "Debit",
+  "@financeMethodDebit": {
+    "description": "Payment method: debit card"
+  },
+  "financeMethodCredit": "Credit card",
+  "@financeMethodCredit": {
+    "description": "Payment method: credit card"
+  },
+  "financeMethodEwallet": "E-wallet",
+  "@financeMethodEwallet": {
+    "description": "Payment method: e-wallet"
+  },
+  "financeMethodTransfer": "Transfer",
+  "@financeMethodTransfer": {
+    "description": "Payment method: bank transfer"
+  },
+  "financeReminderTitle": "Due today: {name}",
+  "@financeReminderTitle": {
+    "description": "Debt due-date notification title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "financeReminderOwedBody": "{name} still owes you {amount}.",
+  "@financeReminderOwedBody": {
+    "description": "Debt due-date notification: someone owes the owner",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeReminderOweBody": "You still owe {name} {amount}.",
+  "@financeReminderOweBody": {
+    "description": "Debt due-date notification: the owner owes someone",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeNotificationChannel": "Debts",
+  "@financeNotificationChannel": {
+    "description": "Android notification channel name for debt reminders"
+  },
+  "financeNotificationChannelDescription": "Reminders for debts and money owed to you",
+  "@financeNotificationChannelDescription": {
+    "description": "Android notification channel description for debt reminders"
+  },
+  "financeUnmarked": "Not marked yet",
+  "@financeUnmarked": {
+    "description": "Legend entry: spending not marked as a need or a want"
+  },
+  "financeOfAmountShort": "of {amount}",
+  "@financeOfAmountShort": {
+    "description": "Part of a debt already paid, under what is left",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeReceiptNote": "Receipt",
+  "@financeReceiptNote": {
+    "description": "Title of a record whose receipt photo could not be read"
+  },
+  "notesSave": "Save",
+  "@notesSave": {
+    "description": "Button that saves a folder name"
+  },
+  "authSignInSubtitle": "Sign in to start using Sora.",
+  "@authSignInSubtitle": {
+    "description": "Sign-in page subtitle"
+  },
+  "authSignInBusy": "Signing in…",
+  "@authSignInBusy": {
+    "description": "Sign-in button while Google's sign-in runs"
+  },
+  "authSignInGoogle": "Sign in with Google",
+  "@authSignInGoogle": {
+    "description": "Sign-in page's main button"
+  },
+  "authCancel": "Cancel",
+  "@authCancel": {
+    "description": "Cancels the sign-in that is waiting on the browser"
+  },
+  "authSignInFailed": "Couldn't sign you in. Try again.",
+  "@authSignInFailed": {
+    "description": "Sign-in failed for any reason (shown under the button)"
+  },
+  "authSignInQr": "Sign in with QR",
+  "@authSignInQr": {
+    "description": "Computer-only sign-in button: the phone scans a QR"
+  },
+  "authQrTitle": "Sign in with QR",
+  "@authQrTitle": {
+    "description": "Title of the computer's QR sign-in page"
+  },
+  "authQrSteps": "1. Open Sorarin on your phone\n2. ☰ → Link this computer\n3. Point the camera at this code",
+  "@authQrSteps": {
+    "description": "The three steps under the QR on a computer"
+  },
+  "authQrCodeRefresh": "The code refreshes on its own",
+  "@authQrCodeRefresh": {
+    "description": "Note under the QR sign-in steps"
+  },
+  "authQrMakingCode": "Making a code…",
+  "@authQrMakingCode": {
+    "description": "Placeholder where the QR will appear"
+  },
+  "authQrFailed": "Couldn't reach the server. Try again.",
+  "@authQrFailed": {
+    "description": "QR sign-in could not reach the server"
+  },
+  "authScanTitle": "Link this computer",
+  "@authScanTitle": {
+    "description": "Title of the phone's QR scanning page"
+  },
+  "authScanLooking": "Point the camera at the QR on your computer",
+  "@authScanLooking": {
+    "description": "Instruction under the phone's camera while scanning"
+  },
+  "authScanLinking": "Linking…",
+  "@authScanLinking": {
+    "description": "The phone is approving the scanned code"
+  },
+  "authScanLinked": "Computer signed in",
+  "@authScanLinked": {
+    "description": "The scanned computer is now signed in"
+  },
+  "authScanFailed": "Couldn't link it. Scan a new code on the computer.",
+  "@authScanFailed": {
+    "description": "Approving the scanned code failed"
+  },
+  "authProfileTitle": "Profile",
+  "@authProfileTitle": {
+    "description": "Title of the profile page"
+  },
+  "authProfileAccount": "Account",
+  "@authProfileAccount": {
+    "description": "Profile page group: account rows"
+  },
+  "authSettingsRow": "Settings",
+  "@authSettingsRow": {
+    "description": "Profile row that opens Settings"
+  },
+  "authSettingsRowSubtitle": "Theme, devices and Sora's voice",
+  "@authSettingsRowSubtitle": {
+    "description": "Profile row subtitle for Settings"
+  },
+  "authLinkComputer": "Link a computer",
+  "@authLinkComputer": {
+    "description": "Row that starts pairing a computer"
+  },
+  "authLinkComputerSubtitle": "Use Sora on your laptop with this account",
+  "@authLinkComputerSubtitle": {
+    "description": "Subtitle under Link a computer"
+  },
+  "authSignOut": "Sign out",
+  "@authSignOut": {
+    "description": "Sign-out row and its confirm button"
+  },
+  "authSignOutTitle": "Sign out of Sora?",
+  "@authSignOutTitle": {
+    "description": "Sign-out confirmation title"
+  },
+  "authSignOutBody": "You can sign in again any time with the same Google account.",
+  "@authSignOutBody": {
+    "description": "Sign-out confirmation body"
+  },
+  "authProfileLoading": "Loading your profile…",
+  "@authProfileLoading": {
+    "description": "Header name while the profile loads"
+  },
+  "authProfileMoment": "One moment…",
+  "@authProfileMoment": {
+    "description": "Header email while the profile loads"
+  },
+  "authSubscriptionRow": "Subscription",
+  "@authSubscriptionRow": {
+    "description": "Profile row for the subscription status"
+  },
+  "authSubscriptionChecking": "Checking…",
+  "@authSubscriptionChecking": {
+    "description": "Subscription status while it loads"
+  },
+  "authSubscriptionUnavailable": "Couldn't load it",
+  "@authSubscriptionUnavailable": {
+    "description": "Subscription status when the server was unreachable"
+  },
+  "authSubscriptionActive": "Active",
+  "@authSubscriptionActive": {
+    "description": "Subscription is active"
+  },
+  "authSubscriptionInactive": "Not active yet",
+  "@authSubscriptionInactive": {
+    "description": "Subscription is not active"
+  },
+  "authManageSubscription": "Manage subscription",
+  "@authManageSubscription": {
+    "description": "Profile row opening Google Play's subscription page"
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Title of the settings page"
+  },
+  "settingsProfileFallback": "Profile",
+  "@settingsProfileFallback": {
+    "description": "Settings' first row while the profile loads"
+  },
+  "settingsGroupAssistant": "Assistant",
+  "@settingsGroupAssistant": {
+    "description": "Settings group: assistant rows"
+  },
+  "settingsDefaultAssistant": "Default assistant",
+  "@settingsDefaultAssistant": {
+    "description": "Row that makes Sora the phone's assistant"
+  },
+  "settingsDefaultAssistantOn": "On. Hold the power button to ask about anything on screen.",
+  "@settingsDefaultAssistantOn": {
+    "description": "Default assistant row when Sora is the assistant"
+  },
+  "settingsDefaultAssistantOff": "Make Sora your phone's assistant, then ask about anything on screen.",
+  "@settingsDefaultAssistantOff": {
+    "description": "Default assistant row when Sora is not the assistant"
+  },
+  "settingsSpeakReplies": "Read replies aloud",
+  "@settingsSpeakReplies": {
+    "description": "Switch: Sora speaks her answers"
+  },
+  "settingsSpeakRepliesSubtitle": "Sora answers with her voice",
+  "@settingsSpeakRepliesSubtitle": {
+    "description": "Subtitle of the read-aloud switch"
+  },
+  "settingsWakeWord": "Wake word",
+  "@settingsWakeWord": {
+    "description": "Row showing the word that wakes Sora"
+  },
+  "settingsGroupOwnerVoice": "Owner's voice",
+  "@settingsGroupOwnerVoice": {
+    "description": "Settings group: the owner's voice rows"
+  },
+  "settingsVoiceRecorded": "Recorded",
+  "@settingsVoiceRecorded": {
+    "description": "Voice row: a voiceprint exists"
+  },
+  "settingsVoiceMissing": "Not recorded yet",
+  "@settingsVoiceMissing": {
+    "description": "Voice row: no voiceprint yet"
+  },
+  "settingsVoiceRecordedWhy": "Only your voice can command her and cut her off.",
+  "@settingsVoiceRecordedWhy": {
+    "description": "Why a voiceprint matters, when one exists"
+  },
+  "settingsVoiceMissingWhy": "Sora answers anyone. Record your voice so only you can command her.",
+  "@settingsVoiceMissingWhy": {
+    "description": "Why a voiceprint matters, when none exists"
+  },
+  "settingsVoiceRecord": "Record your voice",
+  "@settingsVoiceRecord": {
+    "description": "Row that starts recording the voice"
+  },
+  "settingsVoiceRerecord": "Record again",
+  "@settingsVoiceRerecord": {
+    "description": "Row that records the voice again"
+  },
+  "settingsVoiceForget": "Forget voice",
+  "@settingsVoiceForget": {
+    "description": "Row that deletes the voiceprint"
+  },
+  "settingsGroupDevices": "Devices",
+  "@settingsGroupDevices": {
+    "description": "Settings group: devices and permissions"
+  },
+  "settingsDevicesPermissions": "Devices & permissions",
+  "@settingsDevicesPermissions": {
+    "description": "Row opening the permissions page"
+  },
+  "settingsDevicesPermissionsSubtitle": "Microphone, camera, notifications and more",
+  "@settingsDevicesPermissionsSubtitle": {
+    "description": "Subtitle under Devices & permissions"
+  },
+  "settingsLinkComputer": "Link a computer",
+  "@settingsLinkComputer": {
+    "description": "Settings row to pair a computer"
+  },
+  "settingsLinkComputerSubtitle": "Use Sora on your laptop with this account",
+  "@settingsLinkComputerSubtitle": {
+    "description": "Subtitle under Link a computer"
+  },
+  "settingsGroupAppearance": "Look",
+  "@settingsGroupAppearance": {
+    "description": "Settings group: theme and language"
+  },
+  "settingsTheme": "Theme",
+  "@settingsTheme": {
+    "description": "Theme row title"
+  },
+  "settingsThemeSystem": "System",
+  "@settingsThemeSystem": {
+    "description": "Theme option: follow the system"
+  },
+  "settingsThemeLight": "Light",
+  "@settingsThemeLight": {
+    "description": "Theme option: light"
+  },
+  "settingsThemeDark": "Dark",
+  "@settingsThemeDark": {
+    "description": "Theme option: dark"
+  },
+  "settingsAdvanced": "Advanced",
+  "@settingsAdvanced": {
+    "description": "Title of the folded-away advanced section"
+  },
+  "settingsVoiceThreshold": "Voice match threshold: {value}",
+  "@settingsVoiceThreshold": {
+    "description": "Advanced: the voice similarity threshold, a decimal number",
+    "placeholders": {
+      "value": {
+        "type": "double",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "settingsLog": "Log",
+  "@settingsLog": {
+    "description": "Advanced: heading over the engine log"
+  },
+  "settingsFooter": "Sora by Atomik Labs",
+  "@settingsFooter": {
+    "description": "Footer credit at the bottom of Settings"
+  },
+  "settingsForgetTitle": "Forget your voice?",
+  "@settingsForgetTitle": {
+    "description": "Confirmation title before deleting the voiceprint"
+  },
+  "settingsForgetBody": "Sora will ask you to record it again before she can be used.",
+  "@settingsForgetBody": {
+    "description": "Confirmation body before deleting the voiceprint"
+  },
+  "settingsForgetConfirm": "Forget",
+  "@settingsForgetConfirm": {
+    "description": "Confirmation button that deletes the voiceprint"
+  },
+  "settingsCancel": "Cancel",
+  "@settingsCancel": {
+    "description": "Cancels the forget-voice confirmation"
+  },
+  "permissionsTitle": "Devices & permissions",
+  "@permissionsTitle": {
+    "description": "Title of the permissions page"
+  },
+  "permissionsIntro": "What Sora uses on this device. Anything missing or not allowed only turns the related feature off.",
+  "@permissionsIntro": {
+    "description": "Intro under the permissions page title"
+  },
+  "permissionsAbsent": "Not on this device. {why}",
+  "@permissionsAbsent": {
+    "description": "Permission state: the device has no such capability",
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionsOff": "Off: turn it on in your device settings. {why}",
+  "@permissionsOff": {
+    "description": "Permission state: switched off in the system",
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionsDenied": "Denied: allow it in your device settings. {why}",
+  "@permissionsDenied": {
+    "description": "Permission state: the user said no",
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionsAllow": "Allow",
+  "@permissionsAllow": {
+    "description": "Button that asks for one permission"
+  },
+  "permissionsAllowAll": "Allow all",
+  "@permissionsAllowAll": {
+    "description": "Button that asks for every missing permission"
+  },
+  "permissionsContinue": "Continue",
+  "@permissionsContinue": {
+    "description": "Leaves the permissions page"
+  },
+  "onboardingWelcomeTitle": "Hi, I'm Sora",
+  "@onboardingWelcomeTitle": {
+    "description": "Onboarding welcome step title"
+  },
+  "onboardingWelcomeBodyPhone": "Your own assistant on your phone. Call \"Sora\", then say what you need.",
+  "@onboardingWelcomeBodyPhone": {
+    "description": "Onboarding welcome body on a phone"
+  },
+  "onboardingWelcomeBodyComputer": "Your own assistant on your computer. Call \"Sora\", then say what you need.",
+  "@onboardingWelcomeBodyComputer": {
+    "description": "Onboarding welcome body on a computer"
+  },
+  "onboardingStart": "Start",
+  "@onboardingStart": {
+    "description": "Onboarding welcome step button"
+  },
+  "onboardingInfoTitle": "A few permissions first",
+  "@onboardingInfoTitle": {
+    "description": "Onboarding step before the permission list"
+  },
+  "onboardingInfoBody": "To help you, Sora needs a few permissions. I'll explain them one by one.",
+  "@onboardingInfoBody": {
+    "description": "Body of the permissions intro step"
+  },
+  "onboardingOkContinue": "Okay, go on",
+  "@onboardingOkContinue": {
+    "description": "Button on the permissions intro step"
+  },
+  "onboardingVoiceTitle": "Let's get to know your voice",
+  "@onboardingVoiceTitle": {
+    "description": "Onboarding voice step title"
+  },
+  "onboardingVoiceListen": "Listen to Sora first.",
+  "@onboardingVoiceListen": {
+    "description": "Voice step: before the recording starts"
+  },
+  "onboardingVoiceRecord": "Recording {step} of {total}: say",
+  "@onboardingVoiceRecord": {
+    "description": "Voice step while recording; the line to say follows",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingAssistantTitle": "Make Sora your default assistant",
+  "@onboardingAssistantTitle": {
+    "description": "Onboarding step: make Sora the phone's assistant"
+  },
+  "onboardingAssistantBody": "Then hold the power button (or swipe up from the bottom corner) in any app and ask about what's on screen.",
+  "@onboardingAssistantBody": {
+    "description": "Body of the assistant step"
+  },
+  "onboardingAssistantPick": "Choose Sora",
+  "@onboardingAssistantPick": {
+    "description": "Opens the system page to pick the assistant"
+  },
+  "onboardingSkip": "Skip",
+  "@onboardingSkip": {
+    "description": "Button that skips an optional onboarding step"
+  },
+  "onboardingGlassesTitle": "Got Sorarin glasses?",
+  "@onboardingGlassesTitle": {
+    "description": "Onboarding step: pair the glasses"
+  },
+  "onboardingGlassesBody": "Pair them now so Sora comes along on your glasses. You can also do it later from the Glasses menu.",
+  "@onboardingGlassesBody": {
+    "description": "Body of the glasses step"
+  },
+  "onboardingGlassesPair": "Pair them",
+  "@onboardingGlassesPair": {
+    "description": "Opens the glasses pairing page"
+  },
+  "onboardingDoneTitle": "All set!",
+  "@onboardingDoneTitle": {
+    "description": "Last onboarding step title"
+  },
+  "onboardingDoneBody": "Call \"Sora\" whenever you need.",
+  "@onboardingDoneBody": {
+    "description": "Last onboarding step body"
+  },
+  "onboardingDoneAction": "Let's go home",
+  "@onboardingDoneAction": {
+    "description": "Last onboarding step button"
+  },
+  "onboardingRequiredPermission": "This permission is required. Turn it on in your phone settings, then come back here.",
+  "@onboardingRequiredPermission": {
+    "description": "Shown when a required permission was refused"
+  },
+  "onboardingOpenSettings": "Open phone settings",
+  "@onboardingOpenSettings": {
+    "description": "Opens the system settings after a refusal"
+  },
+  "onboardingAllow": "Allow",
+  "@onboardingAllow": {
+    "description": "Button that asks for the step's permission"
+  },
+  "onboardingContinue": "Continue",
+  "@onboardingContinue": {
+    "description": "Leaves a step the device cannot grant"
+  },
+  "subscribeNoteWithPrice": "Subscribe to use Sora — {price} a month.",
+  "@subscribeNoteWithPrice": {
+    "description": "Subscribe page body with Play's price",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "subscribeNote": "Subscribe to use Sora.",
+  "@subscribeNote": {
+    "description": "Subscribe page body before the price loads"
+  },
+  "subscribeNoteDesktop": "Subscribe from the Sorarin app on Android, then tap Check again.",
+  "@subscribeNoteDesktop": {
+    "description": "Subscribe page body on a computer"
+  },
+  "subscribeButton": "Subscribe",
+  "@subscribeButton": {
+    "description": "Subscribe page's main button"
+  },
+  "subscribeCheckAgain": "Check again",
+  "@subscribeCheckAgain": {
+    "description": "Computer's button re-reading the account"
+  },
+  "subscribeRestore": "Restore purchase",
+  "@subscribeRestore": {
+    "description": "Restores an earlier Play purchase"
+  },
+  "subscribeSignOut": "Sign out",
+  "@subscribeSignOut": {
+    "description": "Leaves the account from the subscribe page"
+  },
+  "subscribePlayUnavailable": "Google Play couldn't open. Try again.",
+  "@subscribePlayUnavailable": {
+    "description": "Play's purchase screen failed to open"
+  },
+  "subscribeNotActive": "The subscription isn't active yet. Try again in a moment.",
+  "@subscribeNotActive": {
+    "description": "The server has not seen the purchase yet"
+  },
+  "subscribeNoneActive": "This account has no active subscription yet.",
+  "@subscribeNoneActive": {
+    "description": "Computer check found no subscription"
+  },
+  "subscribeNoConnection": "No connection. Try again.",
+  "@subscribeNoConnection": {
+    "description": "Computer check could not reach the server"
+  },
+  "subscribeUsage": "Usage",
+  "@subscribeUsage": {
+    "description": "Subscription usage row title"
+  },
+  "glassesTitle": "Glasses",
+  "@glassesTitle": {
+    "description": "Title of the glasses page"
+  },
+  "glassesUnpairTitle": "Unpair them?",
+  "@glassesUnpairTitle": {
+    "description": "Confirmation title before unpairing"
+  },
+  "glassesUnpairBody": "These glasses forget your WiFi and account, and need pairing again.",
+  "@glassesUnpairBody": {
+    "description": "Confirmation body before unpairing"
+  },
+  "glassesUnpairAction": "Unpair",
+  "@glassesUnpairAction": {
+    "description": "Confirmation button that unpairs"
+  },
+  "glassesUnpairRow": "Unpair",
+  "@glassesUnpairRow": {
+    "description": "Row button beside paired glasses"
+  },
+  "glassesLoading": "Loading…",
+  "@glassesLoading": {
+    "description": "Glasses page while the list loads"
+  },
+  "glassesEmpty": "No glasses yet",
+  "@glassesEmpty": {
+    "description": "Glasses page with no paired glasses"
+  },
+  "glassesName": "Glasses {id}",
+  "@glassesName": {
+    "description": "A paired pair of glasses, by its id",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "glassesPairedSince": "Connected since {date}",
+  "@glassesPairedSince": {
+    "description": "When the glasses were paired; the date follows",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMd"
+      }
+    }
+  },
+  "glassesPairButton": "Pair glasses",
+  "@glassesPairButton": {
+    "description": "Button that opens the pairing page"
+  },
+  "glassesPairTitle": "Pair glasses",
+  "@glassesPairTitle": {
+    "description": "Title of the pairing page"
+  },
+  "glassesPairedToast": "Glasses connected",
+  "@glassesPairedToast": {
+    "description": "Toast once pairing succeeds"
+  },
+  "glassesWifiName": "WiFi name",
+  "@glassesWifiName": {
+    "description": "Pairing form field: WiFi name"
+  },
+  "glassesWifiPassword": "WiFi password",
+  "@glassesWifiPassword": {
+    "description": "Pairing form field: WiFi password"
+  },
+  "glassesMakeQr": "Make QR",
+  "@glassesMakeQr": {
+    "description": "Pairing form button that makes the QR"
+  },
+  "glassesMaking": "Making…",
+  "@glassesMaking": {
+    "description": "Pairing form while the code is made"
+  },
+  "glassesQrHere": "The QR shows up here",
+  "@glassesQrHere": {
+    "description": "Placeholder where the pairing QR will appear"
+  },
+  "glassesAimAtQr": "Point the glasses at this QR",
+  "@glassesAimAtQr": {
+    "description": "Instruction above the pairing QR"
+  },
+  "glassesCameraTitle": "What the glasses see",
+  "@glassesCameraTitle": {
+    "description": "Heading over the glasses' camera view"
+  },
+  "glassesTryAgain": "Try again",
+  "@glassesTryAgain": {
+    "description": "Retries pairing after a failed attempt"
+  },
+  "glassesCodeExpired": "The code expired, make a new one",
+  "@glassesCodeExpired": {
+    "description": "Pairing code ran out"
+  },
+  "glassesCameraOff": "Bluetooth or permissions aren't on",
+  "@glassesCameraOff": {
+    "description": "Glasses camera view when the link to the glasses is not running"
+  },
+  "glassesCameraWaiting": "Waiting for a picture from the glasses…",
+  "@glassesCameraWaiting": {
+    "description": "Glasses camera view before the first frame arrives"
+  },
+  "nativeErrorChatFailed": "Sorry, Sora couldn't answer. Send that again.",
+  "@nativeErrorChatFailed": {
+    "description": "Chat reply that failed for any other reason"
+  },
+  "nativeErrorSubscription": "Your subscription isn't active yet. Open the Sorarin app on your phone to subscribe.",
+  "@nativeErrorSubscription": {
+    "description": "Chat reply refused: the account has no active subscription"
+  },
+  "nativeErrorQuota": "You've used up this month's Sora quota.",
+  "@nativeErrorQuota": {
+    "description": "Chat reply refused: the month's quota is used up, no refill date"
+  },
+  "nativeErrorQuotaRefill": "You've used up this month's Sora quota. It refills on {date}.",
+  "@nativeErrorQuotaRefill": {
+    "description": "Chat reply refused: the month's quota is used up, with the refill date",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "December 31"
+      }
+    }
+  },
+  "desktopLinkOff": "not connected",
+  "@desktopLinkOff": {
+    "description": "Computer settings: the glasses are not linked"
+  },
+  "desktopLinkWait": "port is open, firmware hasn't answered",
+  "@desktopLinkWait": {
+    "description": "Computer settings: the serial port is open but the glasses are silent"
+  },
+  "desktopLinkOnline": "online · ping {ping} ms",
+  "@desktopLinkOnline": {
+    "description": "Computer settings: the glasses answer over the cable or Wi-Fi",
+    "placeholders": {
+      "ping": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopLinkOnlineWifi": "online · ping {ping} ms (Wi-Fi)",
+  "@desktopLinkOnlineWifi": {
+    "description": "Computer settings: the glasses answer over Wi-Fi",
+    "placeholders": {
+      "ping": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopPresenceNear": "📶 glasses nearby ({rssi} dBm)",
+  "@desktopPresenceNear": {
+    "description": "Computer settings: the glasses' Bluetooth signal is in range",
+    "placeholders": {
+      "rssi": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopPresenceAway": "🚶 out of range: the Sora glasses work on their own",
+  "@desktopPresenceAway": {
+    "description": "Computer settings: the glasses' Bluetooth is out of range"
+  },
+  "desktopPresenceScanning": "Bluetooth: scanning…",
+  "@desktopPresenceScanning": {
+    "description": "Computer settings: looking for the glasses over Bluetooth"
+  },
+  "desktopPresenceError": "Bluetooth: {error}",
+  "@desktopPresenceError": {
+    "description": "Computer settings: the Bluetooth scan failed, with the reason",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopPresenceHint": "Rule of thumb: the glasses' Bluetooth signal is ≥ {rssi} dBm (PRESENCE_RSSI in .env) and they were heard in the last 8 seconds.",
+  "@desktopPresenceHint": {
+    "description": "Computer settings: under the presence line, how it is judged",
+    "placeholders": {
+      "rssi": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopInfo": "{temp} · {uptime} · free RAM {heapFree} KB (min {heapMin} KB) · PSRAM {psram} MB",
+  "@desktopInfo": {
+    "description": "Computer settings: the glasses' temperature, uptime and memory",
+    "placeholders": {
+      "temp": {
+        "type": "String"
+      },
+      "uptime": {
+        "type": "String"
+      },
+      "heapFree": {
+        "type": "String"
+      },
+      "heapMin": {
+        "type": "String"
+      },
+      "psram": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopInfoHint": "{firmware} · last reset: {reason}",
+  "@desktopInfoHint": {
+    "description": "Computer settings: under the glasses' info, their firmware and last reset",
+    "placeholders": {
+      "firmware": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopListenIdle": "💤 Say \"{wake}\", then your command",
+  "@desktopListenIdle": {
+    "description": "Computer settings: waiting for the wake word",
+    "placeholders": {
+      "wake": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopListenChecking": "… checking the wake word",
+  "@desktopListenChecking": {
+    "description": "Computer settings: the wake word is being checked"
+  },
+  "desktopListenAwake": "🎙 Listening… speak now",
+  "@desktopListenAwake": {
+    "description": "Computer settings: the glasses hear a command now"
+  },
+  "desktopListenBusy": "⏳ {status}",
+  "@desktopListenBusy": {
+    "description": "Computer settings: Sora is busy, with what it is doing",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopWorking": "working…",
+  "@desktopWorking": {
+    "description": "Computer settings: Sora is busy and did not say what"
+  },
+  "desktopCost": "This session's cost: ${usd} (≈ Rp{idr}) · Tavily {count, plural, =1{{count} search} other{{count} searches}}",
+  "@desktopCost": {
+    "description": "Computer settings: what this session has cost so far",
+    "placeholders": {
+      "usd": {
+        "type": "String"
+      },
+      "idr": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "desktopWifiOff": "not connected",
+  "@desktopWifiOff": {
+    "description": "Computer settings: the glasses are not on Wi-Fi"
+  },
+  "desktopWifiConnecting": "connecting…",
+  "@desktopWifiConnecting": {
+    "description": "Computer settings: the glasses are joining a Wi-Fi network"
+  },
+  "desktopWifiOk": "connected · IP {ip} · gateway {gateway} · {rssi} dBm",
+  "@desktopWifiOk": {
+    "description": "Computer settings: the glasses' Wi-Fi address and signal",
+    "placeholders": {
+      "ip": {
+        "type": "String"
+      },
+      "gateway": {
+        "type": "String"
+      },
+      "rssi": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopWifiFailed": "failed — {error}",
+  "@desktopWifiFailed": {
+    "description": "Computer settings: joining Wi-Fi failed, with the reason",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "serverErrorInvalidJson": "That didn't go through. Try again.",
+  "@serverErrorInvalidJson": {
+    "description": "Server code invalid_json: the request arrived malformed, nothing was saved"
+  },
+  "serverErrorRequestTooLarge": "That's too big to save. Try a smaller file or less text.",
+  "@serverErrorRequestTooLarge": {
+    "description": "Server code request_too_large: what the user saved is over the server's size limit"
+  },
+  "serverErrorUnauthorized": "Your session has ended. Sign in again.",
+  "@serverErrorUnauthorized": {
+    "description": "Server code unauthorized: the session or device token is missing or expired"
+  },
+  "serverErrorForbidden": "This account can't do that.",
+  "@serverErrorForbidden": {
+    "description": "Server code forbidden: this account may not do it"
+  },
+  "serverErrorNotFound": "We couldn't find that. It may have been deleted.",
+  "@serverErrorNotFound": {
+    "description": "Server code not_found: the thing asked for does not exist"
+  },
+  "serverErrorMethodNotAllowed": "That didn't work. Try again in a moment.",
+  "@serverErrorMethodNotAllowed": {
+    "description": "Server code method_not_allowed: the app used the wrong HTTP method"
+  },
+  "serverErrorDeviceUnpaired": "These glasses aren't connected to your account anymore. Pair them again from your phone.",
+  "@serverErrorDeviceUnpaired": {
+    "description": "Server code device_unpaired: the glasses were unpaired from the account"
+  },
+  "serverErrorDeviceOnly": "That didn't work. Try again in a moment.",
+  "@serverErrorDeviceOnly": {
+    "description": "Server code device_only: only the glasses may call this endpoint"
+  },
+  "serverErrorStorageUnavailable": "We can't reach our storage right now. Nothing was lost — try again in a moment.",
+  "@serverErrorStorageUnavailable": {
+    "description": "Server code storage_unavailable: the server cannot reach its database or files"
+  },
+  "serverErrorServerError": "Something went wrong on our side. Try again in a moment.",
+  "@serverErrorServerError": {
+    "description": "Server code server_error: an unexpected server failure"
+  },
+  "serverErrorSubscriptionInactive": "Your subscription isn't active. Subscribe to keep using this.",
+  "@serverErrorSubscriptionInactive": {
+    "description": "Server code subscription_inactive: no active subscription"
+  },
+  "serverErrorQuotaExceeded": "You've used up this month's AI quota. Try again when it resets.",
+  "@serverErrorQuotaExceeded": {
+    "description": "Server code quota_exceeded: the month's AI quota is spent"
+  },
+  "serverErrorUpstreamUnreachable": "The AI service isn't answering. Try again in a moment.",
+  "@serverErrorUpstreamUnreachable": {
+    "description": "Server code upstream_unreachable: the AI provider did not answer"
+  },
+  "serverErrorProviderNotConfigured": "The AI service isn't set up on our side. Try again later.",
+  "@serverErrorProviderNotConfigured": {
+    "description": "Server code provider_not_configured: the server has no AI provider key"
+  },
+  "serverErrorPlayUnreachable": "We couldn't reach Google Play. Try again in a moment.",
+  "@serverErrorPlayUnreachable": {
+    "description": "Server code play_unreachable: Google Play could not be reached"
+  },
+  "serverErrorPurchaseOwnedByAnotherAccount": "This purchase belongs to another account, so it can't be used here.",
+  "@serverErrorPurchaseOwnedByAnotherAccount": {
+    "description": "Server code purchase_owned_by_another_account: the purchase is bound to another account"
+  },
+  "serverErrorNotFromGooglePlay": "That didn't go through. Try again from Google Play.",
+  "@serverErrorNotFromGooglePlay": {
+    "description": "Server code not_from_google_play: the notification did not come from Google Play"
+  },
+  "serverErrorQueueUnavailable": "We're a bit busy right now. Try again in a moment.",
+  "@serverErrorQueueUnavailable": {
+    "description": "Server code queue_unavailable: the server is too busy to take the work"
+  },
+  "serverErrorCalendarUnreachable": "Google Calendar isn't answering. Try again in a moment.",
+  "@serverErrorCalendarUnreachable": {
+    "description": "Server code calendar_unreachable: Google Calendar did not answer"
+  },
+  "serverErrorCalendarNotConfigured": "Google Calendar isn't set up on our side. Try again later.",
+  "@serverErrorCalendarNotConfigured": {
+    "description": "Server code calendar_not_configured: the server has no Calendar credentials"
+  },
+  "serverErrorCalendarCodeRejected": "Google turned down the connection. Open Integrations and try again.",
+  "@serverErrorCalendarCodeRejected": {
+    "description": "Server code calendar_code_rejected: Google refused the code the phone sent"
+  },
+  "serverErrorInvalidQuery": "Type the name of the place you're looking for.",
+  "@serverErrorInvalidQuery": {
+    "description": "Server code invalid_query: the place search text is empty or too long"
+  },
+  "serverErrorPlacesNotConfigured": "Place search isn't available right now. Try searching on the map instead.",
+  "@serverErrorPlacesNotConfigured": {
+    "description": "Server code places_not_configured: the server has no Places key"
+  },
+  "serverErrorPlacesQuotaExceeded": "This month's free place searches are used up. Try searching on the map instead.",
+  "@serverErrorPlacesQuotaExceeded": {
+    "description": "Server code places_quota_exceeded: Google's free place searches for the month are gone"
+  },
+  "serverErrorPlacesUnreachable": "Place search isn't answering. Try again in a moment.",
+  "@serverErrorPlacesUnreachable": {
+    "description": "Server code places_unreachable: Google Places did not answer"
+  },
+  "serverErrorInvalidAgenda": "Your Agenda changes couldn't be saved. Try again.",
+  "@serverErrorInvalidAgenda": {
+    "description": "Server code invalid_agenda: the agenda update was malformed, nothing was saved"
+  },
+  "serverErrorInvalidFinance": "Your Finance changes couldn't be saved. Try again.",
+  "@serverErrorInvalidFinance": {
+    "description": "Server code invalid_finance: the finance update was malformed, nothing was saved"
+  },
+  "serverErrorInvalidMemo": "Your note couldn't be saved. Try again.",
+  "@serverErrorInvalidMemo": {
+    "description": "Server code invalid_memo: the memo update was malformed, nothing was saved"
+  },
+  "serverErrorInvalidNotes": "Your list couldn't be saved. Try again.",
+  "@serverErrorInvalidNotes": {
+    "description": "Server code invalid_notes: the notes update was malformed, nothing was saved"
+  },
+  "serverErrorInvalidSessions": "Your past chats couldn't be saved. Try again.",
+  "@serverErrorInvalidSessions": {
+    "description": "Server code invalid_sessions: the past-talk update was malformed, nothing was saved"
+  },
+  "serverErrorInvalidFeedback": "Your feedback couldn't be sent. Try again.",
+  "@serverErrorInvalidFeedback": {
+    "description": "Server code invalid_feedback: the feedback body was missing a field or out of range"
+  },
+  "serverErrorFeedbackStoreFailed": "Your feedback couldn't be saved. You don't need to send it again.",
+  "@serverErrorFeedbackStoreFailed": {
+    "description": "Server code feedback_store_failed: the feedback could not be queued"
+  },
+  "serverErrorSettingsNotFound": "No settings saved yet.",
+  "@serverErrorSettingsNotFound": {
+    "description": "Server code settings_not_found: this account never saved settings"
+  },
+  "serverErrorPairCodeFailed": "We couldn't make a pairing code. Try again.",
+  "@serverErrorPairCodeFailed": {
+    "description": "Server code pair_code_failed: the pairing code could not be made"
+  },
+  "serverErrorInvalidDeviceId": "We couldn't recognise these glasses. Try pairing them again.",
+  "@serverErrorInvalidDeviceId": {
+    "description": "Server code invalid_device_id: the device id is not 12 uppercase hex characters"
+  },
+  "serverErrorInvalidPairCode": "That pairing code isn't valid. Make a new one on your phone.",
+  "@serverErrorInvalidPairCode": {
+    "description": "Server code invalid_pair_code: the pairing code is wrong, used, or expired"
+  },
+  "serverErrorDevicePairedElsewhere": "These glasses are paired to another account. Unpair them there first.",
+  "@serverErrorDevicePairedElsewhere": {
+    "description": "Server code device_paired_elsewhere: the glasses belong to another account"
+  },
+  "serverErrorDeviceNotFound": "We couldn't find those glasses on this account.",
+  "@serverErrorDeviceNotFound": {
+    "description": "Server code device_not_found: no such glasses are paired to this account"
+  },
+  "serverErrorQrCodeFailed": "We couldn't start the sign-in code. Try again.",
+  "@serverErrorQrCodeFailed": {
+    "description": "Server code qr_code_failed: the QR sign-in code could not be made"
+  },
+  "serverErrorInvalidLoginCode": "That sign-in code isn't valid. Show a new one.",
+  "@serverErrorInvalidLoginCode": {
+    "description": "Server code invalid_login_code: the QR code is malformed, used, or expired"
+  },
+  "serverErrorLoginCodeExpired": "That sign-in code expired. Show a new one.",
+  "@serverErrorLoginCodeExpired": {
+    "description": "Server code login_code_expired: the QR code timed out after two minutes"
+  },
+  "serverErrorInvalidQrSecret": "Signing in didn't work. Start a new one.",
+  "@serverErrorInvalidQrSecret": {
+    "description": "Server code invalid_qr_secret: the computer polled with the wrong secret"
+  },
+  "serverErrorQrAlreadyApproved": "Another phone already approved this code. Show a new one.",
+  "@serverErrorQrAlreadyApproved": {
+    "description": "Server code qr_already_approved: another phone already approved this code"
+  },
+  "serverErrorInvalidToken": "Sign-in didn't work. Try signing in again.",
+  "@serverErrorInvalidToken": {
+    "description": "Server code invalid_token: the Google ID token was malformed"
+  },
+  "serverErrorUnknownSigningKey": "Sign-in didn't work. Try signing in again.",
+  "@serverErrorUnknownSigningKey": {
+    "description": "Server code unknown_signing_key: the token was signed with an unpublished key"
+  },
+  "serverErrorInvalidSigningKey": "Sign-in didn't work. Try signing in again.",
+  "@serverErrorInvalidSigningKey": {
+    "description": "Server code invalid_signing_key: Google's published key could not be used"
+  },
+  "serverErrorLoginRejected": "Sign-in was rejected. Try signing in again.",
+  "@serverErrorLoginRejected": {
+    "description": "Server code login_rejected: the Google token was expired or refused"
+  },
+  "serverErrorEmailNotVerified": "Your Google email isn't verified. Verify it in Google, then sign in again.",
+  "@serverErrorEmailNotVerified": {
+    "description": "Server code email_not_verified: the Google account's email is not verified"
+  },
+  "serverErrorSignInUnavailable": "Sign-in isn't available right now. Try again in a moment.",
+  "@serverErrorSignInUnavailable": {
+    "description": "Server code sign_in_unavailable: the server could not fetch Google's keys"
+  },
+  "serverErrorUnsupportedFileType": "That file type isn't supported. Send a photo, audio, PDF, or text file.",
+  "@serverErrorUnsupportedFileType": {
+    "description": "Server code unsupported_file_type: the attachment is not an image, audio, PDF, or text"
+  },
+  "serverErrorEmptyFile": "That file is empty. Choose another one.",
+  "@serverErrorEmptyFile": {
+    "description": "Server code empty_file: the upload carried no bytes"
+  },
+  "serverErrorAttachmentStoreFailed": "We couldn't save the attachment. Try uploading it again.",
+  "@serverErrorAttachmentStoreFailed": {
+    "description": "Server code attachment_store_failed: the attachment could not be stored"
+  },
+  "serverErrorAttachmentNotFound": "That attachment isn't here anymore.",
+  "@serverErrorAttachmentNotFound": {
+    "description": "Server code attachment_not_found: the attachment does not exist or was deleted"
+  },
+  "serverErrorAttachmentUnreadable": "We couldn't open that attachment.",
+  "@serverErrorAttachmentUnreadable": {
+    "description": "Server code attachment_unreadable: the stored attachment cannot be opened"
+  },
+  "serverErrorIntegrationNotInstalled": "That integration isn't installed yet. Install it in Integrations.",
+  "@serverErrorIntegrationNotInstalled": {
+    "description": "Server code integration_not_installed: the marketplace integration is not installed"
+  },
+  "serverErrorIntegrationNeedsReconnect": "That integration lost its connection. Reconnect it in Integrations.",
+  "@serverErrorIntegrationNeedsReconnect": {
+    "description": "Server code integration_needs_reconnect: the integration's connection broke"
+  },
+  "serverErrorIntegrationScopeMissing": "That integration needs more permissions. Reconnect it in Integrations and allow them all.",
+  "@serverErrorIntegrationScopeMissing": {
+    "description": "Server code integration_scope_missing: the integration lacks a permission it needs"
+  },
+  "serverErrorIntegrationFileUnknown": "We couldn't read that file. Try another one.",
+  "@serverErrorIntegrationFileUnknown": {
+    "description": "Server code integration_file_unknown: the integration cannot read the file"
+  },
+  "integrationsTitle": "Integrations",
+  "@integrationsTitle": {
+    "description": "Integrations page title and the drawer entry that opens it"
+  },
+  "integrationsToolCalendar": "Google Calendar",
+  "@integrationsToolCalendar": {
+    "description": "Tool name: Google Calendar (a product name, never translated)"
+  },
+  "integrationsToolSheets": "Google Sheets",
+  "@integrationsToolSheets": {
+    "description": "Tool name: Google Sheets (a product name, never translated)"
+  },
+  "integrationsToolDocs": "Google Docs",
+  "@integrationsToolDocs": {
+    "description": "Tool name: Google Docs (a product name, never translated)"
+  },
+  "integrationsToolDrive": "Google Drive",
+  "@integrationsToolDrive": {
+    "description": "Tool name: Google Drive (a product name, never translated)"
+  },
+  "integrationsToolGmail": "Gmail",
+  "@integrationsToolGmail": {
+    "description": "Tool name: Gmail (a product name, never translated)"
+  },
+  "integrationsCalendarDesc": "Sora can add, change and delete events in your Google Calendar.",
+  "@integrationsCalendarDesc": {
+    "description": "One-line description under Google Calendar in the Integrations list"
+  },
+  "integrationsSheetsDesc": "Sora can create spreadsheets, add rows and read them back.",
+  "@integrationsSheetsDesc": {
+    "description": "One-line description under Google Sheets in the Integrations list"
+  },
+  "integrationsDocsDesc": "Sora can create documents, add writing and read them back.",
+  "@integrationsDocsDesc": {
+    "description": "One-line description under Google Docs in the Integrations list"
+  },
+  "integrationsDriveDesc": "Sora can save files to Drive and share their links.",
+  "@integrationsDriveDesc": {
+    "description": "One-line description under Google Drive in the Integrations list"
+  },
+  "integrationsGmailDesc": "Sora can send email as you. It can't read your mail.",
+  "@integrationsGmailDesc": {
+    "description": "One-line description under Gmail in the Integrations list"
+  },
+  "integrationsStateInstall": "Install",
+  "@integrationsStateInstall": {
+    "description": "State chip and action: the tool is not installed yet"
+  },
+  "integrationsStateInstalled": "Installed",
+  "@integrationsStateInstalled": {
+    "description": "State chip: the tool is installed and working"
+  },
+  "integrationsStateReconnect": "Needs reconnecting",
+  "@integrationsStateReconnect": {
+    "description": "State chip: the Google permission stopped working and must be granted again"
+  },
+  "integrationsCanTitle": "What Sora can do",
+  "@integrationsCanTitle": {
+    "description": "Heading of the list of things Sora may do with a tool"
+  },
+  "integrationsNeverTitle": "What Sora never does",
+  "@integrationsNeverTitle": {
+    "description": "Heading of the list of things Sora will not do with a tool"
+  },
+  "integrationsCalendarCan": "See, add, change and delete events in Google Calendar.",
+  "@integrationsCalendarCan": {
+    "description": "Calendar detail page: what Sora can do"
+  },
+  "integrationsCalendarNever": "Open anything else in your Google account: mail, files and names stay untouched.",
+  "@integrationsCalendarNever": {
+    "description": "Calendar detail page: what Sora never does"
+  },
+  "integrationsSheetsCan": "Create spreadsheets, add rows and read the ones Sora made.",
+  "@integrationsSheetsCan": {
+    "description": "Sheets detail page: what Sora can do"
+  },
+  "integrationsSheetsNever": "Open or change a spreadsheet Sora did not create.",
+  "@integrationsSheetsNever": {
+    "description": "Sheets detail page: what Sora never does"
+  },
+  "integrationsDocsCan": "Create documents, append text and read the ones Sora made.",
+  "@integrationsDocsCan": {
+    "description": "Docs detail page: what Sora can do"
+  },
+  "integrationsDocsNever": "Open, change or delete a document Sora did not create.",
+  "@integrationsDocsNever": {
+    "description": "Docs detail page: what Sora never does"
+  },
+  "integrationsDriveCan": "Save files from your conversation and list the ones Sora saved.",
+  "@integrationsDriveCan": {
+    "description": "Drive detail page: what Sora can do"
+  },
+  "integrationsDriveNever": "See or touch other files in your Drive.",
+  "@integrationsDriveNever": {
+    "description": "Drive detail page: what Sora never does"
+  },
+  "integrationsGmailCan": "Send an email you read and approve first.",
+  "@integrationsGmailCan": {
+    "description": "Gmail detail page: what Sora can do"
+  },
+  "integrationsGmailNever": "Read, search or summarise your email.",
+  "@integrationsGmailNever": {
+    "description": "Gmail detail page: what Sora never does"
+  },
+  "integrationsAccount": "Connected to {account}",
+  "@integrationsAccount": {
+    "description": "Detail page: which Google account the tool is connected to",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "integrationsInstall": "Install",
+  "@integrationsInstall": {
+    "description": "Detail page button: install this tool"
+  },
+  "integrationsReconnect": "Reconnect",
+  "@integrationsReconnect": {
+    "description": "Detail page button: grant the Google permission again"
+  },
+  "integrationsRemove": "Uninstall",
+  "@integrationsRemove": {
+    "description": "Detail page button and confirmation action: stop using this tool"
+  },
+  "integrationsCancel": "Cancel",
+  "@integrationsCancel": {
+    "description": "Confirmation dialog: keep the tool installed"
+  },
+  "integrationsPhoneInstall": "Install from the phone app",
+  "@integrationsPhoneInstall": {
+    "description": "On a computer, in place of the install button: installing happens on the phone"
+  },
+  "integrationsSyncNow": "Sync now",
+  "@integrationsSyncNow": {
+    "description": "Calendar detail page action: two-way sync with Google Calendar"
+  },
+  "integrationsRemoveTitle": "Uninstall {tool}?",
+  "@integrationsRemoveTitle": {
+    "description": "Confirmation dialog title when uninstalling a tool",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "integrationsRemoveBody": "Sora stops using {tool} right away. Your own data, like the Agenda, stays. If no other tool is installed, Sorarin's access to Google is withdrawn too.",
+  "@integrationsRemoveBody": {
+    "description": "Confirmation dialog body when uninstalling a tool",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "integrationsSyncOfferTitle": "Sync your agenda with Google Calendar?",
+  "@integrationsSyncOfferTitle": {
+    "description": "Bottom sheet title shown after Calendar is installed and the agenda holds unsynced events"
+  },
+  "integrationsSyncOfferBody": "{count, plural, =1{Sora has 1 event that Google Calendar does not have yet.} other{Sora has {count} events that Google Calendar does not have yet.}}",
+  "@integrationsSyncOfferBody": {
+    "description": "Bottom sheet body: how many agenda events were never sent to Google",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "integrationsSyncConfirm": "Sync",
+  "@integrationsSyncConfirm": {
+    "description": "Bottom sheet action: run the two-way sync now"
+  },
+  "integrationsSyncLater": "Not now",
+  "@integrationsSyncLater": {
+    "description": "Bottom sheet action: skip the sync for now"
+  },
+  "integrationsSyncDone": "Done. {sent} events sent and {received} received.",
+  "@integrationsSyncDone": {
+    "description": "After the two-way sync: how many events went each way",
+    "placeholders": {
+      "sent": {
+        "type": "int"
+      },
+      "received": {
+        "type": "int"
+      }
+    }
+  },
+  "integrationsLoadFailed": "Couldn't load your integrations.",
+  "@integrationsLoadFailed": {
+    "description": "Integrations page when the server could not be reached"
+  },
+  "integrationsRetry": "Try again",
+  "@integrationsRetry": {
+    "description": "Button that reloads the Integrations page"
+  },
+  "integrationsSyncFailed": "Couldn't sync this time. Try again.",
+  "@integrationsSyncFailed": {
+    "description": "Message when the two-way agenda sync did not work"
+  },
+  "serverErrorIntegrationUnknown": "That integration isn't available. Open Integrations to see what you can install.",
+  "@serverErrorIntegrationUnknown": {
+    "description": "Server code integration_unknown: the app asked for an integration the server does not offer"
+  },
+  "serverErrorIntegrationGrantMissing": "Google didn't give Sora lasting access. Remove Sora from your Google account, then install it again in Integrations.",
+  "@serverErrorIntegrationGrantMissing": {
+    "description": "Server code integration_grant_missing: Google gave no long-lived access, the user must remove Sora in their Google account and connect again"
+  },
+  "serverErrorGoogleUnavailable": "Google isn't answering, so nothing changed. Try again in a moment.",
+  "@serverErrorGoogleUnavailable": {
+    "description": "Server code google_unavailable: Google did not answer"
+  },
+  "serverErrorInvalidInput": "That didn't go through. Check what you entered and try again.",
+  "@serverErrorInvalidInput": {
+    "description": "Server code invalid_input: an integration or calendar request body was missing or malformed, nothing changed"
+  },
+  "glassesLinkBtOff": "Bluetooth is off",
+  "@glassesLinkBtOff": {
+    "description": "Status line while linking the glasses: the phone or computer has Bluetooth switched off"
+  },
+  "glassesLinkBtDenied": "Bluetooth permission not granted",
+  "@glassesLinkBtDenied": {
+    "description": "Status line while linking the glasses: the app lacks the Bluetooth permission"
+  },
+  "glassesLinkBtUnsupported": "this device doesn't support Bluetooth LE",
+  "@glassesLinkBtUnsupported": {
+    "description": "Status line while linking the glasses: no Bluetooth Low Energy on this device"
+  },
+  "glassesLinkBtNotReady": "Bluetooth isn't ready ({state})",
+  "@glassesLinkBtNotReady": {
+    "description": "Status line while linking the glasses: Bluetooth is in some other state",
+    "placeholders": {
+      "state": {
+        "type": "String",
+        "example": "unauthorized"
+      }
+    }
+  },
+  "glassesLinkScanning": "looking for the glasses…",
+  "@glassesLinkScanning": {
+    "description": "Status line while linking the glasses: scanning for them"
+  },
+  "glassesLinkNotFound": "can't see the glasses",
+  "@glassesLinkNotFound": {
+    "description": "Status line while linking the glasses: the scan ended without finding them"
+  },
+  "glassesLinkConnecting": "connecting…",
+  "@glassesLinkConnecting": {
+    "description": "Status line while linking the glasses: connecting to the one found"
+  },
+  "glassesLinkLost": "disconnected, looking again…",
+  "@glassesLinkLost": {
+    "description": "Status line while linking the glasses: the link dropped and the scan restarts"
+  },
+  "glassesLinkConnected": "connected to the glasses",
+  "@glassesLinkConnected": {
+    "description": "Status line while linking the glasses: linked"
+  },
+  "engineVoiceUnavailable": "voice check isn't available on this phone",
+  "@engineVoiceUnavailable": {
+    "description": "Sent to the glasses when they ask the phone to check a voice and it cannot"
+  },
+  "financeDebtLoanTo": "Loan to {who}",
+  "@financeDebtLoanTo": {
+    "description": "Note of the money record made when the user lends to someone",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Budi"
+      }
+    }
+  },
+  "financeDebtLoanFrom": "Loan from {who}",
+  "@financeDebtLoanFrom": {
+    "description": "Note of the money record made when the user borrows from someone",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Budi"
+      }
+    }
+  },
+  "financeDebtPaidMe": "{who} paid back a loan",
+  "@financeDebtPaidMe": {
+    "description": "Note of the money record made when someone pays the user back",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Budi"
+      }
+    }
+  },
+  "financeDebtPaidBack": "Loan payment to {who}",
+  "@financeDebtPaidBack": {
+    "description": "Note of the money record made when the user pays a loan back",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Budi"
+      }
+    }
+  },
+  "authDesktopDone": "You're signed in. Go back to the app.",
+  "@authDesktopDone": {
+    "description": "Page the browser shows after the desktop Google sign-in finishes, telling the user to return to the app"
+  },
+  "todoSelectTask": "Select a task to see it here",
+  "@todoSelectTask": {
+    "description": "Detail pane of the to-do list page on a wide window when no task is selected"
+  },
+  "serverErrorIntegrationNotConfigured": "This integration isn't set up on our side yet. Try again later.",
+  "@serverErrorIntegrationNotConfigured": {
+    "description": "Server code integration_not_configured: the server has no Google credentials"
+  },
+  "serverErrorIntegrationCodeRejected": "Google turned down the connection. Open Integrations and try again.",
+  "@serverErrorIntegrationCodeRejected": {
+    "description": "Server code integration_code_rejected: Google refused the code the phone sent for a Sheets, Docs, Drive or Gmail integration"
+  },
+  "serverErrorIntegrationAccountMismatch": "Sora is connected to another Google account. Remove your integrations in Integrations first, or pick that same account.",
+  "@serverErrorIntegrationAccountMismatch": {
+    "description": "Server code integration_account_mismatch: the user picked a different Google account than the one already connected"
+  },
+  "nativeActivityWebSearch": "Searching the web…",
+  "@nativeActivityWebSearch": {
+    "description": "What Sora is doing: web search"
+  },
+  "nativeActivityPlaceSearch": "Looking for places…",
+  "@nativeActivityPlaceSearch": {
+    "description": "What Sora is doing: place search"
+  },
+  "nativeActivityWeather": "Checking the weather…",
+  "@nativeActivityWeather": {
+    "description": "What Sora is doing: weather"
+  },
+  "nativeActivityCamera": "Looking through the camera…",
+  "@nativeActivityCamera": {
+    "description": "What Sora is doing: camera"
+  },
+  "nativeActivityLists": "Updating your lists…",
+  "@nativeActivityLists": {
+    "description": "What Sora is doing: lists"
+  },
+  "nativeActivityCalendar": "Opening the calendar…",
+  "@nativeActivityCalendar": {
+    "description": "What Sora is doing: calendar"
+  },
+  "nativeActivityNotes": "Opening your notes…",
+  "@nativeActivityNotes": {
+    "description": "What Sora is doing: notes"
+  },
+  "nativeActivityFinance": "Recording your finances…",
+  "@nativeActivityFinance": {
+    "description": "What Sora is doing: finance"
+  },
+  "nativeActivityDebts": "Recording debts and loans…",
+  "@nativeActivityDebts": {
+    "description": "What Sora is doing: debts"
+  },
+  "nativeActivityOpenLaptop": "Opening it on the laptop…",
+  "@nativeActivityOpenLaptop": {
+    "description": "What Sora is doing: open something on the laptop"
+  },
+  "nativeActivityMusic": "Playing music…",
+  "@nativeActivityMusic": {
+    "description": "What Sora is doing: music"
+  },
+  "nativeActivityReadPage": "Reading the page…",
+  "@nativeActivityReadPage": {
+    "description": "What Sora is doing: reading a web page"
+  },
+  "nativeActivityClick": "Clicking…",
+  "@nativeActivityClick": {
+    "description": "What Sora is doing: browser click"
+  },
+  "nativeActivityType": "Typing…",
+  "@nativeActivityType": {
+    "description": "What Sora is doing: browser typing"
+  },
+  "nativeActivityScroll": "Scrolling the page…",
+  "@nativeActivityScroll": {
+    "description": "What Sora is doing: browser scroll"
+  },
+  "nativeActivityBack": "Going back a page…",
+  "@nativeActivityBack": {
+    "description": "What Sora is doing: browser back"
+  },
+  "nativeActivityWorking": "Working on it…",
+  "@nativeActivityWorking": {
+    "description": "What Sora is doing: any other tool"
+  },
+  "nativeActivityThinking": "Thinking…",
+  "@nativeActivityThinking": {
+    "description": "What Sora is doing: waiting for the model"
+  },
+  "nativeActivityHearing": "recognizing your voice…",
+  "@nativeActivityHearing": {
+    "description": "Computer status: speech recognition"
+  },
+  "nativeActivitySpeaking": "speaking…",
+  "@nativeActivitySpeaking": {
+    "description": "Computer status: Sora speaks"
+  },
+  "nativeActivityLoadingWhisper": "loading the Whisper model…",
+  "@nativeActivityLoadingWhisper": {
+    "description": "Computer status: loading the speech model"
+  },
+  "nativeNoticeUnpaired": "The glasses aren't paired yet. Pair them from the Glasses menu (phone or computer).",
+  "@nativeNoticeUnpaired": {
+    "description": "Notice: the glasses are not paired"
+  },
+  "nativeNoticeBoardError": "The glasses reported a problem: {detail}",
+  "@nativeNoticeBoardError": {
+    "description": "Notice: the glasses board reported an error, with its own detail text",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "subscribeNoPurchase": "You have no subscription on this Google Play account.",
+  "@subscribeNoPurchase": {
+    "description": "Subscribe page: restore found no earlier purchase on the Play account"
+  },
+  "subscribePurchaseFailed": "The purchase didn't go through. Try again.",
+  "@subscribePurchaseFailed": {
+    "description": "Subscribe page: Play's purchase sheet closed with a failure"
+  }
+}

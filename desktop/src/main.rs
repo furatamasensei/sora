@@ -656,7 +656,7 @@ impl App {
     fn ai_event(&mut self, e: assistant::Out) {
         use assistant::Out;
         match e {
-            Out::Status(s) => self.ai_status = Some(s),
+            Out::Status(s) => self.ai_status = Some(code_text(&s)),
             Out::Log(s) => self.log(s),
             Out::Heard(t) => self.chat.push(Chat::User(format!("🎤 {t}"))),
             Out::Tool(t) => self.chat.push(Chat::Tool(t)),
@@ -929,7 +929,7 @@ impl eframe::App for App {
                 ui.label(RichText::new("Log").strong());
                 if let Some(n) = self.notice.clone() {
                     ui.separator();
-                    ui.label(RichText::new(n).color(Color32::from_rgb(230, 160, 0)));
+                    ui.label(RichText::new(code_text(&n)).color(Color32::from_rgb(230, 160, 0)));
                     if ui.small_button("✕").clicked() {
                         self.notice = None;
                     }
@@ -1042,4 +1042,51 @@ fn bars(rssi: i8) -> &'static str {
 fn fmt_uptime(ms: u64) -> String {
     let s = ms / 1000;
     format!("{}j {}m {}d", s / 3600, s / 60 % 60, s % 60)
+}
+
+/// The hub sends codes (`activity.web_search`, `notice.unpaired`...) that the Flutter app translates; this UI shows their
+/// Indonesian text (same as app_id.arb). Anything else comes back unchanged.
+fn code_text(code: &str) -> String {
+    let (head, detail) = code.split_once('|').unwrap_or((code, ""));
+    match head {
+        "activity.web_search" => "Mencari di web…",
+        "activity.place_search" => "Mencari tempat…",
+        "activity.weather" => "Mengecek cuaca…",
+        "activity.camera" => "Melihat lewat kamera…",
+        "activity.lists" => "Mengatur daftar…",
+        "activity.calendar" => "Membuka kalender…",
+        "activity.notes" => "Membuka catatan…",
+        "activity.finance" => "Mencatat keuangan…",
+        "activity.debts" => "Mencatat hutang piutang…",
+        "activity.open_laptop" => "Membuka di laptop…",
+        "activity.music" => "Memutar musik…",
+        "activity.read_page" => "Membaca halaman…",
+        "activity.click" => "Mengklik…",
+        "activity.type" => "Mengetik…",
+        "activity.scroll" => "Menggulir halaman…",
+        "activity.back" => "Kembali ke halaman sebelumnya…",
+        "activity.working" => "Mengerjakan…",
+        "activity.thinking" => "Berpikir…",
+        "activity.hearing" => "mengenali suara…",
+        "activity.speaking" => "berbicara…",
+        "activity.loading_whisper" => "memuat model Whisper…",
+        "notice.unpaired" => "Kacamata belum dipasangkan. Pasangkan lewat menu Kacamata (HP atau komputer).",
+        "error.chatFailed" => "Maaf, Sora gagal menjawab. Coba kirim lagi.",
+        "notice.board_error" => return detail.to_string(),
+        _ => return code.to_string(),
+    }
+    .to_string()
+}
+
+#[cfg(test)]
+mod code_tests {
+    use super::code_text;
+
+    #[test]
+    fn codes_show_their_indonesian_text_and_other_text_is_kept() {
+        assert_eq!(code_text("activity.web_search"), "Mencari di web…");
+        assert_eq!(code_text("notice.board_error|a|b"), "a|b");
+        assert_eq!(code_text("error.chatFailed"), "Maaf, Sora gagal menjawab. Coba kirim lagi.");
+        assert_eq!(code_text("halo | dunia"), "halo | dunia");
+    }
 }

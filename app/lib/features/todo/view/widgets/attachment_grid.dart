@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../data/todo_item.dart';
 import 'attachment_chip.dart';
 import 'row_card.dart';
@@ -37,7 +38,11 @@ class AttachmentGrid extends StatelessWidget {
             AttachmentTile(a, preview: preview, onTap: () => onOpen(a), onLongPress: () => onRemove(a)),
             const SizedBox(height: 8),
           ],
-          RowCard(leading: Icon(TablerIcons.paperclip, size: 18, color: muted), title: 'Tambah', onTap: onAdd),
+          RowCard(
+            leading: Icon(TablerIcons.paperclip, size: 18, color: muted),
+            title: context.l10n.todoAddAttachment,
+            onTap: onAdd,
+          ),
         ],
       ),
     );
@@ -45,13 +50,13 @@ class AttachmentGrid extends StatelessWidget {
 }
 
 /// What kind of file, as the card's second line.
-String _kind(TodoAttachment a) {
+String _kind(BuildContext context, TodoAttachment a) {
   final m = a.mime ?? '';
-  if (a.isLink) return 'Link';
-  if (m == 'application/pdf') return 'PDF';
-  if (m.startsWith('image/')) return 'Gambar';
-  if (m.startsWith('audio/')) return 'Audio';
-  return 'File';
+  if (a.isLink) return context.l10n.todoAttachmentLink;
+  if (m == 'application/pdf') return context.l10n.todoAttachmentPdf;
+  if (m.startsWith('image/')) return context.l10n.todoAttachmentImage;
+  if (m.startsWith('audio/')) return context.l10n.todoAttachmentAudio;
+  return context.l10n.todoAttachmentFile;
 }
 
 class AttachmentTile extends StatelessWidget {
@@ -76,7 +81,7 @@ class AttachmentTile extends StatelessWidget {
                   : ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(s.data!, width: 36, height: 36, fit: BoxFit.cover)),
             ),
       title: attachment.name,
-      subtitle: _kind(attachment),
+      subtitle: _kind(context, attachment),
       onTap: onTap,
       onLongPress: onLongPress,
     );

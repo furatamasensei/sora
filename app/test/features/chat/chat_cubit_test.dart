@@ -191,8 +191,8 @@ void main() {
 
   test('a photo goes with the words and stays on the message when the hub echoes it', () async {
     final photo = Attachment(name: 'struk.jpg', mime: 'image/jpeg', bytes: Uint8List.fromList([1, 2]));
-    cubit.send('', attachment: photo);
-    expect(bridge.calls, ['send:Lihat foto ini.+struk.jpg'], reason: 'a photo alone gets plain words');
+    cubit.send('Lihat foto ini.', attachment: photo);
+    expect(bridge.calls, ['send:Lihat foto ini.+struk.jpg'], reason: 'the words typed on the composer go with the photo');
     events.add(ev('user', id: 0, text: 'Lihat foto ini.'));
     await flush();
     expect(cubit.state.messages.single.attachment, same(photo));

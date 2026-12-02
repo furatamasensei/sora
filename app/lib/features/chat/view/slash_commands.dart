@@ -3,10 +3,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../l10n/l10n.dart';
+
 class SlashCommand {
-  const SlashCommand(this.name, this.line, this.icon, {this.phoneOnly = false, this.app = false});
+  const SlashCommand(this.name, this.icon, {this.phoneOnly = false, this.app = false});
   final String name;
-  final String line;
   final IconData icon;
 
   /// Only the phone has the tool (calls, messages, music, alarms, navigation).
@@ -14,22 +15,39 @@ class SlashCommand {
 
   /// Done by the app itself, never sent to Sora.
   final bool app;
+
+  /// The one-line hint under the command in the list (/baru is the app's own, done on the spot).
+  String hint(AppLocalizations l) => switch (name) {
+    'catat' => l.chatCmdRecord,
+    'todo' => l.chatCmdTodo,
+    'catatan' => l.chatCmdNote, // l10n-ignore: slash command word typed to Sora, not a label
+    'jadwal' => l.chatCmdSchedule,
+    'alarm' => l.chatCmdAlarm,
+    'cari' => l.chatCmdSearch,
+    'tempat' => l.chatCmdPlace,
+    'ringkas' => l.chatCmdSummarize,
+    'pesan' => l.chatCmdMessage,
+    'telepon' => l.chatCmdCall,
+    'putar' => l.chatCmdMusic,
+    'arah' => l.chatCmdNavigate,
+    _ => l.chatCmdNew,
+  };
 }
 
 const slashCommands = [
-  SlashCommand('catat', 'Catat pemasukan atau pengeluaran', TablerIcons.wallet),
-  SlashCommand('todo', 'Tambah ke To-do', TablerIcons.checklist),
-  SlashCommand('catatan', 'Simpan ke Catatan', TablerIcons.notes),
-  SlashCommand('jadwal', 'Atur acara di Agenda', TablerIcons.calendarEvent),
-  SlashCommand('alarm', 'Pasang alarm', TablerIcons.alarm, phoneOnly: true),
-  SlashCommand('cari', 'Cari di web', TablerIcons.search),
-  SlashCommand('tempat', 'Cari tempat di sekitar', TablerIcons.mapPin),
-  SlashCommand('ringkas', 'Ringkas halaman, file, atau teks', TablerIcons.fileText),
-  SlashCommand('pesan', 'Balas pesan', TablerIcons.message, phoneOnly: true),
-  SlashCommand('telepon', 'Telepon kontak', TablerIcons.phone, phoneOnly: true),
-  SlashCommand('putar', 'Putar musik', TablerIcons.music, phoneOnly: true),
-  SlashCommand('arah', 'Buka navigasi', TablerIcons.navigation, phoneOnly: true),
-  SlashCommand('baru', 'Mulai percakapan baru', TablerIcons.edit, app: true),
+  SlashCommand('catat', TablerIcons.wallet),
+  SlashCommand('todo', TablerIcons.checklist),
+  SlashCommand('catatan', TablerIcons.notes), // l10n-ignore: slash command word typed to Sora, not a label
+  SlashCommand('jadwal', TablerIcons.calendarEvent),
+  SlashCommand('alarm', TablerIcons.alarm, phoneOnly: true),
+  SlashCommand('cari', TablerIcons.search),
+  SlashCommand('tempat', TablerIcons.mapPin),
+  SlashCommand('ringkas', TablerIcons.fileText),
+  SlashCommand('pesan', TablerIcons.message, phoneOnly: true),
+  SlashCommand('telepon', TablerIcons.phone, phoneOnly: true),
+  SlashCommand('putar', TablerIcons.music, phoneOnly: true),
+  SlashCommand('arah', TablerIcons.navigation, phoneOnly: true),
+  SlashCommand('baru', TablerIcons.edit, app: true),
 ];
 
 /// The commands for what follows "/" in the field (empty = all), on this device.

@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/finance/data/debt.dart';
 import 'package:sora/features/finance/data/fin_filter.dart';
 import 'package:sora/features/finance/data/finance_repository.dart';
@@ -17,8 +18,8 @@ void main() {
     return '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
   }
 
-  Future<void> show(WidgetTester t, FinData data, {bool demo = false}) async {
-    t.view.physicalSize = const Size(800, 1800);
+  Future<void> show(WidgetTester t, FinData data, {bool demo = false, Size size = const Size(800, 1800), double textScale = 1}) async {
+    t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final repo = MockRepo();
@@ -30,11 +31,41 @@ void main() {
     await t.pumpWidget(
       RepositoryProvider<FinanceRepository>.value(
         value: repo,
-        child: MaterialApp(home: FinancePage(demo: demo)),
+        child: MaterialApp(
+          home: FinancePage(demo: demo),
+          localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+        ),
       ),
     );
     await t.pumpAndSettle();
   }
+
+  testWidgets('a wide window puts the records beside the charts; a phone keeps them on their own tab', (t) async {
+    final data = FinData(
+      txns: {
+        't1': Txn(type: 'in', amount: 8000000, cat: 'Gaji', at: day(0)),
+        't2': Txn(type: 'out', amount: 25000, cat: 'Makan & Minum', at: day(0), merchant: 'Bakso Pak Kumis'),
+      },
+    );
+    await show(t, data, size: const Size(1280, 800));
+    expect(find.text('Arus kas'), findsOneWidget);
+    // The charts' top-shops and biggest cards name the shop too; only the record list uses a ListTile.
+    expect(find.widgetWithText(ListTile, 'Bakso Pak Kumis'), findsOneWidget, reason: 'the list sits beside the charts');
+
+    await show(t, data, size: const Size(360, 740), textScale: 1.6);
+    expect(t.takeException(), isNull);
+    expect(find.widgetWithText(ListTile, 'Bakso Pak Kumis'), findsNothing, reason: 'a phone keeps the records on their own tab');
+    await t.tap(find.widgetWithText(Tab, 'Transaksi'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Bakso Pak Kumis'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('a new account sees how to start, no loading', (t) async {
     await show(t, const FinData());

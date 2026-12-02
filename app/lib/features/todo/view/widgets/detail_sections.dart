@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../data/todo_item.dart';
 import 'attachment_grid.dart';
 import 'link_card.dart';
@@ -48,7 +49,7 @@ class DetailSections extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _eyebrow(context, 'Deskripsi Task'),
+              _eyebrow(context, context.l10n.todoDescSection),
               const SizedBox(height: 4),
               _Description(text: desc, onSave: onDesc),
               for (final u in linksIn(desc))
@@ -61,7 +62,7 @@ class DetailSections extends StatelessWidget {
         ),
       ),
       const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider(height: 1)),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _eyebrow(context, 'Lampiran')),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _eyebrow(context, context.l10n.todoAttachment)),
       Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 16),
         child: AttachmentGrid(attachments: attachments, preview: preview, onOpen: onOpen, onRemove: onRemove, onAdd: onAdd),
@@ -116,7 +117,7 @@ class _DescriptionState extends State<_Description> {
       maxLines: null,
       keyboardType: TextInputType.multiline,
       style: Theme.of(context).textTheme.bodyMedium,
-      decoration: const InputDecoration.collapsed(hintText: 'Tambahkan deskripsi…'),
+      decoration: InputDecoration.collapsed(hintText: context.l10n.todoDescHint),
       onTapOutside: (_) => _focus.unfocus(),
     ),
   );

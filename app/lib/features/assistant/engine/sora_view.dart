@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:sora/src/bindings/bindings.dart';
 
+import 'engine_texts.dart';
+
 /// What the home page, onboarding and settings show of Sora, the same on every platform.
 @immutable
 class SoraView {
@@ -71,7 +73,7 @@ class SoraView {
     enrollTotal: v.enrollTotal,
     enrollLine: v.enrollLine,
     aiMissing: v.aiMissing,
-    aiHint: 'Asisten mati: ${v.aiMissing.join(', ')}',
+    aiHint: engineTexts.engineAiMissingPhone(v.aiMissing.join(', ')),
     activity: v.activity,
     reply: v.reply,
     voice: v.voice,
@@ -97,7 +99,7 @@ class SoraView {
     enrollTotal: v.enrollTotal,
     enrollLine: v.enrollLine,
     aiMissing: v.aiMissing,
-    aiHint: 'Asisten mati: isi ${v.aiMissing.join(', ')} di ${v.envPath}',
+    aiHint: engineTexts.engineAiMissingDesktop(v.aiMissing.join(', '), v.envPath),
     activity: v.activity,
     reply: v.reply,
     voice: v.voice,

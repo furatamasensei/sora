@@ -4,14 +4,25 @@
 // the navigator's overlay, above any page.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as fm;
+import 'package:flutter_localizations/flutter_localizations.dart' as fl;
 import 'package:flutter_quill/flutter_quill.dart' show FlutterQuillLocalizations;
 import 'package:material_ui/material_ui.dart';
 
-/// For `MaterialApp.localizationsDelegates`.
-const flutterMaterialDelegates = <LocalizationsDelegate<Object>>[
-  fm.DefaultMaterialLocalizations.delegate,
+import '../l10n/app_localizations.dart';
+
+/// For `MaterialApp.localizationsDelegates`: the app's own texts, material_ui's (and its Cupertino and widgets'),
+/// and package:flutter's Material in the same language for flutter_quill.
+const flutterMaterialDelegates = <LocalizationsDelegate<dynamic>>[
+  AppLocalizations.delegate,
+  ...GlobalMaterialLocalizations.delegates,
+  // package:flutter's Material, which flutter_quill reads, next to material_ui's.
+  // ignore: deprecated_member_use
+  fl.GlobalMaterialLocalizations.delegate,
   FlutterQuillLocalizations.delegate,
 ];
+
+/// For `MaterialApp.supportedLocales`; the first (English) is the fallback for any other device language.
+const appLocales = AppLocalizations.supportedLocales;
 
 /// For `MaterialApp.builder`: the app's current theme, also as package:flutter's.
 Widget withFlutterMaterial(BuildContext context, Widget child) =>

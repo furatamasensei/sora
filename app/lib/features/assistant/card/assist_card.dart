@@ -7,6 +7,9 @@ import 'dart:math' as m;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/flutter_material.dart';
+import '../../../app/locale_cubit.dart';
+import '../../../l10n/l10n.dart';
 import '../../../ui/voice/edge_glow.dart';
 import '../../../ui/voice/voice_ring.dart';
 
@@ -38,6 +41,7 @@ class AssistCardApp extends StatefulWidget {
     required this.onType,
     this.channel,
     this.initial = const {'state': 'listening'},
+    this.locale,
   });
   final VoidCallback onClose;
 
@@ -45,6 +49,9 @@ class AssistCardApp extends StatefulWidget {
   final ValueChanged<String> onType;
   final MethodChannel? channel;
   final Map<String, String> initial;
+
+  /// The app's language; null reads the one picked in the app (tests pass it).
+  final Locale? locale;
 
   @override
   State<AssistCardApp> createState() => _AssistCardAppState();
@@ -57,6 +64,8 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
   bool _typing = false;
   int _opened = 0; // each card gets a fresh glow
   final _text = TextEditingController();
+  // the card is its own engine: the language picked in the app is read from where LocaleCubit keeps it
+  late final _locale = widget.locale ?? LocaleCubit().state;
 
   // opening and closing, like the system assistants: the edges light up with a flash, the card rises on a soft spring,
   // the orb pops in after it; closing plays it back quicker before the session ends
@@ -147,20 +156,24 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final note = _view['note'] ?? '', heard = _view['heard'] ?? '', reply = _view['reply'] ?? '';
-    final status = note.isNotEmpty
-        ? note
-        : switch (_view['state']) {
-            'thinking' => 'Berpikir…',
-            'speaking' => 'Sora',
-            _ => 'Mendengarkan…',
-          };
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       color: Colors.transparent,
+      locale: _locale,
+      supportedLocales: appLocales,
+      localizationsDelegates: flutterMaterialDelegates,
       theme: ThemeData(brightness: Brightness.dark, colorSchemeSeed: const Color(0xFF6750A4)),
       home: Builder(
         builder: (context) {
           final t = Theme.of(context).textTheme;
+          final l = context.l10n;
+          final status = note.isNotEmpty
+              ? note
+              : switch (_view['state']) {
+                  'thinking' => l.shellThinking,
+                  'speaking' => 'Sora',
+                  _ => l.shellListening,
+                };
           return Material(
             type: MaterialType.transparency,
             child: Stack(
@@ -220,10 +233,10 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
                                       ),
                                       IconButton(
                                         onPressed: () => setState(() => _typing = !_typing),
-                                        tooltip: _typing ? 'Bicara' : 'Ketik',
+                                        tooltip: _typing ? l.shellCardSpeak : l.shellCardType,
                                         icon: Icon(_typing ? Icons.mic_none : Icons.keyboard_outlined),
                                       ),
-                                      IconButton(onPressed: _dismiss, tooltip: 'Tutup', icon: const Icon(Icons.close)),
+                                      IconButton(onPressed: _dismiss, tooltip: l.shellCardClose, icon: const Icon(Icons.close)),
                                     ],
                                   ),
                                   if (heard.isNotEmpty)
@@ -251,7 +264,7 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
                                         textInputAction: TextInputAction.send,
                                         onSubmitted: _send,
                                         decoration: InputDecoration(
-                                          hintText: 'Ketik pesan untuk Sora',
+                                          hintText: l.shellCardHint,
                                           filled: true,
                                           fillColor: Colors.white.withValues(alpha: 0.06),
                                           border: OutlineInputBorder(
@@ -261,7 +274,7 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
                                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                                           suffixIcon: IconButton(
                                             onPressed: () => _send(_text.text),
-                                            tooltip: 'Kirim',
+                                            tooltip: l.shellCardSend,
                                             icon: const Icon(Icons.arrow_upward),
                                           ),
                                         ),

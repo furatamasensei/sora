@@ -52,12 +52,30 @@ pub fn encode(s: &str) -> String {
         .collect()
 }
 
-/// What the user hears or reads when the Sorarin server refused a call for the account (specs/008-subscription-quota,
-/// contracts/refusals.md): decided by the body's `kode`, never by the status (providers answer 402/429 for their own
-/// reasons). None for every other failure.
-pub fn blocked(err: &str) -> Option<String> {
+/// The refusal's `kode` and the body it came in (specs/008-subscription-quota, contracts/refusals.md): decided by
+/// the body, never by the status (providers answer 402/429 for their own reasons).
+fn refusal(err: &str) -> Option<(String, Value)> {
     let body: Value = serde_json::from_str(&err[err.find('{')?..]).ok()?;
-    match body["kode"].as_str()? {
+    Some((body["kode"].as_str()?.to_string(), body))
+}
+
+/// The account refusal in `err` as a stable code the app shows in the user's own language
+/// (`error.subscription`, or `error.quota|<YYYY-MM-DD>` when the server said when it refills). None for every
+/// other failure.
+pub fn refusal_code(err: &str) -> Option<String> {
+    let (code, body) = refusal(err)?;
+    match code.as_str() {
+        "langganan" => Some("error.subscription".into()),
+        "kuota" => Some(format!("error.quota|{}", body["reset"].as_str().unwrap_or_default())),
+        _ => None,
+    }
+}
+
+/// What the user hears or reads when the Sorarin server refused a call for the account (specs/008-subscription-quota,
+/// contracts/refusals.md). None for every other failure.
+pub fn blocked(err: &str) -> Option<String> {
+    let (code, body) = refusal(err)?;
+    match code.as_str() {
         "langganan" => Some("Langganan kamu belum aktif. Buka app Sorarin di HP untuk berlangganan.".into()),
         "kuota" => {
             const MONTHS: [&str; 12] = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -86,6 +104,16 @@ mod tests {
         // OpenRouter's own 402 (the server's credit ran out) and rate limits are not the account's fault
         assert_eq!(super::blocked(r#"HTTP 402: {"error":{"message":"Insufficient credits","code":402}}"#), None);
         assert_eq!(super::blocked("HTTP 429: rate limited"), None);
+    }
+
+    /// The app shows these by code in the user's language, so no display text may leak into them.
+    #[test]
+    fn refusals_become_stable_codes() {
+        assert_eq!(super::refusal_code(r#"HTTP 402: {"kode":"langganan"}"#).as_deref(), Some("error.subscription"));
+        assert_eq!(super::refusal_code(r#"HTTP 402: {"kode":"kuota","reset":"2026-12-31"}"#).as_deref(), Some("error.quota|2026-12-31"));
+        assert_eq!(super::refusal_code(r#"HTTP 402: {"kode":"kuota","reset":null}"#).as_deref(), Some("error.quota|"));
+        assert_eq!(super::refusal_code(r#"HTTP 402: {"kode":"baru"}"#), None, "an unknown refusal is not ours to guess");
+        assert_eq!(super::refusal_code("HTTP 429: rate limited"), None);
     }
 
     #[test]

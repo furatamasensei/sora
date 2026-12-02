@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_cubit.dart';
 import '../../../core/analytics.dart';
+import '../../../l10n/errors.dart';
+import '../../../l10n/l10n.dart';
 import '../../../ui/voice/orb_size.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../bloc/subscribe_cubit.dart';
@@ -38,9 +40,22 @@ class _SubscribeView extends StatelessWidget {
     return BlocBuilder<SubscribeCubit, SubscribeState>(
       builder: (context, s) {
         final cubit = context.read<SubscribeCubit>();
-        final note = cubit.canBuy
-            ? 'Berlangganan untuk memakai Sora${s.price == null ? '' : ' — ${s.price} per bulan'}.'
-            : 'Berlangganan lewat app Sorarin di Android, lalu tekan Cek lagi.';
+        final note = !cubit.canBuy
+            ? context.l10n.subscribeNoteDesktop
+            : s.price == null
+            ? context.l10n.subscribeNote
+            : context.l10n.subscribeNoteWithPrice(s.price!);
+        final error = s.refusal != null
+            ? userError(context.l10n, s.refusal!)
+            : switch (s.error) {
+                SubscribeError.play => context.l10n.subscribePlayUnavailable,
+                SubscribeError.notActive => context.l10n.subscribeNotActive,
+                SubscribeError.noneActive => context.l10n.subscribeNoneActive,
+                SubscribeError.noConnection => context.l10n.subscribeNoConnection,
+                SubscribeError.noPurchase => context.l10n.subscribeNoPurchase,
+                SubscribeError.purchaseFailed => context.l10n.subscribePurchaseFailed,
+                null => '',
+              };
         return Scaffold(
           body: SafeArea(
             child: Center(
@@ -61,21 +76,33 @@ class _SubscribeView extends StatelessWidget {
                             const SizedBox(height: 12),
                             Text(note, style: t.bodyLarge, textAlign: TextAlign.center),
                             const Spacer(),
-                            if (s.error.isNotEmpty)
+                            if (error.isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
-                                child: Text(s.error, textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
+                                child: Text(
+                                  error,
+                                  textAlign: TextAlign.center,
+                                  style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+                                ),
                               ),
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton(
                                 onPressed: s.busy ? null : () => unawaited(cubit.canBuy ? cubit.buy() : cubit.check()),
-                                child: Text(cubit.canBuy ? 'Berlangganan' : 'Cek lagi'),
+                                child: Text(
+                                  cubit.canBuy ? context.l10n.subscribeButton : context.l10n.subscribeCheckAgain,
+                                ),
                               ),
                             ),
                             if (cubit.canBuy)
-                              TextButton(onPressed: s.busy ? null : () => unawaited(cubit.restore()), child: const Text('Pulihkan pembelian')),
-                            TextButton(onPressed: () => unawaited(context.read<AppCubit>().signOut()), child: const Text('Keluar')),
+                              TextButton(
+                                onPressed: s.busy ? null : () => unawaited(cubit.restore()),
+                                child: Text(context.l10n.subscribeRestore),
+                              ),
+                            TextButton(
+                              onPressed: () => unawaited(context.read<AppCubit>().signOut()),
+                              child: Text(context.l10n.subscribeSignOut),
+                            ),
                           ],
                         ),
                       ),

@@ -1,4 +1,6 @@
 import '../../../core/analytics.dart';
+import '../../../core/network/api_client.dart';
+
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
@@ -8,18 +10,23 @@ import '../data/glasses_repository.dart';
 import '../data/pair_feed.dart';
 
 class PairingState extends Equatable {
-  const PairingState({this.payload, this.busy = false, this.error = '', this.paired = false});
+  const PairingState({this.payload, this.busy = false, this.failure, this.expired = false, this.paired = false});
 
   /// What the QR shows; null before a code is made (or after it ran out).
   final String? payload;
   final bool busy;
-  final String error;
+
+  /// The server refused; shown in the app's language.
+  final ApiResponse? failure;
+
+  /// The code ran out before the glasses scanned it: make a new one.
+  final bool expired;
 
   /// The server lists glasses paired after the code was made: the page closes.
   final bool paired;
 
   @override
-  List<Object?> get props => [payload, busy, error, paired];
+  List<Object?> get props => [payload, busy, failure, expired, paired];
 }
 
 /// WiFi name and password → a one-time code → the QR; then polls the account until new glasses show up.
@@ -34,8 +41,6 @@ class PairingCubit extends Cubit<PairingState> {
   Map<String, int> _before = {};
   Timer? _poll, _expiry;
 
-  static const expired = 'Kode kedaluwarsa, buat lagi';
-
   Future<void> makeCode(String ssid, String password) async {
     emit(const PairingState(busy: true));
     try {
@@ -47,10 +52,10 @@ class PairingCubit extends Cubit<PairingState> {
       _poll = Timer.periodic(pollEvery, (_) => _check());
       _expiry = Timer(code.expiresIn, () {
         _poll?.cancel();
-        if (!isClosed) emit(const PairingState(error: expired));
+        if (!isClosed) emit(const PairingState(expired: true));
       });
     } on GlassesFailure catch (e) {
-      if (!isClosed) emit(PairingState(error: e.message));
+      if (!isClosed) emit(PairingState(failure: e.response));
     }
   }
 

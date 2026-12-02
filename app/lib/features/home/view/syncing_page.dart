@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../../ui/voice/orb_size.dart';
 import '../../../ui/voice/orb_with_text.dart';
 import '../../../ui/voice/voice_ring.dart';
@@ -20,7 +21,7 @@ class SyncingPage extends StatelessWidget {
           size: orbSize(context),
         ),
         children: [
-          Text('Menyiapkan Sora dari akunmu…', style: Theme.of(context).textTheme.bodyLarge),
+          Text(context.l10n.shellSyncing, style: Theme.of(context).textTheme.bodyLarge, textAlign: TextAlign.center),
           SizedBox(
             width: 220,
             child: ClipRRect(

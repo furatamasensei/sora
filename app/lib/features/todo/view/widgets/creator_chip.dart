@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_cubit.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../auth/data/profile.dart';
 import '../../../auth/view/widgets/avatar.dart';
 
@@ -16,6 +17,7 @@ class CreatorChip extends StatelessWidget {
     // the app always has AppCubit; tests that pump a page alone do not, so the avatar falls back to "Saya"
     final profile = _profile(context);
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 2, 7, 2),
       decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(999)),
@@ -25,7 +27,7 @@ class CreatorChip extends StatelessWidget {
           CreatorAvatar(sora: sora, size: 14),
           const SizedBox(width: 4),
           Text(
-            sora ? 'Sora' : (profile?.name ?? 'Saya'),
+            sora ? l10n.todoBySora : (profile?.name ?? l10n.todoByMe),
             style: TextStyle(fontSize: 10, height: 1.2, color: scheme.onSurfaceVariant),
           ),
         ],

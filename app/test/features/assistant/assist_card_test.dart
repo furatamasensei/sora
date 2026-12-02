@@ -18,6 +18,7 @@ void main() {
         onClose: () => closed++,
         onType: (_) {},
         initial: const {'state': 'speaking', 'heard': 'ini apa?', 'reply': 'Itu bebek.', 'note': ''},
+        locale: const Locale('id'),
       ),
     );
     await t.pump();
@@ -36,7 +37,7 @@ void main() {
 
   testWidgets('typing instead of talking: the keyboard button opens a field, send passes the text on', (t) async {
     final sent = <String>[];
-    await t.pumpWidget(AssistCardApp(onClose: () {}, onType: sent.add));
+    await t.pumpWidget(AssistCardApp(onClose: () {}, onType: sent.add, locale: const Locale('id')));
     await t.pump();
     expect(find.byType(EditableText), findsNothing);
     await t.tap(find.byTooltip('Ketik'));

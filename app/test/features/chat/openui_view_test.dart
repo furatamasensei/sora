@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/chat/openui/openui_view.dart';
 import 'package:sora/features/chat/view/reply_text.dart';
 
@@ -9,6 +10,9 @@ void main() {
     final acts = <(String, String)>[];
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: SingleChildScrollView(child: OpenUiView(src, onAction: (k, v) => acts.add((k, v)))),
         ),
@@ -88,6 +92,9 @@ c = Card("C", [])''');
   ) async {
     Future<void> draw(bool streaming) => t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: OpenUiView('root = Carousel([a, b, c])\na = Card("A", [])', onAction: (_, _) {}, streaming: streaming),
         ),
@@ -114,6 +121,9 @@ c = Card("C", [])''');
   testWidgets('a place skeleton is exactly the size of the place card it stands for', (t) async {
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: OpenUiView(
             'root = Carousel([a, b])\na = Place("Zink Kopi", "Jl. Raya Kediri", "★ 4,4 · 189 ulasan", null, "https://maps.google.com/?cid=1")',
@@ -126,5 +136,15 @@ c = Card("C", [])''');
     final real = t.getSize(find.ancestor(of: find.text('Zink Kopi'), matching: find.byType(Card)));
     final skel = t.getSize(find.descendant(of: find.byKey(const ValueKey('ou-skeleton')), matching: find.byType(Card)));
     expect(skel, real);
+  });
+
+  testWidgets('a carousel of one place draws that place full width, not in a sideways row', (t) async {
+    await show(t, '''
+root = Carousel([a])
+a = Place("Candi Borobudur", "Magelang", "★ 4,8", null, "https://maps.google.com/?cid=3")
+''');
+    final card = find.ancestor(of: find.text('Candi Borobudur'), matching: find.byType(Card));
+    expect(find.ancestor(of: card, matching: find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal)), findsNothing);
+    expect(t.getSize(card).width, t.getSize(find.byType(OpenUiView)).width);
   });
 }

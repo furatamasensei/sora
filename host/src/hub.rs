@@ -161,7 +161,7 @@ pub struct AiView {
     pub standalone: String,
 }
 
-const UNPAIRED_NOTICE: &str = "Kacamata belum dipasangkan. Pasangkan lewat menu Kacamata (HP atau komputer).";
+const UNPAIRED_NOTICE: &str = "notice.unpaired";
 
 impl Default for AiView {
     fn default() -> Self {
@@ -432,7 +432,7 @@ impl Hub {
             }
             Err(e) => {
                 self.log(format!("gagal konek: {e}"));
-                self.notice = Some(e);
+                self.notice = Some(format!("notice.board_error|{e}"));
             }
         }
     }
@@ -1091,7 +1091,7 @@ impl Hub {
             }
             Response::Error(e) => {
                 self.log(format!("error dari board: {e}"));
-                self.notice = Some(e);
+                self.notice = Some(format!("notice.board_error|{e}"));
                 self.wifi_scanning = false;
                 self.ble_scanning = false;
             }
@@ -1548,7 +1548,7 @@ impl Hub {
                 if std::mem::take(&mut self.chat_state.replying) {
                     let (r, t) = (self.chat_state.reply, self.chat_state.shown.clone());
                     if self.chat_state.failed {
-                        let note = self.chat_state.blocked.take().unwrap_or_else(|| "Maaf, Sora gagal menjawab. Coba kirim lagi.".into());
+                        let note = self.chat_state.blocked.take().unwrap_or_else(|| "error.chatFailed".into());
                         self.chat_ev("failed", r, &note, "");
                     } else if self.chat_state.stopped {
                         self.chat_ev("stopped", r, &t, "");

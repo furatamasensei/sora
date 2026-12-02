@@ -2,6 +2,7 @@
 // sealed); the phone, computers and glasses then reach it through the server.
 import '../../../core/network/api_client.dart';
 import '../../auth/data/google_auth.dart';
+import '../../integrations/data/integrations_repository.dart' show identityScopes;
 
 const calendarScope = 'https://www.googleapis.com/auth/calendar.events';
 
@@ -16,9 +17,10 @@ class CalendarRepository {
   }
 
   Future<bool> connect() async {
-    final code = await _google.serverAuthCode(const [calendarScope]);
+    // The same install the Integrasi page does, so Calendar shows as installed there too.
+    final code = await _google.serverAuthCode(const [calendarScope, ...identityScopes]);
     if (code == null) return false;
-    final ok = (await _api.send('POST', '/calendar/connect', body: {'code': code})).ok;
+    final ok = (await _api.send('POST', '/integrations/calendar/install', body: {'code': code})).ok;
     if (!ok) return false;
     try {
       await _api.send('POST', '/agenda/sync');

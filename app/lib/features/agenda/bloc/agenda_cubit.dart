@@ -12,6 +12,9 @@ import '../data/agenda_repository.dart';
 
 enum AgendaCalendarView { month, week }
 
+/// A one-shot note for the user; the page writes it in the user's language.
+enum AgendaMessage { saved, deleted, synced, saveFailed, deleteFailed, notConnected, connected, syncFailed, connectFailed }
+
 class AgendaState extends Equatable {
   const AgendaState({
     this.status = LoadStatus.loading,
@@ -38,7 +41,7 @@ class AgendaState extends Equatable {
   final int? lastSync;
   final bool syncing;
   final bool stale;
-  final String? message;
+  final AgendaMessage? message;
   final int messageId;
 
   /// All Agenda events and dated to-do items (top-level + 1-level subtasks) occurring on [day],
@@ -113,7 +116,7 @@ class AgendaState extends Equatable {
     int? lastSync,
     bool? syncing,
     bool? stale,
-    String? message,
+    AgendaMessage? message,
   }) => AgendaState(
     status: status ?? this.status,
     events: events ?? this.events,
@@ -181,16 +184,6 @@ class AgendaCubit extends Cubit<AgendaState> {
   final DateTime Function() _clock;
   late final StreamSubscription<void> _changesSub;
   int _seq = 0;
-
-  static const savedMessage = 'Agenda tersimpan';
-  static const deletedMessage = 'Agenda dihapus';
-  static const syncedMessage = 'Tersinkron ke Google Calendar';
-  static const saveFailedMessage = 'Gagal menyimpan, coba lagi';
-  static const deleteFailedMessage = 'Gagal menghapus, coba lagi';
-  static const notConnectedMessage = 'Google Calendar belum terhubung';
-  static const connectedMessage = 'Google Calendar terhubung';
-  static const syncFailedMessage = 'Gagal sinkron, coba lagi';
-  static const connectFailedMessage = 'Gagal menghubungkan Google Calendar';
 
   List<AgendaDisplayItem> entriesFor(DateTime day) => state.entriesFor(day);
   ({bool hasEvent, bool hasTodo}) markersFor(DateTime day) => state.markersFor(day);
@@ -322,11 +315,11 @@ class AgendaCubit extends Cubit<AgendaState> {
       } else {
         rolledBack.remove(eventId);
       }
-      emit(state.copyWith(events: rolledBack, message: saveFailedMessage));
+      emit(state.copyWith(events: rolledBack, message: AgendaMessage.saveFailed));
       return false;
     }
 
-    emit(state.copyWith(events: {...state.events, eventId: saved}, message: savedMessage));
+    emit(state.copyWith(events: {...state.events, eventId: saved}, message: AgendaMessage.saved));
     return true;
   }
 
@@ -340,11 +333,11 @@ class AgendaCubit extends Cubit<AgendaState> {
     if (isClosed) return ok;
 
     if (!ok) {
-      emit(state.copyWith(events: {...state.events, id: prevEvent}, message: deleteFailedMessage));
+      emit(state.copyWith(events: {...state.events, id: prevEvent}, message: AgendaMessage.deleteFailed));
       return false;
     }
 
-    emit(state.copyWith(message: deletedMessage));
+    emit(state.copyWith(message: AgendaMessage.deleted));
     return true;
   }
 
@@ -359,7 +352,7 @@ class AgendaCubit extends Cubit<AgendaState> {
     if (isClosed) return saved != null;
 
     if (saved == null) {
-      emit(state.copyWith(todos: {...state.todos, listName: prevList}, message: saveFailedMessage));
+      emit(state.copyWith(todos: {...state.todos, listName: prevList}, message: AgendaMessage.saveFailed));
       return false;
     }
 
@@ -402,13 +395,13 @@ class AgendaCubit extends Cubit<AgendaState> {
             todos: nextTodos ?? state.todos,
             lastSync: res.syncedAt ?? (_clock().millisecondsSinceEpoch ~/ 1000),
             stale: false,
-            message: syncedMessage,
+            message: AgendaMessage.synced,
           ),
         );
       case AgendaSyncStatus.notConnected:
-        emit(state.copyWith(syncing: false, connected: false, message: notConnectedMessage));
+        emit(state.copyWith(syncing: false, connected: false, message: AgendaMessage.notConnected));
       case AgendaSyncStatus.failed:
-        emit(state.copyWith(syncing: false, message: syncFailedMessage));
+        emit(state.copyWith(syncing: false, message: AgendaMessage.syncFailed));
     }
   }
 
@@ -416,7 +409,7 @@ class AgendaCubit extends Cubit<AgendaState> {
     final ok = await _calendar.connect();
     if (isClosed) return ok;
     if (!ok) {
-      emit(state.copyWith(message: connectFailedMessage));
+      emit(state.copyWith(message: AgendaMessage.connectFailed));
       return false;
     }
 
@@ -430,7 +423,7 @@ class AgendaCubit extends Cubit<AgendaState> {
         todos: freshTodos?.lists ?? state.todos,
         stale: freshEvents?.stale ?? state.stale,
         lastSync: _agenda.lastSync ?? state.lastSync,
-        message: connectedMessage,
+        message: AgendaMessage.connected,
       ),
     );
     return true;
