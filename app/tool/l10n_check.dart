@@ -173,7 +173,7 @@ class _Literal {
   final String text;
 }
 
-/// Every string literal in [source], skipping comments; [offset] is where its text starts (for line numbers).
+/// Every string literal in [source], skipping comments; [offset] is where its opening quote is.
 List<_Literal> _stringLiterals(String source) {
   final out = <_Literal>[];
   var i = 0;
@@ -210,7 +210,7 @@ List<_Literal> _stringLiterals(String source) {
       text.write(source[j]);
       j++;
     }
-    out.add(_Literal(start, text.toString()));
+    out.add(_Literal(i, text.toString()));
     i = j + quote.length;
   }
   return out;

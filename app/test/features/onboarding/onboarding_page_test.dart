@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,6 +73,8 @@ Future<void> pump(WidgetTester t, {Size size = const Size(400, 800), double text
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(Uint8List(0)));
+
   testWidgets('the welcome step in Indonesian', (t) async {
     await pump(t);
     expect(find.text('Hai, aku Sora'), findsOneWidget);

@@ -35,7 +35,7 @@ void main() {
 
     await t.tap(find.byType(LanguageRow));
     await t.pumpAndSettle();
-    expect(find.text('Bahasa HP'), findsOneWidget);
+    expect(find.text('Bahasa HP'), findsNWidgets(2), reason: 'the row names the choice and the sheet offers it');
     for (final name in ['English (US)', '日本語', 'Português (Brasil)', 'Bahasa Indonesia']) {
       expect(find.text(name), findsOneWidget, reason: name);
     }

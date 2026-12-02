@@ -147,7 +147,7 @@ class _DetailView extends StatelessWidget {
                 Row(
                   spacing: 8,
                   children: [
-                    IntegrationStateChip(tool: tool),
+                    Flexible(child: IntegrationStateChip(tool: tool)),
                     if (tool.installed && tool.account != null)
                       Flexible(
                         child: Text(
@@ -245,7 +245,7 @@ class _CanNever extends StatelessWidget {
           spacing: 6,
           children: [
             Icon(never ? TablerIcons.plugX : TablerIcons.plugConnected, size: 16, color: t.colorScheme.onSurfaceVariant),
-            Text(title, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            Flexible(child: Text(title, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant))),
           ],
         ),
         const SizedBox(height: 6),

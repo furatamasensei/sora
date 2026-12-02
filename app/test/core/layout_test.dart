@@ -78,7 +78,8 @@ void main() {
     await t.tap(find.text('buka'));
     await t.pumpAndSettle();
     expect(find.text('isi'), findsOneWidget);
-    expect(t.getSize(find.byType(Dialog)).width, 560);
+    // Dialog itself fills the screen (it aligns its card); the card is the Material under it
+    expect(t.getSize(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first).width, 560);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     expect(find.text('isi'), findsNothing);

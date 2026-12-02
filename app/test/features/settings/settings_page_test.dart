@@ -77,7 +77,7 @@ void main() {
     await pump(t);
     expect(find.text('Pengaturan'), findsOneWidget);
     expect(find.text('Donny'), findsOneWidget);
-    expect(find.text('Asisten'), findsOneWidget);
+    expect(find.text('Asisten'), findsNothing, reason: 'an empty group is hidden: no Android, no running Sora here');
     expect(find.text('Perangkat'), findsOneWidget);
     expect(find.text('Tampilan'), findsOneWidget);
     expect(find.text('Bahasa'), findsOneWidget);
@@ -87,7 +87,7 @@ void main() {
   testWidgets('a 360 dp phone at a large text size: the list scrolls, no overflow', (t) async {
     await pump(t, size: const Size(360, 740), textScale: 1.6);
     expect(t.takeException(), isNull);
-    await t.drag(find.text('Asisten'), const Offset(0, -600));
+    await t.drag(find.byType(ListView), const Offset(0, -600));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
   });
