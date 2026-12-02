@@ -1,3 +1,4 @@
+// l10n-ignore: sample records' shop names and notes are content the user would have written, not app text.
 // Example records for looking at the dashboard in a debug build: four months of a plausible Indonesian budget
 // (salary, rent, bills, subscriptions, daily food, rides, coffee, shopping, a receipt). Shown only, never saved.
 import 'dart:math';

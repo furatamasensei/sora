@@ -3,6 +3,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../l10n/l10n.dart';
+
 const outCats = [
   'Makan & Minum',
   'Belanja Harian',
@@ -59,6 +61,49 @@ const _look = <String, (IconData, Color)>{
 
 IconData catIcon(String cat) => _look[cat]?.$1 ?? TablerIcons.dots;
 Color catColor(String cat) => _look[cat]?.$2 ?? const Color(0xFF9AA0A6);
+
+/// A category as the user sees it. The stored value stays Indonesian (it is the key the server and Sora use);
+/// an unknown one shows as stored.
+String catLabel(BuildContext context, String cat) => catLabelFor(context.l10n, cat);
+
+/// [catLabel], for a caller that has the texts but no context (the data layer's insights).
+String catLabelFor(AppLocalizations l10n, String cat) => switch (cat) {
+  'Makan & Minum' => l10n.financeCatFoodDrink,
+  'Belanja Harian' => l10n.financeCatGroceries,
+  'Transportasi' => l10n.financeCatTransport,
+  'Tagihan & Utilitas' => l10n.financeCatBills,
+  'Tempat Tinggal' => l10n.financeCatHousing,
+  'Kesehatan' => l10n.financeCatHealth,
+  'Pendidikan' => l10n.financeCatEducation,
+  'Hiburan' => l10n.financeCatFun,
+  'Langganan' => l10n.financeCatSubscriptions,
+  'Belanja' => l10n.financeCatShopping,
+  'Keluarga' => l10n.financeCatFamily,
+  'Sosial & Donasi' => l10n.financeCatGiving,
+  'Cicilan & Utang' => l10n.financeCatInstalments,
+  'Tabungan & Investasi' => l10n.financeCatSavings,
+  'Lainnya' => l10n.financeCatOther,
+  'Pinjaman' => l10n.financeCatLoanMirror,
+  'Gaji' => l10n.financeCatSalary,
+  'Bonus' => l10n.financeCatBonus,
+  'Usaha' => l10n.financeCatBusiness,
+  'Investasi' => l10n.financeCatInvestment,
+  'Transfer Masuk' => l10n.financeCatIncomingTransfer,
+  _ => cat,
+};
+
+/// How a payment method shows; the stored value stays Indonesian.
+String methodLabel(BuildContext context, String method) => methodLabelFor(context.l10n, method);
+
+/// [methodLabel] for a caller with the texts but no context.
+String methodLabelFor(AppLocalizations l10n, String method) => switch (method) {
+  'tunai' => l10n.financeMethodCash,
+  'debit' => l10n.financeMethodDebit,
+  'kredit' => l10n.financeMethodCredit,
+  'ewallet' => l10n.financeMethodEwallet,
+  'transfer' => l10n.financeMethodTransfer,
+  _ => method,
+};
 
 /// Income and spending in charts (aqua and orange: apart for colour-blind readers too), per theme brightness.
 Color incomeColor(Brightness b) => b == Brightness.dark ? const Color(0xFF199E70) : const Color(0xFF1BAF7A);

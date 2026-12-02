@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
+import '../../../l10n/app_localizations.dart';
 import '../data/categories.dart';
 import '../data/debt.dart';
 import '../data/debt_reminders.dart';
@@ -35,7 +37,8 @@ class FinanceState extends Equatable {
   /// Every record, placeholders included.
   Map<String, Txn> get txns => {...data.txns, ...reading};
 
-  FinStats stats(DateTime now) => FinStats.of(data.txns.values, filter, now, budgets: data.budgets);
+  FinStats stats(DateTime now, {AppLocalizations? l10n, String Function(num)? money}) =>
+      FinStats.of(data.txns.values, filter, now, budgets: data.budgets, l10n: l10n, money: money);
 
   /// Every tag used, for the filter.
   Set<String> get tags => {for (final t in data.txns.values) ...t.tags};
@@ -69,8 +72,12 @@ class FinanceCubit extends Cubit<FinanceState> {
     DateTime Function()? clock,
     bool demo = false,
     Future<void> Function(Map<String, Debt>)? remind,
+    AppLocalizations? l10n,
+    String Function(num)? money,
   }) : _clock = clock ?? DateTime.now,
        _remind = remind ?? DebtReminders.sync,
+       _l10n = l10n ?? lookupAppLocalizations(const Locale('id')),
+       _money = money ?? rupiah,
        _demo = demo ? demoFinance((clock ?? DateTime.now)()) : null,
        super(
          FinanceState(
@@ -82,6 +89,10 @@ class FinanceCubit extends Cubit<FinanceState> {
   }
   final FinanceRepository _repo;
   final DateTime Function() _clock;
+
+  /// The user's texts and money format for the messages this page shows; Indonesian when not given (tests).
+  final AppLocalizations _l10n;
+  final String Function(num) _money;
   final FinData? _demo;
 
   /// Schedules the due-date reminders for these debts (the phone's notifications; replaced in tests).
@@ -101,13 +112,14 @@ class FinanceCubit extends Cubit<FinanceState> {
     return real.copyWith(txns: {...ex, ...real.txns}, budgets: real.budgets.isEmpty ? d.budgets : real.budgets);
   }
 
+  // The Indonesian texts the default (id) catalogue gives, kept for the tests' plain cubits.
   static const saveFailed = 'Gagal menyimpan ke server';
   static const unreadable = 'Struk belum terbaca, lengkapi manual';
   static const keptOffline = 'Belum tersimpan ke server, dikirim lagi saat online';
   static const readingReceipt = 'Membaca struk…';
 
   /// The confirmation once the server has a new record.
-  static String saved(Txn t) => 'Tersimpan: ${txnTitle(t)} ${rupiah(t.amount)}';
+  String saved(Txn t) => _l10n.financeSaved(txnTitle(t), _money(t.amount));
 
   /// New records the server has not taken yet (offline): they stay shown and are sent again on the next load or save.
   final _unsent = <String>{};
@@ -222,7 +234,7 @@ class FinanceCubit extends Cubit<FinanceState> {
     emit(
       state.copyWith(
         data: state.data.copyWith(budgets: undo),
-        message: saveFailed,
+        message: _l10n.financeSaveFailed,
       ),
     );
   }
@@ -230,6 +242,7 @@ class FinanceCubit extends Cubit<FinanceState> {
   // --- debts (specs/006-debts): a debt and its mirror money records go in one save ---
 
   /// "Sisa Rp…": a payment larger than what is left is refused with this.
+  // The Indonesian text, kept for the tests' plain cubits.
   static String tooMuch(int left) => 'Lebih dari sisanya. Sisa ${rupiah(left)}';
 
   int _p = 0;
@@ -265,7 +278,7 @@ class FinanceCubit extends Cubit<FinanceState> {
     emit(
       state.copyWith(
         data: state.data.copyWith(txns: undoTxns, debts: undoDebts),
-        message: saveFailed,
+        message: _l10n.financeSaveFailed,
       ),
     );
     return false;
@@ -282,8 +295,8 @@ class FinanceCubit extends Cubit<FinanceState> {
   Future<String?> payDebt(String id, int amount, {String? at}) async {
     final d = state.data.debts[id];
     if (d == null) return null;
-    if (amount <= 0) return 'Isi jumlahnya';
-    if (amount > d.left) return tooMuch(d.left);
+    if (amount <= 0) return _l10n.financeAmountRequired;
+    if (amount > d.left) return _l10n.financeTooMuch(_money(d.left));
     await _debt(
       id,
       d.copyWith(
@@ -305,7 +318,7 @@ class FinanceCubit extends Cubit<FinanceState> {
 
   /// An edit; refused when the amount would fall below what was already paid.
   Future<String?> editDebt(String id, Debt d) async {
-    if (d.amount < d.paid) return 'Tidak boleh kurang dari yang sudah dibayar (${rupiah(d.paid)})';
+    if (d.amount < d.paid) return _l10n.financeBelowPaid(_money(d.paid));
     await _debt(id, d.copyWith(updated: _stamp));
     return null;
   }
@@ -337,7 +350,7 @@ class FinanceCubit extends Cubit<FinanceState> {
   Future<void> addReceipt(Uint8List bytes, String mime) async {
     final id = newId();
     final placeholder = Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', reading: true);
-    emit(state.copyWith(reading: {...state.reading, id: placeholder}, message: readingReceipt));
+    emit(state.copyWith(reading: {...state.reading, id: placeholder}, message: _l10n.financeReadingReceipt));
     Future<T?> safe<T>(Future<T?> Function() f) async {
       try {
         return await f();
@@ -352,7 +365,9 @@ class FinanceCubit extends Cubit<FinanceState> {
     ).wait;
     if (isClosed) return;
     if (att == null) _photos[id] = (bytes, mime); // kept until it uploads
-    final t = (read ?? Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', note: 'Struk')).copyWith(
+    final t = (read ??
+            Txn(type: 'out', amount: 0, cat: 'Lainnya', at: today, src: 'struk', note: _l10n.financeReceiptNote))
+        .copyWith(
       att: () => att,
       updated: _stamp,
     );
@@ -360,7 +375,7 @@ class FinanceCubit extends Cubit<FinanceState> {
     final ok = await _change({id: t});
     if (isClosed) return;
     if (read == null) {
-      emit(state.copyWith(message: unreadable));
+      emit(state.copyWith(message: _l10n.financeUnreadableReceipt));
     } else if (ok) {
       emit(state.copyWith(message: saved(t)));
     }
@@ -413,7 +428,7 @@ class FinanceCubit extends Cubit<FinanceState> {
     emit(
       state.copyWith(
         data: state.data.copyWith(txns: now, rules: r),
-        message: kept ? keptOffline : saveFailed,
+        message: kept ? _l10n.financeKeptOffline : _l10n.financeSaveFailed,
       ),
     );
     return false;

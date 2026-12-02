@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
+import '../../../l10n/l10n.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
@@ -22,7 +24,8 @@ class NotesPage extends StatelessWidget {
   const NotesPage({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocProvider(create: (ctx) => NotesCubit(ctx.read<NotesRepository>())..load(), child: const _NotesView());
+  Widget build(BuildContext context) =>
+      BlocProvider(create: (ctx) => NotesCubit(ctx.read<NotesRepository>(), l10n: ctx.l10n)..load(), child: const _NotesView());
 }
 
 class _NotesView extends StatefulWidget {
@@ -72,9 +75,14 @@ class _NotesViewState extends State<_NotesView> {
   Future<void> _drop(String dragged, String target) async {
     final s = _cubit.state;
     if (s.memos[target]?.folder == true) return _cubit.move([dragged], target);
-    final id = await _cubit.createFolder('Folder baru', [target, dragged]);
+    final id = await _cubit.createFolder(context.l10n.notesNewFolder, [target, dragged]);
     if (!mounted || !_cubit.state.memos.containsKey(id)) return;
-    final name = await askText(context, title: 'Nama folder', action: 'Simpan', initial: 'Folder baru');
+    final name = await askText(
+      context,
+      title: context.l10n.notesFolderName,
+      action: context.l10n.notesSave,
+      initial: context.l10n.notesNewFolder,
+    );
     if (name != null && name.trim().isNotEmpty) await _cubit.rename(id, name.trim());
   }
 
@@ -87,7 +95,12 @@ class _NotesViewState extends State<_NotesView> {
   }
 
   Future<void> _newFolder() async {
-    final name = await askText(context, title: 'Folder baru', action: 'Buat', initial: 'Folder baru');
+    final name = await askText(
+      context,
+      title: context.l10n.notesNewFolder,
+      action: context.l10n.notesCreate,
+      initial: context.l10n.notesNewFolder,
+    );
     if (name != null && name.trim().isNotEmpty) await _cubit.createFolder(name.trim(), const []);
   }
 
@@ -103,57 +116,74 @@ class _NotesViewState extends State<_NotesView> {
     if (m == null) return const [];
     if (m.folder) {
       return [
-        (icon: TablerIcons.folderOpen, label: 'Buka', onTap: () => _cubit.open(id), danger: false),
+        (icon: TablerIcons.folderOpen, label: context.l10n.notesOpen, onTap: () => _cubit.open(id), danger: false),
         (
           icon: TablerIcons.pencil,
-          label: 'Ganti nama',
+          label: context.l10n.notesRename,
           danger: false,
           onTap: () async {
-            final name = await askText(context, title: 'Ganti nama', action: 'Simpan', initial: m.title);
+            final name = await askText(
+              context,
+              title: context.l10n.notesRename,
+              action: context.l10n.notesSave,
+              initial: m.title,
+            );
             if (name != null && name.trim().isNotEmpty) await _cubit.rename(id, name.trim());
           },
         ),
         (
           icon: m.pinned ? TablerIcons.starOff : TablerIcons.star,
-          label: m.pinned ? 'Lepas bintang' : 'Bintangi',
+          label: m.pinned ? context.l10n.notesUnstar : context.l10n.notesStar,
           danger: false,
           onTap: () => _cubit.star(id, !m.pinned),
         ),
         (
           icon: TablerIcons.palette,
-          label: 'Warna…',
+          label: context.l10n.notesColor,
           danger: false,
           onTap: () async {
             final c = await pickColor(context, m.color);
             if (c != null) await _cubit.setColor(id, c.$1);
           },
         ),
-        (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id), danger: false),
+        (icon: TablerIcons.folderSymlink, label: context.l10n.notesMoveTo, onTap: () => _moveTo(id), danger: false),
         (
           icon: TablerIcons.trash,
-          label: 'Hapus',
-        danger: true,
+          label: context.l10n.notesDelete,
+          danger: true,
           onTap: () async {
-            if (await confirm(context, title: 'Hapus folder ini?', body: 'Isinya pindah ke folder di atasnya.')) await _cubit.deleteFolder(id);
+            final ok = await confirm(
+              context,
+              title: context.l10n.notesDeleteFolderTitle,
+              body: context.l10n.notesDeleteFolderBody,
+              action: context.l10n.notesDelete,
+            );
+            if (ok) await _cubit.deleteFolder(id);
           },
         ),
       ];
     }
     return [
-      (icon: TablerIcons.fileText, label: 'Buka', onTap: () => _open(id), danger: false),
+      (icon: TablerIcons.fileText, label: context.l10n.notesOpen, onTap: () => _open(id), danger: false),
       (
         icon: m.pinned ? TablerIcons.pinnedOff : TablerIcons.pin,
-        label: m.pinned ? 'Lepas sematan' : 'Sematkan',
+        label: m.pinned ? context.l10n.notesUnpin : context.l10n.notesPin,
         danger: false,
         onTap: () => _cubit.save(id, m.copyWith(pinned: !m.pinned)),
       ),
-      (icon: TablerIcons.folderSymlink, label: 'Pindahkan ke…', onTap: () => _moveTo(id), danger: false),
+      (icon: TablerIcons.folderSymlink, label: context.l10n.notesMoveTo, onTap: () => _moveTo(id), danger: false),
       (
         icon: TablerIcons.trash,
-        label: 'Hapus',
+        label: context.l10n.notesDelete,
         danger: true,
         onTap: () async {
-          if (await confirm(context, title: 'Hapus catatan ini?', body: 'Terhapus di semua perangkat.')) await _cubit.delete(id);
+          final ok = await confirm(
+            context,
+            title: context.l10n.notesDeleteNoteTitle,
+            body: context.l10n.notesDeleteNoteBody,
+            action: context.l10n.notesDelete,
+          );
+          if (ok) await _cubit.delete(id);
         },
       ),
     ];
@@ -188,6 +218,13 @@ class _NotesViewState extends State<_NotesView> {
     );
   }
 
+  /// Two note columns on a phone, more as the window grows.
+  int _columns(BuildContext context) => switch (WindowSize.of(context)) {
+    WindowSize.compact => 2,
+    WindowSize.medium => 3,
+    WindowSize.expanded => 4,
+  };
+
   @override
   Widget build(BuildContext context) => BlocConsumer<NotesCubit, NotesState>(
     listenWhen: (a, b) => a.messageId != b.messageId,
@@ -203,10 +240,10 @@ class _NotesViewState extends State<_NotesView> {
         child: Scaffold(
           appBar: AppBar(
             leading: searching
-                ? IconButton(tooltip: 'Tutup pencarian', icon: const Icon(TablerIcons.arrowLeft), onPressed: _endSearch)
+                ? IconButton(tooltip: context.l10n.notesCloseSearch, icon: const Icon(TablerIcons.arrowLeft), onPressed: _endSearch)
                 : s.folder == null
                 ? null
-                : IconButton(tooltip: 'Kembali', icon: const Icon(TablerIcons.arrowLeft), onPressed: _up),
+                : IconButton(tooltip: context.l10n.notesBack, icon: const Icon(TablerIcons.arrowLeft), onPressed: _up),
             title: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
               child: searching
@@ -216,11 +253,11 @@ class _NotesViewState extends State<_NotesView> {
                       autofocus: true,
                       onChanged: _cubit.search,
                       textInputAction: TextInputAction.search,
-                      decoration: const InputDecoration(hintText: 'Cari di catatan', border: InputBorder.none),
+                      decoration: InputDecoration(hintText: context.l10n.notesSearchHint, border: InputBorder.none),
                     )
-                  : Text(path.lastOrNull?.value.title ?? 'Catatan', key: ValueKey(s.folder)),
+                  : Text(path.lastOrNull?.value.title ?? context.l10n.notesTitle, key: ValueKey(s.folder)),
             ),
-            actions: [if (!searching) IconButton(tooltip: 'Cari', icon: const Icon(TablerIcons.search), onPressed: _startSearch)],
+            actions: [if (!searching) IconButton(tooltip: context.l10n.notesSearch, icon: const Icon(TablerIcons.search), onPressed: _startSearch)],
           ),
           floatingActionButtonLocation: ExpandableFab.location,
           floatingActionButton: ExpandableFab(
@@ -231,20 +268,20 @@ class _NotesViewState extends State<_NotesView> {
             overlayStyle: ExpandableFabOverlayStyle(color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32)),
             openButtonBuilder: FloatingActionButtonBuilder(
               size: 56,
-              builder: (context, onPressed, _) => FloatingActionButton(heroTag: null, tooltip: 'Tambah', onPressed: onPressed, child: const Icon(TablerIcons.plus)),
+              builder: (context, onPressed, _) => FloatingActionButton(heroTag: null, tooltip: context.l10n.notesAdd, onPressed: onPressed, child: const Icon(TablerIcons.plus)),
             ),
             closeButtonBuilder: FloatingActionButtonBuilder(
               size: 56,
               builder: (context, onPressed, progress) => FloatingActionButton(
                 heroTag: null, // the open and close buttons are both on screen: one default tag would clash
-                tooltip: 'Tutup',
+                tooltip: context.l10n.notesClose,
                 onPressed: onPressed,
                 child: RotationTransition(turns: Tween(begin: -0.125, end: 0.0).animate(progress), child: const Icon(TablerIcons.x)),
               ),
             ),
             children: [
-              _FabChoice(label: 'Catatan baru', icon: TablerIcons.pencilPlus, onTap: () => _fabDo(() => _open(null))),
-              _FabChoice(label: 'Folder baru', icon: TablerIcons.folderPlus, onTap: () => _fabDo(_newFolder)),
+              _FabChoice(label: context.l10n.notesNewNote, icon: TablerIcons.pencilPlus, onTap: () => _fabDo(() => _open(null))),
+              _FabChoice(label: context.l10n.notesNewFolder, icon: TablerIcons.folderPlus, onTap: () => _fabDo(_newFolder)),
             ],
           ),
           body: RefreshIndicator(
@@ -259,12 +296,11 @@ class _NotesViewState extends State<_NotesView> {
                     child: path.isEmpty || searching ? const SizedBox(width: double.infinity) : _Crumbs(path: path, state: s, onOpen: _cubit.open, onDrop: _cubit.move),
                   ),
                   const SizedBox(height: 8),
-                  if (s.status == LoadStatus.failed) const ListTile(title: Text('Tidak bisa memuat dari server. Tarik ke bawah untuk mencoba lagi.')),
-                  if (s.status == LoadStatus.ready && s.memos.isEmpty)
-                    const ListTile(title: Text('Belum ada catatan. Tulis di sini, atau minta Sora: "catat ide ini…".')),
-                  if (searching && s.query.trim().isNotEmpty && s.shown.isEmpty) const ListTile(title: Text('Tidak ada yang cocok.')),
+                  if (s.status == LoadStatus.failed) ListTile(title: Text(context.l10n.notesLoadFailed)),
+                  if (s.status == LoadStatus.ready && s.memos.isEmpty) ListTile(title: Text(context.l10n.notesEmpty)),
+                  if (searching && s.query.trim().isNotEmpty && s.shown.isEmpty) ListTile(title: Text(context.l10n.notesNoMatch)),
                   if (!searching && s.status == LoadStatus.ready && s.memos.isNotEmpty && s.shown.isEmpty)
-                    const ListTile(title: Text('Folder ini kosong. Seret catatan ke sini, atau tulis yang baru.')),
+                    ListTile(title: Text(context.l10n.notesFolderEmpty)),
                   // opening a folder slides its level in
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 260),
@@ -281,13 +317,13 @@ class _NotesViewState extends State<_NotesView> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final col in [0, 1]) ...[
-                            if (col == 1) const SizedBox(width: 8),
+                          for (final col in List.generate(_columns(context), (i) => i)) ...[
+                            if (col > 0) const SizedBox(width: 8),
                             Expanded(
                               child: Column(
                                 children: [
                                   for (final (i, e) in s.shown.indexed)
-                                    if (i % 2 == col) _card(s, e),
+                                    if (i % _columns(context) == col) _card(s, e),
                                 ],
                               ),
                             ),
@@ -317,7 +353,10 @@ class _Crumbs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final steps = <(String?, String)>[(null, 'Catatan'), for (final e in path) (e.key, e.value.title.isEmpty ? 'Tanpa nama' : e.value.title)];
+    final steps = <(String?, String)>[
+      (null, context.l10n.notesTitle),
+      for (final e in path) (e.key, e.value.title.isEmpty ? context.l10n.notesUntitled : e.value.title),
+    ];
     // at the left; a long path scrolls, its deepest step in view
     return Align(
       alignment: Alignment.centerLeft,

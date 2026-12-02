@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/notes/bloc/notes_cubit.dart';
 import 'package:sora/features/notes/data/memo.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
@@ -25,8 +26,8 @@ void main() {
     'c': Memo(title: 'Laporan', body: 'x', inFolder: 'k', updated: 1),
   };
 
-  Future<MockNotes> show(WidgetTester t, {bool settle = true}) async {
-    t.view.physicalSize = const Size(800, 1600);
+  Future<MockNotes> show(WidgetTester t, {bool settle = true, Size size = const Size(800, 1600), double textScale = 1}) async {
+    t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final repo = MockNotes();
@@ -36,7 +37,21 @@ void main() {
     when(() => repo.saveAll(any())).thenAnswer((_) async => true);
     when(() => repo.save(any(), any())).thenAnswer((_) async => true);
     final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, _) => const NotesPage())]);
-    await t.pumpWidget(RepositoryProvider<NotesRepository>.value(value: repo, child: MaterialApp.router(routerConfig: router)));
+    await t.pumpWidget(
+      RepositoryProvider<NotesRepository>.value(
+        value: repo,
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+        ),
+      ),
+    );
     if (settle) await t.pumpAndSettle();
     return repo;
   }
@@ -56,6 +71,21 @@ void main() {
     await g.up();
     await t.pumpAndSettle();
   }
+
+  testWidgets('the grid adds columns on a wide window and nothing overflows on a phone', (t) async {
+    await show(t, size: const Size(360, 740), textScale: 1.6);
+    expect(t.takeException(), isNull);
+    final phoneNextRow = t.getTopLeft(find.text('Belanja')).dy;
+    expect(phoneNextRow, greaterThan(t.getTopLeft(find.text('Rapat')).dy), reason: 'two columns wrap to a second row');
+
+    await show(t, size: const Size(1280, 800));
+    expect(t.takeException(), isNull);
+    expect(
+      t.getTopLeft(find.text('Belanja')).dy,
+      t.getTopLeft(find.text('Rapat')).dy,
+      reason: 'four columns keep the notes on one row',
+    );
+  });
 
   testWidgets('a folder shows as a card with its count; tapping it opens it with a path back', (t) async {
     await show(t);

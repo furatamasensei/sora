@@ -5,7 +5,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
+import '../../../l10n/l10n.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/readable.dart';
@@ -20,6 +22,7 @@ import 'widgets/charts.dart';
 import 'widgets/filter_sheet.dart';
 import 'widgets/debt_sheet.dart';
 import 'widgets/debts_tab.dart';
+import 'widgets/money.dart';
 import 'widgets/txn_sheet.dart';
 
 /// Money: a dashboard of the chosen period and the records, filled by Sora, by hand or from receipt photos.
@@ -31,7 +34,7 @@ class FinancePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BlocProvider(
-    create: (ctx) => FinanceCubit(ctx.read<FinanceRepository>(), demo: demo)..load(),
+    create: (ctx) => FinanceCubit(ctx.read<FinanceRepository>(), demo: demo, l10n: ctx.l10n, money: ctx.money)..load(),
     child: const _FinanceView(),
   );
 }
@@ -95,27 +98,27 @@ class _FinanceViewState extends State<_FinanceView> {
       child: IgnoreKeyboard(
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('Keuangan'),
+            title: Text(context.l10n.financeTitle),
             actions: [
               IconButton(
-                tooltip: 'Anggaran',
+                tooltip: context.l10n.financeBudgetTooltip,
                 onPressed: () => openBudgetSheet(context, _cubit),
                 icon: const Icon(TablerIcons.pigMoney),
               ),
               BlocSelector<FinanceCubit, FinanceState, int>(
                 selector: (s) => s.filter.active,
                 builder: (context, n) => IconButton(
-                  tooltip: 'Filter',
+                  tooltip: context.l10n.financeFilter,
                   onPressed: () => openFilterSheet(context, _cubit),
                   icon: Badge(isLabelVisible: n > 0, label: Text('$n'), child: const Icon(TablerIcons.filter)),
                 ),
               ),
             ],
-            bottom: const TabBar(
+            bottom: TabBar(
               tabs: [
-                Tab(text: 'Ringkasan'),
-                Tab(text: 'Transaksi'),
-                Tab(text: 'Hutang Piutang'),
+                Tab(text: context.l10n.financeTabSummary),
+                Tab(text: context.l10n.financeTabRecords),
+                Tab(text: context.l10n.financeTabDebts),
               ],
             ),
           ),
@@ -130,7 +133,7 @@ class _FinanceViewState extends State<_FinanceView> {
               size: 56,
               builder: (context, onPressed, _) => FloatingActionButton(
                 heroTag: null,
-                tooltip: 'Catat',
+                tooltip: context.l10n.financeAdd,
                 onPressed: onPressed,
                 child: const Icon(TablerIcons.plus),
               ),
@@ -139,7 +142,7 @@ class _FinanceViewState extends State<_FinanceView> {
               size: 56,
               builder: (context, onPressed, progress) => FloatingActionButton(
                 heroTag: null, // the open and close buttons are both on screen: one default tag would clash
-                tooltip: 'Tutup',
+                tooltip: context.l10n.financeClose,
                 onPressed: onPressed,
                 child: RotationTransition(
                   turns: Tween(begin: -0.125, end: 0.0).animate(progress),
@@ -148,24 +151,24 @@ class _FinanceViewState extends State<_FinanceView> {
               ),
             ),
             children: [
-              _FabChoice(label: 'Catat manual', icon: TablerIcons.pencil, onTap: () => _fabDo(() => _edit(null))),
+              _FabChoice(label: context.l10n.financeAddManual, icon: TablerIcons.pencil, onTap: () => _fabDo(() => _edit(null))),
               _FabChoice(
-                label: 'Hutang / piutang',
+                label: context.l10n.financeAddDebt,
                 icon: TablerIcons.cashBanknoteMoveBack,
                 onTap: () => _fabDo(() => openDebtSheet(context, _cubit)),
               ),
               _FabChoice(
-                label: 'Foto struk',
+                label: context.l10n.financePhotoReceipt,
                 icon: TablerIcons.camera,
                 onTap: () => _fabDo(() => _photo(ImageSource.camera)),
               ),
               _FabChoice(
-                label: 'Struk dari galeri',
+                label: context.l10n.financeReceiptGallery,
                 icon: TablerIcons.photo,
                 onTap: () => _fabDo(() => _photo(ImageSource.gallery)),
               ),
               _FabChoice(
-                label: 'Atur anggaran',
+                label: context.l10n.financeSetBudget,
                 icon: TablerIcons.pigMoney,
                 onTap: () => _fabDo(() => openBudgetSheet(context, _cubit)),
               ),
@@ -174,7 +177,13 @@ class _FinanceViewState extends State<_FinanceView> {
           body: BlocBuilder<FinanceCubit, FinanceState>(
             builder: (context, s) {
               if (s.status == LoadStatus.loading && s.data.txns.isEmpty) return const SizedBox();
-              final stats = s.stats(DateTime.now());
+              final stats = s.stats(DateTime.now(), l10n: context.l10n, money: context.money);
+              final summary = _Summary(
+                stats: stats,
+                state: s,
+                onOpen: _edit,
+                onCat: (c) => _cubit.setFilter(s.filter.copyWith(cats: {c})),
+              );
               return Column(
                 children: [
                   // the period and filters shape the first two tabs only; debts are shown whole
@@ -199,12 +208,19 @@ class _FinanceViewState extends State<_FinanceView> {
                       children: [
                         RefreshIndicator(
                           onRefresh: _cubit.load,
-                          child: _Summary(
-                            stats: stats,
-                            state: s,
-                            onOpen: _edit,
-                            onCat: (c) => _cubit.setFilter(s.filter.copyWith(cats: {c})),
-                          ),
+                          child: WindowSize.of(context) == WindowSize.expanded
+                              ? Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(flex: 3, child: summary),
+                                    const VerticalDivider(width: 1),
+                                    Expanded(
+                                      flex: 2,
+                                      child: _Records(stats: stats, reading: s.reading.values.toList(), onOpen: _edit),
+                                    ),
+                                  ],
+                                )
+                              : summary,
                         ),
                         RefreshIndicator(
                           onRefresh: _cubit.load,
@@ -237,24 +253,31 @@ class _PeriodBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = filter;
+    final l10n = context.l10n;
     final active = <String>[
-      if (f.type != 'all') f.type == 'in' ? 'Pemasukan' : 'Pengeluaran',
-      ...f.cats,
-      if (f.need != null) f.need! ? 'Kebutuhan' : 'Keinginan',
-      for (final m in f.methods) methods[m] ?? m,
+      if (f.type != 'all') f.type == 'in' ? l10n.financeIncome : l10n.financeSpending,
+      ...f.cats.map((c) => catLabel(context, c)),
+      if (f.need != null) f.need! ? l10n.financeNeed : l10n.financeWant,
+      for (final m in f.methods) methodLabel(context, m),
       if (f.merchant.trim().isNotEmpty) '"${f.merchant.trim()}"',
       if (f.minAmount != null || f.maxAmount != null)
         f.minAmount == null
-            ? '≤ ${rupiahShort(f.maxAmount!)}'
+            ? '≤ ${context.moneyShort(f.maxAmount!)}'
             : f.maxAmount == null
-            ? '≥ ${rupiahShort(f.minAmount!)}'
-            : '${rupiahShort(f.minAmount!)}–${rupiahShort(f.maxAmount!)}',
+            ? '≥ ${context.moneyShort(f.minAmount!)}'
+            : '${context.moneyShort(f.minAmount!)}–${context.moneyShort(f.maxAmount!)}',
       for (final t in f.tags) '#$t',
-      if (f.weekend != null) f.weekend! ? 'Akhir pekan' : 'Hari kerja',
-      for (final s in f.sources) const {'sora': 'Sora', 'manual': 'Manual', 'struk': 'Foto struk'}[s] ?? s,
+      if (f.weekend != null) f.weekend! ? l10n.financeWeekend : l10n.financeWeekday,
+      for (final s in f.sources) switch (s) {
+        'sora' => 'Sora',
+        'manual' => l10n.financeSourceManual,
+        'struk' => l10n.financePhotoReceipt,
+        _ => s,
+      },
     ];
     return SizedBox(
-      height: 52,
+      // pills grow with the text size, so they are never squeezed
+      height: MediaQuery.textScalerOf(context).scale(24) + 28,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -265,8 +288,8 @@ class _PeriodBar extends StatelessWidget {
               child: ChoiceChip(
                 label: Text(
                   p == Period.custom && f.period == Period.custom && f.from != null
-                      ? '${dayLabel(f.from!)} – ${dayLabel(f.to ?? f.from!)}'
-                      : p.label,
+                      ? '${dayLabel(context, f.from!)} – ${dayLabel(context, f.to ?? f.from!)}'
+                      : _periodLabel(context, p),
                 ),
                 selected: f.period == p,
                 onSelected: (_) => onPick(p),
@@ -281,7 +304,7 @@ class _PeriodBar extends StatelessWidget {
               ),
             ActionChip(
               avatar: const Icon(TablerIcons.x, size: 16),
-              label: const Text('Hapus filter'),
+              label: Text(context.l10n.financeClearFilter),
               onPressed: onClear,
             ),
           ],
@@ -307,11 +330,11 @@ class _Summary extends StatelessWidget {
     final (from, to) = state.filter.range(s.now);
     if (state.data.txns.isEmpty && state.reading.isEmpty) {
       return ListView(
-        children: const [
+        children: [
           EmptyState(
             icon: TablerIcons.wallet,
-            title: 'Belum ada catatan keuangan',
-            body: 'Bilang ke Sora "tadi beli kopi 18 ribu", catat manual, atau foto struk belanja.',
+            title: context.l10n.financeEmptyTitle,
+            body: context.l10n.financeEmptyBody,
           ),
         ],
       );
@@ -334,34 +357,34 @@ class _Summary extends StatelessWidget {
                   childAspectRatio: 1.5,
                   children: [
                     StatTile(
-                      label: 'Pemasukan',
-                      value: rupiah(s.income),
+                      label: context.l10n.financeIncome,
+                      value: context.money(s.income),
                       change: cmp ? FinStats.change(s.income, s.prevIncome) : null,
                     ),
                     StatTile(
-                      label: 'Pengeluaran',
-                      value: rupiah(s.spending),
+                      label: context.l10n.financeSpending,
+                      value: context.money(s.spending),
                       change: cmp ? FinStats.change(s.spending, s.prevSpending) : null,
                       goodWhenUp: false,
                     ),
                     StatTile(
-                      label: 'Saldo bersih',
-                      value: rupiah(s.net),
+                      label: context.l10n.financeNet,
+                      value: context.money(s.net),
                       change: cmp ? FinStats.change(s.net, s.prevIncome - s.prevSpending) : null,
-                      info: 'Pemasukan dikurangi pengeluaran pada periode ini.',
+                      info: context.l10n.financeNetInfo,
                     ),
                     StatTile(
-                      label: 'Rasio tabungan',
+                      label: context.l10n.financeSavingsRate,
                       value: rate == null ? '—' : '${(rate * 100).round()}%',
-                      info: 'Bagian pemasukan yang tidak dibelanjakan. Patokan sehat: minimal 20%.',
+                      info: context.l10n.financeSavingsRateInfo,
                     ),
                   ],
                 ),
               ),
               if (s.insights.isNotEmpty)
                 DashCard(
-                  title: 'Insight',
-                  info: 'Bocor: pengeluaran kecil yang sering & langganan rutin. Berlebih: lewat anggaran atau di atas 120% rata-rata 3 bulan sebelumnya. Bisa dimaksimalkan: sisa anggaran, rasio tabungan, porsi keinginan.',
+                  title: context.l10n.financeInsight,
+                  info: context.l10n.financeInsightInfo,
                   child: Text(
                     s.insights.map((i) => '${i.title}.').join(' '),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
@@ -369,60 +392,63 @@ class _Summary extends StatelessWidget {
                 ),
               if (s.shown.isNotEmpty) ...[
                 DashCard(
-                  title: 'Arus kas',
-                  info:
-                      'Pemasukan dan pengeluaran per ${const {'day': 'hari', 'week': 'minggu', 'month': 'bulan'}[s.bucketUnit]}. Tekan batang untuk detail.',
+                  title: context.l10n.financeCashflow,
+                  info: context.l10n.financeCashflowInfo(switch (s.bucketUnit) {
+                    'day' => context.l10n.financeUnitDay,
+                    'week' => context.l10n.financeUnitWeek,
+                    _ => context.l10n.financeUnitMonth,
+                  }),
                   child: CashflowChart(s),
                 ),
                 DashCard(
-                  title: 'Saldo berjalan',
-                  info: 'Akumulasi pemasukan dikurangi pengeluaran sejak awal periode.',
+                  title: context.l10n.financeBalance,
+                  info: context.l10n.financeBalanceInfo,
                   child: BalanceLine(s),
                 ),
               ],
               if (s.spendingByCat.isNotEmpty)
                 DashCard(
-                  title: 'Pengeluaran per kategori',
-                  info: 'Belanja dari foto struk dipecah per item ke kategorinya masing-masing. Tekan kategori untuk memfilter.',
+                  title: context.l10n.financeSpendingByCat,
+                  info: context.l10n.financeSpendingByCatInfo,
                   child: CategoryDonut(s.spendingByCat, onTap: onCat),
                 ),
               if (s.budgets.isNotEmpty)
                 DashCard(
-                  title: 'Anggaran',
-                  info: 'Terpakai dibanding anggaran bulanan; disesuaikan dengan panjang periode.',
+                  title: context.l10n.financeBudget,
+                  info: context.l10n.financeBudgetInfo,
                   child: BudgetBars(s.budgets),
                 ),
               if (s.spending > 0) ...[
-                DashCard(title: 'Kebutuhan vs keinginan', child: NeedWantBar(s.needWant)),
+                DashCard(title: context.l10n.financeNeedWant, child: NeedWantBar(s.needWant)),
                 DashCard(
-                  title: 'Kalender pengeluaran',
-                  info: 'Makin gelap, makin besar pengeluaran hari itu. Tekan kotak untuk nominalnya.',
+                  title: context.l10n.financeSpendCalendar,
+                  info: context.l10n.financeSpendCalendarInfo,
                   child: SpendHeatmap(daily: s.daily, from: from, to: to),
                 ),
                 DashCard(
-                  title: 'Pola hari',
-                  info: 'Total pengeluaran per hari dalam seminggu; akhir pekan ditandai lebih pekat.',
+                  title: context.l10n.financeDayPattern,
+                  info: context.l10n.financeDayPatternInfo,
                   child: WeekdayBars(s.weekday),
                 ),
               ],
               if (s.topMerchants.isNotEmpty)
                 DashCard(
-                  title: 'Toko teratas',
+                  title: context.l10n.financeTopMerchants,
                   child: MiniTable(
-                    header: const ['Toko', 'Transaksi', 'Total'],
+                    header: [context.l10n.financeHeaderShop, context.l10n.financeHeaderTransactions, context.l10n.financeHeaderTotal],
                     rows: [
                       for (final m in s.topMerchants)
-                        [Text(m.name, overflow: TextOverflow.ellipsis), Text('${m.count}×'), Text(rupiah(m.total))],
+                        [Text(m.name, overflow: TextOverflow.ellipsis), Text('${m.count}×'), Text(context.money(m.total))],
                     ],
                   ),
                 ),
               if (s.biggest.isNotEmpty)
                 DashCard(
-                  title: 'Pengeluaran terbesar',
+                  title: context.l10n.financeBiggest,
                   child: MiniTable(
-                    header: const ['Transaksi', 'Tanggal', 'Nominal'],
+                    header: [context.l10n.financeHeaderTransactions, context.l10n.financeHeaderDate, context.l10n.financeHeaderAmount],
                     rows: [
-                      for (final t in s.biggest) [_CatLabel(t), Text(dayLabel(t.day)), Text(rupiah(t.amount))],
+                      for (final t in s.biggest) [_CatLabel(t, label: txnTitle(t)), Text(dayLabel(context, t.day)), Text(context.money(t.amount))],
                     ],
                     onTap: (i) {
                       final id = _idOf(s.biggest[i]);
@@ -432,24 +458,24 @@ class _Summary extends StatelessWidget {
                 ),
               if (s.recurring.isNotEmpty)
                 DashCard(
-                  title: 'Tagihan & langganan rutin',
-                  info: 'Toko yang ditagih di 2 bulan berbeda atau lebih dengan nominal yang mirip (±10%), dari semua catatan.',
+                  title: context.l10n.financeRecurring,
+                  info: context.l10n.financeRecurringInfo,
                   child: MiniTable(
-                    header: const ['Toko', 'Bulan', 'Per bulan'],
+                    header: [context.l10n.financeHeaderShop, context.l10n.financeHeaderMonth, context.l10n.financeHeaderPerMonth],
                     rows: [
                       for (final r in s.recurring)
                         [
                           Text(r.merchant, overflow: TextOverflow.ellipsis),
                           Text('${r.months}'),
-                          Text(rupiah(r.amount)),
+                          Text(context.money(r.amount)),
                         ],
                     ],
                   ),
                 ),
               if (s.shown.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text('Tidak ada transaksi di periode & filter ini.', textAlign: TextAlign.center),
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text(context.l10n.financeNoTxnsInPeriod, textAlign: TextAlign.center),
                 ),
             ],
           ),
@@ -460,15 +486,16 @@ class _Summary extends StatelessWidget {
 }
 
 class _CatLabel extends StatelessWidget {
-  const _CatLabel(this.t);
+  const _CatLabel(this.t, {required this.label});
   final Txn t;
+  final String label;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
       Icon(catIcon(t.cat), size: 16, color: catColor(t.cat)),
       const SizedBox(width: 8),
-      Expanded(child: Text(txnTitle(t), overflow: TextOverflow.ellipsis)),
+      Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
     ],
   );
 }
@@ -492,7 +519,7 @@ class _Records extends StatelessWidget {
             backgroundColor: t.colorScheme.surfaceContainerHighest,
             child: const Icon(TablerIcons.receipt, size: 20),
           ),
-          title: const Shimmer(child: Text('Membaca struk…')),
+          title: Shimmer(child: Text(context.l10n.financeReadingReceipt)),
         ),
     ];
     final spentOn = <String, int>{};
@@ -509,11 +536,11 @@ class _Records extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Row(
               children: [
-                Text(dayLabel(x.day), style: t.textTheme.labelLarge),
+                Text(dayLabel(context, x.day), style: t.textTheme.labelLarge),
                 const Spacer(),
                 if (total > 0)
                   Text(
-                    '-${rupiah(total)}',
+                    '-${context.money(total)}',
                     style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
               ],
@@ -532,9 +559,9 @@ class _Records extends StatelessWidget {
           title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(
             [
-              x.cat,
-              if (x.method != null) methods[x.method] ?? x.method!,
-              if (x.amount == 0) 'perlu dilengkapi',
+              catLabel(context, x.cat),
+              if (x.method != null) methodLabel(context, x.method!),
+              if (x.amount == 0) context.l10n.financeIncomplete,
             ].join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -553,7 +580,7 @@ class _Records extends StatelessWidget {
                   child: Icon(TablerIcons.receipt, size: 14, color: t.colorScheme.onSurfaceVariant),
                 ),
               Text(
-                '${x.income ? '+' : '-'}${rupiah(x.amount)}',
+                '${x.income ? '+' : '-'}${context.money(x.amount)}',
                 style: t.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: x.income ? incomeColor(t.brightness) : null,
@@ -566,11 +593,11 @@ class _Records extends StatelessWidget {
     }
     if (rows.isEmpty) {
       return ListView(
-        children: const [
+        children: [
           EmptyState(
             icon: TablerIcons.receipt,
-            title: 'Tidak ada transaksi',
-            body: 'Ubah periode atau filter, atau catat yang baru.',
+            title: context.l10n.financeNoTxnsTitle,
+            body: context.l10n.financeNoTxnsBody,
           ),
         ],
       );
@@ -615,3 +642,14 @@ class _FabChoice extends StatelessWidget {
     );
   }
 }
+
+/// A period's chip, in the user's language.
+String _periodLabel(BuildContext context, Period p) => switch (p) {
+  Period.today => context.l10n.financePeriodToday,
+  Period.week => context.l10n.financePeriodWeek,
+  Period.month => context.l10n.financePeriodMonth,
+  Period.lastMonth => context.l10n.financePeriodLastMonth,
+  Period.threeMonths => context.l10n.financePeriodThreeMonths,
+  Period.year => context.l10n.financePeriodYear,
+  Period.custom => context.l10n.financePeriodCustom,
+};
