@@ -59,7 +59,7 @@ Future<({FakeServer server, FakeGoogle google})> pumpMarket(
 
 void main() {
   testWidgets('lists the five tools with their state at 360 dp', (t) async {
-    await pumpMarket(t, tools: allTools(installed: {'calendar': true}, reconnect: {'gmail': 'reconnect'}, account: 'sora@gmail.com'));
+    await pumpMarket(t, tools: allTools(installed: {'calendar': true, 'gmail': true}, reconnect: {'gmail': 'reconnect'}, account: 'sora@gmail.com'));
 
     expect(find.widgetWithText(AppBar, 'Integrasi'), findsOneWidget);
     for (final name in ['Google Calendar', 'Google Sheets', 'Google Docs', 'Google Drive', 'Gmail']) {
