@@ -5,6 +5,7 @@ use crate::net::{get_json, post_json};
 use crate::{Host, Http};
 use serde_json::{json, Value};
 
+#[derive(Debug)]
 pub struct ToolOut {
     pub text: String,
     pub image: Option<Vec<u8>>,
@@ -12,12 +13,13 @@ pub struct ToolOut {
 }
 
 impl ToolOut {
-    fn text(text: impl Into<String>) -> Self {
+    pub(crate) fn text(text: impl Into<String>) -> Self {
         Self { text: text.into(), image: None, searches: 0 }
     }
 }
 
-pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
+/// The model's tools. `installed`: the Google tools the account installed (None = not known, offer none).
+pub fn specs(cfg: &Config, host: &dyn Host, installed: Option<&[String]>) -> Value {
     let f = |name: &str, desc: &str, params: Value| json!({"type": "function", "function": {"name": name, "description": desc, "parameters": params}});
     let q = |d: &str| json!({"type": "object", "properties": {"query": {"type": "string", "description": d}}, "required": ["query"]});
     let none = json!({"type": "object", "properties": {}});
@@ -58,6 +60,9 @@ pub fn specs(cfg: &Config, host: &dyn Host) -> Value {
         v.push(crate::finance::spec());
         v.push(crate::debts::spec());
         v.push(crate::sessions::spec());
+    }
+    if let Some(installed) = installed {
+        v.extend(crate::integrations::specs(installed));
     }
     v.extend(host.extra_tools());
     Value::Array(v)
@@ -149,6 +154,7 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
             });
             crate::lists::run_args(sync, host, args).map(ToolOut::text)
         }
+        name if crate::integrations::handles(name) => crate::integrations::run(cfg, http, host, name, args),
         _ => host.run_extra(name, args).map(ToolOut::text),
     }
 }
@@ -238,7 +244,7 @@ pub(crate) mod tests {
     }
 
     fn tool_names(h: &FakeHost) -> Vec<String> {
-        specs(&own_keys(), h).as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap().to_string()).collect()
+        specs(&own_keys(), h, None).as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap().to_string()).collect()
     }
 
     #[test]
@@ -251,7 +257,7 @@ pub(crate) mod tests {
 
     #[test]
     fn sumber_param_only_with_two_sources() {
-        let param = |h: &FakeHost| specs(&own_keys(), h)[0]["function"]["parameters"]["properties"]["sumber"].clone();
+        let param = |h: &FakeHost| specs(&own_keys(), h, None)[0]["function"]["parameters"]["properties"]["sumber"].clone();
         assert!(param(&FakeHost::default()).is_null());
         let two = FakeHost { cams: Some(vec!["kacamata", "webcam"]), ..Default::default() };
         assert_eq!(param(&two)["enum"], json!(["kacamata", "webcam"]));
@@ -273,7 +279,7 @@ pub(crate) mod tests {
     #[test]
     fn screen_is_its_own_tool_not_a_camera() {
         let h = FakeHost { cams: Some(vec!["kacamata", "webcam", "layar"]), ..Default::default() };
-        let s = specs(&own_keys(), &h);
+        let s = specs(&own_keys(), &h, None);
         let names: Vec<&str> = s.as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
         assert!(names.contains(&"lihat_layar"));
         let kamera = s.as_array().unwrap().iter().find(|t| t["function"]["name"] == "lihat_kamera").unwrap();
@@ -414,7 +420,7 @@ pub(crate) mod tests {
     #[test]
     fn tool_specs() {
         let names = |c: &Config| -> Vec<String> {
-            specs(c, &FakeHost::default()).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
+            specs(c, &FakeHost::default(), None).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
         assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "baca_halaman", "daftar", "akhiri_percakapan"]);
         let mut signed_in = own_keys();
@@ -422,7 +428,7 @@ pub(crate) mod tests {
         assert_eq!(names(&signed_in)[7..], ["kalender", "catatan", "keuangan", "hutang", "sesi_lama"], "calendar, notes and money only through the Sorarin server");
         let phone = |c: &Config| -> Vec<String> {
             let h = FakeHost { reader: true, ..Default::default() };
-            specs(c, &h).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
+            specs(c, &h, None).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
         assert!(phone(&signed_in).contains(&"baca_lampiran".to_string()), "a signed-in phone reads attachments");
         assert!(!phone(&own_keys()).contains(&"baca_lampiran".to_string()), "attachments live on the Sorarin server");

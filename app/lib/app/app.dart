@@ -71,6 +71,7 @@ class _SoraAppState extends State<SoraApp> {
     providers: [
       RepositoryProvider.value(value: s.auth),
       RepositoryProvider.value(value: s.calendar),
+      RepositoryProvider.value(value: s.integrations),
       RepositoryProvider.value(value: s.todo),
       RepositoryProvider.value(value: s.agenda),
       RepositoryProvider.value(value: s.notes),

@@ -10,6 +10,7 @@ pub mod claim;
 pub mod config;
 pub mod debts;
 pub mod finance;
+pub mod integrations;
 pub mod lists;
 pub mod llm_stream;
 pub mod memos;

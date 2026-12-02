@@ -157,6 +157,8 @@ pub struct Agent {
     file: Option<crate::attachments::ChatFile>,
     /// The conversation's title (`sessions::make_title`), made once after the first answer.
     title: Option<String>,
+    /// The Google tools the account installed (GET /integrations), fetched once a session and after a 409.
+    installed: Option<Vec<String>>,
 }
 
 /// One conversation lifted out of the agent (the assistant card's own talk runs meanwhile), put back whole.
@@ -179,7 +181,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None }
     }
 
     /// The last reply as `/sessions` keeps it (secrets read from notes as `[rahasia]`): what may leave the device
@@ -249,6 +251,8 @@ impl Agent {
         self.attached = None;
         self.file = None;
         self.title = None;
+        // a new conversation asks what is installed again: a tool installed in the Integrasi page shows up next talk
+        self.installed = None;
     }
 
     /// Starts over when the conversation is older than `SESSION_MAX`; true when it did.
@@ -266,6 +270,11 @@ impl Agent {
             .now()
             .map(|(t, o, z)| time::format(t, o, &z, "%A, %d %B %Y, pukul %H.%M %Z"))
             .unwrap_or_else(|| "tidak diketahui (jam perangkat belum tersinkron)".into());
+        // only when signed in: own-key devices have no Integrasi at all
+        let integrations: String = match (&self.installed, crate::calendar::agenda_url(&self.cfg).is_some()) {
+            (Some(list), true) => format!("\n{}", crate::integrations::prompt_line(list)),
+            _ => String::new(),
+        };
         format!(
             "Kamu {wake}, asisten AI buatan Atomik Labs. Gaya bicaramu ramah, hangat dan santai \
              seperti teman ngobrol: pakai \"aku\" dan \"kamu\", tidak kaku atau formal, boleh bercanda ringan. Jawab \
@@ -324,7 +333,7 @@ impl Agent {
              Jawaban akhir dibacakan dengan suara: ringkas, tanpa tabel atau daftar panjang.\n\
              Kalau tool gagal (hasilnya diawali ERROR): bilang singkat dengan bahasa sehari-hari, mis. \"Data \
              keuanganmu lagi nggak bisa dibuka, coba lagi nanti ya.\" JANGAN sebut kode error, status HTTP, URL, nama \
-             server/layanan atau istilah teknis lain, dan jangan ulang tool yang sama dalam satu jawaban.",
+             server/layanan atau istilah teknis lain, dan jangan ulang tool yang sama dalam satu jawaban.{integrations}",
             // the cached position only: an ordinary turn never starts a location request
             lokasi = match (host.location_cached(), town, &self.cfg.lokasi) {
                 (Some((lat, lon)), Some(t), _) => format!("{t} (GPS {lat:.5},{lon:.5})"),
@@ -350,7 +359,7 @@ impl Agent {
             messages.push(json!({"role": "system", "content": n}));
         }
         let llm = &self.cfg.llm;
-        let mut body = json!({"model": llm.model, "messages": messages, "tools": tools::specs(&self.cfg, host)});
+        let mut body = json!({"model": llm.model, "messages": messages, "tools": tools::specs(&self.cfg, host, self.installed.as_deref())});
         if let Some(t) = force {
             body["tool_choice"] = json!({"type": "function", "function": {"name": t}});
         }
@@ -471,6 +480,10 @@ impl Agent {
             host.event(Event::Log("🆕 percakapan baru (sesi sudah 1 jam)".into()));
         }
         self.catch_up(http, host);
+        // once a session (and again after a 409): what the account installed, so only those tools are offered
+        if self.installed.is_none() {
+            self.installed = crate::integrations::installed_ids(&self.cfg, http).ok();
+        }
         self.ended = false;
         let mark = self.history.len();
         let mut text = text;
@@ -490,7 +503,7 @@ impl Agent {
         // a slash command: its tool first when this device has it, else Sora is told (on this turn only)
         let (mut force, note) = match crate::slash::parse(&text) {
             Some((c, _)) => {
-                let offered = |t: &str| tools::specs(&self.cfg, host).as_array().is_some_and(|a| a.iter().any(|s| s["function"]["name"] == t));
+                let offered = |t: &str| tools::specs(&self.cfg, host, self.installed.as_deref()).as_array().is_some_and(|a| a.iter().any(|s| s["function"]["name"] == t));
                 match c.tool {
                     Some(t) if offered(t) => (Some(t), Some(format!("Perintah /{}: {}.", c.name, c.hint))),
                     Some(_) => (None, Some(format!("Perintah /{}: fitur ini tidak ada di perangkat ini; bilang ke pengguna dengan singkat bahwa ini hanya bisa dari HP.", c.name))),
@@ -550,6 +563,10 @@ impl Agent {
             for ((name, _, id), (r, dt)) in calls.iter().zip(results) {
                 host.event(Event::Log(format!("⏱ {name} {:.1} s", dt.as_secs_f32())));
                 tainted |= name == crate::attachments::TOOL && r.is_ok();
+                // not installed (or needs reconnecting, on another device): refetch before the next turn
+                if r.as_ref().err().is_some_and(|e| crate::integrations::needs_refresh(e)) {
+                    self.installed = None;
+                }
                 let result = match r {
                     Ok(o) => {
                         if o.searches > 0 {
@@ -1153,6 +1170,63 @@ mod tests {
         a.ask(&net, &FakeHost::default(), "hai".into(), &mut |_| {}).unwrap();
         a.save_session(&net, &FakeHost::default());
         assert!(net.sessions.lock().unwrap().is_empty());
+    }
+
+    /// The Sorarin server: `GET /integrations` says Sheets is installed and Gmail is not; scripted chat turns.
+    #[derive(Default)]
+    struct Market {
+        bodies: std::sync::Mutex<Vec<Value>>,
+        turns: std::sync::Mutex<Vec<Value>>,
+        gets: std::sync::Mutex<u32>,
+    }
+
+    impl Http for Market {
+        fn send(&self, _: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            if url.ends_with("/integrations") {
+                *self.gets.lock().unwrap() += 1;
+                let tools = json!({"tools": [{"id": "sheets", "installed": true}, {"id": "gmail", "installed": false}]});
+                return Ok((200, tools.to_string().into_bytes()));
+            }
+            if url.contains("/integrations/") {
+                // the sheets tool: this account's grant broke, so the server refuses and the app must refetch
+                return Ok((409, json!({"error": "needs reconnect", "code": "integration_needs_reconnect"}).to_string().into_bytes()));
+            }
+            if !url.ends_with("/chat/completions") {
+                return Ok((200, b"{}".to_vec()));
+            }
+            self.bodies.lock().unwrap().push(serde_json::from_slice(body).unwrap());
+            let reply = self.turns.lock().unwrap().remove(0);
+            Ok((200, json!({"choices": [{"message": reply}]}).to_string().into_bytes()))
+        }
+        fn stream_lines(&self, url: &str, h: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            let (status, reply) = self.send("POST", url, h, body)?;
+            line(&String::from_utf8_lossy(&reply));
+            Ok(status)
+        }
+    }
+
+    #[test]
+    fn integration_tools_follow_what_is_installed_and_a_409_refetches() {
+        let net = Market {
+            turns: std::sync::Mutex::new(vec![
+                call("s1", "sheets_create", json!({"title": "Pengeluaran", "rows": [["kopi", 18000]]})),
+                done("Spreadsheet-nya belum bisa dibuat, coba lagi nanti."),
+                done("Oke."),
+            ]),
+            ..Default::default()
+        };
+        let mut a = signed_in_agent();
+        a.ask(&net, &FakeHost::default(), "bikin spreadsheet pengeluaran".into(), &mut |_| {}).unwrap();
+        let bodies = net.bodies.lock().unwrap().clone();
+        let tools = bodies[0]["tools"].to_string();
+        assert!(tools.contains("sheets_create") && !tools.contains("gmail_draft"), "only the installed tool: {tools}");
+        let prompt = bodies[0]["messages"].to_string();
+        assert!(prompt.contains("Google Sheets") && prompt.contains("Belum dipasang: Google Calendar, Google Docs, Google Drive, Gmail"), "{prompt}");
+        assert!(!bodies[1]["tools"].to_string().contains("sheets_create"), "after the 409 this turn offers none");
+
+        a.ask(&net, &FakeHost::default(), "lagi".into(), &mut |_| {}).unwrap();
+        assert_eq!(*net.gets.lock().unwrap(), 2, "the next turn asks the server again");
+        assert!(net.bodies.lock().unwrap()[2]["tools"].to_string().contains("sheets_create"));
     }
 
     /// A host whose owner always cuts in.

@@ -1,0 +1,66 @@
+import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sora/core/network/api_client.dart';
+import 'package:sora/features/calendar/data/calendar_repository.dart';
+import 'package:sora/features/integrations/data/integrations_repository.dart';
+
+import 'fake_marketplace.dart';
+
+void main() {
+  test('load parses all five tools and their state', () async {
+    final server = FakeServer(allTools(installed: {'calendar': true}, reconnect: {'calendar': 'reconnect'}, account: 'sora@gmail.com'));
+    final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: FakeGoogle());
+    final tools = (await repo.load())!;
+    expect(tools.map((t) => t.id), ['calendar', 'sheets', 'docs', 'drive', 'gmail']);
+    expect(tools.first.installed, isTrue);
+    expect(tools.first.needsReconnect, isTrue);
+    expect(tools.first.account, 'sora@gmail.com');
+    expect(tools[1].installed, isFalse);
+    expect(tools[1].needsReconnect, isFalse, reason: 'a tool that is not installed cannot need reconnecting');
+  });
+
+  test('load is null when the server cannot be reached', () async {
+    final server = FakeServer(allTools())..fail = true;
+    final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: FakeGoogle());
+    expect(await repo.load(), isNull);
+  });
+
+  test('install asks Google for that tool\'s scope only', () async {
+    final google = FakeGoogle('server-auth-code');
+    final server = FakeServer(allTools());
+    final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: google);
+
+    for (final (id, scope) in [
+      ('calendar', calendarScope),
+      ('sheets', driveFileScope),
+      ('docs', driveFileScope),
+      ('drive', driveFileScope),
+      ('gmail', gmailSendScope),
+    ]) {
+      google.asked.clear();
+      server.calls.clear();
+      final r = (await repo.install(id))!;
+      expect(r.ok, isTrue, reason: id);
+      expect(google.asked.single, [scope], reason: '$id asks for one permission');
+      expect(server.calls.single, 'POST /integrations/$id/install');
+      expect(driveFileScope, isNot(contains('spreadsheets')), reason: 'Sheets and Docs use drive.file, not the sensitive scopes');
+    }
+  });
+
+  test('closing Google\'s screen installs nothing and is not an error', () async {
+    final server = FakeServer(allTools());
+    final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: FakeGoogle(null));
+    expect(await repo.install('gmail'), isNull);
+    expect(server.calls, isEmpty);
+  });
+
+  test('uninstall, sync offer and sync use their routes', () async {
+    final server = FakeServer(allTools(installed: {'calendar': true}))..localOnly = 3;
+    final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: FakeGoogle());
+    expect((await repo.uninstall('calendar')).ok, isTrue);
+    expect(server.calls, contains('DELETE /integrations/calendar'));
+    expect(await repo.localOnly(), 3);
+    expect(await repo.syncAgenda(), (2, 1));
+    expect(server.calls, contains('POST /agenda/sync'));
+  });
+}
