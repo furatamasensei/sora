@@ -25,7 +25,7 @@ void main() {
     expect(await repo.load(), isNull);
   });
 
-  test('install asks Google for that tool\'s scope only', () async {
+  test('install asks Google for that tool\'s scope plus openid and email', () async {
     final google = FakeGoogle('server-auth-code');
     final server = FakeServer(allTools());
     final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: google);
@@ -41,7 +41,7 @@ void main() {
       server.calls.clear();
       final r = (await repo.install(id))!;
       expect(r.ok, isTrue, reason: id);
-      expect(google.asked.single, [scope], reason: '$id asks for one permission');
+      expect(google.asked.single, [scope, 'openid', 'email'], reason: '$id asks for its permission and the account identity');
       expect(server.calls.single, 'POST /integrations/$id/install');
       expect(driveFileScope, isNot(contains('spreadsheets')), reason: 'Sheets and Docs use drive.file, not the sensitive scopes');
     }

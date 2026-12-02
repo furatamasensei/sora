@@ -705,8 +705,6 @@
   "serverErrorCalendarUnreachable": "O Google Calendar não respondeu. Tente de novo daqui a pouco.",
   "serverErrorCalendarNotConfigured": "O Google Calendar ainda não está configurado. Tente de novo mais tarde.",
   "serverErrorCalendarCodeRejected": "O Google recusou a conexão. Abra Integrações e tente de novo.",
-  "serverErrorCalendarConsentIncomplete": "O Google não deu ao Sora acesso completo à agenda. Remova o Sora da sua conta Google e conecte de novo em Integrações.",
-  "serverErrorCalendarConnectFailed": "Não conseguimos salvar a conexão da agenda. Abra Integrações e tente de novo.",
   "serverErrorInvalidQuery": "Digite o nome do lugar que você quer buscar.",
   "serverErrorPlacesNotConfigured": "A busca de lugares não está disponível agora. Tente buscar no mapa.",
   "serverErrorPlacesQuotaExceeded": "As buscas de lugares grátis deste mês acabaram. Tente buscar no mapa.",
@@ -789,6 +787,9 @@
   "integrationsSyncFailed": "Não deu para sincronizar desta vez. Tente de novo.",
   "serverErrorIntegrationUnknown": "Essa integração não está disponível. Abra Integrações para ver o que dá para instalar.",
   "serverErrorIntegrationGrantMissing": "O Google não deu ao Sora acesso duradouro. Remova o Sora da sua conta Google e instale de novo em Integrações.",
-  "serverErrorGoogleUnavailable": "O Google não respondeu. Tente de novo daqui a pouco.",
-  "serverErrorInvalidInput": "Não deu certo. Confira o que você digitou e tente de novo."
+  "serverErrorGoogleUnavailable": "O Google não respondeu, então nada mudou. Tente de novo daqui a pouco.",
+  "serverErrorInvalidInput": "Não deu certo. Confira o que você digitou e tente de novo.",
+  "serverErrorIntegrationNotConfigured": "Esta integração ainda não está configurada do nosso lado. Tente de novo mais tarde.",
+  "serverErrorIntegrationCodeRejected": "O Google recusou a conexão. Abra Integrações e tente de novo.",
+  "serverErrorIntegrationAccountMismatch": "O Sora já está conectado a outra conta Google. Remova as integrações em Integrações ou escolha a mesma conta."
 }

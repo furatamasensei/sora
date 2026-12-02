@@ -705,8 +705,6 @@
   "serverErrorCalendarUnreachable": "Google Calendarが応答していません。少し待ってからもう一度お試しください。",
   "serverErrorCalendarNotConfigured": "Google Calendarの設定がまだ整っていません。しばらくしてからもう一度お試しください。",
   "serverErrorCalendarCodeRejected": "Googleが接続を拒否しました。連携を開いて、もう一度お試しください。",
-  "serverErrorCalendarConsentIncomplete": "Soraにカレンダーの権限がすべて渡っていません。GoogleアカウントでSoraを解除してから、連携でもう一度接続してください。",
-  "serverErrorCalendarConnectFailed": "カレンダーの接続を保存できませんでした。連携を開いて、もう一度お試しください。",
   "serverErrorInvalidQuery": "場所の名前を入力して検索してください。",
   "serverErrorPlacesNotConfigured": "場所の検索は今使えません。地図から検索してみてください。",
   "serverErrorPlacesQuotaExceeded": "今月の無料の場所検索を使い切りました。地図から検索してみてください。",
@@ -789,6 +787,9 @@
   "integrationsSyncFailed": "今回は同期できませんでした。もう一度試してみてください。",
   "serverErrorIntegrationUnknown": "その連携は利用できません。連携を開いて、追加できるものを確認してください。",
   "serverErrorIntegrationGrantMissing": "GoogleがSoraに継続的なアクセスを渡していません。GoogleアカウントでSoraを解除してから、連携でもう一度追加してください。",
-  "serverErrorGoogleUnavailable": "Googleが応答していません。少し待ってからもう一度お試しください。",
-  "serverErrorInvalidInput": "うまくいきませんでした。入力内容を確認して、もう一度お試しください。"
+  "serverErrorGoogleUnavailable": "Googleが応答していないため、何も変更されていません。少し待ってからもう一度お試しください。",
+  "serverErrorInvalidInput": "うまくいきませんでした。入力内容を確認して、もう一度お試しください。",
+  "serverErrorIntegrationNotConfigured": "この連携はまだ準備が整っていません。しばらくしてからもう一度お試しください。",
+  "serverErrorIntegrationCodeRejected": "Googleが接続を受け付けませんでした。連携を開いて、もう一度お試しください。",
+  "serverErrorIntegrationAccountMismatch": "Soraはすでに別のGoogleアカウントと連携しています。連携を開いて今の連携をすべて解除するか、同じアカウントを選んでください。"
 }

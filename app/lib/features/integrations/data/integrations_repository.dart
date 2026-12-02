@@ -7,6 +7,9 @@ import '../../calendar/data/calendar_repository.dart' show calendarScope;
 const driveFileScope = 'https://www.googleapis.com/auth/drive.file';
 const gmailSendScope = 'https://www.googleapis.com/auth/gmail.send';
 
+/// Asked beside the tool's scope: the server reads the Google account from the id_token they produce.
+const identityScopes = ['openid', 'email'];
+
 /// Each tool asks Google for its own permission only (FR-003). Sheets and Docs work on the app's own files with
 /// drive.file, so they never need the sensitive spreadsheets/documents scopes.
 const integrationScopes = {
@@ -62,7 +65,7 @@ class IntegrationsRepository {
   Future<ApiResponse?> install(String id) async {
     final scope = integrationScopes[id];
     if (scope == null) return const ApiResponse(400, null);
-    final code = await _google.serverAuthCode([scope]);
+    final code = await _google.serverAuthCode([scope, ...identityScopes]);
     if (code == null) return null;
     return _api.send('POST', '/integrations/$id/install', body: {'code': code});
   }

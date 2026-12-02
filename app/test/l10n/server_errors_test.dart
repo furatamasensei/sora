@@ -37,6 +37,9 @@ void main() {
       'integration_needs_reconnect',
       'integration_scope_missing',
       'integration_file_unknown',
+      'integration_not_configured',
+      'integration_code_rejected',
+      'integration_account_mismatch',
       'langganan',
       'kuota',
     ]) {
@@ -45,7 +48,10 @@ void main() {
   });
 
   test('a code the server dropped has no text', () {
-    expect(serverErrorText(lookupAppLocalizations(const Locale('en')), 'calendar_not_connected'), isNull);
+    final en = lookupAppLocalizations(const Locale('en'));
+    for (final code in ['calendar_not_connected', 'calendar_connect_failed', 'calendar_consent_incomplete']) {
+      expect(serverErrorText(en, code), isNull, reason: code);
+    }
   });
 
   test('an unknown code has no text', () {
