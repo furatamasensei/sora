@@ -33,7 +33,12 @@ class AlarmTool extends PhoneTool {
     final h = (a['jam'] as num).toInt(), m = (a['menit'] as num).toInt();
     if (h < 0 || h > 23 || m < 0 || m > 59) throw 'jam/menit tidak valid';
     final days = alarmDays(((a['hari'] as List?) ?? const []).whereType<num>().map((d) => d.toInt()).toList());
-    await _channel.invokeMethod('set', {'hour': h, 'minute': m, 'label': a.text('label'), 'days': days});
+    try {
+      await _channel.invokeMethod('set', {'hour': h, 'minute': m, 'label': a.text('label'), 'days': days});
+    } on PlatformException {
+      // the phone's answer is a stable code; the model gets a sentence it can act on
+      throw 'No clock app on this phone to set the alarm.';
+    }
     final hhmm = '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
     return 'Alarm $hhmm dipasang${days.isEmpty ? '' : ' (berulang)'} di app Jam.';
   }

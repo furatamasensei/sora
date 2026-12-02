@@ -16,6 +16,7 @@ import '../../../core/config.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/shimmer.dart';
 import '../../../l10n/l10n.dart';
+import '../../../l10n/native_text.dart';
 import '../../../ui/voice/mic_waveform.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
@@ -323,7 +324,7 @@ class _Row extends StatelessWidget {
                           )
                         : m.status == ReplyStatus.failed
                         ? Text(
-                            m.text,
+                            nativeText(context.l10n, m.text),
                             key: const ValueKey('failed'),
                             style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error),
                           )

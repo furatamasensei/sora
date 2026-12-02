@@ -106,11 +106,11 @@ pub(super) fn stopped() {
     send("stopped", r, &t, "");
 }
 
-/// A turn that failed: a plain note for the user (never the technical error); the account's subscription or quota
-/// when the server refused it for that.
+/// A turn that failed: a code the app shows in the user's language (never the technical error), with the account's
+/// subscription or quota when the server refused it for that.
 pub(super) fn failed(err: &str) {
-    let note = sora_core::net::blocked(err).unwrap_or_else(|| "Maaf, Sora gagal menjawab. Coba kirim lagi.".into());
-    send("failed", with(|s| s.reply), &note, "");
+    let code = sora_core::net::refusal_code(err).unwrap_or_else(|| "error.chatFailed".into());
+    send("failed", with(|s| s.reply), &code, "");
 }
 
 /// Text mode or voice mode, as the hub sees it (voice mode ends on its own when the talk does).
