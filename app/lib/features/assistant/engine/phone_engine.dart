@@ -14,6 +14,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'package:universal_ble/universal_ble.dart' show AvailabilityState, UniversalBle;
 
+import 'package:sora/core/config.dart';
 import 'package:sora/features/assistant/engine/glasses_bridge.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/glasses/data/pair_feed.dart';
@@ -95,7 +96,8 @@ class PhoneEngine extends Engine {
     // This app is the phone, so it's online whenever it's drawing.
     const DeviceStatus(icon: TablerIcons.deviceMobile, label: 'HP', on: true),
     DeviceStatus(icon: TablerIcons.deviceDesktop, label: 'Komputer', on: _raw?.lanPeers.contains('laptop') ?? false),
-    DeviceStatus(icon: TablerIcons.eyeglass, label: 'Kacamata', on: _connected, detail: _status),
+    if (glassesEnabled)
+      DeviceStatus(icon: TablerIcons.eyeglass, label: 'Kacamata', on: _connected, detail: _status),
   ];
 
   @override
@@ -104,7 +106,7 @@ class PhoneEngine extends Engine {
   AvailabilityState _bt = AvailabilityState.unknown;
 
   @override
-  List<Capability> get capabilities => phoneCapabilities(_perms, _bt);
+  List<Capability> get capabilities => withoutGlasses(phoneCapabilities(_perms, _bt));
 
   @override
   Future<void> refreshPermissions() async {
@@ -159,17 +161,18 @@ class PhoneEngine extends Engine {
     }
     await refreshPermissions();
     final s = _session;
-    if (s != null && _bridge == null && !holdStart && _perms['Mikrofon'] == true && _perms['Bluetooth'] == true) {
-      await start(s);
-    }
+    if (s != null && _bridge == null && !holdStart && _perms['Mikrofon'] == true && !_bluetoothMissing) await start(s);
   }
 
-  /// Foreground service (keeps working with the screen off), the glasses link and Sora's brain. Needs the mic and
-  /// Bluetooth; without them it only remembers the session for when they are granted.
+  /// The Bluetooth link to the glasses is all the glasses are for; while they are off sale it is never needed.
+  bool get _bluetoothMissing => glassesEnabled && _perms['Bluetooth'] != true;
+
+  /// Foreground service (keeps working with the screen off), the glasses link and Sora's brain. Needs the mic (and
+  /// Bluetooth, for the glasses); without them it only remembers the session for when they are granted.
   @override
   Future<void> start(String session) async {
     _session = session;
-    if (_bridge != null || _perms['Mikrofon'] != true || _perms['Bluetooth'] != true) return;
+    if (_bridge != null || _perms['Mikrofon'] != true || _bluetoothMissing) return;
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(channelId: 'sora', channelName: 'Sora tersambung'),
       iosNotificationOptions: const IOSNotificationOptions(),
@@ -185,20 +188,22 @@ class PhoneEngine extends Engine {
       notificationText: 'Sora siap',
     );
     final b = Bridge(deviceName: 'HP Android', tools: _tools.specs, run: _tools.run, log: (_) {}, verify: _verify);
-    // Linked to the glasses = they (or the laptop through them) are the brain; otherwise the phone listens.
-    b.status.stream.listen((s) {
-      // just linked: hand the glasses one fix to start with; later ones they ask for (`lokasi_sekarang`)
-      if (b.connected && !_connected) unawaited(_fixToGlasses(b));
-      _status = s;
-      _connected = b.connected;
-      notifyListeners();
-      PhoneCommandEar(on: !b.connected).sendSignalToRust();
-    });
     _bridge = b;
+    if (glassesEnabled) {
+      // Linked to the glasses = they (or the laptop through them) are the brain; otherwise the phone listens.
+      b.status.stream.listen((s) {
+        // just linked: hand the glasses one fix to start with; later ones they ask for (`lokasi_sekarang`)
+        if (b.connected && !_connected) unawaited(_fixToGlasses(b));
+        _status = s;
+        _connected = b.connected;
+        notifyListeners();
+        PhoneCommandEar(on: !b.connected).sendSignalToRust();
+      });
+    }
     notifyListeners();
     PhoneCommandStart(env: sessionEnv(session), tools: jsonEncode(_tools.specs)).sendSignalToRust();
     PhoneCommandEar(on: !b.connected).sendSignalToRust();
-    unawaited(b.start());
+    if (glassesEnabled) unawaited(b.start());
   }
 
   /// One fix for the glasses, no stream: the location icon shows only while it is taken.
@@ -235,9 +240,12 @@ class PhoneEngine extends Engine {
       : '$_status\nHP sendiri yang mendengarkan "${_raw?.wake ?? 'sora'}" sampai kacamata dekat lagi.';
 
   @override
-  String get blocked => _perms.isNotEmpty && (_perms['Mikrofon'] != true || _perms['Bluetooth'] != true)
-      ? 'Izinkan mikrofon dan Bluetooth di menu Perangkat & izin.'
-      : '';
+  String get blocked {
+    if (_perms.isEmpty || (_perms['Mikrofon'] == true && !_bluetoothMissing)) return '';
+    return glassesEnabled
+        ? 'Izinkan mikrofon dan Bluetooth di menu Perangkat & izin.'
+        : 'Izinkan mikrofon di menu Perangkat & izin.';
+  }
 
   @override
   bool get glassesListening => _connected && view != null && !view!.ear;

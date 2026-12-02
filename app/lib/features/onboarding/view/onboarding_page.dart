@@ -1,5 +1,5 @@
 // First use, on every device: Sora's orb stays put and speaks each step (prerecorded clips, no tokens); only the
-// text and buttons below it slide. welcome → info → each missing permission (the engine's) → voice → glasses → done.
+// text and buttons below it slide. welcome → info → each missing permission (the engine's) → voice → done.
 import 'dart:io' show Platform;
 import 'dart:typed_data';
 
@@ -12,6 +12,7 @@ import 'package:permission_handler/permission_handler.dart' show openAppSettings
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/core/analytics.dart';
+import 'package:sora/core/config.dart';
 import 'package:sora/ui/voice/orb_size.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/assist_bridge.dart';
@@ -21,7 +22,7 @@ import 'package:sora/ui/voice/voice_ring.dart';
 /// Per permission: Sora's clip (`assets/onboarding/<clip>.pcm`), also the shape the orb takes (`ringShapes`).
 const _permClip = {
   'Mikrofon': 'mic',
-  'Bluetooth': 'bluetooth',
+  if (glassesEnabled) 'Bluetooth': 'bluetooth',
   'Lokasi': 'location',
   'Notifikasi app': 'notif',
   'Baca notifikasi (pesan)': 'notif_read',
@@ -33,10 +34,27 @@ const _permClip = {
 
 /// A phone can't work without these, so onboarding has no "Lewati" for them. A computer asks for no permission
 /// itself (macOS asks when the mic opens) and reaches the glasses over USB/WiFi too, so none is required there.
-final _required = Platform.isAndroid ? const {'Mikrofon', 'Bluetooth'} : const <String>{};
+final _required = Platform.isAndroid ? {'Mikrofon', if (glassesEnabled) 'Bluetooth'} : const <String>{};
 
-/// First use, one screen: Sora's orb stays put and speaks each step (prerecorded clips, no tokens);
-/// only the text and buttons below it slide. welcome → info → each missing permission → voice → glasses → done.
+/// The onboarding's steps, in order: welcome → info (when there is something to ask) → each missing permission →
+/// the phone's assistant → voice → glasses → done. The glasses step only exists while the glasses do.
+List<String> onboardingSteps({
+  required List<String> missing,
+  required bool permissionsOnly,
+  required bool android,
+}) => [
+  'welcome',
+  // nothing to ask for (a computer, usually): no "a few permissions first" step
+  if (missing.isNotEmpty) 'info',
+  ...missing,
+  if (android) 'assistant', // Sora as the phone's assistant (gesture over any app); skipped if it is
+  if (!permissionsOnly) 'voice',
+  // after voice: that step started the Bluetooth link the camera preview comes over
+  if (glassesEnabled && !permissionsOnly) 'glasses',
+  'done',
+];
+
+/// First use, one screen. The orb stays put and speaks each step; only the text and buttons below it slide.
 class Onboarding extends StatefulWidget {
   const Onboarding({super.key});
 
@@ -48,16 +66,11 @@ class _OnboardingState extends State<Onboarding> {
   late final Engine _engine = context.read<EngineCubit>().engine;
   // an account set up elsewhere (it has a voiceprint) only asks for what this device is missing
   late final bool _permissionsOnly = context.read<AppCubit>().state.permissionsOnly;
-  late final List<String> _steps = [
-    'welcome',
-    // nothing to ask for (a computer, usually): no "a few permissions first" step
-    if (_engine.setupSteps.isNotEmpty) 'info',
-    ..._engine.setupSteps,
-    if (Platform.isAndroid) 'assistant', // Sora as the phone's assistant (gesture over any app); skipped if it is
-    if (!_permissionsOnly) 'voice',
-    if (!_permissionsOnly) 'glasses', // after voice: that step started the Bluetooth link the camera preview comes over
-    'done',
-  ];
+  late final List<String> _steps = onboardingSteps(
+    missing: _engine.setupSteps,
+    permissionsOnly: _permissionsOnly,
+    android: Platform.isAndroid,
+  );
   int _i = 0;
   DateTime _talkingUntil = DateTime(0); // the clip playing ends then: the bottom glow follows it
   bool _recorded = false; // the voice step only ends after a recording actually ran
@@ -183,7 +196,7 @@ class _OnboardingState extends State<Onboarding> {
           t,
           title: 'Hai, aku Sora',
           body: body(
-            'Asisten suara di kacamata dan ${Platform.isAndroid ? 'HP-mu' : 'komputermu'}. Panggil "Sora", lalu bilang yang kamu mau.',
+            'Asisten pribadimu di ${Platform.isAndroid ? 'HP-mu' : 'komputermu'}. Panggil "Sora", lalu bilang yang kamu mau.',
           ),
           actions: [primary('Mulai', _next)],
         );

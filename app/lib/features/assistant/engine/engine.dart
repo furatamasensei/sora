@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:sora/core/config.dart';
 import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/ui/voice/voice_ring.dart' show VoiceRingState;
 
@@ -16,6 +17,10 @@ import 'sora_view.dart';
 export 'capability.dart';
 export 'device_status.dart';
 export 'sora_view.dart';
+
+/// [caps] without Bluetooth, which only the glasses link uses: nothing to ask for while they are off sale.
+List<Capability> withoutGlasses(List<Capability> caps) =>
+    glassesEnabled ? caps : [for (final c in caps) if (c.name != 'Bluetooth') c];
 
 abstract class Engine extends ChangeNotifier {
   SoraView? _view;

@@ -9,6 +9,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'package:universal_ble/universal_ble.dart' show AvailabilityState, UniversalBle;
 
+import 'package:sora/core/config.dart';
 import 'package:sora/features/assistant/engine/glasses_bridge.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/auth/data/session_token.dart';
@@ -69,18 +70,20 @@ class DesktopEngine extends Engine {
         publish(SoraView.fromDesktop(n));
       }),
     );
-    _subs.add(
-      UniversalBle.availabilityStream.listen((s) {
-        _bt = s;
-        notifyListeners();
-      }),
-    );
-    unawaited(
-      UniversalBle.getBluetoothAvailabilityState().then((s) {
-        _bt = s;
-        notifyListeners();
-      }, onError: (_) {}),
-    );
+    if (glassesEnabled) {
+      _subs.add(
+        UniversalBle.availabilityStream.listen((s) {
+          _bt = s;
+          notifyListeners();
+        }),
+      );
+      unawaited(
+        UniversalBle.getBluetoothAvailabilityState().then((s) {
+          _bt = s;
+          notifyListeners();
+        }, onError: (_) {}),
+      );
+    }
     _subs.add(VoiceprintSaved.rustSignalStream.listen((p) => _settings.push({'voiceprint': p.message.json})));
     _subs.add(PhotoBlob.rustSignalStream.listen((p) => photos[p.message.id] = p.binary));
     _subs.add(ScanBlob.rustSignalStream.listen((p) => _feed.scan.value = (p.message.w, p.message.h, p.binary)));
@@ -108,16 +111,17 @@ class DesktopEngine extends Engine {
       DeviceStatus(icon: TablerIcons.deviceMobile, label: 'HP', on: v?.phoneLinked ?? false),
       // This app is the computer, so it's online whenever it's drawing.
       const DeviceStatus(icon: TablerIcons.deviceDesktop, label: 'Komputer', on: true),
-      DeviceStatus(
-        icon: TablerIcons.eyeglass,
-        label: 'Kacamata',
-        on: v?.linkState == 'ok' || (_bridge?.connected ?? false),
-        detail: v?.presenceRssi != null
-            ? '${v!.presenceRssi!.round()} dBm'
-            : _btStatus.isEmpty
-            ? null
-            : _btStatus,
-      ),
+      if (glassesEnabled)
+        DeviceStatus(
+          icon: TablerIcons.eyeglass,
+          label: 'Kacamata',
+          on: v?.linkState == 'ok' || (_bridge?.connected ?? false),
+          detail: v?.presenceRssi != null
+              ? '${v!.presenceRssi!.round()} dBm'
+              : _btStatus.isEmpty
+              ? null
+              : _btStatus,
+        ),
     ];
   }
 
@@ -125,7 +129,7 @@ class DesktopEngine extends Engine {
   PairFeed? get pairFeed => _feed;
 
   @override
-  List<Capability> get capabilities => desktopCapabilities(raw, _bt);
+  List<Capability> get capabilities => withoutGlasses(desktopCapabilities(raw, _bt));
 
   @override
   Future<void> refreshPermissions() async {}
@@ -145,6 +149,7 @@ class DesktopEngine extends Engine {
     if (_started) return;
     _started = true;
     notifyListeners();
+    if (!glassesEnabled) return;
     final b = Bridge(
       deviceName: 'Komputer', // native/hub/src/desktop.rs keeps the HP icon off for this name
       tools: const [],
@@ -193,7 +198,7 @@ class DesktopEngine extends Engine {
 
   @override
   String get blocked => raw != null && raw!.mics.isEmpty
-      ? 'Komputer ini tidak punya mikrofon: Sora tidak bisa mendengar di sini. Ketik pesan, atau pakai kacamata.'
+      ? 'Komputer ini tidak punya mikrofon: Sora tidak bisa mendengar di sini. Ketik pesan saja.'
       : '';
 
   @override
@@ -230,10 +235,10 @@ class DesktopEngine extends Engine {
 
   @override
   List<SettingsSection> get extraSettings => [
-    SettingsSection('Kacamata lewat USB / WiFi', (c) => UsbSection(this)),
+    if (glassesEnabled) SettingsSection('Kacamata lewat USB / WiFi', (c) => UsbSection(this)),
     SettingsSection('Asisten di komputer', (c) => AssistantSection(this)),
-    SettingsSection('WiFi kacamata', (c) => WifiSection(this)),
-    SettingsSection('Bluetooth kacamata', (c) => BleSection(this)),
+    if (glassesEnabled) SettingsSection('WiFi kacamata', (c) => WifiSection(this)),
+    if (glassesEnabled) SettingsSection('Bluetooth kacamata', (c) => BleSection(this)),
   ];
 
   @override

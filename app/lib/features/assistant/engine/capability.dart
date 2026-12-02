@@ -26,14 +26,14 @@ class Capability {
 const capabilityWhy = {
   'Mikrofon': 'Mendengar panggilan "Sora" dan perintahmu.',
   'Speaker': 'Membacakan jawaban Sora.',
-  'Kamera': 'Melihat yang kamu tunjukkan saat kacamata tidak tersambung.',
+  'Kamera': 'Melihat yang kamu tunjukkan.',
   'Bluetooth': 'Tersambung ke kacamata.',
   'Lokasi': 'Mencari tempat terdekat dan memandu jalan.',
   'Notifikasi app': 'Menampilkan bahwa Sora sedang aktif di latar belakang.',
   'Baca notifikasi (pesan)': 'Membacakan pesan yang masuk saat kamu minta.',
   'Kontak': 'Menemukan orang yang kamu sebut untuk ditelepon atau dikirimi pesan.',
   'Telepon': 'Menelepon saat kamu minta.',
-  'Kalender': 'Mengatur agenda Google Calendar-mu dari HP, laptop, atau kacamata.',
+  'Kalender': 'Mengatur agenda Google Calendar-mu dari HP atau laptop.',
   'Tampil di atas app lain': 'Membuka Maps, musik, atau telepon saat HP di saku.',
 };
 
