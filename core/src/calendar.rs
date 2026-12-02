@@ -418,6 +418,7 @@ fn call(http: &dyn Http, key: &str, offset: i32, method: &str, url: &str, body: 
         ("Authorization", auth.as_str()),
         ("User-Agent", crate::net::UA),
         ("Content-Type", "application/json"),
+        ("Accept", "application/json"),
         ("X-Timezone-Offset", tz.as_str()),
     ];
     let body = body.map(|b| b.to_string().into_bytes()).unwrap_or_default();
@@ -762,6 +763,7 @@ mod tests {
     impl Http for AgendaSrv {
         fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
             assert!(headers.contains(&("Authorization", "Bearer tok")));
+            assert!(headers.contains(&("Accept", "application/json")));
             let body_str = String::from_utf8_lossy(body).into_owned();
             let hdrs: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
             self.seen.lock().unwrap().push((method.into(), url.into(), hdrs, body_str));

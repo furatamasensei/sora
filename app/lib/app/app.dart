@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -42,8 +43,8 @@ class _SoraAppState extends State<SoraApp> {
   @override
   void initState() {
     super.initState();
-    // a refused session anywhere signs in again
-    s.api.onUnauthorized = _app.signOut;
+    // a refused session anywhere (an old token after a server update) is renewed with no UI when possible
+    s.api.onUnauthorized = () => unawaited(_app.sessionRefused());
     // no active subscription → the subscribe screen; the period's quota used up → said once, plainly
     s.api.onUnsubscribed = () {
       s.analytics.event('refused', {'reason': 'subscription'});
@@ -84,10 +85,10 @@ class _SoraAppState extends State<SoraApp> {
         BlocProvider.value(value: _engine),
         BlocProvider(create: (_) => ThemeCubit()),
       ],
-      // Rust says the session was refused (an AI call got a 401): sign in again
+      // Rust says the session was refused (an AI call got a 401): renew it, else sign in again
       child: BlocListener<EngineCubit, EngineState>(
         listenWhen: (a, b) => (b.view?.signedOut ?? false) && !(a.view?.signedOut ?? false),
-        listener: (context, _) => _app.signOut(),
+        listener: (context, _) => unawaited(_app.sessionRefused()),
         child: BlocBuilder<ThemeCubit, ThemeMode>(
           builder: (context, mode) => MaterialApp.router(
             title: 'Sora',

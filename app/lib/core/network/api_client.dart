@@ -19,8 +19,10 @@ class ApiResponse {
 
   bool get ok => status >= 200 && status < 300;
 
-  /// The server's `{"error": …}`, or a fallback with the status.
-  String get error => (data is Map ? (data as Map)['error'] as String? : null) ?? (status == 0 ? 'tidak ada koneksi' : 'server menolak ($status)');
+  /// The server's `{"error": …}` (hand-built refusals) or `{"message": …}` (the framework's own), or a fallback
+  /// with the status.
+  String get error => (data is Map ? ((data as Map)['error'] ?? (data as Map)['message']) as String? : null) ??
+      (status == 0 ? 'tidak ada koneksi' : 'server menolak ($status)');
 }
 
 /// The quota refusal as the user reads it (mirrors core's `net::blocked`, which the devices speak).
@@ -40,6 +42,8 @@ class ApiClient {
           baseUrl: baseUrl,
           connectTimeout: const Duration(seconds: 20),
           receiveTimeout: const Duration(seconds: 30),
+          // the server answers a refusal as JSON (`error` or `message`), never an HTML page
+          headers: const {'Accept': 'application/json'},
           // every status comes back as a response; only a missing reply throws
           validateStatus: (_) => true,
         ),
@@ -100,15 +104,16 @@ class ApiClient {
     }
   }
 
-  /// A signed-in write (POST, PUT, PATCH, DELETE) with a JSON body; never cached.
-  Future<ApiResponse> send(String method, String path, {Object? body}) async {
+  /// A signed-in write (POST, PUT, PATCH, DELETE) with a JSON body; never cached. `receiveTimeout` is for the
+  /// routes the server itself lets run longer than 30 s (a Google Calendar sync: 2 minutes).
+  Future<ApiResponse> send(String method, String path, {Object? body, Duration? receiveTimeout}) async {
     final auth = await _auth();
     if (auth == null) return const ApiResponse(401, null);
     final headers = {
       ...auth,
       'X-Timezone-Offset': '${DateTime.now().timeZoneOffset.inSeconds}',
     };
-    return _seen(await _request(method, path, body: body, headers: headers));
+    return _seen(await _request(method, path, body: body, headers: headers, receiveTimeout: receiveTimeout));
   }
 
   /// A signed-in upload of raw bytes (`POST`), never cached; the name goes URL-encoded in `X-Name`.
@@ -140,12 +145,16 @@ class ApiClient {
   Future<ApiResponse> public(String method, String path, {Object? body, Map<String, String> headers = const {}}) =>
       _request(method, path, body: body, headers: headers);
 
-  Future<ApiResponse> _request(String method, String path, {Object? body, required Map<String, String> headers}) async {
+  Future<ApiResponse> _request(String method, String path, {Object? body, required Map<String, String> headers, Duration? receiveTimeout}) async {
     try {
       final r = await _dio.request<Object?>(
         path,
         data: body,
-        options: _cache.copyWith(policy: CachePolicy.noCache).toOptions().copyWith(method: method, headers: headers),
+        options: _cache.copyWith(policy: CachePolicy.noCache).toOptions().copyWith(
+          method: method,
+          headers: headers,
+          receiveTimeout: receiveTimeout,
+        ),
       );
       return ApiResponse(r.statusCode ?? 0, r.data);
     } on DioException {

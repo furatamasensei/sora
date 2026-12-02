@@ -207,6 +207,26 @@ class AppCubit extends Cubit<AppState> {
     if (speak is bool) _engine.setSpeak(speak);
   }
 
+  bool _renewing = false;
+
+  /// The server refused the session token (every old one after a server update): the Google account already on the
+  /// phone signs in again with no UI, so nobody types anything. A computer (no Google Sign-In plugin) has no account
+  /// to reuse and goes to the login page as before.
+  Future<void> sessionRefused() async {
+    if (state.phase == AppPhase.signedOut || _renewing) return;
+    _renewing = true;
+    try {
+      final t = await _auth.renewSession();
+      if (t == null) {
+        await signOut();
+      } else if (!isClosed) {
+        await _signedIn(t);
+      }
+    } finally {
+      _renewing = false;
+    }
+  }
+
   /// The session is gone (signed out, or refused by the server): back to the login page.
   Future<void> signOut() async {
     if (state.phase == AppPhase.signedOut) return;

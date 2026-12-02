@@ -129,6 +129,20 @@ void main() {
     expect(quota, ['Kuota Sora bulan ini sudah habis. Terisi lagi tanggal 31 Desember.']);
   });
 
+  test('every request asks for JSON; the error text is `error`, else `message`', () async {
+    await api.get('/notes');
+    await api.send('PUT', '/notes', body: {'todo': ['a']});
+    expect(server.lastHeaders['GET /notes']?['Accept'], 'application/json');
+    expect(server.lastHeaders['PUT /notes']?['Accept'], 'application/json');
+
+    // the framework's own errors (no JSON wanted before) say `message`; hand-built ones still say `error`
+    ApiClient says(int status, String body) =>
+        ApiClient(sessions: MemSessions('t'), cacheStore: MemCacheStore(), adapter: _Says(status, body));
+    expect((await says(422, '{"message":"field model wajib diisi"}').send('POST', '/attachments', body: {})).error, 'field model wajib diisi');
+    expect((await says(402, '{"error":"kuota habis","kode":"kuota"}').send('POST', '/x', body: {})).error, 'kuota habis');
+    expect((await says(503, '{}').send('POST', '/notes', body: {})).error, 'server menolak (503)');
+  });
+
   test('clearCache forgets the previous account', () async {
     await api.get('/notes');
     await api.clearCache();

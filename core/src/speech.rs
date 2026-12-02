@@ -22,7 +22,7 @@ pub fn transcribe_scored(http: &dyn Http, e: &Endpoint, pcm: &[i16], prompt: Opt
     let wav = protocol::wav(&pcm.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>());
     let (ct, body) = multipart(&fields, ("file", "audio.wav", "audio/wav", &wav));
     let auth = format!("Bearer {}", e.key);
-    let v = json_reply(&url, http.send("POST", &url, &[("Authorization", &auth), ("User-Agent", UA), ("Content-Type", &ct)], &body))?;
+    let v = json_reply(&url, http.send("POST", &url, &[("Authorization", &auth), ("User-Agent", UA), ("Accept", "application/json"), ("Content-Type", &ct)], &body))?;
     Ok((v["text"].as_str().unwrap_or("").trim().to_string(), scores(&v), v["language"].as_str().unwrap_or("").to_string()))
 }
 
@@ -39,7 +39,7 @@ pub fn transcribe_file(http: &dyn Http, e: &Endpoint, bytes: &[u8], filename: &s
     let fields = [("model", e.model.as_str()), ("response_format", "verbose_json"), ("temperature", "0")];
     let (ct, body) = multipart(&fields, ("file", filename, mime, bytes));
     let auth = format!("Bearer {}", e.key);
-    let v = json_reply(&url, http.send("POST", &url, &[("Authorization", &auth), ("User-Agent", UA), ("Content-Type", &ct)], &body))?;
+    let v = json_reply(&url, http.send("POST", &url, &[("Authorization", &auth), ("User-Agent", UA), ("Accept", "application/json"), ("Content-Type", &ct)], &body))?;
     Ok(v["text"].as_str().unwrap_or("").trim().to_string())
 }
 
@@ -92,7 +92,7 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
     let (mut said, mut failed, mut err_body) = (String::new(), false, String::new());
     let status = http.stream_lines(
         &url,
-        &[("Authorization", &auth), ("User-Agent", UA), ("Content-Type", "application/json")],
+        &[("Authorization", &auth), ("User-Agent", UA), ("Content-Type", "application/json"), ("Accept", "application/json")],
         body.to_string().as_bytes(),
         &mut |line| {
             if host.cancelled() {

@@ -47,6 +47,9 @@ class _FakeGoogleAuth implements GoogleAuth {
   Future<Profile?> quietProfile() async => null;
 
   @override
+  Future<GoogleIdentity?> quietSignIn() async => null;
+
+  @override
   Future<GoogleIdentity> signIn() => throw UnimplementedError();
 
   @override

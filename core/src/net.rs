@@ -7,7 +7,7 @@ pub const UA: &str = "sora/0.1";
 
 pub fn post_json(http: &dyn Http, url: &str, key: &str, extra: &[(&str, &str)], body: &Value) -> Result<Value, String> {
     let auth = format!("Bearer {key}");
-    let mut h = vec![("Authorization", auth.as_str()), ("User-Agent", UA), ("Content-Type", "application/json")];
+    let mut h = vec![("Authorization", auth.as_str()), ("User-Agent", UA), ("Content-Type", "application/json"), ("Accept", "application/json")];
     h.extend_from_slice(extra);
     json_reply(url, http.send("POST", url, &h, body.to_string().as_bytes()))
 }
@@ -15,7 +15,7 @@ pub fn post_json(http: &dyn Http, url: &str, key: &str, extra: &[(&str, &str)], 
 pub fn get_json(http: &dyn Http, url: &str, query: &[(&str, &str)]) -> Result<Value, String> {
     let q: Vec<String> = query.iter().map(|(k, v)| format!("{}={}", encode(k), encode(v))).collect();
     let full = if q.is_empty() { url.to_string() } else { format!("{url}?{}", q.join("&")) };
-    json_reply(url, http.send("GET", &full, &[("User-Agent", UA)], &[]))
+    json_reply(url, http.send("GET", &full, &[("User-Agent", UA), ("Accept", "application/json")], &[]))
 }
 
 pub fn json_reply(url: &str, r: Result<(u16, Vec<u8>), String>) -> Result<Value, String> {
