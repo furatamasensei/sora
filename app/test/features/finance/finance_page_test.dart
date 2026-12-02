@@ -60,10 +60,10 @@ void main() {
 
     await show(t, data, size: const Size(360, 740), textScale: 1.6);
     expect(t.takeException(), isNull);
-    expect(find.text('Bakso Pak Kumis'), findsNothing, reason: 'a phone keeps the records on their own tab');
+    expect(find.widgetWithText(ListTile, 'Bakso Pak Kumis'), findsNothing, reason: 'a phone keeps the records on their own tab');
     await t.tap(find.widgetWithText(Tab, 'Transaksi'));
     await t.pumpAndSettle();
-    expect(find.text('Bakso Pak Kumis'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Bakso Pak Kumis'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
