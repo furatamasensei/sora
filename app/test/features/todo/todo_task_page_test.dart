@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/todo/bloc/todo_list_cubit.dart';
 import 'package:sora/features/todo/data/todo_item.dart';
 import 'package:sora/features/todo/view/todo_task_page.dart';
@@ -57,7 +58,14 @@ void main() {
         GoRoute(path: '/todo/task', builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs)),
       ],
     );
-    await t.pumpWidget(MaterialApp.router(routerConfig: router));
+    await t.pumpWidget(
+      MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
+      ),
+    );
     await t.tap(find.text('buka'));
     await t.pumpAndSettle();
     return (cubit, calls);

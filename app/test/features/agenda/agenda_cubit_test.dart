@@ -468,7 +468,7 @@ void main() {
         location: 'Warteg',
       );
       expect(added, isTrue);
-      expect(c.state.message, AgendaCubit.savedMessage);
+      expect(c.state.message, AgendaMessage.saved);
       final newId = c.state.events.keys.firstWhere((k) => k != 'ag1' && k != 'ag2');
       expect(c.state.events[newId]?.title, 'Makan siang');
       expect(c.state.events[newId]?.end, DateTime(2026, 12, 2, 13, 0));
@@ -493,7 +493,7 @@ void main() {
       );
       expect(failed, isFalse);
       expect(c.state.events[newId]?.title, 'Makan malam');
-      expect(c.state.message, AgendaCubit.saveFailedMessage);
+      expect(c.state.message, AgendaMessage.saveFailed);
       await c.close();
     });
 
@@ -504,12 +504,12 @@ void main() {
       when(() => agendaRepo.delete('ag1')).thenAnswer((_) async => false);
       expect(await c.deleteEvent('ag1'), isFalse);
       expect(c.state.events.containsKey('ag1'), isTrue);
-      expect(c.state.message, AgendaCubit.deleteFailedMessage);
+      expect(c.state.message, AgendaMessage.deleteFailed);
 
       when(() => agendaRepo.delete('ag1')).thenAnswer((_) async => true);
       expect(await c.deleteEvent('ag1'), isTrue);
       expect(c.state.events.containsKey('ag1'), isFalse);
-      expect(c.state.message, AgendaCubit.deletedMessage);
+      expect(c.state.message, AgendaMessage.deleted);
       await c.close();
     });
 
@@ -533,7 +533,7 @@ void main() {
       when(() => todoRepo.update(any(), any())).thenAnswer((_) async => null);
       expect(await c.toggleTodo('_inbox', const ['Bayar listrik']), isFalse);
       expect(c.state.todos['_inbox']!.single.done, isFalse);
-      expect(c.state.message, AgendaCubit.saveFailedMessage);
+      expect(c.state.message, AgendaMessage.saveFailed);
       await c.close();
     });
 
@@ -559,7 +559,7 @@ void main() {
       expect(c.state.events['ag1']?.title, 'Meeting diedit di Google');
       expect(c.state.todos['_inbox']?.single.text, 'Bayar listrik PLN');
       expect(c.state.lastSync, 1764549999);
-      expect(c.state.message, AgendaCubit.syncedMessage);
+      expect(c.state.message, AgendaMessage.synced);
 
       when(() => agendaRepo.syncGoogle()).thenAnswer(
         (_) async => const AgendaSyncResult(AgendaSyncStatus.notConnected),
@@ -567,7 +567,7 @@ void main() {
       await c.syncNow();
       expect(c.state.syncing, isFalse);
       expect(c.state.connected, isFalse);
-      expect(c.state.message, AgendaCubit.notConnectedMessage);
+      expect(c.state.message, AgendaMessage.notConnected);
       await c.close();
     });
 
@@ -581,7 +581,7 @@ void main() {
 
       expect(await c.connectGoogle(), isTrue);
       expect(c.state.connected, isTrue);
-      expect(c.state.message, AgendaCubit.connectedMessage);
+      expect(c.state.message, AgendaMessage.connected);
       await c.close();
     });
   });

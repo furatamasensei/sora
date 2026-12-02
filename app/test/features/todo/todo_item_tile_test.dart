@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/todo/data/todo_item.dart';
 import 'package:sora/features/todo/view/widgets/todo_item_tile.dart';
 
@@ -8,6 +9,9 @@ void main() {
     var folds = 0, taps = 0;
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: ReorderableListView(
             onReorderItem: (_, _) {},

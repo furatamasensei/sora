@@ -11,6 +11,7 @@ import 'package:sora/core/network/api_client.dart';
 import 'package:sora/core/storage/session_store.dart';
 import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/agenda/view/agenda_page.dart';
+import 'package:sora/features/agenda/view/widgets/calendar_grid.dart';
 import 'package:sora/features/auth/data/google_auth.dart';
 import 'package:sora/features/auth/data/profile.dart';
 import 'package:sora/features/calendar/data/calendar_repository.dart';
@@ -155,7 +156,12 @@ Future<({
   bool connected = false,
   bool canConnectGoogle = true,
   DateTime? now,
+  Size size = const Size(800, 600),
+  double textScale = 1,
 }) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
   final server = _FakeServer(agenda: agenda, notes: notes, connected: connected);
   final api = ApiClient(sessions: _MemSessions(), cacheStore: MemCacheStore(), adapter: server);
   final google = _FakeGoogleAuth('server-auth-code');
@@ -174,7 +180,12 @@ Future<({
       ],
       child: MaterialApp(
         localizationsDelegates: flutterMaterialDelegates,
-        builder: (c, child) => withFlutterMaterial(c, child!),
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
+        builder: (c, child) => MediaQuery(
+          data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: withFlutterMaterial(c, child!),
+        ),
         home: AgendaPage(clock: clock, canConnectGoogle: canConnectGoogle),
       ),
     ),
@@ -208,7 +219,8 @@ void main() {
 
     expect(find.widgetWithText(AppBar, 'Agenda'), findsOneWidget);
     expect(find.text('Desember 2026'), findsOneWidget);
-    for (final wd in ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']) {
+    // Indonesian puts Sunday first in the CLDR data Material follows
+    for (final wd in ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']) {
       expect(find.text(wd), findsOneWidget);
     }
     // Monthly grid shows day 25 of December, weekly view starting Dec 1 will hide it.
@@ -363,5 +375,28 @@ void main() {
     expect(env.google.serverAuthCodeCalls, 0);
     expect(env.server.calls, isNot(contains('POST /calendar/connect')));
     expect(env.server.calls, isNot(contains('POST /agenda/sync')));
+  });
+
+  testWidgets('a computer window puts the month beside the day, with no overflow', (t) async {
+    await _pumpAgenda(t, size: const Size(1280, 800));
+
+    final grid = t.getRect(find.byType(CalendarGrid));
+    final day = t.getRect(find.text('Selasa, 1 Des 2026'));
+    expect(day.left, greaterThan(grid.right), reason: 'side by side on a wide window');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a phone stacks the month above the day, with no overflow', (t) async {
+    await _pumpAgenda(t, size: const Size(360, 740));
+
+    final grid = t.getRect(find.byType(CalendarGrid));
+    final day = t.getRect(find.text('Selasa, 1 Des 2026'));
+    expect(day.top, greaterThan(grid.bottom));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('large text on a phone still fits', (t) async {
+    await _pumpAgenda(t, size: const Size(360, 740), textScale: 1.6);
+    expect(t.takeException(), isNull);
   });
 }
