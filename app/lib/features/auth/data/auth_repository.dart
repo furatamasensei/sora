@@ -5,7 +5,6 @@ import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_store.dart';
 import 'google_auth.dart';
 import 'profile.dart';
-import 'session_token.dart';
 
 const loginQrPrefix = 'sorarin-login:';
 final _loginCode = RegExp(r'^[A-Za-z0-9_-]{43}$');
@@ -28,10 +27,22 @@ class AuthRepository {
   final GoogleAuth _google;
   final ProfileStore _profiles;
 
-  /// The saved session token, or null when there is none or it has (nearly) run out.
+  /// The saved session token, renewed quietly when it (nearly) ran out; null when there is none to use.
   Future<String?> savedSession() async {
     final t = await _sessions.read();
-    return t != null && !sessionExpired(t) ? t : null;
+    if (t == null) return null;
+    final exp = await _sessions.expiresAt();
+    // saved by an older app (no expiry beside it): renewing also brings it; offline, the server decides later
+    if (exp == null) return await renewSession() ?? t;
+    final fresh = DateTime.now().add(const Duration(days: 1)).isBefore(DateTime.fromMillisecondsSinceEpoch(exp * 1000));
+    return fresh ? t : renewSession();
+  }
+
+  /// Saves the session from the server's reply: the opaque token with the account id and expiry beside it.
+  Future<String> _save(Map<dynamic, dynamic> reply) async {
+    final token = reply['token'] as String;
+    await _sessions.write(token, account: reply['account'] as String?, expiresAt: (reply['expires_at'] as num?)?.toInt());
+    return token;
   }
 
   /// Google's account picker, then the server's session token (saved). Throws with a message to show.
@@ -40,9 +51,7 @@ class AuthRepository {
     await _profiles.write(id.profile);
     final r = await _api.public('POST', '/auth/google', body: {'id_token': id.idToken});
     if (!r.ok) throw r.error;
-    final token = (r.data as Map)['token'] as String;
-    await _sessions.write(token);
-    return token;
+    return _save(r.data as Map);
   }
 
   /// The session the server refused is traded for a new one from the Google account already on the phone, with no
@@ -51,11 +60,9 @@ class AuthRepository {
     final id = await _google.quietSignIn();
     if (id == null) return null;
     final r = await _api.public('POST', '/auth/google', body: {'id_token': id.idToken});
-    final token = r.ok && r.data is Map ? (r.data as Map)['token'] : null;
-    if (token is! String) return null;
+    if (!r.ok || r.data is! Map || (r.data as Map)['token'] is! String) return null;
     await _profiles.write(id.profile);
-    await _sessions.write(token);
-    return token;
+    return _save(r.data as Map);
   }
 
   bool get signInCancellable => _google.cancellable;
@@ -95,9 +102,7 @@ class AuthRepository {
     final b = r.data as Map;
     final (name, email) = ('${b['name'] ?? ''}', '${b['email']}');
     await _profiles.write(Profile(name.isEmpty ? email : name, email, b['photo'] as String?));
-    final token = b['token'] as String;
-    await _sessions.write(token);
-    return token;
+    return _save(b);
   }
 
   /// The phone approves a computer's code: that computer signs in to this account.
