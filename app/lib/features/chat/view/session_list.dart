@@ -4,6 +4,7 @@ import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/l10n.dart';
 import '../../home/view/widgets/home_drawer.dart' show DrawerTile;
 import '../bloc/chat_cubit.dart';
 import '../data/sessions_repository.dart';
@@ -58,7 +59,7 @@ class _SessionListState extends State<SessionList> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final s in list) ...[
-              if (groupOf(s.updated, DateTime.now()) case final g when g != group) ...[
+              if (groupOf(s.updated, DateTime.now(), context.l10n) case final g when g != group) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
                   child: Text(
@@ -84,12 +85,12 @@ class _SessionListState extends State<SessionList> {
 }
 
 /// The heading a conversation last active at `unix` (seconds) goes under.
-String groupOf(int unix, DateTime now) {
+String groupOf(int unix, DateTime now, AppLocalizations l10n) {
   final d = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
   final days = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
-  if (days <= 0) return 'Hari ini';
-  if (days == 1) return 'Kemarin';
-  if (days < 7) return '7 hari terakhir';
-  if (days < 30) return '30 hari terakhir';
-  return 'Lebih lama';
+  if (days <= 0) return l10n.chatSessionToday;
+  if (days == 1) return l10n.chatSessionYesterday;
+  if (days < 7) return l10n.chatSessionLast7Days;
+  if (days < 30) return l10n.chatSessionLast30Days;
+  return l10n.chatSessionOlder;
 }

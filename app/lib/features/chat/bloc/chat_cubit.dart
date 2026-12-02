@@ -101,7 +101,6 @@ class ChatCubit extends Cubit<ChatState> {
   void send(String text, {Attachment? attachment}) {
     var t = text.trim();
     if ((t.isEmpty && attachment == null) || state.writing) return;
-    if (t.isEmpty) t = attachment!.isImage ? 'Lihat foto ini.' : 'Lihat file ini.';
     emit(
       state.copyWith(
         messages: [
