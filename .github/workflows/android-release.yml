@@ -1,13 +1,14 @@
-# Builds the signed release bundle and uploads it to Play internal testing. Runs when a new `version:` in
-# app/pubspec.yaml lands on main (Play refuses a versionCode it has already seen); the GitHub Release step then tags
-# it (v1.0.0+9). Rerun a failed release with workflow_dispatch on main.
+# Builds the signed release bundle and uploads it to Play internal testing. Runs on every change under app/ that
+# lands on main: the bundle carries the pubspec's version name and the first versionCode no tag holds (Play refuses
+# one it has already seen), and the GitHub Release step tags it (v1.0.0+9). Rerun a failed release with
+# workflow_dispatch on main.
 # Runs on main, never on a tag: a cache saved by a tag run is visible to that tag only, so every release missed.
 name: android-release
 
 on:
   push:
     branches: [main]
-    paths: [app/pubspec.yaml]
+    paths: [app/**]
   workflow_dispatch:
 
 concurrency:
@@ -18,13 +19,12 @@ permissions:
   contents: write # the GitHub Release that keeps each version's notes
 
 jobs:
-  # a pubspec change without a new version (a dependency) stops here: the tag v<version> already exists
   version:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.v.outputs.tag }}
-      new: ${{ steps.v.outputs.new }}
+      build: ${{ steps.v.outputs.build }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,14 +34,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$(sed -n 's/^version: *//p' app/pubspec.yaml)"
+          case "$tag" in *+*) ;; *) tag="$tag+1" ;; esac
+          # a versionCode Play has already seen is refused: take the first free one, so a merge needs no bump
+          while gh api "repos/${{ github.repository }}/git/ref/tags/$tag" >/dev/null 2>&1; do
+            tag="${tag%+*}+$(( ${tag##*+} + 1 ))"
+          done
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if gh api "repos/${{ github.repository }}/git/ref/tags/$tag" >/dev/null 2>&1; then new=false; else new=true; fi
-          echo "new=$new" >> "$GITHUB_OUTPUT"
-          echo "### $tag new: $new" >> "$GITHUB_STEP_SUMMARY"
+          echo "build=${tag##*+}" >> "$GITHUB_OUTPUT"
+          echo "### $tag" >> "$GITHUB_STEP_SUMMARY"
 
   internal:
     needs: version
-    if: needs.version.outputs.new == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -123,8 +126,10 @@ jobs:
           f=$(ls "$PUB_CACHE"/hosted/pub.dev/rinf-*/cargokit/gradle/plugin.gradle)
           sed -i 's/compileSdkVersion.substring(8) as int/compileSdkVersion.substring(8).tokenize(".")[0] as int/' $f
           grep -q 'substring(8).tokenize(".")\[0\] as int' $f
-      # gradlew is gitignored (Flutter writes it): configure only, so the wrapper exists before the Gradle build
-      - run: flutter build apk --config-only
+      # gradlew is gitignored (Flutter writes it): configure only, so the wrapper exists before the Gradle build.
+      # The versionCode is the tag's build number: `--config-only` writes it to android/local.properties, which the
+      # Gradle plugin reads (FlutterPlugin.kt); the version name stays the pubspec's
+      - run: flutter build apk --config-only --build-number=${{ needs.version.outputs.build }}
         working-directory: app
       # arm64 + armv7 only (no x86 phones to serve); lint skipped: its release check crashes in url_launcher
       - name: Build bundle
