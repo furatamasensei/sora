@@ -16,6 +16,8 @@ Future<void> pump(WidgetTester t, Quota? q) async {
       value: repo,
       child: MaterialApp(
         localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         builder: (c, child) => withFlutterMaterial(c, child!),
         home: const Scaffold(body: UsageRow()),
       ),

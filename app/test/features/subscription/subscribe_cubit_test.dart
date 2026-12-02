@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sora/core/network/api_client.dart';
 import 'package:sora/features/subscription/bloc/subscribe_cubit.dart';
 import 'package:sora/features/subscription/data/play_store.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
@@ -16,7 +17,8 @@ class FakeStore implements SubscriptionStore {
   final completed = <String>[];
   String? buyer;
 
-  void bought(String token) => _purchases.add(StorePurchase(token: token, product: storeProduct, complete: () async => completed.add(token)));
+  void bought(String token) =>
+      _purchases.add(StorePurchase(token: token, product: storeProduct, complete: () async => completed.add(token)));
 
   @override
   Stream<StorePurchase> get purchases => _purchases.stream;
@@ -48,7 +50,7 @@ void main() {
 
   test('the purchase funnel reaches analytics', () async {
     final seen = RecordingAnalytics();
-    when(() => repo.verify('T1', storeProduct)).thenThrow(const SubscriptionError('pembelian ini milik akun lain'));
+    when(() => repo.verify('T1', storeProduct)).thenThrow(const SubscriptionError(ApiResponse(403, {})));
     when(() => repo.verify('OLD', storeProduct)).thenAnswer((_) async => const Quota(active: true, percent: 0));
     final c = SubscribeCubit(repo, store, onActive: () async => opened++, analytics: seen);
     await c.load();
@@ -57,7 +59,13 @@ void main() {
     await pumpEventQueue();
     await c.restore();
     await pumpEventQueue();
-    expect(seen.events, ['subscribe_view', 'subscribe_start', 'subscribe_failed', 'subscribe_restore', 'subscribe_success']);
+    expect(seen.events, [
+      'subscribe_view',
+      'subscribe_start',
+      'subscribe_failed',
+      'subscribe_restore',
+      'subscribe_success',
+    ]);
   });
 
   test('shows the price, buys as this account, and opens the app once the server confirms', () async {
@@ -74,11 +82,11 @@ void main() {
   });
 
   test('a purchase the server refuses stays uncompleted and says why', () async {
-    when(() => repo.verify('T1', storeProduct)).thenThrow(const SubscriptionError('pembelian ini milik akun lain'));
+    when(() => repo.verify('T1', storeProduct)).thenThrow(const SubscriptionError(ApiResponse(403, {})));
     final c = cubit();
     store.bought('T1');
     await pumpEventQueue();
-    expect((opened, c.state.error), (0, 'pembelian ini milik akun lain'));
+    expect((opened, c.state.refusal?.status), (0, 403));
     expect(store.completed, isEmpty);
   });
 
@@ -94,7 +102,7 @@ void main() {
     when(() => repo.quota()).thenAnswer((_) async => const Quota(active: false, percent: 0));
     final c = SubscribeCubit(repo, null, onActive: () async => opened++);
     await c.check();
-    expect((opened, c.state.error), (0, 'Belum ada langganan aktif di akun ini.'));
+    expect((opened, c.state.error), (0, SubscribeError.noneActive));
     when(() => repo.quota()).thenAnswer((_) async => const Quota(active: true, percent: 0));
     await c.check();
     expect(opened, 1);

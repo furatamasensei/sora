@@ -143,39 +143,47 @@ fn apply(hub: &mut Hub, c: UiCommand) {
     }
 }
 
+/// A code plus `|`-separated arguments; the app's `nativeText` turns it into the user's language
+/// (`app/lib/l10n/native_text.dart`). Never display text: the hub does not know the app's language.
 fn snapshot(v: &View) -> UiView {
     let (link_state, link_text) = match &v.link {
-        None => ("off", "tidak terhubung".to_string()),
-        Some(l) if !l.alive => ("wait", "port terbuka, firmware belum menjawab".to_string()),
-        Some(l) => ("ok", format!("online · ping {:.0} ms{}", l.ping_ms.unwrap_or(0.0), if l.wifi { " (WiFi)" } else { "" })),
+        None => ("off", "link.off".to_string()),
+        Some(l) if !l.alive => ("wait", "link.wait".to_string()),
+        Some(l) => (
+            "ok",
+            format!("link.{}|{:.0}", if l.wifi { "onlineWifi" } else { "online" }, l.ping_ms.unwrap_or(0.0)),
+        ),
     };
     let p = &v.presence;
     let presence_text = match p.state.as_str() {
-        "near" => format!("📶 kacamata dekat ({:.0} dBm)", p.rssi.unwrap_or(0.0)),
-        "away" => "🚶 di luar jangkauan: kacamata Sora mandiri".to_string(),
-        _ => format!("Bluetooth: {}", p.error.clone().unwrap_or_else(|| "memindai…".into())),
+        "near" => format!("presence.near|{:.0}", p.rssi.unwrap_or(0.0)),
+        "away" => "presence.away".to_string(),
+        _ => match &p.error {
+            Some(e) => format!("presence.error|{e}"),
+            None => "presence.scanning".to_string(),
+        },
     };
     let alive = v.link.as_ref().is_some_and(|l| l.alive);
     let (info_text, info_hint) = match (&v.info, alive) {
         (Some(i), true) => (
             format!(
-                "{} · {} · RAM bebas {} KB (min {} KB) · PSRAM {:.1} MB",
+                "info.ok|{}|{}|{}|{}|{:.1}",
                 i.temp_c.map_or("-".into(), |t| format!("{t:.0} °C")),
                 fmt_uptime(i.uptime_ms),
                 i.heap_free / 1024,
                 i.heap_min_free / 1024,
                 i.psram_free as f32 / 1048576.0
             ),
-            format!("{} · reset terakhir: {}", i.fw_version, i.reset_reason),
+            format!("info.hint|{}|{}", i.fw_version, i.reset_reason),
         ),
         _ => (String::new(), String::new()),
     };
     let a = &v.ai;
     let listen_text = match a.listen {
-        ListenView::Idle => format!("💤 Ucapkan \"{}\" lalu perintahmu", a.wake),
-        ListenView::Checking => "… memeriksa kata panggilan".into(),
-        ListenView::Awake => "🎙 Mendengarkan… bicara sekarang".into(),
-        ListenView::Busy => format!("⏳ {}", a.status.clone().unwrap_or("memproses…".into())),
+        ListenView::Idle => format!("listen.idle|{}", a.wake),
+        ListenView::Checking => "listen.checking".into(),
+        ListenView::Awake => "listen.awake".into(),
+        ListenView::Busy => format!("listen.busy|{}", a.status.clone().unwrap_or_default()),
     };
     UiView {
         ports: v.ports.clone(),
@@ -186,10 +194,7 @@ fn snapshot(v: &View) -> UiView {
         presence_state: p.state.clone(),
         presence_rssi: (p.state == "near").then_some(p.rssi).flatten().map(|r| r as f32),
         presence_text,
-        presence_hint: format!(
-            "Patokan: sinyal Bluetooth kacamata ≥ {:.0} dBm (PRESENCE_RSSI di .env) dan terdengar dalam 8 detik terakhir.",
-            p.threshold
-        ),
+        presence_hint: format!("presence.hint|{:.0}", p.threshold),
         mics: v.devices.mics.clone(),
         speakers: v.devices.speakers.clone(),
         cameras: v.devices.cameras.clone(),
@@ -207,7 +212,7 @@ fn snapshot(v: &View) -> UiView {
         listen_text,
         wake: a.wake.clone(),
         providers: a.providers.clone(),
-        cost_text: format!("Biaya sesi ini: ${:.4} (≈ Rp{:.0}) · Tavily {} pencarian", a.usd, a.usd * 16_500.0, a.searches),
+        cost_text: format!("cost|{:.4}|{:.0}|{}", a.usd, a.usd * 16_500.0, a.searches),
         standalone: a.standalone.clone(),
         has_tts: a.speak.is_some(),
         speak: a.speak.unwrap_or(false),
@@ -251,10 +256,10 @@ fn snapshot(v: &View) -> UiView {
             .collect(),
         wifi_scanning: v.wifi_scanning,
         wifi_text: match &v.wifi {
-            None | Some(WifiStatus::Disconnected) => "tidak terhubung".into(),
-            Some(WifiStatus::Connecting) => "menghubungkan…".into(),
-            Some(WifiStatus::Connected { ip, gateway, rssi }) => format!("terhubung · IP {ip} · gateway {gateway} · {rssi} dBm"),
-            Some(WifiStatus::Failed(e)) => format!("gagal — {e}"),
+            None | Some(WifiStatus::Disconnected) => "wifi.off".into(),
+            Some(WifiStatus::Connecting) => "wifi.connecting".into(),
+            Some(WifiStatus::Connected { ip, gateway, rssi }) => format!("wifi.ok|{ip}|{gateway}|{rssi}"),
+            Some(WifiStatus::Failed(e)) => format!("wifi.failed|{e}"),
         },
         ble: v.ble.iter().map(|d| BlePiece { addr: d.addr.clone(), name: d.name.clone().unwrap_or_default(), rssi: d.rssi as i32 }).collect(),
         ble_scanning: v.ble_scanning,

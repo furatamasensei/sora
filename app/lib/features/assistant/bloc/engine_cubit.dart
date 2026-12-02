@@ -38,7 +38,7 @@ class EngineState extends Equatable {
   /// The permissions still to ask for, in onboarding order.
   List<String> get setupSteps => [
     for (final c in capabilities)
-      if (c.state == CapState.needsPermission || c.state == CapState.denied) c.name,
+      if (c.state == CapState.needsPermission || c.state == CapState.denied) c.id,
   ];
 
   @override

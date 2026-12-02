@@ -3,13 +3,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
+import '../../../../l10n/l10n.dart';
 import '../../bloc/agenda_cubit.dart';
 import '../../data/agenda_event.dart';
 import 'calendar_grid.dart';
 
-/// Opens a bottom sheet to create or edit an [AgendaEvent].
+/// Opens a bottom sheet (a dialog on a computer) to create or edit an [AgendaEvent].
 Future<void> openEventSheet(
   BuildContext context,
   AgendaCubit cubit, {
@@ -17,13 +19,7 @@ Future<void> openEventSheet(
   DateTime? initialDate,
 }) {
   final sheet = _EventSheet(cubit: cubit, event: event, initialDate: initialDate);
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => sheet,
-  );
+  return showAdaptiveSheet<void>(context, builder: (_) => sheet);
 }
 
 class _EventSheet extends StatefulWidget {
@@ -38,15 +34,6 @@ class _EventSheet extends StatefulWidget {
 }
 
 class _EventSheetState extends State<_EventSheet> {
-  static const _reminderOptions = <(int?, String)>[
-    (null, 'Tidak ada'),
-    (0, 'Saat waktu mulai'),
-    (10, '10 menit sebelum'),
-    (15, '15 menit sebelum'),
-    (30, '30 menit sebelum'),
-    (60, '1 jam sebelum'),
-  ];
-
   late final TextEditingController _title = TextEditingController(text: widget.event?.title ?? '');
   late final TextEditingController _location = TextEditingController(text: widget.event?.location ?? '');
   late final TextEditingController _desc = TextEditingController(text: widget.event?.desc ?? '');
@@ -121,20 +108,18 @@ class _EventSheetState extends State<_EventSheet> {
     if (picked == null || !mounted) return;
     setState(() {
       _endTime = picked;
-      _timeError = _toMinutes(picked) <= _toMinutes(_startTime)
-          ? 'Waktu selesai harus setelah waktu mulai'
-          : null;
+      _timeError = _toMinutes(picked) <= _toMinutes(_startTime) ? context.l10n.agendaEndAfterStart : null;
     });
   }
 
   void _save() {
     final trimmedTitle = _title.text.trim();
     if (trimmedTitle.isEmpty) {
-      setState(() => _titleError = 'Judul wajib diisi');
+      setState(() => _titleError = context.l10n.agendaTitleRequired);
       return;
     }
     if (!_allDay && _toMinutes(_endTime) <= _toMinutes(_startTime)) {
-      setState(() => _timeError = 'Waktu selesai harus setelah waktu mulai');
+      setState(() => _timeError = context.l10n.agendaEndAfterStart);
       return;
     }
 
@@ -166,11 +151,12 @@ class _EventSheetState extends State<_EventSheet> {
   Future<void> _delete() async {
     final ev = widget.event;
     if (ev == null) return;
+    final l10n = context.l10n;
     final ok = await confirm(
       context,
-      title: 'Hapus agenda?',
-      body: '"${ev.title}" akan dihapus.',
-      action: 'Hapus',
+      title: l10n.agendaDeleteTitle,
+      body: l10n.agendaDeleteBody(ev.title),
+      action: l10n.agendaDelete,
     );
     if (!ok || !mounted) return;
     Navigator.pop(context);
@@ -181,14 +167,24 @@ class _EventSheetState extends State<_EventSheet> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final scheme = t.colorScheme;
+    final l10n = context.l10n;
     final isEditing = widget.event != null;
 
+    final reminders = <(int?, String)>[
+      (null, l10n.agendaReminderNone),
+      (0, l10n.agendaReminderAtStart),
+      (10, l10n.agendaReminderMinutes(10)),
+      (15, l10n.agendaReminderMinutes(15)),
+      (30, l10n.agendaReminderMinutes(30)),
+      (60, l10n.agendaReminderHour),
+    ];
+
     final items = <DropdownMenuItem<int?>>[
-      for (final (value, label) in _reminderOptions) DropdownMenuItem<int?>(value: value, child: Text(label)),
-      if (_notifyMinutesBefore != null && !_reminderOptions.any((o) => o.$1 == _notifyMinutesBefore))
+      for (final (value, label) in reminders) DropdownMenuItem<int?>(value: value, child: Text(label)),
+      if (_notifyMinutesBefore != null && !reminders.any((o) => o.$1 == _notifyMinutesBefore))
         DropdownMenuItem<int?>(
           value: _notifyMinutesBefore,
-          child: Text('$_notifyMinutesBefore menit sebelum'),
+          child: Text(l10n.agendaReminderMinutes(_notifyMinutesBefore!)),
         ),
     ];
 
@@ -199,15 +195,15 @@ class _EventSheetState extends State<_EventSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(isEditing ? 'Edit Agenda' : 'Tambah Agenda', style: t.textTheme.titleLarge),
+            Text(isEditing ? l10n.agendaEdit : l10n.agendaNew, style: t.textTheme.titleLarge),
             const SizedBox(height: 16),
             TextField(
               controller: _title,
               autofocus: !isEditing,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                labelText: 'Judul agenda',
-                hintText: 'Mis. Meeting tim',
+                labelText: l10n.agendaTitleLabel,
+                hintText: l10n.agendaTitleHint,
                 errorText: _titleError,
                 border: const OutlineInputBorder(),
               ),
@@ -218,7 +214,7 @@ class _EventSheetState extends State<_EventSheet> {
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Sepanjang hari'),
+              title: Text(l10n.agendaAllDay),
               value: _allDay,
               onChanged: (v) => setState(() {
                 _allDay = v;
@@ -229,7 +225,7 @@ class _EventSheetState extends State<_EventSheet> {
             OutlinedButton.icon(
               onPressed: _pickDate,
               icon: const Icon(TablerIcons.calendar, size: 18),
-              label: Text('Tanggal: ${agendaShortDateLabel(_date)}'),
+              label: Text(l10n.agendaDateLabel(agendaShortDateLabel(context, _date))),
               style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
             ),
             if (!_allDay) ...[
@@ -240,7 +236,7 @@ class _EventSheetState extends State<_EventSheet> {
                     child: OutlinedButton.icon(
                       onPressed: _pickStartTime,
                       icon: const Icon(TablerIcons.clock, size: 18),
-                      label: Text('Mulai: ${agendaTimeLabel(_startTime.hour, _startTime.minute)}'),
+                      label: Text(l10n.agendaStartLabel(agendaTimeLabel(_startTime.hour, _startTime.minute))),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -248,7 +244,7 @@ class _EventSheetState extends State<_EventSheet> {
                     child: OutlinedButton.icon(
                       onPressed: _pickEndTime,
                       icon: const Icon(TablerIcons.clock, size: 18),
-                      label: Text('Selesai: ${agendaTimeLabel(_endTime.hour, _endTime.minute)}'),
+                      label: Text(l10n.agendaEndLabel(agendaTimeLabel(_endTime.hour, _endTime.minute))),
                     ),
                   ),
                 ],
@@ -263,10 +259,10 @@ class _EventSheetState extends State<_EventSheet> {
             TextField(
               controller: _location,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Lokasi (opsional)',
-                prefixIcon: Icon(TablerIcons.mapPin, size: 18),
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: l10n.agendaLocationLabel,
+                prefixIcon: const Icon(TablerIcons.mapPin, size: 18),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -274,18 +270,18 @@ class _EventSheetState extends State<_EventSheet> {
               controller: _desc,
               minLines: 1,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Deskripsi (opsional)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: l10n.agendaDescLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<int?>(
               initialValue: _notifyMinutesBefore,
-              decoration: const InputDecoration(
-                labelText: 'Pengingat',
-                prefixIcon: Icon(TablerIcons.bell, size: 18),
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: l10n.agendaReminder,
+                prefixIcon: const Icon(TablerIcons.bell, size: 18),
+                border: const OutlineInputBorder(),
               ),
               items: items,
               onChanged: (v) => setState(() => _notifyMinutesBefore = v),
@@ -297,19 +293,19 @@ class _EventSheetState extends State<_EventSheet> {
                   TextButton.icon(
                     onPressed: _delete,
                     icon: Icon(TablerIcons.trash, size: 18, color: scheme.error),
-                    label: Text('Hapus', style: TextStyle(color: scheme.error)),
+                    label: Text(l10n.agendaDelete, style: TextStyle(color: scheme.error)),
                   ),
                   const Spacer(),
                 ] else
                   const Spacer(),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Batal'),
+                  child: Text(l10n.agendaCancel),
                 ),
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: _save,
-                  child: const Text('Simpan'),
+                  child: Text(l10n.agendaSave),
                 ),
               ],
             ),

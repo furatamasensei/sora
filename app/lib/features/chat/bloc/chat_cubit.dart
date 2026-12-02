@@ -101,7 +101,6 @@ class ChatCubit extends Cubit<ChatState> {
   void send(String text, {Attachment? attachment}) {
     var t = text.trim();
     if ((t.isEmpty && attachment == null) || state.writing) return;
-    if (t.isEmpty) t = attachment!.isImage ? 'Lihat foto ini.' : 'Lihat file ini.';
     emit(
       state.copyWith(
         messages: [
@@ -207,7 +206,11 @@ class ChatCubit extends Cubit<ChatState> {
         _reply(e.id, (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.stopped));
       case 'failed':
         // the refusal lines of contracts/refusals.md (008), else a plain failure
-        final reason = e.text.startsWith('Kuota') ? 'quota' : e.text.startsWith('Langganan') ? 'subscription' : 'other';
+        final reason = e.text.startsWith('error.quota') || e.text.startsWith('Kuota') // l10n-ignore: server refusal prefix matched for analytics, not shown
+            ? 'quota'
+            : e.text.startsWith('error.subscription') || e.text.startsWith('Langganan') // l10n-ignore: server refusal prefix matched for analytics, not shown
+            ? 'subscription'
+            : 'other';
         _analytics.event('reply_failed', {'reason': reason});
         _reply(e.id, (m) => m.copyWith(text: e.text, status: ReplyStatus.failed));
     }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../data/todo_item.dart';
 import 'info_chip.dart';
 
@@ -24,7 +25,7 @@ class AttachmentChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Lampiran ${attachment.name}',
+    label: context.l10n.todoAttachmentSemantics(attachment.name),
     child: GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,

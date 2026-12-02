@@ -30,7 +30,7 @@ class PhoneTools {
 
   Future<String> run(String name, Map<String, dynamic> args) {
     final tool = tools.where((t) => t.name == name).firstOrNull;
-    if (tool == null) throw 'tool $name tidak dikenal di HP';
+    if (tool == null) throw 'tool $name tidak dikenal di HP'; // l10n-ignore: tool result read by the model
     return tool.run(ToolArgs(args));
   }
 }

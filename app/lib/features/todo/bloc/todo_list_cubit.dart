@@ -5,18 +5,21 @@ import '../../calendar/data/calendar_repository.dart';
 import '../data/todo_item.dart';
 import '../data/todo_repository.dart';
 
+/// A one-shot note for the user; the page writes it in the user's language.
+enum TodoListMessage { saveFailed }
+
 class TodoListState extends Equatable {
   const TodoListState({this.items = const [], this.message, this.messageId = 0, this.deleted = false});
   final List<TodoItem> items;
 
   /// A one-shot note for the user (a failed save, a reminder that needs the calendar); `messageId` tells repeats apart.
-  final String? message;
+  final TodoListMessage? message;
   final int messageId;
 
   /// The whole list was deleted: its card goes away.
   final bool deleted;
 
-  TodoListState copyWith({List<TodoItem>? items, String? message, bool? deleted}) => TodoListState(
+  TodoListState copyWith({List<TodoItem>? items, TodoListMessage? message, bool? deleted}) => TodoListState(
     items: items ?? this.items,
     message: message,
     messageId: message == null ? messageId : messageId + 1,
@@ -36,8 +39,6 @@ class TodoListCubit extends Cubit<TodoListState> {
 
   final TodoRepository _repo;
   final String name;
-
-  static const saveFailed = 'Gagal menyimpan ke server';
 
   Future<void> load() async {
     final cached = await _repo.cached();
@@ -66,7 +67,7 @@ class TodoListCubit extends Cubit<TodoListState> {
     if (saved != null) _confirmed = saved;
     if (isClosed) return saved != null;
     if (saved == null) {
-      emit(state.copyWith(items: _confirmed, message: saveFailed));
+      emit(state.copyWith(items: _confirmed, message: TodoListMessage.saveFailed));
       return false;
     }
     if (_waiting == 0) emit(state.copyWith(items: saved));
@@ -272,6 +273,6 @@ class TodoListCubit extends Cubit<TodoListState> {
   Future<void> deleteList() async {
     final ok = await _repo.update(name, (_) => const []);
     if (isClosed) return;
-    emit(ok == null ? state.copyWith(message: saveFailed) : state.copyWith(items: const [], deleted: true));
+    emit(ok == null ? state.copyWith(message: TodoListMessage.saveFailed) : state.copyWith(items: const [], deleted: true));
   }
 }

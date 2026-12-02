@@ -1,8 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
+import '../../../../l10n/l10n.dart';
 import '../../bloc/todo_lists_cubit.dart';
 import 'chip_row.dart';
 import 'tag_chip.dart';
@@ -14,7 +17,7 @@ class AddTaskCard extends StatefulWidget {
     super.key,
     required this.tags,
     required this.onSubmit,
-    this.hint = 'Tambah…',
+    this.hint,
     this.margin = EdgeInsets.zero,
   });
 
@@ -23,7 +26,9 @@ class AddTaskCard extends StatefulWidget {
 
   /// The text, due (with time when [withTime]), and tag names chosen.
   final void Function(String text, DateTime? due, bool withTime, List<String> tags) onSubmit;
-  final String hint;
+
+  /// What the empty field says; null for the usual "add" wording.
+  final String? hint;
   final EdgeInsetsGeometry margin;
 
   @override
@@ -72,7 +77,9 @@ class _AddTaskCardState extends State<AddTaskCard> {
 
   static String _two(int n) => n.toString().padLeft(2, '0');
 
-  static String _date(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';
+  /// The day as the language writes it: "2/12/2026" / "12/2/2026".
+  static String _date(BuildContext context, DateTime d) =>
+      DateFormat.yMd(Localizations.localeOf(context).toLanguageTag()).format(d);
 
   static String _time(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
 
@@ -143,6 +150,7 @@ class _AddTaskCardState extends State<AddTaskCard> {
 
   Widget _draftBar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final quiet = TextStyle(color: scheme.onSurfaceVariant);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
@@ -152,7 +160,7 @@ class _AddTaskCardState extends State<AddTaskCard> {
         child: ChipRow(
           children: [
             InputChip(
-              label: _chipLabel(scheme, TablerIcons.calendarEvent, _due == null ? 'Tenggat' : _date(_due!)),
+              label: _chipLabel(scheme, TablerIcons.calendarEvent, _due == null ? l10n.todoDue : _date(context, _due!)),
               onPressed: _pickDate,
               onDeleted: _due == null
                   ? null
@@ -162,14 +170,18 @@ class _AddTaskCardState extends State<AddTaskCard> {
                     }),
             ),
             InputChip(
-              label: _chipLabel(scheme, TablerIcons.clock, _dueHasTime ? _time(_due!) : 'Jam'),
+              label: _chipLabel(scheme, TablerIcons.clock, _dueHasTime ? _time(_due!) : l10n.todoTime),
               onPressed: _pickTime,
               onDeleted: _dueHasTime ? () => setState(() => _dueHasTime = false) : null,
             ),
             for (final name in _draftTags)
               GestureDetector(onTap: _pickTags, child: TagChip(name, color: widget.tags[name])),
             ActionChip(
-              label: _chipLabel(scheme, Icons.sell_outlined, _draftTags.isEmpty ? 'Tag' : 'Tag (${_draftTags.length})'),
+              label: _chipLabel(
+                scheme,
+                Icons.sell_outlined,
+                _draftTags.isEmpty ? l10n.todoTag : l10n.todoTagCount(_draftTags.length),
+              ),
               onPressed: _pickTags,
             ),
           ],
@@ -196,7 +208,7 @@ class _AddTaskCardState extends State<AddTaskCard> {
             // Enter saves a filled line (an empty one is ignored)
             onSubmitted: (_) => _submit(),
             onChanged: (_) => setState(() {}),
-            decoration: InputDecoration.collapsed(hintText: widget.hint),
+            decoration: InputDecoration.collapsed(hintText: widget.hint ?? context.l10n.todoAddHint),
           ),
         ),
         // the optional parts, shown while the row is in use
@@ -211,16 +223,14 @@ class _AddTaskCardState extends State<AddTaskCard> {
   );
 }
 
-/// A sheet of the known tags as cards with round check boxes (the list's own look), multi-select.
-/// Long-press a tag to recolour or delete it; "Tag baru" creates one. Null when cancelled.
+/// The known tags as cards with round check boxes (the list's own look), multi-select.
+/// Long-press a tag to recolour or delete it; "New tag" creates one. Null when cancelled.
 Future<Set<String>?> showTagSheet(BuildContext context, {required Map<String, String> tags, required Set<String> selected}) {
   var known = {...tags};
   final chosen = {...selected};
-  return showModalBottomSheet<Set<String>>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (sheet) => StatefulBuilder(
+  return showAdaptiveSheet<Set<String>>(
+    context,
+    builder: (_) => StatefulBuilder(
       builder: (sheet, setLocal) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.6),
@@ -231,9 +241,9 @@ Future<Set<String>?> showTagSheet(BuildContext context, {required Map<String, St
                 padding: const EdgeInsets.fromLTRB(24, 0, 12, 4),
                 child: Row(
                   children: [
-                    Text('Tag', style: Theme.of(sheet).textTheme.titleLarge),
+                    Text(sheet.l10n.todoTag, style: Theme.of(sheet).textTheme.titleLarge),
                     const Spacer(),
-                    TextButton(onPressed: () => Navigator.pop(sheet), child: const Text('Batal')),
+                    TextButton(onPressed: () => Navigator.pop(sheet), child: Text(sheet.l10n.todoCancel)),
                   ],
                 ),
               ),
@@ -242,7 +252,7 @@ Future<Set<String>?> showTagSheet(BuildContext context, {required Map<String, St
                   shrinkWrap: true,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   children: [
-                    if (known.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Belum ada tag.')),
+                    if (known.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(sheet.l10n.todoNoTags)),
                     for (final t in known.entries)
                       Card(
                         margin: const EdgeInsets.symmetric(vertical: 4),
@@ -276,7 +286,7 @@ Future<Set<String>?> showTagSheet(BuildContext context, {required Map<String, St
                       clipBehavior: Clip.antiAlias,
                       child: ListTile(
                         leading: const Icon(Icons.sell_outlined),
-                        title: const Text('Tag baru'),
+                        title: Text(sheet.l10n.todoNewTag),
                         onTap: () async {
                           await showTagDialog(context);
                           if (!sheet.mounted) return;
@@ -292,7 +302,7 @@ Future<Set<String>?> showTagSheet(BuildContext context, {required Map<String, St
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: SizedBox(
                   width: double.infinity,
-                  child: FilledButton(onPressed: () => Navigator.pop(sheet, {...chosen}), child: const Text('Simpan')),
+                  child: FilledButton(onPressed: () => Navigator.pop(sheet, {...chosen}), child: Text(sheet.l10n.todoSave)),
                 ),
               ),
             ],
@@ -308,22 +318,21 @@ Future<void> showTagDialog(BuildContext context, {MapEntry<String, String>? tag}
   final choice = await showDialog<_TagChoice>(context: context, builder: (_) => _TagDialog(tag: tag));
   if (choice == null || !context.mounted) return;
   final page = context.read<TodoListsCubit>();
+  final l10n = context.l10n;
   if (choice.remove) {
     final sure = await confirm(
       context,
-      title: 'Hapus tag "${tag!.key}"?',
-      body: 'Tag dilepas dari semua tugas di semua daftar.',
+      title: l10n.todoDeleteTagTitle(tag!.key),
+      body: l10n.todoDeleteTagBody,
     );
     if (!sure || !context.mounted) return;
     final ok = await page.deleteTag(tag.key);
-    if (!ok && context.mounted) toast(context, saveFailed);
+    if (!ok && context.mounted) toast(context, l10n.todoSaveFailed);
     return;
   }
   final ok = tag == null ? await page.createTag(choice.name, choice.color) : await page.recolorTag(tag.key, choice.color);
-  if (!ok && context.mounted) toast(context, saveFailed);
+  if (!ok && context.mounted) toast(context, l10n.todoSaveFailed);
 }
-
-const saveFailed = 'Gagal menyimpan ke server';
 
 /// The tag create/edit dialog. Owns its text field, so cancelling during the close animation is safe.
 class _TagDialog extends StatefulWidget {
@@ -344,12 +353,19 @@ class _TagDialogState extends State<_TagDialog> {
     super.dispose();
   }
 
+  void _save() {
+    final name = _name.text.trim();
+    if (name.isEmpty) return;
+    Navigator.pop(context, _TagChoice(name, _color));
+  }
+
   @override
   Widget build(BuildContext context) {
     final tag = widget.tag;
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     return AlertDialog(
-      title: Text(tag == null ? 'Tag baru' : 'Ubah tag'),
+      title: Text(tag == null ? l10n.todoNewTag : l10n.todoEditTag),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -358,8 +374,10 @@ class _TagDialogState extends State<_TagDialog> {
             autofocus: true,
             enabled: tag == null,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Nama tag'),
+            decoration: InputDecoration(hintText: l10n.todoTagName),
             onChanged: (_) => setState(() {}),
+            // Enter saves the tag, like the button
+            onSubmitted: (_) => _save(),
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -389,16 +407,16 @@ class _TagDialogState extends State<_TagDialog> {
               child: TextButton.icon(
                 onPressed: () => Navigator.pop(context, const _TagChoice.remove()),
                 icon: const Icon(TablerIcons.trash),
-                label: const Text('Hapus tag'),
+                label: Text(l10n.todoDeleteTag),
               ),
             ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.todoCancel)),
         FilledButton(
-          onPressed: _name.text.trim().isEmpty ? null : () => Navigator.pop(context, _TagChoice(_name.text.trim(), _color)),
-          child: const Text('Simpan'),
+          onPressed: _name.text.trim().isEmpty ? null : _save,
+          child: Text(l10n.todoSave),
         ),
       ],
     );

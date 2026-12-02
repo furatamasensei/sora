@@ -1,5 +1,5 @@
 // First use, on every device: Sora's orb stays put and speaks each step (prerecorded clips, no tokens); only the
-// text and buttons below it slide. welcome → info → each missing permission (the engine's) → voice → glasses → done.
+// text and buttons below it slide. welcome → info → each missing permission (the engine's) → voice → done.
 import 'dart:io' show Platform;
 import 'dart:typed_data';
 
@@ -12,6 +12,8 @@ import 'package:permission_handler/permission_handler.dart' show openAppSettings
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/core/analytics.dart';
+import 'package:sora/core/config.dart';
+import 'package:sora/l10n/l10n.dart';
 import 'package:sora/ui/voice/orb_size.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/assist_bridge.dart';
@@ -21,7 +23,7 @@ import 'package:sora/ui/voice/voice_ring.dart';
 /// Per permission: Sora's clip (`assets/onboarding/<clip>.pcm`), also the shape the orb takes (`ringShapes`).
 const _permClip = {
   'Mikrofon': 'mic',
-  'Bluetooth': 'bluetooth',
+  if (glassesEnabled) 'Bluetooth': 'bluetooth',
   'Lokasi': 'location',
   'Notifikasi app': 'notif',
   'Baca notifikasi (pesan)': 'notif_read',
@@ -33,10 +35,27 @@ const _permClip = {
 
 /// A phone can't work without these, so onboarding has no "Lewati" for them. A computer asks for no permission
 /// itself (macOS asks when the mic opens) and reaches the glasses over USB/WiFi too, so none is required there.
-final _required = Platform.isAndroid ? const {'Mikrofon', 'Bluetooth'} : const <String>{};
+final _required = Platform.isAndroid ? {'Mikrofon', if (glassesEnabled) 'Bluetooth'} : const <String>{};
 
-/// First use, one screen: Sora's orb stays put and speaks each step (prerecorded clips, no tokens);
-/// only the text and buttons below it slide. welcome → info → each missing permission → voice → glasses → done.
+/// The onboarding's steps, in order: welcome → info (when there is something to ask) → each missing permission →
+/// the phone's assistant → voice → glasses → done. The glasses step only exists while the glasses do.
+List<String> onboardingSteps({required List<String> missing, required bool permissionsOnly, required bool android}) => [
+  'welcome',
+  // nothing to ask for (a computer, usually): no "a few permissions first" step
+  if (missing.isNotEmpty) 'info',
+  ...missing,
+  if (android) 'assistant', // Sora as the phone's assistant (gesture over any app); skipped if it is
+  if (!permissionsOnly) 'voice',
+  // after voice: that step started the Bluetooth link the camera preview comes over
+  if (glassesEnabled && !permissionsOnly) 'glasses',
+  'done',
+];
+
+/// The clip for [clip] in the app language; a language without clips (e.g. a German device) uses English.
+String onboardingClipAsset(String languageCode, String clip) =>
+    'assets/onboarding/${const {'en', 'ja', 'pt', 'id'}.contains(languageCode) ? languageCode : 'en'}/$clip.pcm';
+
+/// First use, one screen. The orb stays put and speaks each step; only the text and buttons below it slide.
 class Onboarding extends StatefulWidget {
   const Onboarding({super.key});
 
@@ -48,16 +67,11 @@ class _OnboardingState extends State<Onboarding> {
   late final Engine _engine = context.read<EngineCubit>().engine;
   // an account set up elsewhere (it has a voiceprint) only asks for what this device is missing
   late final bool _permissionsOnly = context.read<AppCubit>().state.permissionsOnly;
-  late final List<String> _steps = [
-    'welcome',
-    // nothing to ask for (a computer, usually): no "a few permissions first" step
-    if (_engine.setupSteps.isNotEmpty) 'info',
-    ..._engine.setupSteps,
-    if (Platform.isAndroid) 'assistant', // Sora as the phone's assistant (gesture over any app); skipped if it is
-    if (!_permissionsOnly) 'voice',
-    if (!_permissionsOnly) 'glasses', // after voice: that step started the Bluetooth link the camera preview comes over
-    'done',
-  ];
+  late final List<String> _steps = onboardingSteps(
+    missing: _engine.setupSteps,
+    permissionsOnly: _permissionsOnly,
+    android: Platform.isAndroid,
+  );
   int _i = 0;
   DateTime _talkingUntil = DateTime(0); // the clip playing ends then: the bottom glow follows it
   bool _recorded = false; // the voice step only ends after a recording actually ran
@@ -101,9 +115,16 @@ class _OnboardingState extends State<Onboarding> {
     super.dispose();
   }
 
-  /// Plays the step's clip; resolves once it has played out.
+  /// Plays the step's clip in the app's language; resolves once it has played out. No clip for that language (or
+  /// any other load failure) plays nothing: never another language.
   Future<void> _say(String clip) async {
-    final pcm = (await rootBundle.load('assets/onboarding/$clip.pcm')).buffer.asUint8List();
+    final ByteData data;
+    try {
+      data = await rootBundle.load(onboardingClipAsset(Localizations.localeOf(context).languageCode, clip));
+    } on FlutterError {
+      return;
+    }
+    final pcm = data.buffer.asUint8List();
     _engine.play(pcm);
     final length = Duration(milliseconds: pcm.length * 1000 ~/ 48000 + 300); // 24 kHz × 2 bytes
     _talkingUntil = DateTime.now().add(length);
@@ -150,7 +171,10 @@ class _OnboardingState extends State<Onboarding> {
     }
     await _engine.grant(name);
     if (!mounted || _step != name) return;
-    context.read<Analytics>().event('permission', {'name': name, 'granted': _engine.permissions[name] == true ? 'yes' : 'no'});
+    context.read<Analytics>().event('permission', {
+      'name': name,
+      'granted': _engine.permissions[name] == true ? 'yes' : 'no',
+    });
     if (_engine.permissions[name] == true) {
       _next();
     } else if (_required.contains(name)) {
@@ -160,14 +184,22 @@ class _OnboardingState extends State<Onboarding> {
     }
   }
 
-  Widget _page(TextTheme t, {required String title, required Widget body, required List<Widget> actions}) => Column(
+  // scrolls when big text or a small phone leaves no room; otherwise the actions sit at the bottom
+  Widget _page(TextTheme t, {required String title, required Widget body, required List<Widget> actions}) => CustomScrollView(
     key: ValueKey(_i),
-    children: [
-      Text(title, style: t.headlineSmall, textAlign: TextAlign.center),
-      const SizedBox(height: 12),
-      body,
-      const Spacer(),
-      ...actions,
+    slivers: [
+      SliverFillRemaining(
+        hasScrollBody: false,
+        child: Column(
+          children: [
+            Text(title, style: t.headlineSmall, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            body,
+            const Spacer(),
+            ...actions,
+          ],
+        ),
+      ),
     ],
   );
 
@@ -181,33 +213,42 @@ class _OnboardingState extends State<Onboarding> {
       case 'welcome':
         return _page(
           t,
-          title: 'Hai, aku Sora',
+          title: context.l10n.onboardingWelcomeTitle,
           body: body(
-            'Asisten suara di kacamata dan ${Platform.isAndroid ? 'HP-mu' : 'komputermu'}. Panggil "Sora", lalu bilang yang kamu mau.',
+            Platform.isAndroid ? context.l10n.onboardingWelcomeBodyPhone : context.l10n.onboardingWelcomeBodyComputer,
           ),
-          actions: [primary('Mulai', _next)],
+          actions: [primary(context.l10n.onboardingStart, _next)],
         );
       case 'info':
         return _page(
           t,
-          title: 'Beberapa izin dulu',
-          body: body('Supaya Sora bisa membantu, ada beberapa izin yang dibutuhkan. Dijelaskan satu per satu.'),
-          actions: [primary('Oke, lanjut', _next)],
+          title: context.l10n.onboardingInfoTitle,
+          body: body(context.l10n.onboardingInfoBody),
+          actions: [primary(context.l10n.onboardingOkContinue, _next)],
         );
       case 'voice':
         final v = _v;
         final recording = v != null && v.enrollStep > 0;
         final blocked = _engine.voiceBlocked;
         if (!recording && blocked.isNotEmpty) {
-          return _page(t, title: 'Kenalan dengan suaramu', body: body(blocked), actions: [primary('Lanjut', _next)]);
+          return _page(
+            t,
+            title: context.l10n.onboardingVoiceTitle,
+            body: body(blocked),
+            actions: [primary(context.l10n.onboardingContinue, _next)],
+          );
         }
         return _page(
           t,
-          title: 'Kenalan dengan suaramu',
+          title: context.l10n.onboardingVoiceTitle,
           body: Column(
             spacing: 8,
             children: [
-              body(recording ? 'Rekam ${v.enrollStep}/${v.enrollTotal}: ucapkan' : 'Dengarkan Sora dulu, ya.'),
+              body(
+                recording
+                    ? context.l10n.onboardingVoiceRecord(v.enrollStep, v.enrollTotal)
+                    : context.l10n.onboardingVoiceListen,
+              ),
               if (recording) Text('"${v.enrollLine}"', style: t.titleLarge, textAlign: TextAlign.center),
             ],
           ),
@@ -216,44 +257,42 @@ class _OnboardingState extends State<Onboarding> {
       case 'assistant':
         return _page(
           t,
-          title: 'Jadikan Sora asisten default',
-          body: body('Lalu tahan tombol power (atau usap dari sudut bawah) di app mana pun, dan tanya tentang yang ada di layar.'),
+          title: context.l10n.onboardingAssistantTitle,
+          body: body(context.l10n.onboardingAssistantBody),
           actions: [
-            primary('Pilih Sora', AssistBridge.openSettings),
-            TextButton(onPressed: _next, child: const Text('Lewati')),
+            primary(context.l10n.onboardingAssistantPick, AssistBridge.openSettings),
+            TextButton(onPressed: _next, child: Text(context.l10n.onboardingSkip)),
           ],
         );
       case 'glasses':
         return _page(
           t,
-          title: 'Punya kacamata Sorarin?',
-          body: body('Pasangkan sekarang supaya Sora ikut di kacamata. Bisa juga nanti lewat menu Kacamata.'),
+          title: context.l10n.onboardingGlassesTitle,
+          body: body(context.l10n.onboardingGlassesBody),
           actions: [
-            primary('Pasangkan', () async {
+            primary(context.l10n.onboardingGlassesPair, () async {
               await context.push('/glasses/pair');
               if (mounted) _next();
             }),
-            TextButton(onPressed: _next, child: const Text('Lewati')),
+            TextButton(onPressed: _next, child: Text(context.l10n.onboardingSkip)),
           ],
         );
       case 'done':
         return _page(
           t,
-          title: 'Semua siap!',
-          body: body('Panggil "Sora" kapan saja kamu butuh.'),
-          actions: [primary('Mantap! Lanjut ke home', () => context.read<AppCubit>().finishOnboarding())],
+          title: context.l10n.onboardingDoneTitle,
+          body: body(context.l10n.onboardingDoneBody),
+          actions: [primary(context.l10n.onboardingDoneAction, () => context.read<AppCubit>().finishOnboarding())],
         );
       default:
         final name = _step;
         return _page(
           t,
-          title: name,
-          body: body(
-            _denied ? 'Izin ini wajib. Aktifkan di pengaturan HP, lalu kembali ke sini.' : capabilityWhy[name] ?? '',
-          ),
+          title: capabilityLabel(name),
+          body: body(_denied ? context.l10n.onboardingRequiredPermission : capabilityWhy[name] ?? ''),
           actions: [
-            primary(_denied ? 'Buka pengaturan HP' : 'Izinkan', _grant),
-            if (!_required.contains(name)) TextButton(onPressed: _next, child: const Text('Lewati')),
+            primary(_denied ? context.l10n.onboardingOpenSettings : context.l10n.onboardingAllow, _grant),
+            if (!_required.contains(name)) TextButton(onPressed: _next, child: Text(context.l10n.onboardingSkip)),
           ],
         );
     }
@@ -278,55 +317,61 @@ class _OnboardingState extends State<Onboarding> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
-              child: Column(
-                children: [
-                  VoiceRing(
-                    state: _step == 'voice' && !speaking
-                        ? VoiceRingState.listening
-                        : speaking
-                        ? VoiceRingState.speaking
-                        : VoiceRingState.idle,
-                    level: _engine.voiceLevel,
-                    size: orbSize(context),
-                    shape: _permClip[_step], // the orb becomes the permission's icon
-                  ),
-                  const SizedBox(height: 40),
-                  Expanded(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      transitionBuilder: (child, a) {
-                        // the incoming step slides in from the right, the outgoing one leaves to the left
-                        final incoming = child.key == ValueKey(_i);
-                        final from = Offset(incoming ? 0.15 : -0.15, 0);
-                        return FadeTransition(
-                          opacity: a,
-                          child: SlideTransition(
-                            position: Tween(begin: from, end: Offset.zero).animate(a),
-                            child: child,
-                          ),
-                        );
-                      },
-                      child: _content(t),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 6,
+              // a readable card on a wide window, the phone's own width below it
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
                     children: [
-                      for (var j = 0; j < _steps.length; j++)
-                        AnimatedContainer(
+                      VoiceRing(
+                        state: _step == 'voice' && !speaking
+                            ? VoiceRingState.listening
+                            : speaking
+                            ? VoiceRingState.speaking
+                            : VoiceRingState.idle,
+                        level: _engine.voiceLevel,
+                        size: orbSize(context),
+                        shape: _permClip[_step], // the orb becomes the permission's icon
+                      ),
+                      const SizedBox(height: 40),
+                      Expanded(
+                        child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 300),
-                          width: j == _i ? 16 : 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: j == _i ? t.bodyLarge?.color : t.bodyLarge?.color?.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
+                          transitionBuilder: (child, a) {
+                            // the incoming step slides in from the right, the outgoing one leaves to the left
+                            final incoming = child.key == ValueKey(_i);
+                            final from = Offset(incoming ? 0.15 : -0.15, 0);
+                            return FadeTransition(
+                              opacity: a,
+                              child: SlideTransition(
+                                position: Tween(begin: from, end: Offset.zero).animate(a),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: _content(t),
                         ),
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 6,
+                        children: [
+                          for (var j = 0; j < _steps.length; j++)
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 300),
+                              width: j == _i ? 16 : 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: j == _i ? t.bodyLarge?.color : t.bodyLarge?.color?.withValues(alpha: 0.25),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
           ],

@@ -4,24 +4,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
 import '../../bloc/finance_cubit.dart';
 import '../../data/debt.dart';
-import '../../data/fin_stats.dart' show rupiah;
 import 'charts.dart' show dayLabel;
+import 'money.dart';
 import 'txn_sheet.dart' show Thousands;
 
 String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
-int _digits(TextEditingController c) => int.tryParse(c.text.replaceAll('.', '')) ?? 0;
+int _digits(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
 
-Future<void> _sheet(BuildContext context, Widget sheet) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  builder: (_) => sheet,
-);
+Future<void> _sheet(BuildContext context, Widget sheet) => showAdaptiveSheet<void>(context, builder: (_) => sheet);
 
 /// The form for a new debt (`id` null) or an existing one.
 Future<void> openDebtSheet(BuildContext context, FinanceCubit cubit, {String? id}) =>
@@ -48,7 +44,7 @@ class _DebtForm extends StatefulWidget {
 class _DebtFormState extends State<_DebtForm> {
   late final Debt? _old = widget.id == null ? null : widget.cubit.state.data.debts[widget.id];
   late String _dir = _old?.dir ?? 'piutang';
-  late final _amount = TextEditingController(text: _old == null ? '' : rupiah(_old.amount).substring(2));
+  late final _amount = TextEditingController(text: _old == null ? '' : context.grouped(_old.amount));
   late final _who = TextEditingController(text: _old?.who ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
   late DateTime _day = DateTime.tryParse(_old?.at ?? '') ?? DateTime.now();
@@ -66,7 +62,7 @@ class _DebtFormState extends State<_DebtForm> {
   Future<void> _save() async {
     final who = _who.text.trim();
     if (who.isEmpty || _digits(_amount) <= 0) {
-      setState(() => _error = 'Isi nama dan jumlahnya');
+      setState(() => _error = context.l10n.financeDebtFormError);
       return;
     }
     final d = (_old ?? Debt(who: who, dir: _dir, amount: 0, at: _ymd(_day))).copyWith(
@@ -105,9 +101,9 @@ class _DebtFormState extends State<_DebtForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'piutang', label: Text('Dia berhutang ke aku')),
-                ButtonSegment(value: 'hutang', label: Text('Aku berhutang')),
+              segments: [
+                ButtonSegment(value: 'piutang', label: Text(context.l10n.financeDebtOwedToMe)),
+                ButtonSegment(value: 'hutang', label: Text(context.l10n.financeDebtIOwe)),
               ],
               selected: {_dir},
               // a debt with payments keeps its direction (they were money in or out that way)
@@ -118,20 +114,20 @@ class _DebtFormState extends State<_DebtForm> {
               controller: _amount,
               autofocus: widget.id == null,
               keyboardType: TextInputType.number,
-              inputFormatters: [Thousands()],
+              inputFormatters: [Thousands(context.grouped)],
               style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
               decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0', border: InputBorder.none),
             ),
             TextField(
               controller: _who,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Nama', prefixIcon: Icon(TablerIcons.user)),
+              decoration: InputDecoration(labelText: context.l10n.financeName, prefixIcon: const Icon(TablerIcons.user)),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _note,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Keterangan', prefixIcon: Icon(TablerIcons.notes)),
+              decoration: InputDecoration(labelText: context.l10n.financeNote, prefixIcon: const Icon(TablerIcons.notes)),
             ),
             const SizedBox(height: 16),
             Wrap(
@@ -140,7 +136,7 @@ class _DebtFormState extends State<_DebtForm> {
               children: [
                 ActionChip(
                   avatar: const Icon(TablerIcons.calendar, size: 16),
-                  label: Text(dayLabel(_day)),
+                  label: Text(dayLabel(context, _day)),
                   onPressed: () async {
                     final d = await _pick(_day);
                     if (d != null) setState(() => _day = d);
@@ -148,7 +144,7 @@ class _DebtFormState extends State<_DebtForm> {
                 ),
                 InputChip(
                   avatar: const Icon(TablerIcons.calendarDue, size: 16),
-                  label: Text(_due == null ? 'Jatuh tempo' : 'Jatuh tempo ${dayLabel(_due!)}'),
+                  label: Text(_due == null ? context.l10n.financeDue : context.l10n.financeDueOn(dayLabel(context, _due!))),
                   onPressed: () async {
                     final d = await _pick(_due ?? DateTime.now().add(const Duration(days: 7)));
                     if (d != null) setState(() => _due = d);
@@ -162,7 +158,7 @@ class _DebtFormState extends State<_DebtForm> {
               Text(_error!, style: TextStyle(color: t.colorScheme.error)),
             ],
             const SizedBox(height: 20),
-            FilledButton(onPressed: _save, child: const Text('Simpan')),
+            FilledButton(onPressed: _save, child: Text(context.l10n.financeSave)),
           ],
         ),
       ),
@@ -197,12 +193,13 @@ class _DebtDetailState extends State<_DebtDetail> {
   }
 
   Future<void> _delete(Debt d) async {
-    if (!await confirm(
+    final ok = await confirm(
       context,
-      title: 'Hapus catatan ${d.who}?',
-      body: 'Hutang/piutang ini dan semua pembayarannya dihapus dari semua perangkat.',
-    ))
-      return;
+      title: context.l10n.financeDeleteDebtTitle(d.who),
+      body: context.l10n.financeDeleteDebtBody,
+      action: context.l10n.financeDelete,
+    );
+    if (!ok) return;
     if (!mounted) return;
     Navigator.pop(context);
     await _cubit.deleteDebt(widget.id);
@@ -228,14 +225,14 @@ class _DebtDetailState extends State<_DebtDetail> {
                     children: [
                       Text(d.who, style: t.textTheme.titleLarge),
                       Text(
-                        d.owedToMe ? 'Berhutang ke kamu' : 'Kamu berhutang',
+                        d.owedToMe ? context.l10n.financeOwedToYou : context.l10n.financeYouOwe,
                         style: t.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Ubah',
+                  tooltip: context.l10n.financeEdit,
                   icon: const Icon(TablerIcons.pencil),
                   onPressed: () {
                     Navigator.pop(context);
@@ -243,7 +240,7 @@ class _DebtDetailState extends State<_DebtDetail> {
                   },
                 ),
                 IconButton(
-                  tooltip: 'Hapus',
+                  tooltip: context.l10n.financeDelete,
                   icon: Icon(TablerIcons.trash, color: c.error),
                   onPressed: () => _delete(d),
                 ),
@@ -251,14 +248,18 @@ class _DebtDetailState extends State<_DebtDetail> {
             ),
             const SizedBox(height: 16),
             Text(
-              d.settled ? 'Lunas' : 'Sisa ${rupiah(d.left)}',
+              d.settled ? context.l10n.financeSettled : context.l10n.financeLeft(context.money(d.left)),
               style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 4),
             Text(
               [
-                'dari ${rupiah(d.amount)} · ${dayLabel(DateTime.tryParse(d.at) ?? DateTime.now())}',
-                if (d.due != null && !d.settled) 'jatuh tempo ${dayLabel(DateTime.tryParse(d.due!) ?? DateTime.now())}',
+                context.l10n.financeOfAmount(
+                  context.money(d.amount),
+                  dayLabel(context, DateTime.tryParse(d.at) ?? DateTime.now()),
+                ),
+                if (d.due != null && !d.settled)
+                  context.l10n.financeDueDateNote(dayLabel(context, DateTime.tryParse(d.due!) ?? DateTime.now())),
               ].join(' · '),
               style: t.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
             ),
@@ -277,32 +278,32 @@ class _DebtDetailState extends State<_DebtDetail> {
                     child: TextField(
                       controller: _pay,
                       keyboardType: TextInputType.number,
-                      inputFormatters: [Thousands()],
-                      decoration: InputDecoration(labelText: 'Pembayaran', prefixText: 'Rp ', errorText: _error),
+                      inputFormatters: [Thousands(context.grouped)],
+                      decoration: InputDecoration(labelText: context.l10n.financePayment, prefixText: 'Rp ', errorText: _error),
                       onSubmitted: (_) => _record(),
                     ),
                   ),
-                  FilledButton.tonal(onPressed: _record, child: const Text('Catat')),
+                  FilledButton.tonal(onPressed: _record, child: Text(context.l10n.financeRecord)),
                 ],
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 icon: const Icon(TablerIcons.circleCheck),
-                label: Text('Tandai lunas (${rupiah(d.left)})'),
+                label: Text(context.l10n.financeMarkSettled(context.money(d.left))),
                 onPressed: () => _cubit.settleDebt(widget.id),
               ),
             ],
             if (d.pays.isNotEmpty) ...[
               const SizedBox(height: 20),
-              Text('Pembayaran', style: t.textTheme.labelLarge),
+              Text(context.l10n.financePayments, style: t.textTheme.labelLarge),
               for (final p in d.pays.reversed)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(TablerIcons.cash),
-                  title: Text(rupiah(p.amount)),
-                  subtitle: Text(dayLabel(DateTime.tryParse(p.at) ?? DateTime.now())),
+                  title: Text(context.money(p.amount)),
+                  subtitle: Text(dayLabel(context, DateTime.tryParse(p.at) ?? DateTime.now())),
                   trailing: IconButton(
-                    tooltip: 'Hapus pembayaran',
+                    tooltip: context.l10n.financeDeletePayment,
                     icon: const Icon(TablerIcons.x, size: 18),
                     onPressed: () => _cubit.deletePayment(widget.id, p.id),
                   ),

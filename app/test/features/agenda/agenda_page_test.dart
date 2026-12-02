@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sora/app/flutter_material.dart';
@@ -11,6 +12,7 @@ import 'package:sora/core/network/api_client.dart';
 import 'package:sora/core/storage/session_store.dart';
 import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/agenda/view/agenda_page.dart';
+import 'package:sora/features/agenda/view/widgets/calendar_grid.dart';
 import 'package:sora/features/auth/data/google_auth.dart';
 import 'package:sora/features/auth/data/profile.dart';
 import 'package:sora/features/calendar/data/calendar_repository.dart';
@@ -83,7 +85,7 @@ class _FakeServer implements HttpClientAdapter {
     if (o.path == '/calendar/status') {
       return _json(200, {'connected': connected});
     }
-    if (o.path == '/calendar/connect') {
+    if (o.path == '/integrations/calendar/install') {
       connected = true;
       return _json(200, {'connected': true});
     }
@@ -157,9 +159,13 @@ Future<({
   Map<String, Object?>? agenda,
   Map<String, Object?>? notes,
   bool connected = false,
-  bool canConnectGoogle = true,
   DateTime? now,
+  Size size = const Size(800, 600),
+  double textScale = 1,
 }) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
   final server = _FakeServer(agenda: agenda, notes: notes, connected: connected);
   final api = ApiClient(sessions: _MemSessions(), cacheStore: MemCacheStore(), adapter: server);
   final google = _FakeGoogleAuth('server-auth-code');
@@ -168,6 +174,14 @@ Future<({
   final calendarRepo = CalendarRepository(api: api, google: google);
 
   DateTime clock() => now ?? DateTime(2026, 12, 1, 8, 0);
+  // the agenda's quiet link goes to the Integrasi page
+  final router = GoRouter(
+    initialLocation: '/agenda',
+    routes: [
+      GoRoute(path: '/agenda', builder: (_, _) => AgendaPage(clock: clock)),
+      GoRoute(path: '/integrations', builder: (_, _) => const Scaffold(body: Center(child: Text('Halaman Integrasi')))),
+    ],
+  );
 
   await t.pumpWidget(
     MultiRepositoryProvider(
@@ -176,10 +190,15 @@ Future<({
         RepositoryProvider<TodoRepository>.value(value: todoRepo),
         RepositoryProvider<CalendarRepository>.value(value: calendarRepo),
       ],
-      child: MaterialApp(
+      child: MaterialApp.router(
+        routerConfig: router,
         localizationsDelegates: flutterMaterialDelegates,
-        builder: (c, child) => withFlutterMaterial(c, child!),
-        home: AgendaPage(clock: clock, canConnectGoogle: canConnectGoogle),
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
+        builder: (c, child) => MediaQuery(
+          data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: withFlutterMaterial(c, child!),
+        ),
       ),
     ),
   );
@@ -212,7 +231,8 @@ void main() {
 
     expect(find.widgetWithText(AppBar, 'Agenda'), findsOneWidget);
     expect(find.text('Desember 2026'), findsOneWidget);
-    for (final wd in ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']) {
+    // Indonesian puts Sunday first in the CLDR data Material follows
+    for (final wd in ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']) {
       expect(find.text(wd), findsOneWidget);
     }
     // Monthly grid shows day 25 of December, weekly view starting Dec 1 will hide it.
@@ -318,24 +338,26 @@ void main() {
     expect(env.server.agenda, isEmpty);
   });
 
-  testWidgets('banner Hubungkan calls connectGoogle when disconnected, and sync button calls syncNow when connected', (t) async {
+  testWidgets('no connect banner: a quiet Integrasi link, and no sync button while Calendar is not installed', (t) async {
     final env = await _pumpAgenda(t, connected: false);
 
-    // Disconnected banner visible
-    expect(find.text('Hubungkan Google Calendar untuk sinkronisasi otomatis'), findsOneWidget);
-    expect(find.text('Hubungkan'), findsOneWidget);
-
-    await t.tap(find.text('Hubungkan'));
-    await t.pumpAndSettle();
-
-    expect(env.google.serverAuthCodeCalls, 1);
-    expect(env.server.calls, contains('POST /calendar/connect'));
-    expect(env.server.calls, contains('POST /agenda/sync'));
+    expect(find.text('Hubungkan'), findsNothing);
     expect(find.text('Hubungkan Google Calendar untuk sinkronisasi otomatis'), findsNothing);
-    expect(find.text('Google Calendar terhubung'), findsOneWidget);
+    expect(find.byTooltip('Sinkronkan Google Calendar'), findsNothing);
+    expect(env.google.serverAuthCodeCalls, 0);
 
-    // Prepare server sync payload and tap AppBar sync button
-    env.server.calls.clear();
+    await t.tap(find.text('Integrasi'));
+    await t.pumpAndSettle();
+    expect(find.text('Halaman Integrasi'), findsOneWidget, reason: 'the link opens the Integrasi page');
+    expect(env.server.calls, isNot(contains('POST /integrations/calendar/install')));
+  });
+
+  testWidgets('with Calendar installed the sync button pulls Google events', (t) async {
+    final env = await _pumpAgenda(t, connected: true);
+
+    expect(find.byTooltip('Sinkronkan Google Calendar'), findsOneWidget);
+    expect(find.text('Integrasi'), findsNothing, reason: 'nothing to install when Calendar is working');
+
     env.server.syncPulledEvents = {
       'gcal_ev': {
         'title': 'Dari Google',
@@ -353,19 +375,26 @@ void main() {
     expect(find.text('Tersinkron ke Google Calendar'), findsOneWidget);
   });
 
-  testWidgets('desktop (canConnectGoogle: false) shows phone-link banner and SnackBar on Sync tap', (t) async {
-    final env = await _pumpAgenda(t, connected: false, canConnectGoogle: false);
+  testWidgets('a computer window puts the month beside the day, with no overflow', (t) async {
+    await _pumpAgenda(t, size: const Size(1280, 800));
 
-    expect(find.text('Hubungkan Google Calendar lewat aplikasi HP'), findsOneWidget);
-    expect(find.text('Hubungkan'), findsNothing);
-    expect(find.text('Hubungkan Google Calendar untuk sinkronisasi otomatis'), findsNothing);
+    final grid = t.getRect(find.byType(CalendarGrid));
+    final day = t.getRect(find.text('Selasa, 1 Des 2026'));
+    expect(day.left, greaterThan(grid.right), reason: 'side by side on a wide window');
+    expect(t.takeException(), isNull);
+  });
 
-    await t.tap(find.byTooltip('Sinkronkan Google Calendar'));
-    await t.pumpAndSettle();
+  testWidgets('a phone stacks the month above the day, with no overflow', (t) async {
+    await _pumpAgenda(t, size: const Size(360, 740));
 
-    expect(find.text('Hubungkan Google Calendar lewat aplikasi HP dulu'), findsOneWidget);
-    expect(env.google.serverAuthCodeCalls, 0);
-    expect(env.server.calls, isNot(contains('POST /calendar/connect')));
-    expect(env.server.calls, isNot(contains('POST /agenda/sync')));
+    final grid = t.getRect(find.byType(CalendarGrid));
+    final day = t.getRect(find.text('Selasa, 1 Des 2026'));
+    expect(day.top, greaterThan(grid.bottom));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('large text on a phone still fits', (t) async {
+    await _pumpAgenda(t, size: const Size(360, 740), textScale: 1.6);
+    expect(t.takeException(), isNull);
   });
 }

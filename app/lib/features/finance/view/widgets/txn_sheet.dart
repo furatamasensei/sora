@@ -5,13 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
 import '../../bloc/finance_cubit.dart';
 import '../../data/categories.dart';
-import '../../data/fin_stats.dart';
 import '../../data/txn.dart';
 import 'charts.dart' show dayLabel;
+import 'money.dart';
 
 /// Opens the sheet for a new record (`id` null) or an existing one.
 Future<void> openTxnSheet(
@@ -22,22 +24,21 @@ Future<void> openTxnSheet(
 }) {
   // One instance: the sheet's route calls `builder` again on every keyboard frame, and a new widget rebuilt all fields.
   final sheet = _TxnSheet(cubit: cubit, id: id, receipt: receipt);
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => sheet,
-  );
+  return showAdaptiveSheet<void>(context, builder: (_) => sheet);
 }
 
 /// Digits shown with dots between thousands as they are typed.
 class Thousands extends TextInputFormatter {
+  Thousands(this.group);
+
+  /// Groups the digits the way the user's language writes numbers.
+  final String Function(int) group;
+
   @override
   TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue now) {
     final digits = now.text.replaceAll(RegExp(r'\D'), '');
     if (digits.isEmpty) return const TextEditingValue();
-    final s = rupiah(int.parse(digits)).substring(2);
+    final s = group(int.parse(digits));
     return TextEditingValue(
       text: s,
       selection: TextSelection.collapsed(offset: s.length),
@@ -59,7 +60,7 @@ class _TxnSheetState extends State<_TxnSheet> {
   late final Txn? _old = widget.id == null ? null : widget.cubit.state.data.txns[widget.id];
   late String _type = _old?.type ?? 'out';
   late final _amount = TextEditingController(
-    text: _old == null || _old.amount == 0 ? '' : rupiah(_old.amount).substring(2),
+    text: _old == null || _old.amount == 0 ? '' : context.grouped(_old.amount),
   );
   late final _merchant = TextEditingController(text: _old?.merchant ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
@@ -73,7 +74,7 @@ class _TxnSheetState extends State<_TxnSheet> {
   late bool _picked = _old != null;
 
   bool get _income => _type == 'in';
-  int get _value => int.tryParse(_amount.text.replaceAll('.', '')) ?? 0;
+  int get _value => int.tryParse(_amount.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
 
   @override
   void initState() {
@@ -131,7 +132,7 @@ class _TxnSheetState extends State<_TxnSheet> {
   }
 
   Future<void> _delete() async {
-    if (!await confirm(context, title: 'Hapus transaksi ini?', body: 'Transaksi dihapus dari semua perangkat.')) return;
+    if (!await confirm(context, title: context.l10n.financeDeleteTxnTitle, body: context.l10n.financeDeleteTxnBody, action: context.l10n.financeDelete)) return;
     if (!mounted) return;
     Navigator.pop(context);
     widget.cubit.delete(widget.id!);
@@ -174,9 +175,9 @@ class _TxnSheetState extends State<_TxnSheet> {
               children: [
                 Expanded(
                   child: SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'out', label: Text('Pengeluaran'), icon: Icon(TablerIcons.arrowUpRight)),
-                      ButtonSegment(value: 'in', label: Text('Pemasukan'), icon: Icon(TablerIcons.arrowDownLeft)),
+                    segments: [
+                      ButtonSegment(value: 'out', label: Text(context.l10n.financeSpending), icon: const Icon(TablerIcons.arrowUpRight)),
+                      ButtonSegment(value: 'in', label: Text(context.l10n.financeIncome), icon: const Icon(TablerIcons.arrowDownLeft)),
                     ],
                     selected: {_type},
                     onSelectionChanged: (s) => setState(() {
@@ -190,7 +191,7 @@ class _TxnSheetState extends State<_TxnSheet> {
                 ),
                 if (widget.id != null)
                   IconButton(
-                    tooltip: 'Hapus',
+                    tooltip: context.l10n.financeDelete,
                     onPressed: _delete,
                     icon: Icon(TablerIcons.trash, color: t.colorScheme.error),
                   ),
@@ -201,7 +202,7 @@ class _TxnSheetState extends State<_TxnSheet> {
               controller: _amount,
               autofocus: widget.id == null,
               keyboardType: TextInputType.number,
-              inputFormatters: [Thousands()],
+              inputFormatters: [Thousands(context.grouped)],
               style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
               decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0', border: InputBorder.none),
               onChanged: (_) => setState(() {}),
@@ -210,7 +211,7 @@ class _TxnSheetState extends State<_TxnSheet> {
               controller: _merchant,
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
-                labelText: _income ? 'Dari' : 'Toko / tujuan',
+                labelText: _income ? context.l10n.financeFrom : context.l10n.financeStore,
                 prefixIcon: const Icon(TablerIcons.buildingStore),
               ),
             ),
@@ -218,17 +219,17 @@ class _TxnSheetState extends State<_TxnSheet> {
             TextField(
               controller: _note,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Keterangan', prefixIcon: Icon(TablerIcons.notes)),
+              decoration: InputDecoration(labelText: context.l10n.financeNote, prefixIcon: const Icon(TablerIcons.notes)),
             ),
             const SizedBox(height: 16),
             Row(
               children: [
-                Text('Kategori', style: t.textTheme.labelLarge),
+                Text(context.l10n.financeCategory, style: t.textTheme.labelLarge),
                 if (!_picked && widget.id == null)
-                  const Tooltip(
-                    message: 'Kategori ditebak dari toko & keterangan, lalu dicek ulang oleh Sora setelah disimpan. Pilih sendiri untuk menguncinya.',
+                  Tooltip(
+                    message: context.l10n.financeGuessInfo,
                     triggerMode: TooltipTriggerMode.tap,
-                    child: Padding(padding: EdgeInsets.all(4), child: Icon(TablerIcons.infoCircle, size: 16)),
+                    child: const Padding(padding: EdgeInsets.all(4), child: Icon(TablerIcons.infoCircle, size: 16)),
                   ),
               ],
             ),
@@ -240,7 +241,7 @@ class _TxnSheetState extends State<_TxnSheet> {
                 for (final c in cats)
                   ChoiceChip(
                     avatar: Icon(catIcon(c), size: 16, color: catColor(c)),
-                    label: Text(c),
+                    label: Text(catLabel(context, c)),
                     selected: _cat == c,
                     onSelected: (_) => setState(() {
                       _cat = c;
@@ -253,9 +254,9 @@ class _TxnSheetState extends State<_TxnSheet> {
               const SizedBox(height: 16),
               SegmentedButton<bool?>(
                 emptySelectionAllowed: true,
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Kebutuhan')),
-                  ButtonSegment(value: false, label: Text('Keinginan')),
+                segments: [
+                  ButtonSegment(value: true, label: Text(context.l10n.financeNeed)),
+                  ButtonSegment(value: false, label: Text(context.l10n.financeWant)),
                 ],
                 selected: {?_need},
                 onSelectionChanged: (s) => setState(() => _need = s.firstOrNull),
@@ -268,12 +269,12 @@ class _TxnSheetState extends State<_TxnSheet> {
               children: [
                 ActionChip(
                   avatar: const Icon(TablerIcons.calendar, size: 16),
-                  label: Text(dayLabel(_day)),
+                  label: Text(dayLabel(context, _day)),
                   onPressed: _pickDay,
                 ),
                 for (final e in methods.entries)
                   ChoiceChip(
-                    label: Text(e.value),
+                    label: Text(methodLabel(context, e.key)),
                     selected: _method == e.key,
                     onSelected: (on) => setState(() => _method = on ? e.key : null),
                   ),
@@ -282,14 +283,14 @@ class _TxnSheetState extends State<_TxnSheet> {
             const SizedBox(height: 8),
             TextField(
               controller: _tags,
-              decoration: const InputDecoration(
-                labelText: 'Tag (pisahkan dengan koma)',
-                prefixIcon: Icon(TablerIcons.tag),
+              decoration: InputDecoration(
+                labelText: context.l10n.financeTagsHint,
+                prefixIcon: const Icon(TablerIcons.tag),
               ),
             ),
             if (_old?.items.isNotEmpty ?? false) ...[
               const SizedBox(height: 16),
-              Text('Isi struk', style: t.textTheme.labelLarge),
+              Text(context.l10n.financeReceiptItems, style: t.textTheme.labelLarge),
               for (final i in _old!.items)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
@@ -298,7 +299,7 @@ class _TxnSheetState extends State<_TxnSheet> {
                       if (i.cat != null) Icon(catIcon(i.cat!), size: 14, color: catColor(i.cat!)),
                       const SizedBox(width: 8),
                       Expanded(child: Text('${i.qty == 1 ? '' : '${i.qty}× '}${i.name}', style: t.textTheme.bodySmall)),
-                      Text(rupiah(i.price), style: t.textTheme.bodySmall),
+                      Text(context.money(i.price), style: t.textTheme.bodySmall),
                     ],
                   ),
                 ),
@@ -307,12 +308,12 @@ class _TxnSheetState extends State<_TxnSheet> {
               TextButton.icon(
                 onPressed: _showReceipt,
                 icon: const Icon(TablerIcons.receipt),
-                label: const Text('Lihat foto struk'),
+                label: Text(context.l10n.financeViewReceipt),
               ),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(onPressed: _value > 0 ? _save : null, child: const Text('Simpan')),
+              child: FilledButton(onPressed: _value > 0 ? _save : null, child: Text(context.l10n.financeSave)),
             ),
           ],
         ),

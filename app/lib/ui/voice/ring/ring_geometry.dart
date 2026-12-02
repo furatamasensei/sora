@@ -3,6 +3,7 @@ import 'dart:math' as m;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'idle_motion.dart';
 import 'ring_math.dart';
 import 'voice_follower.dart';
 
@@ -56,11 +57,19 @@ class RingFrame {
 
 /// The ring geometry for one instant (auraFrame), centred in a `size` box. With a `shape` (from `sampleShape`,
 /// as many points as the ring has segments) each ring is pulled toward it by `morph`, keeping its own wobble.
-RingFrame auraFrame(double size, double t, VoiceInput v, {(List<Offset>, Set<int>)? shape, double morph = 0}) {
+/// `idle` adds its slow breath to the radius and glow and its drift to the sweep, all zero unless idle.
+RingFrame auraFrame(
+  double size,
+  double t,
+  VoiceInput v, {
+  (List<Offset>, Set<int>)? shape,
+  double morph = 0,
+  IdleMotion? idle,
+}) {
   final half = size / 2;
   final l = v.level, lo = v.softBands[0], mid = v.softBands[1], hi = v.bands[2], T = v.drive, P = v.processing;
   final voice = 0.5 * l + 0.5 * v.soft;
-  final R = half * 0.56 * (1 + 0.17 * v.soft) * (1 - 0.06 * P);
+  final R = half * 0.56 * (1 + 0.17 * v.soft) * (1 - 0.06 * P) * (1 + (idle?.radius ?? 0));
   const deform = 1.45;
   final field = _skinField(
     0.02 + (0.14 * lo + 0.06 * l) * deform,
@@ -143,8 +152,8 @@ RingFrame auraFrame(double size, double t, VoiceInput v, {(List<Offset>, Set<int
   return RingFrame(
     strokes,
     R,
-    -m.pi / 2 - 0.35 + 0.5 * m.sin(t * 0.07) + 0.4 * m.sin(T * 0.2) + v.spin,
-    0.62 + 0.55 * voice + 0.5 * P,
+    -m.pi / 2 - 0.35 + 0.5 * m.sin(t * 0.07) + 0.4 * m.sin(T * 0.2) + v.spin + (idle?.turn ?? 0),
+    0.62 + 0.55 * voice + 0.5 * P + (idle?.glow ?? 0),
     0.5 * (1 + 0.6 * P),
     Offset(half + m.cos(specAt) * R, half + m.sin(specAt) * R),
     R * (0.5 + 0.25 * P),

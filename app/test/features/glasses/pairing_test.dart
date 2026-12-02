@@ -11,9 +11,12 @@ import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/glasses/bloc/pairing_cubit.dart';
 import 'package:sora/features/glasses/data/glasses_repository.dart';
 
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/analytics.dart';
+import 'package:sora/core/network/api_client.dart';
 
 import '../../support/recording_analytics.dart';
+
 import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/features/glasses/view/pairing_page.dart';
 import 'package:sora/ui/voice/voice_ring.dart';
@@ -55,12 +58,19 @@ Future<(Offset, Offset)> _layout(WidgetTester t, Size size) async {
         RepositoryProvider<GlassesRepository>.value(value: MockGlasses()),
         RepositoryProvider<Analytics>.value(value: const NoAnalytics()),
       ],
-      child: BlocProvider(create: (_) => EngineCubit(mockEngine()), child: const MaterialApp(home: PairingPage())),
+      child: BlocProvider(
+        create: (_) => EngineCubit(mockEngine()),
+        child: MaterialApp(
+          localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
+          home: const PairingPage(),
+        ),
+      ),
     ),
   );
   return (t.getCenter(find.text('QR muncul di sini')), t.getCenter(find.text('Yang dilihat kacamata')));
 }
-
 
 void main() {
   // Same values as core's qr_roundtrip_odd_password: quotes, backslash and non-ASCII survive.
@@ -123,11 +133,11 @@ void main() {
     blocTest<PairingCubit, PairingState>(
       'a refused code shows the server message',
       build: () {
-        when(repo.pairCode).thenThrow(const GlassesFailure('server menolak (503)'));
+        when(repo.pairCode).thenThrow(const GlassesFailure(ApiResponse(503, {})));
         return PairingCubit(repo);
       },
       act: (c) => c.makeCode('x', 'y'),
-      expect: () => [const PairingState(busy: true), const PairingState(error: 'server menolak (503)')],
+      expect: () => [const PairingState(busy: true), const PairingState(failure: ApiResponse(503, {}))],
     );
   });
 }

@@ -54,7 +54,7 @@
         </activity>
         <!-- Message notifications for baca_pesan / balas_pesan (notification_listener_service plugin). -->
         <service
-            android:label="Sora: pesan"
+            android:label="@string/notification_listener_label"
             android:name="notification.listener.service.NotificationListener"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">

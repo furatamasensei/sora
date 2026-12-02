@@ -59,7 +59,7 @@ void main() {
     act: (c) => c.delete('a'),
     expect: () => [
       const NotesState(status: LoadStatus.ready),
-      const NotesState(memos: {'a': rapat}, status: LoadStatus.ready, message: NotesCubit.saveFailed, messageId: 1),
+      NotesState(memos: {'a': rapat}, status: LoadStatus.ready, message: NotesCubit.saveFailed, messageId: 1),
     ],
   );
 

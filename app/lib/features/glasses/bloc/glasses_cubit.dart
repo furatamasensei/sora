@@ -1,17 +1,20 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/network/api_client.dart';
 import '../data/glasses_repository.dart';
 
 class GlassesState extends Equatable {
-  const GlassesState({this.devices, this.error = ''});
+  const GlassesState({this.devices, this.failure});
 
   /// Null while loading.
   final List<PairedGlasses>? devices;
-  final String error;
+
+  /// The server's refusal, shown in the app's language.
+  final ApiResponse? failure;
 
   @override
-  List<Object?> get props => [devices, error];
+  List<Object?> get props => [devices, failure];
 }
 
 /// The account's glasses: listing and unpairing.
@@ -24,7 +27,7 @@ class GlassesCubit extends Cubit<GlassesState> {
       final d = await _repo.devices();
       if (!isClosed) emit(GlassesState(devices: d));
     } on GlassesFailure catch (e) {
-      if (!isClosed) emit(GlassesState(devices: state.devices, error: e.message));
+      if (!isClosed) emit(GlassesState(devices: state.devices, failure: e.response));
     }
   }
 
@@ -33,7 +36,7 @@ class GlassesCubit extends Cubit<GlassesState> {
       await _repo.unpair(id);
       await load();
     } on GlassesFailure catch (e) {
-      if (!isClosed) emit(GlassesState(devices: state.devices, error: e.message));
+      if (!isClosed) emit(GlassesState(devices: state.devices, failure: e.response));
     }
   }
 }

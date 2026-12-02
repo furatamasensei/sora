@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:universal_ble/universal_ble.dart';
+import 'package:sora/features/assistant/engine/engine_texts.dart';
 import 'package:sora/features/glasses/data/pair_feed.dart';
 
 const serviceUuid = '5a1e0001-6c75-4a1d-9b2e-736f72615f68';
@@ -110,26 +111,26 @@ class Bridge extends PairFeed {
     final st = await UniversalBle.getBluetoothAvailabilityState();
     if (st != AvailabilityState.poweredOn) {
       status.add(switch (st) {
-        AvailabilityState.poweredOff => 'Bluetooth mati',
-        AvailabilityState.unauthorized => 'izin Bluetooth belum diberikan',
-        AvailabilityState.unsupported => 'perangkat ini tidak mendukung Bluetooth LE',
-        _ => 'Bluetooth belum siap (${st.name})',
+        AvailabilityState.poweredOff => engineTexts.glassesLinkBtOff,
+        AvailabilityState.unauthorized => engineTexts.glassesLinkBtDenied,
+        AvailabilityState.unsupported => engineTexts.glassesLinkBtUnsupported,
+        _ => engineTexts.glassesLinkBtNotReady(st.name),
       });
       return;
     }
-    status.add('mencari kacamata…');
+    status.add(engineTexts.glassesLinkScanning);
     final BleDevice dev;
     final found = UniversalBle.scanStream.firstWhere(isSora).timeout(const Duration(seconds: 12));
     await UniversalBle.startScan();
     try {
       dev = await found;
     } on TimeoutException {
-      status.add('kacamata tidak terlihat');
+      status.add(engineTexts.glassesLinkNotFound);
       return;
     } finally {
       await UniversalBle.stopScan();
     }
-    status.add('menghubungkan…');
+    status.add(engineTexts.glassesLinkConnecting);
     final id = dev.deviceId;
     _dev = id;
     await UniversalBle.connect(id, timeout: const Duration(seconds: 20));
@@ -137,7 +138,7 @@ class Bridge extends PairFeed {
       if (up) return;
       scan.value = null;
       pairStatus.value = null;
-      status.add('terputus, mencari lagi…');
+      status.add(engineTexts.glassesLinkLost);
       // drop the notify listener too: the value stream is one broadcast for every device, so a listener left
       // over doubled every chunk after the next connect and garbled each split line
       unawaited(_drop());
@@ -152,7 +153,7 @@ class Bridge extends PairFeed {
     await UniversalBle.subscribeNotifications(id, serviceUuid, txUuid);
     _linked = true;
     await send({'t': 'hello', 'device': deviceName, 'tools': tools});
-    status.add('tersambung ke kacamata');
+    status.add(engineTexts.glassesLinkConnected);
     log('tersambung (MTU $_mtu), ${tools.length} tools ditawarkan');
   }
 
@@ -201,7 +202,7 @@ class Bridge extends PairFeed {
     if (m['t'] == 'voice') {
       final v = verify;
       final (ok, text) = v == null
-          ? (false, 'cek suara tidak tersedia di HP ini')
+          ? (false, engineTexts.engineVoiceUnavailable)
           : await v(m['n'] as int? ?? 0, m['f'] as String? ?? '', m['vp'] as String? ?? '');
       await send({'t': 'result', 'id': m['id'], 'ok': ok, 'text': text});
       return;
