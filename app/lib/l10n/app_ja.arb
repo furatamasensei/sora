@@ -830,5 +830,8 @@
   "nativeActivitySpeaking": "話しています…",
   "nativeActivityLoadingWhisper": "Whisperモデルを読み込んでいます…",
   "nativeNoticeUnpaired": "メガネがまだペアリングされていません。メガネのメニュー（スマホまたはパソコン）からペアリングしてください。",
-  "nativeNoticeBoardError": "メガネで問題が発生しました：{detail}"
+  "nativeNoticeBoardError": "メガネで問題が発生しました：{detail}",
+  "updateTitle": "Soraの新しいバージョンがあります",
+  "updateBody": "Soraを快適に使い続けるため、先にアップデートしてください。",
+  "updateButton": "今すぐアップデート"
 }
