@@ -24,8 +24,11 @@ class NotesPage extends StatelessWidget {
   const NotesPage({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      BlocProvider(create: (ctx) => NotesCubit(ctx.read<NotesRepository>(), l10n: ctx.l10n)..load(), child: const _NotesView());
+  Widget build(BuildContext context) {
+    // Read here: a provider's create runs inside a child's initState, where an inherited lookup that listens throws.
+    final l10n = context.l10n;
+    return BlocProvider(create: (ctx) => NotesCubit(ctx.read<NotesRepository>(), l10n: l10n)..load(), child: const _NotesView());
+  }
 }
 
 class _NotesView extends StatefulWidget {

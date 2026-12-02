@@ -33,10 +33,14 @@ class FinancePage extends StatelessWidget {
   final bool demo;
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (ctx) => FinanceCubit(ctx.read<FinanceRepository>(), demo: demo, l10n: ctx.l10n, money: ctx.money)..load(),
-    child: const _FinanceView(),
-  );
+  Widget build(BuildContext context) {
+    // Read here: a provider's create runs inside a child's initState, where an inherited lookup that listens throws.
+    final l10n = context.l10n;
+    return BlocProvider(
+      create: (ctx) => FinanceCubit(ctx.read<FinanceRepository>(), demo: demo, l10n: l10n, money: context.money)..load(),
+      child: const _FinanceView(),
+    );
+  }
 }
 
 class _FinanceView extends StatefulWidget {

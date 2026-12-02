@@ -55,7 +55,8 @@ void main() {
     );
     await show(t, data, size: const Size(1280, 800));
     expect(find.text('Arus kas'), findsOneWidget);
-    expect(find.text('Bakso Pak Kumis'), findsOneWidget, reason: 'the list sits beside the charts');
+    // The charts' top-shops and biggest cards name the shop too; only the record list uses a ListTile.
+    expect(find.widgetWithText(ListTile, 'Bakso Pak Kumis'), findsOneWidget, reason: 'the list sits beside the charts');
 
     await show(t, data, size: const Size(360, 740), textScale: 1.6);
     expect(t.takeException(), isNull);
