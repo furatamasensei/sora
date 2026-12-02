@@ -688,7 +688,7 @@
   "desktopListenAwake": "🎙 聞いています… どうぞ話してください",
   "desktopListenBusy": "⏳ {status}",
   "desktopWorking": "処理中…",
-  "desktopCost": "このセッションの費用：${usd}（約 Rp{idr}）· Tavily {count, plural, other{{count} 件検索}}",
+  "desktopCost": "このセッションの費用：${usd}（約 Rp{idr}）· Tavily {count}件の検索",
   "desktopWifiOff": "未接続",
   "desktopWifiConnecting": "接続しています…",
   "desktopWifiOk": "接続済み · IP {ip} · ゲートウェイ {gateway} · {rssi} dBm",
