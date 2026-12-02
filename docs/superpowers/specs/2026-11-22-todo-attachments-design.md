@@ -31,6 +31,9 @@ Sora act (send messages, call, drive the laptop browser).
 ## Design
 
 ### Storage (server)
+> **Superseded 2026-12-02 (specs/009-r2-attachments):** the sealed bytes live in Cloudflare R2 (`attachments/<id>`);
+> Postgres keeps only the record (`blob` NULL). Owner rule: R2 for user files, Postgres for data.
+
 - New Postgres table `attachments(id text primary key, sub text, name text, mime text, size int, blob bytea,
   created_at bigint)`; the blob is sealed with the existing `settings::seal` (AES-256-GCM, `SETTINGS_KEY`), like the
   other per-account blobs. *(My call: Postgres + existing seal over re-adding R2, which the server no longer uses.)*
