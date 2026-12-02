@@ -56,7 +56,7 @@ void main() {
   testWidgets('QR sign-in on a desktop window: a centred 400 dp card', (t) async {
     await _pump(t, const QrLoginPage(), const Size(1280, 800));
     expect(find.text('Masuk dengan QR'), findsWidgets);
-    expect(t.getSize(find.byType(SingleChildScrollView)).width, 400);
+    expect(t.getSize(find.descendant(of: find.byType(SingleChildScrollView), matching: find.byType(ConstrainedBox)).first).width, 400); // the scroll view adds 2 x 32 padding
     expect(t.takeException(), isNull);
   });
 

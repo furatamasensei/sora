@@ -44,7 +44,14 @@ Future<void> _pumpApp(WidgetTester t, Widget home, {Size size = const Size(360, 
       ),
     ),
   );
-  await t.pumpAndSettle();
+  // Ahem makes every name wider than its row, so the marquees (MarqueeText, ChipRow) run for ever: pumpAndSettle would
+  // never settle. A fixed pump lays everything out; the tear-down unmounts the tree and lets their last timers fire.
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 600));
+  addTearDown(() async {
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 3));
+  });
 }
 
 void main() {
