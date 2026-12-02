@@ -19,11 +19,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:sora/ui/voice/ring_shapes.dart';
 
+import 'ring/idle_motion.dart';
 import 'ring/ring_geometry.dart';
 import 'ring/ring_math.dart';
 import 'ring/ring_palette.dart';
 import 'ring/voice_follower.dart';
 
+export 'ring/idle_motion.dart' show IdleMotion;
 export 'ring/ring_geometry.dart' show RingFrame, RingStroke, auraFrame, ringSegments;
 export 'ring/voice_follower.dart' show VoiceFollower, VoiceInput;
 
@@ -47,6 +49,9 @@ Path _outline(List<Offset> pts, RingFrame f) {
 class _RingPainter extends CustomPainter {
   _RingPainter(this.ring) : super(repaint: ring._frame);
   final _VoiceRingState ring;
+
+  /// The idle life on screen; the painter draws from the frame it feeds (the idle test watches it).
+  IdleMotion get idle => ring._idle;
   static final _light = ringPalette(dark: false), _dark = ringPalette(dark: true);
 
   @override
@@ -167,6 +172,8 @@ class VoiceRing extends StatefulWidget {
 class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
   final _follower = VoiceFollower();
+  final _idle = IdleMotion();
+  bool _still = false; // the platform's reduce-motion setting
   // Bumped every frame; the painter listens, so animating repaints without rebuilding widgets.
   final _frame = ValueNotifier<int>(0);
   RingFrame? _last;
@@ -196,6 +203,7 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
       // even while it waits or thinks.
       _follower.readLevel(widget.level());
       final v = _follower.step(dt, processing: s == VoiceRingState.processing, waiting: s == VoiceRingState.idle);
+      _idle.step(dt, idle: s == VoiceRingState.idle, still: _still);
       final want = widget.shape;
       if (want != null && want != _shape) {
         // from the shape on screen (if any) straight to the new one
@@ -209,7 +217,14 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
       _blend += (1 - _blend) * ease;
       if (_blend > 0.999) _blend = 1;
       if (want == null && _morph < 0.01) _shape = _shapePts = _fromPts = null;
-      _last = auraFrame(widget.size, _follower.t, v, shape: _outlineNow(), morph: Curves.easeInOut.transform(_morph));
+      _last = auraFrame(
+        widget.size,
+        _follower.t,
+        v,
+        shape: _outlineNow(),
+        morph: Curves.easeInOut.transform(_morph),
+        idle: _idle,
+      );
       _frame.value++;
     })..start();
   }
@@ -219,6 +234,12 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
     _ticker.dispose();
     _frame.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
   }
 
   @override
