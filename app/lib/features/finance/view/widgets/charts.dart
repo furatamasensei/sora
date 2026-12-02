@@ -2,14 +2,21 @@
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../data/categories.dart';
 import '../../data/fin_stats.dart';
+import 'money.dart';
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-String dayLabel(DateTime d) => '${d.day} ${_months[d.month - 1]}';
+/// A day the way the current language writes it: 2 Des / Dec 2 / 12月2日 / 2 de dez.
+String dayLabel(BuildContext context, DateTime d) =>
+    DateFormat.MMMd(Localizations.localeOf(context).toLanguageTag()).format(d);
+
+String _month(BuildContext context, DateTime d) =>
+    DateFormat.MMM(Localizations.localeOf(context).toLanguageTag()).format(d);
 
 /// An info icon; its explanation shows when tapped (technical notes stay out of the way).
 class InfoTip extends StatelessWidget {
@@ -119,7 +126,7 @@ class StatTile extends StatelessWidget {
               ),
               Flexible(
                 child: Text(
-                  ' vs lalu',
+                  ' ${context.l10n.financeVsPrevious}',
                   overflow: TextOverflow.ellipsis,
                   style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                 ),
@@ -171,7 +178,7 @@ FlTitlesData _titles(BuildContext context, {required String Function(int) bottom
             ? const SizedBox()
             : SideTitleWidget(
                 meta: meta,
-                child: Text(rupiahShort(v), style: style),
+                child: Text(context.moneyShort(v), style: style),
               ),
       ),
     ),
@@ -203,9 +210,9 @@ class CashflowChart extends StatelessWidget {
   const CashflowChart(this.stats, {super.key});
   final FinStats stats;
 
-  String _label(DateTime d) => switch (stats.bucketUnit) {
-    'month' => _months[d.month - 1],
-    _ => '${d.day}/${d.month}',
+  String _label(BuildContext context, DateTime d) => switch (stats.bucketUnit) {
+    'month' => _month(context, d),
+    _ => DateFormat.Md(Localizations.localeOf(context).toLanguageTag()).format(d),
   };
 
   @override
@@ -222,7 +229,7 @@ class CashflowChart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Legend([(cIn, 'Pemasukan'), (cOut, 'Pengeluaran')]),
+        _Legend([(cIn, context.l10n.financeIncome), (cOut, context.l10n.financeSpending)]),
         const SizedBox(height: 12),
         SizedBox(
           height: 180,
@@ -232,14 +239,14 @@ class CashflowChart extends StatelessWidget {
               borderData: FlBorderData(show: false),
               titlesData: _titles(
                 context,
-                bottom: (i) => i < s.length ? _label(s[i].start) : '',
+                bottom: (i) => i < s.length ? _label(context, s[i].start) : '',
                 every: math.max(1, (s.length / 6).ceil()),
               ),
               barTouchData: BarTouchData(
                 touchTooltipData: BarTouchTooltipData(
                   getTooltipColor: (_) => Theme.of(context).colorScheme.inverseSurface,
                   getTooltipItem: (g, _, rodData, i) => BarTooltipItem(
-                    '${_label(s[g.x].start)}\n${i == 0 ? 'Masuk' : 'Keluar'} ${rupiah(rodData.toY)}',
+                    '${_label(context, s[g.x].start)}\n${i == 0 ? context.l10n.financeIncome : context.l10n.financeSpending} ${context.money(rodData.toY)}',
                     TextStyle(color: Theme.of(context).colorScheme.onInverseSurface, fontSize: 12),
                   ),
                 ),
@@ -282,7 +289,7 @@ class BalanceLine extends StatelessWidget {
           borderData: FlBorderData(show: false),
           titlesData: _titles(
             context,
-            bottom: (i) => i < s.length ? '${s[i].start.day}/${s[i].start.month}' : '',
+            bottom: (i) => i < s.length ? DateFormat.Md(Localizations.localeOf(context).toLanguageTag()).format(s[i].start) : '',
             every: math.max(1, (s.length / 6).ceil()),
           ),
           lineTouchData: LineTouchData(
@@ -291,7 +298,7 @@ class BalanceLine extends StatelessWidget {
               getTooltipItems: (spots) => [
                 for (final p in spots)
                   LineTooltipItem(
-                    '${dayLabel(s[p.x.round()].start)}\n${rupiah(p.y)}',
+                    '${dayLabel(context, s[p.x.round()].start)}\n${context.money(p.y)}',
                     TextStyle(color: cs.onInverseSurface, fontSize: 12),
                   ),
               ],
@@ -336,7 +343,7 @@ class _CategoryDonutState extends State<CategoryDonut> {
     final rest = e.skip(5).fold(0, (s, x) => s + x.value);
     final slices = [
       for (final x in top) (x.key, x.value, catColor(x.key)),
-      if (rest > 0) ('Lain-lain', rest, t.colorScheme.outline),
+      if (rest > 0) (context.l10n.financeCatRest, rest, t.colorScheme.outline),
     ];
     final hit = _touched != null && _touched! < slices.length ? slices[_touched!] : null;
     return Column(
@@ -371,11 +378,11 @@ class _CategoryDonutState extends State<CategoryDonut> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    hit?.$1 ?? 'Total',
+                    hit?.$1 ?? context.l10n.financeHeaderTotal,
                     style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
                   Text(
-                    rupiahShort(hit?.$2 ?? total),
+                    context.moneyShort(hit?.$2 ?? total),
                     style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   if (hit != null) Text('${(hit.$2 / total * 100).round()}%', style: t.textTheme.labelSmall),
@@ -395,7 +402,7 @@ class _CategoryDonutState extends State<CategoryDonut> {
                 children: [
                   Icon(catIcon(x.key), size: 18, color: catColor(x.key)),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(x.key, style: t.textTheme.bodyMedium)),
+                  Expanded(child: Text(catLabel(context, x.key), style: t.textTheme.bodyMedium)),
                   Text(
                     '${(x.value / total * 100).round()}%',
                     style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
@@ -403,7 +410,7 @@ class _CategoryDonutState extends State<CategoryDonut> {
                   const SizedBox(width: 12),
                   SizedBox(
                     width: 96,
-                    child: Text(rupiah(x.value), textAlign: TextAlign.right, style: t.textTheme.bodyMedium),
+                    child: Text(context.money(x.value), textAlign: TextAlign.right, style: t.textTheme.bodyMedium),
                   ),
                 ],
               ),
@@ -434,9 +441,9 @@ class BudgetBars extends StatelessWidget {
                   children: [
                     Icon(catIcon(b.cat), size: 16, color: catColor(b.cat)),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(b.cat, style: t.textTheme.bodyMedium)),
+                    Expanded(child: Text(catLabel(context, b.cat), style: t.textTheme.bodyMedium)),
                     Text(
-                      '${rupiahShort(b.spent)} / ${rupiahShort(b.budget)}',
+                      '${context.moneyShort(b.spent)} / ${context.moneyShort(b.budget)}',
                       style: t.textTheme.labelMedium?.copyWith(
                         color: b.spent > b.budget ? t.colorScheme.error : t.colorScheme.onSurfaceVariant,
                       ),
@@ -478,7 +485,8 @@ class SpendHeatmap extends StatelessWidget {
     final max = daily.values.fold(0, math.max);
     final start = from.subtract(Duration(days: from.weekday - 1));
     final weeks = (to.difference(start).inDays ~/ 7) + 1;
-    const days = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
+    final tag = Localizations.localeOf(context).toLanguageTag();
+    final days = [for (var i = 0; i < 7; i++) DateFormat.E(tag).format(DateTime(2024, 1, i + 1)).substring(0, 1)];
     return LayoutBuilder(
       builder: (context, c) {
         final cell = math.min(22.0, (c.maxWidth - 20) / weeks - 3);
@@ -513,7 +521,7 @@ class SpendHeatmap extends StatelessWidget {
                               ? t.colorScheme.surfaceContainerHighest
                               : Color.lerp(base.withValues(alpha: 0.25), base, math.sqrt(v / max))!;
                           return Tooltip(
-                            message: out ? '' : '${dayLabel(day)}: ${rupiah(v)}',
+                            message: out ? '' : '${dayLabel(context, day)}: ${context.money(v)}',
                             triggerMode: TooltipTriggerMode.tap,
                             child: Container(
                               width: cell,
@@ -541,7 +549,8 @@ class WeekdayBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const names = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    final tag = Localizations.localeOf(context).toLanguageTag();
+    final names = [for (var i = 0; i < 7; i++) DateFormat.E(tag).format(DateTime(2024, 1, i + 1))];
     final cs = Theme.of(context).colorScheme;
     final c = spendColor(Theme.of(context).brightness);
     return SizedBox(
@@ -555,7 +564,7 @@ class WeekdayBars extends StatelessWidget {
             touchTooltipData: BarTouchTooltipData(
               getTooltipColor: (_) => cs.inverseSurface,
               getTooltipItem: (g, _, r, _) => BarTooltipItem(
-                '${names[g.x]}\n${rupiah(r.toY)}',
+                '${names[g.x]}\n${context.money(r.toY)}',
                 TextStyle(color: cs.onInverseSurface, fontSize: 12),
               ),
             ),
@@ -590,9 +599,9 @@ class NeedWantBar extends StatelessWidget {
     final t = Theme.of(context);
     final total = nw.need + nw.want + nw.unknown;
     final parts = [
-      (nw.need, const Color(0xFF2A78D6), 'Kebutuhan'),
-      (nw.want, const Color(0xFFE87BA4), 'Keinginan'),
-      (nw.unknown, t.colorScheme.outline, 'Belum ditandai'),
+      (nw.need, const Color(0xFF2A78D6), context.l10n.financeNeed),
+      (nw.want, const Color(0xFFE87BA4), context.l10n.financeWant),
+      (nw.unknown, t.colorScheme.outline, context.l10n.financeUnmarked),
     ].where((p) => p.$1 > 0).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -631,7 +640,7 @@ class NeedWantBar extends StatelessWidget {
                   '${(p.$1 / total * 100).round()}%  ',
                   style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                 ),
-                Text(rupiah(p.$1), style: t.textTheme.bodyMedium),
+                Text(context.money(p.$1), style: t.textTheme.bodyMedium),
               ],
             ),
           ),

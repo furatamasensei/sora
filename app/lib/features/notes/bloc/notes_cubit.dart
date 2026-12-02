@@ -1,7 +1,9 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
+import '../../../l10n/app_localizations.dart';
 import '../data/memo.dart';
 import '../data/notes_repository.dart';
 
@@ -89,12 +91,17 @@ class NotesState extends Equatable {
 /// The notes page: shows what is known at once, saves and deletes optimistically (rolled back when the save fails).
 class NotesCubit extends Cubit<NotesState> {
   /// Starts from what the repository already knows (the prefetch), so the page's first frame has data: no loading.
-  NotesCubit(this._repo, {DateTime Function()? clock})
+  NotesCubit(this._repo, {DateTime Function()? clock, AppLocalizations? l10n})
     : _clock = clock ?? DateTime.now,
+      _l10n = l10n ?? lookupAppLocalizations(const Locale('id')),
       super(_repo.snapshot == null ? const NotesState() : NotesState(memos: _repo.snapshot!, status: LoadStatus.ready));
   final NotesRepository _repo;
   final DateTime Function() _clock;
 
+  /// The user's texts for the messages this page shows; Indonesian when not given (tests).
+  final AppLocalizations _l10n;
+
+  // The Indonesian text the default (id) catalogue gives, kept for the tests' plain cubits.
   static const saveFailed = 'Gagal menyimpan catatan ke server';
 
   Future<void> load() async {
@@ -175,6 +182,6 @@ class NotesCubit extends Cubit<NotesState> {
   Future<void> _apply(Memos local, Future<bool> Function() save) async {
     final before = state.memos;
     emit(state.copyWith(memos: local));
-    if (!await save() && !isClosed) emit(state.copyWith(memos: before, message: saveFailed));
+    if (!await save() && !isClosed) emit(state.copyWith(memos: before, message: _l10n.notesSaveFailed));
   }
 }

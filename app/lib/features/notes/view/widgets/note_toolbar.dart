@@ -4,6 +4,8 @@ import 'package:flutter/material.dart' as fm;
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/l10n.dart';
+
 /// The note editor's format bar, full width in the to-do cards' colour (a Material 3 card's default): only what
 /// markdown keeps. The formats scroll sideways under faded edges, heading picker first; undo and redo stay put on the
 /// right, outside the scrolling part, so nothing slides under them.
@@ -66,7 +68,7 @@ class NoteToolbar extends StatelessWidget {
                     toggle(Attribute.blockQuote),
                     QuillToolbarLinkStyleButton(controller: controller, baseOptions: base),
                     QuillToolbarIconButton(
-                      tooltip: 'Gambar',
+                      tooltip: context.l10n.notesImage,
                       icon: const Icon(Icons.image_outlined),
                       isSelected: false,
                       iconTheme: base.iconTheme,

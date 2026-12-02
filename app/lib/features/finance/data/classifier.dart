@@ -8,6 +8,7 @@ import '../../../core/network/api_client.dart';
 import 'categories.dart';
 import 'txn.dart';
 
+// l10n-ignore: instructions to the model; the categories in them are the stored keys, and none of this is shown.
 const _rules =
     '''
 Kategori pengeluaran: ${'Makan & Minum, Belanja Harian, Transportasi, Tagihan & Utilitas, Tempat Tinggal, Kesehatan, Pendidikan, Hiburan, Langganan, Belanja, Keluarga, Sosial & Donasi, Cicilan & Utang, Tabungan & Investasi, Lainnya'}.

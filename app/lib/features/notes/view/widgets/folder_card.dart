@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../l10n/l10n.dart';
+
 /// A folder in the notes grid, in the note card's style: its icon, name and what it holds; its colour on the icon and
 /// as a light tint, a star when starred.
 class FolderCard extends StatelessWidget {
@@ -24,7 +26,10 @@ class FolderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final holds = [if (folders > 0) '$folders folder', if (notes > 0 || folders == 0) '$notes catatan'].join(' · ');
+    final holds = [
+      if (folders > 0) context.l10n.notesFolderCountFolders(folders),
+      if (notes > 0 || folders == 0) context.l10n.notesFolderCountNotes(notes),
+    ].join(' · ');
     final tint = color;
     return Card(
       margin: EdgeInsets.zero,
@@ -42,7 +47,12 @@ class FolderCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name.isEmpty ? 'Tanpa nama' : name, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleSmall),
+                    Text(
+                      name.isEmpty ? context.l10n.notesUntitled : name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall,
+                    ),
                     const SizedBox(height: 2),
                     Text(holds, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                   ],
