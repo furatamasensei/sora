@@ -65,32 +65,16 @@ class _HomeState extends State<_Home> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return ValueListenableBuilder(
-      valueListenable: _drawer,
-      // Back closes the menu first
-      builder: (context, v, child) => PopScope(
-        canPop: !v.visible,
-        onPopInvokedWithResult: (popped, _) => popped ? null : _drawer.hideDrawer(),
-        child: child!,
-      ),
-      child: AdvancedDrawer(
-        controller: _drawer,
-        backdropColor: c.surfaceContainer,
-        openRatio: 0.78,
-        openScale: 0.88,
-        animationCurve: Curves.easeOutCubic,
-        animationDuration: const Duration(milliseconds: 280),
-        childDecoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(Radius.circular(28)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24)],
-        ),
-        drawer: HomeDrawer(controller: _drawer),
-        child: _screen(),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _drawer,
+    // Back closes the menu first
+    builder: (context, v, child) => PopScope(
+      canPop: !v.visible,
+      onPopInvokedWithResult: (popped, _) => popped ? null : _drawer.hideDrawer(),
+      child: child!,
+    ),
+    child: SlidingDrawer(controller: _drawer, drawer: HomeDrawer(controller: _drawer), child: _screen()),
+  );
 
   Widget _screen() => Scaffold(
     body: SafeArea(
@@ -109,6 +93,83 @@ class _HomeState extends State<_Home> {
       ),
     ),
   );
+}
+
+/// Home's menu drawer: the package's look, but the drag is ours, because its handler settles on distance alone (a short
+/// fling snaps back) and runs the drag through its curve, so a few pixels already yank the screen aside.
+class SlidingDrawer extends StatefulWidget {
+  const SlidingDrawer({super.key, required this.controller, required this.drawer, required this.child});
+
+  final AdvancedDrawerController controller;
+  final Widget drawer;
+  final Widget child;
+
+  @override
+  State<SlidingDrawer> createState() => _SlidingDrawerState();
+}
+
+class _SlidingDrawerState extends State<SlidingDrawer> with SingleTickerProviderStateMixin {
+  /// How far the screen slides over the menu; the drag needs the same number the layout uses.
+  static const _ratio = 0.78;
+
+  /// A release faster than this settles the way it was thrown, whatever the distance.
+  static const _fling = 320.0;
+
+  static const _settle = Duration(milliseconds: 220);
+
+  late final _anim = _EasedAnimation(vsync: this, value: widget.controller.value.visible ? 1 : 0);
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  // the first update lands on the current value, which stops the animation and takes the screen from there
+  void _update(DragUpdateDetails d) {
+    final travel = MediaQuery.sizeOf(context).width * _ratio;
+    _anim.value = (_anim.value + d.primaryDelta! / travel).clamp(0.0, 1.0);
+  }
+
+  void _end(DragEndDetails d) {
+    final vx = d.primaryVelocity ?? 0;
+    _settleOn(vx.abs() > _fling ? vx > 0 : _anim.value >= 0.5);
+  }
+
+  void _settleOn(bool open) => open ? widget.controller.showDrawer() : widget.controller.hideDrawer();
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onHorizontalDragUpdate: _update,
+    onHorizontalDragEnd: _end,
+    onHorizontalDragCancel: () => _settleOn(_anim.value >= 0.5),
+    child: AdvancedDrawer(
+      controller: widget.controller,
+      animationController: _anim,
+      disabledGestures: true,
+      animationDuration: _settle,
+      backdropColor: Theme.of(context).colorScheme.surfaceContainer,
+      openRatio: _ratio,
+      openScale: 0.88,
+      childDecoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(28)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24)],
+      ),
+      drawer: widget.drawer,
+      child: widget.child,
+    ),
+  );
+}
+
+/// Short and eased from wherever the finger left it; the plain [AnimationController.forward]/[reverse] run it linear.
+class _EasedAnimation extends AnimationController {
+  _EasedAnimation({required super.vsync, super.value});
+
+  @override
+  TickerFuture forward({double? from}) => animateTo(1, curve: Curves.easeOutCubic);
+
+  @override
+  TickerFuture reverse({double? from}) => animateBack(0, curve: Curves.easeOutCubic);
 }
 
 class _TopBar extends StatelessWidget {
