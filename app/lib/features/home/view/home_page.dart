@@ -10,6 +10,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../app/app_cubit.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../l10n/l10n.dart';
+import '../../../l10n/native_text.dart';
 import '../../../core/widgets/device_icon.dart';
 import '../../../core/widgets/theme_switch.dart';
 import '../../assistant/bloc/engine_cubit.dart';
@@ -266,7 +267,7 @@ class _Notice extends StatelessWidget {
               color: Theme.of(context).colorScheme.errorContainer,
               child: ListTile(
                 leading: const Icon(TablerIcons.alertCircle),
-                title: Text(notice),
+                title: Text(nativeText(context.l10n, notice)),
                 trailing: IconButton(
                   icon: const Icon(TablerIcons.x),
                   onPressed: context.read<EngineCubit>().engine.clearNotice,

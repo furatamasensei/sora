@@ -90,7 +90,7 @@ pub(super) fn tool(name: &str) {
     send("tool", with(|s| s.reply), name, "");
 }
 
-/// What Sora is doing before any text ("Mencari di web…").
+/// What Sora is doing before any text ("activity.web_search", a code the app translates).
 pub(super) fn activity(text: &str) {
     send("activity", with(|s| s.reply), text, "");
 }

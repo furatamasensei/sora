@@ -52,26 +52,26 @@ pub enum Heard {
 /// Speech-to-text as the platform does it (cloud API, or local Whisper on a PC).
 pub type Stt<'a> = &'a mut dyn FnMut(&[i16], Option<&str>) -> Result<String, String>;
 
-/// What Sora is doing, for the UI, while a tool runs.
+/// What Sora is doing, for the UI, while a tool runs: a code the app translates (`native_text.dart`).
 pub fn activity(tool: &str) -> &'static str {
     match tool {
-        "cari_web" => "Mencari di web…",
-        "cari_tempat" => "Mencari tempat…",
-        "cuaca" => "Mengecek cuaca…",
-        "lihat_kamera" | "ambil_foto" | "lihat" => "Melihat lewat kamera…",
-        "daftar" => "Mengatur daftar…",
-        "kalender" => "Membuka kalender…",
-        "catatan" => "Membuka catatan…",
-        "keuangan" => "Mencatat keuangan…",
-        "hutang" => "Mencatat hutang piutang…",
-        "buka_di_laptop" => "Membuka di laptop…",
-        "putar_musik_laptop" => "Memutar musik…",
-        "browser_lihat" => "Membaca halaman…",
-        "browser_klik" => "Mengklik…",
-        "browser_ketik" => "Mengetik…",
-        "browser_gulir" => "Menggulir halaman…",
-        "browser_kembali" => "Kembali ke halaman sebelumnya…",
-        _ => "Mengerjakan…",
+        "cari_web" => "activity.web_search",
+        "cari_tempat" => "activity.place_search",
+        "cuaca" => "activity.weather",
+        "lihat_kamera" | "ambil_foto" | "lihat" => "activity.camera",
+        "daftar" => "activity.lists",
+        "kalender" => "activity.calendar",
+        "catatan" => "activity.notes",
+        "keuangan" => "activity.finance",
+        "hutang" => "activity.debts",
+        "buka_di_laptop" => "activity.open_laptop",
+        "putar_musik_laptop" => "activity.music",
+        "browser_lihat" => "activity.read_page",
+        "browser_klik" => "activity.click",
+        "browser_ketik" => "activity.type",
+        "browser_gulir" => "activity.scroll",
+        "browser_kembali" => "activity.back",
+        _ => "activity.working",
     }
 }
 
@@ -537,7 +537,7 @@ impl Agent {
         let mut tainted = false;
         let mut sched = TurnSchedule::default();
         for _ in 0..MAX_STEPS {
-            host.event(Event::Status("berpikir…".into()));
+            host.event(Event::Status("activity.thinking".into()));
             let t0 = Instant::now();
             let msg = self.chat(http, host, force.take(), note.as_deref())?;
             host.event(Event::Log(format!("⏱ LLM {:.1} s", t0.elapsed().as_secs_f32())));
