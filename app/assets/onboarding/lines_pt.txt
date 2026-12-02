@@ -1,0 +1,16 @@
+# Sora's onboarding lines in Portuguese (Brazil): name=text. Regenerate after editing: ./generate.sh pt
+# No "Sora" after the permission steps: by then the mic is on and she would wake on her own voice.
+welcome=Oi, eu sou a Sora! Sua assistente pessoal no celular. Chame meu nome e diga o que você precisa.
+welcome_pc=Oi, eu sou a Sora! Sua assistente pessoal no computador. Chame meu nome e diga o que você precisa.
+info=Para poder ajudar, preciso de algumas permissões primeiro. Vou explicar uma por uma.
+mic=Permissão de microfone, para eu ouvir você me chamar e dar comandos.
+location=Permissão de localização, para achar lugares perto e guiar você até lá.
+notif=Permissão de notificações, para você saber que estou ativa em segundo plano.
+notif_read=Permissão para ler notificações, para eu ler suas mensagens em voz alta quando você pedir.
+contacts=Permissão de contatos, para eu saber quem você quer chamar ou mandar mensagem.
+phone=Permissão de telefone, para eu fazer ligações quando você pedir.
+calendar=Permissão de calendário, para eu ler e adicionar seus compromissos.
+overlay=Permissão para mostrar sobre outros apps, para eu abrir mapas, música ou ligações mesmo com o celular no bolso.
+assistant=Mais uma coisa: me defina como assistente padrão. Aí é só segurar o botão de energia, e eu vejo a tela para ajudar a explicar qualquer coisa.
+voice=Agora vamos conhecer sua voz. Diga a frase que aparece na tela.
+done=Tudo pronto! Me chame sempre que precisar.

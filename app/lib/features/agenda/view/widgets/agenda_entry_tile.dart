@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../todo/bloc/todo_lists_cubit.dart' show inboxList;
 import '../../../todo/view/widgets/info_chip.dart';
 import '../../data/agenda_event.dart';
@@ -22,18 +23,18 @@ class AgendaEntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final scheme = t.colorScheme;
-    final timeText = item.allDay ? 'Sepanjang hari' : item.timeLabel;
+    final timeText = item.allDay ? context.l10n.agendaAllDay : item.timeLabel;
 
     final syncBadge = item.isSyncedToGoogle
         ? Tooltip(
-            message: 'Tersinkron ke Google Calendar',
+            message: context.l10n.agendaSynced,
             child: Icon(TablerIcons.brandGoogle, size: 15, color: scheme.primary),
           )
         : null;
 
     if (item.isTodo) {
       final rawList = item.listName ?? '';
-      final listLabel = rawList == inboxList || rawList.isEmpty ? 'To-do utama' : rawList;
+      final listLabel = rawList == inboxList || rawList.isEmpty ? context.l10n.agendaMainTodoList : rawList;
       return Card(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         clipBehavior: Clip.antiAlias,

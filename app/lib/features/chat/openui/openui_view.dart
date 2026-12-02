@@ -5,6 +5,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../l10n/l10n.dart';
 import 'openui_lang.dart';
 
 /// What a tapped action asks of the chat: send a message to Sora, or open a link.
@@ -101,7 +102,14 @@ class _OpenUiViewState extends State<OpenUiView> {
     if (parent == 'Carousel') {
       return KeyedSubtree(
         key: const ValueKey('ou-skeleton'),
-        child: _place('Nama tempat kafe', 'Alamat jalan', '★ 4,5 · 100 ulasan', null, null, skeleton: true),
+        child: _place(
+          context.l10n.chatPlaceNamePlaceholder,
+          context.l10n.chatPlaceAddressPlaceholder,
+          context.l10n.chatPlaceInfoPlaceholder,
+          null,
+          null,
+          skeleton: true,
+        ),
       );
     }
     return Container(
@@ -166,7 +174,10 @@ class _OpenUiViewState extends State<OpenUiView> {
                   onPressed: !skeleton && maps != null && maps.startsWith('https://')
                       ? () => widget.onAction('url', maps)
                       : null,
-                  child: Text('Buka di Maps', style: skeleton ? const TextStyle(color: Colors.transparent) : null),
+                  child: Text(
+                    context.l10n.chatOpenInMaps,
+                    style: skeleton ? const TextStyle(color: Colors.transparent) : null,
+                  ),
                 ),
               ],
             ),
@@ -297,7 +308,7 @@ class _OpenUiViewState extends State<OpenUiView> {
         final head = _strings(c, 0);
         final rows = [
           for (final r in _list(c, 1))
-            if (r is OuList) [for (final x in r.items) _cell(x)],
+            if (r is OuList) [for (final x in r.items) _cell(context, x)],
         ];
         if (head.isEmpty) return null;
         return SingleChildScrollView(
@@ -417,7 +428,10 @@ class _OpenUiViewState extends State<OpenUiView> {
                 decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Text('Foto: $author', style: t.textTheme.labelSmall?.copyWith(color: Colors.white)),
+                  child: Text(
+                    context.l10n.chatPhotoCredit(author),
+                    style: t.textTheme.labelSmall?.copyWith(color: Colors.white),
+                  ),
                 ),
               ),
             ),
@@ -426,10 +440,10 @@ class _OpenUiViewState extends State<OpenUiView> {
     );
   }
 
-  String _cell(OuValue x) => switch (_v(x)) {
+  String _cell(BuildContext context, OuValue x) => switch (_v(x)) {
     OuStr(:final v) => _fill(v),
     OuNum(:final v) => '$v',
-    OuBool(:final v) => v ? 'ya' : 'tidak',
+    OuBool(:final v) => v ? context.l10n.chatBoolYes : context.l10n.chatBoolNo,
     _ => '',
   };
 

@@ -22,15 +22,7 @@ class ApiResponse {
   /// The server's `{"error": …}` (hand-built refusals) or `{"message": …}` (the framework's own), or a fallback
   /// with the status.
   String get error => (data is Map ? ((data as Map)['error'] ?? (data as Map)['message']) as String? : null) ??
-      (status == 0 ? 'tidak ada koneksi' : 'server menolak ($status)');
-}
-
-/// The quota refusal as the user reads it (mirrors core's `net::blocked`, which the devices speak).
-String quotaLine(String? reset) {
-  const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-  final d = reset == null ? null : DateTime.tryParse(reset);
-  final when = d == null ? '' : ' Terisi lagi tanggal ${d.day} ${months[d.month - 1]}.';
-  return 'Kuota Sora bulan ini sudah habis.$when';
+      (status == 0 ? 'tidak ada koneksi' : 'server menolak ($status)'); // l10n-ignore: fallback text no screen shows (userError renders refusals)
 }
 
 class ApiClient {
@@ -68,8 +60,8 @@ class ApiClient {
   /// Called when the server refuses the account for having no active subscription: the subscribe screen.
   void Function()? onUnsubscribed;
 
-  /// Called with the plain line when the period's AI quota is used up.
-  void Function(String line)? onQuota;
+  /// Called with the date the quota refills (null when unknown) when the period's AI quota is used up.
+  void Function(String? reset)? onQuota;
 
   ApiResponse _seen(ApiResponse r) {
     if (r.status == 401) onUnauthorized?.call();
@@ -77,7 +69,7 @@ class ApiClient {
     final d = r.data;
     if (r.status == 402 && d is Map) {
       if (d['kode'] == 'langganan') onUnsubscribed?.call();
-      if (d['kode'] == 'kuota') onQuota?.call(quotaLine(d['reset'] as String?));
+      if (d['kode'] == 'kuota') onQuota?.call(d['reset'] as String?);
     }
     return r;
   }

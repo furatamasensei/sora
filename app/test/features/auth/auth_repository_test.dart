@@ -57,7 +57,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final sessions = MemSessions();
     final auth = AuthRepository(api: apiOn(ScriptedServer((m, p, b) => (403, {'error': 'akun diblokir'})), token: null), sessions: sessions, google: NoGoogle());
-    await expectLater(auth.signInWithGoogle(), throwsA('akun diblokir'));
+    await expectLater(auth.signInWithGoogle(), throwsA(isA<AuthFailure>().having((e) => e.response.status, 'status', 403)));
     expect(sessions.token, isNull);
   });
 

@@ -839,7 +839,7 @@ impl Worker {
                     self.owner_ok_until = Some(Instant::now() + Duration::from_secs(20)); // as a verified wake
                     pcm
                 };
-                self.emit(Out::Status("mengenali suara…".into()));
+                self.emit(Out::Status("activity.hearing".into()));
                 let (whisper, http, cfg) = (&self.whisper, &self.http, &self.agent.cfg);
                 let heard = hear_command(&mut |p, prompt| transcribe(whisper, http, cfg, p, prompt), &*self.host, cfg, &pcm)?;
                 // The wake's trust skipped the voice check: a transcript Whisper itself doubts (made up on a
@@ -907,7 +907,7 @@ impl Worker {
         }
         if let (Some(reply), Some(e)) = (reply, &voice) {
             if !self.host.cancelled() && !MEDIA_STARTED.load(Ordering::SeqCst) {
-                self.emit(Out::Status("berbicara…".into()));
+                self.emit(Out::Status("activity.speaking".into()));
                 speech::say(&self.http, &*self.host, &out, e, &self.agent.cfg.voice, &reply);
             }
         }
@@ -936,7 +936,7 @@ impl Worker {
     }
 
     fn load_whisper(&mut self, path: &str) -> Result<(), String> {
-        self.emit(Out::Status("memuat model Whisper…".into()));
+        self.emit(Out::Status("activity.loading_whisper".into()));
         let w = WhisperContext::new_with_params(path, WhisperContextParameters::default()).map_err(|e| format!("Whisper gagal dimuat: {e}"))?;
         self.whisper = Some(w);
         Ok(())

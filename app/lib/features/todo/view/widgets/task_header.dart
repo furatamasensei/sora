@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/l10n.dart';
+
 /// The top of a task's or a list's page, Notion-like: round check box, the title large (struck through when done) and
 /// its chips below. With [onRename], a tap on the title edits it in place (Enter applies, a tap elsewhere cancels).
 class TaskHeader extends StatefulWidget {
@@ -54,7 +56,7 @@ class _TaskHeaderState extends State<TaskHeader> {
                           autofocus: true,
                           style: style?.copyWith(decoration: TextDecoration.none),
                           textInputAction: TextInputAction.done,
-                          decoration: const InputDecoration.collapsed(hintText: 'Tugas'),
+                          decoration: InputDecoration.collapsed(hintText: context.l10n.todoTask),
                           onSubmitted: _apply,
                           onTapOutside: (_) => setState(() => _editing = false),
                         )

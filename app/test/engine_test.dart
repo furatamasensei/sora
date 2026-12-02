@@ -1,8 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:universal_ble/universal_ble.dart' show AvailabilityState;
 import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/assistant/engine/engine_texts.dart';
+import 'package:sora/l10n/l10n.dart';
 import 'package:sora/features/assistant/engine/desktop_engine.dart' show desktopCapabilities, desktopVoiceBlocker;
 import 'package:sora/features/assistant/engine/phone_engine.dart' show phoneCapabilities;
 import 'package:sora/features/glasses/data/pair_feed.dart';
@@ -116,6 +119,9 @@ UiView _ui({
 );
 
 void main() {
+  // The engine's texts follow a language, not a widget: Indonesian, as the rest of the tests assert.
+  setUp(() => engineTexts = lookupAppLocalizations(const Locale('id')));
+
   test('phone view maps', () {
     final v = SoraView.fromPhone(
       const PhoneView(
@@ -159,26 +165,26 @@ void main() {
   });
 
   test('desktop_capabilities_from_view', () {
-    final c = {for (final x in desktopCapabilities(_ui(cameras: ['Webcam X']), AvailabilityState.unsupported)) x.name: x.state};
+    final c = {for (final x in desktopCapabilities(_ui(cameras: ['Webcam X']), AvailabilityState.unsupported)) x.id: x.state};
     expect(c['Mikrofon'], CapState.absent);
     expect(c['Speaker'], CapState.absent);
     expect(c['Kamera'], CapState.ready);
     expect(c['Bluetooth'], CapState.absent);
-    final on = {for (final x in desktopCapabilities(_ui(mics: ['default']), AvailabilityState.poweredOff)) x.name: x.state};
+    final on = {for (final x in desktopCapabilities(_ui(mics: ['default']), AvailabilityState.poweredOff)) x.id: x.state};
     expect(on['Mikrofon'], CapState.ready);
     expect(on['Bluetooth'], CapState.off);
-    expect(desktopCapabilities(null, AvailabilityState.unknown).map((x) => x.name), contains('Mikrofon'));
+    expect(desktopCapabilities(null, AvailabilityState.unknown).map((x) => x.id), contains('Mikrofon'));
   });
 
   test('phone_capabilities_from_permissions', () {
     final c = {
       for (final x in phoneCapabilities({'Mikrofon': true, 'Bluetooth': false, 'Kontak': false}, AvailabilityState.poweredOff))
-        x.name: x.state,
+        x.id: x.state,
     };
     expect(c['Mikrofon'], CapState.ready);
     expect(c['Bluetooth'], CapState.needsPermission); // not granted yet: the permission comes first
     expect(c['Kontak'], CapState.needsPermission);
-    final granted = {for (final x in phoneCapabilities({'Bluetooth': true}, AvailabilityState.poweredOff)) x.name: x.state};
+    final granted = {for (final x in phoneCapabilities({'Bluetooth': true}, AvailabilityState.poweredOff)) x.id: x.state};
     expect(granted['Bluetooth'], CapState.off);
   });
 

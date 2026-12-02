@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../data/todo_item.dart';
 import 'attachment_chip.dart';
 import 'chip_row.dart';
@@ -107,7 +108,7 @@ class _TodoItemTileState extends State<TodoItemTile> {
                 controller: _text,
                 autofocus: true,
                 textInputAction: TextInputAction.done,
-                decoration: const InputDecoration.collapsed(hintText: 'Tugas'),
+                decoration: InputDecoration.collapsed(hintText: context.l10n.todoTask),
                 onSubmitted: widget.onRename,
                 onTapOutside: (_) => widget.onEditMode(),
               )
@@ -136,7 +137,7 @@ class _TodoItemTileState extends State<TodoItemTile> {
               // where the list card's ring is
               Semantics(
                 button: true,
-                label: 'Tampilkan atau sembunyikan subtask',
+                label: context.l10n.todoShowSubtasks,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: widget.onFold,

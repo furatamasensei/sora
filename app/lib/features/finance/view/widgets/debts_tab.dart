@@ -2,11 +2,12 @@
 // first), then the settled ones. Tapping a debt opens it (payments, settle, edit, delete).
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../bloc/finance_cubit.dart';
 import '../../data/debt.dart';
-import '../../data/fin_stats.dart' show rupiah;
 import 'charts.dart' show dayLabel;
 import 'debt_sheet.dart';
+import 'money.dart';
 
 class DebtsTab extends StatelessWidget {
   const DebtsTab({super.key, required this.cubit, required this.debts, required this.today});
@@ -37,10 +38,10 @@ class DebtsTab extends StatelessWidget {
             spacing: 10,
             children: [
               Expanded(
-                child: _Total(label: 'Orang lain berhutang ke kamu', value: total('piutang')),
+                child: _Total(label: context.l10n.financeDebtsTotalOwed, value: total('piutang')),
               ),
               Expanded(
-                child: _Total(label: 'Kamu berhutang', value: total('hutang')),
+                child: _Total(label: context.l10n.financeDebtsTotalOwe, value: total('hutang')),
               ),
             ],
           ),
@@ -50,7 +51,7 @@ class DebtsTab extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.all(32),
           child: Text(
-            'Belum ada hutang atau piutang. Catat lewat tombol +, atau bilang ke Sora: "catat Budi pinjam 500rb".',
+            context.l10n.financeDebtsEmpty,
             textAlign: TextAlign.center,
             style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
@@ -59,7 +60,7 @@ class DebtsTab extends StatelessWidget {
       if (settled.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-          child: Text('Lunas', style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          child: Text(context.l10n.financeDebtsSettledTitle, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         ),
       for (final e in settled) _DebtRow(id: e.key, d: e.value, today: today, cubit: cubit),
     ];
@@ -85,11 +86,11 @@ class _DebtRow extends StatelessWidget {
     final due = d.due == null ? null : DateTime.tryParse(d.due!);
     final late = d.late(today);
     final sub = [
-      d.owedToMe ? 'Berhutang ke kamu' : 'Kamu berhutang',
+      d.owedToMe ? context.l10n.financeOwedToYou : context.l10n.financeYouOwe,
       if (d.settled)
-        'lunas'
+        context.l10n.financeSettledLower
       else if (due != null)
-        late ? 'terlambat sejak ${dayLabel(due)}' : 'jatuh tempo ${dayLabel(due)}',
+        late ? context.l10n.financeLate(dayLabel(context, due)) : context.l10n.financeDueDateNote(dayLabel(context, due)),
     ].join(' · ');
     return ListTile(
       onTap: () => openDebtDetail(context, cubit, id),
@@ -115,9 +116,9 @@ class _DebtRow extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(rupiah(d.settled ? d.amount : d.left), style: t.textTheme.titleSmall),
+          Text(context.money(d.settled ? d.amount : d.left), style: t.textTheme.titleSmall),
           if (!d.settled && d.paid > 0)
-            Text('dari ${rupiah(d.amount)}', style: t.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+            Text(context.l10n.financeOfAmountShort(context.money(d.amount)), style: t.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant)),
         ],
       ),
     );
@@ -145,7 +146,7 @@ class _Total extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(rupiah(value), style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+            child: Text(context.money(value), style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
           ),
         ],
       ),

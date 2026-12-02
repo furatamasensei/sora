@@ -1,0 +1,133 @@
+import 'dart:io';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:sora/app/app_cubit.dart';
+import 'package:sora/app/flutter_material.dart';
+import 'package:sora/app/locale_cubit.dart';
+import 'package:sora/app/theme_cubit.dart';
+import 'package:sora/features/assistant/bloc/engine_cubit.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/assistant/engine/sora_view.dart';
+import 'package:sora/features/auth/data/profile.dart';
+import 'package:sora/features/settings/view/settings_page.dart';
+import 'package:sora/features/subscription/data/subscription_repository.dart';
+import 'package:sora/ui/voice/voice_ring.dart';
+
+class MockApp extends MockCubit<AppState> implements AppCubit {}
+
+class MockSubscription extends Mock implements SubscriptionRepository {}
+
+class MockEngine extends Mock implements Engine {}
+
+SoraView _view({double voice = -1}) => SoraView(
+  listen: 'idle', heard: '', heardId: 0, speakLevel: 0, micLevel: 0, userVoice: false, ear: false, enrollStep: 0,
+  enrollTotal: 0, enrollLine: '', aiMissing: const [], aiHint: '', activity: '', reply: '', voice: voice, wake: '',
+  providers: '', hasTts: false, speak: false, log: const [], notice: '', signedOut: false,
+);
+
+/// `viaGo`: the page is the router's only route entry, as the wide window's menu panel opens it.
+Future<MockEngine> pump(WidgetTester t, {Size size = const Size(400, 800), double textScale = 1, bool viaGo = false, SoraView? view}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  t.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(t.view.reset);
+  addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+  final dir = Directory.systemTemp.createTempSync('sora_settings_test');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  final app = MockApp();
+  whenListen(
+    app,
+    const Stream<AppState>.empty(),
+    initialState: const AppState(profile: Profile('Donny', 'donny@contoh.id', null)),
+  );
+  final repo = MockSubscription();
+  when(() => repo.quota()).thenAnswer((_) async => null);
+  final engine = MockEngine();
+  when(() => engine.view).thenReturn(view);
+  when(() => engine.ringState).thenReturn(VoiceRingState.idle);
+  when(() => engine.devices).thenReturn(const []);
+  when(() => engine.capabilities).thenReturn(const []);
+  when(() => engine.blocked).thenReturn('');
+  when(() => engine.glassesListening).thenReturn(false);
+  when(() => engine.showHeard).thenReturn(false);
+  when(() => engine.speaking).thenReturn(false);
+  when(() => engine.linkText).thenReturn('');
+  when(() => engine.extraSettings).thenReturn(const []);
+  await t.pumpWidget(
+    MultiRepositoryProvider(
+      providers: [RepositoryProvider<SubscriptionRepository>.value(value: repo)],
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<AppCubit>.value(value: app),
+          BlocProvider<EngineCubit>.value(value: EngineCubit(engine)),
+          BlocProvider<ThemeCubit>.value(value: ThemeCubit(file: File('${dir.path}/theme'))),
+          BlocProvider<LocaleCubit>.value(value: LocaleCubit(file: File('${dir.path}/locale'))),
+        ],
+        child: viaGo
+            ? MaterialApp.router(
+                localizationsDelegates: flutterMaterialDelegates,
+                supportedLocales: appLocales,
+                locale: const Locale('id'),
+                builder: (c, child) => withFlutterMaterial(c, child!),
+                routerConfig: GoRouter(
+                  initialLocation: '/settings',
+                  routes: [
+                    GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('Beranda'))),
+                    GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
+                  ],
+                ),
+              )
+            : MaterialApp(
+                localizationsDelegates: flutterMaterialDelegates,
+                supportedLocales: appLocales,
+                locale: const Locale('id'),
+                builder: (c, child) => withFlutterMaterial(c, child!),
+                home: const SettingsPage(),
+              ),
+      ),
+    ),
+  );
+  await t.pumpAndSettle();
+  return engine;
+}
+
+void main() {
+  testWidgets('the grouped rows, in Indonesian', (t) async {
+    await pump(t);
+    expect(find.text('Pengaturan'), findsOneWidget);
+    expect(find.text('Donny'), findsOneWidget);
+    expect(find.text('Asisten'), findsNothing, reason: 'an empty group is hidden: no Android, no running Sora here');
+    expect(find.text('Perangkat'), findsOneWidget);
+    expect(find.text('Tampilan'), findsOneWidget);
+    expect(find.text('Bahasa'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a 360 dp phone at a large text size: the list scrolls, no overflow', (t) async {
+    await pump(t, size: const Size(360, 740), textScale: 1.6);
+    expect(t.takeException(), isNull);
+    await t.drag(find.byType(ListView), const Offset(0, -600));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a desktop window: the grouped list stays at a readable width', (t) async {
+    await pump(t, size: const Size(1280, 800));
+    expect(t.getSize(find.byType(ListView)).width, 640);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a wide window opens settings with go: recording the voice starts enrolling and returns home', (t) async {
+    final engine = await pump(t, size: const Size(1280, 800), viaGo: true, view: _view());
+    await t.tap(find.text('Rekam suara'));
+    await t.pumpAndSettle();
+    verify(() => engine.startEnroll()).called(1);
+    expect(t.takeException(), isNull);
+    expect(find.text('Beranda'), findsOneWidget);
+  });
+}

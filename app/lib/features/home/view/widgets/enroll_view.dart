@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../../../ui/voice/orb_size.dart';
 import '../../../../ui/voice/orb_with_text.dart';
 import '../../../../ui/voice/transcript.dart';
@@ -23,9 +24,9 @@ class EnrollView extends StatelessWidget {
           orb: VoiceRing(state: VoiceRingState.listening, level: engine.voiceLevel, size: orbSize(context)),
           children: [
             if (state.showHeard) Transcript(v.heard, v.heardId),
-            Text('Rekam suara ${v.enrollStep}/${v.enrollTotal}: ucapkan', style: t.bodyLarge),
+            Text(context.l10n.shellEnrollStep(v.enrollStep, v.enrollTotal), style: t.bodyLarge, textAlign: TextAlign.center),
             Text('"${v.enrollLine}"', style: t.titleLarge, textAlign: TextAlign.center),
-            if (!v.ear) Text('menyiapkan mikrofon…', style: t.bodySmall),
+            if (!v.ear) Text(context.l10n.shellEnrollMic, style: t.bodySmall, textAlign: TextAlign.center),
           ],
         ),
       ),

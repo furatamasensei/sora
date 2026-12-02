@@ -1,6 +1,10 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sora/features/assistant/engine/assist_bridge.dart';
+import 'package:sora/features/assistant/engine/engine_texts.dart';
 import 'package:sora/features/assistant/engine/sora_view.dart';
+import 'package:sora/l10n/l10n.dart';
 
 SoraView view({String listen = 'awake', String heard = '', int heardId = 0, String reply = '', bool signedOut = false}) => SoraView(
   listen: listen,
@@ -28,6 +32,8 @@ SoraView view({String listen = 'awake', String heard = '', int heardId = 0, Stri
 );
 
 void main() {
+  setUp(() => engineTexts = lookupAppLocalizations(const Locale('id')));
+
   test('the card follows Sora: listening, thinking, speaking', () {
     expect(cardView(view(), speaking: false)['state'], 'listening');
     expect(cardView(view(listen: 'busy', heard: 'ini apa?'), speaking: false), {'state': 'thinking', 'heard': 'ini apa?', 'reply': '', 'note': ''});

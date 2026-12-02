@@ -24,10 +24,10 @@ class Quota {
   );
 }
 
-/// The server refused a purchase; `message` is already plain Indonesian.
+/// The server refused a purchase; the page shows [userError] of its response in the app's language.
 class SubscriptionError implements Exception {
-  const SubscriptionError(this.message);
-  final String message;
+  const SubscriptionError(this.response);
+  final ApiResponse response;
 }
 
 class SubscriptionRepository {
@@ -53,8 +53,12 @@ class SubscriptionRepository {
 
   /// Hands a Play purchase to the server, which checks it with Google; the new quota row when it is good.
   Future<Quota> verify(String purchaseToken, String productId) async {
-    final r = await _api.send('POST', '/subscription', body: {'purchase_token': purchaseToken, 'product_id': productId});
+    final r = await _api.send(
+      'POST',
+      '/subscription',
+      body: {'purchase_token': purchaseToken, 'product_id': productId},
+    );
     if (r.ok && r.data is Map) return Quota.fromJson(r.data! as Map);
-    throw SubscriptionError(r.status == 0 ? 'Tidak ada koneksi. Coba lagi.' : r.error);
+    throw SubscriptionError(r);
   }
 }

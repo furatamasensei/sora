@@ -303,7 +303,7 @@ void main() {
       act: (c) => c.toggle(susu),
       expect: () => [
         const TodoListState(items: [TodoItem('susu', done: true)]),
-        const TodoListState(items: [susu], message: TodoListCubit.saveFailed, messageId: 1),
+        const TodoListState(items: [susu], message: TodoListMessage.saveFailed, messageId: 1),
       ],
     );
 

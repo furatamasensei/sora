@@ -1,7 +1,9 @@
 // A debt between the owner and a person, its payments inside (specs/006-debts/data-model.md). The same shapes as
 // Sora's `hutang` tool (core/src/debts.rs): a debt and its mirror money records are always saved together.
 import 'package:equatable/equatable.dart';
+import 'package:flutter/widgets.dart' show Locale;
 
+import '../../../l10n/app_localizations.dart';
 import 'categories.dart' show loanCat;
 import 'txn.dart';
 
@@ -81,17 +83,18 @@ class Debt extends Equatable {
   };
 
   /// Its mirror money records by id: the loan (`<id>_0`), then each payment (`<id>_<payId>`).
-  Map<String, Txn> mirrors(String id) {
+  Map<String, Txn> mirrors(String id, [AppLocalizations? l10n]) {
+    final l = l10n ?? lookupAppLocalizations(const Locale('id'));
     Txn t(String type, int amount, String at, String note, String link) =>
         Txn(type: type, amount: amount, cat: loanCat, at: at, merchant: who, note: note, src: 'manual', debt: link);
     return {
-      '${id}_0': t(owedToMe ? 'out' : 'in', amount, at, owedToMe ? 'Pinjaman ke $who' : 'Pinjaman dari $who', id),
+      '${id}_0': t(owedToMe ? 'out' : 'in', amount, at, owedToMe ? l.financeDebtLoanTo(who) : l.financeDebtLoanFrom(who), id),
       for (final p in pays)
         '${id}_${p.id}': t(
           owedToMe ? 'in' : 'out',
           p.amount,
           p.at,
-          owedToMe ? '$who bayar pinjaman' : 'Bayar pinjaman ke $who',
+          owedToMe ? l.financeDebtPaidMe(who) : l.financeDebtPaidBack(who),
           '$id/${p.id}',
         ),
     };

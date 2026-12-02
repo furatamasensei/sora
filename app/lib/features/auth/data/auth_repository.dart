@@ -17,6 +17,14 @@ String? loginCodeFrom(String scanned) {
   return _loginCode.hasMatch(code) ? code : null;
 }
 
+/// The server refused; the page shows [userError] of its response in the app's language.
+class AuthFailure implements Exception {
+  const AuthFailure(this.response);
+  final ApiResponse response;
+  @override
+  String toString() => 'server refused (${response.status})';
+}
+
 /// The computer's code has run out: make a new one.
 class LoginCodeExpired implements Exception {}
 
@@ -34,12 +42,12 @@ class AuthRepository {
     return t != null && !sessionExpired(t) ? t : null;
   }
 
-  /// Google's account picker, then the server's session token (saved). Throws with a message to show.
+  /// Google's account picker, then the server's session token (saved). Throws [AuthFailure] when the server refuses.
   Future<String> signInWithGoogle() async {
     final id = await _google.signIn();
     await _profiles.write(id.profile);
     final r = await _api.public('POST', '/auth/google', body: {'id_token': id.idToken});
-    if (!r.ok) throw r.error;
+    if (!r.ok) throw AuthFailure(r);
     final token = (r.data as Map)['token'] as String;
     await _sessions.write(token);
     return token;
@@ -80,7 +88,7 @@ class AuthRepository {
   /// A fresh one-time code for the computer's QR, and the secret only this computer polls with (never in the QR).
   Future<(String, String)> newLoginCode() async {
     final r = await _api.public('POST', '/auth/qr');
-    if (!r.ok || r.data is! Map) throw r.error;
+    if (!r.ok || r.data is! Map) throw AuthFailure(r);
     final b = r.data as Map;
     return (b['code'] as String, b['secret'] as String);
   }
@@ -91,7 +99,7 @@ class AuthRepository {
     final r = await _api.public('GET', '/auth/qr/$code', headers: {'x-qr-secret': secret});
     if (r.status == 202) return null;
     if (r.status == 410) throw LoginCodeExpired();
-    if (!r.ok || r.data is! Map) throw r.error;
+    if (!r.ok || r.data is! Map) throw AuthFailure(r);
     final b = r.data as Map;
     final (name, email) = ('${b['name'] ?? ''}', '${b['email']}');
     await _profiles.write(Profile(name.isEmpty ? email : name, email, b['photo'] as String?));
@@ -104,7 +112,6 @@ class AuthRepository {
   Future<void> approveLoginCode(String code) async {
     final p = await profile();
     final r = await _api.send('POST', '/auth/qr/approve', body: {'code': code, 'name': p?.name ?? '', 'photo': p?.photo});
-    if (r.status == 401) throw 'sesi HP habis, masuk lagi dulu';
-    if (r.status != 204) throw r.error;
+        if (r.status != 204) throw AuthFailure(r);
   }
 }

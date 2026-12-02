@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/load_status.dart';
 import 'package:sora/features/notes/bloc/notes_cubit.dart';
 import 'package:sora/features/notes/data/memo.dart';
@@ -19,7 +20,14 @@ void main() {
     registerFallbackValue(<String, Memo?>{});
   });
 
-  Future<MockNotes> edit(WidgetTester t, {required String id, String? folder, Memos memos = const {}, bool settle = true}) async {
+  Future<MockNotes> edit(
+    WidgetTester t, {
+    required String id,
+    String? folder,
+    Memos memos = const {},
+    bool settle = true,
+    double textScale = 1,
+  }) async {
     final repo = MockNotes();
     when(() => repo.uploaded).thenAnswer((_) => const Stream.empty());
     when(() => repo.saveAll(any())).thenAnswer((_) async => true);
@@ -37,7 +45,16 @@ void main() {
     await t.pumpWidget(
       RepositoryProvider<NotesRepository>.value(
         value: repo,
-        child: MaterialApp.router(routerConfig: router, localizationsDelegates: FlutterQuillLocalizations.localizationsDelegates),
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+        ),
       ),
     );
     await t.tap(find.text('buka'));
@@ -79,5 +96,21 @@ void main() {
     expect(find.byType(NoteToolbar, skipOffstage: false), findsNothing);
     await t.pump();
     expect(find.byType(NoteToolbar, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('a wide window keeps the writing to a readable column in the middle; a phone uses the whole width', (t) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await edit(t, id: 'a', memos: {'a': const Memo(title: 'Lama', body: 'isi')}, textScale: 1.6);
+    expect(t.takeException(), isNull);
+    expect(t.getTopLeft(find.byType(QuillEditor)).dx, lessThan(20), reason: 'a phone writes across the screen');
+
+    t.view.physicalSize = const Size(1280, 800);
+    await t.pumpAndSettle();
+    final editor = t.getRect(find.byType(QuillEditor));
+    expect(editor.width, lessThanOrEqualTo(640), reason: 'a readable line length, not a full-width desktop row');
+    expect(editor.center.dx, closeTo(640, 1), reason: 'the column sits in the middle of the window');
+    expect(t.takeException(), isNull);
   });
 }

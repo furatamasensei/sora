@@ -15,6 +15,8 @@ import '../../../app/theme.dart';
 import '../../../core/config.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/shimmer.dart';
+import '../../../l10n/l10n.dart';
+import '../../../l10n/native_text.dart';
 import '../../../ui/voice/mic_waveform.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
@@ -65,7 +67,7 @@ class _ChatViewState extends State<ChatView> {
         curve: Curves.easeOutCubic,
         child: Center(
           child: IconButton.filledTonal(
-            tooltip: 'Ke pesan terbaru',
+            tooltip: context.l10n.chatJumpToNewest,
             onPressed: _toBottom,
             icon: const Icon(TablerIcons.arrowDown, size: 20),
           ),
@@ -315,11 +317,14 @@ class _Row extends StatelessWidget {
                     child: waiting
                         ? Shimmer(
                             key: ValueKey('wait-${m.activity}'),
-                            child: Text(m.activity.isEmpty ? 'Berpikir…' : m.activity, style: t.textTheme.bodyLarge),
+                            child: Text(
+                              m.activity.isEmpty ? context.l10n.chatThinking : nativeText(context.l10n, m.activity),
+                              style: t.textTheme.bodyLarge,
+                            ),
                           )
                         : m.status == ReplyStatus.failed
                         ? Text(
-                            m.text,
+                            nativeText(context.l10n, m.text),
                             key: const ValueKey('failed'),
                             style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error),
                           )
@@ -338,7 +343,10 @@ class _Row extends StatelessWidget {
                   shown: m.status == ReplyStatus.stopped,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('Dihentikan', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline)),
+                    child: Text(
+                      context.l10n.chatStopped,
+                      style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline),
+                    ),
                   ),
                 ),
                 _SmoothReveal(
@@ -346,7 +354,7 @@ class _Row extends StatelessWidget {
                   child: TextButton.icon(
                     onPressed: question == null ? null : () => context.read<ChatCubit>().send(question!),
                     icon: const Icon(TablerIcons.refresh, size: 18),
-                    label: const Text('Kirim ulang'),
+                    label: Text(context.l10n.chatResend),
                   ),
                 ),
                 _SmoothReveal(
@@ -508,6 +516,7 @@ class _Actions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     final c = Theme.of(context).colorScheme.onSurfaceVariant;
     return Transform.translate(
       offset: const Offset(-8, 0),
@@ -515,18 +524,18 @@ class _Actions extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: 'Salin',
+            tooltip: l.chatCopy,
             visualDensity: VisualDensity.compact,
             icon: Icon(TablerIcons.copy, size: 18, color: c),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: splitUi(message.text).$1)); // the words, not the UI markup
               ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('Disalin'), duration: Duration(seconds: 1)));
+                  .showSnackBar(SnackBar(content: Text(l.chatCopied), duration: const Duration(seconds: 1)));
             },
           ),
-          for (final (r, icon, filled, tip) in const [
-            ('up', TablerIcons.thumbUp, TablerIcons.thumbUpFilled, 'Bagus'),
-            ('down', TablerIcons.thumbDown, TablerIcons.thumbDownFilled, 'Kurang tepat'),
+          for (final (r, icon, filled, tip) in [
+            ('up', TablerIcons.thumbUp, TablerIcons.thumbUpFilled, l.chatRateUp),
+            ('down', TablerIcons.thumbDown, TablerIcons.thumbDownFilled, l.chatRateDown),
           ])
             IconButton(
               tooltip: tip,
@@ -537,14 +546,14 @@ class _Actions extends StatelessWidget {
                 final ok = await context.read<ChatCubit>().rate(message, r);
                 messenger.showSnackBar(
                   SnackBar(
-                    content: Text(ok ? 'Terima kasih atas masukannya' : 'Masukan belum terkirim, coba lagi nanti'),
+                    content: Text(ok ? l.chatRatedThanks : l.chatRateFailed),
                     duration: const Duration(seconds: 2),
                   ),
                 );
               },
             ),
           IconButton(
-            tooltip: 'Bacakan',
+            tooltip: l.chatSpeak,
             visualDensity: VisualDensity.compact,
             icon: Icon(TablerIcons.volume, size: 18, color: c),
             onPressed: () => context.read<ChatCubit>().speak(message.text),
@@ -613,14 +622,60 @@ class _ComposerState extends State<_Composer> {
 
   void _send() {
     final cubit = context.read<ChatCubit>();
-    if ((_text.text.trim().isEmpty && _attached == null) || cubit.state.writing) return;
+    final a = _attached;
+    final typed = _text.text.trim();
+    if ((typed.isEmpty && a == null) || cubit.state.writing) return;
     final c = _command;
-    cubit.send(c == null ? _text.text : '/${c.name} ${_text.text.trim()}', attachment: _attached);
+    final l = context.l10n;
+    cubit.send(
+      typed.isNotEmpty
+          ? (c == null ? _text.text : '/${c.name} $typed')
+          : c != null
+          ? '/${c.name}'
+          : a!.isImage
+          ? l.chatLookAtPhoto
+          : l.chatLookAtFile,
+      attachment: a,
+    );
     _text.clear();
     setState(() {
       _attached = null;
       _command = null;
     });
+  }
+
+  /// A computer's keyboard: Enter sends, Shift+Enter breaks the line, Esc stops a reply (or clears what is typed).
+  KeyEventResult _keys(FocusNode _, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.escape) {
+      _escape();
+      return KeyEventResult.handled;
+    }
+    if (k != LogicalKeyboardKey.enter && k != LogicalKeyboardKey.numpadEnter) return KeyEventResult.ignored;
+    // the IME is still turning what was typed into a word: Enter picks the word, it does not send
+    if (!_text.value.composing.isCollapsed) return KeyEventResult.ignored;
+    if (HardwareKeyboard.instance.isShiftPressed) return KeyEventResult.ignored;
+    _send();
+    return KeyEventResult.handled;
+  }
+
+  void _escape() {
+    final cubit = context.read<ChatCubit>();
+    if (cubit.state.writing) {
+      cubit.stop();
+      return;
+    }
+    if (_text.text.isNotEmpty) {
+      _text.clear();
+      return;
+    }
+    if (_command != null || _attached != null) {
+      setState(() {
+        _command = null;
+        _attached = null;
+      });
+    }
   }
 
   void _startVoice() {
@@ -635,6 +690,7 @@ class _ComposerState extends State<_Composer> {
   }
 
   Future<void> _pick() async {
+    final l = context.l10n;
     final source = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -644,19 +700,19 @@ class _ComposerState extends State<_Composer> {
           children: [
             ListTile(
               leading: const Icon(TablerIcons.photo),
-              title: const Text('Foto dari galeri'),
+              title: Text(l.chatPhotoFromGallery),
               onTap: () => Navigator.pop(context, 'gallery'),
             ),
             // a computer has no camera picker
             if (Platform.isAndroid)
               ListTile(
                 leading: const Icon(TablerIcons.camera),
-                title: const Text('Ambil foto'),
+                title: Text(l.chatTakePhoto),
                 onTap: () => Navigator.pop(context, 'camera'),
               ),
             ListTile(
               leading: const Icon(TablerIcons.file),
-              title: const Text('File atau PDF'),
+              title: Text(l.chatFileOrPdf),
               onTap: () => Navigator.pop(context, 'file'),
             ),
           ],
@@ -669,7 +725,7 @@ class _ComposerState extends State<_Composer> {
         : _photo(source == 'camera' ? ImageSource.camera : ImageSource.gallery));
     if (!mounted || a == null) return;
     if (a.bytes.length > _maxBytes) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('File terlalu besar (maks. 15 MB)')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.chatFileTooLarge)));
       return;
     }
     setState(() => _attached = a);
@@ -748,7 +804,7 @@ class _ComposerState extends State<_Composer> {
                                       dense: true,
                                       leading: Icon(c.icon, size: 20),
                                       title: Text('/${c.name}'),
-                                      subtitle: Text(c.line),
+                                      subtitle: Text(c.hint(context.l10n)),
                                       onTap: () => _pickCommand(c),
                                     ),
                                 ],
@@ -794,7 +850,7 @@ class _ComposerState extends State<_Composer> {
                                                 top: 2,
                                                 right: 2,
                                                 child: IconButton.filledTonal(
-                                                  tooltip: 'Hapus lampiran',
+                                                  tooltip: context.l10n.chatRemoveAttachment,
                                                   visualDensity: VisualDensity.compact,
                                                   iconSize: 14,
                                                   icon: const Icon(TablerIcons.x),
@@ -824,7 +880,7 @@ class _ComposerState extends State<_Composer> {
                                     ? const SizedBox.square(key: ValueKey('voice-orb'), dimension: 48, child: LiveOrb())
                                     : IconButton(
                                         key: const ValueKey('attach'),
-                                        tooltip: 'Lampirkan',
+                                        tooltip: context.l10n.chatAttach,
                                         icon: const Icon(TablerIcons.plus),
                                         onPressed: _pick,
                                       ),
@@ -858,19 +914,23 @@ class _ComposerState extends State<_Composer> {
                                               height: 48,
                                             ),
                                           )
-                                        : TextField(
-                                            key: const ValueKey('input'),
-                                            controller: _text,
-                                            minLines: 1,
-                                            maxLines: 5,
-                                            textInputAction: TextInputAction.send,
-                                            onSubmitted: (_) => _send(),
-                                            // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
-                                            style: t.textTheme.bodyLarge,
-                                            decoration: const InputDecoration(
-                                              border: InputBorder.none,
-                                              isDense: true,
-                                              contentPadding: EdgeInsets.symmetric(vertical: 12),
+                                        : Focus(
+                                            canRequestFocus: false,
+                                            onKeyEvent: _keys,
+                                            child: TextField(
+                                              key: const ValueKey('input'),
+                                              controller: _text,
+                                              minLines: 1,
+                                              maxLines: 5,
+                                              textInputAction: TextInputAction.send,
+                                              onSubmitted: (_) => _send(),
+                                              // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
+                                              style: t.textTheme.bodyLarge,
+                                              decoration: const InputDecoration(
+                                                border: InputBorder.none,
+                                                isDense: true,
+                                                contentPadding: EdgeInsets.symmetric(vertical: 12),
+                                              ),
                                             ),
                                           ),
                                   ),
@@ -976,7 +1036,7 @@ class _VoiceRightActionsState extends State<_VoiceRightActions> with SingleTicke
                       child: IgnorePointer(
                         ignoring: widget.voice,
                         child: IconButton(
-                          tooltip: 'Mode suara',
+                          tooltip: context.l10n.chatVoiceMode,
                           icon: const Icon(TablerIcons.microphone),
                           onPressed: widget.onStartVoice,
                         ),
@@ -987,7 +1047,11 @@ class _VoiceRightActionsState extends State<_VoiceRightActions> with SingleTicke
               ),
             IconButton.filled(
               style: IconButton.styleFrom(backgroundColor: bg, foregroundColor: Colors.white),
-              tooltip: widget.voice ? 'Hentikan mode suara' : widget.writing ? 'Hentikan' : 'Kirim',
+              tooltip: widget.voice
+                  ? context.l10n.chatStopVoice
+                  : widget.writing
+                  ? context.l10n.chatStop
+                  : context.l10n.chatSend,
               onPressed: widget.voice
                   ? widget.onStopVoice
                   : widget.writing
@@ -1037,7 +1101,7 @@ class _ListeningIndicator extends StatelessWidget {
                   const SizedBox.square(dimension: 32, child: LiveOrb()),
                   const SizedBox(width: 4),
                   Shimmer(
-                    child: Text('Sora mendengarkan', style: Theme.of(context).textTheme.bodyMedium),
+                    child: Text(context.l10n.chatListening, style: Theme.of(context).textTheme.bodyMedium),
                   ),
                 ],
               ),

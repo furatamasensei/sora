@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The message listener's name in Android's Settings → Notifications access. -->
+    <string name="notification_listener_label">Sora: messages</string>
+</resources>

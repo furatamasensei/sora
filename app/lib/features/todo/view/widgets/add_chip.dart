@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/l10n.dart';
 import 'info_chip.dart';
 
 /// A "+ something" chip beside a task's chips: where a missing piece (deadline, tag, attachment) is added. The same
@@ -13,7 +14,7 @@ class AddChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Tambah $label',
+    label: context.l10n.todoAddSemantics(label),
     excludeSemantics: true,
     child: GestureDetector(onTap: onTap, child: InfoChip(icon: icon, text: label)),
   );

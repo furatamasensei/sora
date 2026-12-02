@@ -2,18 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import 'txn.dart';
 
-enum Period {
-  today('Hari ini'),
-  week('Minggu ini'),
-  month('Bulan ini'),
-  lastMonth('Bulan lalu'),
-  threeMonths('3 bulan'),
-  year('Tahun ini'),
-  custom('Pilih tanggal');
-
-  const Period(this.label);
-  final String label;
-}
+enum Period { today, week, month, lastMonth, threeMonths, year, custom }
 
 DateTime _d(DateTime t) => DateTime(t.year, t.month, t.day);
 

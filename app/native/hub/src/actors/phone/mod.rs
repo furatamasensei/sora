@@ -606,7 +606,7 @@ fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
     chat::follow(agent.session_id());
     chat::user(&text);
     let thanks = crate::actors::barge::is_thanks(&text);
-    with_view(|v| (v.listen, v.activity) = ("busy".into(), "Berpikir…".into()));
+    with_view(|v| (v.listen, v.activity) = ("busy".into(), "activity.thinking".into()));
     let (tts, voice) = (agent.cfg.tts.clone().filter(|_| speak && SPEAK.load(Ordering::SeqCst)), agent.cfg.voice.clone());
     let reply = agent.ask(http, host, text, &mut |line| {
         if let Some(e) = &tts {

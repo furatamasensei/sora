@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'engine_texts.dart';
+
 /// Where one capability (a piece of hardware, or what the OS lets Sora use) stands on this device.
 enum CapState {
   /// The hardware isn't there (a desktop without a webcam): nothing to ask for.
@@ -14,7 +16,12 @@ enum CapState {
 
 @immutable
 class Capability {
-  const Capability(this.name, this.state, this.why);
+  const Capability(this.id, this.name, this.state, this.why);
+
+  /// The stable key in every language: permissions, setup steps and grants use it.
+  final String id;
+
+  /// What a page shows.
   final String name;
   final CapState state;
 
@@ -22,24 +29,63 @@ class Capability {
   final String why;
 }
 
-/// What Sora uses each capability for (the onboarding text, and the devices & permissions page).
-const capabilityWhy = {
-  'Mikrofon': 'Mendengar panggilan "Sora" dan perintahmu.',
-  'Speaker': 'Membacakan jawaban Sora.',
-  'Kamera': 'Melihat yang kamu tunjukkan saat kacamata tidak tersambung.',
-  'Bluetooth': 'Tersambung ke kacamata.',
-  'Lokasi': 'Mencari tempat terdekat dan memandu jalan.',
-  'Notifikasi app': 'Menampilkan bahwa Sora sedang aktif di latar belakang.',
-  'Baca notifikasi (pesan)': 'Membacakan pesan yang masuk saat kamu minta.',
-  'Kontak': 'Menemukan orang yang kamu sebut untuk ditelepon atau dikirimi pesan.',
-  'Telepon': 'Menelepon saat kamu minta.',
-  'Kalender': 'Mengatur agenda Google Calendar-mu dari HP, laptop, atau kacamata.',
-  'Tampil di atas app lain': 'Membuka Maps, musik, atau telepon saat HP di saku.',
+/// Every capability this app can ask for, by id, in the order they are explained.
+const capabilityIds = [
+  'Mikrofon',
+  'Speaker',
+  'Kamera',
+  'Bluetooth',
+  'Lokasi',
+  'Notifikasi app',
+  'Baca notifikasi (pesan)',
+  'Kontak',
+  'Telepon',
+  'Kalender',
+  'Tampil di atas app lain',
+];
+
+String capabilityLabel(String id) => switch (id) {
+  'Mikrofon' => engineTexts.engineCapMicrophone,
+  'Speaker' => engineTexts.engineCapSpeaker,
+  'Kamera' => engineTexts.engineCapCamera,
+  'Bluetooth' => engineTexts.engineCapBluetooth,
+  'Lokasi' => engineTexts.engineCapLocation,
+  'Notifikasi app' => engineTexts.engineCapNotifications,
+  'Baca notifikasi (pesan)' => engineTexts.engineCapReadNotifications,
+  'Kontak' => engineTexts.engineCapContacts,
+  'Telepon' => engineTexts.engineCapPhone,
+  'Kalender' => engineTexts.engineCapCalendar,
+  'Tampil di atas app lain' => engineTexts.engineCapOverlay,
+  _ => id,
 };
 
+String capabilityHint(String id) => switch (id) {
+  'Mikrofon' => engineTexts.engineHintMicrophone,
+  'Speaker' => engineTexts.engineHintSpeaker,
+  'Kamera' => engineTexts.engineHintCamera,
+  'Bluetooth' => engineTexts.engineHintBluetooth,
+  'Lokasi' => engineTexts.engineHintLocation,
+  'Notifikasi app' => engineTexts.engineHintNotifications,
+  'Baca notifikasi (pesan)' => engineTexts.engineHintReadNotifications,
+  'Kontak' => engineTexts.engineHintContacts,
+  'Telepon' => engineTexts.engineHintPhone,
+  'Kalender' => engineTexts.engineHintCalendar,
+  'Tampil di atas app lain' => engineTexts.engineHintOverlay,
+  _ => '',
+};
+
+/// The id behind a label a page read from [Capability.name]: grants take either.
+String capabilityKey(String name) => capabilityIds.contains(name)
+    ? name
+    : capabilityIds.firstWhere((id) => capabilityLabel(id) == name, orElse: () => name);
+
+/// What Sora uses each capability for, by id (the onboarding asks by its step's id).
+Map<String, String> get capabilityWhy => {for (final id in capabilityIds) id: capabilityHint(id)};
+
 /// A capability from whether the hardware is there and whether it may be used.
-Capability capability(String name, {bool present = true, bool on = true, bool? granted}) => Capability(
-  name,
+Capability capability(String id, {bool present = true, bool on = true, bool? granted}) => Capability(
+  id,
+  capabilityLabel(id),
   !present
       ? CapState.absent
       : granted == false
@@ -47,5 +93,5 @@ Capability capability(String name, {bool present = true, bool on = true, bool? g
       : !on
       ? CapState.off
       : CapState.ready,
-  capabilityWhy[name] ?? '',
+  capabilityHint(id),
 );

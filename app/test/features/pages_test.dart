@@ -74,11 +74,23 @@ Future<Store> pump(WidgetTester t, String start, {Store? store}) async {
         RepositoryProvider(create: (_) => NotesRepository(api)),
         RepositoryProvider(create: (_) => CalendarRepository(api: api, google: google)),
       ],
-      child: MaterialApp.router(routerConfig: router, localizationsDelegates: flutterMaterialDelegates, builder: (c, child) => withFlutterMaterial(c, child!)),
+      child: MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
+        builder: (c, child) => withFlutterMaterial(c, child!),
+      ),
     ),
   );
   await t.pumpAndSettle();
   return store;
+}
+
+/// The app pins Locale('id'), so Material's back tooltip is Indonesian and `pageBack` (tooltip 'Back') finds nothing.
+Future<void> back(WidgetTester t) async {
+  await t.tap(find.byTooltip('Kembali'));
+  await t.pump();
 }
 
 void main() {
@@ -139,7 +151,7 @@ void main() {
     expect(t.takeException(), isNull);
     expect(find.text('Salin'), findsOneWidget);
     expect(find.text('Copy'), findsNothing);
-    await t.pageBack();
+    await back(t);
     await t.pumpAndSettle();
     expect(find.text('Belanja bulanan'), findsOneWidget);
     expect(store.memos.values.whereType<Map>().any((m) => m['title'] == 'Belanja bulanan' && m['body'] == '**beras** 5kg'), isTrue);
@@ -156,7 +168,7 @@ void main() {
       ..replaceText(4, 0, BlockEmbed.image('att:img1'), null);
     await t.pump();
     expect(find.byType(NoteImage), findsOneWidget);
-    await t.pageBack();
+    await back(t);
     await t.pumpAndSettle();
     final body = store.memos.values.whereType<Map>().firstWhere((m) => m['title'] == 'Foto')['body'];
     expect(body, 'teks\n![](att:img1)');
@@ -172,7 +184,7 @@ void main() {
     final at = c.document.toPlainText().indexOf(Embed.kObjectReplacementCharacter);
     c.replaceText(at, 1, '', null);
     await t.pump();
-    await t.pageBack();
+    await back(t);
     await t.pumpAndSettle();
     expect((store.memos['p']! as Map)['body'], isNot(contains('old1')));
     expect(store.deleted, ['/attachments/old1']);

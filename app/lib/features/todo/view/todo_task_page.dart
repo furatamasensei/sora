@@ -7,6 +7,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
+import '../../../l10n/l10n.dart';
 import '../bloc/todo_list_cubit.dart';
 import '../data/todo_item.dart';
 import 'widgets/add_chip.dart';
@@ -46,18 +47,36 @@ class TodoTaskActions {
 /// What the list card hands the task page.
 typedef TodoTaskArgs = ({TodoListCubit cubit, List<String> path, Map<String, String> tags, TodoTaskActions actions});
 
-/// One task to read, Notion-like: its title, chips, attachments and subtasks; its actions sit in the app bar.
-class TodoTaskPage extends StatelessWidget {
-  const TodoTaskPage({super.key, required this.args});
-  final TodoTaskArgs args;
+/// Where a tap on a task goes: a list page on a wide window shows it beside the list (see [TodoListPage]),
+/// anywhere else it is a page of its own.
+class TaskOpener extends InheritedWidget {
+  const TaskOpener({super.key, required this.open, required super.child});
+  final ValueChanged<TodoTaskArgs> open;
+
+  static void of(BuildContext context, TodoTaskArgs args) {
+    final o = context.getInheritedWidgetOfExactType<TaskOpener>();
+    o == null ? context.push('/todo/task', extra: args) : o.open(args);
+  }
 
   @override
-  Widget build(BuildContext context) => BlocProvider.value(value: args.cubit, child: _Task(args: args));
+  bool updateShouldNotify(TaskOpener old) => false;
+}
+
+/// One task to read, Notion-like: its title, chips, attachments and subtasks; its actions sit in the app bar.
+class TodoTaskPage extends StatelessWidget {
+  /// [onClose] replaces popping the route when the task sits beside its list instead of being a page.
+  const TodoTaskPage({super.key, required this.args, this.onClose});
+  final TodoTaskArgs args;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) => BlocProvider.value(value: args.cubit, child: _Task(args: args, onClose: onClose));
 }
 
 class _Task extends StatefulWidget {
-  const _Task({required this.args});
+  const _Task({required this.args, this.onClose});
   final TodoTaskArgs args;
+  final VoidCallback? onClose;
 
   @override
   State<_Task> createState() => _TaskState();
@@ -71,12 +90,14 @@ class _TaskState extends State<_Task> {
   TodoTaskActions get _actions => widget.args.actions;
   TodoListCubit get _cubit => context.read<TodoListCubit>();
 
+  void _leave() => widget.onClose != null ? widget.onClose!() : context.pop();
+
   /// The task went away (deleted here, on another device or by Sora): this page has nothing left to show.
   void _close() {
     if (_closing) return;
     _closing = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.pop();
+      if (mounted) _leave();
     });
   }
 
@@ -87,11 +108,12 @@ class _TaskState extends State<_Task> {
   }
 
   Future<void> _delete(TodoItem item) async {
-    final ok = await confirm(context, title: 'Hapus tugas?', body: '"${item.text}" akan dihapus.', action: 'Hapus');
+    final l10n = context.l10n;
+    final ok = await confirm(context, title: l10n.todoDeleteTaskTitle, body: l10n.todoDeleteTaskBody(item.text), action: l10n.todoDelete);
     if (!ok || !mounted) return;
     _closing = true;
     await _actions.remove(_path, item);
-    if (mounted) context.pop();
+    if (mounted) _leave();
   }
 
   @override
@@ -105,7 +127,7 @@ class _TaskState extends State<_Task> {
       return Scaffold(
         appBar: AppBar(
           actions: [
-            IconButton(tooltip: 'Hapus', icon: const Icon(TablerIcons.trash), onPressed: () => _delete(item)),
+            IconButton(tooltip: context.l10n.todoDelete, icon: const Icon(TablerIcons.trash), onPressed: () => _delete(item)),
           ],
         ),
         body: Readable(child: _body(context, item)),
@@ -134,7 +156,7 @@ class _TaskState extends State<_Task> {
             tagColors: widget.args.tags,
             editing: _editing == c.text,
             onToggle: () => _cubit.toggleAt(path),
-            onTap: () => context.push('/todo/task', extra: (cubit: _cubit, path: path, tags: widget.args.tags, actions: _actions)),
+            onTap: () => TaskOpener.of(context, (cubit: _cubit, path: path, tags: widget.args.tags, actions: _actions)),
             onEditMode: () => setState(() => _editing = _editing == c.text ? null : c.text),
             onRename: (t) {
               setState(() => _editing = null);
@@ -162,7 +184,7 @@ class _TaskState extends State<_Task> {
           chips: [
             CreatorChip(by: item.by),
             if (item.due == null)
-              AddChip(icon: TablerIcons.calendarEvent, label: 'Tenggat', onTap: () => _actions.pickDue(_path, item))
+              AddChip(icon: TablerIcons.calendarEvent, label: context.l10n.todoDue, onTap: () => _actions.pickDue(_path, item))
             else
               DueChips(
                 due: item.due!,
@@ -173,7 +195,7 @@ class _TaskState extends State<_Task> {
                 onLongPress: () => _actions.clearDue(_path),
               ),
             if (item.tags.isEmpty)
-              AddChip(icon: Icons.sell_outlined, label: 'Tag', onTap: () => _actions.tags(_path, item))
+              AddChip(icon: Icons.sell_outlined, label: context.l10n.todoTag, onTap: () => _actions.tags(_path, item))
             else
               for (final t in item.tags)
                 GestureDetector(onTap: () => _actions.tags(_path, item), child: TagChip(t, color: widget.args.tags[t])),
@@ -199,7 +221,7 @@ class _TaskState extends State<_Task> {
               padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 8),
               child: AddTaskCard(
                 tags: widget.args.tags,
-                hint: 'Subtask…',
+                hint: context.l10n.todoSubtaskHint,
                 onSubmit: (text, due, withTime, tags) => _cubit.addSub(item, text, due: due, withTime: withTime, tags: tags),
               ),
             ),
