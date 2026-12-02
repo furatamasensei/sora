@@ -33,12 +33,19 @@ the codes above are the ones to use from now on.
 | `purchase_owned_by_another_account` | 403 | This purchase belongs to another account | That purchase is bound to a different account and cannot be used here. |
 | `not_from_google_play` | 401 | Not from Google Play | The notification did not come from Google Play; ignore it. |
 | `queue_unavailable` | 503 | The service is busy, try again | The server is too busy to take the work; Google will retry. |
-| `calendar_not_connected` | 409 | Calendar is not connected | Google Calendar is not connected for this account; the app should offer to connect it. |
 | `calendar_unreachable` | 502 | Can't reach Calendar right now, try again | Google Calendar did not answer; try again in a moment. |
 | `calendar_not_configured` | 503 | Calendar is not configured on the server | The server has no Calendar credentials; the app can do nothing, report it. |
 | `calendar_code_rejected` | 400 | The calendar access code was rejected | Google refused the code the phone sent; connect again. |
 | `calendar_consent_incomplete` | 400 | Calendar permission is incomplete; revoke Sora's access in your account and connect again | Google granted too little: the user must revoke Sora in their Google account and connect again. |
 | `calendar_connect_failed` | 500 | Failed to save the calendar connection | The token could not be stored; try connecting again. |
+| `integration_unknown` | 404 | There is no integration with that id | The app asked for an integration the server does not offer. |
+| `integration_scope_missing` | 400 | Google did not grant the scope this integration needs | The user left a Google permission unticked; connect again and allow every box. |
+| `integration_not_installed` | 409 | This integration is not installed | The integration is not connected for this account; the app should offer to install it. |
+| `integration_needs_reconnect` | 409 | Google access expired; connect this integration again | Google revoked or expired the access; the user must connect the integration again. |
+| `integration_grant_missing` | 400 | Google did not return a refresh token; remove Sora from your Google account and connect again | Google gave no long-lived access; the user must remove Sora in their Google account and connect again. |
+| `integration_file_unknown` | 404 | That file was not created by Sora | Sora may only touch files it created itself; the file id is not one of them. |
+| `google_unavailable` | 502 | Google is not reachable right now, try again | Google did not answer; try again in a moment. |
+| `invalid_input` | 400 | Varies: names the field that is wrong, e.g. `title must be 1-200 characters` | The request body for an integration or the calendar connect call is missing or malformed; nothing was changed. |
 | `invalid_query` | 400 | Query must be 1-200 characters | The place search text is empty or too long. |
 | `places_not_configured` | 503 | Place search is not configured on the server | The server has no Places key; the app should fall back to its own map search. |
 | `places_quota_exceeded` | 429 | This month's free place searches are used up | Google's free place searches for the month are gone; the app should fall back to OpenStreetMap. |

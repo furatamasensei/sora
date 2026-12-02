@@ -44,6 +44,10 @@ void main() {
     }
   });
 
+  test('a code the server dropped has no text', () {
+    expect(serverErrorText(lookupAppLocalizations(const Locale('en')), 'calendar_not_connected'), isNull);
+  });
+
   test('an unknown code has no text', () {
     expect(
       serverErrorText(lookupAppLocalizations(const Locale('en')), 'nope'),

@@ -3392,10 +3392,6 @@
   "@serverErrorQueueUnavailable": {
     "description": "Server code queue_unavailable: the server is too busy to take the work"
   },
-  "serverErrorCalendarNotConnected": "Google Calendar isn't connected. Connect it in Settings.",
-  "@serverErrorCalendarNotConnected": {
-    "description": "Server code calendar_not_connected: Google Calendar is not connected"
-  },
   "serverErrorCalendarUnreachable": "Google Calendar isn't answering. Try again in a moment.",
   "@serverErrorCalendarUnreachable": {
     "description": "Server code calendar_unreachable: Google Calendar did not answer"
@@ -3404,15 +3400,15 @@
   "@serverErrorCalendarNotConfigured": {
     "description": "Server code calendar_not_configured: the server has no Calendar credentials"
   },
-  "serverErrorCalendarCodeRejected": "Google Calendar turned down the connection. Try connecting again.",
+  "serverErrorCalendarCodeRejected": "Google turned down the connection. Open Integrations and try again.",
   "@serverErrorCalendarCodeRejected": {
     "description": "Server code calendar_code_rejected: Google refused the code the phone sent"
   },
-  "serverErrorCalendarConsentIncomplete": "Google didn't give Sora full calendar access. Remove Sora from your Google account and connect again.",
+  "serverErrorCalendarConsentIncomplete": "Google didn't give Sora full calendar access. Remove Sora from your Google account, then connect again in Integrations.",
   "@serverErrorCalendarConsentIncomplete": {
     "description": "Server code calendar_consent_incomplete: Google granted too few calendar scopes"
   },
-  "serverErrorCalendarConnectFailed": "We couldn't save the calendar connection. Try connecting again.",
+  "serverErrorCalendarConnectFailed": "We couldn't save the calendar connection. Open Integrations and try again.",
   "@serverErrorCalendarConnectFailed": {
     "description": "Server code calendar_connect_failed: the calendar token could not be stored"
   },
@@ -3548,15 +3544,15 @@
   "@serverErrorAttachmentUnreadable": {
     "description": "Server code attachment_unreadable: the stored attachment cannot be opened"
   },
-  "serverErrorIntegrationNotInstalled": "That integration isn't installed yet. Install it first.",
+  "serverErrorIntegrationNotInstalled": "That integration isn't installed yet. Install it in Integrations.",
   "@serverErrorIntegrationNotInstalled": {
     "description": "Server code integration_not_installed: the marketplace integration is not installed"
   },
-  "serverErrorIntegrationNeedsReconnect": "That integration lost its connection. Reconnect it.",
+  "serverErrorIntegrationNeedsReconnect": "That integration lost its connection. Reconnect it in Integrations.",
   "@serverErrorIntegrationNeedsReconnect": {
     "description": "Server code integration_needs_reconnect: the integration's connection broke"
   },
-  "serverErrorIntegrationScopeMissing": "That integration needs more permissions. Reconnect it and allow them.",
+  "serverErrorIntegrationScopeMissing": "That integration needs more permissions. Reconnect it in Integrations and allow them all.",
   "@serverErrorIntegrationScopeMissing": {
     "description": "Server code integration_scope_missing: the integration lacks a permission it needs"
   },
@@ -3763,5 +3759,21 @@
   "integrationsSyncFailed": "Couldn't sync this time. Try again.",
   "@integrationsSyncFailed": {
     "description": "Message when the two-way agenda sync did not work"
+  },
+  "serverErrorIntegrationUnknown": "That integration isn't available. Open Integrations to see what you can install.",
+  "@serverErrorIntegrationUnknown": {
+    "description": "Server code integration_unknown: the app asked for an integration the server does not offer"
+  },
+  "serverErrorIntegrationGrantMissing": "Google didn't give Sora lasting access. Remove Sora from your Google account, then install it again in Integrations.",
+  "@serverErrorIntegrationGrantMissing": {
+    "description": "Server code integration_grant_missing: Google gave no long-lived access, the user must remove Sora in their Google account and connect again"
+  },
+  "serverErrorGoogleUnavailable": "Google isn't answering. Try again in a moment.",
+  "@serverErrorGoogleUnavailable": {
+    "description": "Server code google_unavailable: Google did not answer"
+  },
+  "serverErrorInvalidInput": "That didn't go through. Check what you entered and try again.",
+  "@serverErrorInvalidInput": {
+    "description": "Server code invalid_input: an integration or calendar request body was missing or malformed, nothing changed"
   }
 }
