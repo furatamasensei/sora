@@ -49,6 +49,8 @@ Monetize → Products → Subscriptions → Create:
 ## 7. Server environment before deploying
 - `FREE_SUBS`: the team's account `sub`s (comma-separated), so the team is not locked out when the gate goes live.
   A `sub` is the `sub` claim of the account's session token (or the `owner_sub` of its paired glasses in `devices`).
-- `QUOTA_USD`: AI budget per account per subscription period; default `10`. At USD 20: $17 after Play's 15%, worst case
-  cost $12.34 per account (AI $10, Azure $1.72, Worker $0.50, domain $0.12 for 10 accounts) = 37.8% profit on cost.
+- `QUOTA_USD`: AI budget per account per subscription period; set to `8` (code default `10`). At USD 20: $17 after
+  Play's 15%. Priced past every free tier (2026-12-02, 10 accounts): Azure always on with no free grant $23.65, Neon Launch
+  0.25 CU always on $19.35, Worker Paid $5, .app domain $1.18 = $4.92 per account; ($17 / 1.3) − $4.92 = $8.16 keeps
+  30% profit on cost. More accounts raise the margin; 3 Azure replicas ($70.96) need ~20 accounts for the same 30%.
 - The gate is live as soon as this server deploys: every account outside `FREE_SUBS` needs a subscription.

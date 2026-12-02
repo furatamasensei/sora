@@ -152,7 +152,7 @@ fn snapshot(v: &View) -> UiView {
     let p = &v.presence;
     let presence_text = match p.state.as_str() {
         "near" => format!("📶 kacamata dekat ({:.0} dBm)", p.rssi.unwrap_or(0.0)),
-        "away" => "🚶 di luar jangkauan: Fenan mandiri".to_string(),
+        "away" => "🚶 di luar jangkauan: kacamata Sora mandiri".to_string(),
         _ => format!("Bluetooth: {}", p.error.clone().unwrap_or_else(|| "memindai…".into())),
     };
     let alive = v.link.as_ref().is_some_and(|l| l.alive);

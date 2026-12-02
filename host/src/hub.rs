@@ -845,7 +845,7 @@ impl Hub {
         if state != self.near {
             match state {
                 presence::State::Away => {
-                    self.log("🚶 kacamata di luar jangkauan Bluetooth → komputer mundur, Fenan jalan mandiri di kacamata");
+                    self.log("🚶 kacamata di luar jangkauan Bluetooth → komputer mundur, Sora jalan mandiri di kacamata");
                     self.listen = Listen::Idle;
                     self.wake_at = None;
                     self.cam_until = None;
@@ -997,7 +997,7 @@ impl Hub {
             Response::Info(i) => {
                 if let Ok(a) = &self.ai {
                     let s = format!(
-                        "perangkat: kacamata Fenan {} terhubung ke komputer, suhu chip {}, menyala {}, kamera {}, kartu SD untuk menyimpan foto",
+                        "perangkat: kacamata Sora {} terhubung ke komputer, suhu chip {}, menyala {}, kamera {}, kartu SD untuk menyimpan foto",
                         i.chip,
                         i.temp_c.map_or("-".into(), |t| format!("{t:.0} °C")),
                         fmt_uptime(i.uptime_ms),

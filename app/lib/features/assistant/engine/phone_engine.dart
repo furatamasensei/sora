@@ -171,7 +171,7 @@ class PhoneEngine extends Engine {
     _session = session;
     if (_bridge != null || _perms['Mikrofon'] != true || _perms['Bluetooth'] != true) return;
     FlutterForegroundTask.init(
-      androidNotificationOptions: AndroidNotificationOptions(channelId: 'sora', channelName: 'Fenan tersambung'),
+      androidNotificationOptions: AndroidNotificationOptions(channelId: 'sora', channelName: 'Sora tersambung'),
       iosNotificationOptions: const IOSNotificationOptions(),
       foregroundTaskOptions: ForegroundTaskOptions(eventAction: ForegroundTaskEventAction.nothing(), allowWakeLock: true),
     );
@@ -181,7 +181,7 @@ class PhoneEngine extends Engine {
         ForegroundServiceTypes.location,
         ForegroundServiceTypes.microphone,
       ],
-      notificationTitle: 'Fenan',
+      notificationTitle: 'Sora',
       notificationText: 'Sora siap',
     );
     final b = Bridge(deviceName: 'HP Android', tools: _tools.specs, run: _tools.run, log: (_) {}, verify: _verify);
