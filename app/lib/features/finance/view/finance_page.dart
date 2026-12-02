@@ -358,7 +358,8 @@ class _Summary extends StatelessWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  childAspectRatio: 1.5,
+                  // tiles grow with the text size instead of a fixed aspect ratio, so they never overflow
+                  mainAxisExtent: 44 + MediaQuery.textScalerOf(context).scale(60),
                   children: [
                     StatTile(
                       label: context.l10n.financeIncome,
