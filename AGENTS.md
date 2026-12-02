@@ -5,6 +5,9 @@
   settings (an existing voiceprint otherwise skips the onboarding voice step). Back up first; the doc includes
   restore commands.
 - `main` is protected: commit on a branch, open a PR, merge through it. No direct pushes.
+- After a PR merges, delete its branch locally and on origin and remove its worktree in the same step
+  (`gh pr merge <n> --merge --delete-branch`, `git branch -D`, `git worktree remove`). At rest only `main` and branches
+  with live unmerged work remain. Prove the work is in main first (`git cherry origin/main <branch>` has no `+`).
 - Commit messages follow Conventional Commits (`feat(server): ...`, `fix(app): ...`, `ci: ...`), enforced by a
   husky `commit-msg` hook (commitlint). Run `npm install` once in the repo root after cloning to install the hook.
 - Scope checks while working: `agent-test`, `rtk tsc`, scoped lint. No full builds or suites from subagents.
