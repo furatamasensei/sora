@@ -44,7 +44,7 @@
   bindgen) rerun whenever a plain shell and the MSVC env alternate, rebuilding everything above them each time. Rerun
   the script after a Visual Studio or Windows SDK update. Firmware (xtensa): run `~/export-esp.ps1` first, which sets
   esp-clang's `LIBCLANG_PATH` for that shell (there is no user-wide `LIBCLANG_PATH` any more).
-- Cargo must not rebuild what it already built: after a change, a second `cargo check/build/test -v` of the same
+- Cargo must never rebuild what it already built. After a change, a second `cargo check/build/test -v` of the same
   package must print no `Dirty` line. One that does is a bug to fix at its cause (features differing between
   packages → `.config/hakari.toml` platforms + `cargo hakari generate`; an env var a build script watches; a build
   script watching a file that never exists, as ort-sys did → `vendor/ort-sys`), never by cleaning `target/`.
