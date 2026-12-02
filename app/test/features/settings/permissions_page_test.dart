@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/flutter_material.dart';
@@ -25,6 +26,7 @@ Future<MockEngine> pump(
   double textScale = 1,
   List<Capability> caps = _caps,
   Locale locale = const Locale('id'),
+  bool viaGo = false,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -39,13 +41,27 @@ Future<MockEngine> pump(
   await t.pumpWidget(
     BlocProvider<EngineCubit>.value(
       value: cubit,
-      child: MaterialApp(
-        localizationsDelegates: flutterMaterialDelegates,
-        supportedLocales: appLocales,
-        locale: locale,
-        builder: (c, child) => EngineTextsScope(child: withFlutterMaterial(c, child!)),
-        home: const PermissionsPage(),
-      ),
+      child: viaGo
+          ? MaterialApp.router(
+              localizationsDelegates: flutterMaterialDelegates,
+              supportedLocales: appLocales,
+              locale: locale,
+              builder: (c, child) => EngineTextsScope(child: withFlutterMaterial(c, child!)),
+              routerConfig: GoRouter(
+                initialLocation: '/permissions',
+                routes: [
+                  GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('Beranda'))),
+                  GoRoute(path: '/permissions', builder: (_, _) => const PermissionsPage()),
+                ],
+              ),
+            )
+          : MaterialApp(
+              localizationsDelegates: flutterMaterialDelegates,
+              supportedLocales: appLocales,
+              locale: locale,
+              builder: (c, child) => EngineTextsScope(child: withFlutterMaterial(c, child!)),
+              home: const PermissionsPage(),
+            ),
     ),
   );
   await t.pumpAndSettle();
@@ -96,5 +112,13 @@ void main() {
     await pump(t, caps: caps, locale: const Locale('en'));
     expect(find.text('Camera'), findsOneWidget);
     expect(find.text('Kamera'), findsNothing);
+  });
+
+  testWidgets('a wide window opens permissions with go: Continue returns home', (t) async {
+    await pump(t, size: const Size(1280, 800), viaGo: true);
+    await t.tap(find.text('Lanjut'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Beranda'), findsOneWidget);
   });
 }

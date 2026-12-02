@@ -71,7 +71,7 @@ class PermissionsPage extends StatelessWidget {
                   },
                   child: Text(context.l10n.permissionsAllowAll),
                 ),
-              TextButton(onPressed: () => context.pop(), child: Text(context.l10n.permissionsContinue)),
+              TextButton(onPressed: () => context.canPop() ? context.pop() : context.go('/'), child: Text(context.l10n.permissionsContinue)),
             ],
           ),
         ),
