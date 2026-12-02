@@ -1,42 +1,27 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../bloc/agenda_cubit.dart';
 
-const _fullMonths = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
-];
+/// The current language, for intl's month, weekday and date names.
+String _locale(BuildContext context) => Localizations.localeOf(context).toLanguageTag();
 
-const _shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const _fullWeekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-const _shortWeekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+/// Month and year as the language writes them, e.g. "Desember 2026".
+String agendaMonthYearLabel(BuildContext context, DateTime d) => DateFormat.yMMMM(_locale(context)).format(d);
 
-/// Formats a date as Indonesian month and year, e.g. `Desember 2026`.
-String agendaMonthYearLabel(DateTime d) => '${_fullMonths[d.month - 1]} ${d.year}';
+/// Weekday and short date as the language writes them, e.g. "Rabu, 2 Des 2026".
+String agendaFullDateLabel(BuildContext context, DateTime d) => DateFormat('EEEE, d MMM y', _locale(context)).format(d);
 
-/// Formats a date as Indonesian weekday and short date, e.g. `Rabu, 2 Des 2026`.
-String agendaFullDateLabel(DateTime d) =>
-    '${_fullWeekdays[d.weekday - 1]}, ${d.day} ${_shortMonths[d.month - 1]} ${d.year}';
+/// Short date as the language writes it, e.g. "2 Des 2026".
+String agendaShortDateLabel(BuildContext context, DateTime d) => DateFormat('d MMM y', _locale(context)).format(d);
 
-/// Formats a date as Indonesian short date, e.g. `2 Des 2026`.
-String agendaShortDateLabel(DateTime d) => '${d.day} ${_shortMonths[d.month - 1]} ${d.year}';
-
-/// Formats hours and minutes as `HH:mm`.
+/// Hours and minutes as HH:mm.
 String agendaTimeLabel(int hour, int minute) =>
     '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
-/// Material 3 monthly grid / weekly strip calendar widget in plain Indonesian.
+/// Material 3 monthly grid / weekly strip calendar.
 class CalendarGrid extends StatelessWidget {
   const CalendarGrid({
     super.key,
@@ -59,6 +44,9 @@ class CalendarGrid extends StatelessWidget {
 
   bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
+  /// How many days [d] comes after the week's first day (0 is Sunday, as Material keeps it).
+  static int _offset(DateTime d, int firstDay) => (d.weekday % 7 - firstDay + 7) % 7;
+
   void _step(int delta) {
     final next = view == AgendaCalendarView.month
         ? DateTime(focusedDate.year, focusedDate.month + delta, 1)
@@ -66,16 +54,16 @@ class CalendarGrid extends StatelessWidget {
     onChangeFocused(next);
   }
 
-  List<List<DateTime>> _buildRows() {
+  List<List<DateTime>> _buildRows(int firstDay) {
     if (view == AgendaCalendarView.week) {
-      final weekStart = DateTime(focusedDate.year, focusedDate.month, focusedDate.day - (focusedDate.weekday - 1));
+      final weekStart = DateTime(focusedDate.year, focusedDate.month, focusedDate.day - _offset(focusedDate, firstDay));
       return [
         [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)],
       ];
     }
 
     final firstOfMonth = DateTime(focusedDate.year, focusedDate.month, 1);
-    final leadingDays = firstOfMonth.weekday - 1;
+    final leadingDays = _offset(firstOfMonth, firstDay);
     final daysInMonth = DateTime(focusedDate.year, focusedDate.month + 1, 0).day;
     final totalCells = ((leadingDays + daysInMonth) / 7).ceil() * 7;
     final rows = <List<DateTime>>[];
@@ -91,11 +79,15 @@ class CalendarGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final scheme = t.colorScheme;
+    final l10n = context.l10n;
+    final locale = _locale(context);
+    // the week starts on the day the language and region put first (Sunday in the US, Monday in Brazil)
+    final firstDay = MaterialLocalizations.of(context).firstDayOfWeekIndex;
     final now = today ?? DateTime.now();
     final todayDay = DateTime(now.year, now.month, now.day);
-    final rows = _buildRows();
-    final prevTip = view == AgendaCalendarView.month ? 'Bulan sebelumnya' : 'Minggu sebelumnya';
-    final nextTip = view == AgendaCalendarView.month ? 'Bulan berikutnya' : 'Minggu berikutnya';
+    final rows = _buildRows(firstDay);
+    final prevTip = view == AgendaCalendarView.month ? l10n.agendaPrevMonth : l10n.agendaPrevWeek;
+    final nextTip = view == AgendaCalendarView.month ? l10n.agendaNextMonth : l10n.agendaNextWeek;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -110,7 +102,7 @@ class CalendarGrid extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  agendaMonthYearLabel(focusedDate),
+                  agendaMonthYearLabel(context, focusedDate),
                   textAlign: TextAlign.center,
                   style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
@@ -125,11 +117,12 @@ class CalendarGrid extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              for (final name in _shortWeekdays)
+              for (var i = 0; i < 7; i++)
                 Expanded(
                   child: Center(
                     child: Text(
-                      name,
+                      // 2024-01-07 is a Sunday: that week has every day's short name
+                      DateFormat.E(locale).format(DateTime(2024, 1, 7 + (firstDay + i) % 7)),
                       style: t.textTheme.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,

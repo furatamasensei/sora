@@ -5,6 +5,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
+import '../../../l10n/l10n.dart';
 import '../bloc/todo_list_cubit.dart';
 import '../bloc/todo_lists_cubit.dart';
 import '../data/todo_item.dart';
@@ -28,11 +29,12 @@ class TodoListPage extends StatelessWidget {
   final TodoListPageArgs args;
 
   Future<void> _delete(BuildContext context) async {
+    final l10n = context.l10n;
     final ok = await confirm(
       context,
-      title: 'Hapus daftar?',
-      body: '"${args.name}" dan semua tugasnya akan dihapus.',
-      action: 'Hapus',
+      title: l10n.todoDeleteListTitle,
+      body: l10n.todoDeleteListBody(args.name),
+      action: l10n.todoDelete,
     );
     if (ok) await args.cubit.deleteList();
   }
@@ -41,7 +43,7 @@ class TodoListPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       actions: [
-        IconButton(tooltip: 'Hapus daftar', icon: const Icon(TablerIcons.trash), onPressed: () => _delete(context)),
+        IconButton(tooltip: context.l10n.todoDeleteList, icon: const Icon(TablerIcons.trash), onPressed: () => _delete(context)),
       ],
     ),
     body: Readable(

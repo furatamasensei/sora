@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../l10n/l10n.dart';
 import 'info_chip.dart';
 
 import 'tag_chip.dart';
@@ -16,16 +17,17 @@ class DueChips extends StatelessWidget {
   /// On a task's page: the date chip opens the date picker, the time chip the time picker; a long press clears.
   final VoidCallback? onDay, onTime, onLongPress;
 
-  static String _day(DateTime due) {
+  static String _day(BuildContext context, DateTime due) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final n = DateTime(due.year, due.month, due.day).difference(today).inDays;
+    final l10n = context.l10n;
     return switch (n) {
-      0 => 'Hari ini',
-      1 => 'Besok',
-      -1 => 'Kemarin',
-      > 1 => '$n hari lagi',
-      _ => 'Lewat ${-n} hari',
+      0 => l10n.todoToday,
+      1 => l10n.todoTomorrow,
+      -1 => l10n.todoYesterday,
+      > 1 => l10n.todoInDays(n),
+      _ => l10n.todoDaysAgo(-n),
     };
   }
 
@@ -42,7 +44,7 @@ class DueChips extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _tappable(_chip(context, TablerIcons.calendarEvent, _day(due), color), onDay),
+        _tappable(_chip(context, TablerIcons.calendarEvent, _day(context, due), color), onDay),
         if (hasTime) ...[
           const SizedBox(width: 4),
           _tappable(_chip(context, TablerIcons.clock, _time(due), color), onTime),
