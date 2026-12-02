@@ -74,11 +74,11 @@ pub fn is_network(name: &str) -> bool {
 }
 
 pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Value) -> Result<ToolOut, String> {
-    run_with(cfg, http, host, name, args, true)
+    run_with(cfg, http, host, name, args, true, None)
 }
 
 /// `run`; without `remind`, a list item's due time sets no calendar reminder (a turn that read an attachment).
-pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Value, remind: bool) -> Result<ToolOut, String> {
+pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Value, remind: bool, installed: Option<&[String]>) -> Result<ToolOut, String> {
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
     match name {
         "lihat_kamera" | "ambil_foto" => camera(host, name == "ambil_foto", &arg("sumber")),
@@ -154,7 +154,14 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
             });
             crate::lists::run_args(sync, host, args).map(ToolOut::text)
         }
-        name if crate::integrations::handles(name) => crate::integrations::run(cfg, http, host, name, args),
+        name if crate::integrations::handles(name) => {
+            // a made-up or uninstalled tool name never reaches the server: only what `specs` offered runs
+            let offered = installed.is_some_and(|i| crate::integrations::specs(i).iter().any(|s| s["function"]["name"] == name));
+            if !offered {
+                return Err(format!("tool {name} tidak tersedia: belum dipasang di akun ini; jangan dipanggil lagi"));
+            }
+            crate::integrations::run(cfg, http, host, name, args)
+        }
         _ => host.run_extra(name, args).map(ToolOut::text),
     }
 }
@@ -321,6 +328,16 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn an_integration_tool_that_was_not_offered_never_reaches_the_server() {
+        let (cfg, srv, h) = (own_keys(), Srv::default(), FakeHost::default());
+        let args = json!({"title": "x", "rows": []});
+        let sheets = ["sheets".to_string()];
+        assert!(run_with(&cfg, &srv, &h, "gmail_draft", &json!({"to": ["a@b.id"]}), true, Some(&sheets)).is_err(), "gmail is not installed");
+        assert!(run_with(&cfg, &srv, &h, "sheets_create", &args, true, None).is_err(), "installed set unknown: none offered");
+        assert!(srv.0.lock().unwrap().is_empty(), "nothing was sent");
+    }
+
+    #[test]
     fn daftar_due_syncs_through_notes_without_direct_calendar_calls() {
         let mut cfg = own_keys();
         cfg.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
@@ -335,7 +352,7 @@ pub(crate) mod tests {
         assert!(!put.2.iter().any(|(k, _)| k == "X-Skip-Calendar-Sync"));
 
         srv.0.lock().unwrap().clear();
-        run_with(&cfg, &srv, &h, "daftar", &json!({"action": "add", "list": "todo", "item": "pajak", "due": "2026-12-31"}), false).unwrap();
+        run_with(&cfg, &srv, &h, "daftar", &json!({"action": "add", "list": "todo", "item": "pajak", "due": "2026-12-31"}), false, None).unwrap();
         let calls = srv.0.lock().unwrap().clone();
         let put = calls.iter().find(|(m, u, _, _)| m == "PUT" && u.ends_with("/notes")).unwrap();
         assert!(put.2.contains(&("X-Timezone-Offset".into(), "25200".into())));

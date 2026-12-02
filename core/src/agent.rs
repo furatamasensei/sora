@@ -159,6 +159,10 @@ pub struct Agent {
     title: Option<String>,
     /// The Google tools the account installed (GET /integrations), fetched once a session and after a 409.
     installed: Option<Vec<String>>,
+    /// Count of the user's own messages: a draft may be sent only after a newer one (see `send_blocked`).
+    user_turns: u64,
+    /// The last `gmail_draft` id and the `user_turns` it was made in.
+    draft: Option<(String, u64)>,
 }
 
 /// One conversation lifted out of the agent (the assistant card's own talk runs meanwhile), put back whole.
@@ -181,7 +185,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None, user_turns: 0, draft: None }
     }
 
     /// The last reply as `/sessions` keeps it (secrets read from notes as `[rahasia]`): what may leave the device
@@ -239,7 +243,21 @@ impl Agent {
             (c.history, c.session, c.started, c.vault, c.saved_at, c.synced, c.title);
     }
 
+    /// Why `gmail_send` must not run now: the user has not answered since that draft (the model alone says
+    /// `confirmed`, and web or file text can steer it).
+    fn send_blocked(&self, name: &str, args: &Value) -> Option<&'static str> {
+        if name != "gmail_send" {
+            return None;
+        }
+        match &self.draft {
+            Some((id, turn)) if args["draft"].as_str() == Some(id) && self.user_turns > *turn => None,
+            Some((id, _)) if args["draft"].as_str() == Some(id) => Some("email belum dikirim: tunggu jawaban pengguna atas draf ini dulu, jangan kirim di giliran yang sama"),
+            _ => Some("email belum dikirim: tidak ada draf terbaru, buat dengan gmail_draft lalu minta persetujuan pengguna"),
+        }
+    }
+
     pub fn reset(&mut self) {
+        self.draft = None;
         self.history.clear();
         self.session = new_session();
         self.started = Instant::now();
@@ -513,6 +531,7 @@ impl Agent {
             None => (None, None),
         };
         self.history.push(json!({"role": "user", "content": text}));
+        self.user_turns += 1;
         let mut said_interim = false;
         // set once an attachment was read: from then on this turn's history holds a third party's words
         let mut tainted = false;
@@ -563,6 +582,13 @@ impl Agent {
             for ((name, _, id), (r, dt)) in calls.iter().zip(results) {
                 host.event(Event::Log(format!("⏱ {name} {:.1} s", dt.as_secs_f32())));
                 tainted |= name == crate::attachments::TOOL && r.is_ok();
+                if let Ok(o) = &r {
+                    if name == "gmail_draft" {
+                        self.draft = serde_json::from_str::<Value>(&o.text).ok().and_then(|v| v["draft"].as_str().map(|d| (d.to_string(), self.user_turns)));
+                    } else if name == "gmail_send" {
+                        self.draft = None;
+                    }
+                }
                 // not installed (or needs reconnecting, on another device): refetch before the next turn
                 if r.as_ref().err().is_some_and(|e| crate::integrations::needs_refresh(e)) {
                     self.installed = None;
@@ -621,6 +647,9 @@ impl Agent {
                 host.event(Event::Log(format!("🛡 {name} ditahan (giliran ini membaca lampiran)")));
                 return (Ok(ToolOut { text: HELD.into(), image: None, searches: 0 }), Duration::ZERO);
             }
+            if let Some(why) = self.send_blocked(name, args) {
+                return (Err(why.into()), Duration::ZERO);
+            }
             let t0 = Instant::now();
             if name == END {
                 return (Ok(ToolOut { text: "ok: percakapan selesai setelah jawaban ini; pamit singkat".into(), image: None, searches: 0 }), t0.elapsed());
@@ -633,7 +662,7 @@ impl Agent {
                     (Some(f), crate::attachments::TOOL, true) => {
                         crate::attachments::read_chat(cfg, http, host, f, args["pertanyaan"].as_str().unwrap_or(""))
                     }
-                    _ => tools::run_with(cfg, http, host, name, args, !tainted),
+                    _ => tools::run_with(cfg, http, host, name, args, !tainted, self.installed.as_deref()),
                 },
                 t0.elapsed(),
             )
@@ -789,6 +818,22 @@ mod tests {
         a.started -= Duration::from_secs(3601);
         assert!(a.expire_session());
         assert!(a.history.is_empty(), "after an hour the old turns are gone");
+    }
+
+    #[test]
+    fn a_draft_is_sent_only_after_the_user_answered_and_only_once() {
+        let mut a = Agent::new(cfg());
+        let send = json!({"draft": "d1", "confirmed": true});
+        assert!(a.send_blocked("gmail_send", &send).is_some(), "no draft yet");
+        assert!(a.send_blocked("kalender", &send).is_none(), "other tools are untouched");
+        a.user_turns = 1;
+        a.draft = Some(("d1".into(), 1));
+        assert!(a.send_blocked("gmail_send", &send).is_some(), "same user turn: the user has not answered");
+        a.user_turns = 2;
+        assert!(a.send_blocked("gmail_send", &json!({"draft": "other"})).is_some(), "another draft id");
+        assert!(a.send_blocked("gmail_send", &send).is_none(), "a newer user message allows it");
+        a.reset();
+        assert!(a.send_blocked("gmail_send", &send).is_some(), "reset forgets the draft");
     }
 
     #[test]
