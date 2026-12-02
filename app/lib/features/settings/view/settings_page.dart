@@ -10,6 +10,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../app/app_cubit.dart';
 import '../../../app/locale_cubit.dart';
 import '../../../app/theme_cubit.dart';
+import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
@@ -120,7 +121,7 @@ class SettingsPage extends StatelessWidget {
                       ),
                   ],
                 ),
-                const _Group(title: 'Tampilan', children: [_ThemeRow(), _LanguageRow()]),
+                const _Group(title: 'Tampilan', children: [_ThemeRow(), LanguageRow()]),
                 for (final s in engine.extraSettings)
                   _Group(
                     title: s.title,
@@ -266,8 +267,8 @@ class _ThemeRow extends StatelessWidget {
 }
 
 /// The app's language: the device's (default) or one of [appLanguages], picked in a sheet; applies at once.
-class _LanguageRow extends StatelessWidget {
-  const _LanguageRow();
+class LanguageRow extends StatelessWidget {
+  const LanguageRow({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -278,9 +279,8 @@ class _LanguageRow extends StatelessWidget {
       title: Text(context.l10n.languageTitle),
       subtitle: Text(picked == null ? context.l10n.languageDevice : now),
       trailing: const Icon(TablerIcons.chevronRight),
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
+      onTap: () => showAdaptiveSheet<void>(
+        context,
         builder: (sheet) => SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,

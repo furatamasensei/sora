@@ -29,6 +29,7 @@ class LocaleCubit extends Cubit<Locale?> {
 
   /// [code] one of [appLanguages], or null for the device's language.
   void set(String? code) {
+    if (code != null && !appLanguages.containsKey(code)) return;
     emit(code == null ? null : Locale(code));
     try {
       _file.parent.createSync(recursive: true);
