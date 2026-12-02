@@ -110,6 +110,12 @@ jobs:
         run: |
           echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > app/upload.jks
           printf '%s\nstoreFile=upload.jks\n' "${{ secrets.ANDROID_KEY_PROPERTIES }}" > key.properties
+      # Firebase client config is not in the public repo: written from a secret before Gradle reads it
+      - name: google-services.json
+        working-directory: app/android
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
       - run: flutter pub get
         working-directory: app
       # the Rust<->Dart signal classes (lib/src/bindings) are generated, not committed: same rinf CLI as the laptop
