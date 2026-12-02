@@ -239,7 +239,7 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _still = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
   }
 
   @override

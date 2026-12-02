@@ -24,7 +24,7 @@ Future<void> pump(
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   final cubit = app ?? MockApp();
-  whenListen(cubit, const Stream.empty(), initialState: AppState(profile: profile));
+  whenListen(cubit, const Stream<AppState>.empty(), initialState: AppState(profile: profile));
   when(() => cubit.signOut()).thenAnswer((_) async {});
   final repo = MockSubscription();
   when(() => repo.quota()).thenAnswer((_) async => quota);
