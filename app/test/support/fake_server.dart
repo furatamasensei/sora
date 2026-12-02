@@ -7,14 +7,24 @@ import 'package:sora/core/storage/session_store.dart';
 
 /// A session store in memory.
 class MemSessions implements SessionStore {
-  MemSessions([this.token]);
-  String? token;
+  MemSessions([this.token, this.acc, this.exp]);
+  String? token, acc;
+  int? exp;
   @override
   Future<String?> read() async => token;
   @override
-  Future<void> write(String t) async => token = t;
+  Future<String?> account() async => acc;
   @override
-  Future<void> clear() async => token = null;
+  Future<int?> expiresAt() async => exp;
+  @override
+  Future<void> write(String t, {String? account, int? expiresAt}) async {
+    token = t;
+    acc = account;
+    exp = expiresAt;
+  }
+
+  @override
+  Future<void> clear() async => token = acc = exp = null;
 }
 
 /// A server answering with `handle(method, path, jsonBody)` → (status, body); a throw is no network.

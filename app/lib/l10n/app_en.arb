@@ -3942,5 +3942,17 @@
   "subscribePurchaseFailed": "The purchase didn't go through. Try again.",
   "@subscribePurchaseFailed": {
     "description": "Subscribe page: Play's purchase sheet closed with a failure"
+  },
+  "updateTitle": "There's a new version of Sora",
+  "@updateTitle": {
+    "description": "Title of the page that blocks the app until the new version from Google Play is installed."
+  },
+  "updateBody": "Update first so Sora keeps running smoothly.",
+  "@updateBody": {
+    "description": "Explains why the update page shows, under the title."
+  },
+  "updateButton": "Update now",
+  "@updateButton": {
+    "description": "Button on the update page that starts the Google Play update again."
   }
 }

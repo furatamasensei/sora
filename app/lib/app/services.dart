@@ -27,6 +27,7 @@ import '../features/settings/data/settings_sync_repository.dart';
 import '../features/subscription/data/play_store.dart';
 import '../features/subscription/data/subscription_repository.dart';
 import '../features/todo/data/todo_repository.dart';
+import '../features/update/app_updater.dart';
 
 class Services {
   Services._({
@@ -44,6 +45,7 @@ class Services {
     required this.engine,
     required this.subscription,
     required this.store,
+    required this.updater,
     required this.analytics,
   });
 
@@ -81,6 +83,8 @@ class Services {
       subscription: SubscriptionRepository(api, sessions),
       // Play Billing on Android; a computer has no store (bought on the phone)
       store: Platform.isAndroid ? PlayStore() : null,
+      // newer versions come from Play; a computer has no release channel yet
+      updater: Platform.isAndroid ? const PlayUpdater() : null,
       analytics: FirebaseAnalyticsSink.forPlatform(),
     );
   }
@@ -99,5 +103,6 @@ class Services {
   final Engine engine;
   final SubscriptionRepository subscription;
   final SubscriptionStore? store;
+  final AppUpdater? updater;
   final Analytics analytics;
 }

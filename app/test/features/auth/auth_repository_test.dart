@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,19 +35,18 @@ class _QuietGoogle extends NoGoogle {
   Future<GoogleIdentity?> quietSignIn() async => identity;
 }
 
-String _token(DateTime exp) {
-  String part(Map m) => base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
-  return '${part({'alg': 'HS256'})}.${part({'sub': '1', 'exp': exp.millisecondsSinceEpoch ~/ 1000})}.sig';
-}
+int _in(Duration d) => DateTime.now().add(d).millisecondsSinceEpoch ~/ 1000;
 
 void main() {
   test('signing in trades the Google ID token for a session, saved with the profile', () async {
     SharedPreferences.setMockInitialValues({});
     final sessions = MemSessions();
-    final server = ScriptedServer((m, p, b) => p == '/auth/google' && (b as Map)['id_token'] == 'id' ? (200, {'token': 'tok'}) : (400, {'error': 'no'}));
+    final server = ScriptedServer((m, p, b) => p == '/auth/google' && (b as Map)['id_token'] == 'id'
+        ? (200, {'token': 'tok', 'account': 'acc', 'expires_at': 2000000000})
+        : (400, {'error': 'no'}));
     final auth = AuthRepository(api: apiOn(server, token: null), sessions: sessions, google: NoGoogle());
     expect(await auth.signInWithGoogle(), 'tok');
-    expect(sessions.token, 'tok');
+    expect((sessions.token, sessions.acc, sessions.exp), ('tok', 'acc', 2000000000));
     expect(await auth.profile(), const Profile('Donny', 'd@x', null));
   });
 
@@ -82,16 +79,32 @@ void main() {
     expect(sessions.token, 'old');
   });
 
-  final now = DateTime(2026, 11, 19);
-  test('a session is fresh until a day before it runs out', () {
-    expect(sessionExpired(_token(now.add(const Duration(days: 29))), now: now), isFalse);
-    expect(sessionExpired(_token(now.add(const Duration(hours: 12))), now: now), isTrue);
-    expect(sessionExpired(_token(now.subtract(const Duration(days: 1))), now: now), isTrue);
+  AuthRepository saved(MemSessions sessions, GoogleAuth google) => AuthRepository(
+    api: apiOn(ScriptedServer((m, p, b) => (200, {'token': 'new', 'account': 'acc', 'expires_at': _in(const Duration(days: 30))})), token: null),
+    sessions: sessions,
+    google: google,
+  );
+  const phone = (idToken: 'id', profile: Profile('Donny', 'd@x', null));
+
+  test('a saved session is used until a day before the expiry the server sent', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(await saved(MemSessions('tok', 'acc', _in(const Duration(days: 29))), NoGoogle()).savedSession(), 'tok');
   });
 
-  test('a token that cannot be read counts as expired', () {
-    expect(sessionExpired('garbage'), isTrue);
-    expect(sessionExpired('a.b.c'), isTrue);
+  test('a session about to run out is renewed quietly on a phone, and a computer signs in again', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sessions = MemSessions('tok', 'acc', _in(const Duration(hours: 12)));
+    expect(await saved(sessions, _QuietGoogle(phone)).savedSession(), 'new');
+    expect(sessions.exp, greaterThan(_in(const Duration(days: 29))));
+    expect(await saved(MemSessions('tok', 'acc', _in(const Duration(hours: 12))), NoGoogle()).savedSession(), isNull);
+  });
+
+  test('a session saved by an older app (no expiry beside it) is renewed to get one, else kept for the server to judge', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sessions = MemSessions('opaque');
+    expect(await saved(sessions, _QuietGoogle(phone)).savedSession(), 'new');
+    expect((sessions.acc, sessions.exp != null), ('acc', true));
+    expect(await saved(MemSessions('opaque'), NoGoogle()).savedSession(), 'opaque');
   });
 
   test('the session is every provider key', () {
@@ -112,7 +125,7 @@ void main() {
     );
     final auth = AuthRepository(api: apiOn(ScriptedServer((m, p, b) => (200, {}))), sessions: const SecureSessionStore(), google: NoGoogle());
     await auth.signOut();
-    expect(deleted, ['session']);
+    expect(deleted, ['session', 'session_account', 'session_exp']);
     expect((await SharedPreferences.getInstance()).getString('profile'), isNull);
     expect(await auth.profile(), isNull); // and asking who is signed in doesn't throw either
   });

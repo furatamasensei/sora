@@ -832,5 +832,8 @@
   "nativeNoticeUnpaired": "メガネがまだペアリングされていません。メガネのメニュー（スマホまたはパソコン）からペアリングしてください。",
   "nativeNoticeBoardError": "メガネで問題が発生しました：{detail}",
   "subscribeNoPurchase": "このGoogle Playアカウントにはサブスクリプションがありません。",
-  "subscribePurchaseFailed": "購入できませんでした。もう一度お試しください。"
+  "subscribePurchaseFailed": "購入できませんでした。もう一度お試しください。",
+  "updateTitle": "Soraの新しいバージョンがあります",
+  "updateBody": "Soraを快適に使い続けるため、先にアップデートしてください。",
+  "updateButton": "今すぐアップデート"
 }
