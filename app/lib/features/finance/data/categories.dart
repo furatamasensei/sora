@@ -3,6 +3,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../l10n/l10n.dart';
+
 const outCats = [
   'Makan & Minum',
   'Belanja Harian',
@@ -12,15 +14,15 @@ const outCats = [
   'Kesehatan',
   'Pendidikan',
   'Hiburan',
-  'Langganan',
+  'Langganan', // l10n-ignore: stored category key, shown through catLabelFor
   'Belanja',
   'Keluarga',
   'Sosial & Donasi',
-  'Cicilan & Utang',
+  'Cicilan & Utang', // l10n-ignore: stored category key, shown through catLabelFor
   'Tabungan & Investasi',
   'Lainnya',
 ];
-const inCats = ['Gaji', 'Bonus', 'Usaha', 'Investasi', 'Transfer Masuk', 'Lainnya'];
+const inCats = ['Gaji', 'Bonus', 'Usaha', 'Investasi', 'Transfer Masuk', 'Lainnya']; // l10n-ignore: stored category key, shown through catLabelFor
 
 /// The mirror records of debts (as `LOAN_CAT` in core/src/finance.rs): loans, never spending or income.
 const loanCat = 'Pinjaman';
@@ -43,22 +45,65 @@ const _look = <String, (IconData, Color)>{
   'Kesehatan': (TablerIcons.firstAidKit, Color(0xFFE34948)),
   'Pendidikan': (TablerIcons.school, Color(0xFF2A78D6)),
   'Hiburan': (TablerIcons.deviceTv, Color(0xFFE87BA4)),
-  'Langganan': (TablerIcons.repeat, Color(0xFF6250D6)),
+  'Langganan': (TablerIcons.repeat, Color(0xFF6250D6)), // l10n-ignore: stored category key, shown through catLabelFor
   'Belanja': (TablerIcons.shoppingBag, Color(0xFFE87BA4)),
   'Keluarga': (TablerIcons.users, Color(0xFF1BAF7A)),
   'Sosial & Donasi': (TablerIcons.heartHandshake, Color(0xFFEDA100)),
-  'Cicilan & Utang': (TablerIcons.creditCard, Color(0xFFE34948)),
+  'Cicilan & Utang': (TablerIcons.creditCard, Color(0xFFE34948)), // l10n-ignore: stored category key, shown through catLabelFor
   'Tabungan & Investasi': (TablerIcons.pigMoney, Color(0xFF008300)),
   'Gaji': (TablerIcons.briefcase, Color(0xFF008300)),
   'Bonus': (TablerIcons.gift, Color(0xFF1BAF7A)),
   'Usaha': (TablerIcons.buildingBank, Color(0xFF2A78D6)),
   'Investasi': (TablerIcons.trendingUp, Color(0xFF6250D6)),
-  'Transfer Masuk': (TablerIcons.arrowsExchange, Color(0xFFEDA100)),
+  'Transfer Masuk': (TablerIcons.arrowsExchange, Color(0xFFEDA100)), // l10n-ignore: stored category key, shown through catLabelFor
   'Pinjaman': (TablerIcons.cashBanknoteMoveBack, Color(0xFF6E7781)),
 };
 
 IconData catIcon(String cat) => _look[cat]?.$1 ?? TablerIcons.dots;
 Color catColor(String cat) => _look[cat]?.$2 ?? const Color(0xFF9AA0A6);
+
+/// A category as the user sees it. The stored value stays Indonesian (it is the key the server and Sora use);
+/// an unknown one shows as stored.
+String catLabel(BuildContext context, String cat) => catLabelFor(context.l10n, cat);
+
+/// [catLabel], for a caller that has the texts but no context (the data layer's insights).
+String catLabelFor(AppLocalizations l10n, String cat) => switch (cat) {
+  'Makan & Minum' => l10n.financeCatFoodDrink,
+  'Belanja Harian' => l10n.financeCatGroceries,
+  'Transportasi' => l10n.financeCatTransport,
+  'Tagihan & Utilitas' => l10n.financeCatBills,
+  'Tempat Tinggal' => l10n.financeCatHousing,
+  'Kesehatan' => l10n.financeCatHealth,
+  'Pendidikan' => l10n.financeCatEducation,
+  'Hiburan' => l10n.financeCatFun,
+  'Langganan' => l10n.financeCatSubscriptions, // l10n-ignore: stored category key, shown through catLabelFor
+  'Belanja' => l10n.financeCatShopping,
+  'Keluarga' => l10n.financeCatFamily,
+  'Sosial & Donasi' => l10n.financeCatGiving,
+  'Cicilan & Utang' => l10n.financeCatInstalments, // l10n-ignore: stored category key, shown through catLabelFor
+  'Tabungan & Investasi' => l10n.financeCatSavings,
+  'Lainnya' => l10n.financeCatOther,
+  'Pinjaman' => l10n.financeCatLoanMirror,
+  'Gaji' => l10n.financeCatSalary,
+  'Bonus' => l10n.financeCatBonus,
+  'Usaha' => l10n.financeCatBusiness,
+  'Investasi' => l10n.financeCatInvestment,
+  'Transfer Masuk' => l10n.financeCatIncomingTransfer, // l10n-ignore: stored category key, shown through catLabelFor
+  _ => cat,
+};
+
+/// How a payment method shows; the stored value stays Indonesian.
+String methodLabel(BuildContext context, String method) => methodLabelFor(context.l10n, method);
+
+/// [methodLabel] for a caller with the texts but no context.
+String methodLabelFor(AppLocalizations l10n, String method) => switch (method) {
+  'tunai' => l10n.financeMethodCash,
+  'debit' => l10n.financeMethodDebit,
+  'kredit' => l10n.financeMethodCredit,
+  'ewallet' => l10n.financeMethodEwallet,
+  'transfer' => l10n.financeMethodTransfer,
+  _ => method,
+};
 
 /// Income and spending in charts (aqua and orange: apart for colour-blind readers too), per theme brightness.
 Color incomeColor(Brightness b) => b == Brightness.dark ? const Color(0xFF199E70) : const Color(0xFF1BAF7A);
@@ -205,7 +250,7 @@ const _keywords = <(List<String>, String, bool?)>[
       'membership',
       'gym',
     ],
-    'Langganan',
+    'Langganan', // l10n-ignore: stored category key, shown through catLabelFor
     false,
   ),
   (
@@ -215,7 +260,7 @@ const _keywords = <(List<String>, String, bool?)>[
   ),
   (['orang tua', 'ortu', 'anak', 'istri', 'suami', 'keluarga', 'popok', 'susu formula'], 'Keluarga', true),
   (['zakat', 'infaq', 'sedekah', 'donasi', 'kondangan', 'kado', 'sumbangan', 'arisan'], 'Sosial & Donasi', null),
-  (['cicilan', 'kredit', 'paylater', 'pinjol', 'utang', 'hutang', 'kpr', 'leasing'], 'Cicilan & Utang', true),
+  (['cicilan', 'kredit', 'paylater', 'pinjol', 'utang', 'hutang', 'kpr', 'leasing'], 'Cicilan & Utang', true), // l10n-ignore: stored category key, shown through catLabelFor
   (
     ['tabungan', 'nabung', 'reksadana', 'saham', 'emas', 'deposito', 'bibit', 'ajaib', 'crypto'],
     'Tabungan & Investasi',
@@ -228,7 +273,7 @@ const _inKeywords = <(List<String>, String)>[
   (['bonus', 'thr', 'insentif', 'komisi'], 'Bonus'),
   (['jualan', 'usaha', 'omzet', 'penjualan', 'proyek', 'freelance', 'klien'], 'Usaha'),
   (['dividen', 'bunga', 'imbal hasil', 'profit saham'], 'Investasi'),
-  (['transfer', 'kiriman', 'dikasih', 'hadiah'], 'Transfer Masuk'),
+  (['transfer', 'kiriman', 'dikasih', 'hadiah'], 'Transfer Masuk'), // l10n-ignore: stored category key, shown through catLabelFor
 ];
 
 bool _has(String text, String word) => RegExp(r"(^|[^a-z0-9])" + RegExp.escape(word) + r"($|[^a-z0-9])").hasMatch(text);

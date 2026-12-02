@@ -1,3 +1,4 @@
+// l10n-ignore: sample records' shop names and notes are content the user would have written, not app text.
 // Example records for looking at the dashboard in a debug build: four months of a plausible Indonesian budget
 // (salary, rent, bills, subscriptions, daily food, rides, coffee, shopping, a receipt). Shown only, never saved.
 import 'dart:math';
@@ -83,14 +84,14 @@ FinData demoFinance(DateTime now) {
       need: true,
       method: 'ewallet',
     );
-    add(on(10), 'out', 54000, 'Langganan', merchant: 'Netflix', need: false, method: 'kredit');
-    add(on(12), 'out', 54990, 'Langganan', merchant: 'Spotify', need: false, method: 'kredit');
-    add(on(15), 'out', 250000, 'Langganan', merchant: 'Gym Fit+', need: false, method: 'debit');
+    add(on(10), 'out', 54000, 'Langganan', merchant: 'Netflix', need: false, method: 'kredit'); // l10n-ignore: stored category key
+    add(on(12), 'out', 54990, 'Langganan', merchant: 'Spotify', need: false, method: 'kredit'); // l10n-ignore: stored category key
+    add(on(15), 'out', 250000, 'Langganan', merchant: 'Gym Fit+', need: false, method: 'debit'); // l10n-ignore: stored category key
     add(
       on(20),
       'out',
       750000,
-      'Cicilan & Utang',
+      'Cicilan & Utang', // l10n-ignore: stored category key
       merchant: 'Shopee PayLater',
       note: 'cicilan HP',
       need: true,
@@ -234,7 +235,7 @@ FinData demoFinance(DateTime now) {
       'Transportasi': 600000,
       'Hiburan': 400000,
       'Belanja': 750000,
-      'Langganan': 400000,
+      'Langganan': 400000, // l10n-ignore: stored category key
     },
     rules: const {},
   );

@@ -10,7 +10,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../calendar/data/calendar_repository.dart';
 import '../../bloc/todo_list_cubit.dart';
 import '../../bloc/todo_lists_cubit.dart';
@@ -49,7 +51,11 @@ class TodoListCard extends StatelessWidget {
     this.onMeta,
     this.filter = const TodoFilter(),
     this.flat = false,
+    this.showHandle = true,
   });
+
+  /// The drag handle: only where the card sits in a [ReorderableListView] (a phone's single column).
+  final bool showHandle;
 
   /// The main to-do (`_inbox`): no list header, its tasks shown as top-level cards, each in the tab it belongs to.
   final bool flat;
@@ -102,6 +108,7 @@ class TodoListCard extends StatelessWidget {
       onDeleted: onDeleted,
       onMeta: onMeta,
       filter: filter,
+      showHandle: showHandle,
     );
     if (cubit != null) return BlocProvider.value(value: cubit!, child: card);
     return BlocProvider(
@@ -117,6 +124,7 @@ class _Card extends StatefulWidget {
     this.flat = false,
     this.onMeta,
     this.filter = const TodoFilter(),
+    this.showHandle = true,
     required this.index,
     required this.name,
     required this.items,
@@ -132,6 +140,7 @@ class _Card extends StatefulWidget {
   final String name;
   final List<TodoItem> items;
   final bool expanded, showDone, page, flat;
+  final bool showHandle;
   final ValueChanged<TodoMeta>? onMeta;
   final TodoFilter filter;
   final Map<String, String> tags;
@@ -244,26 +253,26 @@ class _CardState extends State<_Card> {
 
   /// A task's actions, at any depth: edit, due date, tags, subtask, delete.
   Future<void> _actionsAt(List<String> path, TodoItem item, int index, {bool canAddSub = true}) async {
-    final pick = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
+    final l10n = context.l10n;
+    final pick = await showAdaptiveSheet<String>(
+      context,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(leading: const Icon(TablerIcons.pencil), title: const Text('Ubah'), onTap: () => Navigator.pop(ctx, 'edit')),
+            ListTile(leading: const Icon(TablerIcons.pencil), title: Text(l10n.todoEdit), onTap: () => Navigator.pop(ctx, 'edit')),
             ListTile(
               leading: const Icon(TablerIcons.calendarEvent),
-              title: Text(item.due == null ? 'Atur tenggat' : 'Ubah tenggat'),
+              title: Text(item.due == null ? l10n.todoSetDue : l10n.todoChangeDue),
               onTap: () => Navigator.pop(ctx, 'due'),
             ),
             if (item.due != null)
-              ListTile(leading: const Icon(TablerIcons.calendarOff), title: const Text('Hapus tenggat'), onTap: () => Navigator.pop(ctx, 'clear')),
-            ListTile(leading: const Icon(Icons.sell_outlined), title: const Text('Tag'), onTap: () => Navigator.pop(ctx, 'tags')),
-            ListTile(leading: const Icon(TablerIcons.paperclip), title: const Text('Lampiran'), onTap: () => Navigator.pop(ctx, 'att')),
+              ListTile(leading: const Icon(TablerIcons.calendarOff), title: Text(l10n.todoClearDue), onTap: () => Navigator.pop(ctx, 'clear')),
+            ListTile(leading: const Icon(Icons.sell_outlined), title: Text(l10n.todoTag), onTap: () => Navigator.pop(ctx, 'tags')),
+            ListTile(leading: const Icon(TablerIcons.paperclip), title: Text(l10n.todoAttachment), onTap: () => Navigator.pop(ctx, 'att')),
             if (canAddSub)
-              ListTile(leading: const Icon(Icons.subdirectory_arrow_right), title: const Text('Subtask'), onTap: () => Navigator.pop(ctx, 'sub')),
-            ListTile(leading: const Icon(TablerIcons.trash), title: const Text('Hapus'), onTap: () => Navigator.pop(ctx, 'remove')),
+              ListTile(leading: const Icon(Icons.subdirectory_arrow_right), title: Text(l10n.todoSubtask), onTap: () => Navigator.pop(ctx, 'sub')),
+            ListTile(leading: const Icon(TablerIcons.trash), title: Text(l10n.todoDelete), onTap: () => Navigator.pop(ctx, 'remove')),
           ],
         ),
       ),
@@ -287,7 +296,12 @@ class _CardState extends State<_Card> {
           _openSubs.add(item.text);
         });
       case 'remove':
-        final ok = await confirm(context, title: 'Hapus tugas?', body: '"${item.text}" akan dihapus.', action: 'Hapus');
+        final ok = await confirm(
+          context,
+          title: l10n.todoDeleteTaskTitle,
+          body: l10n.todoDeleteTaskBody(item.text),
+          action: l10n.todoDelete,
+        );
         if (ok && mounted) _removeAt(item, path, index);
     }
   }
@@ -324,18 +338,18 @@ class _CardState extends State<_Card> {
     final f = picked.first;
     final mime = _mimes[f.extension?.toLowerCase()];
     if (mime == null) {
-      toast(context, 'Jenis file tidak didukung');
+      toast(context, context.l10n.todoUnsupportedFile);
       return null;
     }
     final size = await f.length();
     if (!mounted) return null;
     if (size == null || size > _maxBytes) {
-      toast(context, 'File terlalu besar (maks. 10 MB)');
+      toast(context, context.l10n.todoFileTooLarge);
       return null;
     }
-    toast(context, 'Mengunggah ${f.name}…');
+    toast(context, context.l10n.todoUploading(f.name));
     final a = await _repo.uploadAttachment(f.name, mime, await f.readAsBytes());
-    if (mounted && a == null) toast(context, 'Gagal mengunggah ${f.name}');
+    if (mounted && a == null) toast(context, context.l10n.todoUploadFailed(f.name));
     return a;
   }
 
@@ -380,7 +394,13 @@ class _CardState extends State<_Card> {
   }
 
   Future<void> _listUnattach(TodoAttachment a) async {
-    final ok = await confirm(context, title: 'Hapus lampiran?', body: '"${a.name}" akan dihapus dari daftar ini.', action: 'Hapus');
+    final l10n = context.l10n;
+    final ok = await confirm(
+      context,
+      title: l10n.todoDeleteAttachmentTitle,
+      body: l10n.todoDeleteAttachmentListBody(a.name),
+      action: l10n.todoDelete,
+    );
     if (!ok || !mounted) return;
     _setMeta(_meta.copyWith(attachments: _meta.attachments.where((x) => x != a).toList()));
     if (a.id != null) await _repo.deleteAttachment(a.id!);
@@ -389,21 +409,29 @@ class _CardState extends State<_Card> {
   /// A link opens in the browser; a file is downloaded to the temp folder and opened by the system.
   Future<void> _openAttachment(TodoAttachment a) async {
     if (a.isLink) {
-      if (!await launchUrl(Uri.parse(a.url!), mode: LaunchMode.externalApplication) && mounted) toast(context, 'Link tidak bisa dibuka');
+      if (!await launchUrl(Uri.parse(a.url!), mode: LaunchMode.externalApplication) && mounted) {
+        toast(context, context.l10n.todoLinkOpenFailed);
+      }
       return;
     }
     final bytes = await _repo.downloadAttachment(a);
     if (!mounted) return;
-    if (bytes == null) return toast(context, 'Lampiran tidak bisa diambil');
+    if (bytes == null) return toast(context, context.l10n.todoAttachmentFetchFailed);
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/${a.id}-${a.name.replaceAll(RegExp(r'[/\\]'), '_')}');
     await file.writeAsBytes(bytes);
     final r = await OpenFilex.open(file.path, type: a.mime);
-    if (r.type != ResultType.done && mounted) toast(context, 'Tidak ada aplikasi untuk membuka ${a.name}');
+    if (r.type != ResultType.done && mounted) toast(context, context.l10n.todoNoAppToOpen(a.name));
   }
 
   Future<void> _removeAttachment(List<String> path, TodoAttachment a) async {
-    final ok = await confirm(context, title: 'Hapus lampiran?', body: '"${a.name}" akan dihapus dari tugas ini.', action: 'Hapus');
+    final l10n = context.l10n;
+    final ok = await confirm(
+      context,
+      title: l10n.todoDeleteAttachmentTitle,
+      body: l10n.todoDeleteAttachmentTaskBody(a.name),
+      action: l10n.todoDelete,
+    );
     if (!ok || !mounted) return;
     if (await _cubit.removeAttachmentAt(path, a) && a.id != null) await _repo.deleteAttachment(a.id!);
   }
@@ -432,7 +460,7 @@ class _CardState extends State<_Card> {
   );
 
   void _openTask(List<String> path) =>
-      context.push('/todo/task', extra: (cubit: _cubit, path: path, tags: widget.tags, actions: _taskActions));
+      TaskOpener.of(context, (cubit: _cubit, path: path, tags: widget.tags, actions: _taskActions));
 
   /// Files kept on the server by a task and its subtasks.
   static Iterable<String> _fileIds(TodoItem i) => [
@@ -492,7 +520,7 @@ class _CardState extends State<_Card> {
       padding: const EdgeInsetsDirectional.fromSTEB(64, 4, 16, 8),
       child: AddTaskCard(
         tags: widget.tags,
-        hint: 'Subtask…',
+        hint: context.l10n.todoSubtaskHint,
         onSubmit: (text, due, withTime, tags) =>
             _cubit.addSub(parent, text, due: due, withTime: withTime, tags: tags),
       ),
@@ -501,11 +529,12 @@ class _CardState extends State<_Card> {
 
   /// A task's check box marks all its subtasks too, like a list's (after asking).
   Future<void> _setAllSub(TodoItem item, bool done) async {
+    final l10n = context.l10n;
     final ok = await confirm(
       context,
-      title: done ? 'Tandai semua subtask selesai?' : 'Tandai semua subtask belum selesai?',
-      body: '${item.children.length} subtask di "${item.text}" ikut berubah.',
-      action: 'Tandai',
+      title: done ? l10n.todoMarkAllSubtasksDone : l10n.todoMarkAllSubtasksOpen,
+      body: l10n.todoMarkAllSubtasksBody(item.children.length, item.text),
+      action: l10n.todoMark,
     );
     if (ok) await _cubit.setAllSub(item, done);
   }
@@ -518,8 +547,8 @@ class _CardState extends State<_Card> {
     final repo = _repo;
     final closed = m.showSnackBar(
       SnackBar(
-        content: Text('"${item.text}" dihapus'),
-        action: SnackBarAction(label: 'Urungkan', onPressed: () => _cubit.restoreAt(parent, item, index)),
+        content: Text(context.l10n.todoTaskDeleted(item.text)),
+        action: SnackBarAction(label: context.l10n.todoUndo, onPressed: () => _cubit.restoreAt(parent, item, index)),
       ),
     ).closed;
     // its files go only once undo is no longer possible
@@ -529,13 +558,12 @@ class _CardState extends State<_Card> {
   }
 
   Future<void> _setAll(bool done, int count) async {
+    final l10n = context.l10n;
     final ok = await confirm(
       context,
-      title: done ? 'Tandai semua selesai?' : 'Tandai semua belum selesai?',
-      body: done
-          ? 'Semua $count subtugas di "${widget.name}" akan ditandai selesai.'
-          : 'Semua $count subtugas di "${widget.name}" akan ditandai belum selesai.',
-      action: 'Tandai',
+      title: done ? l10n.todoMarkAllDone : l10n.todoMarkAllOpen,
+      body: done ? l10n.todoMarkAllDoneBody(count, widget.name) : l10n.todoMarkAllOpenBody(count, widget.name),
+      action: l10n.todoMark,
     );
     if (ok) await _cubit.setAllDone(done);
   }
@@ -547,7 +575,7 @@ class _CardState extends State<_Card> {
       if (s.deleted) return widget.onDeleted();
       if (s.items != widget.items) widget.onChanged(s.items);
       _follow(s.items);
-      if (s.message != null) toast(context, s.message!);
+      if (s.message != null) toast(context, context.l10n.todoSaveFailed);
     },
     builder: (context, s) => widget.page ? _content(context, s) : ClipRect(
       child: AnimatedAlign(
@@ -593,7 +621,7 @@ class _CardState extends State<_Card> {
             chips: [
               CreatorChip(by: _meta.by),
               if (_meta.due == null)
-                AddChip(icon: TablerIcons.calendarEvent, label: 'Tenggat', onTap: _listDue)
+                AddChip(icon: TablerIcons.calendarEvent, label: context.l10n.todoDue, onTap: _listDue)
               else
                 DueChips(
                   due: _meta.due!,
@@ -603,7 +631,7 @@ class _CardState extends State<_Card> {
                   onLongPress: () => _setMeta(_meta.copyWith(due: () => null)),
                 ),
               if (_meta.tags.isEmpty)
-                AddChip(icon: Icons.sell_outlined, label: 'Tag', onTap: _listTags)
+                AddChip(icon: Icons.sell_outlined, label: context.l10n.todoTag, onTap: _listTags)
               else
                 for (final t in _meta.tags) GestureDetector(onTap: _listTags, child: TagChip(t, color: widget.tags[t])),
             ],
@@ -642,7 +670,7 @@ class _CardState extends State<_Card> {
                 // clear of the title) and up/down only, so it stays where it was
                 Semantics(
                   button: true,
-                  label: 'Buka atau tutup daftar',
+                  label: context.l10n.todoOpenList,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: widget.onToggle,
@@ -656,7 +684,10 @@ class _CardState extends State<_Card> {
                           strokeCap: StrokeCap.round,
                           color: _accent(s.items),
                           // the count is not written out any more; screen readers still say it
-                          semanticsLabel: '${s.items.where((i) => i.done).length} dari ${s.items.length} selesai',
+                          semanticsLabel: context.l10n.todoProgress(
+                            s.items.where((i) => i.done).length,
+                            s.items.length,
+                          ),
                           backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                         ),
                       ),
@@ -664,14 +695,15 @@ class _CardState extends State<_Card> {
                   ),
                 ),
                 // drags the list, like a task's handle
-                ReorderableDragStartListener(
-                  index: widget.index,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    // a quiet handle: the same colour as the tree lines
-                    child: Icon(TablerIcons.gripVertical, color: Theme.of(context).colorScheme.outlineVariant),
+                if (widget.showHandle)
+                  ReorderableDragStartListener(
+                    index: widget.index,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      // a quiet handle: the same colour as the tree lines
+                      child: Icon(TablerIcons.gripVertical, color: Theme.of(context).colorScheme.outlineVariant),
+                    ),
                   ),
-                ),
               ],
             ),
             onTap: _openList,
@@ -717,8 +749,10 @@ class _CardState extends State<_Card> {
                                           ? null
                                           : s.items[i].children.where((c) => c.done).length / s.items[i].children.length,
                                       progressColor: _accent(s.items[i].children),
-                                      progressLabel:
-                                          '${s.items[i].children.where((c) => c.done).length} dari ${s.items[i].children.length} subtask selesai',
+                                      progressLabel: context.l10n.todoSubtaskProgress(
+                                        s.items[i].children.where((c) => c.done).length,
+                                        s.items[i].children.length,
+                                      ),
                                       onToggle: s.items[i].children.isEmpty
                                           ? () => _cubit.toggleAt([s.items[i].text])
                                           : () => _setAllSub(

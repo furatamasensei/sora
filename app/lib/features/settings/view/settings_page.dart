@@ -8,8 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/app_cubit.dart';
+import '../../../app/locale_cubit.dart';
 import '../../../app/theme_cubit.dart';
+import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/widgets/readable.dart';
+import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../assistant/engine/assist_bridge.dart';
 import '../../auth/view/widgets/avatar.dart';
@@ -23,7 +26,7 @@ class SettingsPage extends StatelessWidget {
     final t = Theme.of(context);
     final profile = context.select((AppCubit c) => c.state.profile);
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaturan')),
+      appBar: AppBar(title: Text(context.l10n.settingsTitle)),
       body: BlocBuilder<EngineCubit, EngineState>(
         builder: (context, st) {
           final engine = context.read<EngineCubit>().engine;
@@ -36,7 +39,7 @@ class SettingsPage extends StatelessWidget {
                   children: [
                     ListTile(
                       leading: Avatar(profile, radius: 20),
-                      title: Text(profile?.name ?? 'Profil'),
+                      title: Text(profile?.name ?? context.l10n.settingsProfileFallback),
                       subtitle: profile == null ? null : Text(profile.email),
                       trailing: const Icon(TablerIcons.chevronRight),
                       onTap: () => context.push('/profile'),
@@ -45,21 +48,21 @@ class SettingsPage extends StatelessWidget {
                   ],
                 ),
                 _Group(
-                  title: 'Asisten',
+                  title: context.l10n.settingsGroupAssistant,
                   children: [
                     if (Platform.isAndroid) const _DefaultAssistantRow(),
                     if (v != null && v.hasTts)
                       SwitchListTile(
                         secondary: const Icon(TablerIcons.volume),
-                        title: const Text('Bacakan jawaban'),
-                        subtitle: const Text('Sora menjawab dengan suara'),
+                        title: Text(context.l10n.settingsSpeakReplies),
+                        subtitle: Text(context.l10n.settingsSpeakRepliesSubtitle),
                         value: v.speak,
                         onChanged: engine.setSpeak,
                       ),
                     if (v != null && v.wake.isNotEmpty)
                       ListTile(
                         leading: const Icon(TablerIcons.microphone),
-                        title: const Text('Kata panggilan'),
+                        title: Text(context.l10n.settingsWakeWord),
                         subtitle: Text(v.wake),
                       ),
                     if (v != null && v.aiMissing.isNotEmpty)
@@ -68,42 +71,44 @@ class SettingsPage extends StatelessWidget {
                 ),
                 if (v != null)
                   _Group(
-                    title: 'Suara pemilik',
+                    title: context.l10n.settingsGroupOwnerVoice,
                     children: [
                       ListTile(
                         leading: const Icon(TablerIcons.userCheck),
-                        title: Text(v.voice < 0 ? 'Belum direkam' : 'Sudah direkam'),
+                        title: Text(
+                          v.voice < 0 ? context.l10n.settingsVoiceMissing : context.l10n.settingsVoiceRecorded,
+                        ),
                         subtitle: Text(
-                          v.voice < 0
-                              ? 'Sora menjawab siapa saja. Rekam suaramu supaya hanya kamu yang bisa memerintah.'
-                              : 'Hanya suaramu yang bisa memerintah dan memotong Sora.',
+                          v.voice < 0 ? context.l10n.settingsVoiceMissingWhy : context.l10n.settingsVoiceRecordedWhy,
                         ),
                       ),
                       ListTile(
                         leading: const Icon(TablerIcons.recordMail),
-                        title: Text(v.voice < 0 ? 'Rekam suara' : 'Rekam ulang'),
+                        title: Text(
+                          v.voice < 0 ? context.l10n.settingsVoiceRecord : context.l10n.settingsVoiceRerecord,
+                        ),
                         enabled: v.enrollStep == 0 && v.aiMissing.isEmpty,
                         onTap: () {
                           // back to home, where the setup page takes over
                           engine.startEnroll();
-                          context.pop();
+                          context.canPop() ? context.pop() : context.go('/');
                         },
                       ),
                       if (v.voice >= 0)
                         ListTile(
                           leading: Icon(TablerIcons.trash, color: t.colorScheme.error),
-                          title: Text('Lupakan suara', style: TextStyle(color: t.colorScheme.error)),
+                          title: Text(context.l10n.settingsVoiceForget, style: TextStyle(color: t.colorScheme.error)),
                           onTap: () => _forget(context, engine.forgetVoice),
                         ),
                     ],
                   ),
                 _Group(
-                  title: 'Perangkat',
+                  title: context.l10n.settingsGroupDevices,
                   children: [
                     ListTile(
                       leading: const Icon(TablerIcons.shieldCheck),
-                      title: const Text('Perangkat & izin'),
-                      subtitle: const Text('Mikrofon, kamera, notifikasi, dan lainnya'),
+                      title: Text(context.l10n.settingsDevicesPermissions),
+                      subtitle: Text(context.l10n.settingsDevicesPermissionsSubtitle),
                       trailing: const Icon(TablerIcons.chevronRight),
                       onTap: () => context.push('/permissions'),
                     ),
@@ -111,14 +116,14 @@ class SettingsPage extends StatelessWidget {
                     if (Platform.isAndroid)
                       ListTile(
                         leading: const Icon(TablerIcons.deviceDesktop),
-                        title: const Text('Tautkan komputer'),
-                        subtitle: const Text('Pakai Sora di laptop dengan akun ini'),
+                        title: Text(context.l10n.settingsLinkComputer),
+                        subtitle: Text(context.l10n.settingsLinkComputerSubtitle),
                         trailing: const Icon(TablerIcons.chevronRight),
                         onTap: () => context.push('/link-computer'),
                       ),
                   ],
                 ),
-                const _Group(title: 'Tampilan', children: [_ThemeRow()]),
+                _Group(title: context.l10n.settingsGroupAppearance, children: const [_ThemeRow(), LanguageRow()]),
                 for (final s in engine.extraSettings)
                   _Group(
                     title: s.title,
@@ -129,7 +134,7 @@ class SettingsPage extends StatelessWidget {
                     children: [
                       ExpansionTile(
                         leading: const Icon(TablerIcons.adjustmentsHorizontal),
-                        title: const Text('Lanjutan'),
+                        title: Text(context.l10n.settingsAdvanced),
                         shape: const Border(),
                         collapsedShape: const Border(),
                         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -138,11 +143,11 @@ class SettingsPage extends StatelessWidget {
                           if (v.providers.isNotEmpty) Text(v.providers, style: t.textTheme.bodySmall),
                           if (v.voice >= 0) ...[
                             const SizedBox(height: 12),
-                            Text('Ambang kemiripan suara: ${v.voice.toStringAsFixed(2)}', style: t.textTheme.bodySmall),
+                            Text(context.l10n.settingsVoiceThreshold(v.voice), style: t.textTheme.bodySmall),
                             Slider(value: v.voice.clamp(0.2, 0.8), min: 0.2, max: 0.8, onChanged: engine.setThreshold),
                           ],
                           const SizedBox(height: 8),
-                          Text('Log', style: t.textTheme.labelMedium),
+                          Text(context.l10n.settingsLog, style: t.textTheme.labelMedium),
                           const SizedBox(height: 6),
                           Container(
                             width: double.infinity,
@@ -167,7 +172,7 @@ class SettingsPage extends StatelessWidget {
                 const SizedBox(height: 8),
                 Center(
                   child: Text(
-                    'Sora oleh Atomik Labs',
+                    context.l10n.settingsFooter,
                     style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
                 ),
@@ -184,17 +189,17 @@ class SettingsPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Lupakan suaramu?'),
-        content: const Text('Sora akan memintamu merekam suara lagi sebelum bisa dipakai.'),
+        title: Text(c.l10n.settingsForgetTitle),
+        content: Text(c.l10n.settingsForgetBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Lupakan')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(c.l10n.settingsCancel)),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(c.l10n.settingsForgetConfirm)),
         ],
       ),
     );
     if (ok == true && context.mounted) {
       forget();
-      context.pop();
+      context.canPop() ? context.pop() : context.go('/');
     }
   }
 }
@@ -245,22 +250,89 @@ class _ThemeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mode = context.watch<ThemeCubit>().state;
+    // under the title, not beside it: three labels in a trailing slot overflow a 360 dp phone at large text
     return ListTile(
       leading: const Icon(TablerIcons.palette),
-      title: const Text('Tema'),
-      trailing: SegmentedButton<ThemeMode>(
-        showSelectedIcon: false,
-        style: const ButtonStyle(visualDensity: VisualDensity.compact),
-        segments: const [
-          ButtonSegment(value: ThemeMode.system, label: Text('Sistem')),
-          ButtonSegment(value: ThemeMode.light, label: Text('Terang')),
-          ButtonSegment(value: ThemeMode.dark, label: Text('Gelap')),
-        ],
-        selected: {mode},
-        onSelectionChanged: (s) => context.read<ThemeCubit>().set(s.first),
+      title: Text(context.l10n.settingsTheme),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: SegmentedButton<ThemeMode>(
+          showSelectedIcon: false,
+          expandedInsets: EdgeInsets.zero,
+          segments: [
+            ButtonSegment(value: ThemeMode.system, label: Text(context.l10n.settingsThemeSystem)),
+            ButtonSegment(value: ThemeMode.light, label: Text(context.l10n.settingsThemeLight)),
+            ButtonSegment(value: ThemeMode.dark, label: Text(context.l10n.settingsThemeDark)),
+          ],
+          selected: {mode},
+          onSelectionChanged: (s) => context.read<ThemeCubit>().set(s.first),
+        ),
       ),
     );
   }
+}
+
+/// The app's language: the device's (default) or one of [appLanguages], picked in a sheet; applies at once.
+class LanguageRow extends StatelessWidget {
+  const LanguageRow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = context.watch<LocaleCubit>().state;
+    final now = appLanguages[Localizations.localeOf(context).languageCode] ?? appLanguages['en']!;
+    return ListTile(
+      leading: const Icon(TablerIcons.language),
+      title: Text(context.l10n.languageTitle),
+      subtitle: Text(picked == null ? context.l10n.languageDevice : now),
+      trailing: const Icon(TablerIcons.chevronRight),
+      onTap: () => showAdaptiveSheet<void>(
+        context,
+        builder: (sheet) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(sheet.l10n.languageTitle, style: Theme.of(sheet).textTheme.titleMedium),
+              ),
+              _LanguageOption(
+                label: sheet.l10n.languageDevice,
+                subtitle: sheet.l10n.languageDeviceSubtitle(now),
+                selected: picked == null,
+                onTap: () => _pick(sheet, null),
+              ),
+              for (final MapEntry(key: code, value: name) in appLanguages.entries)
+                _LanguageOption(label: name, selected: picked?.languageCode == code, onTap: () => _pick(sheet, code)),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static void _pick(BuildContext sheet, String? code) {
+    sheet.read<LocaleCubit>().set(code);
+    Navigator.of(sheet).pop();
+  }
+}
+
+class _LanguageOption extends StatelessWidget {
+  const _LanguageOption({required this.label, this.subtitle, required this.selected, required this.onTap});
+  final String label;
+  final String? subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+    title: Text(label),
+    subtitle: subtitle == null ? null : Text(subtitle!),
+    trailing: selected ? Icon(TablerIcons.check, color: Theme.of(context).colorScheme.primary) : null,
+    selected: selected,
+    onTap: onTap,
+  );
 }
 
 /// "Jadikan Sora asisten default": the system page where the user picks Sora; it shows whether Sora already is.
@@ -297,12 +369,8 @@ class _DefaultAssistantRowState extends State<_DefaultAssistantRow> {
   @override
   Widget build(BuildContext context) => ListTile(
     leading: const Icon(TablerIcons.sparkles),
-    title: const Text('Asisten default'),
-    subtitle: Text(
-      _held == true
-          ? 'Aktif. Tahan tombol power untuk bertanya tentang apa pun di layar.'
-          : 'Jadikan Sora asisten HP, lalu tanya tentang apa pun di layar.',
-    ),
+    title: Text(context.l10n.settingsDefaultAssistant),
+    subtitle: Text(_held == true ? context.l10n.settingsDefaultAssistantOn : context.l10n.settingsDefaultAssistantOff),
     trailing: _held == true
         ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary)
         : const Icon(TablerIcons.chevronRight),

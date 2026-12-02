@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
+
 /// Asks for one line of text; null when cancelled.
 Future<String?> askText(BuildContext context, {required String title, required String action, String initial = '', String? hint}) {
   final c = TextEditingController(text: initial);
@@ -14,7 +16,7 @@ Future<String?> askText(BuildContext context, {required String title, required S
         onSubmitted: (v) => Navigator.pop(ctx, v),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l10n.shellDialogCancel)),
         FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(action)),
       ],
     ),
@@ -22,15 +24,15 @@ Future<String?> askText(BuildContext context, {required String title, required S
 }
 
 /// Asks to confirm something that can't be undone.
-Future<bool> confirm(BuildContext context, {required String title, required String body, String action = 'Hapus'}) async =>
+Future<bool> confirm(BuildContext context, {required String title, required String body, String? action}) async =>
     await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l10n.shellDialogCancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action ?? context.l10n.shellDialogDelete)),
         ],
       ),
     ) ==

@@ -30,6 +30,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2
   material_ui: ^1.1.0
 
   # The following adds the Cupertino Icons font to your application.
@@ -99,6 +102,7 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  generate: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -107,7 +111,10 @@ flutter:
   shaders:
     - shaders/voice_glow.frag
   assets:
-    - assets/onboarding/
+    - assets/onboarding/id/
+    - assets/onboarding/en/
+    - assets/onboarding/ja/
+    - assets/onboarding/pt/
     - assets/wake/
   fonts:
     - family: Inter

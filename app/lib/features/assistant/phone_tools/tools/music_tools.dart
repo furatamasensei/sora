@@ -86,8 +86,8 @@ class PlayMusicTool extends PhoneTool {
     final q = a.text('cari');
     final id = await _search.find(q);
     final uri = Uri.parse(id != null ? 'https://music.youtube.com/watch?v=$id' : 'https://music.youtube.com/search?q=${Uri.encodeQueryComponent(q)}');
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) throw 'tidak bisa membuka YouTube Music';
-    return id != null ? 'Memutar "$q" di YouTube Music.' : 'Lagu tidak ketemu otomatis; YouTube Music dibuka dengan pencarian "$q".';
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) throw 'tidak bisa membuka YouTube Music'; // l10n-ignore: tool spec or result for the model
+    return id != null ? 'Memutar "$q" di YouTube Music.' : 'Lagu tidak ketemu otomatis; YouTube Music dibuka dengan pencarian "$q".'; // l10n-ignore: tool spec or result for the model
   }
 }
 
@@ -99,7 +99,7 @@ class MusicControlTool extends PhoneTool {
   @override
   String get name => 'kontrol_musik';
   @override
-  String get description => 'Kontrol musik yang sedang diputar di HP.';
+  String get description => 'Kontrol musik yang sedang diputar di HP.'; // l10n-ignore: tool spec or result for the model
   @override
   Map<String, dynamic> get properties => {
     'aksi': {

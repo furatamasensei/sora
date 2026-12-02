@@ -19,6 +19,7 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/google_auth.dart';
 import '../features/calendar/data/calendar_repository.dart';
 import '../features/glasses/data/glasses_repository.dart';
+import '../features/integrations/data/integrations_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/notes/data/notes_repository.dart';
@@ -33,6 +34,7 @@ class Services {
     required this.api,
     required this.auth,
     required this.calendar,
+    required this.integrations,
     required this.settings,
     required this.todo,
     required this.agenda,
@@ -53,11 +55,13 @@ class Services {
     final api = ApiClient(sessions: sessions, cacheStore: FileCacheStore(cacheDir));
     final google = PlatformGoogleAuth();
     final calendar = CalendarRepository(api: api, google: google);
+    final integrations = IntegrationsRepository(api: api, google: google);
     final settings = SettingsSyncRepository(api);
     return Services._(
       api: api,
       auth: AuthRepository(api: api, sessions: sessions, google: google),
       calendar: calendar,
+      integrations: integrations,
       settings: settings,
       todo: TodoRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
@@ -88,6 +92,7 @@ class Services {
   final ApiClient api;
   final AuthRepository auth;
   final CalendarRepository calendar;
+  final IntegrationsRepository integrations;
   final SettingsSyncRepository settings;
   final TodoRepository todo;
   final AgendaRepository agenda;

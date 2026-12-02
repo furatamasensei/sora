@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/l10n.dart';
 import '../../data/pair_feed.dart';
 
 /// The glasses' latest scan thumbnail, blown up with hard pixel edges.
@@ -11,13 +12,16 @@ class CameraView extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = feed;
     // no link without the Bluetooth and mic permissions (the home screen starts it only with both)
-    if (b == null) return const Text('Bluetooth atau izin belum aktif');
+    if (b == null) return Text(context.l10n.glassesCameraOff);
     return ValueListenableBuilder(
       valueListenable: b.scan,
       builder: (_, s, _) => s == null
-          ? const Text('Menunggu gambar dari kacamata…')
+          ? Text(context.l10n.glassesCameraWaiting)
           : Center(
-              child: AspectRatio(aspectRatio: s.$1 / s.$2, child: CustomPaint(painter: _Gray(s))),
+              child: AspectRatio(
+                aspectRatio: s.$1 / s.$2,
+                child: CustomPaint(painter: _Gray(s)),
+              ),
             ),
     );
   }

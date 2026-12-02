@@ -4,21 +4,18 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
+import '../../../../l10n/l10n.dart';
 import '../../bloc/finance_cubit.dart';
 import '../../data/categories.dart';
 import '../../data/fin_filter.dart';
 import '../../data/fin_stats.dart';
+import 'money.dart';
 
 Future<void> openFilterSheet(BuildContext context, FinanceCubit cubit) {
   final sheet = _FilterSheet(cubit); // one instance, as in openBudgetSheet
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => sheet,
-  );
+  return showAdaptiveSheet<void>(context, builder: (_) => sheet);
 }
 
 class _FilterSheet extends StatefulWidget {
@@ -70,7 +67,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           children: [
             Row(
               children: [
-                Text('Filter', style: Theme.of(context).textTheme.titleMedium),
+                Text(context.l10n.financeFilter, style: Theme.of(context).textTheme.titleMedium),
                 const Spacer(),
                 TextButton(
                   onPressed: _f.active == 0
@@ -81,27 +78,27 @@ class _FilterSheetState extends State<_FilterSheet> {
                           _max.clear();
                           _set(_f.cleared());
                         },
-                  child: const Text('Reset'),
+                  child: Text(context.l10n.financeReset),
                 ),
               ],
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Bandingkan dengan periode sebelumnya'),
+              title: Text(context.l10n.financeComparePrevious),
               value: _f.compare,
               onChanged: (v) => _set(_f.copyWith(compare: v)),
             ),
-            _title('Jenis'),
+            _title(context.l10n.financeType),
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'all', label: Text('Semua')),
-                ButtonSegment(value: 'out', label: Text('Pengeluaran')),
-                ButtonSegment(value: 'in', label: Text('Pemasukan')),
+              segments: [
+                ButtonSegment(value: 'all', label: Text(context.l10n.financeAll)),
+                ButtonSegment(value: 'out', label: Text(context.l10n.financeSpending)),
+                ButtonSegment(value: 'in', label: Text(context.l10n.financeIncome)),
               ],
               selected: {_f.type},
               onSelectionChanged: (s) => _set(_f.copyWith(type: s.first)),
             ),
-            _title('Kategori'),
+            _title(context.l10n.financeCategory),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -109,42 +106,42 @@ class _FilterSheetState extends State<_FilterSheet> {
                 for (final c in cats)
                   FilterChip(
                     avatar: Icon(catIcon(c), size: 16, color: catColor(c)),
-                    label: Text(c),
+                    label: Text(catLabel(context, c)),
                     selected: _f.cats.contains(c),
                     onSelected: (_) => _set(_f.copyWith(cats: _toggle(_f.cats, c))),
                   ),
               ],
             ),
-            _title('Kebutuhan / keinginan'),
+            _title(context.l10n.financeNeedWantFilter),
             SegmentedButton<bool?>(
               emptySelectionAllowed: true,
-              segments: const [
-                ButtonSegment(value: true, label: Text('Kebutuhan')),
-                ButtonSegment(value: false, label: Text('Keinginan')),
+              segments: [
+                ButtonSegment(value: true, label: Text(context.l10n.financeNeed)),
+                ButtonSegment(value: false, label: Text(context.l10n.financeWant)),
               ],
               selected: {?_f.need},
               onSelectionChanged: (s) => _set(_f.copyWith(need: () => s.firstOrNull)),
             ),
-            _title('Metode pembayaran'),
+            _title(context.l10n.financePaymentMethod),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 for (final e in methods.entries)
                   FilterChip(
-                    label: Text(e.value),
+                    label: Text(methodLabel(context, e.key)),
                     selected: _f.methods.contains(e.key),
                     onSelected: (_) => _set(_f.copyWith(methods: _toggle(_f.methods, e.key))),
                   ),
               ],
             ),
-            _title('Toko / keterangan'),
+            _title(context.l10n.financeMerchantFilter),
             TextField(
               controller: _merchant,
-              decoration: const InputDecoration(hintText: 'mis. Indomaret'),
+              decoration: InputDecoration(hintText: context.l10n.financeMerchantHint),
               onChanged: (v) => _set(_f.copyWith(merchant: v)),
             ),
-            _title('Nominal'),
+            _title(context.l10n.financeHeaderAmount),
             Row(
               children: [
                 Expanded(
@@ -152,7 +149,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     controller: _min,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(labelText: 'Minimal', prefixText: 'Rp '),
+                    decoration: InputDecoration(labelText: context.l10n.financeMin, prefixText: 'Rp '),
                     onChanged: (v) => _set(_f.copyWith(minAmount: () => int.tryParse(v))),
                   ),
                 ),
@@ -162,7 +159,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     controller: _max,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(labelText: 'Maksimal', prefixText: 'Rp '),
+                    decoration: InputDecoration(labelText: context.l10n.financeMax, prefixText: 'Rp '),
                     onChanged: (v) => _set(_f.copyWith(maxAmount: () => int.tryParse(v))),
                   ),
                 ),
@@ -170,7 +167,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             ),
             const SizedBox(height: 8),
             ActionChip(
-              label: Text('Hanya transaksi kecil (< ${rupiah(smallSpend)})'),
+              label: Text(context.l10n.financeSmallOnly(context.money(smallSpend))),
               onPressed: () {
                 _min.clear();
                 _max.text = '${smallSpend - 1}';
@@ -178,7 +175,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               },
             ),
             if (tags.isNotEmpty) ...[
-              _title('Tag'),
+              _title(context.l10n.financeTag),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -192,21 +189,25 @@ class _FilterSheetState extends State<_FilterSheet> {
                 ],
               ),
             ],
-            _title('Hari'),
+            _title(context.l10n.financeDay),
             SegmentedButton<bool?>(
               emptySelectionAllowed: true,
-              segments: const [
-                ButtonSegment(value: false, label: Text('Hari kerja')),
-                ButtonSegment(value: true, label: Text('Akhir pekan')),
+              segments: [
+                ButtonSegment(value: false, label: Text(context.l10n.financeWeekday)),
+                ButtonSegment(value: true, label: Text(context.l10n.financeWeekend)),
               ],
               selected: {?_f.weekend},
               onSelectionChanged: (s) => _set(_f.copyWith(weekend: () => s.firstOrNull)),
             ),
-            _title('Dicatat lewat'),
+            _title(context.l10n.financeRecordedVia),
             Wrap(
               spacing: 8,
               children: [
-                for (final (k, l) in const [('sora', 'Sora'), ('manual', 'Manual'), ('struk', 'Foto struk')])
+                for (final (k, l) in [
+                  ('sora', 'Sora'),
+                  ('manual', context.l10n.financeSourceManual),
+                  ('struk', context.l10n.financePhotoReceipt),
+                ])
                   FilterChip(
                     label: Text(l),
                     selected: _f.sources.contains(k),
@@ -224,13 +225,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 Future<void> openBudgetSheet(BuildContext context, FinanceCubit cubit) {
   // One instance: the sheet's route calls `builder` again on every keyboard frame, and a new widget rebuilt all fields.
   final sheet = _BudgetSheet(cubit);
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => sheet,
-  );
+  return showAdaptiveSheet<void>(context, builder: (_) => sheet);
 }
 
 class _BudgetSheet extends StatelessWidget {
@@ -241,16 +236,18 @@ class _BudgetSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final budgets = cubit.state.data.budgets;
     return KeyboardInset(
-      child: ListView(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           Row(
             children: [
-              Text('Anggaran bulanan', style: Theme.of(context).textTheme.titleMedium),
-              const Tooltip(
-                message: 'Batas pengeluaran per bulan untuk tiap kategori. Untuk periode selain bulanan, anggaran disesuaikan dengan jumlah harinya.',
+              Text(context.l10n.financeBudgetMonthly, style: Theme.of(context).textTheme.titleMedium),
+              Tooltip(
+                message: context.l10n.financeBudgetMonthlyInfo,
                 triggerMode: TooltipTriggerMode.tap,
-                child: Padding(padding: EdgeInsets.all(6), child: Icon(Icons.info_outline, size: 16)),
+                child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.info_outline, size: 16)),
               ),
             ],
           ),
@@ -262,7 +259,7 @@ class _BudgetSheet extends StatelessWidget {
                 children: [
                   Icon(catIcon(c), size: 18, color: catColor(c)),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(c)),
+                  Expanded(child: Text(catLabel(context, c))),
                   SizedBox(
                     width: 140,
                     child: TextFormField(
@@ -279,7 +276,8 @@ class _BudgetSheet extends StatelessWidget {
                 ],
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

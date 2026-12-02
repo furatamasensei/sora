@@ -118,7 +118,7 @@ void main() {
 
   test('a 402 for the subscription or quota tells the app; a provider 402 does not', () async {
     var locked = 0;
-    final quota = <String>[];
+    final quota = <String?>[];
     ApiClient on(String body) => ApiClient(sessions: MemSessions('t'), cacheStore: MemCacheStore(), adapter: _Says(402, body))
       ..onUnsubscribed = (() => locked++)
       ..onQuota = quota.add;
@@ -126,7 +126,7 @@ void main() {
     await on('{"error":"kuota habis","kode":"kuota","reset":"2026-12-31"}').send('POST', '/x', body: {});
     await on('{"error":{"message":"Insufficient credits"}}').send('POST', '/x', body: {});
     expect(locked, 1);
-    expect(quota, ['Kuota Sora bulan ini sudah habis. Terisi lagi tanggal 31 Desember.']);
+    expect(quota, ['2026-12-31']);
   });
 
   test('every request asks for JSON; the error text is `error`, else `message`', () async {

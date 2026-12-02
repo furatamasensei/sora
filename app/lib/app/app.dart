@@ -6,13 +6,16 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/assistant/bloc/engine_cubit.dart';
+import '../features/assistant/engine/engine_texts.dart';
 import '../features/desktop/desktop_chrome.dart';
 import '../features/update/update_gate.dart';
+import '../l10n/native_text.dart';
 import 'app_cubit.dart';
 import 'flutter_material.dart';
 import 'router.dart';
 import 'services.dart';
 import 'theme.dart';
+import 'locale_cubit.dart';
 import 'theme_cubit.dart';
 
 /// The app: services and cubits at the top of the tree, the router below them.
@@ -51,9 +54,9 @@ class _SoraAppState extends State<SoraApp> {
       s.analytics.event('refused', {'reason': 'subscription'});
       _app.unsubscribed();
     };
-    s.api.onQuota = (line) {
+    s.api.onQuota = (reset) {
       s.analytics.event('refused', {'reason': 'quota'});
-      _messenger.currentState?.showSnackBar(SnackBar(content: Text(line)));
+      _messenger.currentState?.showSnackBar(SnackBar(content: Text(nativeText(engineTexts, 'error.quota|${reset ?? ''}'))));
     };
     _app.start();
   }
@@ -71,6 +74,7 @@ class _SoraAppState extends State<SoraApp> {
     providers: [
       RepositoryProvider.value(value: s.auth),
       RepositoryProvider.value(value: s.calendar),
+      RepositoryProvider.value(value: s.integrations),
       RepositoryProvider.value(value: s.todo),
       RepositoryProvider.value(value: s.agenda),
       RepositoryProvider.value(value: s.notes),
@@ -85,27 +89,32 @@ class _SoraAppState extends State<SoraApp> {
         BlocProvider.value(value: _app),
         BlocProvider.value(value: _engine),
         BlocProvider(create: (_) => ThemeCubit()),
+        BlocProvider(create: (_) => LocaleCubit()),
       ],
       // Rust says the session was refused (an AI call got a 401): renew it, else sign in again
       child: BlocListener<EngineCubit, EngineState>(
         listenWhen: (a, b) => (b.view?.signedOut ?? false) && !(a.view?.signedOut ?? false),
         listener: (context, _) => unawaited(_app.sessionRefused()),
-        child: BlocBuilder<ThemeCubit, ThemeMode>(
-          builder: (context, mode) => MaterialApp.router(
+        child: Builder(
+          builder: (context) => MaterialApp.router(
             title: 'Sora',
             debugShowCheckedModeBanner: false,
-            themeMode: mode,
+            themeMode: context.watch<ThemeCubit>().state,
+            locale: context.watch<LocaleCubit>().state,
+            supportedLocales: appLocales,
             theme: lightTheme,
             darkTheme: darkTheme,
             routerConfig: _router,
             scaffoldMessengerKey: _messenger,
             // One UI everywhere; a computer wraps it in its own window frame, title bar and island.
             localizationsDelegates: flutterMaterialDelegates,
-            builder: (context, child) => withFlutterMaterial(
-              context,
-              Platform.isAndroid
-                  ? UpdateGate(updater: s.updater!, child: child!)
-                  : DesktopChrome(engine: s.engine, child: child!),
+            builder: (context, child) => EngineTextsScope(
+              child: withFlutterMaterial(
+                context,
+                Platform.isAndroid
+                    ? UpdateGate(updater: s.updater!, child: child!)
+                    : DesktopChrome(engine: s.engine, child: child!),
+              ),
             ),
           ),
         ),

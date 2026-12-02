@@ -3,20 +3,26 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/network/api_client.dart';
 import '../data/auth_repository.dart';
 
 class QrLoginState extends Equatable {
-  const QrLoginState({this.code, this.error = '', this.token});
+  const QrLoginState({this.code, this.failed = false, this.failure, this.token});
 
   /// What the QR shows (after [loginQrPrefix]); null while it is being made.
   final String? code;
-  final String error;
+
+  /// Could not reach the server; the page words it in the app's language.
+  final bool failed;
+
+  /// The server's refusal, when it was the server that said no.
+  final ApiResponse? failure;
 
   /// The phone approved: the computer is signed in.
   final String? token;
 
   @override
-  List<Object?> get props => [code, error, token];
+  List<Object?> get props => [code, failed, failure, token];
 }
 
 /// The computer's side: a one-time code as a QR, polled until the signed-in phone approves it (renewed when it runs
@@ -39,8 +45,10 @@ class QrLoginCubit extends Cubit<QrLoginState> {
       final (code, secret) = await _auth.newLoginCode();
       _secret = secret;
       if (!isClosed) emit(QrLoginState(code: code));
+    } on AuthFailure catch (e) {
+      if (!isClosed) emit(QrLoginState(failed: true, failure: e.response));
     } catch (e) {
-      if (!isClosed) emit(QrLoginState(error: 'Gagal membuat kode: $e'));
+      if (!isClosed) emit(const QrLoginState(failed: true));
     }
   }
 
@@ -57,8 +65,10 @@ class QrLoginCubit extends Cubit<QrLoginState> {
       }
     } on LoginCodeExpired {
       await _newCode();
+    } on AuthFailure catch (e) {
+      if (!isClosed) emit(QrLoginState(code: state.code, failed: true, failure: e.response));
     } catch (e) {
-      if (!isClosed) emit(QrLoginState(code: state.code, error: 'Tidak tersambung ke server: $e'));
+      if (!isClosed) emit(QrLoginState(code: state.code, failed: true));
     } finally {
       _polling = false;
     }

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/todo/data/todo_item.dart';
 import 'package:sora/features/todo/view/widgets/add_chip.dart';
 import 'package:sora/features/todo/view/widgets/attachment_chip.dart';
@@ -10,6 +11,9 @@ void main() {
   testWidgets('the "+" chip and the attachment chip match the date chip: same height and fill', (t) async {
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: Scaffold(
           body: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,5 +1,8 @@
 // Everything the dashboard shows, computed from the records (pure, so it is tested without a screen).
-import 'categories.dart' show loanCat;
+import 'package:flutter/widgets.dart' show Locale;
+
+import '../../../l10n/app_localizations.dart';
+import 'categories.dart' show catLabelFor, loanCat;
 import 'fin_filter.dart';
 import 'txn.dart';
 
@@ -65,14 +68,25 @@ Map<String, int> catSplit(Txn t) {
 }
 
 class FinStats {
-  FinStats._(this.filter, this.now, this.shown, this.before, this.all, this.budgetsMonthly)
+  FinStats._(this.filter, this.now, this.shown, this.before, this.all, this.budgetsMonthly, this._l10n, this._money)
     : money = [
         for (final t in shown)
           if (t.cat != loanCat) t,
       ];
 
+  /// The app's texts and money format for the insights; Indonesian when not given (the plain formatter, for tests).
+  final AppLocalizations _l10n;
+  final String Function(num) _money;
+
   /// `all` the records, filtered by `filter` (period and the rest) on `now`.
-  factory FinStats.of(Iterable<Txn> all, FinFilter filter, DateTime now, {Map<String, int> budgets = const {}}) {
+  factory FinStats.of(
+    Iterable<Txn> all,
+    FinFilter filter,
+    DateTime now, {
+    Map<String, int> budgets = const {},
+    AppLocalizations? l10n,
+    String Function(num)? money,
+  }) {
     final list = all.where((t) => !t.reading).toList();
     // loans (debts' mirror records) are money that changed hands: listed, never in a total, budget or insight
     final counted = [
@@ -89,7 +103,16 @@ class FinStats {
       for (final t in counted)
         if (FinFilter.within(t, p) && filter.matches(t)) t,
     ];
-    return FinStats._(filter, now, shown, before, counted, budgets);
+    return FinStats._(
+      filter,
+      now,
+      shown,
+      before,
+      counted,
+      budgets,
+      l10n ?? lookupAppLocalizations(const Locale('id')),
+      money ?? rupiah,
+    );
   }
 
   final FinFilter filter;
@@ -265,19 +288,19 @@ class FinStats {
       out.add(
         Insight(
           InsightKind.leak,
-          '${small.length} pengeluaran kecil, total ${rupiah(total)}',
-          'Transaksi di bawah ${rupiah(smallSpend)} sering tidak terasa, tapi menumpuk. Coba batasi jajan & ongkir.',
+          _l10n.financeInsightSmallTitle(small.length, _money(total)),
+          _l10n.financeInsightSmallDetail(_money(smallSpend)),
         ),
       );
     }
-    final subs = recurring.where((r) => r.cat == 'Langganan' || r.cat == 'Hiburan').toList();
+    final subs = recurring.where((r) => r.cat == 'Langganan' || r.cat == 'Hiburan').toList(); // l10n-ignore: stored category key
     if (subs.isNotEmpty) {
       final total = subs.fold(0, (s, r) => s + r.amount);
       out.add(
         Insight(
           InsightKind.leak,
-          'Langganan rutin ${rupiah(total)}/bulan',
-          '${subs.map((r) => r.merchant).join(', ')}. Cek mana yang jarang dipakai.',
+          _l10n.financeInsightSubsTitle(_money(total)),
+          _l10n.financeInsightSubsDetail(subs.map((r) => r.merchant).join(', ')),
         ),
       );
     }
@@ -285,8 +308,8 @@ class FinStats {
       out.add(
         Insight(
           InsightKind.over,
-          '${b.cat} lewat anggaran ${rupiah(b.spent - b.budget)}',
-          'Terpakai ${rupiah(b.spent)} dari anggaran ${rupiah(b.budget)}.',
+          _l10n.financeInsightOverTitle(catLabelFor(_l10n, b.cat), _money(b.spent - b.budget)),
+          _l10n.financeInsightOverDetail(_money(b.spent), _money(b.budget)),
         ),
       );
     }
@@ -300,8 +323,8 @@ class FinStats {
         out.add(
           Insight(
             InsightKind.over,
-            '${e.key} naik ${((e.value / u - 1) * 100).round()}% dari biasanya',
-            '${rupiah(e.value)} vs biasanya ${rupiah(u)} untuk periode sepanjang ini (rata-rata 3 bulan sebelumnya).',
+            _l10n.financeInsightUpTitle(catLabelFor(_l10n, e.key), ((e.value / u - 1) * 100).round()),
+            _l10n.financeInsightUpDetail(_money(e.value), _money(u)),
           ),
         );
       }
@@ -311,8 +334,8 @@ class FinStats {
       out.add(
         Insight(
           InsightKind.maximize,
-          'Sisa anggaran ${rupiah(left)}',
-          'Pindahkan sisanya ke tabungan di akhir periode.',
+          _l10n.financeInsightBudgetLeftTitle(_money(left)),
+          _l10n.financeInsightBudgetLeftDetail,
         ),
       );
     }
@@ -321,16 +344,16 @@ class FinStats {
       out.add(
         Insight(
           InsightKind.maximize,
-          'Kurang ${rupiah(income * 0.2 - net)} untuk tabungan 20%',
-          'Rasio tabungan sekarang ${(rate * 100).round()}%. Patokan umum: minimal 20% dari pemasukan.',
+          _l10n.financeInsightSavingsShortTitle(_money(income * 0.2 - net)),
+          _l10n.financeInsightSavingsShortDetail((rate * 100).round()),
         ),
       );
     } else if (rate != null) {
       out.add(
         Insight(
           InsightKind.maximize,
-          'Tabungan ${(rate * 100).round()}%, sudah sehat',
-          'Pertimbangkan memindahkan kelebihannya ke investasi atau dana darurat.',
+          _l10n.financeInsightSavingsGoodTitle((rate * 100).round()),
+          _l10n.financeInsightSavingsGoodDetail,
         ),
       );
     }
@@ -339,8 +362,8 @@ class FinStats {
       out.add(
         Insight(
           InsightKind.maximize,
-          'Keinginan ${(nw.want / spending * 100).round()}% dari pengeluaran',
-          'Memangkas separuhnya menghemat ${rupiah(nw.want / 2)} di periode ini.',
+          _l10n.financeInsightWantsTitle((nw.want / spending * 100).round()),
+          _l10n.financeInsightWantsDetail(_money(nw.want / 2)),
         ),
       );
     }

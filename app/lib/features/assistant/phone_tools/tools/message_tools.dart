@@ -29,19 +29,19 @@ class ReadMessagesTool extends PhoneTool {
   @override
   String get name => 'baca_pesan';
   @override
-  String get description => 'Baca pesan masuk terbaru (WhatsApp, SMS, Telegram, dll) yang notifikasinya masih ada di HP.';
+  String get description => 'Baca pesan masuk terbaru (WhatsApp, SMS, Telegram, dll) yang notifikasinya masih ada di HP.'; // l10n-ignore: tool spec or result for the model
   @override
-  Map<String, dynamic> get properties => {'dari': stringParam('Opsional: nama pengirim untuk disaring.')};
+  Map<String, dynamic> get properties => {'dari': stringParam('Opsional: nama pengirim untuk disaring.')}; // l10n-ignore: tool spec or result for the model
 
   @override
   Future<String> run(ToolArgs a) async {
-    final dari = a.text('dari').toLowerCase();
+    final dari = a.text('dari').toLowerCase(); // l10n-ignore: tool spec or result for the model
     final msgs = await _messages((n) => n.content.isNotEmpty && (dari.isEmpty || n.title.toLowerCase().contains(dari)));
-    if (msgs.isEmpty) return dari.isEmpty ? 'Tidak ada pesan baru.' : 'Tidak ada pesan baru dari $dari.';
+    if (msgs.isEmpty) return dari.isEmpty ? 'Tidak ada pesan baru.' : 'Tidak ada pesan baru dari $dari.'; // l10n-ignore: tool spec or result for the model
     return jsonEncode([
       for (final n in msgs.take(10))
         {
-          'dari': n.title,
+          'dari': n.title, // l10n-ignore: tool spec or result for the model
           'aplikasi': messagingApps[n.packageName],
           'isi': n.content,
           'jam': DateTime.fromMillisecondsSinceEpoch(n.timestamp).toIso8601String().substring(11, 16),
@@ -56,7 +56,7 @@ class ReplyMessageTool extends PhoneTool {
   @override
   String get name => 'balas_pesan';
   @override
-  String get description => 'Balas pesan dari seseorang lewat notifikasinya (WhatsApp/SMS/Telegram). Konfirmasi isi pesan ke pengguna dulu kalau ragu.';
+  String get description => 'Balas pesan dari seseorang lewat notifikasinya (WhatsApp/SMS/Telegram). Konfirmasi isi pesan ke pengguna dulu kalau ragu.'; // l10n-ignore: tool spec or result for the model
   @override
   Map<String, dynamic> get properties => {'kontak': stringParam('Nama pengirim, seperti tampil di notifikasi.'), 'isi': stringParam('Isi balasan.')};
   @override
@@ -66,8 +66,8 @@ class ReplyMessageTool extends PhoneTool {
   Future<String> run(ToolArgs a) async {
     final who = a.text('kontak').toLowerCase();
     final target = await _messages((n) => n.canReply && n.title.toLowerCase().contains(who));
-    if (target.isEmpty) throw 'tidak ada pesan dari "${a.text('kontak')}" yang bisa dibalas (notifikasinya harus masih ada)';
-    if (!await target.first.sendReply(a.text('isi'))) throw 'gagal mengirim balasan';
+    if (target.isEmpty) throw 'tidak ada pesan dari "${a.text('kontak')}" yang bisa dibalas (notifikasinya harus masih ada)'; // l10n-ignore: tool spec or result for the model
+    if (!await target.first.sendReply(a.text('isi'))) throw 'gagal mengirim balasan'; // l10n-ignore: tool spec or result for the model
     return 'Balasan terkirim ke ${target.first.title} lewat ${messagingApps[target.first.packageName]}.';
   }
 }

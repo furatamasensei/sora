@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:sora/core/config.dart';
 import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/ui/voice/voice_ring.dart' show VoiceRingState;
 
@@ -16,6 +17,10 @@ import 'sora_view.dart';
 export 'capability.dart';
 export 'device_status.dart';
 export 'sora_view.dart';
+
+/// [caps] without Bluetooth, which only the glasses link uses: nothing to ask for while they are off sale.
+List<Capability> withoutGlasses(List<Capability> caps) =>
+    glassesEnabled ? caps : [for (final c in caps) if (c.id != 'Bluetooth') c];
 
 abstract class Engine extends ChangeNotifier {
   SoraView? _view;
@@ -86,7 +91,7 @@ abstract class Engine extends ChangeNotifier {
   /// Granted (or needing no grant) by name, for the capabilities that are there.
   Map<String, bool> get permissions => {
     for (final c in capabilities)
-      if (c.state != CapState.absent) c.name: c.state != CapState.needsPermission && c.state != CapState.denied,
+      if (c.state != CapState.absent) c.id: c.state != CapState.needsPermission && c.state != CapState.denied,
   };
 
   /// The permissions still to ask for, in onboarding order (hardware that isn't there is never asked about).

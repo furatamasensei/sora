@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/widgets/dialogs.dart';
+import '../../../l10n/l10n.dart';
 import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
@@ -93,10 +94,10 @@ class _EditorState extends State<_Editor> {
     final picked = await FilePicker.pickFiles(type: FileType.image);
     if (!mounted || picked.isEmpty) return;
     final f = picked.first;
-    if (!NotesRepository.imageMimes.containsKey(f.extension?.toLowerCase())) return toast(context, 'Jenis gambar tidak didukung');
+    if (!NotesRepository.imageMimes.containsKey(f.extension?.toLowerCase())) return toast(context, context.l10n.notesImageUnsupported);
     final size = await f.length();
     if (!mounted) return;
-    if (size == null || size > _maxBytes) return toast(context, 'Gambar terlalu besar (maks. 10 MB)');
+    if (size == null || size > _maxBytes) return toast(context, context.l10n.notesImageTooLarge);
     final bytes = await f.readAsBytes();
     if (!mounted) return;
     final src = _repo.addImage(f.name, bytes);
@@ -119,7 +120,13 @@ class _EditorState extends State<_Editor> {
   });
 
   Future<void> _delete() async {
-    if (!await confirm(context, title: 'Hapus catatan ini?', body: 'Terhapus di semua perangkat.')) return;
+    final ok = await confirm(
+      context,
+      title: context.l10n.notesDeleteNoteTitle,
+      body: context.l10n.notesDeleteNoteBody,
+      action: context.l10n.notesDelete,
+    );
+    if (!ok) return;
     _deleted = true;
     _added.forEach(_repo.discard); // the saved ones go with the note
     await _cubit.delete(widget.id);
@@ -134,19 +141,20 @@ class _EditorState extends State<_Editor> {
       appBar: AppBar(
         actions: [
           IconButton(
-            tooltip: _pinned ? 'Lepas sematan' : 'Sematkan',
+            tooltip: _pinned ? context.l10n.notesUnpin : context.l10n.notesPin,
             icon: Icon(_pinned ? TablerIcons.pinFilled : TablerIcons.pin),
             onPressed: () => setState(() => _pinned = !_pinned),
           ),
           IconButton(
-            tooltip: 'Pindahkan ke folder',
+            tooltip: context.l10n.notesMoveToFolder,
             icon: const Icon(TablerIcons.folder),
             onPressed: () async {
               final to = await pickFolder(context, _cubit.state, current: _folder);
               if (to != null && mounted) setState(() => _folder = to.$1);
             },
           ),
-          if (_old != null) IconButton(tooltip: 'Hapus catatan', icon: const Icon(TablerIcons.trash), onPressed: _delete),
+          if (_old != null)
+            IconButton(tooltip: context.l10n.notesDeleteNote, icon: const Icon(TablerIcons.trash), onPressed: _delete),
         ],
       ),
       body: Column(
@@ -162,13 +170,13 @@ class _EditorState extends State<_Editor> {
                     TextField(
                       controller: _title,
                       style: Theme.of(context).textTheme.titleLarge,
-                      decoration: const InputDecoration(hintText: 'Judul', border: InputBorder.none),
+                      decoration: InputDecoration(hintText: context.l10n.notesEditorTitle, border: InputBorder.none),
                     ),
                     Expanded(
                       child: QuillEditor.basic(
                         controller: _body,
                         config: QuillEditorConfig(
-                          placeholder: 'Tulis catatan…',
+                          placeholder: context.l10n.notesEditorBody,
                           contextMenuBuilder: noteSelectionMenu,
                           embedBuilders: const [NoteImageEmbed()],
                           autoFocus: _old == null,
