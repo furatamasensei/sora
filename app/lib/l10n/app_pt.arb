@@ -831,7 +831,7 @@
   "nativeActivityLoadingWhisper": "carregando o modelo Whisper…",
   "nativeNoticeUnpaired": "Os óculos ainda não foram pareados. Faça o pareamento pelo menu Óculos (celular ou computador).",
   "nativeNoticeBoardError": "Os óculos relataram um problema: {detail}",
-  "updateTitle": "Há uma nova versão do Sora",
-  "updateBody": "Atualize primeiro para o Sora continuar funcionando bem.",
+  "updateTitle": "Há uma nova versão da Sora",
+  "updateBody": "Atualize primeiro para a Sora continuar funcionando bem.",
   "updateButton": "Atualizar agora"
 }
