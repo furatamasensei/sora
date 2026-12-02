@@ -174,7 +174,7 @@
   "financeDeletePayment": "返済を削除",
   "financeDeleteDebtTitle": "{name}の記録を削除しますか？",
   "financeDeleteDebtBody": "この貸し借りと返済履歴はすべての端末から削除されます。",
-  "financeLate": "{date}から期限切れ",
+  "financeLate": "{date}から返済が遅れています",
   "financeSettledLower": "返済済み",
   "financeDebtsTotalOwed": "相手があなたに借りている分",
   "financeDebtsTotalOwe": "あなたが借りている分",
