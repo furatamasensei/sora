@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import 'app_updater.dart';
 
 class UpdateGate extends StatefulWidget {
@@ -58,7 +59,9 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
       bool newer;
       try {
         // Play sometimes never answers: give up, so the next resume asks again
-        newer = await widget.updater.available().timeout(const Duration(seconds: 30));
+        newer = await widget.updater.available().timeout(
+          const Duration(seconds: 30),
+        );
       } catch (_) {
         newer = false; // Play can't be asked (offline, not installed from Play): nobody is blocked
       }
@@ -93,16 +96,22 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
                     mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 12,
                     children: [
-                      Text('Ada versi baru Sora', style: t.textTheme.headlineSmall, textAlign: TextAlign.center),
                       Text(
-                        'Perbarui dulu supaya Sora tetap lancar.',
-                        style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                        context.l10n.updateTitle,
+                        style: t.textTheme.headlineSmall,
+                        textAlign: TextAlign.center,
+                      ),
+                      Text(
+                        context.l10n.updateBody,
+                        style: t.textTheme.bodyLarge?.copyWith(
+                          color: t.colorScheme.onSurfaceVariant,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: _busy ? null : () => unawaited(_check()),
-                        child: const Text('Perbarui sekarang'),
+                        child: Text(context.l10n.updateButton),
                       ),
                     ],
                   ),

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/update/app_updater.dart';
 import 'package:sora/features/update/update_gate.dart';
 
@@ -33,6 +34,9 @@ void main() {
   Future<void> show(WidgetTester t) async {
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: UpdateGate(updater: up, child: const Text('app')),
       ),
     );
@@ -48,7 +52,10 @@ void main() {
   testWidgets('no newer version: the app shows, no update started', (t) async {
     await show(t);
     expect(find.text('app'), findsOneWidget);
-    expect((up.updates, find.text('Perbarui sekarang').evaluate().isEmpty), (0, true));
+    expect(
+      (up.updates, find.text('Perbarui sekarang').evaluate().isEmpty),
+      (0, true),
+    );
   });
 
   testWidgets('Play unreachable: the app shows', (t) async {
@@ -66,7 +73,9 @@ void main() {
     expect(up.updates, 1);
   });
 
-  testWidgets('update denied: a blocking page whose button starts it again', (t) async {
+  testWidgets('update denied: a blocking page whose button starts it again', (
+    t,
+  ) async {
     up.newer = true;
     await show(t);
     expect(find.text('Perbarui sekarang'), findsOneWidget);
@@ -93,6 +102,9 @@ void main() {
       ..hold = Completer<bool>();
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
         home: UpdateGate(updater: up, child: const Text('app')),
       ),
     );
@@ -102,14 +114,22 @@ void main() {
     up.hold!.complete(true);
     await t.pumpAndSettle();
   });
-  testWidgets("closing Play's update screen shows the page, not Play again at once", (t) async {
-    up.newer = true;
-    await show(t);
-    await resume(t); // the resume Play's screen leaves behind as it closes
-    expect((up.updates, find.text('Perbarui sekarang').evaluate().length), (1, 1));
-  });
+  testWidgets(
+    "closing Play's update screen shows the page, not Play again at once",
+    (t) async {
+      up.newer = true;
+      await show(t);
+      await resume(t); // the resume Play's screen leaves behind as it closes
+      expect(
+        (up.updates, find.text('Perbarui sekarang').evaluate().length),
+        (1, 1),
+      );
+    },
+  );
 
-  testWidgets('a screen reader reaches only the update page while blocked', (t) async {
+  testWidgets('a screen reader reaches only the update page while blocked', (
+    t,
+  ) async {
     final handle = t.ensureSemantics();
     up.newer = true;
     await show(t);
@@ -128,7 +148,13 @@ void main() {
       ],
     );
     await t.pumpWidget(
-      MaterialApp.router(routerConfig: router, builder: (_, child) => UpdateGate(updater: up, child: child!)),
+      MaterialApp.router(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
+        routerConfig: router,
+        builder: (_, child) => UpdateGate(updater: up, child: child!),
+      ),
     );
     unawaited(router.push('/second'));
     await t.pumpAndSettle();
@@ -137,34 +163,48 @@ void main() {
     expect(find.text('second', skipOffstage: false), findsOneWidget);
   });
 
-  testWidgets('a Play check that never answers gives up, so the next one runs', (t) async {
-    up.newer = true;
-    final never = Completer<bool>();
-    var asked = 0;
-    final slow = _SlowUpdater(() {
-      asked++;
-      return asked == 1 ? never.future : Future.value(false);
-    });
-    await t.pumpWidget(MaterialApp(home: UpdateGate(updater: slow, child: const Text('app'))));
-    await t.pump(const Duration(seconds: 31));
-    await resume(t);
-    expect(asked, 2);
-  });
+  testWidgets(
+    'a Play check that never answers gives up, so the next one runs',
+    (t) async {
+      up.newer = true;
+      final never = Completer<bool>();
+      var asked = 0;
+      final slow = _SlowUpdater(() {
+        asked++;
+        return asked == 1 ? never.future : Future.value(false);
+      });
+      await t.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
+          home: UpdateGate(updater: slow, child: const Text('app')),
+        ),
+      );
+      await t.pump(const Duration(seconds: 31));
+      await resume(t);
+      expect(asked, 2);
+    },
+  );
 
   group('Play', () {
     const channel = MethodChannel('de.ffuf.in_app_update/methods');
-    Future<bool> availableWhen(int availability, {bool immediate = true}) async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        (c) async => {
-          'updateAvailability': availability,
-          'immediateAllowed': immediate,
-          'flexibleAllowed': false,
-          'installStatus': 0,
-          'packageName': 'org.atomiklabs.sora',
-          'updatePriority': 0,
-        },
-      );
+    Future<bool> availableWhen(
+      int availability, {
+      bool immediate = true,
+    }) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            channel,
+            (c) async => {
+              'updateAvailability': availability,
+              'immediateAllowed': immediate,
+              'flexibleAllowed': false,
+              'installStatus': 0,
+              'packageName': 'org.atomiklabs.sora',
+              'updatePriority': 0,
+            },
+          );
       return const PlayUpdater().available();
     }
 

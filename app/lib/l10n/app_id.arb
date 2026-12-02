@@ -830,5 +830,8 @@
   "nativeActivitySpeaking": "berbicara…",
   "nativeActivityLoadingWhisper": "memuat model Whisper…",
   "nativeNoticeUnpaired": "Kacamata belum dipasangkan. Pasangkan lewat menu Kacamata (HP atau komputer).",
-  "nativeNoticeBoardError": "{detail}"
+  "nativeNoticeBoardError": "{detail}",
+  "updateTitle": "Ada versi baru Sora",
+  "updateBody": "Perbarui dulu supaya Sora tetap lancar.",
+  "updateButton": "Perbarui sekarang"
 }
