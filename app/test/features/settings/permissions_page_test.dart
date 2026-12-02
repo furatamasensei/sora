@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
-import 'package:sora/features/assistant/engine/capability.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/settings/view/permissions_page.dart';
 

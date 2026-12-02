@@ -60,34 +60,38 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     final id = await _repo.accountId();
     final store = _store;
     if (id == null || store == null) return;
-    emit(const SubscribeState(busy: true));
+    emit(SubscribeState(price: state.price, busy: true));
     _analytics.event('subscribe_start');
     if (!await store.buy(id) && !isClosed) {
-      emit(const SubscribeState(error: SubscribeError.play));
+      emit(SubscribeState(price: state.price, error: SubscribeError.play));
     }
   }
 
   Future<void> restore() async {
-    emit(const SubscribeState(busy: true));
+    emit(SubscribeState(price: state.price, busy: true));
     _analytics.event('subscribe_restore');
     await _store?.restore();
   }
 
   /// A computer: the subscription was bought on the phone.
   Future<void> check() async {
-    emit(const SubscribeState(busy: true));
+    emit(SubscribeState(price: state.price, busy: true));
     final q = await _repo.quota();
     if (q?.active == true) return onActive();
-    if (!isClosed) emit(SubscribeState(error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive));
+    if (!isClosed) {
+      emit(
+        SubscribeState(price: state.price, error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive),
+      );
+    }
   }
 
   Future<void> _purchased(StorePurchase p) async {
-    emit(const SubscribeState(busy: true));
+    emit(SubscribeState(price: state.price, busy: true));
     try {
       final q = await _repo.verify(p.token, p.product);
       if (!q.active) {
         _analytics.event('subscribe_failed');
-        if (!isClosed) emit(const SubscribeState(error: SubscribeError.notActive));
+        if (!isClosed) emit(SubscribeState(price: state.price, error: SubscribeError.notActive));
         return;
       }
       await p.complete();
@@ -95,7 +99,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
       await onActive();
     } on SubscriptionError catch (e) {
       _analytics.event('subscribe_failed');
-      if (!isClosed) emit(SubscribeState(refusal: e.response));
+      if (!isClosed) emit(SubscribeState(price: state.price, refusal: e.response));
     }
   }
 
