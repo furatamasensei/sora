@@ -1,5 +1,12 @@
 # Quickstart: validate R2 attachments
 
+> **Revised 2026-12-02:** R2 S3 keys can only be created in the Cloudflare dashboard (API token creation is not
+> available to OAuth logins: 9109). The server reaches R2 through the `sorarin-web` Worker's bucket binding instead:
+> `GET/PUT/DELETE https://api.sorarin.app/_files/attachments/<id>` with header `x-files-secret` (constant-time check,
+> `attachments/` prefix only). Env on the server: `FILES_URL`, `FILES_SECRET`; Worker secret `FILES_SECRET`.
+> rusty-s3 is no longer used.
+
+
 ## Local
 1. `cargo test -p sorarin-server attachments` — upload/download/delete round trip on the in-memory store; Postgres row
    has `blob NULL`; another account gets 404; a legacy row (blob set) downloads, then the move clears it.

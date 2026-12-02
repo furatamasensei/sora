@@ -1,5 +1,12 @@
 # Implementation Plan: Lampiran disimpan di R2
 
+> **Revised 2026-12-02:** R2 S3 keys can only be created in the Cloudflare dashboard (API token creation is not
+> available to OAuth logins: 9109). The server reaches R2 through the `sorarin-web` Worker's bucket binding instead:
+> `GET/PUT/DELETE https://api.sorarin.app/_files/attachments/<id>` with header `x-files-secret` (constant-time check,
+> `attachments/` prefix only). Env on the server: `FILES_URL`, `FILES_SECRET`; Worker secret `FILES_SECRET`.
+> rusty-s3 is no longer used.
+
+
 **Branch**: `009-r2-attachments` | **Date**: 2026-12-02 | **Spec**: [spec.md](spec.md)
 
 ## Summary
