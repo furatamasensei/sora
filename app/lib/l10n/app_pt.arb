@@ -791,6 +791,7 @@
   "serverErrorIntegrationGrantMissing": "O Google não deu ao Sora acesso duradouro. Remova o Sora da sua conta Google e instale de novo em Integrações.",
   "serverErrorGoogleUnavailable": "O Google não respondeu. Tente de novo daqui a pouco.",
   "serverErrorInvalidInput": "Não deu certo. Confira o que você digitou e tente de novo.",
+<<<<<<< HEAD
   "glassesLinkBtOff": "Bluetooth desligado",
   "glassesLinkBtDenied": "permissão de Bluetooth não concedida",
   "glassesLinkBtUnsupported": "este dispositivo não é compatível com Bluetooth LE",
@@ -806,4 +807,7 @@
   "financeDebtPaidMe": "{who} pagou o empréstimo",
   "financeDebtPaidBack": "Pagamento do empréstimo para {who}",
   "authDesktopDone": "Login concluído. Volte para o app."
+=======
+  "todoSelectTask": "Selecione uma tarefa para vê-la aqui"
+>>>>>>> fix/i18n-todo-split
 }

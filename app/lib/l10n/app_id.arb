@@ -791,6 +791,7 @@
   "serverErrorIntegrationGrantMissing": "Google belum memberi Sora akses yang bertahan. Hapus Sora dari akun Google-mu, lalu pasang lagi di Integrasi.",
   "serverErrorGoogleUnavailable": "Google belum menjawab. Coba lagi sebentar lagi.",
   "serverErrorInvalidInput": "Belum berhasil. Periksa isiannya lalu coba lagi.",
+<<<<<<< HEAD
   "glassesLinkBtOff": "Bluetooth mati",
   "glassesLinkBtDenied": "izin Bluetooth belum diberikan",
   "glassesLinkBtUnsupported": "perangkat ini tidak mendukung Bluetooth LE",
@@ -806,4 +807,7 @@
   "financeDebtPaidMe": "{who} bayar pinjaman",
   "financeDebtPaidBack": "Bayar pinjaman ke {who}",
   "authDesktopDone": "Login selesai, kembali ke aplikasi."
+=======
+  "todoSelectTask": "Pilih tugas untuk melihatnya di sini"
+>>>>>>> fix/i18n-todo-split
 }

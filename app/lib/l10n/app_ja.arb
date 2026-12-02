@@ -791,6 +791,7 @@
   "serverErrorIntegrationGrantMissing": "GoogleがSoraに継続的なアクセスを渡していません。GoogleアカウントでSoraを解除してから、連携でもう一度追加してください。",
   "serverErrorGoogleUnavailable": "Googleが応答していません。少し待ってからもう一度お試しください。",
   "serverErrorInvalidInput": "うまくいきませんでした。入力内容を確認して、もう一度お試しください。",
+<<<<<<< HEAD
   "glassesLinkBtOff": "Bluetoothがオフです",
   "glassesLinkBtDenied": "Bluetoothの許可がありません",
   "glassesLinkBtUnsupported": "この端末はBluetooth LEに対応していません",
@@ -806,4 +807,7 @@
   "financeDebtPaidMe": "{who}から返済",
   "financeDebtPaidBack": "{who}への返済",
   "authDesktopDone": "ログインが完了しました。アプリに戻ってください。"
+=======
+  "todoSelectTask": "タスクを選ぶとここに表示されます"
+>>>>>>> fix/i18n-todo-split
 }

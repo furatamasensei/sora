@@ -460,7 +460,7 @@ class _CardState extends State<_Card> {
   );
 
   void _openTask(List<String> path) =>
-      context.push('/todo/task', extra: (cubit: _cubit, path: path, tags: widget.tags, actions: _taskActions));
+      TaskOpener.of(context, (cubit: _cubit, path: path, tags: widget.tags, actions: _taskActions));
 
   /// Files kept on the server by a task and its subtasks.
   static Iterable<String> _fileIds(TodoItem i) => [
