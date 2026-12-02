@@ -14,11 +14,14 @@ import '../../chat/data/sessions_repository.dart';
 import 'widgets/home_drawer.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.location, required this.child});
+  const HomeShell({super.key, required this.location, required this.child, this.chat});
 
   /// The open page's path, so the panel marks it.
   final String location;
   final Widget child;
+
+  /// The chat's cubit; null in the app (tests give one with a fake bridge: the real one needs the native library).
+  final ChatCubit Function(BuildContext)? chat;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -39,8 +42,8 @@ class _HomeShellState extends State<HomeShell> {
     final panel = WindowSize.of(context) == WindowSize.expanded;
     return BlocProvider(
       // every app start opens a new, empty conversation (old ones are in the menu)
-      create: (context) =>
-          ChatCubit(rate: context.read<SessionsRepository>().rate, analytics: context.read<Analytics>()),
+      create: widget.chat ??
+          (context) => ChatCubit(rate: context.read<SessionsRepository>().rate, analytics: context.read<Analytics>()),
       child: BlocListener<AppCubit, AppState>(
         // a later launch with permissions missing opens their page once
         listenWhen: (a, b) => b.askPermissions && !a.askPermissions,

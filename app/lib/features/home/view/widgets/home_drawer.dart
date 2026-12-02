@@ -76,9 +76,10 @@ class HomeDrawer extends StatelessWidget {
                 icon: const Icon(TablerIcons.edit, size: 20),
                 label: Text(l.shellNewChat),
                 onPressed: () {
-                  context.read<ChatCubit>().newChat();
-                  if (!permanent) controller.hideDrawer();
+                  // go home first: the page changes even when the chat's own call fails
                   if (permanent && location != '/') context.go('/');
+                  if (!permanent) controller.hideDrawer();
+                  context.read<ChatCubit>().newChat();
                 },
               ),
               const SizedBox(height: 12),

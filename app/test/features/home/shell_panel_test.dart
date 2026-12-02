@@ -9,7 +9,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/analytics.dart';
+import 'package:sora/src/bindings/bindings.dart' show ChatEvent;
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
+import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/features/chat/data/sessions_repository.dart';
 import 'package:sora/features/home/view/home_page.dart';
 import 'package:sora/features/home/view/home_shell.dart';
@@ -17,6 +19,7 @@ import 'package:sora/features/home/view/widgets/home_drawer.dart';
 import 'package:sora/features/todo/data/todo_repository.dart';
 
 
+import '../chat/chat_cubit_test.dart' show FakeBridge;
 import 'home_layout_test.dart' show FakeEngine, size;
 
 class _App extends Mock implements AppCubit {}
@@ -43,7 +46,11 @@ Future<void> pumpApp(WidgetTester t) async {
   final router = GoRouter(
     routes: [
       ShellRoute(
-        builder: (_, state, child) => HomeShell(location: state.uri.path, child: child),
+        builder: (_, state, child) => HomeShell(
+          location: state.uri.path,
+          chat: (_) => ChatCubit(bridge: FakeBridge(), events: const Stream<ChatEvent>.empty()),
+          child: child,
+        ),
         routes: [
           GoRoute(path: '/', builder: (_, _) => const HomePage()),
           GoRoute(
