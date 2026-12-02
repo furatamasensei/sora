@@ -15,6 +15,8 @@ import '../l10n/app_localizations.dart';
 const flutterMaterialDelegates = <LocalizationsDelegate<dynamic>>[
   AppLocalizations.delegate,
   ...GlobalMaterialLocalizations.delegates,
+  // package:flutter's Material, which flutter_quill reads, next to material_ui's.
+  // ignore: deprecated_member_use
   fl.GlobalMaterialLocalizations.delegate,
   FlutterQuillLocalizations.delegate,
 ];
