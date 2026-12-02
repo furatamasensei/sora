@@ -1,0 +1,11 @@
+{
+  "@@locale": "pt",
+  "languageTitle": "Idioma",
+  "languageDevice": "Idioma do celular",
+  "languageDeviceSubtitle": "Agora: {language}",
+  "errorOffline": "Você está sem conexão. Verifique a internet e tente de novo.",
+  "errorServer": "Algo deu errado do nosso lado. Tente de novo daqui a pouco.",
+  "errorNotAllowed": "Esta conta não pode fazer isso.",
+  "errorNotFound": "Isso não está mais aqui.",
+  "errorRequest": "Não deu certo. Confira o que você digitou e tente de novo."
+}

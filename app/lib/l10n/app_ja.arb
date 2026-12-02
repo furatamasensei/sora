@@ -1,0 +1,11 @@
+{
+  "@@locale": "ja",
+  "languageTitle": "言語",
+  "languageDevice": "端末の言語",
+  "languageDeviceSubtitle": "現在：{language}",
+  "errorOffline": "オフラインのようです。接続を確認して、もう一度お試しください。",
+  "errorServer": "サーバーで問題が起きました。少し待ってから、もう一度お試しください。",
+  "errorNotAllowed": "このアカウントではその操作はできません。",
+  "errorNotFound": "見つかりませんでした。すでに削除された可能性があります。",
+  "errorRequest": "うまくいきませんでした。入力内容を確認して、もう一度お試しください。"
+}

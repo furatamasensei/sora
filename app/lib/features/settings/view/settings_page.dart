@@ -8,8 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/app_cubit.dart';
+import '../../../app/locale_cubit.dart';
 import '../../../app/theme_cubit.dart';
 import '../../../core/widgets/readable.dart';
+import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../assistant/engine/assist_bridge.dart';
 import '../../auth/view/widgets/avatar.dart';
@@ -118,7 +120,7 @@ class SettingsPage extends StatelessWidget {
                       ),
                   ],
                 ),
-                const _Group(title: 'Tampilan', children: [_ThemeRow()]),
+                const _Group(title: 'Tampilan', children: [_ThemeRow(), _LanguageRow()]),
                 for (final s in engine.extraSettings)
                   _Group(
                     title: s.title,
@@ -261,6 +263,70 @@ class _ThemeRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The app's language: the device's (default) or one of [appLanguages], picked in a sheet; applies at once.
+class _LanguageRow extends StatelessWidget {
+  const _LanguageRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = context.watch<LocaleCubit>().state;
+    final now = appLanguages[Localizations.localeOf(context).languageCode] ?? appLanguages['en']!;
+    return ListTile(
+      leading: const Icon(TablerIcons.language),
+      title: Text(context.l10n.languageTitle),
+      subtitle: Text(picked == null ? context.l10n.languageDevice : now),
+      trailing: const Icon(TablerIcons.chevronRight),
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(sheet.l10n.languageTitle, style: Theme.of(sheet).textTheme.titleMedium),
+              ),
+              _LanguageOption(
+                label: sheet.l10n.languageDevice,
+                subtitle: sheet.l10n.languageDeviceSubtitle(now),
+                selected: picked == null,
+                onTap: () => _pick(sheet, null),
+              ),
+              for (final MapEntry(key: code, value: name) in appLanguages.entries)
+                _LanguageOption(label: name, selected: picked?.languageCode == code, onTap: () => _pick(sheet, code)),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static void _pick(BuildContext sheet, String? code) {
+    sheet.read<LocaleCubit>().set(code);
+    Navigator.of(sheet).pop();
+  }
+}
+
+class _LanguageOption extends StatelessWidget {
+  const _LanguageOption({required this.label, this.subtitle, required this.selected, required this.onTap});
+  final String label;
+  final String? subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+    title: Text(label),
+    subtitle: subtitle == null ? null : Text(subtitle!),
+    trailing: selected ? Icon(TablerIcons.check, color: Theme.of(context).colorScheme.primary) : null,
+    selected: selected,
+    onTap: onTap,
+  );
 }
 
 /// "Jadikan Sora asisten default": the system page where the user picks Sora; it shows whether Sora already is.

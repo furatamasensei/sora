@@ -12,6 +12,7 @@ import 'flutter_material.dart';
 import 'router.dart';
 import 'services.dart';
 import 'theme.dart';
+import 'locale_cubit.dart';
 import 'theme_cubit.dart';
 
 /// The app: services and cubits at the top of the tree, the router below them.
@@ -84,16 +85,19 @@ class _SoraAppState extends State<SoraApp> {
         BlocProvider.value(value: _app),
         BlocProvider.value(value: _engine),
         BlocProvider(create: (_) => ThemeCubit()),
+        BlocProvider(create: (_) => LocaleCubit()),
       ],
       // Rust says the session was refused (an AI call got a 401): renew it, else sign in again
       child: BlocListener<EngineCubit, EngineState>(
         listenWhen: (a, b) => (b.view?.signedOut ?? false) && !(a.view?.signedOut ?? false),
         listener: (context, _) => unawaited(_app.sessionRefused()),
-        child: BlocBuilder<ThemeCubit, ThemeMode>(
-          builder: (context, mode) => MaterialApp.router(
+        child: Builder(
+          builder: (context) => MaterialApp.router(
             title: 'Sora',
             debugShowCheckedModeBanner: false,
-            themeMode: mode,
+            themeMode: context.watch<ThemeCubit>().state,
+            locale: context.watch<LocaleCubit>().state,
+            supportedLocales: appLocales,
             theme: lightTheme,
             darkTheme: darkTheme,
             routerConfig: _router,

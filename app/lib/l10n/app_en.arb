@@ -1,0 +1,19 @@
+{
+  "@@locale": "en",
+  "languageTitle": "Language",
+  "@languageTitle": {"description": "Settings row and sheet title for choosing the app's language"},
+  "languageDevice": "Phone's language",
+  "@languageDevice": {"description": "Language option: follow the device's language (on a computer it is the same key)"},
+  "languageDeviceSubtitle": "Now: {language}",
+  "@languageDeviceSubtitle": {"description": "Under the device option: which language the device uses now", "placeholders": {"language": {"type": "String"}}},
+  "errorOffline": "You're offline. Check your connection and try again.",
+  "@errorOffline": {"description": "Generic error: no network or the server could not be reached"},
+  "errorServer": "Something went wrong on our side. Try again in a moment.",
+  "@errorServer": {"description": "Generic error: the server failed (5xx) or answered something unexpected"},
+  "errorNotAllowed": "You can't do that with this account.",
+  "@errorNotAllowed": {"description": "Generic error: 401/403 without a known code"},
+  "errorNotFound": "That's no longer here.",
+  "@errorNotFound": {"description": "Generic error: 404 without a known code"},
+  "errorRequest": "That didn't work. Check what you entered and try again.",
+  "@errorRequest": {"description": "Generic error: other 4xx without a known code"}
+}

@@ -1,0 +1,11 @@
+{
+  "@@locale": "id",
+  "languageTitle": "Bahasa",
+  "languageDevice": "Bahasa HP",
+  "languageDeviceSubtitle": "Sekarang: {language}",
+  "errorOffline": "Kamu sedang offline. Cek koneksimu, lalu coba lagi.",
+  "errorServer": "Ada masalah di server kami. Coba lagi sebentar lagi.",
+  "errorNotAllowed": "Akun ini nggak bisa melakukan itu.",
+  "errorNotFound": "Yang kamu cari sudah nggak ada.",
+  "errorRequest": "Belum berhasil. Cek lagi isiannya, lalu coba lagi."
+}
