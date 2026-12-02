@@ -11,6 +11,7 @@
 - Commit messages follow Conventional Commits (`feat(server): ...`, `fix(app): ...`, `ci: ...`), enforced by a
   husky `commit-msg` hook (commitlint). Run `npm install` once in the repo root after cloning to install the hook.
 - Subagents: use them for independent, parallelizable work when faster. Run the smallest capable model, never larger than the parent (Opus 5.5 → Sonnet 5.5; DeepSeek V4 Pro → DeepSeek V4.1 Flash; Sonnet 5.5 → same; DeepSeek V4.1 Flash → same). Each prompt states name, role, context, goal, constraints, verification and report; review every result yourself.
+- Tell every subagent that skills are available and must be used: it should invoke the relevant skill (OpenCode `skill` tool) before working, including the Laravel Rust skills in `.agents/skills/` and any other installed skill. Never assume a subagent knows the framework or the project conventions.
 - Depth: at most 3 levels total (root → subagent → sub-subagent); the bottom level reports back and must not spawn further. A child may split only when its files are independent and its task is smaller than the parent's remaining work. One file/module has one owner at each level, and the parent owns integration and reviews every child result.
 - Scope checks while working: `agent-test`, `rtk tsc`, scoped lint. No full builds or suites from subagents.
 - Builds on this laptop (8 GB / 4 threads): to show app changes on the phone, keep one `flutter run -d <phone>`
