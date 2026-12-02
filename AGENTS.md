@@ -5,6 +5,9 @@
   settings (an existing voiceprint otherwise skips the onboarding voice step). Back up first; the doc includes
   restore commands.
 - `main` is protected: commit on a branch, open a PR, merge through it. No direct pushes.
+- After a PR merges, delete its branch locally and on origin and remove its worktree in the same step
+  (`gh pr merge <n> --merge --delete-branch`, `git branch -D`, `git worktree remove`). At rest only `main` and branches
+  with live unmerged work remain. Prove the work is in main first (`git cherry origin/main <branch>` has no `+`).
 - Commit messages follow Conventional Commits (`feat(server): ...`, `fix(app): ...`, `ci: ...`), enforced by a
   husky `commit-msg` hook (commitlint). Run `npm install` once in the repo root after cloning to install the hook.
 - Scope checks while working: `agent-test`, `rtk tsc`, scoped lint. No full builds or suites from subagents.
@@ -45,6 +48,25 @@
   package must print no `Dirty` line. One that does is a bug to fix at its cause (features differing between
   packages → `.config/hakari.toml` platforms + `cargo hakari generate`; an env var a build script watches; a build
   script watching a file that never exists, as ort-sys did → `vendor/ort-sys`), never by cleaning `target/`.
+- **Tests after every change reuse the build that already exists; never skip them.** Run cargo from PowerShell (Git
+  Bash's coreutils `/usr/bin/link` shadows MSVC `link.exe`, so build scripts fail to link) and run only the affected
+  tests (`cargo test -p <pkg> --lib <module>::` or `--test <file>`).
+  - Main tree: dependencies are already built. Measured on `sorarin-server`: every test binary after a change in two
+    workspace crates 82 s, with no change 2 s, 429 crates `Fresh`.
+  - Anywhere else (a git worktree, a `git archive` snapshot, a subagent with `isolation: worktree`): never an empty
+    target dir, which rebuilds every dependency (11+ min). Point it at the main tree's target and give each workspace
+    crate the run compiles its own unit hash, so it never overwrites the main tree's artifacts (no file edits):
+    ```powershell
+    $env:CARGO_TARGET_DIR = "C:\Users\donny\dev\sorarin\target"
+    cargo test -p sorarin-server --lib actions:: `
+      --config "profile.dev.package.sorarin-server.codegen-units=255" `
+      --config "profile.dev.package.workspace-hack.codegen-units=255"
+    ```
+    Measured: 38 s, 427 crates `Fresh`, and the main tree stayed all `Fresh` (2 s) afterwards. Add a `--config` line
+    for each other workspace crate in the run's graph (`protocol`, `sora-core`, `sora-host`, `desktop`, `hub`).
+    Without the `workspace-hack` line the main tree's next build was `Dirty` and rebuilt for 82 s.
+  - Check with `-v`: dependencies print `Fresh`, and workspace crates print `Compiling` with no `Dirty` line. A `Dirty`
+    line means a workspace crate still shares the main tree's hash: stop and add its `--config` line.
 - Paid APIs (anything billed per call, per token, by credits or pay-as-you-go: OpenRouter, Groq, Tavily, cloud
   GPUs): never estimate a cost from memory. In order: (1) fetch the live pricing from the source
   (`curl -s https://openrouter.ai/api/v1/models`), (2) run ONE sample with the exact request and read its real

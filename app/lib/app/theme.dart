@@ -8,6 +8,9 @@ final _deep = ColorScheme.fromSeed(seedColor: _seed).primary;
 /// The screen's one main action as a round icon button (the chat's send): deep purple with white, in both themes.
 final strongAction = IconButton.styleFrom(backgroundColor: _deep, foregroundColor: Colors.white);
 
+/// The voice-mode stop button: rich red with white icon in both light and dark themes.
+final stopAction = IconButton.styleFrom(backgroundColor: const Color(0xFFE53935), foregroundColor: Colors.white);
+
 final lightTheme = _lines(ThemeData(colorSchemeSeed: _seed, fontFamily: 'Inter'));
 
 /// Inter at its own spacing: Material 3's letter spacing (0.1-0.5) is tuned for Roboto and spread Inter's words
