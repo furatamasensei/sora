@@ -14,3 +14,16 @@ set engineTexts(AppLocalizations l10n) => _current = l10n;
 /// The user's language; before any page has built (first start), the device's language.
 AppLocalizations get engineTexts =>
     _current ?? lookupAppLocalizations(basicLocaleListResolution(PlatformDispatcher.instance.locales, appLocales));
+
+/// Keeps [engineTexts] on the language the app shows: it rebuilds when the language changes (Settings), wherever the
+/// user is, so no page has to do it.
+class EngineTextsScope extends StatelessWidget {
+  const EngineTextsScope({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    engineTexts = context.l10n;
+    return child;
+  }
+}

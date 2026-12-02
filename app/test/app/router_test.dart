@@ -24,4 +24,15 @@ void main() {
       expect(route.redirect!(_Context(), _State()), '/', reason: at);
     }
   });
+
+  test('every page of the signed-in app sits in the shell that holds the menu panel', () {
+    final app = _App();
+    when(() => app.stream).thenAnswer((_) => const Stream<AppState>.empty());
+    final router = appRouter(app);
+    for (final at in ['/', '/agenda', '/todo', '/todo/list', '/notes', '/finance', '/settings', '/profile', '/integrations/x']) {
+      final match = router.configuration.findMatch(Uri.parse(at));
+      expect(match.matches.first.route, isA<ShellRoute>(), reason: at);
+    }
+    expect(router.configuration.findMatch(Uri.parse('/login')).matches.first.route, isNot(isA<ShellRoute>()));
+  });
 }

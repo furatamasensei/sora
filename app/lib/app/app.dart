@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/assistant/engine/engine_texts.dart';
 import '../features/assistant/bloc/engine_cubit.dart';
 import '../features/desktop/desktop_chrome.dart';
 import 'app_cubit.dart';
@@ -105,9 +106,11 @@ class _SoraAppState extends State<SoraApp> {
             scaffoldMessengerKey: _messenger,
             // One UI everywhere; a computer wraps it in its own window frame, title bar and island.
             localizationsDelegates: flutterMaterialDelegates,
-            builder: (context, child) => withFlutterMaterial(
-              context,
-              Platform.isAndroid ? child! : DesktopChrome(engine: s.engine, child: child!),
+            builder: (context, child) => EngineTextsScope(
+              child: withFlutterMaterial(
+                context,
+                Platform.isAndroid ? child! : DesktopChrome(engine: s.engine, child: child!),
+              ),
             ),
           ),
         ),

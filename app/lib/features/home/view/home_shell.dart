@@ -1,0 +1,66 @@
+// The signed-in app's frame. Expanded width: the menu is a panel beside whichever page is open. Narrower: just the
+// page (home has its swipe drawer). It also holds what home and the panel share: the chat's cubit and the prompt that
+// opens the permissions page.
+import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/app_cubit.dart';
+import '../../../core/analytics.dart';
+import '../../../core/layout/window_size.dart';
+import '../../chat/bloc/chat_cubit.dart';
+import '../../chat/data/sessions_repository.dart';
+import 'widgets/home_drawer.dart';
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, required this.location, required this.child});
+
+  /// The open page's path, so the panel marks it.
+  final String location;
+  final Widget child;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  // the panel never closes; the session list still wants a controller to listen to
+  final _drawer = AdvancedDrawerController();
+
+  @override
+  void dispose() {
+    _drawer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final panel = WindowSize.of(context) == WindowSize.expanded;
+    return BlocProvider(
+      // every app start opens a new, empty conversation (old ones are in the menu)
+      create: (context) =>
+          ChatCubit(rate: context.read<SessionsRepository>().rate, analytics: context.read<Analytics>()),
+      child: BlocListener<AppCubit, AppState>(
+        // a later launch with permissions missing opens their page once
+        listenWhen: (a, b) => b.askPermissions && !a.askPermissions,
+        listener: (context, _) {
+          context.read<AppCubit>().permissionsAsked();
+          context.push('/permissions');
+        },
+        child: panel
+            ? Row(
+                children: [
+                  SizedBox(
+                    width: 288,
+                    child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
+                  ),
+                  VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
+                  Expanded(child: widget.child),
+                ],
+              )
+            : widget.child,
+      ),
+    );
+  }
+}
