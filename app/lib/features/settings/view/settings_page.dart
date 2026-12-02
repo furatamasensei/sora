@@ -91,7 +91,7 @@ class SettingsPage extends StatelessWidget {
                         onTap: () {
                           // back to home, where the setup page takes over
                           engine.startEnroll();
-                          context.pop();
+                          context.canPop() ? context.pop() : context.go('/');
                         },
                       ),
                       if (v.voice >= 0)
@@ -199,7 +199,7 @@ class SettingsPage extends StatelessWidget {
     );
     if (ok == true && context.mounted) {
       forget();
-      context.pop();
+      context.canPop() ? context.pop() : context.go('/');
     }
   }
 }

@@ -118,6 +118,7 @@ class _DetailView extends StatelessWidget {
                 ),
               );
             }
+            if (s.status == LoadStatus.ready) return Center(child: Text(l10n.errorNotFound));
             return const Center(child: CircularProgressIndicator());
           }
           final busy = s.busy == tool.id;

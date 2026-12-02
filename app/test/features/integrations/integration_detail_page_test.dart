@@ -111,4 +111,11 @@ void main() {
     expect(env.server.calls, contains('POST /agenda/sync'));
     expect(find.text('Selesai. 2 acara terkirim, 1 acara diterima.'), findsOneWidget);
   });
+
+  testWidgets('an unknown tool id shows not found, not a spinner or Gmail', (t) async {
+    await pumpMarket(t, tools: allTools(), at: '/integrations/xyz');
+    expect(find.text('Yang kamu cari sudah nggak ada.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Gmail'), findsNothing);
+  });
 }

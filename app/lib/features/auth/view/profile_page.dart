@@ -76,8 +76,10 @@ class ProfilePage extends StatelessWidget {
       action: context.l10n.authSignOut,
     );
     if (!ok || !context.mounted) return;
-    context.pop();
-    context.read<AppCubit>().signOut();
+    await context.read<AppCubit>().signOut();
+    // the router's signed-out redirect (router.dart) normally closes the page and unmounts it; when it has not,
+    // leave by pop, or by go when the wide window opened the page with go (nothing to pop)
+    if (context.mounted) context.canPop() ? context.pop() : context.go('/');
   }
 }
 

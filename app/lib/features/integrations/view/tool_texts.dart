@@ -7,7 +7,8 @@ extension IntegrationTexts on AppLocalizations {
     'sheets' => integrationsToolSheets,
     'docs' => integrationsToolDocs,
     'drive' => integrationsToolDrive,
-    _ => integrationsToolGmail,
+    'gmail' => integrationsToolGmail,
+    _ => id,
   };
 
   String toolDescription(String id) => switch (id) {
@@ -15,7 +16,8 @@ extension IntegrationTexts on AppLocalizations {
     'sheets' => integrationsSheetsDesc,
     'docs' => integrationsDocsDesc,
     'drive' => integrationsDriveDesc,
-    _ => integrationsGmailDesc,
+    'gmail' => integrationsGmailDesc,
+    _ => '',
   };
 
   String toolCan(String id) => switch (id) {
@@ -23,7 +25,8 @@ extension IntegrationTexts on AppLocalizations {
     'sheets' => integrationsSheetsCan,
     'docs' => integrationsDocsCan,
     'drive' => integrationsDriveCan,
-    _ => integrationsGmailCan,
+    'gmail' => integrationsGmailCan,
+    _ => '',
   };
 
   String toolNever(String id) => switch (id) {
@@ -31,6 +34,7 @@ extension IntegrationTexts on AppLocalizations {
     'sheets' => integrationsSheetsNever,
     'docs' => integrationsDocsNever,
     'drive' => integrationsDriveNever,
-    _ => integrationsGmailNever,
+    'gmail' => integrationsGmailNever,
+    _ => '',
   };
 }
