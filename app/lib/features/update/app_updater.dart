@@ -16,7 +16,9 @@ class PlayUpdater implements AppUpdater {
   @override
   Future<bool> available() async {
     final info = await InAppUpdate.checkForUpdate();
-    return info.updateAvailability == UpdateAvailability.updateAvailable && info.immediateUpdateAllowed;
+    // an update accepted before the app was closed is resumed, as Play requires
+    return info.updateAvailability == UpdateAvailability.developerTriggeredUpdateInProgress ||
+        (info.updateAvailability == UpdateAvailability.updateAvailable && info.immediateUpdateAllowed);
   }
 
   @override
