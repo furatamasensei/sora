@@ -1,3 +1,6 @@
 # ESP-IDF reads these on Windows too: CRLF made Kconfig ignore every option (Bluetooth off, the build failed)
 firmware/sdkconfig.defaults text eol=lf
 *.sh text eol=lf
+# ort-sys splits this table on 
+ only: a CR left in each hash panicked its build script
+vendor/ort-sys/build/download/dist.tsv text eol=lf
