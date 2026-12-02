@@ -141,7 +141,7 @@ class WifiSection extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(TablerIcons.wifi),
             title: Text(ap.ssid.isEmpty ? context.l10n.engineHidden : ap.ssid),
-            subtitle: Text('${ap.rssi} dBm · ch ${ap.channel} · ${ap.auth} · ${ap.bssid}'),
+            subtitle: Text('${ap.rssi} dBm · ch ${ap.channel} · ${ap.auth} · ${ap.bssid}'), // l10n-ignore: radio measurements
             onTap: ap.ssid.isEmpty ? null : () => _connect(context, ap.ssid),
           ),
       ],
@@ -176,7 +176,7 @@ class BleSection extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(TablerIcons.bluetooth),
             title: Text(d.name.isEmpty ? d.addr : d.name),
-            subtitle: Text('${d.addr} · ${d.rssi} dBm'),
+            subtitle: Text('${d.addr} · ${d.rssi} dBm'), // l10n-ignore: radio measurements
           ),
       ],
     );

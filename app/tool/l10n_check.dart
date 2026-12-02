@@ -138,14 +138,16 @@ void _scanLib(Directory lib, String appPath, L10nReport report) {
     }
     final rel = path.startsWith(prefix) ? path.substring(prefix.length + 1) : path;
     for (final literal in _stringLiterals(source)) {
-      if (!RegExp('[A-Za-z]').hasMatch(literal.text)) continue;
+      // interpolations are code, not words (a literal cut at a quote inside `${...}` leaves an unterminated one)
+      final words = literal.text.replaceAll(RegExp(r'\$\{[^}]*(}|$)|\$\w+'), '');
+      if (!RegExp('[A-Za-z]').hasMatch(words)) continue;
       final before = source.substring(math.max(0, literal.offset - 160), literal.offset);
       if (_isLog(before)) continue;
       final line = _lineOf(lineStarts, literal.offset);
       final sourceLine = source.substring(lineStarts[line - 1], line < lineStarts.length ? lineStarts[line] : source.length);
       if (sourceLine.contains('// l10n-ignore')) continue;
       if (_allowedValues.contains(literal.text.trim())) continue;
-      if (_looksUserFacing(before) || _indonesian.hasMatch(literal.text) || _markupText.hasMatch(literal.text.replaceAll(RegExp(r'\$\{[^}]*}|\$\w+'), ''))) {
+      if (_looksUserFacing(before) || _indonesian.hasMatch(literal.text) || _markupText.hasMatch(words)) {
         report.hardcoded.add(Finding(rel, line, "'${literal.text}'"));
       }
     }
