@@ -15,6 +15,8 @@ class FakeStore implements SubscriptionStore {
   final _purchases = StreamController<StorePurchase>.broadcast();
   final completed = <String>[];
   String? buyer;
+  var past = true; // this Play account bought before
+  Object? playDown;
 
   void bought(String token) => _purchases.add(StorePurchase(token: token, product: storeProduct, complete: () async => completed.add(token)));
 
@@ -29,7 +31,11 @@ class FakeStore implements SubscriptionStore {
   }
 
   @override
-  Future<void> restore() async => bought('OLD');
+  Future<bool> restore() async {
+    if (playDown != null) throw playDown!;
+    if (past) bought('OLD');
+    return past;
+  }
 }
 
 void main() {
@@ -88,6 +94,17 @@ void main() {
     await c.restore();
     await pumpEventQueue();
     expect(opened, 1);
+  });
+
+  test('restore with nothing to restore, or Play down, gives the buttons back with the reason', () async {
+    final c = cubit();
+    store.past = false;
+    await c.restore();
+    expect((c.state.busy, c.state.error), (false, 'Belum ada langganan di akun Google Play ini.'));
+    store.playDown = Exception('BillingResponse.serviceUnavailable');
+    await c.restore();
+    expect((c.state.busy, c.state.error), (false, 'Google Play belum bisa dibuka. Coba lagi.'));
+    expect(opened, 0);
   });
 
   test('without a store (computer): "Cek lagi" opens the app once the phone bought it', () async {

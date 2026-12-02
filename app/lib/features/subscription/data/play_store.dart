@@ -28,8 +28,8 @@ abstract interface class SubscriptionStore {
   /// Opens Play's purchase sheet for this account; false when it could not open.
   Future<bool> buy(String accountId);
 
-  /// Earlier purchases of this Play account come through `purchases` again.
-  Future<void> restore();
+  /// Earlier purchases of this Play account come through `purchases` again; false when it has none.
+  Future<bool> restore();
 }
 
 class PlayStore implements SubscriptionStore {
@@ -75,5 +75,10 @@ class PlayStore implements SubscriptionStore {
   }
 
   @override
-  Future<void> restore() => _iap.restorePurchases();
+  Future<bool> restore() async {
+    // restorePurchases hands what it found over the purchase stream, an empty list too
+    final found = _iap.purchaseStream.first;
+    await _iap.restorePurchases();
+    return (await found).isNotEmpty;
+  }
 }

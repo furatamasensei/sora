@@ -57,9 +57,19 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   }
 
   Future<void> restore() async {
+    final store = _store;
+    if (store == null) return;
     emit(state.copyWith(busy: true, error: ''));
     _analytics.event('subscribe_restore');
-    await _store?.restore();
+    // a purchase found goes on through _purchased, which ends the wait; nothing found would leave the buttons off
+    String error;
+    try {
+      if (await store.restore()) return;
+      error = 'Belum ada langganan di akun Google Play ini.';
+    } catch (_) {
+      error = 'Google Play belum bisa dibuka. Coba lagi.';
+    }
+    if (!isClosed) emit(state.copyWith(busy: false, error: error));
   }
 
   /// A computer: the subscription was bought on the phone.
