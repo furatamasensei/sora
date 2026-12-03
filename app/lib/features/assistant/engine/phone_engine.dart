@@ -209,7 +209,8 @@ class PhoneEngine extends Engine {
       });
     }
     notifyListeners();
-    PhoneCommandStart(env: sessionEnv(session), tools: jsonEncode(_tools.specs)).sendSignalToRust();
+    // APP_LANG: the voice-setup lines follow the app's language
+    PhoneCommandStart(env: '${sessionEnv(session)}\nAPP_LANG=${engineTexts.localeName}', tools: jsonEncode(_tools.specs)).sendSignalToRust();
     PhoneCommandEar(on: !b.connected).sendSignalToRust();
     if (glassesEnabled) unawaited(b.start());
   }

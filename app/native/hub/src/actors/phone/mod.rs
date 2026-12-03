@@ -249,6 +249,8 @@ const BUILT_ENV: &str = include_str!("../../../phone.env");
 fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx: Receiver<Cmd>) -> Result<(), String> {
     let dir = data_dir();
     let _ = std::fs::remove_file(dir.join("sora.env")); // an older build kept pasted API keys here
+    // the app's language at start (the voice-setup lines); shortcut: a language switched later shows on the next start
+    let lang = env.lines().rev().find_map(|l| l.strip_prefix("APP_LANG=")).unwrap_or("id").to_string();
     let env = format!("{}\n{env}", sora_core::pairing::on_server(BUILT_ENV)); // later lines win: the session's keys
     let cfg = match sora_core::parse_config(&env) {
         Ok(c) => c,
@@ -397,7 +399,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             continue;
         }
         let step = enroll.as_ref().map(|e| e.len());
-        let lines = enroll_lines(&agent.cfg.wake);
+        let lines = enroll_lines(&agent.cfg.wake, &lang);
         with_view(|v| {
             v.enroll_step = step.map_or(0, |n| n as u32 + 1);
             v.enroll_line = step.map_or(String::new(), |n| lines[n.min(ENROLL_TAKES - 1)].clone());

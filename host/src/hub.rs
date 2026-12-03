@@ -675,7 +675,7 @@ impl Hub {
                     assistant::Stt::Api(e) => format!("{} · {}", e.provider, e.model),
                 };
                 let tts = a.cfg.tts.as_ref().map_or("NONE".to_string(), |e| format!("{} · {}", e.provider, e.model));
-                let lines = assistant::enroll_lines(&wake);
+                let lines = assistant::enroll_lines(&wake, "id") /* shortcut: desktop has no app language yet */;
                 AiView {
                     missing: vec![],
                     env_path: assistant::ENV_PATH.into(),

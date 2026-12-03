@@ -90,8 +90,23 @@ class _ChatViewState extends State<ChatView> {
     _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
   }
 
+  ChatCubit? _chat;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _chat = context.read<ChatCubit>();
+    // another page opened over the chat: voice mode ends, as when leaving the app (ModalRoute.of rebuilds on it)
+    if (ModalRoute.of(context)?.isCurrent == false && context.read<ChatCubit>().state.voice) _stopVoice();
+  }
+
   @override
   void dispose() {
+    // the chat itself left (no context lookups in dispose)
+    if (_chat case final c? when c.state.voice) {
+      c.stop();
+      c.setVoice(false);
+    }
     _scroll.dispose();
     _away.dispose();
     super.dispose();

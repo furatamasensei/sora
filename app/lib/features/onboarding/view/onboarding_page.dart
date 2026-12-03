@@ -29,7 +29,6 @@ const _permClip = {
   'Baca notifikasi (pesan)': 'notif_read',
   'Kontak': 'contacts',
   'Telepon': 'phone',
-  'Kalender': 'calendar',
   'Tampil di atas app lain': 'overlay',
 };
 

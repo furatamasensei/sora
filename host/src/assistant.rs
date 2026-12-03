@@ -784,7 +784,7 @@ impl Worker {
                 // A take counts only if it says the sentence on screen: coughs and other people talking
                 // never advance the setup. The sentence is the prompt, which steers Whisper's spelling of
                 // the wake word ("sora", not "semuanya"); non-voice noise never gets here (hub's voice gate).
-                let line = enroll_lines(&self.agent.cfg.wake)[self.takes.len().min(ENROLL_TAKES - 1)].clone();
+                let line = enroll_lines(&self.agent.cfg.wake, "id")[self.takes.len().min(ENROLL_TAKES - 1)].clone();
                 let heard = transcribe(&self.whisper, &self.http, &self.agent.cfg, &pcm, Some(&line))?;
                 publish_heard();
                 if !sora_core::text::said(&heard, &line) {
