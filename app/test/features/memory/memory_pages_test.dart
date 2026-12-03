@@ -12,7 +12,8 @@ import '../../support/memory_server.dart';
 Future<MemoryRepository> pump(WidgetTester t, Widget page, {MemoryStore? store}) async {
   store ??= MemoryStore();
   final repo = MemoryRepository(memoryApi(store));
-  await repo.prefetch();
+  // dio waits on a timer: outside a pump the widget test's fake clock never fires it
+  await t.runAsync(repo.prefetch);
   await t.pumpWidget(
     RepositoryProvider.value(
       value: repo,
