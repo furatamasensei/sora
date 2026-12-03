@@ -233,6 +233,9 @@ pub struct Agent {
     names: std::collections::HashMap<String, String>,
     /// A ```plan / ```file block to append to this turn's final reply (kept in the stored reply too).
     tail: Option<String>,
+    /// The owner's custom instructions, "boleh mengingat" switch and remembered facts; read again every turn so a
+    /// change in the app applies to the next message.
+    memory: crate::memory::Context,
 }
 
 /// One conversation lifted out of the agent (the assistant card's own talk runs meanwhile), put back whole.
@@ -255,7 +258,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None, installed_at: None, plan: None, names: Default::default(), tail: None }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None, installed_at: None, plan: None, names: Default::default(), tail: None, memory: Default::default() }
     }
 
     /// The last reply as `/sessions` keeps it (secrets read from notes as `[rahasia]`): what may leave the device
@@ -333,6 +336,8 @@ impl Agent {
         self.attached = None;
         self.file = None;
         self.title = None;
+        // a new talk reads the account's instructions and facts again on its first turn
+        self.memory = Default::default();
         // a new conversation asks what is installed again: a tool installed in the Integrasi page shows up next talk
         self.installed = None;
     }
@@ -366,6 +371,48 @@ impl Agent {
             },
             sys = host.sysinfo(),
         )
+    }
+
+    /// Whether the `ingat` tool is offered: signed in to Sora, and the owner has not turned remembering off.
+    fn remember_enabled(&self) -> bool {
+        crate::memory::memories_url(&self.cfg).is_some() && self.memory.remember
+    }
+
+    /// The owner's own instructions for how Sora should answer; an empty field has no effect.
+    fn instructions_block(&self) -> String {
+        if crate::memory::memories_url(&self.cfg).is_none() {
+            return String::new(); // instructions live on the account; own-key devices have none
+        }
+        let mut s = String::new();
+        if !self.memory.about.is_empty() {
+            s.push_str(&format!("\nTentang pengguna (katanya sendiri): {}", self.memory.about));
+        }
+        if !self.memory.style.is_empty() {
+            s.push_str(&format!("\nCara menjawab yang pengguna minta: {}", self.memory.style));
+        }
+        s
+    }
+
+    /// The remembered facts, when the owner allows it; each line's id lets the model update or forget it.
+    fn memory_block(&self) -> String {
+        if !self.remember_enabled() {
+            return String::new();
+        }
+        match crate::memory::prompt_list(&self.memory.facts) {
+            Some(list) => format!("\nHal yang kamu ingat tentang pengguna dari obrolan sebelumnya (id di kurung siku dipakai untuk update/forget):\n{list}"),
+            None => String::new(),
+        }
+    }
+
+    /// The tools this turn offers: everything, minus `ingat` when the owner turned remembering off.
+    fn tools_spec(&self, host: &dyn Host) -> Value {
+        let mut specs = tools::specs(&self.cfg, host, self.installed.as_deref());
+        if !self.remember_enabled() {
+            if let Some(list) = specs.as_array_mut() {
+                list.retain(|t| t["function"]["name"] != crate::memory::TOOL);
+            }
+        }
+        specs
     }
 
     fn system_prompt(&self) -> String {
@@ -439,8 +486,18 @@ impl Agent {
              Jawaban akhir dibacakan dengan suara: ringkas, tanpa tabel atau daftar panjang.\n\
              Kalau tool gagal (hasilnya diawali ERROR): bilang singkat dengan bahasa sehari-hari, mis. \"Data \
              keuanganmu lagi nggak bisa dibuka, coba lagi nanti ya.\" JANGAN sebut kode error, status HTTP, URL, nama \
-             server/layanan atau istilah teknis lain, dan jangan ulang tool yang sama dalam satu jawaban.{integrations}",
+             server/layanan atau istilah teknis lain, dan jangan ulang tool yang sama dalam satu jawaban.{ingat}{instruksi}{memori}{integrations}",
             wake = capitalize(&self.cfg.wake),
+            ingat = if self.remember_enabled() {
+                "\n- ingat untuk menyimpan fakta tentang pengguna secara otomatis saat ia menyebut hal yang berguna di \
+                 obrolan lain (nama atau panggilan, selera, orang terdekat, kebiasaan, rencana berulang): panggil \
+                 langsung tanpa bertanya, lalu sebut singkat (\"aku ingat ya\"). Perbarui fakta yang berubah dengan \
+                 update dan lupakan yang salah dengan forget. JANGAN simpan sandi, PIN, nomor kartu, atau ⟦rahasia-N⟧."
+            } else {
+                ""
+            },
+            instruksi = self.instructions_block(),
+            memori = self.memory_block(),
         )
     }
 
@@ -461,7 +518,7 @@ impl Agent {
             messages.push(json!({"role": "system", "content": n}));
         }
         let llm = &self.cfg.llm;
-        let mut body = json!({"model": llm.model, "messages": messages, "tools": tools::specs(&self.cfg, host, self.installed.as_deref())});
+        let mut body = json!({"model": llm.model, "messages": messages, "tools": self.tools_spec(host)});
         if let Some(t) = force {
             body["tool_choice"] = json!({"type": "function", "function": {"name": t}});
         }
@@ -748,6 +805,10 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
             self.installed = crate::integrations::installed_ids(&self.cfg, http).ok();
             self.installed_at = Some(Instant::now());
         }
+        // the owner's instructions, switch and facts: read every turn, so an edit in the app applies to this message
+        if let Some(m) = crate::memory::context(&self.cfg, http) {
+            self.memory = m;
+        }
         self.ended = false;
         let mark = self.history.len();
         let mut text = text;
@@ -767,7 +828,7 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
         // a slash command: its tool first when this device has it, else Sora is told (on this turn only)
         let (mut force, note) = match crate::slash::parse(&text) {
             Some((c, _)) => {
-                let offered = |t: &str| tools::specs(&self.cfg, host, self.installed.as_deref()).as_array().is_some_and(|a| a.iter().any(|s| s["function"]["name"] == t));
+                let offered = |t: &str| self.tools_spec(host).as_array().is_some_and(|a| a.iter().any(|s| s["function"]["name"] == t));
                 match c.tool {
                     Some(t) if offered(t) => (Some(t), Some(format!("Perintah /{}: {}.", c.name, c.hint))),
                     Some(_) => (None, Some(format!("Perintah /{}: fitur ini tidak ada di perangkat ini; bilang ke pengguna dengan singkat bahwa ini hanya bisa dari HP.", c.name))),
@@ -1156,6 +1217,66 @@ mod tests {
             "LLM_PROVIDER=X\nX_BASE_URL=u\nX_API_KEY=k\nX_MODEL=m\nSTT_PROVIDER=X\nX_STT_MODEL=s\nTAVILY_API_KEY=t\nLOKASI=Nganjuk\nWAKE_WORD=sora\n",
         )
         .unwrap()
+    }
+
+    fn signed_in_cfg() -> Config {
+        let mut c = cfg();
+        c.llm.url = format!("{}/v1/x", crate::pairing::SERVER);
+        c
+    }
+
+    fn fact(id: &str, text: &str) -> crate::memory::Fact {
+        crate::memory::Fact { id: id.into(), text: text.into(), created: 1 }
+    }
+
+    fn tool_names(a: &Agent) -> Vec<String> {
+        a.tools_spec(&FakeHost::default()).as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap().to_string()).collect()
+    }
+
+    #[test]
+    fn prompt_carries_the_owners_instructions_and_facts() {
+        let mut a = Agent::new(signed_in_cfg());
+        a.memory = crate::memory::Context {
+            about: "Aku Donny, tinggal di Nganjuk.".into(),
+            style: "Jawab singkat dan pakai bahasa santai.".into(),
+            remember: true,
+            facts: vec![fact("f1", "suka kopi tanpa gula")],
+        };
+        let p = a.system_prompt();
+        assert!(p.contains("Tentang pengguna (katanya sendiri): Aku Donny, tinggal di Nganjuk."));
+        assert!(p.contains("Cara menjawab yang pengguna minta: Jawab singkat dan pakai bahasa santai."));
+        assert!(p.contains("[f1] suka kopi tanpa gula"));
+        assert!(p.contains("ingat untuk menyimpan fakta"));
+        assert!(tool_names(&a).contains(&"ingat".to_string()));
+    }
+
+    #[test]
+    fn remembering_off_drops_the_facts_the_tool_and_its_line_but_keeps_the_instructions() {
+        let mut a = Agent::new(signed_in_cfg());
+        a.memory = crate::memory::Context {
+            about: "Aku Donny.".into(),
+            style: String::new(),
+            remember: false,
+            facts: vec![fact("f1", "suka kopi tanpa gula")],
+        };
+        let p = a.system_prompt();
+        assert!(!p.contains("suka kopi") && !p.contains("Hal yang kamu ingat"), "no facts");
+        assert!(!p.contains("ingat untuk menyimpan fakta"), "no line about a tool that is not offered");
+        assert!(p.contains("Aku Donny."), "instructions still apply");
+        assert!(!tool_names(&a).contains(&"ingat".to_string()));
+    }
+
+    #[test]
+    fn prompt_has_no_empty_memory_sections() {
+        let a = Agent::new(signed_in_cfg());
+        let p = a.system_prompt();
+        assert!(!p.contains("Tentang pengguna") && !p.contains("Hal yang kamu ingat"), "nothing set, nothing shown");
+        assert!(tool_names(&a).contains(&"ingat".to_string()), "remembering is on by default");
+        // own provider keys: there is no account to remember in, so no tool and no injected memory
+        let mut own = Agent::new(cfg());
+        own.memory = crate::memory::Context { about: "Aku Donny.".into(), style: "Singkat.".into(), remember: true, facts: vec![fact("f1", "x")] };
+        assert!(!tool_names(&own).contains(&"ingat".to_string()));
+        assert!(!own.system_prompt().contains("Tentang pengguna"));
     }
 
     #[test]

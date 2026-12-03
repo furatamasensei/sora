@@ -16,6 +16,7 @@ pub mod integrations;
 pub mod lists;
 pub mod llm_stream;
 pub mod memos;
+pub mod memory;
 pub mod net;
 pub mod page;
 pub mod pairing;
