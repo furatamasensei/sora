@@ -74,8 +74,8 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 2. **Given** the panel, **When** the owner taps expand, **Then** it fills the screen; back returns to the chat at the same place.
 3. **Given** the panel, **When** the owner taps open, **Then** the file opens in the Google Sheets app or browser.
 4. **Given** the owner edits a cell in the panel, **When** they finish typing, **Then** the value is saved to the file and the saved indicator shows it; a failed save keeps the old value and says so plainly.
-6. **Given** a cell holds a formula, **When** the owner views it, **Then** the panel shows its computed value, and editing it replaces the formula only after the owner confirms that.
-5. **Given** the owner closes the panel, **When** they scroll back later, **Then** a compact file row lets them open it again.
+5. **Given** a cell holds a formula, **When** the owner views it, **Then** the panel shows its computed value, and editing it replaces the formula only after the owner confirms that.
+6. **Given** the owner closes the panel, **When** they scroll back later, **Then** a compact file row lets them open it again.
 
 ---
 
