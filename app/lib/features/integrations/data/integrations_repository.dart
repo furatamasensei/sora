@@ -8,17 +8,20 @@ const driveFileScope = 'https://www.googleapis.com/auth/drive.file';
 const spreadsheetsScope = 'https://www.googleapis.com/auth/spreadsheets';
 const gmailSendScope = 'https://www.googleapis.com/auth/gmail.send';
 
+/// Lists the whole Drive (names and links, never contents): restricted, so a public release needs Google's verification.
+const driveMetadataScope = 'https://www.googleapis.com/auth/drive.metadata.readonly';
+
 /// Asked beside the tool's scope: the server reads the Google account from the id_token they produce.
 const identityScopes = ['openid', 'email'];
 
 /// Each tool asks Google for its own permissions only (FR-003). Docs and Drive work on the app's own files with
-/// drive.file; Sheets also edits the owner's existing spreadsheets (specs/012), and files new ones into the Sora
+/// drive.file, and Drive also lists the user's whole Drive; Sheets also edits the owner's existing spreadsheets (specs/012), and files new ones into the Sora
 /// folder through Drive.
 const integrationScopes = {
   'calendar': [calendarScope],
   'sheets': [spreadsheetsScope, driveFileScope],
   'docs': [driveFileScope],
-  'drive': [driveFileScope],
+  'drive': [driveFileScope, driveMetadataScope],
   'gmail': [gmailSendScope],
 };
 

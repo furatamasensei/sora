@@ -35,7 +35,7 @@ void main() {
       // the owner's existing spreadsheets need spreadsheets; drive.file files the ones Sora creates (specs/012 FR-011)
       ('sheets', [spreadsheetsScope, driveFileScope]),
       ('docs', [driveFileScope]),
-      ('drive', [driveFileScope]),
+      ('drive', [driveFileScope, driveMetadataScope]),
       ('gmail', [gmailSendScope]),
     ]) {
       google.asked.clear();
