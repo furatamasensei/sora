@@ -143,11 +143,7 @@ class _Total extends StatelessWidget {
         spacing: 8,
         children: [
           Text(label, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(context.money(value), style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
-          ),
+          MoneyText(value, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
         ],
       ),
     );

@@ -103,7 +103,8 @@ abstract class Engine extends ChangeNotifier {
   };
 
   /// The permissions still to ask for, in onboarding order (hardware that isn't there is never asked about).
-  List<String> get setupSteps => [for (final e in permissions.entries) if (!e.value) e.key];
+  /// Google Calendar is not among them: it is an integration, connected from the Integrations page when wanted.
+  List<String> get setupSteps => [for (final e in permissions.entries) if (!e.value && e.key != 'Kalender') e.key];
   Future<void> refreshPermissions();
   Future<void> grant(String name);
 

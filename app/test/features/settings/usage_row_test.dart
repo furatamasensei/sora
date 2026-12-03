@@ -11,6 +11,7 @@ class MockRepo extends Mock implements SubscriptionRepository {}
 Future<void> pump(WidgetTester t, Quota? q) async {
   final repo = MockRepo();
   when(() => repo.quota()).thenAnswer((_) async => q);
+  when(() => repo.last).thenReturn(ValueNotifier(q)); // prefetched at launch
   await t.pumpWidget(
     RepositoryProvider<SubscriptionRepository>.value(
       value: repo,
@@ -34,6 +35,13 @@ void main() {
     expect(t.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, closeTo(0.37, 1e-9));
     expect(find.textContaining(r'$'), findsNothing);
     expect(find.textContaining('Rp'), findsNothing);
+    expect(find.text('Terisi lagi 31 Des'), findsOneWidget, reason: 'the day it fills again, not an amount');
+  });
+
+  testWidgets('nearly used up: the bar and number warn', (t) async {
+    await pump(t, Quota(active: true, percent: 92, reset: DateTime(2026, 12, 31)));
+    final scheme = Theme.of(t.element(find.text('92%'))).colorScheme;
+    expect(t.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).color, scheme.error);
   });
 
   testWidgets('no paid period (team account) or no reply: no row', (t) async {

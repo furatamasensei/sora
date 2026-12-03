@@ -93,7 +93,7 @@ void main() {
       ),
     );
     expect(find.text('Pemasukan'), findsWidgets);
-    expect(find.text('Rp8.000.000'), findsOneWidget);
+    expect(find.bySemanticsLabel('Rp8.000.000'), findsOneWidget);
     expect(find.text('Arus kas'), findsOneWidget);
     expect(find.textContaining('lewat anggaran'), findsOneWidget);
     await t.tap(find.widgetWithText(Tab, 'Transaksi'));

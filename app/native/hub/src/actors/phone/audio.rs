@@ -2,7 +2,7 @@
 use crate::actors::barge::{mix, Queue};
 use ndk::audio::{AudioCallbackResult, AudioDirection, AudioFormat, AudioStream, AudioStreamBuilder};
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -139,20 +139,32 @@ fn device() -> Result<Arc<Mutex<Vec<Arc<Queue>>>>, String> {
 
 pub struct Out;
 
+/// The last sound opened, and the bytes written to it (see `played`).
+static LAST: Mutex<Option<(Arc<Queue>, Arc<AtomicUsize>)>> = Mutex::new(None);
+
+/// Bytes of the last opened sound the speaker has played: written minus still queued.
+pub(super) fn played() -> usize {
+    LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, |(q, w)| {
+        w.load(Ordering::Relaxed).saturating_sub(q.q.lock().unwrap_or_else(|e| e.into_inner()).len() * 2)
+    })
+}
+
 impl Speaker for Out {
     fn open(&self) -> Result<Box<dyn Sink>, String> {
-        let q = Arc::new(Queue::default());
+        let (q, w) = (Arc::new(Queue::default()), Arc::new(AtomicUsize::new(0)));
         device()?.lock().map_err(|e| e.to_string())?.push(q.clone());
-        Ok(Box::new(OutSink(q)))
+        *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some((q.clone(), w.clone()));
+        Ok(Box::new(OutSink(q, w)))
     }
 }
 
 /// One sound on the speaker stream; dropped (finished or cancelled) it leaves the mix.
-struct OutSink(Arc<Queue>);
+struct OutSink(Arc<Queue>, Arc<AtomicUsize>);
 
 impl Sink for OutSink {
     fn write(&mut self, pcm: &[u8]) -> bool {
         self.0.q.lock().unwrap_or_else(|e| e.into_inner()).extend(pcm.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])));
+        self.1.fetch_add(pcm.len() / 2 * 2, Ordering::Relaxed);
         true
     }
 

@@ -150,8 +150,8 @@ pub fn specs(installed: &[String]) -> Vec<Value> {
         writes.push((DOCS_APPEND, "append text to a document Sora created", json!({"id": "string", "text": "string"})));
     }
     if on(DRIVE) {
-        v.push(f(DRIVE_LIST, "List every file Sora saved or opened in the user's Drive (spreadsheets, documents, Drive files), newest first.",
-            json!({"type": "object", "properties": {}})));
+        v.push(f(DRIVE_LIST, "List the files in the user's whole Google Drive (their own and Sora's), most recently changed first; `name` finds files whose name contains it. To read a spreadsheet found here, sheets_open it with its id first. `drive: \"reconnect\"` in the result: the user must reconnect Drive in Integrasi to list their whole Drive.",
+            json!({"type": "object", "properties": {"name": s("Part of the file name to look for (optional).")}})));
         writes.push((DRIVE_SAVE, "save a to-do attachment into Drive", json!({"list": "string", "item": "number or text", "sub": "optional", "lampiran": "optional attachment name", "name": "optional file name"})));
     }
     if on(GMAIL) {
@@ -228,7 +228,11 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
         DOCS_CREATE => tool("/integrations/docs", json!({"title": arg("title"), "text": arg("text")})),
         DOCS_APPEND => tool(&format!("/integrations/docs/{}/text", file_id(&arg("id"))?), json!({"text": arg("text")})),
         DOCS_READ => read(cfg, http, &format!("{base}/integrations/docs/{}", file_id(&arg("id"))?)),
-        DRIVE_LIST => read(cfg, http, &format!("{base}/integrations/drive")),
+        DRIVE_LIST => {
+            let name = arg("name");
+            let q = if name.is_empty() { String::new() } else { format!("?name={}", crate::net::encode(&name)) };
+            read(cfg, http, &format!("{base}/integrations/drive{q}"))
+        }
         DRIVE_SAVE => {
             let notes = notes_url(cfg).ok_or("Drive hanya bisa dipakai saat masuk ke akun Sora")?;
             let tz = host.now().map_or(7 * 3600, |(_, o, _)| o);
@@ -469,6 +473,16 @@ mod tests {
         assert!(is_write("kalender", &json!({"action": "delete"}), &inst));
         assert!(!is_write("kalender", &json!({"action": "add"}), &["sheets".to_string()]), "Agenda only: no plan needed");
         assert!(is_write("gmail_send", &json!({}), &[]) && !is_write("sheets_open", &json!({}), &inst));
+    }
+
+    #[test]
+    fn drive_list_looks_a_name_up_in_the_whole_drive() {
+        let srv = Srv::default();
+        let h = crate::tools::tests::FakeHost::default();
+        run(&signed_in(), &srv, &h, "drive_list", &json!({"name": "NGJ-TCR Mr Donny"})).unwrap();
+        assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{}/integrations/drive?name=NGJ-TCR+Mr+Donny", crate::pairing::SERVER));
+        run(&signed_in(), &srv, &h, "drive_list", &json!({})).unwrap();
+        assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{}/integrations/drive", crate::pairing::SERVER));
     }
 
     #[test]

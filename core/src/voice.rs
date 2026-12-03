@@ -17,17 +17,34 @@ pub const PART: usize = protocol::MIC_RATE as usize * 3 / 2;
 
 pub const ENROLL_TAKES: usize = 5;
 
-/// What the owner reads aloud for each enrollment take. Indonesian on purpose: the same string is Whisper's prompt
-/// and the exact-words check, so translating only the screen would make every take fail.
-pub fn enroll_lines(wake: &str) -> [String; ENROLL_TAKES] {
-    [
+/// What the owner reads aloud for each enrollment take, in the app's language (`lang`: "id", "en", "pt"; any
+/// other reads English). The same string is Whisper's prompt and the exact-words check, so the screen and the
+/// check always use this one line.
+pub fn enroll_lines(wake: &str, lang: &str) -> [String; ENROLL_TAKES] {
+    match lang {
         // A lone short word is hard for Whisper to catch; "hai sora" is still the wake phrase.
-        format!("hai {wake}"),
-        format!("{wake}, ini apa?"),
-        format!("{wake}, cari kafe terdekat"),
-        format!("{wake}, terjemahkan tulisan ini"),
-        format!("{wake}, gimana cuaca hari ini?"),
-    ]
+        "id" => [
+            format!("hai {wake}"),
+            format!("{wake}, ini apa?"),
+            format!("{wake}, cari kafe terdekat"),
+            format!("{wake}, terjemahkan tulisan ini"),
+            format!("{wake}, gimana cuaca hari ini?"),
+        ],
+        "pt" => [
+            format!("oi {wake}"),
+            format!("{wake}, o que é isso?"),
+            format!("{wake}, encontre o café mais próximo"),
+            format!("{wake}, traduza este texto"),
+            format!("{wake}, como está o tempo hoje?"),
+        ],
+        _ => [
+            format!("hey {wake}"),
+            format!("{wake}, what is this?"),
+            format!("{wake}, find the nearest cafe"),
+            format!("{wake}, translate this text"),
+            format!("{wake}, how is the weather today?"),
+        ],
+    }
 }
 
 /// The model: (row-major frames x MELS) features in, raw embedding out.

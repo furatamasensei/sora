@@ -77,9 +77,20 @@ class DashCard extends StatelessWidget {
 
 /// A headline number with its change against the period before.
 class StatTile extends StatelessWidget {
-  const StatTile({super.key, required this.label, required this.value, this.change, this.goodWhenUp = true, this.info});
+  const StatTile({
+    super.key,
+    required this.label,
+    this.value = '',
+    this.amount,
+    this.change,
+    this.goodWhenUp = true,
+    this.info,
+  });
   final String label;
   final String value;
+
+  /// A Rupiah amount instead of [value]: written out, or shortened when the tile is narrow (`MoneyText`).
+  final num? amount;
   final double? change;
   final bool goodWhenUp;
   final String? info;
@@ -115,11 +126,10 @@ class StatTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-          ),
+          if (amount case final a?)
+            MoneyText(a, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600))
+          else
+            Text(value, maxLines: 1, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           Row(
             children: [
@@ -641,18 +651,11 @@ class NeedWantBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Expanded(child: Text(p.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodyMedium)),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '${(p.$1 / total * 100).round()}%  ',
-                      style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                    ),
-                  ),
+                Text(
+                  '${(p.$1 / total * 100).round()}%  ',
+                  style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                 ),
-                Flexible(
-                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(context.money(p.$1), style: t.textTheme.bodyMedium)),
-                ),
+                Flexible(child: MoneyText(p.$1, style: t.textTheme.bodyMedium)),
               ],
             ),
           ),
@@ -680,7 +683,7 @@ class MiniTable extends StatelessWidget {
               : Flexible(
                   child: Padding(
                     padding: const EdgeInsets.only(left: 12),
-                    child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: c),
+                    child: Align(alignment: Alignment.centerRight, child: c),
                   ),
                 ),
       ],

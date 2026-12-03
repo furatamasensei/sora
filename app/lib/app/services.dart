@@ -15,11 +15,13 @@ import '../features/assistant/engine/desktop_engine.dart';
 import '../features/assistant/engine/engine.dart';
 import '../features/assistant/engine/phone_engine.dart';
 import '../features/assistant/phone_tools/phone_tools.dart';
+import '../features/automations/data/automations_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/google_auth.dart';
 import '../features/calendar/data/calendar_repository.dart';
 import '../features/glasses/data/glasses_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
+import '../features/memory/data/memory_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/notes/data/notes_repository.dart';
@@ -38,8 +40,10 @@ class Services {
     required this.integrations,
     required this.settings,
     required this.todo,
+    required this.automations,
     required this.agenda,
     required this.notes,
+    required this.memory,
     required this.finance,
     required this.sessions,
     required this.glasses,
@@ -65,11 +69,13 @@ class Services {
       calendar: calendar,
       integrations: integrations,
       settings: settings,
+      automations: AutomationsRepository(api),
       todo: TodoRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       agenda: AgendaRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       notes: NotesRepository(api),
+      memory: MemoryRepository(api),
       finance: FinanceRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       glasses: GlassesRepository(api),
@@ -98,8 +104,10 @@ class Services {
   final IntegrationsRepository integrations;
   final SettingsSyncRepository settings;
   final TodoRepository todo;
+  final AutomationsRepository automations;
   final AgendaRepository agenda;
   final NotesRepository notes;
+  final MemoryRepository memory;
   final FinanceRepository finance;
   final GlassesRepository glasses;
   final SessionsRepository sessions;

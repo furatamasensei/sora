@@ -5,8 +5,9 @@ use std::collections::VecDeque;
 
 const FRAME: usize = MIC_RATE as usize / 50; // 20 ms
 const START_FRAMES: usize = 4; // 80 ms of voice opens an utterance
-const END_FRAMES: usize = 40; // 800 ms of silence closes it (submit)
-const HELD_END_FRAMES: usize = 75; // 1.5 s for a held turn (`hold`)
+// 1.5 s of silence closes it (submit): at 800 ms the owner felt rushed, a breath mid-thought sent the sentence
+const END_FRAMES: usize = 75;
+const HELD_END_FRAMES: usize = 100; // 2 s for a held turn (`hold`)
 const KEEP_TAIL_FRAMES: usize = 10; // keep 200 ms of the trailing silence so the last word isn't clipped
 const PRE_ROLL: usize = MIC_RATE as usize * 3 / 10; // 300 ms before the trigger, catches the first syllable
 const MAX: usize = MIC_RATE as usize * 15;
@@ -133,11 +134,12 @@ mod tests {
         assert!(v.push(&noise(S)).is_empty());
         assert!(v.push(&tone(S)).is_empty());
         assert!(v.speaking());
-        let u = v.push(&noise(S * 12 / 10));
+        assert!(v.push(&noise(S)).is_empty(), "a 1 s breath does not end the turn");
+        let u = v.push(&noise(S * 6 / 10));
         assert_eq!(u.len(), 1);
         let secs = u[0].pcm.len() as f32 / S as f32;
         assert!((1.3..1.6).contains(&secs), "{secs}"); // ~0.3 pre-roll + 1.0 voice + 0.2 tail
-        assert!((u[0].tail_secs - 0.8).abs() < 0.05);
+        assert!((u[0].tail_secs - 1.5).abs() < 0.05);
         assert!(!v.speaking());
     }
 
@@ -158,7 +160,7 @@ mod tests {
         assert!(u[0].pcm.len() <= MAX + FRAME);
     }
 
-    /// After cutting Sora off the owner keeps talking: a 1 s pause must not end that turn (seen on the phone:
+    /// After cutting Sora off the owner keeps talking: a 1.7 s pause must not end that turn (seen on the phone:
     /// "Ayo, sora" went out alone and the rest of the sentence came as a second command).
     #[test]
     fn held_turn_survives_a_pause() {
@@ -166,12 +168,12 @@ mod tests {
         v.push(&noise(S));
         v.push(&tone(S));
         v.hold();
-        assert!(v.push(&noise(S)).is_empty(), "a 1 s pause ends a normal turn, not a held one");
+        assert!(v.push(&noise(S * 17 / 10)).is_empty(), "a 1.7 s pause ends a normal turn, not a held one");
         v.push(&tone(S));
         let u = v.push(&noise(S * 2));
         assert_eq!(u.len(), 1, "one turn with both halves");
         assert!(u[0].pcm.len() > S * 3, "{}", u[0].pcm.len());
         v.push(&tone(S));
-        assert_eq!(v.push(&noise(S)).len(), 1, "the next turn ends at the normal pause again");
+        assert_eq!(v.push(&noise(S * 17 / 10)).len(), 1, "the next turn ends at the normal pause again");
     }
 }

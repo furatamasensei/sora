@@ -19,6 +19,16 @@ void main() {
     expect(tools[1].needsReconnect, isFalse, reason: 'a tool that is not installed cannot need reconnecting');
   });
 
+  test('prefetch keeps the tools in memory, so the page opens without loading', () async {
+    final server = FakeServer(allTools(installed: {'calendar': true}));
+    final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: FakeGoogle());
+    expect(repo.snapshot, isNull);
+    await repo.prefetch();
+    expect(repo.snapshot!.first.installed, isTrue);
+    repo.forget();
+    expect(repo.snapshot, isNull, reason: 'signed out: nothing of the account stays');
+  });
+
   test('load is null when the server cannot be reached', () async {
     final server = FakeServer(allTools())..fail = true;
     final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: FakeGoogle());
@@ -35,7 +45,7 @@ void main() {
       // the owner's existing spreadsheets need spreadsheets; drive.file files the ones Sora creates (specs/012 FR-011)
       ('sheets', [spreadsheetsScope, driveFileScope]),
       ('docs', [driveFileScope]),
-      ('drive', [driveFileScope]),
+      ('drive', [driveFileScope, driveMetadataScope]),
       ('gmail', [gmailSendScope]),
     ]) {
       google.asked.clear();

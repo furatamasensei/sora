@@ -10,7 +10,8 @@ pub fn wake_match(text: &str, wake: &str) -> Option<String> {
             .map(|c| if c.is_alphanumeric() { c } else { ' ' })
             .collect::<String>()
             .split_whitespace()
-            .map(String::from)
+            // one greeting in any language: "hai sora" answers an English "hey sora" / "hi sora"
+            .map(|w| if matches!(w, "hai" | "hay" | "hei" | "hey" | "hi") { "hai".into() } else { String::from(w) })
             .collect()
     };
     let (t, w) = (norm(text), norm(wake));
@@ -81,7 +82,7 @@ pub fn is_filler(text: &str) -> bool {
 
 /// Replies are written for the screen (markdown, links); read aloud only the words.
 pub fn plain_for_speech(t: &str) -> String {
-    without_ui(t)
+    spoken_rupiah(&without_ui(t))
         .lines()
         .map(|l| l.trim_start_matches(|c: char| c == '#' || c == '-' || c == '>' || c.is_whitespace()))
         .filter(|l| !l.is_empty() && !l.starts_with("http"))
@@ -89,6 +90,66 @@ pub fn plain_for_speech(t: &str) -> String {
         .collect::<Vec<_>>()
         .join(". ")
         .replace("..", ".")
+}
+
+/// A rupiah amount from a tool argument: a number, or words as said ("500 juta", "1,5 miliar", "500rb",
+/// "Rp2.500.000"). Models miscount zeros on big amounts (500 triliun came as 500000000000000000), so the
+/// tools take the words and count here.
+pub fn rupiah(v: &serde_json::Value) -> Option<u64> {
+    if let Some(n) = v.as_f64() {
+        return (n >= 0.0).then(|| n.round() as u64);
+    }
+    let s = v.as_str()?.to_lowercase().replace("rp", "");
+    let s = s.trim();
+    let end = s.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == ',')).unwrap_or(s.len());
+    let (num, unit) = (&s[..end], s[end..].trim().trim_end_matches('.'));
+    let scale: f64 = match unit {
+        "" => 1.0,
+        "rb" | "ribu" | "k" => 1e3,
+        "jt" | "juta" => 1e6,
+        "m" | "miliar" | "milyar" => 1e9,
+        "t" | "triliun" => 1e12,
+        _ => return None,
+    };
+    // "1,5" / "1.5" before a scale word is a fraction; anything else with separators is digit grouping
+    let parts: Vec<&str> = num.split(['.', ',']).collect();
+    let value: f64 = if scale > 1.0 && parts.len() == 2 && parts[1].len() <= 2 {
+        format!("{}.{}", parts[0], parts[1]).parse().ok()?
+    } else {
+        parts.concat().parse().ok()?
+    };
+    Some((value * scale).round() as u64)
+}
+
+/// Big rupiah amounts in words, the way a person says them: "Rp500.000.000.000.000" → "500 triliun rupiah",
+/// "Rp2,500,000" → "2.5 million rupiah" (dots group Indonesian text, commas English). Read digit by digit group,
+/// the voice said "lima ratus juta juta triliun".
+fn spoken_rupiah(t: &str) -> String {
+    let mut out = String::new();
+    let mut rest = t;
+    while let Some(i) = rest.find("Rp") {
+        out.push_str(&rest[..i]);
+        let after = rest[i + 2..].trim_start();
+        let len = after.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == ',')).unwrap_or(after.len());
+        let num = after[..len].trim_end_matches(['.', ',']);
+        let sep = if num.contains('.') { '.' } else { ',' };
+        let groups: Vec<&str> = num.split(sep).collect();
+        let grouped = (3..=6).contains(&groups.len()) && groups[1..].iter().all(|g| g.len() == 3) && (1..=3).contains(&groups[0].len());
+        if !grouped || groups[0].chars().any(|c| !c.is_ascii_digit()) {
+            out.push_str("Rp");
+            rest = &rest[i + 2..];
+            continue;
+        }
+        let words: [&str; 4] = if sep == '.' { ["juta", "miliar", "triliun", "ribu triliun"] } else { ["million", "billion", "trillion", "quadrillion"] };
+        let k = groups.len() - 3; // 3 groups = juta
+        let int: String = groups[..groups.len() - 2 - k].concat();
+        let frac: String = groups[groups.len() - 2 - k..].concat().trim_end_matches('0').chars().take(2).collect();
+        let n = if frac.is_empty() { int } else { format!("{int}{}{frac}", if sep == '.' { ',' } else { '.' }) };
+        out.push_str(&format!("{n} {} rupiah", words[k]));
+        rest = &after[num.len()..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The text without its ```openui UI blocks (shown in the chat, never spoken); an unclosed one runs to the end.
@@ -151,6 +212,28 @@ mod tests {
         assert_eq!(wake_match("eh surah", s).as_deref(), Some(""));
         assert_eq!(wake_match("Oke, Sarah. Apa agenda gua?", s).as_deref(), Some("apa agenda gua"));
         assert_eq!(wake_match("suara ini apa", s), None);
+        // the default wake word, said in English (the app in English): the greeting counts, not its spelling
+        let h = "hai sora";
+        for t in ["Hey Sora, what's on my agenda?", "Hi Sora, what's on my agenda?", "Hai Sora, what's on my agenda?"] {
+            assert_eq!(wake_match(t, h).as_deref(), Some("what s on my agenda"), "{t}");
+        }
+        assert_eq!(wake_match("hello sora", h), None);
+    }
+
+    #[test]
+    fn rupiah_amounts() {
+        use serde_json::json;
+        assert_eq!(rupiah(&json!(500000)), Some(500_000));
+        assert_eq!(rupiah(&json!("500 juta")), Some(500_000_000));
+        assert_eq!(rupiah(&json!("500 triliun")), Some(500_000_000_000_000));
+        assert_eq!(rupiah(&json!("1,5 miliar")), Some(1_500_000_000));
+        assert_eq!(rupiah(&json!("500rb")), Some(500_000));
+        assert_eq!(rupiah(&json!("Rp2.500.000")), Some(2_500_000));
+        assert_eq!(rupiah(&json!("lima")), None);
+        assert_eq!(plain_for_speech("Utangmu Rp500.000.000.000.000 (500 triliun)."), "Utangmu 500 triliun rupiah (500 triliun).");
+        assert_eq!(plain_for_speech("Teguh pinjam Rp500.000.000 dari kamu."), "Teguh pinjam 500 juta rupiah dari kamu.");
+        assert_eq!(plain_for_speech("Total Rp2.500.000, sisa Rp50.000."), "Total 2,5 juta rupiah, sisa Rp50.000.");
+        assert_eq!(plain_for_speech("You owe Rp2,500,000."), "You owe 2.5 million rupiah.");
     }
 
     #[test]

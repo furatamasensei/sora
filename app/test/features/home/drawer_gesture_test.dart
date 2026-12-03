@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sora/features/home/view/home_page.dart';
 
 const _screen = Key('layar');
+const _menu = Key('menu');
 
 /// The drawer on its own: the chat behind it needs the Rust engine, the drag rules do not.
 Future<AdvancedDrawerController> pump(WidgetTester t) async {
@@ -13,7 +14,7 @@ Future<AdvancedDrawerController> pump(WidgetTester t) async {
       home: Scaffold(
         body: SlidingDrawer(
           controller: drawer,
-          drawer: const ColoredBox(color: Color(0xFF123456)),
+          drawer: const ColoredBox(key: _menu, color: Color(0xFF123456)),
           child: GestureDetector(
             key: _screen,
             behavior: HitTestBehavior.opaque,
@@ -31,6 +32,21 @@ Future<AdvancedDrawerController> pump(WidgetTester t) async {
 double shifted(WidgetTester t) => t.getTopLeft(find.byKey(_screen)).dx;
 
 void main() {
+  testWidgets('the closed menu never ticks (its live orb repainted off screen every frame)', (t) async {
+    final drawer = await pump(t);
+    bool ticks() => TickerMode.valuesOf(t.element(find.byKey(_menu, skipOffstage: false))).enabled;
+    expect(ticks(), isFalse);
+    drawer.showDrawer();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    expect(ticks(), isTrue, reason: 'it animates while it slides in');
+    await t.pumpAndSettle();
+    expect(ticks(), isTrue);
+    drawer.hideDrawer();
+    await t.pumpAndSettle();
+    expect(ticks(), isFalse);
+  });
+
   testWidgets('a small accidental drag leaves the menu closed', (t) async {
     final drawer = await pump(t);
     await t.drag(find.byKey(_screen), const Offset(60, 0));

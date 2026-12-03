@@ -1,5 +1,8 @@
-// The account's subscription as the app sees it (specs/008-subscription-quota): whether it is open, how much of the
-// period's AI quota is used (a percentage only), and the Play purchase handed to the server to check with Google.
+// The account's subscription as the app sees it (specs/008-subscription-quota, specs/020-external-payments): whether
+// it is open, how much of the period's AI quota is used (a percentage only), the Play purchase handed to the server
+// to check with Google, and the desktop/web providers' checkout, credits and cancellation.
+import 'package:flutter/foundation.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_store.dart';
 
@@ -20,6 +23,118 @@ class Quota {
   );
 }
 
+/// One external provider as `GET /payments` reports it.
+class PaymentMethod {
+  const PaymentMethod({required this.available, this.priceIdr, this.priceUsd});
+  final bool available;
+  final int? priceIdr;
+  final double? priceUsd;
+
+  static PaymentMethod fromJson(Map<dynamic, dynamic> j) => PaymentMethod(
+    available: j['tersedia'] == true,
+    priceIdr: (j['harga_idr'] as num?)?.toInt(),
+    priceUsd: (j['harga_usd'] as num?)?.toDouble(),
+  );
+}
+
+class CreditPack {
+  const CreditPack({required this.idr, required this.usd});
+  final int idr;
+  final double usd;
+
+  static CreditPack fromJson(Map<dynamic, dynamic> j) => CreditPack(
+    idr: (j['idr'] as num?)?.toInt() ?? 0,
+    usd: (j['usd'] as num?)?.toDouble() ?? 0,
+  );
+}
+
+/// What the subscribe and credits pages may offer, and which source is active now.
+class PaymentOptions {
+  const PaymentOptions({
+    required this.active,
+    required this.source,
+    required this.xendit,
+    required this.dodo,
+    required this.packs,
+    this.manage = false,
+  });
+
+  final bool active;
+  final String? source;
+
+  /// The active source is Xendit or Dodo: the profile may offer "Kelola langganan".
+  final bool manage;
+  final PaymentMethod xendit;
+  final PaymentMethod dodo;
+  final List<CreditPack> packs;
+
+  bool get anyAvailable => xendit.available || dodo.available;
+
+  /// The provider the page picks first: Xendit for an Indonesian device, Dodo otherwise.
+  String? defaultProvider(String languageCode) {
+    final indonesian = languageCode == 'id';
+    if (xendit.available && (indonesian || !dodo.available)) return 'xendit';
+    if (dodo.available) return 'dodo';
+    if (xendit.available) return 'xendit';
+    return null;
+  }
+
+  static PaymentOptions? fromJson(Map<dynamic, dynamic> j) {
+    final packs = j['kredit'];
+    return PaymentOptions(
+      active: j['aktif'] == true,
+      source: j['sumber'] as String?,
+      manage: j['kelola'] == true,
+      xendit: PaymentMethod.fromJson((j['xendit'] as Map?) ?? const {}),
+      dodo: PaymentMethod.fromJson((j['dodo'] as Map?) ?? const {}),
+      packs: packs is List
+          ? [for (final p in packs) if (p is Map) CreditPack.fromJson(p)]
+          : const [],
+    );
+  }
+}
+
+/// A checkout the server created: a hosted page to open, or a QRIS code to show.
+class Checkout {
+  const Checkout({this.url, this.id, this.qr, this.expires, this.usd});
+  final String? url;
+  final String? id;
+  final String? qr;
+  final DateTime? expires;
+  final double? usd;
+
+  static Checkout fromJson(Map<dynamic, dynamic> j) => Checkout(
+    url: j['url'] as String?,
+    id: j['id'] as String?,
+    qr: j['qr'] as String?,
+    expires: switch (j['kedaluwarsa']) {
+      final num n => DateTime.fromMillisecondsSinceEpoch(n.toInt() * 1000),
+      _ => null,
+    },
+    usd: (j['usd'] as num?)?.toDouble(),
+  );
+}
+
+/// One QRIS order's progress: menunggu, lunas or kedaluwarsa.
+class CreditStatus {
+  const CreditStatus({required this.status, this.qr, this.expires});
+  final String status;
+  final String? qr;
+  final DateTime? expires;
+
+  bool get paid => status == 'lunas';
+  bool get expired => status == 'kedaluwarsa';
+
+  static CreditStatus fromJson(Map<dynamic, dynamic> j) => CreditStatus(
+    status: j['status'] as String? ?? 'menunggu',
+    qr: j['qr'] as String?,
+    expires: switch (j['kedaluwarsa']) {
+      final num n => DateTime.fromMillisecondsSinceEpoch(n.toInt() * 1000),
+      _ => null,
+    },
+  );
+}
+
 /// The server refused a purchase; the page shows [userError] of its response in the app's language.
 class SubscriptionError implements Exception {
   const SubscriptionError(this.response);
@@ -31,10 +146,27 @@ class SubscriptionRepository {
   final ApiClient _api;
   final SessionStore _sessions;
 
+  /// The last quota row read (prefetched at launch, see AppCubit): pages draw from it at once, no shift while a
+  /// fresh read is on its way.
+  final last = ValueNotifier<Quota?>(null);
+
+  /// The last provider options read (settings/profile): the credits page opens with its packs at once.
+  final lastPayments = ValueNotifier<PaymentOptions?>(null);
+
   /// The account's quota row; null when the server could not be reached and nothing was cached.
   Future<Quota?> quota() async {
     final r = await _api.get('/quota');
-    return r.ok && r.data is Map ? Quota.fromJson(r.data! as Map) : null;
+    final q = r.ok && r.data is Map ? Quota.fromJson(r.data! as Map) : null;
+    if (q != null) last.value = q;
+    return q;
+  }
+
+  /// Provider availability, prices and credit packs; null when the server could not be reached.
+  Future<PaymentOptions?> payments() async {
+    final r = await _api.get('/payments');
+    final p = r.ok && r.data is Map ? PaymentOptions.fromJson(r.data! as Map) : null;
+    if (p != null) lastPayments.value = p;
+    return p;
   }
 
   /// What Play keeps as the buyer (`obfuscatedAccountId`): the account id the server sent with the session (SHA-256
@@ -50,5 +182,45 @@ class SubscriptionRepository {
     );
     if (r.ok && r.data is Map) return Quota.fromJson(r.data! as Map);
     throw SubscriptionError(r);
+  }
+
+  /// Creates a hosted subscription checkout at [provider] (`xendit` or `dodo`).
+  Future<Checkout> checkoutSubscription(String provider) async {
+    final r = await _api.send(
+      'POST',
+      '/payments/checkout',
+      body: {'provider': provider, 'jenis': 'langganan'},
+    );
+    if (r.ok && r.data is Map) {
+      final checkout = Checkout.fromJson(r.data! as Map);
+      if (checkout.url != null) return checkout;
+    }
+    throw SubscriptionError(r);
+  }
+
+  /// Creates a QRIS order for [idr] of extra quota (active accounts only).
+  Future<Checkout> buyCredits(int idr) async {
+    final r = await _api.send(
+      'POST',
+      '/payments/checkout',
+      body: {'provider': 'xendit', 'jenis': 'kredit', 'idr': idr},
+    );
+    if (r.ok && r.data is Map) {
+      final checkout = Checkout.fromJson(r.data! as Map);
+      if (checkout.id != null && checkout.qr != null) return checkout;
+    }
+    throw SubscriptionError(r);
+  }
+
+  /// One credit order's status; null when the server could not be reached.
+  Future<CreditStatus?> credit(String id) async {
+    final r = await _api.get('/payments/credits/$id');
+    return r.ok && r.data is Map ? CreditStatus.fromJson(r.data! as Map) : null;
+  }
+
+  /// Stops the next external charge; the paid period stays open. Refusal -> [SubscriptionError].
+  Future<void> cancel() async {
+    final r = await _api.send('POST', '/payments/cancel');
+    if (!r.ok) throw SubscriptionError(r);
   }
 }

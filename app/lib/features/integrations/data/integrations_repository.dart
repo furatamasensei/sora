@@ -8,17 +8,20 @@ const driveFileScope = 'https://www.googleapis.com/auth/drive.file';
 const spreadsheetsScope = 'https://www.googleapis.com/auth/spreadsheets';
 const gmailSendScope = 'https://www.googleapis.com/auth/gmail.send';
 
+/// Lists the whole Drive (names and links, never contents): restricted, so a public release needs Google's verification.
+const driveMetadataScope = 'https://www.googleapis.com/auth/drive.metadata.readonly';
+
 /// Asked beside the tool's scope: the server reads the Google account from the id_token they produce.
 const identityScopes = ['openid', 'email'];
 
 /// Each tool asks Google for its own permissions only (FR-003). Docs and Drive work on the app's own files with
-/// drive.file; Sheets also edits the owner's existing spreadsheets (specs/012), and files new ones into the Sora
+/// drive.file, and Drive also lists the user's whole Drive; Sheets also edits the owner's existing spreadsheets (specs/012), and files new ones into the Sora
 /// folder through Drive.
 const integrationScopes = {
   'calendar': [calendarScope],
   'sheets': [spreadsheetsScope, driveFileScope],
   'docs': [driveFileScope],
-  'drive': [driveFileScope],
+  'drive': [driveFileScope, driveMetadataScope],
   'gmail': [gmailSendScope],
 };
 
@@ -53,11 +56,29 @@ class IntegrationsRepository {
   final ApiClient _api;
   final GoogleAuth _google;
 
-  /// All five tools, or null when the server could not be reached.
-  Future<List<IntegrationTool>?> load() async {
-    final r = await _api.get('/integrations');
-    if (!r.ok || r.data is! Map) return null;
-    final tools = (r.data as Map)['tools'];
+  List<IntegrationTool>? _memory;
+
+  /// The tools known now (prefetched at sign-in, or the last load), for the page's first frame; null before any.
+  List<IntegrationTool>? get snapshot => _memory;
+
+  /// All five tools, or null when the server could not be reached (the cached copy when offline).
+  Future<List<IntegrationTool>?> load({bool cachedOnly = false}) async {
+    final r = await _api.get('/integrations', cachedOnly: cachedOnly);
+    final tools = r.ok ? _parse(r.data) : null;
+    if (tools != null && (!r.fromCache || _memory == null)) _memory = tools;
+    return tools;
+  }
+
+  /// Warms memory so the page opens with the tools and no loading: the disk cache at once, then the network.
+  Future<void> prefetch() async {
+    if (_memory == null) await load(cachedOnly: true);
+    await load();
+  }
+
+  void forget() => _memory = null;
+
+  static List<IntegrationTool>? _parse(Object? data) {
+    final tools = data is Map ? data['tools'] : null;
     if (tools is! List) return null;
     return [for (final t in tools) if (t is Map<String, dynamic>) IntegrationTool.fromJson(t)];
   }
