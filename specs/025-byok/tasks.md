@@ -26,17 +26,18 @@ description: "Task list for BYOK"
 - [x] T008 Capability branch in `proxy::forward` before quota; BYOK forward records `byok_usage` and never `usage`
 - [x] T009 `app_tier` unlocks paid features when the account has a chat route
 - [x] T010 `/quota` reports Pro for a Free account whose chat is BYOK
+- [x] T011 Automation runs resolve the chat route first and cost Sora nothing when it is BYOK
 
 ## Phase 4: App
 
-- [x] T011 Repository + models + cubit with snapshot, prefetch, add/delete/route/models
-- [x] T012 Page `/keys` with add sheet, key list, capability rows, delete confirmation, model picker
-- [x] T013 Settings row, router, prefetch in `AppCubit`
-- [x] T014 Strings in `app_{en,id,ja,pt}.arb` + `flutter gen-l10n`
-- [x] T015 Widget and repository tests in `app/test/features/byok/`
+- [x] T012 Repository + models + cubit with snapshot, prefetch, add/delete/route/models
+- [x] T013 Page `/keys` with add sheet, key list, capability rows, delete confirmation, model picker
+- [x] T014 Settings row, router, prefetch in `AppCubit`
+- [x] T015 Strings in `app_{en,id,ja,pt}.arb` + `flutter gen-l10n`
+- [x] T016 Widget and repository tests in `app/test/features/byok/`
 
 ## Phase 5: Verification
 
-- [x] T016 `server/tests/byok_tests.rs`: key lifecycle, no-charge, model passthrough, tool round trip, feature unlock
-- [ ] T017 Root runs: cargo tests (`cargo test -p app --lib byok::`, `cargo test --test byok_tests`) and
-  `flutter test test/features/byok`; `flutter analyze` on touched files
+- [x] T017 `server/tests/byok_tests.rs`: key lifecycle, no-charge, model passthrough, tool round trip, feature unlock
+- [ ] T018 Root runs: `cargo test -p app --lib byok::`, `cargo test --test byok_tests`, and
+  `flutter test test/features/byok`; `flutter analyze` on the touched files
