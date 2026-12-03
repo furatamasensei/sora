@@ -244,15 +244,11 @@ class _Fade extends StatelessWidget {
       right: 0,
       top: top ? 0 : null,
       bottom: top ? null : 0,
-      height: 24,
+      height: fadeHeight,
       child: IgnorePointer(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: top ? Alignment.topCenter : Alignment.bottomCenter,
-              end: top ? Alignment.bottomCenter : Alignment.topCenter,
-              colors: [bg, bg.withValues(alpha: 0)],
-            ),
+            gradient: top ? pageFade(bg) : pageFade(bg, begin: Alignment.bottomCenter, end: Alignment.topCenter),
           ),
         ),
       ),
@@ -424,11 +420,11 @@ class _Row extends StatelessWidget {
                     label: Text(context.l10n.chatResend),
                   ),
                 ),
-                // while she writes, the newest line and her status sit above the bottom fade (`_Fade`, 24 dp) instead
-                // of under it; the action row takes that room once she is done
+                // while she writes, the newest line and her status sit above the bottom fade (`_Fade`) instead of
+                // under it; the action row takes that room once she is done
                 _SmoothReveal(
                   shown: m.status == ReplyStatus.writing,
-                  child: const SizedBox(height: 24),
+                  child: const SizedBox(height: fadeHeight),
                 ),
                 _SmoothReveal(
                   shown: (m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty,
