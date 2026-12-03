@@ -2996,7 +2996,7 @@
   "@onboardingContinue": {
     "description": "Leaves a step the device cannot grant"
   },
-  "subscribeNoteWithPrice": "Subscribe to use Sora — {price} a month.",
+  "subscribeNoteWithPrice": "Pick a plan — {price} a month for this one.",
   "@subscribeNoteWithPrice": {
     "description": "Subscribe page body with Play's price",
     "placeholders": {
@@ -3005,7 +3005,7 @@
       }
     }
   },
-  "subscribeNote": "Subscribe to use Sora.",
+  "subscribeNote": "Pick a plan. Sora is free to try, and a paid plan gives you more.",
   "@subscribeNote": {
     "description": "Subscribe page body before the price loads"
   },
@@ -4533,5 +4533,104 @@
   "instructionsSaving": "Saving…",
   "@instructionsSaving": {
     "description": "Instructions page: a save is under way"
+  },
+  "planTitle": "Plan",
+  "@planTitle": {
+    "description": "Settings and page title of the plans page"
+  },
+  "planCurrent": "Current plan",
+  "@planCurrent": {
+    "description": "Small label on the plan the account already has"
+  },
+  "planCurrentName": "You're on {name}",
+  "@planCurrentName": {
+    "description": "Settings and usage row: which plan the account is on; {name} is a plan name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "planFree": "Free",
+  "@planFree": {
+    "description": "The free plan's name"
+  },
+  "planPro": "Pro",
+  "@planPro": {
+    "description": "The Pro plan's name"
+  },
+  "planMax": "Max",
+  "@planMax": {
+    "description": "The Max plan's name"
+  },
+  "planUltra": "Ultra",
+  "@planUltra": {
+    "description": "The Ultra plan's name"
+  },
+  "planFreePrice": "Rp0",
+  "@planFreePrice": {
+    "description": "Price shown on the free plan's card"
+  },
+  "planFreeLeft": "{count, plural, =0{No messages left today} =1{1 message left today} other{{count} messages left today}}",
+  "@planFreeLeft": {
+    "description": "How many free messages are left today; count is a number",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "planFreeUnlimited": "No daily limit",
+  "@planFreeUnlimited": {
+    "description": "Team accounts have no daily limit"
+  },
+  "planBadge": "Pro",
+  "@planBadge": {
+    "description": "Pill on a row only paid plans open"
+  },
+  "planDailyLimitBody": "Today's free limit is used up. It comes back tomorrow, or a plan gives you more.",
+  "@planDailyLimitBody": {
+    "description": "Snackbar when a free account used up its day"
+  },
+  "planSeePlans": "See plans",
+  "@planSeePlans": {
+    "description": "Snackbar action that opens the plans page"
+  },
+  "planModel": "Model",
+  "@planModel": {
+    "description": "Settings row title for choosing the AI model (Max and Ultra)"
+  },
+  "planChangeButton": "Choose this plan",
+  "@planChangeButton": {
+    "description": "Plans page button: buy or move to the chosen plan"
+  },
+  "planDowngradeNote": "Downgrades take effect when the paid period ends.",
+  "@planDowngradeNote": {
+    "description": "Plans page note about downgrades taking effect later"
+  },
+  "serverErrorTierRequired": "This feature needs a paid plan.",
+  "@serverErrorTierRequired": {
+    "description": "Server refusal code serverErrorTierRequired"
+  },
+  "serverErrorDailyLimit": "Today's free limit is used up. It comes back tomorrow.",
+  "@serverErrorDailyLimit": {
+    "description": "Server refusal code serverErrorDailyLimit"
+  },
+  "nativeErrorDaily": "Today's free limit is used up. It comes back tomorrow, or a paid plan gives you more.",
+  "@nativeErrorDaily": {
+    "description": "Device refusal line for a Free account's used-up day"
+  },
+  "nativeErrorDailyRefill": "Today's free limit is used up. It comes back on {date}, or a paid plan gives you more.",
+  "@nativeErrorDailyRefill": {
+    "description": "Device refusal line for a Free account's used-up day",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planModelApplies": "Takes effect the next time Sora starts",
+  "@planModelApplies": {
+    "description": "Settings model row: when a newly picked model starts being used"
   }
 }

@@ -14,6 +14,7 @@ import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
 import '../../subscription/data/play_store.dart';
 import '../../subscription/data/subscription_repository.dart';
+import '../../subscription/view/plan_row.dart';
 import '../../subscription/view/usage_row.dart';
 import '../data/profile.dart';
 import 'widgets/avatar.dart';
@@ -124,10 +125,11 @@ class _SubscriptionState extends State<_Subscription> {
   late final _repo = context.read<SubscriptionRepository>();
   late final Future<void> _fresh = _read();
 
-  static final _playManageUrl = Uri.parse(
-    'https://play.google.com/store/account/subscriptions?sku=$storeProduct&package=org.atomiklabs.sora',
+  /// Play's own page for the plan the account is on.
+  static Uri _playManageUrl(String? tier, PaymentOptions? payments) => Uri.parse(
+    'https://play.google.com/store/account/subscriptions'
+    '?sku=${payments?.offer(tier ?? 'pro')?.play ?? storeProduct}&package=org.atomiklabs.sora',
   );
-
   Future<void> _read() => Future.wait([_repo.quota(), _repo.payments()]);
 
   @override
@@ -159,6 +161,7 @@ class _SubscriptionState extends State<_Subscription> {
                     : null,
               ),
               const UsageRow(refresh: false), // read above
+              const PlanRow(),
               if (credits)
                 ListTile(
                   leading: const Icon(TablerIcons.plus),
@@ -179,7 +182,7 @@ class _SubscriptionState extends State<_Subscription> {
                   leading: const Icon(TablerIcons.settings),
                   title: Text(context.l10n.authManageSubscription),
                   trailing: const Icon(TablerIcons.chevronRight),
-                  onTap: () => launchUrl(_playManageUrl, mode: LaunchMode.externalApplication),
+                  onTap: () => launchUrl(_playManageUrl(q?.tier, payments), mode: LaunchMode.externalApplication),
                 ),
             ],
           );

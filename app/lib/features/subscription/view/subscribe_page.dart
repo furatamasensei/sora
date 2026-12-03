@@ -14,11 +14,13 @@ import '../bloc/subscribe_cubit.dart';
 import '../data/play_store.dart';
 import '../data/subscription_repository.dart';
 
-/// The only screen of a signed-in account without an active subscription. `store`: Google Play on Android; null on a
-/// computer, where Xendit (IDR) or Dodo (USD) opens its hosted checkout and the page waits for the webhook.
+/// The four plans and the way to buy one (specs/024-subscription-tiers). Signed in without a paid plan it is the
+/// only screen (`store`: Google Play on Android; null on a computer, where Xendit (IDR) or Dodo (USD) opens its
+/// hosted checkout); opened from the app ([embedded]) it is the upgrade page instead.
 class SubscribePage extends StatelessWidget {
-  const SubscribePage({super.key, this.store});
+  const SubscribePage({super.key, this.store, this.embedded = false});
   final SubscriptionStore? store;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) => BlocProvider(
@@ -28,12 +30,13 @@ class SubscribePage extends StatelessWidget {
       onActive: ctx.read<AppCubit>().subscribed,
       analytics: ctx.read<Analytics>(),
     )..load(language: Localizations.localeOf(ctx).languageCode),
-    child: const _SubscribeView(),
+    child: _SubscribeView(embedded: embedded),
   );
 }
 
 class _SubscribeView extends StatelessWidget {
-  const _SubscribeView();
+  const _SubscribeView({required this.embedded});
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -45,12 +48,13 @@ class _SubscribeView extends StatelessWidget {
           (_, true, _) => context.l10n.subscribeWaiting,
           (false, _, null) => context.l10n.subscribeNote,
           (false, _, final options?) when !options.anyAvailable => context.l10n.subscribeProvidersUnavailable,
+          // Play gives its own string; a computer shows the provider's price
+          (true, _, _) when cubit.hasStore =>
+            s.price == null ? context.l10n.subscribeNote : context.l10n.subscribeNoteWithPrice(s.price!),
           (true, _, final options?) when s.price == null =>
             context.l10n.subscribeNoteWithPrice(providerPrice(options, s.provider)),
           (_, _, _) =>
-            s.price == null
-                ? context.l10n.subscribeNote
-                : context.l10n.subscribeNoteWithPrice(s.price!),
+            s.price == null ? context.l10n.subscribeNote : context.l10n.subscribeNoteWithPrice(s.price!),
         };
         final error = s.refusal != null
             ? userError(context.l10n, s.refusal!)
@@ -64,72 +68,175 @@ class _SubscribeView extends StatelessWidget {
                 SubscribeError.browser => context.l10n.subscribeBrowserFailed,
                 null => '',
               };
-        return Scaffold(
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                // the same layout as the sign-in page: a short window scrolls, a tall one pins the buttons down
-                child: CustomScrollView(
-                  slivers: [
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
-                        child: Column(
-                          children: [
+        final body = SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              // the same layout as the sign-in page: a short window scrolls, a tall one pins the buttons down
+              child: CustomScrollView(
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(24, embedded ? 8 : 48, 24, 32),
+                      child: Column(
+                        children: [
+                          if (!embedded) ...[
                             VoiceRing(state: VoiceRingState.idle, level: () => 0, size: orbSize(context)),
                             const SizedBox(height: 40),
                             Text('Sora', style: t.headlineSmall),
                             const SizedBox(height: 12),
-                            Text(note, style: t.bodyLarge, textAlign: TextAlign.center),
-                            if (cubit.canBuy && s.options != null) ...[
-                              const SizedBox(height: 20),
-                              _Providers(options: s.options!, selected: s.provider, cubit: cubit),
-                            ],
-                            const Spacer(),
-                            if (error.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Text(
-                                  error,
-                                  textAlign: TextAlign.center,
-                                  style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
-                                ),
-                              ),
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton(
-                                onPressed: s.busy || s.waiting
-                                    ? null
-                                    : () => unawaited(cubit.canBuy ? cubit.buy() : cubit.check()),
-                                child: Text(
-                                  s.waiting
-                                      ? context.l10n.subscribeWaitingButton
-                                      : cubit.canBuy
-                                      ? context.l10n.subscribeButton
-                                      : context.l10n.subscribeCheckAgain,
-                                ),
+                          ],
+                          Text(note, style: t.bodyLarge, textAlign: TextAlign.center),
+                          if (s.options != null && s.options!.tiers.isNotEmpty) ...[
+                            const SizedBox(height: 24),
+                            _Plans(options: s.options!, selected: s.tier, provider: s.provider, price: s.price, cubit: cubit),
+                          ],
+                          if (cubit.canBuy && s.options != null) ...[
+                            const SizedBox(height: 16),
+                            _Providers(options: s.options!, selected: s.provider, cubit: cubit),
+                          ],
+                          if (embedded && s.options != null && s.options!.tiers.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: Text(
+                                context.l10n.planDowngradeNote,
+                                textAlign: TextAlign.center,
+                                style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                               ),
                             ),
-                            if (cubit.hasStore)
-                              TextButton(
-                                onPressed: s.busy ? null : () => unawaited(cubit.restore()),
-                                child: Text(context.l10n.subscribeRestore),
+                          if (embedded) const Spacer(),
+                          if (!embedded) const Spacer(),
+                          if (error.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                error,
+                                textAlign: TextAlign.center,
+                                style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
                               ),
+                            ),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: s.busy || s.waiting
+                                  ? null
+                                  : () => unawaited(cubit.canBuy ? cubit.buy() : cubit.check()),
+                              child: Text(
+                                s.waiting
+                                    ? context.l10n.subscribeWaitingButton
+                                    : cubit.canBuy
+                                    ? embedded
+                                          ? context.l10n.planChangeButton
+                                          : context.l10n.subscribeButton
+                                    : context.l10n.subscribeCheckAgain,
+                              ),
+                            ),
+                          ),
+                          if (cubit.hasStore)
+                            TextButton(
+                              onPressed: s.busy ? null : () => unawaited(cubit.restore()),
+                              child: Text(context.l10n.subscribeRestore),
+                            ),
+                          if (!embedded)
                             TextButton(
                               onPressed: () => unawaited(context.read<AppCubit>().signOut()),
                               child: Text(context.l10n.subscribeSignOut),
                             ),
-                          ],
-                        ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
+        );
+        return embedded
+            ? Scaffold(appBar: AppBar(title: Text(context.l10n.planTitle)), body: body)
+            : Scaffold(body: body);
+      },
+    );
+  }
+}
+
+/// The four plans side by side (two by two on a phone), the current one marked and the chosen one filled.
+class _Plans extends StatelessWidget {
+  const _Plans({required this.options, required this.selected, required this.provider, required this.price, required this.cubit});
+  final PaymentOptions options;
+  final String? selected;
+  final String? provider;
+  final String? price;
+  final SubscribeCubit cubit;
+
+  String _name(BuildContext context, TierOffer offer) => switch (offer.id) {
+    'free' => context.l10n.planFree,
+    'max' => context.l10n.planMax,
+    'ultra' => context.l10n.planUltra,
+    _ => context.l10n.planPro,
+  };
+
+  /// What this plan costs at the provider on screen (Play's own string for the chosen plan on a phone).
+  String _price(BuildContext context, TierOffer offer) {
+    if (offer.free) return context.l10n.planFreePrice;
+    if (cubit.hasStore) {
+      return offer.id == selected && price != null
+          ? price!
+          : NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD').format(offer.usd);
+    }
+    if (provider == 'dodo') {
+      return NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD').format(offer.usd);
+    }
+    return NumberFormat.currency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0).format(offer.idr);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = options.tier;
+    Widget card(TierOffer offer) {
+      final chosen = offer.id == selected;
+      final now = offer.id == current;
+      final t = Theme.of(context);
+      return InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: offer.free ? null : () => unawaited(cubit.selectTier(offer.id)),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: chosen ? t.colorScheme.primary : t.dividerColor, width: chosen ? 2 : 1),
+            color: chosen ? t.colorScheme.primaryContainer.withValues(alpha: 0.25) : null,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_name(context, offer), style: t.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              Text(
+                _price(context, offer),
+                style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (now) ...[
+                const SizedBox(height: 6),
+                Text(context.l10n.planCurrent, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary)),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 520;
+        final width = wide ? (box.maxWidth - 3 * 8) / 4 : (box.maxWidth - 8) / 2;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [for (final offer in options.tiers) SizedBox(width: width, child: card(offer))],
         );
       },
     );
@@ -155,8 +262,8 @@ class _Providers extends StatelessWidget {
     return SegmentedButton<String>(
       showSelectedIcon: false,
       segments: [
-        ButtonSegment(value: 'xendit', label: Text('Xendit')),
-        ButtonSegment(value: 'dodo', label: Text('Dodo')),
+        ButtonSegment(value: 'xendit', label: Text('Xendit')), // l10n-ignore: brand name
+        ButtonSegment(value: 'dodo', label: Text('Dodo')), // l10n-ignore: brand name
       ],
       selected: {selected ?? options.defaultProvider(Localizations.localeOf(context).languageCode) ?? 'xendit'},
       onSelectionChanged: (picked) => cubit.select(picked.first),

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sora/core/model_choice.dart';
 import 'package:sora/core/storage/session_store.dart';
 import 'package:sora/features/auth/data/auth_repository.dart';
 import 'package:sora/features/auth/data/google_auth.dart';
@@ -108,7 +109,13 @@ void main() {
   });
 
   test('the session is every provider key', () {
-    expect(sessionEnv('t').split('\n'), ['OPENROUTER_API_KEY=t', 'GROQ_API_KEY=t', 'OPENCODE_API_KEY=t', 'TAVILY_API_KEY=t']);
+    expect(sessionEnv('t').split('\n'), [
+      'OPENROUTER_API_KEY=t',
+      'GROQ_API_KEY=t',
+      'OPENCODE_API_KEY=t',
+      'TAVILY_API_KEY=t',
+      'OPENROUTER_MODEL=${modelChoice.value}',
+    ]);
   });
 
   // A computer has no Google Sign-In plugin (google_sign_in has no Linux/Windows implementation): signing out

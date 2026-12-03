@@ -27,6 +27,8 @@ the codes above are the ones to use from now on.
 | `server_error` | 5xx | Something went wrong on the server | An unexpected failure; try again, and report it if it keeps happening. |
 | `subscription_inactive` | 402 | Subscription is not active | The account has no active subscription. The app should offer to buy one. |
 | `quota_exceeded` | 402 | Monthly quota is used up | The month's AI quota is spent. The refusal carries `reset`: the date (WIB, `YYYY-MM-DD`) the quota fills again. |
+| `tier_required` | 402 | This feature needs a paid plan | The account is on the Free plan and this feature (Google integrations, automations) needs Pro or higher. The app should offer the plans page. |
+| `daily_limit` | 402 | The free daily limit is used up | A Free account used up its day: `jenis` says `pesan` (messages) or `suara` (speech), and `reset` is the date (WIB) it fills again. |
 | `upstream_unreachable` | 502 | Can't reach the service right now, try again later | The AI provider did not answer; try again in a moment. |
 | `provider_not_configured` | 503 | Provider is not configured on the server | The server is missing the provider's key; the app can do nothing, report it. |
 | `play_unreachable` | 502 | Can't reach Google Play right now, try again | The purchase could not be checked with Google Play; try again. |

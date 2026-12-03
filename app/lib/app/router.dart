@@ -98,6 +98,8 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/memory', builder: (_, _) => const MemoryPage()),
         GoRoute(path: '/instructions', builder: (_, _) => const InstructionsPage()),
         GoRoute(path: '/credits', builder: (_, _) => const CreditsPage()),
+        // the plans page, opened from the menu, profile and settings (no gate: Free is a plan)
+        GoRoute(path: '/plan', builder: (_, _) => SubscribePage(store: store, embedded: true)),
         GoRoute(path: '/archive', builder: (_, _) => const ArchivePage()),
         GoRoute(path: '/link-computer', builder: (_, _) => const ScanLoginPage()),
         GoRoute(path: '/agenda', builder: (_, _) => const AgendaPage()),

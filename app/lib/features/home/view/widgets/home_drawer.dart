@@ -11,6 +11,7 @@ import '../../../auth/view/widgets/avatar.dart';
 import '../../../chat/bloc/chat_cubit.dart';
 import '../../../chat/view/chat_view.dart' show LiveOrb;
 import '../../../chat/view/session_list.dart';
+import '../../../subscription/view/paid_row.dart';
 
 /// Opens a top-level page: on the expanded layout it replaces the page beside the panel (no back button, the panel is
 /// the way around); elsewhere it is pushed over home as a full page.
@@ -89,8 +90,20 @@ class HomeDrawer extends StatelessWidget {
                   children: [
                     for (final (icon, title, path) in pages)
                       DrawerTile(icon: icon, title: title, selected: _at(path), onTap: () => _go(context, path)),
-                    DrawerTile(icon: TablerIcons.plug, title: context.l10n.integrationsTitle, selected: _at('/integrations'), onTap: () => _go(context, '/integrations')),
-                    DrawerTile(icon: TablerIcons.calendarRepeat, title: context.l10n.automationsTitle, selected: _at('/automations'), onTap: () => _go(context, '/automations')),
+                    PaidRow(
+                      icon: TablerIcons.plug,
+                      title: context.l10n.integrationsTitle,
+                      path: '/integrations',
+                      selected: _at('/integrations'),
+                      open: (path) => _go(context, path),
+                    ),
+                    PaidRow(
+                      icon: TablerIcons.calendarRepeat,
+                      title: context.l10n.automationsTitle,
+                      path: '/automations',
+                      selected: _at('/automations'),
+                      open: (path) => _go(context, path),
+                    ),
                     SessionList(drawer: controller),
                   ],
                 ),

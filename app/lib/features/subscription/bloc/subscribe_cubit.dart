@@ -21,9 +21,10 @@ class SubscribeState extends Equatable {
     this.refusal,
     this.options,
     this.provider,
+    this.tier,
   });
 
-  /// Play's price in the buyer's currency; null until loaded (or on a computer).
+  /// Play's price in the buyer's currency for the selected plan; null until loaded (or on a computer).
   final String? price;
   final bool busy;
 
@@ -40,6 +41,9 @@ class SubscribeState extends Equatable {
   /// Desktop/web: the chosen provider (`xendit` or `dodo`).
   final String? provider;
 
+  /// The chosen plan (`pro`, `max`, `ultra`).
+  final String? tier;
+
   SubscribeState copyWith({
     String? price,
     bool? busy,
@@ -48,6 +52,7 @@ class SubscribeState extends Equatable {
     ApiResponse? refusal,
     PaymentOptions? options,
     String? provider,
+    String? tier,
   }) => SubscribeState(
     price: price ?? this.price,
     busy: busy ?? this.busy,
@@ -56,12 +61,12 @@ class SubscribeState extends Equatable {
     refusal: refusal ?? this.refusal,
     options: options ?? this.options,
     provider: provider ?? this.provider,
+    tier: tier ?? this.tier,
   );
 
   @override
-  List<Object?> get props => [price, busy, waiting, error, refusal, options, provider];
+  List<Object?> get props => [price, busy, waiting, error, refusal, options, provider, tier];
 }
-
 /// The subscribe screen: buy or restore on Android (`store`), or pick Xendit/Dodo, open their hosted checkout in
 /// the browser, and poll until the webhook activates the account on a computer.
 class SubscribeCubit extends Cubit<SubscribeState> {
@@ -77,7 +82,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
        super(const SubscribeState()) {
     _sub = _store?.purchases.listen(_purchased);
     _notBought = _store?.notBought.listen((cancelled) {
-      if (!isClosed) emit(SubscribeState(price: state.price, error: cancelled ? null : SubscribeError.purchaseFailed));
+      if (!isClosed && !cancelled) emit(state.copyWith(error: SubscribeError.purchaseFailed));
     });
   }
 
@@ -103,19 +108,23 @@ class SubscribeCubit extends Cubit<SubscribeState> {
 
   static Future<bool> _openInBrowser(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
-  /// Android: Play's price; a computer: the providers the server offers, with the locale's default chosen.
+  /// Android: Play's price for the chosen plan; a computer: the providers the server offers, with the locale's
+  /// default chosen and the current plan preselected.
   Future<void> load({String language = 'en'}) async {
     _analytics.event('subscribe_view');
     // the page draws the last read at once (prefetched when the account was found locked), then refreshes it
     final cached = _repo.lastPayments.value;
     if (_store == null && cached != null) {
-      emit(SubscribeState(options: cached, provider: cached.defaultProvider(language)));
+      final tier = cached.defaultTier()?.id;
+      emit(SubscribeState(options: cached, provider: cached.defaultProvider(language), tier: tier));
     }
-    final price = await _store?.price();
     final options = _store == null ? await _repo.payments() : null;
     if (isClosed) return;
     final shown = options ?? cached;
-    emit(SubscribeState(price: price, options: shown, provider: shown?.defaultProvider(language)));
+    final tier = shown?.defaultTier()?.id ?? 'pro';
+    final price = await _store?.price(_product(tier));
+    if (isClosed) return;
+    emit(SubscribeState(price: price, options: shown, provider: shown?.defaultProvider(language), tier: tier));
   }
 
   /// Desktop/web: the buyer picked the other provider.
@@ -124,32 +133,48 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     emit(state.copyWith(provider: provider));
   }
 
+  /// The buyer picked another plan: Play's price moves with it.
+  Future<void> selectTier(String tier) async {
+    if (state.tier == tier) return;
+    final price = await _store?.price(_product(tier));
+    if (!isClosed) emit(state.copyWith(tier: tier, price: price));
+  }
+
+  /// The Play product id of a plan, as the server sells it (`sora_bulanan`, `sora_max`, `sora_ultra`).
+  String _product(String tier) {
+    final offer = state.options?.offer(tier);
+    if (offer != null && offer.play.isNotEmpty) return offer.play;
+    return switch (tier) {
+      'max' => storeProductMax,
+      'ultra' => storeProductUltra,
+      _ => storeProductPro,
+    };
+  }
+
   Future<void> buy() async {
     if (_store == null) return _buyExternal();
     final id = await _repo.accountId();
     final store = _store;
     if (id == null) return;
-    emit(SubscribeState(price: state.price, busy: true));
+    emit(state.copyWith(busy: true));
     _analytics.event('subscribe_start');
-    if (!await store.buy(id) && !isClosed) {
-      emit(SubscribeState(price: state.price, error: SubscribeError.play));
+    if (!await store.buy(id, _product(state.tier ?? 'pro')) && !isClosed) {
+      emit(state.copyWith(error: SubscribeError.play));
     }
   }
 
-  /// Desktop/web: open the provider's page, then poll until its webhook has activated the account.
+  /// Desktop/web: open the provider's page for the chosen plan, then poll until its webhook has activated it.
   Future<void> _buyExternal() async {
     final provider = state.provider;
     if (provider == null) return;
-    emit(SubscribeState(price: state.price, options: state.options, provider: provider, busy: true));
+    emit(state.copyWith(busy: true));
     _analytics.event('subscribe_start');
     final Checkout checkout;
     try {
-      checkout = await _repo.checkoutSubscription(provider);
+      checkout = await _repo.checkoutSubscription(provider, tier: state.tier);
     } on SubscriptionError catch (e) {
       _analytics.event('subscribe_failed');
-      if (!isClosed) {
-        emit(SubscribeState(price: state.price, options: state.options, provider: provider, refusal: e.response));
-      }
+      if (!isClosed) emit(state.copyWith(refusal: e.response));
       return;
     }
     var opened = false;
@@ -161,13 +186,12 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     if (isClosed) return;
     if (!opened) {
       _analytics.event('subscribe_failed');
-      emit(SubscribeState(price: state.price, options: state.options, provider: provider, error: SubscribeError.browser));
+      emit(state.copyWith(error: SubscribeError.browser));
       return;
     }
-    emit(SubscribeState(price: state.price, options: state.options, provider: provider, waiting: true));
+    emit(state.copyWith(waiting: true));
     _startPolling();
   }
-
   void _startPolling() {
     _poll?.cancel();
     final deadline = DateTime.now().add(pollFor);
@@ -181,7 +205,8 @@ class SubscribeCubit extends Cubit<SubscribeState> {
         timer.cancel();
         return;
       }
-      if (q?.active == true) {
+      // the plan the buyer chose is the account's now (a Free account is already "active")
+      if (q?.active == true && (state.tier == null || q!.tier == state.tier)) {
         timer.cancel();
         _analytics.event('subscribe_success');
         await onActive();
@@ -204,7 +229,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   Future<void> restore() async {
     final store = _store;
     if (store == null) return;
-    emit(SubscribeState(price: state.price, busy: true));
+    emit(state.copyWith(busy: true));
     _analytics.event('subscribe_restore');
     // a purchase found goes on through _purchased, which ends the wait; nothing found would leave the buttons off
     SubscribeError error;
@@ -214,33 +239,27 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     } catch (_) {
       error = SubscribeError.play;
     }
-    if (!isClosed) emit(SubscribeState(price: state.price, error: error));
+    if (!isClosed) emit(state.copyWith(error: error));
   }
 
   /// No provider usable right now: ask the account again (it may have been bought on another device).
   Future<void> check() async {
-    emit(SubscribeState(price: state.price, options: state.options, provider: state.provider, busy: true));
+    emit(state.copyWith(busy: true));
     final q = await _repo.quota();
-    if (q?.active == true) return onActive();
+    if (q?.active == true && (state.tier == null || q!.tier == state.tier)) return onActive();
     if (!isClosed) {
-      emit(
-        SubscribeState(
-          price: state.price,
-          options: state.options,
-          provider: state.provider,
-          error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive,
-        ),
-      );
+      emit(state.copyWith(error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive));
     }
   }
 
   Future<void> _purchased(StorePurchase p) async {
-    emit(SubscribeState(price: state.price, busy: true));
+    emit(state.copyWith(busy: true));
     try {
       final q = await _repo.verify(p.token, p.product);
-      if (!q.active) {
+      // a Free account is always active: a purchase only counts when it opened a paid plan
+      if (!q.active || q.tier == 'free') {
         _analytics.event('subscribe_failed');
-        if (!isClosed) emit(SubscribeState(price: state.price, error: SubscribeError.notActive));
+        if (!isClosed) emit(state.copyWith(error: SubscribeError.notActive));
         return;
       }
       await p.complete();
@@ -248,7 +267,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
       await onActive();
     } on SubscriptionError catch (e) {
       _analytics.event('subscribe_failed');
-      if (!isClosed) emit(SubscribeState(price: state.price, refusal: e.response));
+      if (!isClosed) emit(state.copyWith(refusal: e.response));
     }
   }
 
