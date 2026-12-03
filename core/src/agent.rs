@@ -802,6 +802,18 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
                 host.event(Event::Reply(self.vault.restore(&shown)));
                 return Ok(Some(self.vault.spoken(&content)));
             }
+            // the goodbye came with the end tool: that is the answer. Asking again said goodbye twice (seen: "Sama-sama!
+            // …" spoken, then "Oke, sampai jumpa! …" after it, two farewells for one "terima kasih")
+            if !content.is_empty() && calls.iter().all(|c| c["function"]["name"] == END) {
+                for c in &calls {
+                    self.history.push(json!({"role": "tool", "tool_call_id": c["id"], "content": "ok: percakapan selesai"}));
+                }
+                self.ended = true;
+                host.event(Event::Tool(format!("{END} {{}}")));
+                let shown = self.with_tail(&content);
+                host.event(Event::Reply(self.vault.restore(&shown)));
+                return Ok(Some(self.vault.spoken(&content)));
+            }
             if !content.is_empty() {
                 host.event(Event::Reply(self.vault.restore(&content)));
                 if !std::mem::replace(&mut said_interim, true) {
@@ -1827,6 +1839,21 @@ mod tests {
         let mut a = Agent::new(cfg());
         assert_eq!(a.ask(&net, &FakeHost::default(), "that's all, thanks".into(), &mut |_| {}).unwrap().as_deref(), Some("Sampai nanti!"));
         assert!(a.ended);
+    }
+
+    /// A goodbye written with the end tool is the whole answer: said once, no second model call.
+    #[test]
+    fn a_goodbye_with_the_end_tool_is_said_once() {
+        let mut bye = call("e1", "akhiri_percakapan", json!({}));
+        bye["content"] = json!("Sama-sama, sampai nanti!");
+        let net = Script::new(vec![bye, done("Oke, sampai jumpa!")]);
+        let mut a = Agent::new(cfg());
+        let mut interim = vec![];
+        let r = a.ask(&net, &FakeHost::default(), "makasih ya".into(), &mut |l| interim.push(l.to_string())).unwrap();
+        assert_eq!(r.as_deref(), Some("Sama-sama, sampai nanti!"));
+        assert!(interim.is_empty(), "not spoken ahead as well: {interim:?}");
+        assert!(a.ended);
+        assert_eq!(tool_reply(&a, "e1"), "ok: percakapan selesai", "the tool call is answered, so the history stays valid");
     }
 
     /// Ending the talk is harmless, so it runs even after an attachment was read; `ended` follows what ran.
