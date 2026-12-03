@@ -40,6 +40,9 @@ class _SheetViewState extends State<SheetView> {
   /// The server's error code when the tab could not be read (null = fine).
   String? _error;
 
+  /// The last row asked for: Google leaves out empty rows at a page's end, so the loaded rows can be fewer.
+  int _requested = 0;
+
   /// The cell being edited: (row, column), both 0-based over the data (headers excluded).
   (int, int)? _editing;
 
@@ -74,6 +77,7 @@ class _SheetViewState extends State<SheetView> {
     if (!mounted) return;
     setState(() {
       _grid = grid;
+      _requested = _page;
       _error = grid == null ? code ?? '' : null;
       _loading = false;
     });
@@ -83,7 +87,7 @@ class _SheetViewState extends State<SheetView> {
   void _onScroll() {
     if (_loading || _loadingMore || _moreFailed || !_scroll.hasClients) return;
     final g = _grid;
-    if (g == null || !g.hasMore) return;
+    if (g == null || _requested >= g.totalRows) return;
     if (_scroll.position.extentAfter < 400) _loadMore();
   }
 
@@ -92,10 +96,11 @@ class _SheetViewState extends State<SheetView> {
     if (g == null) return;
     setState(() => _loadingMore = true);
     final repo = context.read<SheetRepository>();
+    final from = _requested + 1;
     final (page, _) = await repo.grid(
       widget.file.id,
       tab: g.tab,
-      from: g.from + g.rows.length,
+      from: from,
       rows: _page,
     );
     if (!mounted) return;
@@ -104,7 +109,8 @@ class _SheetViewState extends State<SheetView> {
       if (page == null) {
         _moreFailed = true;
       } else if (identical(_grid, g)) {
-        _grid = g.merge(page);
+        _grid = page.rows.isEmpty ? g : g.merge(page);
+        _requested = from + _page - 1;
       }
     });
   }
@@ -114,10 +120,10 @@ class _SheetViewState extends State<SheetView> {
     final g = _grid;
     if (g == null) return;
     final repo = context.read<SheetRepository>();
-    final end = g.from + g.rows.length;
+    final end = _requested;
     SheetGrid? fresh;
     var from = g.from;
-    while (from < end) {
+    while (from <= end) {
       final (page, _) = await repo.grid(
         widget.file.id,
         tab: g.tab,
@@ -125,9 +131,9 @@ class _SheetViewState extends State<SheetView> {
         rows: _page,
       );
       if (!mounted) return;
-      if (page == null || page.rows.isEmpty) return;
-      fresh = fresh == null ? page : fresh.merge(page);
-      from = page.from + page.rows.length;
+      if (page == null) return;
+      fresh = fresh == null ? page : (page.rows.isEmpty ? fresh : fresh.merge(page));
+      from += _page;
     }
     if (fresh == null || !identical(_grid, g)) return;
     setState(() => _grid = fresh);

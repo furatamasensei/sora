@@ -26,6 +26,7 @@ class SheetCell {
     this.italic = false,
     this.align,
     this.error,
+    this.number,
   });
 
   factory SheetCell.fromJson(Map<String, dynamic> json) => SheetCell(
@@ -37,6 +38,7 @@ class SheetCell {
     italic: json['i'] == true,
     align: json['al'] as String?,
     error: json['e'] as String?,
+    number: (json['n'] as num?)?.toDouble(),
   );
 
   final String value;
@@ -52,6 +54,9 @@ class SheetCell {
 
   /// The error type of an error cell (`REF`, `DIV_BY_ZERO`, ...); the shown value is in [value].
   final String? error;
+
+  /// The exact number Google holds for the cell (null = not a number); charts use only this.
+  final double? number;
 }
 
 /// One chart of a tab, as its spec describes it: a type, optional domain, series ranges and an anchor.
@@ -159,9 +164,6 @@ class SheetGrid {
     totalCols > 0 ? totalCols : 1,
     (n, r) => r.length > n ? r.length : n,
   );
-
-  /// Whether the tab has rows still to load.
-  bool get hasMore => totalRows > 0 && from - 1 + rows.length < totalRows;
 
   /// Whether a loaded cell shows #REF! yet holds an IMPORTRANGE: Google asks for a one-time access grant there.
   bool get needsAccess => rows.any(

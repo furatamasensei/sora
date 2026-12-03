@@ -1,5 +1,5 @@
 // The tab's charts drawn in the app (fl_chart) from the grid's own values: bar, column, line, area and pie.
-// A type the app does not draw, a range outside the loaded rows, or a value that is not a plain number becomes a
+// A type the app does not draw, a range outside the loaded rows, or a cell Google holds no number for becomes a
 // named placeholder that opens the file in Google Sheets (specs/012 FR-020, T048).
 import 'dart:math' show max;
 
@@ -12,7 +12,7 @@ import '../../../l10n/l10n.dart';
 import 'sheet_repository.dart';
 
 /// What a chart's ranges hold: one label list and one number list per series; null when a range is outside the
-/// loaded rows or a value cannot be read as a plain number (the chart is never guessed).
+/// loaded rows or a cell holds no number (the chart is never guessed from formatted text).
 ({List<String> labels, List<List<double>> series})? chartData(
   SheetChart chart,
   String tab,
@@ -25,7 +25,7 @@ import 'sheet_repository.dart';
     if (cells == null) return null;
     final numbers = <double>[];
     for (var i = chart.header; i < cells.length; i++) {
-      final n = _number(cells[i].value);
+      final n = cells[i].number;
       if (n == null) return null;
       numbers.add(n);
     }
@@ -88,32 +88,6 @@ int _column(String letters) {
     n = n * 26 + (code - 64);
   }
   return n - 1;
-}
-
-/// A formatted value as a number, only when it is plain digits with `.`/`,` grouping.
-double? chartNumber(String value) => _number(value);
-
-double? _number(String value) {
-  final t = value.trim().replaceAll(RegExp(r'[\s\u00a0]'), '');
-  if (!RegExp(r'^-?\d[\d.,]*$').hasMatch(t)) return null;
-  final dots = '.'.allMatches(t).length, commas = ','.allMatches(t).length;
-  var s = t;
-  if (dots > 0 && commas > 0) {
-    final decimal = t.lastIndexOf('.') > t.lastIndexOf(',') ? '.' : ',';
-    s = t.replaceAll(decimal == '.' ? ',' : '.', '').replaceAll(decimal, '.');
-  } else if (dots + commas > 1) {
-    s = t.replaceAll(
-      RegExp('[.,]'),
-      '',
-    ); // shortcut: repeated separators are grouping, never decimals
-  } else if (dots + commas == 1) {
-    final at = t.lastIndexOf(RegExp('[.,]'));
-    // shortcut: one separator and exactly three digits after it is grouping ("10.000", "1,500")
-    s = t.length - at - 1 == 3
-        ? t.replaceAll(RegExp('[.,]'), '')
-        : t.replaceAll(',', '.');
-  }
-  return double.tryParse(s);
 }
 
 /// The current tab's charts above the grid: one card each, side by side.

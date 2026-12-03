@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sora/app/flutter_material.dart';
-import 'package:sora/features/viewer/sheet/sheet_charts.dart';
 import 'package:sora/features/viewer/sheet/sheet_repository.dart';
 import 'package:sora/features/viewer/sheet/sheet_view.dart';
 import 'package:sora/features/viewer/viewer_cubit.dart';
@@ -252,11 +251,11 @@ void main() {
       ],
       [
         {'v': 'Ani'},
-        {'v': '10'},
+        {'v': '10', 'n': 10},
       ],
       [
         {'v': 'Budi'},
-        {'v': '1.500'},
+        {'v': '1.500', 'n': 1.5},
       ],
     ];
     final charts = [
@@ -273,14 +272,8 @@ void main() {
       fake: FakeSheets({'Januari': sheetBody(rows: rows, charts: charts)}),
     );
     expect(find.text('Penjualan'), findsOneWidget);
-    expect(t.widget<BarChart>(find.byType(BarChart)).data.barGroups.length, 2);
-  });
-
-  test('values are read only when they are plain numbers', () {
-    expect(chartNumber('1.500'), 1500);
-    expect(chartNumber('1,5'), 1.5);
-    expect(chartNumber('12'), 12);
-    expect(chartNumber('dua puluh'), isNull);
+    final groups = t.widget<BarChart>(find.byType(BarChart)).data.barGroups;
+    expect([for (final g in groups) g.barRods.single.toY], [10, 1.5]);
   });
 
   testWidgets(
@@ -312,7 +305,7 @@ void main() {
     },
   );
 
-  testWidgets('a value that is not a plain number becomes the placeholder', (
+  testWidgets('a cell Google holds no number for becomes the placeholder', (
     t,
   ) async {
     final rows = [
@@ -322,7 +315,7 @@ void main() {
       ],
       [
         {'v': 'Ani'},
-        {'v': '10'},
+        {'v': '10', 'n': 10},
       ],
       [
         {'v': 'Budi'},
