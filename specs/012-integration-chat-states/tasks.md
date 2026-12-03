@@ -1,0 +1,95 @@
+---
+description: "Tasks for 012 integration states, plans and results in chat"
+---
+
+# Tasks: Integration States, Plans and Results in Chat
+
+**Input**: specs/012-integration-chat-states/ (plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md)
+**Tests**: included: the constitution (II) asks new non-trivial logic to leave a test; written before the code they cover.
+**Repos**: `sora` = this repo (worktree `../sora-012`); `sorarin` = `C:\Users\donny\dev\sorarin`, branch `012-integration-chat-states`.
+**Verification**: no build or test runs per task; one gate before the PR (quickstart.md "Automated").
+
+## Phase 1: Setup
+
+- [ ] T001 Create branch `012-integration-chat-states` in sorarin (from its main) for the server tasks
+- [ ] T002 [P] Add `two_dimensional_scrollables` to app/pubspec.yaml (research.md R7)
+- [ ] T003 [P] Enable Google Sheets API in project sora-516305 and add the `spreadsheets` scope to the consent screen's data access (owner-confirmed outward change; docs/google-cloud-setup.md updated with the step)
+
+## Phase 2: Foundational (blocks every story)
+
+- [ ] T004 Forward every `activity.*` `Event::Status` as the reply activity and stop setting activity from `Event::Tool` in app/native/hub/src/actors/phone/host.rs (contracts/core-and-app.md "Activity codes")
+- [ ] T005 [P] Same rule on the desktop: `Out::Status` with an `activity.` prefix pushes the chat `activity` event in host/src/hub.rs (keep `ai_status` for the shell)
+- [ ] T006 [P] Parse `activity.integration.<tool>.<phase>[|file]` in app/lib/l10n/native_text.dart into a localized line; add the 4 phase strings (with tool and file placeholders) to app/lib/l10n/app_{en,id,ja,pt}.arb
+- [ ] T007 [P] Test the code parsing and fallbacks (unknown tool/phase → "Working on it…") in app/test/l10n/native_text_test.dart
+
+## Phase 3: User Story 1 - See what Sora is doing (P1) 🎯 MVP
+
+**Goal**: real phases for every integration step. **Independent test**: read a Sora-created sheet; the line shows Menghubungkan → Membaca <name> → answer.
+
+- [ ] T008 [US1] Test in core/src/agent.rs `#[cfg(test)]`: a recording Host sees `activity.integration.sheets.connecting` when the installed list is fetched, `…reading|<name>` for a read tool, `…finishing` after integration results, and no integration code for non-integration tools
+- [ ] T009 [US1] Map integration tools to their tool id and read/write kind in core/src/integrations.rs (one table used by T010 and later the plan gate)
+- [ ] T010 [US1] Emit the phase codes in core/src/agent.rs: `connecting` around `installed_ids` fetch, `reading` per read call (file name from args / known files), `finishing` after the last integration result of a step; keep `activity()` for other tools
+- [ ] T011 [P] [US1] Show the tool's `ToolIcon` beside the shimmer line when the activity is an integration code in app/lib/features/chat/view/chat_view.dart (reuse features/integrations/view/widgets/tool_tile.dart)
+
+## Phase 4: User Story 2 - Approve a plan before anything changes (P1)
+
+**Goal**: no write without a confirmed plan. **Independent test**: add two rows: card shown, sheet unchanged; Batal unchanged; Konfirmasi rows appear.
+
+- [ ] T012 [US2] Tests in core/src/agent.rs: a direct write-tool call is refused; `rencana` with a non-write or uninstalled call is refused (data-model.md Plan.calls validation); a valid `rencana` ends the turn with a ```plan block whose JSON has no `calls`; `PlanAnswer ok` runs the calls once and a second answer is ignored (data-model.md Plan state); a new user turn expires it; `no` runs nothing
+- [ ] T013 [US2] Add the `rencana` tool spec (tool, kind, file, steps 1..20, calls ≤ 20 per data-model.md Plan.steps / Plan.calls) and list write tools only as allowed `calls[].name` in core/src/integrations.rs; remove `gmail_draft`, `draft`, `confirmed` and the draft id hash
+- [ ] T014 [US2] Plan state in core/src/agent.rs: pending plan (id, calls) replacing `draft`/`send_blocked`; `rencana` validates, stores, appends the ```plan block to the reply and ends the turn; any other user turn expires it (data-model.md Plan state)
+- [ ] T015 [US2] `Agent::answer_plan(id, ok)` in core/src/agent.rs: records `[[plan:<id>:ok|no]]`, ok runs the stored calls in order with phase `working`, then lets the model write the summary; no adds a one-line acknowledgement
+- [ ] T016 [US2] Voice words in core/src/agent.rs: while a plan waits, "ya/oke/konfirmasi/lanjut" → answer ok, "batal/jangan/nggak" → no, else expire (contracts/core-and-app.md "Voice"); test beside T012
+- [ ] T017 [P] [US2] `UiCommand::PlanAnswer { plan, ok }` in app/native/hub/src/signals/mod.rs; phone handler calling `answer_plan` in app/native/hub/src/actors/phone/mod.rs
+- [ ] T018 [P] [US2] Desktop: `Job::PlanAnswer` in host/src/assistant.rs and its hub entry in host/src/hub.rs + app/native/hub/src/actors/desktop.rs
+- [ ] T019 [US2] Split ```plan / ```file blocks out of the reply in app/lib/features/chat/view/reply_text.dart (same way as ```openui)
+- [ ] T020 [US2] PlanCard widget in app/lib/features/chat/view/widgets/plan_card.dart: tool icon, kind, linked file name, numbered steps, Batal/Konfirmasi; state from the conversation (waiting / confirmed / cancelled / expired, data-model.md Plan state); buttons disabled after one tap
+- [ ] T021 [US2] Send the answer from the card through the chat bridge (app/lib/features/chat/bloc/chat_cubit.dart) and show `[[plan:…]]` user turns as "Konfirmasi"/"Batal" bubbles
+- [ ] T022 [P] [US2] Widget test app/test/features/chat/plan_card_test.dart: steps render, one tap sends one answer, a later user turn shows expired, 360 dp and 1.6× text without overflow
+- [ ] T023 [P] [US2] Plan card strings in app/lib/l10n/app_{en,id,ja,pt}.arb
+
+## Phase 5: User Story 3 - Existing spreadsheets (P2)
+
+**Goal**: open by link, remember by name, batch edits. **Independent test**: paste link, duplicate November → Desember after Konfirmasi.
+
+- [ ] T024 [US3] sorarin tests in server/tests/integrations_tests.rs (mock_workspace): sheets install requires `spreadsheets`; an old drive.file grant lists Sheets as `reconnect`; open by link registers a known file (data-model.md Known file.origin); grid; batch stops at first failure; cell write; Google 403/404 → 404 `integration_file_unreachable`
+- [ ] T025 [US3] Sheets scope → `spreadsheets` in server/src/actions/integrations.rs `TOOLS` and the install check in server/src/services/google.rs; Sheets health `reconnect` when the grant lacks it
+- [ ] T026 [US3] Known files: `origin`, `used_at` on `FileRecord` (default `sora`) in server/src/actions/integrations.rs; include them in `GET /integrations/drive`
+- [ ] T027 [US3] Google calls in server/src/services/google.rs: spreadsheet metadata (tabs), duplicate/rename via batchUpdate, values batchUpdate/batchClear (USER_ENTERED), map 403/404 to `integration_file_unreachable` (research.md R3; confirm request field bodies against the Sheets reference)
+- [ ] T028 [US3] Routes and handlers `POST /integrations/sheets/open`, `POST /integrations/sheets/{id}/batch` in server/src/routes/mod.rs and server/src/http/handlers/integrations.rs (contracts/server-sheets.md); add `integration_file_unreachable` to server/ERROR_CODES.md
+- [ ] T029 [US3] Core tools `sheets_open(url)`, `sheets_tabs(id)`, `sheets_read(id, tab?)` (read) and `sheets_batch(id, ops)` (write, plan-only) in core/src/integrations.rs; name lookup through the known-file list; test the name lookup and link parsing
+- [ ] T030 [P] [US3] Map `integration_file_unreachable` to plain words in app/lib/l10n/server_errors.dart and the 4 ARBs
+
+## Phase 6: User Story 4 - Result in the viewer panel (P2)
+
+**Goal**: summary + file card + panel with an editable grid. **Independent test**: after Konfirmasi the panel opens on the new tab; a cell edit shows in Google Sheets.
+
+- [ ] T031 [US4] sorarin: `GET /integrations/sheets/{id}/grid` and `PUT /integrations/sheets/{id}/cell` (contracts/server-sheets.md; grid shape data-model.md Sheet grid) in server/src/services/google.rs, handlers and routes; tests in server/tests/integrations_tests.rs
+- [ ] T032 [US4] Core: after a confirmed Sheets plan, append the ```file block (data-model.md File card) to the reply in core/src/agent.rs; test beside T012
+- [ ] T033 [US4] Viewer panel host in app/lib/features/viewer/viewer_panel.dart: chat + panel side by side on `WindowSize.expanded` (expand/collapse, close), its own route below; wire into the chat page and app/lib/app/router.dart
+- [ ] T034 [US4] Sheet viewer in app/lib/features/viewer/sheet/sheet_view.dart: `TableView` with pinned column letters and row numbers, values, bold, fill colour, tab bar, title, saved indicator, open-in-Sheets (url_launcher); data via a repository in app/lib/features/viewer/sheet/sheet_repository.dart (ApiClient)
+- [ ] T035 [US4] Cell edit in app/lib/features/viewer/sheet/sheet_view.dart: tap → edit field → `PUT cell`; formula cells ask first; failure keeps the old value with a plain message
+- [ ] T036 [US4] FileCard in app/lib/features/chat/view/widgets/file_card.dart: summary lines + file row; opens the panel; a live (just-arrived) card opens it automatically
+- [ ] T037 [P] [US4] Widget tests app/test/features/viewer/viewer_panel_test.dart (side by side at 1280, route at 360, expand/close) and app/test/features/viewer/sheet_view_test.dart (grid from a fake server, tab switch, cell edit success/failure, formula confirm)
+- [ ] T038 [P] [US4] Panel, file card and cell strings in app/lib/l10n/app_{en,id,ja,pt}.arb
+
+## Phase 7: Polish
+
+- [ ] T039 Gmail send through `rencana` (FR-015): prompt text and tool descriptions in core/src/integrations.rs no longer mention drafts; test that `gmail_send` only runs from a confirmed plan
+- [ ] T040 [P] Update specs/010-integrations-marketplace references to the Gmail draft flow and docs/google-cloud-setup.md (Sheets API, spreadsheets scope)
+- [ ] T041 PR gate: run quickstart.md "Automated" once (cargo check + affected core tests, sorarin integrations_tests, the listed flutter tests, `dart tool/l10n_check.dart`), then the manual steps on phone and desktop
+
+## Dependencies
+
+- Setup → Foundational → US1 → US2. US3 server tasks (T024–T028) can run in parallel with US1/US2 (other repo). US4 needs US2 (plan → file card) and T031.
+- Within a story: tests first, core before hubs, hubs before app widgets.
+
+## Parallel examples
+
+- After T004: T005, T006, T007 together (different files).
+- US2: T017 and T018 (phone vs desktop hub) together; T022 and T023 together.
+- sorarin T024–T028 alongside core T008–T016.
+
+## Implementation strategy
+
+MVP = Phase 1–3 (phases visible). Then US2 (consent gate, the owner's rule), then US3 + US4 together for the payroll flow (SC-003).
