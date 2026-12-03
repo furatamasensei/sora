@@ -680,27 +680,28 @@ fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
     Ok(Listen::Awake(Instant::now() + FOLLOW_UP_FOR))
 }
 
-/// Speaks the reply while its text appears in the chat as far as she has said it: the speaker's played bytes against
-/// the voice's own transcript marks (`speech::say_marked`). What is left shows once she stops (`chat::done`).
+/// Speaks the reply while its text appears in the chat as far as she has said it: the bytes the speaker has played
+/// against the audio's length (`speech::say_marked`). What is left shows once she stops (`chat::done`).
 fn say_shown(http: &UreqHttp, host: &PhoneHost, out: &audio::Out, e: &sora_core::Endpoint, voice: &str, spoken: &str) {
     let shown = chat::shown_now();
-    let marks = std::sync::Mutex::new(Vec::<(usize, f32)>::new());
+    let letters = shown.chars().filter(|c| c.is_alphanumeric()).count();
+    let mark = std::sync::Mutex::new(None::<(usize, bool)>);
     let stop = std::sync::atomic::AtomicBool::new(false);
     std::thread::scope(|sc| {
         sc.spawn(|| {
-            let mut last = 0;
+            let mut last = String::new();
             while !stop.load(Ordering::Relaxed) {
-                let at = audio::played();
-                let part = marks.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|m| m.0 <= at).fold(0f32, |a, m| a.max(m.1));
-                let n = crate::actors::barge::upto(&shown, part);
-                if n > last {
-                    chat::reveal(&shown[..n]);
-                    last = n;
+                // the speaker's count is this reply's only once it has handed audio over
+                let part = mark.lock().unwrap_or_else(|e| e.into_inner()).map_or(0.0, |(w, all)| crate::actors::barge::said_share(audio::played(), w, all, letters));
+                let s = crate::actors::barge::shown_part(&shown, part);
+                if s.len() > last.len() {
+                    chat::reveal(&s);
+                    last = s;
                 }
                 std::thread::sleep(Duration::from_millis(80));
             }
         });
-        speech::say_marked(http, host, out, e, voice, spoken, &mut |b, p| marks.lock().unwrap_or_else(|e| e.into_inner()).push((b, p)));
+        speech::say_marked(http, host, out, e, voice, spoken, &mut |w, all| *mark.lock().unwrap_or_else(|e| e.into_inner()) = Some((w, all)));
         stop.store(true, Ordering::Relaxed);
     });
 }

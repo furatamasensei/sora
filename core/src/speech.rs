@@ -67,9 +67,10 @@ pub fn say(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, vo
     say_marked(http, host, out, e, voice, reply, &mut |_, _| {});
 }
 
-/// [`say`], telling `mark(bytes, part)` as it goes: once the speaker has played `bytes` of this reply's audio, about
-/// `part` (0..1) of its text has been said (from the audio's own transcript), so the text can appear with the voice.
-pub fn say_marked(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voice: &str, reply: &str, mark: &mut dyn FnMut(usize, f32)) {
+/// [`say`], telling `mark(bytes, all)` as it goes: the audio bytes handed to the speaker so far, and whether that is
+/// all of it (the stream ended). Not the transcript: it runs ahead of the audio (measured: the whole text at 71 % of
+/// the audio, 56 % at 32 %), so text shown by it raced the voice.
+pub fn say_marked(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voice: &str, reply: &str, mark: &mut dyn FnMut(usize, bool)) {
     if let Err(err) = speak(http, host, out, e, voice, reply, mark) {
         host.event(Event::Log(format!("suara gagal: {err}")));
     }
@@ -77,7 +78,7 @@ pub fn say_marked(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpo
 
 /// The audio model streams 24 kHz PCM, forwarded to the speaker as it arrives so playback starts after
 /// ~1.5 s instead of after the whole clip. Stops (and silences the speaker) once the host is cancelled.
-fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voice: &str, reply: &str, mark: &mut dyn FnMut(usize, f32)) -> Result<(), String> {
+fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voice: &str, reply: &str, mark: &mut dyn FnMut(usize, bool)) -> Result<(), String> {
     let text = text::plain_for_speech(reply);
     if text.is_empty() {
         return Ok(());
@@ -97,7 +98,7 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
     let mut sink = out.open()?;
     let norm = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
     let want = norm(&text);
-    let (want_len, mut written) = (want.chars().count().max(1) as f32, 0usize);
+    let mut written = 0usize;
     // The model sometimes opens with its own words ("Baik, saya akan mengulangi: …") before the text. The first
     // try holds its audio until the transcript's start matches the text, and is dropped (asked again once) if not.
     for guarded in [true, false] {
@@ -120,7 +121,6 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
                     host.event(Event::Usage { usd, searches: 0 });
                 }
                 said += v["choices"][0]["delta"]["audio"]["transcript"].as_str().unwrap_or("");
-                let part = (norm(&said).chars().count() as f32 / want_len).min(1.0);
                 let pcm = match v["choices"][0]["delta"]["audio"]["data"].as_str().map(|b| base64::engine::general_purpose::STANDARD.decode(b)) {
                     None => vec![],
                     Some(Ok(p)) => p,
@@ -145,7 +145,7 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
                         return false;
                     }
                     written += h.len();
-                    mark(written, part);
+                    mark(written, false);
                     return true;
                 }
                 if !pcm.is_empty() && !sink.write(&pcm) {
@@ -153,7 +153,7 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
                     return false;
                 }
                 written += pcm.len();
-                mark(written, part);
+                mark(written, false);
                 true
             },
         )?;
@@ -164,7 +164,7 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
         if let Some(h) = held.take() {
             if !off && !failed && starts_alike(&want, &norm(&said)) {
                 failed = !sink.write(&h);
-                mark(h.len(), 1.0);
+                written += h.len();
             } else {
                 off = !host.cancelled() && !failed;
             }
@@ -178,6 +178,7 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
         }
         break;
     }
+    mark(written, true);
     sink.finish(&|| host.cancelled());
     Ok(())
 }
@@ -264,8 +265,8 @@ mod tests {
         let mut marks = vec![];
         speak(&net, &host, &Out(played.clone()), &e, "v", "Bahasa default aku itu Indonesia.", &mut |b, p| marks.push((b, p))).unwrap();
         assert_eq!(*played.lock().unwrap(), [1, 2, 3], "only the second try plays, from its start");
-        // the text keeps pace with the audio written: "Bahasa" (6 of 28 letters) with its 2 bytes, all of it with the 3rd
-        assert_eq!(marks, [(2, 6.0 / 28.0), (3, 1.0)]);
+        // the audio handed over as it goes, then its total once the stream ended
+        assert_eq!(marks, [(2, false), (3, false), (3, true)]);
         assert!(net.0.lock().unwrap().is_empty(), "asked twice");
         assert!(starts_alike("bahasadefaultaku", "bahasadefaul"));
         assert!(!starts_alike("bahasadefaultaku", "baiksayaakan"));
