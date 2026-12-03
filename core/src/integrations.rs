@@ -19,15 +19,22 @@ pub const ALL: [&str; 5] = [CALENDAR, SHEETS, DOCS, DRIVE, GMAIL];
 const SHEETS_CREATE: &str = "sheets_create";
 const SHEETS_APPEND: &str = "sheets_append";
 const SHEETS_READ: &str = "sheets_read";
+const SHEETS_OPEN: &str = "sheets_open";
+const SHEETS_BATCH: &str = "sheets_batch";
 const DOCS_CREATE: &str = "docs_create";
 const DOCS_APPEND: &str = "docs_append";
 const DOCS_READ: &str = "docs_read";
 const DRIVE_SAVE: &str = "drive_save";
 const DRIVE_LIST: &str = "drive_list";
-const GMAIL_DRAFT: &str = "gmail_draft";
 const GMAIL_SEND: &str = "gmail_send";
-const TOOLS: [&str; 10] =
-    [SHEETS_CREATE, SHEETS_APPEND, SHEETS_READ, DOCS_CREATE, DOCS_APPEND, DOCS_READ, DRIVE_SAVE, DRIVE_LIST, GMAIL_DRAFT, GMAIL_SEND];
+const TOOLS: [&str; 11] =
+    [SHEETS_CREATE, SHEETS_APPEND, SHEETS_READ, SHEETS_OPEN, SHEETS_BATCH, DOCS_CREATE, DOCS_APPEND, DOCS_READ, DRIVE_SAVE, DRIVE_LIST, GMAIL_SEND];
+/// Tools that change a file or send something: never offered directly, only as steps of a confirmed [`PLAN`].
+const WRITES: [&str; 7] = [SHEETS_CREATE, SHEETS_APPEND, SHEETS_BATCH, DOCS_CREATE, DOCS_APPEND, DRIVE_SAVE, GMAIL_SEND];
+/// The tool the model calls to propose changes; they run only when the owner confirms (specs/012, FR-003).
+pub const PLAN: &str = "rencana";
+/// Calendar changes the account's `kalender` tool makes, which reach Google Calendar once Calendar is installed.
+const CALENDAR_WRITES: [&str; 3] = ["add", "update", "delete"];
 
 /// The Sorarin server, when this device talks to it (like [`crate::calendar::agenda_url`]).
 fn server(cfg: &Config) -> Option<&'static str> {
@@ -57,6 +64,54 @@ pub fn installed_ids(cfg: &Config, http: &dyn Http) -> Result<Vec<String>, Strin
         .collect())
 }
 
+/// The integration a tool belongs to (`kalender` = Calendar).
+pub fn tool_of(name: &str) -> Option<&'static str> {
+    Some(match name {
+        SHEETS_CREATE | SHEETS_APPEND | SHEETS_READ | SHEETS_OPEN | SHEETS_BATCH => SHEETS,
+        DOCS_CREATE | DOCS_APPEND | DOCS_READ => DOCS,
+        DRIVE_SAVE | DRIVE_LIST => DRIVE,
+        GMAIL_SEND => GMAIL,
+        "kalender" => CALENDAR,
+        _ => return None,
+    })
+}
+
+/// True when this call changes a file, sends, or (Calendar installed) changes the calendar: it needs a plan.
+pub fn is_write(name: &str, args: &Value, installed: &[String]) -> bool {
+    WRITES.contains(&name)
+        || (name == "kalender"
+            && installed.iter().any(|i| i == CALENDAR)
+            && CALENDAR_WRITES.contains(&args["action"].as_str().unwrap_or("")))
+}
+
+/// Checks a proposed plan (data-model.md Plan): every call is a write of `tool`, `tool` is installed, 1..=20 steps
+/// and calls. Returns the calls as (name, args).
+pub fn check_plan(args: &Value, installed: &[String]) -> Result<Vec<(String, Value)>, String> {
+    let tool = args["tool"].as_str().unwrap_or("");
+    if !installed.iter().any(|i| i == tool) {
+        return Err(format!("rencana ditolak: integrasi {tool:?} belum dipasang"));
+    }
+    let steps = args["steps"].as_array().map_or(0, Vec::len);
+    if !(1..=20).contains(&steps) {
+        return Err("rencana ditolak: tulis 1 sampai 20 langkah untuk pengguna".into());
+    }
+    let calls: Vec<(String, Value)> = args["calls"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|c| (c["name"].as_str().unwrap_or("").to_string(), if c["args"].is_object() { c["args"].clone() } else { json!({}) }))
+        .collect();
+    if !(1..=20).contains(&calls.len()) {
+        return Err("rencana ditolak: isi 1 sampai 20 calls".into());
+    }
+    for (name, a) in &calls {
+        if tool_of(name) != Some(tool) || !is_write(name, a, installed) {
+            return Err(format!("rencana ditolak: {name} bukan perubahan {tool}; tool baca dipanggil langsung, bukan lewat rencana"));
+        }
+    }
+    Ok(calls)
+}
+
 /// True when `name` is one of this module's tools (not the account's `kalender`).
 pub fn handles(name: &str) -> bool {
     TOOLS.contains(&name)
@@ -71,51 +126,54 @@ pub fn needs_refresh(err: &str) -> bool {
 pub fn specs(installed: &[String]) -> Vec<Value> {
     let on = |id: &str| installed.iter().any(|i| i.as_str() == id);
     let s = |d: &str| json!({"type": "string", "description": d});
-    let rows = json!({"type": "array", "description": "Rows: each an array of cell values (strings or numbers).",
-        "items": {"type": "array", "items": {"type": ["string", "number"]}}});
     let f = |name: &str, desc: &str, params: Value| json!({"type": "function", "function": {"name": name, "description": desc, "parameters": params}});
     let mut v = vec![];
+    // write tools are described inside `rencana`, never offered to call directly
+    let mut writes: Vec<(&str, &str, Value)> = vec![];
     if on(SHEETS) {
-        v.push(f(SHEETS_CREATE, "Create a Google Spreadsheet in the user's Drive (in the Sora folder) with a title and optional rows. Returns id, name and url: give the name and the link in the reply.",
-            json!({"type": "object", "properties": {"title": s("Spreadsheet title, in the user's words."), "rows": rows}, "required": ["title"]})));
-        v.push(f(SHEETS_APPEND, "Add rows to a spreadsheet Sora created (the id from sheets_create, sheets_read or drive_list).",
-            json!({"type": "object", "properties": {"id": s("The spreadsheet id."), "rows": rows}, "required": ["id", "rows"]})));
-        v.push(f(SHEETS_READ, "Read the rows of a spreadsheet Sora created.",
-            json!({"type": "object", "properties": {"id": s("The spreadsheet id.")}, "required": ["id"]})));
+        v.push(f(SHEETS_OPEN, "Open a Google Spreadsheet the user gives as a link (or its id): returns id, name, url and its tabs. Sora remembers it, so later the user can name it.",
+            json!({"type": "object", "properties": {"url": s("The spreadsheet link or id.")}, "required": ["url"]})));
+        v.push(f(SHEETS_READ, "Read a spreadsheet tab (the id from sheets_open, sheets_create or drive_list): values, and the formula of cells that have one.",
+            json!({"type": "object", "properties": {"id": s("The spreadsheet id."), "tab": s("The tab title (default: the first tab).")}, "required": ["id"]})));
+        writes.push((SHEETS_CREATE, "create a spreadsheet in the Sora folder", json!({"title": "string", "rows": "[[cell, ...], ...]"})));
+        writes.push((SHEETS_APPEND, "add rows at the end of a tab", json!({"id": "string", "rows": "[[cell, ...], ...]"})));
+        writes.push((SHEETS_BATCH, "edit an existing spreadsheet, ops run in order; data from another spreadsheet goes in as ONE live reference in the top-left cell of the target range, =IMPORTRANGE(\"<url>\", \"'<Tab>'!<range>\"), never as copied values unless the owner asked for a copy; work on the owner's file directly, never on a copy", json!({"id": "string", "ops": [
+            {"op": "duplicate_tab", "from": "tab title", "title": "new tab title"},
+            {"op": "rename_tab", "tab": "tab title", "title": "new title"},
+            {"op": "clear", "range": "'Tab'!A10:E40"},
+            {"op": "write", "range": "'Tab'!A10", "values": "[[cell or =formula, ...], ...]"}]})));
     }
     if on(DOCS) {
-        v.push(f(DOCS_CREATE, "Create a Google Doc in the user's Drive (in the Sora folder) with a title and text. Returns id, name and url: give the name and the link in the reply.",
-            json!({"type": "object", "properties": {"title": s("Document title, in the user's words."), "text": s("The document's text.")}, "required": ["title"]})));
-        v.push(f(DOCS_APPEND, "Append text to the end of a document Sora created.",
-            json!({"type": "object", "properties": {"id": s("The document id."), "text": s("The text to append.")}, "required": ["id", "text"]})));
         v.push(f(DOCS_READ, "Read the text of a document Sora created.",
             json!({"type": "object", "properties": {"id": s("The document id.")}, "required": ["id"]})));
+        writes.push((DOCS_CREATE, "create a Google Doc in the Sora folder", json!({"title": "string", "text": "string"})));
+        writes.push((DOCS_APPEND, "append text to a document Sora created", json!({"id": "string", "text": "string"})));
     }
     if on(DRIVE) {
-        v.push(f(DRIVE_SAVE, "Save a file from the conversation (an attachment of a to-do item) into the user's Drive, in the Sora folder. Returns id, name and url: give the name and the link in the reply.",
-            json!({"type": "object", "properties": {
-                "list": s("The to-do list holding the task with the attachment."),
-                "item": s("The task: its number from the list or its text."),
-                "sub": s("The subtask, when the attachment is inside one."),
-                "lampiran": s("The attachment's name, when the task has more than one."),
-                "name": s("Optional file name in Drive (default: the attachment's name).")
-            }, "required": ["list", "item"]})));
-        v.push(f(DRIVE_LIST, "List every file Sora saved in the user's Drive (spreadsheets, documents, Drive files), newest first.",
+        v.push(f(DRIVE_LIST, "List every file Sora saved or opened in the user's Drive (spreadsheets, documents, Drive files), newest first.",
             json!({"type": "object", "properties": {}})));
+        writes.push((DRIVE_SAVE, "save a to-do attachment into Drive", json!({"list": "string", "item": "number or text", "sub": "optional", "lampiran": "optional attachment name", "name": "optional file name"})));
     }
     if on(GMAIL) {
-        v.push(f(GMAIL_DRAFT, "Draft an email from the user's address. Sends nothing: returns the recipient, subject, body and a draft id. Show them to the user and send only after the user clearly says yes.",
+        writes.push((GMAIL_SEND, "send an email from the user's address", json!({"to": ["address"], "subject": "string", "body": "string"})));
+    }
+    if on(CALENDAR) {
+        writes.push(("kalender", "add/update/delete an agenda event (synced to Google Calendar)", json!({"action": "add|update|delete", "...": "the kalender tool's own fields"})));
+    }
+    if !writes.is_empty() {
+        let list: Vec<String> = writes.iter().map(|(n, d, a)| format!("- {n}: {d}; args {a}")).collect();
+        let names: Vec<&str> = writes.iter().map(|w| w.0).collect();
+        v.push(f(PLAN, &format!(
+            "Propose a change to the user's files, an email, or (Calendar) the agenda. Nothing changes now: the user sees the steps and taps Konfirmasi or Batal, and only then the calls run, exactly once. Use it for EVERY change; reading needs no plan. After calling it, stop and wait for the answer. Work on the user's file directly: never make a copy of the file or of a tab unless the user asks (duplicate_tab only when the user wants a new tab from a template). Data from another spreadsheet is linked live with =IMPORTRANGE(\"<url>\", \"'<Tab>'!<range>\") in the top-left cell of the target range, not copied. Calls you can put in a plan:\n{}",
+            list.join("\n")),
             json!({"type": "object", "properties": {
-                "to": {"type": "array", "items": {"type": "string"}, "description": "Recipient addresses."},
-                "subject": s("The subject."), "body": s("The email's text.")
-            }, "required": ["to", "subject", "body"]})));
-        v.push(f(GMAIL_SEND, "Send the email that gmail_draft prepared. Call it ONLY after the user explicitly agreed to that recipient, subject and body in this conversation, with confirmed=true and the exact draft id.",
-            json!({"type": "object", "properties": {
-                "to": {"type": "array", "items": {"type": "string"}},
-                "subject": s("The subject, exactly as drafted."), "body": s("The body, exactly as drafted."),
-                "draft": s("The draft id gmail_draft returned."),
-                "confirmed": {"type": "boolean", "description": "true only after the user said yes in this conversation."}
-            }, "required": ["to", "subject", "body", "draft", "confirmed"]})));
+                "tool": {"type": "string", "enum": ALL, "description": "The integration the change is for."},
+                "kind": s("Short plain title in the user's language, e.g. \"Saran pengeditan pada spreadsheet\"."),
+                "file": {"type": "object", "description": "The file the plan changes (absent for an email).", "properties": {"name": s("File name."), "url": s("File link.")}},
+                "steps": {"type": "array", "items": {"type": "string"}, "description": "1-20 numbered lines in plain words saying exactly what will change (for an email: recipient, subject, and the text)."},
+                "calls": {"type": "array", "description": "The exact calls that make those changes, in order.",
+                    "items": {"type": "object", "properties": {"name": {"type": "string", "enum": names}, "args": {"type": "object"}}, "required": ["name", "args"]}}
+            }, "required": ["tool", "kind", "steps", "calls"]})));
     }
     v
 }
@@ -130,10 +188,14 @@ pub fn prompt_line(installed: &[String]) -> String {
         if have.is_empty() { "belum ada".to_string() } else { have.join(", ") },
         if missing.is_empty() { "tidak ada".to_string() } else { missing.join(", ") },
     );
+    if !installed.is_empty() {
+        line.push_str(" Setiap perubahan file, email, atau (kalau Google Calendar terpasang) agenda harus lewat tool rencana; baca langsung tanpa rencana.");
+    }
+    if on(SHEETS) {
+        line.push_str(" Angka apa pun tentang file harus dari sel yang kamu baca atau hasil rumus lembar; hitungan lain lewat tool hitung, jangan mengira-ngira. Data dari spreadsheet lain ditautkan langsung dengan =IMPORTRANGE(\"<url>\", \"'<Tab>'!<range>\") di sel kiri atas, bukan disalin, kecuali pengguna minta salinan; kerjakan file pengguna langsung, jangan membuat salinan file atau tab kecuali diminta.");
+    }
     if installed.iter().any(|i| i == GMAIL) {
-        line.push_str(
-            " Gmail hanya untuk mengirim email: pakai gmail_draft dulu, lalu gmail_send hanya setelah pengguna menyetujui penerima, subjek dan isinya; kamu tidak bisa membaca, mencari atau meringkas email.",
-        );
+        line.push_str(" Gmail hanya untuk mengirim email; kamu tidak bisa membaca, mencari atau meringkas email.");
     }
     line
 }
@@ -148,7 +210,21 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
     match name {
         SHEETS_CREATE => tool("/integrations/sheets", json!({"title": arg("title"), "rows": rows()})),
         SHEETS_APPEND => tool(&format!("/integrations/sheets/{}/rows", file_id(&arg("id"))?), json!({"rows": rows()})),
-        SHEETS_READ => read(cfg, http, &format!("{base}/integrations/sheets/{}", file_id(&arg("id"))?)),
+        SHEETS_READ => {
+            let tab = urlencoding(&arg("tab"));
+            read(cfg, http, &format!("{base}/integrations/sheets/{}/grid?tab={tab}", file_id(&arg("id"))?))
+        }
+        SHEETS_OPEN => {
+            let url = arg("url");
+            if url.is_empty() {
+                return Err("link spreadsheet-nya belum ada; minta pengguna menempelkan link-nya".into());
+            }
+            tool("/integrations/sheets/open", json!({"url": url}))
+        }
+        SHEETS_BATCH => {
+            let ops = if args["ops"].is_array() { args["ops"].clone() } else { json!([]) };
+            tool(&format!("/integrations/sheets/{}/batch", file_id(&arg("id"))?), json!({"ops": ops}))
+        }
         DOCS_CREATE => tool("/integrations/docs", json!({"title": arg("title"), "text": arg("text")})),
         DOCS_APPEND => tool(&format!("/integrations/docs/{}/text", file_id(&arg("id"))?), json!({"text": arg("text")})),
         DOCS_READ => read(cfg, http, &format!("{base}/integrations/docs/{}", file_id(&arg("id"))?)),
@@ -165,24 +241,12 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
             let name = if arg("name").is_empty() { att.name.clone() } else { arg("name") };
             tool("/integrations/drive", json!({"attachment": att.id, "name": name}))
         }
-        GMAIL_DRAFT => {
-            let to = recipients(args);
-            if to.is_empty() {
-                return Err("penerima email belum jelas; tanya dulu alamat emailnya".into());
-            }
-            let (subject, body) = (arg("subject"), arg("body"));
-            Ok(ToolOut::text(json!({"to": to, "subject": subject, "body": body, "draft": draft_id(&to, &subject, &body)}).to_string()))
-        }
         GMAIL_SEND => {
             let to = recipients(args);
-            let (subject, body) = (arg("subject"), arg("body"));
-            if args["confirmed"] != json!(true) {
-                return Err("email belum dikirim: pengguna belum menyetujui penerima dan isinya".into());
+            if to.is_empty() {
+                return Err("email belum dikirim: penerimanya belum jelas".into());
             }
-            if to.is_empty() || arg("draft") != draft_id(&to, &subject, &body) {
-                return Err("email belum dikirim: drafnya tidak cocok, buat lagi dengan gmail_draft".into());
-            }
-            tool("/integrations/gmail/send", json!({"to": to, "subject": subject, "body": body}))
+            tool("/integrations/gmail/send", json!({"to": to, "subject": arg("subject"), "body": arg("body")}))
         }
         _ => Err(format!("tool {name} tidak dikenal")),
     }
@@ -211,18 +275,14 @@ fn pick<'a>(att: &'a [Att], which: &str) -> Result<&'a Att, String> {
     }
 }
 
-/// A draft id only this process can make: a send needs the draft that gmail_draft returned (FR-016).
-fn draft_id(to: &[String], subject: &str, body: &str) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    draft_secret().hash(&mut h);
-    (to, subject, body).hash(&mut h);
-    format!("{:016x}", h.finish())
-}
-
-fn draft_secret() -> &'static str {
-    static SECRET: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    SECRET.get_or_init(|| format!("{:?}", std::time::SystemTime::now()))
+/// A query value (a tab title may hold spaces and `&`).
+fn urlencoding(v: &str) -> String {
+    v.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }
 
 fn auth(cfg: &Config) -> String {
@@ -312,11 +372,14 @@ mod tests {
         assert!(names(&[]).is_empty(), "nothing installed, nothing offered");
         assert_eq!(
             names(&["sheets".to_string(), "gmail".to_string()]),
-            ["sheets_create", "sheets_append", "sheets_read", "gmail_draft", "gmail_send"],
-            "sheets and gmail only, in a stable order"
+            ["sheets_open", "sheets_read", "rencana"],
+            "reads directly, every write only inside rencana, in a stable order"
         );
-        assert_eq!(names(&["drive".to_string()]), ["drive_save", "drive_list"]);
-        assert_eq!(names(&["docs".to_string(), "calendar".to_string()]).len(), 3, "calendar's own tool is kalender, not one of these");
+        assert_eq!(names(&["drive".to_string()]), ["drive_list", "rencana"]);
+        assert_eq!(names(&["docs".to_string(), "calendar".to_string()]), ["docs_read", "rencana"], "calendar's own tool is kalender");
+        let plan = specs(&["sheets".to_string(), "gmail".to_string()]).pop().unwrap();
+        let allowed = plan["function"]["parameters"]["properties"]["calls"]["items"]["properties"]["name"]["enum"].to_string();
+        assert!(allowed.contains("sheets_batch") && allowed.contains("gmail_send") && !allowed.contains("sheets_read"), "{allowed}");
         // every installed tool's parameters are valid JSON schema objects
         for t in specs(&ALL.iter().map(|i| i.to_string()).collect::<Vec<_>>()) {
             assert_eq!(t["function"]["parameters"]["type"], "object");
@@ -358,6 +421,18 @@ mod tests {
         assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{}/integrations/docs/doc1/text", crate::pairing::SERVER));
         assert!(run(&cfg, &srv, &h, "docs_read", &json!({"id": "../secret"})).is_err(), "an id is a path segment only");
         assert!(handles("sheets_read") && handles("gmail_send") && !handles("kalender"), "kalender stays its own tool");
+
+        run(&cfg, &srv, &h, "sheets_read", &json!({"id": "s1", "tab": "Desember 2026"})).unwrap();
+        assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{}/integrations/sheets/s1/grid?tab=Desember%202026", crate::pairing::SERVER));
+        run(&cfg, &srv, &h, "sheets_open", &json!({"url": "https://docs.google.com/spreadsheets/d/abc/edit"})).unwrap();
+        let call = srv.seen.lock().unwrap().last().cloned().unwrap();
+        assert_eq!(call.1, format!("{}/integrations/sheets/open", crate::pairing::SERVER));
+        assert!(call.2.contains("spreadsheets/d/abc"), "{}", call.2);
+        assert!(run(&cfg, &srv, &h, "sheets_open", &json!({})).is_err(), "no link, ask for it");
+        run(&cfg, &srv, &h, "sheets_batch", &json!({"id": "s1", "ops": [{"op": "duplicate_tab", "from": "Nov", "title": "Des"}]})).unwrap();
+        let call = srv.seen.lock().unwrap().last().cloned().unwrap();
+        assert_eq!(call.1, format!("{}/integrations/sheets/s1/batch", crate::pairing::SERVER));
+        assert!(call.2.contains("duplicate_tab"), "{}", call.2);
         assert!(!handles("cari_web"));
     }
 
@@ -377,31 +452,34 @@ mod tests {
     }
 
     #[test]
-    fn gmail_draft_sends_nothing_and_send_needs_that_exact_draft() {
+    fn plans_hold_only_installed_writes_of_their_own_tool() {
+        let inst = vec!["sheets".to_string(), "gmail".to_string(), "calendar".to_string()];
+        let plan = |tool: &str, calls: Value| json!({"tool": tool, "kind": "x", "steps": ["1. ubah"], "calls": calls});
+        let ok = check_plan(&plan("sheets", json!([{"name": "sheets_batch", "args": {"id": "s1", "ops": []}}])), &inst).unwrap();
+        assert_eq!(ok[0].0, "sheets_batch");
+        assert!(check_plan(&plan("sheets", json!([{"name": "sheets_read", "args": {"id": "s1"}}])), &inst).is_err(), "a read is not a plan step");
+        assert!(check_plan(&plan("sheets", json!([{"name": "gmail_send", "args": {}}])), &inst).is_err(), "another tool's write");
+        assert!(check_plan(&plan("docs", json!([{"name": "docs_create", "args": {}}])), &inst).is_err(), "docs not installed");
+        assert!(check_plan(&plan("sheets", json!([])), &inst).is_err(), "no calls");
+        assert!(check_plan(&json!({"tool": "sheets", "steps": [], "calls": [{"name": "sheets_create", "args": {}}]}), &inst).is_err(), "no steps");
+        let many: Vec<Value> = (0..21).map(|_| json!({"name": "sheets_append", "args": {}})).collect();
+        assert!(check_plan(&plan("sheets", json!(many)), &inst).is_err(), "at most 20 calls");
+        assert!(check_plan(&plan("calendar", json!([{"name": "kalender", "args": {"action": "add"}}])), &inst).is_ok());
+        assert!(check_plan(&plan("calendar", json!([{"name": "kalender", "args": {"action": "list"}}])), &inst).is_err(), "listing is a read");
+        assert!(is_write("kalender", &json!({"action": "delete"}), &inst));
+        assert!(!is_write("kalender", &json!({"action": "add"}), &["sheets".to_string()]), "Agenda only: no plan needed");
+        assert!(is_write("gmail_send", &json!({}), &[]) && !is_write("sheets_open", &json!({}), &inst));
+    }
+
+    #[test]
+    fn gmail_send_needs_a_recipient() {
         let srv = Srv::default();
         let cfg = signed_in();
         let h = crate::tools::tests::FakeHost::default();
-        let draft = run(&cfg, &srv, &h, "gmail_draft", &json!({"to": ["andi@x.id"], "subject": "Telat", "body": "Telat 10 menit"})).unwrap();
-        assert!(srv.seen.lock().unwrap().is_empty(), "a draft never reaches the server");
-        let d: Value = serde_json::from_str(&draft.text).unwrap();
-        assert_eq!(d["to"], json!(["andi@x.id"]), "read back to the owner");
-
-        let fields = json!({"to": ["andi@x.id"], "subject": "Telat", "body": "Telat 10 menit"});
-        let send = |extra: Value| {
-            let mut args = fields.clone();
-            for (k, v) in extra.as_object().unwrap() {
-                args[k.as_str()] = v.clone();
-            }
-            run(&cfg, &srv, &h, "gmail_send", &args)
-        };
-        assert!(send(json!({"draft": d["draft"], "confirmed": false})).is_err(), "no confirmation, no email");
-        assert!(send(json!({"draft": "deadbeef", "confirmed": true})).is_err(), "a made-up draft is refused");
-        assert!(send(json!({"confirmed": true})).is_err(), "no draft at all");
-        assert!(run(&cfg, &srv, &h, "gmail_draft", &json!({"to": [], "subject": "x", "body": "y"})).is_err(), "no address, ask first");
-        let sent = send(json!({"draft": d["draft"], "confirmed": true})).unwrap();
-        assert!(sent.text.contains("f1"));
-        let call = srv.seen.lock().unwrap().last().cloned().unwrap();
-        assert_eq!(call.1, format!("{}/integrations/gmail/send", crate::pairing::SERVER));
+        assert!(run(&cfg, &srv, &h, "gmail_send", &json!({"to": [], "subject": "x", "body": "y"})).is_err());
+        assert!(srv.seen.lock().unwrap().is_empty());
+        run(&cfg, &srv, &h, "gmail_send", &json!({"to": ["andi@x.id"], "subject": "Telat", "body": "Telat 10 menit"})).unwrap();
+        assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{}/integrations/gmail/send", crate::pairing::SERVER));
     }
 
     #[test]
@@ -415,9 +493,11 @@ mod tests {
 
         let p = prompt_line(&["sheets".to_string()]);
         assert!(p.contains("Google Sheets") && p.contains("Gmail") && p.contains("Integrasi"), "{p}");
-        assert!(!p.contains("gmail_draft"), "the gmail rules only when it is installed");
+        assert!(p.contains("IMPORTRANGE") && p.contains("hitung"), "live cross-file references and no mental arithmetic: {p}");
+        assert!(!prompt_line(&["gmail".to_string()]).contains("IMPORTRANGE"), "the sheets rules only when Sheets is installed");
+        assert!(p.contains("rencana") && !p.contains("tidak bisa membaca"), "the gmail rule only when it is installed: {p}");
         let p = prompt_line(&["gmail".to_string()]);
-        assert!(p.contains("gmail_draft") && p.contains("tidak bisa membaca"), "{p}");
+        assert!(p.contains("tidak bisa membaca"), "{p}");
         assert!(prompt_line(&[]).contains("belum ada"));
     }
 }

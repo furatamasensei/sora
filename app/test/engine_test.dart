@@ -6,13 +6,14 @@ import 'package:universal_ble/universal_ble.dart' show AvailabilityState;
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/assistant/engine/engine_texts.dart';
 import 'package:sora/l10n/l10n.dart';
-import 'package:sora/features/assistant/engine/desktop_engine.dart' show desktopCapabilities, desktopVoiceBlocker;
+import 'package:sora/features/assistant/engine/desktop_engine.dart'
+    show desktopCapabilities, desktopLevelsOnly, desktopVoiceBlocker;
 import 'package:sora/features/assistant/engine/phone_engine.dart' show phoneCapabilities;
 import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/src/bindings/bindings.dart';
 
 class _FakeEngine extends Engine {
-  void push(SoraView v) => publish(v);
+  void push(SoraView v, {bool levelsOnly = false}) => publish(v, levelsOnly: levelsOnly);
 
   @override
   List<DeviceStatus> get devices => const [];
@@ -165,10 +166,10 @@ void main() {
   });
 
   test('desktop_capabilities_from_view', () {
-    final c = {for (final x in desktopCapabilities(_ui(cameras: ['Webcam X']), AvailabilityState.unsupported)) x.id: x.state};
+    final c = {for (final x in desktopCapabilities(_ui(), AvailabilityState.unsupported)) x.id: x.state};
     expect(c['Mikrofon'], CapState.absent);
     expect(c['Speaker'], CapState.absent);
-    expect(c['Kamera'], CapState.ready);
+    expect(c.containsKey('Kamera'), false); // the webcam is found when Sora asks for a photo, not polled
     expect(c['Bluetooth'], CapState.absent);
     final on = {for (final x in desktopCapabilities(_ui(mics: ['default']), AvailabilityState.poweredOff)) x.id: x.state};
     expect(on['Mikrofon'], CapState.ready);
@@ -193,6 +194,32 @@ void main() {
     expect(desktopVoiceBlocker(_ui()), contains('mikrofon'));
     expect(desktopVoiceBlocker(_ui(mics: ['default'], aiMissing: ['GROQ_API_KEY'])), contains('GROQ_API_KEY'));
     expect(desktopVoiceBlocker(null), isNotEmpty); // the hub hasn't spoken yet: don't wait on it forever
+  });
+
+  test('a snapshot that changes only audio levels updates the levels without notifying', () {
+    final a = _ui();
+    expect(desktopLevelsOnly(a, null), false);
+    expect(desktopLevelsOnly(a.copyWith(micLevel: 0.9, micRms: 0.3, wave: const [0.1], speakLevel: 0.4), a), true);
+    expect(desktopLevelsOnly(a.copyWith(micVoice: 0.4), a), true);
+    expect(desktopLevelsOnly(a.copyWith(micVoice: 0.6), a), false, reason: 'the voice flag flips');
+    expect(desktopLevelsOnly(a.copyWith(notice: 'x'), a), false);
+    expect(desktopLevelsOnly(a.copyWith(mics: const ['m']), a), false);
+
+    final e = _FakeEngine();
+    var told = 0;
+    e.addListener(() => told++);
+    final v = SoraView.fromDesktop(a);
+    e.push(v);
+    expect(told, 1);
+    e.push(SoraView.fromDesktop(a.copyWith(micLevel: 0.7)), levelsOnly: true);
+    expect(told, 1);
+    expect(e.liveMicLevel(), 0.0); // idle: not listening
+    expect(e.view!.micLevel, closeTo(0.7, 1e-6), reason: 'the level is still pulled fresh');
+    // Sora's voice starting is told once (speaking flips), its level after that isn't
+    e.push(SoraView.fromDesktop(a.copyWith(speakLevel: 0.5)), levelsOnly: true);
+    expect(told, 2);
+    e.push(SoraView.fromDesktop(a.copyWith(speakLevel: 0.6)), levelsOnly: true);
+    expect(told, 2);
   });
 
   test('liveMicLevel reflects raw mic loudness while listening even before VAD triggers', () {

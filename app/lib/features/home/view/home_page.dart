@@ -18,6 +18,7 @@ import '../../auth/view/widgets/avatar.dart';
 import '../../chat/bloc/chat_cubit.dart';
 import '../../chat/view/chat_view.dart';
 import '../../todo/view/todo_lists_page.dart';
+import '../../viewer/viewer_panel.dart';
 import 'widgets/enroll_view.dart';
 import 'widgets/home_drawer.dart';
 
@@ -77,7 +78,7 @@ class _HomeState extends State<_Home> {
           Column(
             children: [
               _TopBar(drawer: _drawer, menu: menu),
-              const Expanded(child: ChatView(empty: _Greeting())),
+              Expanded(child: ViewerHost(chat: const ChatView(empty: _Greeting()))),
             ],
           ),
           const _Notice(),

@@ -3516,6 +3516,26 @@
   "@serverErrorIntegrationFileUnknown": {
     "description": "Server code integration_file_unknown: the integration cannot read the file"
   },
+  "integrationsSummary": "{connected} of {total} tools connected",
+  "@integrationsSummary": {
+    "description": "Integrations page summary: how many of the tools are connected", "placeholders": {"connected": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "integrationsSummaryBody": "Each tool asks Google only for its own permission. Remove one any time.",
+  "@integrationsSummaryBody": {
+    "description": "Integrations page summary, under the count: each tool asks only for its own Google permission"
+  },
+  "integrationsSectionConnected": "Connected",
+  "@integrationsSectionConnected": {
+    "description": "Integrations page section heading: the installed tools"
+  },
+  "integrationsSectionAvailable": "Available",
+  "@integrationsSectionAvailable": {
+    "description": "Integrations page section heading: the tools not installed yet"
+  },
+  "integrationsReconnectBanner": "{name} needs reconnecting before Sora can use it again.",
+  "@integrationsReconnectBanner": {
+    "description": "Banner at the top of the Integrations page when a tool lost its Google permission; name is the tool (e.g. Gmail)", "placeholders": {"name": {"type": "String"}}
+  },
   "integrationsTitle": "Integrations",
   "@integrationsTitle": {
     "description": "Integrations page title and the drawer entry that opens it"
@@ -3954,5 +3974,126 @@
   "updateButton": "Update now",
   "@updateButton": {
     "description": "Button on the update page that starts the Google Play update again."
+  },
+  "nativeIntegrationConnecting": "Connecting to {tool}…",
+  "@nativeIntegrationConnecting": {
+    "description": "Integration phase: connecting (tool = e.g. Google Sheets)",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "nativeIntegrationReading": "Reading {tool}…",
+  "@nativeIntegrationReading": {
+    "description": "Integration phase: reading, file unknown",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "nativeIntegrationReadingFile": "Reading {file}…",
+  "@nativeIntegrationReadingFile": {
+    "description": "Integration phase: reading a named file",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "nativeIntegrationWorking": "Working in {tool}…",
+  "@nativeIntegrationWorking": {
+    "description": "Integration phase: making the confirmed changes, file unknown",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "nativeIntegrationWorkingFile": "Editing {file}…",
+  "@nativeIntegrationWorkingFile": {
+    "description": "Integration phase: making the confirmed changes to a named file",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "nativeIntegrationFinishing": "Finishing up…",
+  "@nativeIntegrationFinishing": {
+    "description": "Integration phase: results are back, Sora writes the answer"
+  },
+  "planConfirm": "Confirm",
+  "@planConfirm": {
+    "description": "Plan card: the button that runs the listed steps"
+  },
+  "planCancel": "Cancel",
+  "@planCancel": {
+    "description": "Plan card: the button that ends the plan with nothing changed"
+  },
+  "planConfirmed": "Confirmed",
+  "@planConfirmed": {
+    "description": "Plan card state: the owner confirmed it"
+  },
+  "planCancelled": "Cancelled",
+  "@planCancelled": {
+    "description": "Plan card state: the owner cancelled it"
+  },
+  "planExpired": "Expired",
+  "@planExpired": {
+    "description": "Plan card state: another turn came before an answer"
+  },
+  "viewerOpenInSheets": "Open in Google Sheets",
+  "@viewerOpenInSheets": {
+    "description": "Viewer header: opens the file in Google Sheets"
+  },
+  "viewerExpand": "Expand",
+  "@viewerExpand": {
+    "description": "Viewer header on a wide window: the panel fills the window"
+  },
+  "viewerCollapse": "Restore",
+  "@viewerCollapse": {
+    "description": "Viewer header on a wide window: the panel goes back beside the chat"
+  },
+  "viewerClose": "Close",
+  "@viewerClose": {
+    "description": "Viewer header: closes the panel"
+  },
+  "viewerSaved": "Saved",
+  "@viewerSaved": {
+    "description": "Viewer: a cell edit reached the file"
+  },
+  "viewerLoadFailed": "This sheet can't be loaded yet.",
+  "@viewerLoadFailed": {
+    "description": "Viewer: the grid could not be read, with no server code to show"
+  },
+  "viewerSaveFailed": "The change wasn't saved.",
+  "@viewerSaveFailed": {
+    "description": "Viewer: a cell edit failed, with no server code to show"
+  },
+  "viewerFormulaTitle": "Replace the formula?",
+  "@viewerFormulaTitle": {
+    "description": "Viewer: editing a cell that holds a formula asks first"
+  },
+  "viewerFormulaBody": "This cell holds a formula. The new value will replace it.",
+  "@viewerFormulaBody": {
+    "description": "Viewer: what replacing a formula means"
+  },
+  "viewerReplaceFormula": "Replace",
+  "@viewerReplaceFormula": {
+    "description": "Viewer: confirms replacing a formula"
+  },
+  "viewerNeedsAccess": "This sheet reads from another file. Allow access to it once in Google Sheets.",
+  "@viewerNeedsAccess": {
+    "description": "Viewer banner: an IMPORTRANGE cell shows #REF! until the owner grants access in Google Sheets"
+  },
+  "viewerChartUnavailable": "This chart can't be shown here yet.",
+  "@viewerChartUnavailable": {
+    "description": "Viewer charts: the chart type is not drawn in the app, or its values cannot be read"
+  },
+  "serverErrorIntegrationFileUnreachable": "That file can't be opened. Check that your account still has access to it.",
+  "@serverErrorIntegrationFileUnreachable": {
+    "description": "Server error: Google refused a file (missing or no access)"
   }
 }

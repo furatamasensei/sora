@@ -5,19 +5,21 @@ import '../../auth/data/google_auth.dart';
 import '../../calendar/data/calendar_repository.dart' show calendarScope;
 
 const driveFileScope = 'https://www.googleapis.com/auth/drive.file';
+const spreadsheetsScope = 'https://www.googleapis.com/auth/spreadsheets';
 const gmailSendScope = 'https://www.googleapis.com/auth/gmail.send';
 
 /// Asked beside the tool's scope: the server reads the Google account from the id_token they produce.
 const identityScopes = ['openid', 'email'];
 
-/// Each tool asks Google for its own permission only (FR-003). Sheets and Docs work on the app's own files with
-/// drive.file, so they never need the sensitive spreadsheets/documents scopes.
+/// Each tool asks Google for its own permissions only (FR-003). Docs and Drive work on the app's own files with
+/// drive.file; Sheets also edits the owner's existing spreadsheets (specs/012), and files new ones into the Sora
+/// folder through Drive.
 const integrationScopes = {
-  'calendar': calendarScope,
-  'sheets': driveFileScope,
-  'docs': driveFileScope,
-  'drive': driveFileScope,
-  'gmail': gmailSendScope,
+  'calendar': [calendarScope],
+  'sheets': [spreadsheetsScope, driveFileScope],
+  'docs': [driveFileScope],
+  'drive': [driveFileScope],
+  'gmail': [gmailSendScope],
 };
 
 enum IntegrationHealth { ok, reconnect }
@@ -63,9 +65,9 @@ class IntegrationsRepository {
   /// Asks Google for [id]'s permission only, then installs it on the account. Null when the owner closed Google's
   /// screen (no error to show).
   Future<ApiResponse?> install(String id) async {
-    final scope = integrationScopes[id];
-    if (scope == null) return const ApiResponse(400, null);
-    final code = await _google.serverAuthCode([scope, ...identityScopes]);
+    final scopes = integrationScopes[id];
+    if (scopes == null) return const ApiResponse(400, null);
+    final code = await _google.serverAuthCode([...scopes, ...identityScopes]);
     if (code == null) return null;
     return _api.send('POST', '/integrations/$id/install', body: {'code': code});
   }

@@ -6,11 +6,15 @@ and Desktop clients must live in the same project as the Web client, whose id is
 ## 1. Project
 
 1. Create the project (e.g. "Sora").
-2. **APIs & Services → Library**: enable **Google Calendar API**.
+2. **APIs & Services → Library**: enable **Google Calendar API**, and for the Integrasi tools **Google Sheets API**,
+   **Google Docs API**, **Google Drive API** and **Gmail API**.
 3. **Google Auth Platform → Branding / OAuth consent screen**: app name "Sora", publisher Atomik Labs, user
    type External. **Data access**: add `openid`, `email`, `profile` and
-   `https://www.googleapis.com/auth/calendar.events` (sensitive scope: while the app is in testing, add the
-   testers' Google accounts under **Audience → Test users**).
+   `https://www.googleapis.com/auth/calendar.events`, plus for Integrasi
+   `https://www.googleapis.com/auth/spreadsheets` (Sheets edits the owner's existing spreadsheets, specs/012),
+   `https://www.googleapis.com/auth/drive.file` and `https://www.googleapis.com/auth/gmail.send` (sensitive scopes:
+   while the app is in testing, add the testers' Google accounts under **Audience → Test users**). Sheets asks for
+   `spreadsheets` and `drive.file` together: new spreadsheets are filed into the Sora folder through Drive.
 
 ## 2. OAuth clients (APIs & Services → Credentials → Create credentials → OAuth client ID)
 

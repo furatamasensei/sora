@@ -17,8 +17,7 @@ String? serverErrorText(AppLocalizations l10n, String code) => switch (code) {
   'upstream_unreachable' => l10n.serverErrorUpstreamUnreachable,
   'provider_not_configured' => l10n.serverErrorProviderNotConfigured,
   'play_unreachable' => l10n.serverErrorPlayUnreachable,
-  'purchase_owned_by_another_account' =>
-    l10n.serverErrorPurchaseOwnedByAnotherAccount,
+  'purchase_owned_by_another_account' => l10n.serverErrorPurchaseOwnedByAnotherAccount,
   'not_from_google_play' => l10n.serverErrorNotFromGooglePlay,
   'queue_unavailable' => l10n.serverErrorQueueUnavailable,
   'calendar_unreachable' => l10n.serverErrorCalendarUnreachable,
@@ -65,6 +64,7 @@ String? serverErrorText(AppLocalizations l10n, String code) => switch (code) {
   'integration_needs_reconnect' => l10n.serverErrorIntegrationNeedsReconnect,
   'integration_scope_missing' => l10n.serverErrorIntegrationScopeMissing,
   'integration_file_unknown' => l10n.serverErrorIntegrationFileUnknown,
+  'integration_file_unreachable' => l10n.serverErrorIntegrationFileUnreachable,
   'integration_not_configured' => l10n.serverErrorIntegrationNotConfigured,
   'integration_code_rejected' => l10n.serverErrorIntegrationCodeRejected,
   'integration_account_mismatch' => l10n.serverErrorIntegrationAccountMismatch,

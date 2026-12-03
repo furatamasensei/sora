@@ -59,7 +59,12 @@ Future<({FakeServer server, FakeGoogle google})> pumpMarket(
 
 void main() {
   testWidgets('lists the five tools with their state at 360 dp', (t) async {
-    await pumpMarket(t, tools: allTools(installed: {'calendar': true, 'gmail': true}, reconnect: {'gmail': 'reconnect'}, account: 'sora@gmail.com'));
+    // tall enough that every card is built (the list is lazy)
+    await pumpMarket(
+      t,
+      tools: allTools(installed: {'calendar': true, 'gmail': true}, reconnect: {'gmail': 'reconnect'}, account: 'sora@gmail.com'),
+      size: const Size(360, 1600),
+    );
 
     expect(find.widgetWithText(AppBar, 'Integrasi'), findsOneWidget);
     for (final name in ['Google Calendar', 'Google Sheets', 'Google Docs', 'Google Drive', 'Gmail']) {
@@ -73,11 +78,51 @@ void main() {
     expect(t.takeException(), isNull, reason: 'no overflow at 360 dp');
   });
 
-  testWidgets('a wide window keeps the list readable instead of stretching it', (t) async {
+  testWidgets('a summary counts the connected tools, then splits connected from available', (t) async {
+    await pumpMarket(t, tools: allTools(installed: {'calendar': true, 'gmail': true}), size: const Size(360, 1600));
+
+    expect(find.text('2 dari 5 alat terhubung'), findsOneWidget);
+    final connected = t.getTopLeft(find.text('Terhubung')).dy;
+    final available = t.getTopLeft(find.text('Tersedia')).dy;
+    expect(t.getTopLeft(find.text('Google Calendar')).dy, inExclusiveRange(connected, available));
+    expect(t.getTopLeft(find.text('Google Sheets')).dy, greaterThan(available));
+  });
+
+  testWidgets('with nothing installed there is no empty Connected section', (t) async {
+    await pumpMarket(t, tools: allTools());
+    expect(find.text('0 dari 5 alat terhubung'), findsOneWidget);
+    expect(find.text('Terhubung'), findsNothing);
+    expect(find.text('Tersedia'), findsOneWidget);
+  });
+
+  testWidgets('a tool needing reconnection gets a banner at the top that opens it', (t) async {
+    await pumpMarket(t, tools: allTools(installed: {'gmail': true}, reconnect: {'gmail': 'reconnect'}));
+    const banner = 'Gmail perlu disambungkan ulang agar Sora bisa memakainya lagi.';
+    expect(find.text(banner), findsOneWidget);
+    await t.tap(find.text(banner));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Gmail'), findsOneWidget);
+  });
+
+  testWidgets('no banner while every installed tool works', (t) async {
+    await pumpMarket(t, tools: allTools(installed: {'gmail': true}));
+    expect(find.textContaining('perlu disambungkan ulang agar'), findsNothing);
+  });
+
+  testWidgets('a wide window keeps the list readable and puts the tools in two columns', (t) async {
     await pumpMarket(t, tools: allTools(), size: const Size(1280, 800));
-    final width = t.getSize(find.byType(ToolTile).first).width;
-    expect(width, lessThanOrEqualTo(640), reason: 'the readable max width on a desktop window');
+    final tiles = find.byType(ToolTile);
+    expect(t.getSize(tiles.first).width, lessThanOrEqualTo(320), reason: 'half of the readable max width');
+    expect(t.getTopLeft(tiles.at(0)).dy, t.getTopLeft(tiles.at(1)).dy, reason: 'side by side');
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('pulling down reloads the state', (t) async {
+    final m = await pumpMarket(t, tools: allTools());
+    m.server.tools['drive'] = {...m.server.tools['drive']!, 'installed': true};
+    await t.fling(find.byType(ToolTile).first, const Offset(0, 400), 1000);
+    await t.pumpAndSettle();
+    expect(find.text('1 dari 5 alat terhubung'), findsOneWidget);
   });
 
   testWidgets('large text at 360 dp does not overflow', (t) async {

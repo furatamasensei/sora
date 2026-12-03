@@ -12,6 +12,7 @@
 // notice and this permission notice shall be included in all copies or substantial portions of the
 // Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
 import 'dart:math' as m;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
@@ -47,19 +48,104 @@ Path _outline(List<Offset> pts, RingFrame f) {
   return p;
 }
 
+final _light = ringPalette(dark: false), _dark = ringPalette(dark: true);
+final _lightPal = _floats(_light.$1), _darkPal = _floats(_dark.$1);
+Float32List _floats(List<Color> c) => Float32List.fromList([
+  for (final x in c) ...[x.r, x.g, x.b],
+]);
+
+/// The ring shader's program (shaders/voice_ring.frag), loaded once for every ring.
+final ringProgram = ui.FragmentProgram.fromAsset('shaders/voice_ring.frag');
+
+/// Draws a frame made with `points: false` in one shader pass: the same layers [paintRingPaths] strokes, traced
+/// per pixel (no blur layers, no offscreen snapshot), so a ring costs about as much as a gradient fill.
+void paintRingShader(
+  Canvas canvas,
+  Size size,
+  RingFrame f,
+  ui.FragmentShader sh, {
+  required bool dark,
+  required double dpr,
+  required bool fullCore,
+  @visibleForTesting double? haloSigma,
+}) {
+  final t = canvas.getTransform();
+  final scale = dpr * m.sqrt((t[0] * t[5] - t[1] * t[4]).abs());
+  final lw = f.strokes.isEmpty ? 1.0 : f.strokes.first.width;
+  var i = 0;
+  void put(double v) => sh.setFloat(i++, v);
+  put(size.width);
+  put(size.height);
+  for (final v in [
+    scale,
+    dark ? 1.0 : 0.0,
+    fullCore ? 1.0 : 0.0,
+    f.r,
+    f.angle,
+    f.intensity,
+    f.halo * f.intensity / m.max(1, f.strokes.length),
+    f.intensity,
+    f.spec.dx,
+    f.spec.dy,
+    f.specR,
+    f.specA,
+    f.fringe,
+    lw,
+    haloSigma ?? ringHaloSigma,
+    ringCoreSigma,
+  ]) {
+    put(v);
+  }
+  for (final v in f.shade) {
+    put(v);
+  }
+  for (final v in dark ? _darkPal : _lightPal) {
+    put(v);
+  }
+  canvas.drawRect(Offset.zero & size, Paint()..shader = sh);
+}
+
+/// The halo layer's softness in the path painter, in ring units (fitted against it: sigma 6 matches best).
+const ringHaloSigma = 6.0;
+
+/// The core layer's softness in the path painter (its sigma-0.5 blur), in ring units.
+const ringCoreSigma = 0.5;
+
 class _RingPainter extends CustomPainter {
   _RingPainter(this.ring) : super(repaint: ring._frame);
   final _VoiceRingState ring;
 
   /// The idle life on screen; the painter draws from the frame it feeds (the idle test watches it).
   IdleMotion get idle => ring._idle;
-  static final _light = ringPalette(dark: false), _dark = ringPalette(dark: true);
 
   @override
   void paint(Canvas canvas, Size size) {
     final f = ring._last;
     if (f == null) return;
-    final dark = ring._dark;
+    final full = ring.widget.state == VoiceRingState.idle;
+    final sh = ring._shader;
+    if (sh != null && f.shade.isNotEmpty) {
+      paintRingShader(canvas, size, f, sh, dark: ring._dark, dpr: ring._dpr, fullCore: full);
+    } else {
+      paintRingPaths(canvas, size, f, dark: ring._dark, dpr: ring._dpr, fullCore: full);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => false;
+}
+
+/// The library's own drawing: every ring stroked several times on blurred layers. Kept for shape morphs (an
+/// icon's points can't be traced analytically) and the frames before the shader has loaded.
+void paintRingPaths(
+  Canvas canvas,
+  Size size,
+  RingFrame f, {
+  required bool dark,
+  required double dpr,
+  required bool fullCore,
+}) {
+  {
     final (colors, stops) = dark ? _dark : _light;
     final centre = Offset(size.width / 2, size.height / 2);
     final spectrum = SweepGradient(
@@ -92,7 +178,7 @@ class _RingPainter extends CustomPainter {
     // 1-2 · halo and bloom: wide faint strokes on their own softened layer, drawn at a quarter of the
     // resolution and scaled up. Full size these 42 wide translucent strokes cost ~10 ms of GPU a frame
     // (measured: 48-86 fps instead of 120); the sigma-6 blur leaves no detail a quarter-size layer loses.
-    final px = ring._dpr * _haloScale;
+    final px = dpr * _haloScale;
     final rec = ui.PictureRecorder();
     final hc = Canvas(rec)
       ..scale(px)
@@ -137,7 +223,7 @@ class _RingPainter extends CustomPainter {
     // additive glow of the dark reference
     canvas.saveLayer(Offset.zero & size, Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: 0.5, sigmaY: 0.5));
     // idle: the core at full opacity (the app's choice; the library fades it with depth)
-    final full = ring.widget.state == VoiceRingState.idle;
+    final full = fullCore;
     pass(canvas, spectrum, null, (w) => w, (a) => full ? 1 : 0.7 * a * (0.75 + 0.25 * I));
     // 5 · specular hot spot (dark substrates only)
     // white-hot centre line: what additive light does on dark, drawn on light too
@@ -151,9 +237,6 @@ class _RingPainter extends CustomPainter {
     }
     canvas.restore();
   }
-
-  @override
-  bool shouldRepaint(_RingPainter old) => false;
 }
 
 /// The voice ring. `level` is read every frame (0..1); idle and processing don't listen.
@@ -184,6 +267,7 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
   String? _shape; // the shape shown (kept while melting back into the ring)
   (List<Offset>, Set<int>)? _shapePts, _fromPts; // _fromPts: what a change of shape starts from
   double _morph = 0, _blend = 1;
+  ui.FragmentShader? _shader;
 
   /// The outline on screen right now: mid-change, part the old shape and part the new.
   (List<Offset>, Set<int>)? _outlineNow() {
@@ -196,6 +280,9 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    ringProgram.then((p) {
+      if (mounted) _shader = p.fragmentShader();
+    });
     _ticker = createTicker((e) {
       final dt = ((e - _prev).inMicroseconds / 1e6).clamp(0.0, 0.1);
       _prev = e;
@@ -225,6 +312,8 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
         shape: _outlineNow(),
         morph: Curves.easeInOut.transform(_morph),
         idle: _idle,
+        // the shader traces plain rings; a shape (or no shader yet) needs the points
+        points: _shader == null || _shapePts != null,
       );
       _frame.value++;
     })..start();
@@ -232,6 +321,7 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    _shader?.dispose();
     _ticker.dispose();
     _frame.dispose();
     super.dispose();
@@ -256,7 +346,8 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
       },
       child: SizedBox.square(
         dimension: widget.size,
-        child: CustomPaint(painter: _RingPainter(this)),
+        // its own layer: the ring repaints every frame, the text beside it shouldn't (it did, in the profile)
+        child: RepaintBoundary(child: CustomPaint(painter: _RingPainter(this))),
       ),
     );
   }
