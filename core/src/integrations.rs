@@ -126,8 +126,6 @@ pub fn needs_refresh(err: &str) -> bool {
 pub fn specs(installed: &[String]) -> Vec<Value> {
     let on = |id: &str| installed.iter().any(|i| i.as_str() == id);
     let s = |d: &str| json!({"type": "string", "description": d});
-    let rows = json!({"type": "array", "description": "Rows: each an array of cell values (strings or numbers).",
-        "items": {"type": "array", "items": {"type": ["string", "number"]}}});
     let f = |name: &str, desc: &str, params: Value| json!({"type": "function", "function": {"name": name, "description": desc, "parameters": params}});
     let mut v = vec![];
     // write tools are described inside `rencana`, never offered to call directly

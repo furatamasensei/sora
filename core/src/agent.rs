@@ -582,7 +582,7 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
             for op in args["ops"].as_array().into_iter().flatten() {
                 let named = op["from"].as_str().or(op["tab"].as_str()).map(str::to_string).or_else(|| {
                     // 'Tab'!A1 or Tab!A1
-                    op["range"].as_str().and_then(|r| r.rsplit_once('!')).map(|(t, _)| t.trim_matches(''').replace("''", "'"))
+                    op["range"].as_str().and_then(|r| r.rsplit_once('!')).map(|(t, _)| t.trim_matches('\'').replace("''", "'"))
                 });
                 if let Some(t) = named.filter(|t| !have.contains(t)) {
                     return Some(format!("tab \"{t}\" tidak ada lagi di spreadsheet ini"));
