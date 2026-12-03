@@ -1,0 +1,47 @@
+# Paths -> labels, applied to every pull request by .github/workflows/triage.yml (actions/labeler).
+app:
+  - any:
+      - changed-files:
+          - any-glob-to-any-file:
+              - app/**
+core:
+  - any:
+      - changed-files:
+          - any-glob-to-any-file:
+              - core/**
+              - protocol/**
+              - host/**
+firmware:
+  - any:
+      - changed-files:
+          - any-glob-to-any-file:
+              - firmware/**
+web:
+  - any:
+      - changed-files:
+          - any-glob-to-any-file:
+              - web/**
+ci:
+  - any:
+      - changed-files:
+          - any-glob-to-any-file:
+              - .github/**
+              - tools/**
+              - .cargo/**
+              - .config/**
+              - .husky/**
+docs:
+  - any:
+      - changed-files:
+          - any-glob-to-any-file:
+              - docs/**
+              - specs/**
+              - "**/*.md"
+deps:
+  - any:
+      - changed-files:
+          - any-glob-to-any-file:
+              - Cargo.lock
+              - app/pubspec.lock
+              - package-lock.json
+              - web/package-lock.json

@@ -1,0 +1,71 @@
+# Automatic triage. Every PR gets one label per area it touches (paths -> labels in .github/labeler.yml); every new
+# issue gets `needs-triage` plus a label guessed from its title. The label set is created first: neither labeler nor
+# `gh issue edit` can apply a label that does not exist yet, and a silent "label not found" would leave PRs unlabelled.
+name: triage
+
+on:
+  issues:
+    types: [opened, reopened]
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: triage-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  labels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # --force also updates an existing label, so colour and description stay in sync with this list
+      - name: Ensure labels
+        run: |
+          gh label create needs-triage --color fbca04 --description "Waiting for triage" --force
+          gh label create bug --color d73a4a --description "Something is broken" --force
+          gh label create enhancement --color a2eeef --description "New behaviour or improvement" --force
+          gh label create app --color 1d76db --description "Flutter app" --force
+          gh label create core --color 5319e7 --description "sora-core, protocol, sora-host" --force
+          gh label create firmware --color b60205 --description "ESP32-S3 firmware" --force
+          gh label create web --color 006b75 --description "web/" --force
+          gh label create ci --color f9d0c4 --description "Workflows and repo tooling" --force
+          gh label create docs --color 0075ca --description "Documentation and specs" --force
+          gh label create deps --color c2e0c6 --description "Dependency updates" --force
+
+  paths:
+    needs: labels
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/labeler@8558fd74291d67161a8a78ce36a881fa63b766a9 # v5
+        with:
+          sync-labels: true
+
+  issue:
+    needs: labels
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      N: ${{ github.event.issue.number }}
+      # passed through env, never into the script body: a title is untrusted input
+      TITLE: ${{ github.event.issue.title }}
+    steps:
+      - name: Label by title keyword
+        run: |
+          t=$(printf '%s' "$TITLE" | tr '[:upper:]' '[:lower:]')
+          case "$t" in *bug*|*fix*|*crash*|*error*|*broken*|*gagal*|*rusak*) gh issue edit "$N" --add-label bug ;; esac
+          case "$t" in *feat*|*add*|*support*|*request*|*improve*|*usul*) gh issue edit "$N" --add-label enhancement ;; esac
+          case "$t" in *doc*) gh issue edit "$N" --add-label docs ;; esac
+          gh issue edit "$N" --add-label needs-triage
