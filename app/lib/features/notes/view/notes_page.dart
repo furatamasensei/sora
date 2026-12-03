@@ -290,7 +290,6 @@ class _NotesViewState extends State<_NotesView> {
           body: RefreshIndicator(
             onRefresh: _cubit.load,
             child: Readable(
-              // a grid row at a time: a folder of hundreds of notes builds only what is on screen
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
                 switchInCurve: Curves.easeOutCubic,
@@ -305,49 +304,53 @@ class _NotesViewState extends State<_NotesView> {
                   child: Builder(
                     builder: (context) {
                       final columns = _columns(context);
-                      final rows = (s.shown.length + columns - 1) ~/ columns;
-                      return ListView.builder(
+                      // masonry: cards dealt left, right, left… into lazy columns side by side in one scroll, so the
+                      // order reads across and a folder of hundreds of notes builds only what is on screen
+                      return CustomScrollView(
                         key: ValueKey('grid:$level'),
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                        itemCount: rows + 1,
-                        itemBuilder: (context, index) {
-                          if (index == 0) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                AnimatedSize(
-                                  duration: const Duration(milliseconds: 200),
-                                  curve: Curves.easeOutCubic,
-                                  child: path.isEmpty || searching
-                                      ? const SizedBox(width: double.infinity)
-                                      : _Crumbs(path: path, state: s, onOpen: _cubit.open, onDrop: _cubit.move),
-                                ),
-                                const SizedBox(height: 8),
-                                if (s.status == LoadStatus.failed) ListTile(title: Text(context.l10n.notesLoadFailed)),
-                                if (s.status == LoadStatus.ready && s.memos.isEmpty) ListTile(title: Text(context.l10n.notesEmpty)),
-                                if (searching && s.query.trim().isNotEmpty && s.shown.isEmpty)
-                                  ListTile(title: Text(context.l10n.notesNoMatch)),
-                                if (!searching && s.status == LoadStatus.ready && s.memos.isNotEmpty && s.shown.isEmpty)
-                                  ListTile(title: Text(context.l10n.notesFolderEmpty)),
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            sliver: SliverToBoxAdapter(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  AnimatedSize(
+                                    duration: const Duration(milliseconds: 200),
+                                    curve: Curves.easeOutCubic,
+                                    child: path.isEmpty || searching
+                                        ? const SizedBox(width: double.infinity)
+                                        : _Crumbs(path: path, state: s, onOpen: _cubit.open, onDrop: _cubit.move),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  if (s.status == LoadStatus.failed) ListTile(title: Text(context.l10n.notesLoadFailed)),
+                                  if (s.status == LoadStatus.ready && s.memos.isEmpty) ListTile(title: Text(context.l10n.notesEmpty)),
+                                  if (searching && s.query.trim().isNotEmpty && s.shown.isEmpty)
+                                    ListTile(title: Text(context.l10n.notesNoMatch)),
+                                  if (!searching && s.status == LoadStatus.ready && s.memos.isNotEmpty && s.shown.isEmpty)
+                                    ListTile(title: Text(context.l10n.notesFolderEmpty)),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                            sliver: SliverCrossAxisGroup(
+                              slivers: [
+                                for (var col = 0; col < columns; col++) ...[
+                                  if (col > 0) const SliverConstrainedCrossAxis(maxExtent: 8, sliver: SliverToBoxAdapter()),
+                                  SliverCrossAxisExpanded(
+                                    flex: 1,
+                                    sliver: SliverList.builder(
+                                      itemCount: (s.shown.length - col + columns - 1) ~/ columns,
+                                      itemBuilder: (context, j) => _card(s, s.shown[j * columns + col]),
+                                    ),
+                                  ),
+                                ],
                               ],
-                            );
-                          }
-                          final from = (index - 1) * columns;
-                          // a row of cards; a short card leaves a gap under it, as a masonry would not
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (var col = 0; col < columns; col++) ...[
-                                if (col > 0) const SizedBox(width: 8),
-                                Expanded(
-                                  child: from + col < s.shown.length
-                                      ? _card(s, s.shown[from + col])
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
-                            ],
-                          );
-                        },
+                            ),
+                          ),
+                        ],
                       );
                     },
                   ),
