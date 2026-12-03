@@ -123,11 +123,15 @@ void main() {
     expect(find.text('Lanjutan'), findsNothing);
     await t.scrollUntilVisible(find.text('Alat pengembang'), 300);
     expect(find.text('Lanjutan'), findsNothing);
+    await t.ensureVisible(find.text('Alat pengembang'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Alat pengembang'));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('Lanjutan'), 300);
     expect(find.text('Lanjutan'), findsOneWidget);
     await t.scrollUntilVisible(find.text('Alat pengembang'), -300);
+    await t.ensureVisible(find.text('Alat pengembang'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Alat pengembang'));
     await t.pumpAndSettle();
     expect(find.text('Lanjutan'), findsNothing);
