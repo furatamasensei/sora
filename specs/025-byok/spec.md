@@ -150,6 +150,19 @@ delete that asks first.
 - **SC-003**: No response body or report carries a stored secret (asserted over the key endpoints and the proxy).
 - **SC-004**: Anthropic and Gemini round-trip a tool call and a streamed chat into OpenAI-shaped output.
 
+## Clarifications
+
+### Session 2026-12-04
+
+- The route's model is authoritative; when it is empty the provider's own default runs (the requested model only on
+  OpenRouter, whose ids Sora already sends), so a plan's model never leaks into a BYOK provider.
+- A BYOK call is allowed on a locked (refunded) account as well: it costs Sora nothing.
+- Server automations resolve the same chat route, so a scheduled run never falls back to Sora's key when the owner's
+  is set.
+- Gemini speech-to-text and text-to-speech, and Anthropic audio, are not offered: neither exposes a compatible
+  endpoint; the capability sheets simply do not list them.
+- `/quota` reports `pro` for a Free account with a chat route, because every screen gates the paid features from it.
+
 ## Assumptions
 
 - The server's own key handling and `SETTINGS_KEY` sealing stay as they are; BYOK reuses `accounts::seal/open`.
