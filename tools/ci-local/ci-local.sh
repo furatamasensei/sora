@@ -60,6 +60,9 @@ if [ -d "$H" ]; then
   SKIP_HUB="-x :rinf:cargokitCargoBuildHubRelease"; echo "hit $key"
 else echo "miss $key"; fi
 
+# the workflow writes it from a secret; here the laptop's gitignored copy in the mounted working tree
+cp /src/app/android/app/google-services.json app/android/app/
+
 step "flutter pub get"
 (cd app && flutter pub get >/dev/null)
 
