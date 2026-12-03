@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import '../../../core/platform.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -80,7 +80,7 @@ class _LoginView extends StatelessWidget {
                             // a computer signs in in the browser: closing that tab must not leave this waiting
                             if (s.busy && cubit.cancellable)
                               TextButton(onPressed: cubit.cancel, child: Text(context.l10n.authCancel)),
-                            if (!Platform.isAndroid) ...[
+                            if (!isAndroid) ...[
                               const SizedBox(height: 12),
                               SizedBox(
                                 width: double.infinity,

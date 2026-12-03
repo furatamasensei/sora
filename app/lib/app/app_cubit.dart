@@ -1,7 +1,8 @@
 // The app's flow on every device: sign-in, the account's settings, first-use onboarding, then Sora. The router follows
 // `phase`; nothing else decides which top-level screen shows.
 import 'dart:async';
-import 'dart:io' show Platform;
+
+import '../core/platform.dart';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -76,7 +77,11 @@ class AppState extends Equatable {
 }
 
 /// The device kind analytics groups people by.
-String get platformName => Platform.isAndroid ? 'android' : 'desktop';
+String get platformName => isWeb
+    ? 'web'
+    : isAndroid
+    ? 'android'
+    : 'desktop';
 
 /// The share of the period's quota used, in the bands analytics reports (never the amount).
 String quotaBand(int percent) => switch (percent) {

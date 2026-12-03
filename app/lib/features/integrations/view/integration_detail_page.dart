@@ -1,4 +1,4 @@
-import 'dart:io';
+import '../../../core/platform.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -28,7 +28,7 @@ class IntegrationDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
     create: (ctx) => IntegrationsCubit(ctx.read<IntegrationsRepository>())..load(),
-    child: _DetailView(toolId: toolId, installable: canInstall ?? Platform.isAndroid),
+    child: _DetailView(toolId: toolId, installable: canInstall ?? isAndroid),
   );
 }
 

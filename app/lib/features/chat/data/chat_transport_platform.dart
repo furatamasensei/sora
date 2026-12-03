@@ -1,0 +1,1 @@
+export 'chat_transport_rust.dart' if (dart.library.js_interop) 'chat_transport_web.dart' show createChatTransport;

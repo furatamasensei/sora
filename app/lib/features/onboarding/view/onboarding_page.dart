@@ -1,6 +1,6 @@
 // First use, on every device: Sora's orb stays put and speaks each step (prerecorded clips, no tokens); only the
 // text and buttons below it slide. welcome → info → each missing permission (the engine's) → voice → done.
-import 'dart:io' show Platform;
+import '../../../core/platform.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -34,17 +34,18 @@ const _permClip = {
 
 /// A phone can't work without these, so onboarding has no "Lewati" for them. A computer asks for no permission
 /// itself (macOS asks when the mic opens) and reaches the glasses over USB/WiFi too, so none is required there.
-final _required = Platform.isAndroid ? {'Mikrofon', if (glassesEnabled) 'Bluetooth'} : const <String>{};
+final _required = isAndroid ? {'Mikrofon', if (glassesEnabled) 'Bluetooth'} : const <String>{};
 
 /// The onboarding's steps, in order: welcome → info (when there is something to ask) → each missing permission →
 /// the phone's assistant → voice → glasses → done. The glasses step only exists while the glasses do.
-List<String> onboardingSteps({required List<String> missing, required bool permissionsOnly, required bool android}) => [
+List<String> onboardingSteps({required List<String> missing, required bool permissionsOnly, required bool android, bool voice = true}) => [
   'welcome',
   // nothing to ask for (a computer, usually): no "a few permissions first" step
   if (missing.isNotEmpty) 'info',
   ...missing,
   if (android) 'assistant', // Sora as the phone's assistant (gesture over any app); skipped if it is
-  if (!permissionsOnly) 'voice',
+  // a browser tab has no voice to record
+  if (voice && !permissionsOnly) 'voice',
   // after voice: that step started the Bluetooth link the camera preview comes over
   if (glassesEnabled && !permissionsOnly) 'glasses',
   'done',
@@ -69,7 +70,8 @@ class _OnboardingState extends State<Onboarding> {
   late final List<String> _steps = onboardingSteps(
     missing: _engine.setupSteps,
     permissionsOnly: _permissionsOnly,
-    android: Platform.isAndroid,
+    android: isAndroid,
+    voice: !isWeb,
   );
   int _i = 0;
   DateTime _talkingUntil = DateTime(0); // the clip playing ends then: the bottom glow follows it
@@ -142,7 +144,7 @@ class _OnboardingState extends State<Onboarding> {
       if (mounted && _step == step) _next(); // already the phone's assistant: nothing to ask
       return;
     }
-    final clip = _permClip[step] ?? (step == 'welcome' && !Platform.isAndroid ? 'welcome_pc' : step);
+    final clip = _permClip[step] ?? (step == 'welcome' && !isAndroid ? 'welcome_pc' : step);
     await _say(clip);
     // Sora's own voice must not end up in the recording: the mic opens only after she has finished.
     if (step == 'voice' && mounted && _step == 'voice') {
@@ -218,7 +220,7 @@ class _OnboardingState extends State<Onboarding> {
           t,
           title: context.l10n.onboardingWelcomeTitle,
           body: body(
-            Platform.isAndroid ? context.l10n.onboardingWelcomeBodyPhone : context.l10n.onboardingWelcomeBodyComputer,
+            isAndroid ? context.l10n.onboardingWelcomeBodyPhone : context.l10n.onboardingWelcomeBodyComputer,
           ),
           actions: [primary(context.l10n.onboardingStart, _next)],
         );

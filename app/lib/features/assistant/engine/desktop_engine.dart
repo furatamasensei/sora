@@ -19,6 +19,7 @@ import 'package:sora/features/desktop/view/desktop_settings.dart';
 import 'package:sora/src/bindings/bindings.dart';
 
 import 'engine_texts.dart';
+import 'sora_view_native.dart';
 
 /// The unpaired glasses for the pairing page, from whichever link hears them: USB (the hub forwards their
 /// `Scan`/`PairStatus`) or Bluetooth (the same `Bridge` the phone uses).
@@ -74,7 +75,7 @@ class DesktopEngine extends Engine {
         final n = p.message, o = raw;
         if (n.pairSeq != 0 && n.pairSeq != o?.pairSeq) _feed.pairStatus.value = (n.pairState, n.pairText);
         raw = n;
-        publish(SoraView.fromDesktop(n), levelsOnly: desktopLevelsOnly(n, o));
+        publish(soraViewFromDesktop(n), levelsOnly: desktopLevelsOnly(n, o));
       }),
     );
     if (glassesEnabled) {
