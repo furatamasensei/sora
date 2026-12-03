@@ -638,6 +638,7 @@
   "subscribeNoneActive": "Esta conta ainda não tem uma assinatura ativa.",
   "subscribeNoConnection": "Sem conexão. Tente de novo.",
   "subscribeUsage": "Uso",
+  "subscribeUsageRefill": "Renova em {date}",
   "glassesTitle": "Óculos",
   "glassesUnpairTitle": "Desconectar os óculos?",
   "glassesUnpairBody": "Estes óculos esquecem o WiFi e a sua conta, e vão precisar de conexão de novo.",

@@ -638,6 +638,7 @@
   "subscribeNoneActive": "このアカウントには有効なサブスクリプションがまだありません。",
   "subscribeNoConnection": "接続できません。もう一度お試しください。",
   "subscribeUsage": "使用状況",
+  "subscribeUsageRefill": "{date}に回復",
   "glassesTitle": "メガネ",
   "glassesUnpairTitle": "ペアリングを解除しますか？",
   "glassesUnpairBody": "このメガネはWiFiとアカウントの設定を忘れ、もう一度ペアリングが必要になります。",

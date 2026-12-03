@@ -33,6 +33,7 @@ Future<void> pump(
   when(() => cubit.signOut()).thenAnswer((_) async {});
   final repo = MockSubscription();
   when(() => repo.quota()).thenAnswer((_) async => quota);
+  when(() => repo.last).thenReturn(ValueNotifier(quota)); // prefetched at launch
   final router = GoRouter(
     initialLocation: '/',
     routes: [
@@ -137,7 +138,13 @@ void main() {
 
   testWidgets('a wide window opens the page with go: signing out still reaches signOut', (t) async {
     final app = MockApp();
-    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null), app: app, size: const Size(1280, 800), viaGo: true);
+    await pump(
+      t,
+      profile: const Profile('Donny', 'donny@contoh.id', null),
+      app: app,
+      size: const Size(1280, 800),
+      viaGo: true,
+    );
     await t.tap(find.text('Keluar'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, 'Keluar'));

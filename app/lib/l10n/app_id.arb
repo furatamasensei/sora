@@ -638,6 +638,7 @@
   "subscribeNoneActive": "Belum ada langganan aktif di akun ini.",
   "subscribeNoConnection": "Tidak ada koneksi. Coba lagi.",
   "subscribeUsage": "Pemakaian",
+  "subscribeUsageRefill": "Terisi lagi {date}",
   "glassesTitle": "Kacamata",
   "glassesUnpairTitle": "Lepas pasangan?",
   "glassesUnpairBody": "Kacamata ini lupa WiFi dan akunmu, lalu perlu dipasangkan lagi.",

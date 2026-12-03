@@ -2996,6 +2996,11 @@
   "@subscribeUsage": {
     "description": "Subscription usage row title"
   },
+  "subscribeUsageRefill": "Refills on {date}",
+  "@subscribeUsageRefill": {
+    "description": "Under the usage bar: the day the quota fills again",
+    "placeholders": {"date": {"type": "String"}}
+  },
   "glassesTitle": "Glasses",
   "@glassesTitle": {
     "description": "Title of the glasses page"

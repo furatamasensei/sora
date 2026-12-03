@@ -47,6 +47,7 @@ Future<MockEngine> pump(WidgetTester t, {Size size = const Size(400, 800), doubl
   );
   final repo = MockSubscription();
   when(() => repo.quota()).thenAnswer((_) async => null);
+  when(() => repo.last).thenReturn(ValueNotifier(null));
   final engine = MockEngine();
   when(() => engine.view).thenReturn(view);
   when(() => engine.ringState).thenReturn(VoiceRingState.idle);
@@ -101,9 +102,10 @@ void main() {
     await pump(t);
     expect(find.text('Pengaturan'), findsOneWidget);
     expect(find.text('Donny'), findsOneWidget);
-    expect(find.text('Asisten'), findsNothing, reason: 'an empty group is hidden: no Android, no running Sora here');
-    expect(find.text('Perangkat'), findsOneWidget);
-    expect(find.text('Tampilan'), findsOneWidget);
+    // no eyebrows over the groups: the rows say what they are
+    for (final eyebrow in ['Asisten', 'Perangkat', 'Tampilan']) {
+      expect(find.text(eyebrow), findsNothing);
+    }
     expect(find.text('Bahasa'), findsOneWidget);
     expect(t.takeException(), isNull);
   });

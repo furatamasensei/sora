@@ -1,5 +1,7 @@
 // The account's subscription as the app sees it (specs/008-subscription-quota): whether it is open, how much of the
 // period's AI quota is used (a percentage only), and the Play purchase handed to the server to check with Google.
+import 'package:flutter/foundation.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_store.dart';
 
@@ -31,10 +33,16 @@ class SubscriptionRepository {
   final ApiClient _api;
   final SessionStore _sessions;
 
+  /// The last quota row read (prefetched at launch, see AppCubit): pages draw from it at once, no shift while a
+  /// fresh read is on its way.
+  final last = ValueNotifier<Quota?>(null);
+
   /// The account's quota row; null when the server could not be reached and nothing was cached.
   Future<Quota?> quota() async {
     final r = await _api.get('/quota');
-    return r.ok && r.data is Map ? Quota.fromJson(r.data! as Map) : null;
+    final q = r.ok && r.data is Map ? Quota.fromJson(r.data! as Map) : null;
+    if (q != null) last.value = q;
+    return q;
   }
 
   /// What Play keeps as the buyer (`obfuscatedAccountId`): the account id the server sent with the session (SHA-256

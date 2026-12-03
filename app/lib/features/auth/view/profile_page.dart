@@ -32,7 +32,6 @@ class ProfilePage extends StatelessWidget {
             _Header(p),
             const _Subscription(),
             _Group(
-              title: context.l10n.authProfileAccount,
               children: [
                 ListTile(
                   leading: const Icon(TablerIcons.settings),
@@ -119,8 +118,9 @@ class _Subscription extends StatefulWidget {
 }
 
 class _SubscriptionState extends State<_Subscription> {
-  // one read for the status row: the usage row reads the same quota itself
-  late final Future<Quota?> _quota = context.read<SubscriptionRepository>().quota();
+  // drawn from the last read (prefetched at launch) while a fresh one is on its way; the usage row draws the same
+  late final _repo = context.read<SubscriptionRepository>();
+  late final Future<Quota?> _fresh = _repo.quota();
 
   static final _manageUrl = Uri.parse(
     'https://play.google.com/store/account/subscriptions?sku=$storeProduct&package=org.atomiklabs.sora',
@@ -128,44 +128,45 @@ class _SubscriptionState extends State<_Subscription> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Quota?>(
-    future: _quota,
-    builder: (context, snap) {
-      final q = snap.data;
-      final status = snap.connectionState == ConnectionState.waiting
-          ? context.l10n.authSubscriptionChecking
-          : q == null
-          ? context.l10n.authSubscriptionUnavailable
-          : q.active
-          ? context.l10n.authSubscriptionActive
-          : context.l10n.authSubscriptionInactive;
-      return _Group(
-        children: [
-          ListTile(
-            leading: const Icon(TablerIcons.creditCard),
-            title: Text(context.l10n.authSubscriptionRow),
-            subtitle: Text(status),
-            trailing: q?.active == true
-                ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary)
-                : null,
-          ),
-          const UsageRow(),
-          if (Platform.isAndroid && q?.active == true)
+    future: _fresh,
+    builder: (context, snap) => ValueListenableBuilder<Quota?>(
+      valueListenable: _repo.last,
+      builder: (context, q, _) {
+        final status = q == null && snap.connectionState == ConnectionState.waiting
+            ? context.l10n.authSubscriptionChecking
+            : q == null
+            ? context.l10n.authSubscriptionUnavailable
+            : q.active
+            ? context.l10n.authSubscriptionActive
+            : context.l10n.authSubscriptionInactive;
+        return _Group(
+          children: [
             ListTile(
-              leading: const Icon(TablerIcons.settings),
-              title: Text(context.l10n.authManageSubscription),
-              trailing: const Icon(TablerIcons.chevronRight),
-              onTap: () => launchUrl(_manageUrl, mode: LaunchMode.externalApplication),
+              leading: const Icon(TablerIcons.creditCard),
+              title: Text(context.l10n.authSubscriptionRow),
+              subtitle: Text(status),
+              trailing: q?.active == true
+                  ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary)
+                  : null,
             ),
-        ],
-      );
-    },
+            const UsageRow(refresh: false), // read above
+            if (Platform.isAndroid && q?.active == true)
+              ListTile(
+                leading: const Icon(TablerIcons.settings),
+                title: Text(context.l10n.authManageSubscription),
+                trailing: const Icon(TablerIcons.chevronRight),
+                onTap: () => launchUrl(_manageUrl, mode: LaunchMode.externalApplication),
+              ),
+          ],
+        );
+      },
+    ),
   );
 }
 
-/// A titled group of rows on one rounded surface, as on the settings page.
+/// A group of rows on one rounded surface, as on the settings page.
 class _Group extends StatelessWidget {
-  const _Group({this.title, required this.children});
-  final String? title;
+  const _Group({required this.children});
   final List<Widget> children;
 
   @override
@@ -176,11 +177,6 @@ class _Group extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (title != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(title!, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.primary)),
-            ),
           Material(
             color: t.colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(20),

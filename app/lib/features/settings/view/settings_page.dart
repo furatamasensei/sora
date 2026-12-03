@@ -48,7 +48,6 @@ class SettingsPage extends StatelessWidget {
                   ],
                 ),
                 _Group(
-                  title: context.l10n.settingsGroupAssistant,
                   children: [
                     if (Platform.isAndroid) const _DefaultAssistantRow(),
                     if (v != null && v.hasTts)
@@ -71,7 +70,6 @@ class SettingsPage extends StatelessWidget {
                 ),
                 if (v != null)
                   _Group(
-                    title: context.l10n.settingsGroupOwnerVoice,
                     children: [
                       ListTile(
                         leading: const Icon(TablerIcons.userCheck),
@@ -103,7 +101,6 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 _Group(
-                  title: context.l10n.settingsGroupDevices,
                   children: [
                     ListTile(
                       leading: const Icon(TablerIcons.shieldCheck),
@@ -123,10 +120,9 @@ class SettingsPage extends StatelessWidget {
                       ),
                   ],
                 ),
-                _Group(title: context.l10n.settingsGroupAppearance, children: const [_ThemeRow(), LanguageRow()]),
+                _Group(children: const [_ThemeRow(), LanguageRow()]),
                 for (final s in engine.extraSettings)
                   _Group(
-                    title: s.title,
                     children: [Padding(padding: const EdgeInsets.all(16), child: s.build(context))],
                   ),
                 if (v != null)
@@ -204,10 +200,9 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-/// A titled group of rows on one rounded surface.
+/// A group of rows on one rounded surface.
 class _Group extends StatelessWidget {
-  const _Group({this.title, required this.children});
-  final String? title;
+  const _Group({required this.children});
   final List<Widget> children;
 
   @override
@@ -219,11 +214,6 @@ class _Group extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (title != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(title!, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.primary)),
-            ),
           Material(
             color: t.colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(20),
