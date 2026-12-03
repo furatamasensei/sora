@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["protocol", "core", "host", "app/native/hub", "workspace-hack"]
-exclude = ["firmware", "vendor/ort-sys"]
+members = ["core", "host", "app/native/hub", "workspace-hack"]
+exclude = ["vendor/ort-sys"]
 
 # Dependencies (nnnoiseless, tract, rustfft) unoptimised took ~16% CPU on the mic thread in debug runs.
 [profile.dev.package."*"]

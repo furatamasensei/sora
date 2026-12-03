@@ -1,7 +1,7 @@
 //! What Sora remembers about the owner (`ingat`) and how the owner wants her to behave (the custom instructions in
 //! `Tentang kamu` and `Cara Sora menjawab`, and the "Sora boleh mengingat" switch). Facts live in `/memories`;
-//! the instructions and the switch in the account's `/settings`, read together from `/prefs` so the glasses (a
-//! device token, not a phone session) get them too.
+//! the instructions and the switch in the account's `/settings`, read together from `/prefs` so every
+//! device gets them too.
 use crate::config::Config;
 use crate::{Host, Http};
 use serde_json::{json, Value};

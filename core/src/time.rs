@@ -1,4 +1,4 @@
-//! Calendar time without libc, so the glasses (SNTP clock + configured offset) and PCs format alike.
+//! Calendar time without libc, so phones and PCs format alike.
 const DAYS: [&str; 7] = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const MONTHS: [&str; 12] =
     ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];

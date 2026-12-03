@@ -16,7 +16,7 @@ pub const LIVE: f32 = 0.005;
 /// description, the device's name and its raw peak since last read (f32 bits). An empty chunk now and then is the
 /// stream's keep-alive probe, not audio.
 pub fn spawn(notify: crate::Notify, name: Option<String>) -> Result<(Receiver<Vec<i16>>, String, String, Arc<AtomicU32>), String> {
-    crate::audio::mic(protocol::MIC_RATE as usize / 10, notify, name)
+    crate::audio::mic(sora_core::pcm::MIC_RATE as usize / 10, notify, name)
 }
 
 /// What the user answered about a dead default mic, kept in ~/esp32-checker/mic: use `instead` while the system's

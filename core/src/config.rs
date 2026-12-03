@@ -1,4 +1,4 @@
-//! Provider configuration from `KEY=value` lines (`.env` on PCs, NVS on the glasses).
+//! Provider configuration from `KEY=value` lines (`.env` on PCs, the app's own settings on phones).
 //!
 //! Providers are adapters by naming convention, not code: for `LLM_PROVIDER=OPENROUTER` the app reads
 //! `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (and `<P>_STT_MODEL` /
@@ -30,7 +30,7 @@ pub struct Config {
     pub tavily: String,
     /// `TAVILY_BASE_URL`, default Tavily itself; the phone points it at the Sorarin server.
     pub tavily_url: String,
-    /// `LOKASI`, optional: a fixed town for a device without GPS (the laptop). The phone and the glasses use the
+    /// `LOKASI`, optional: a fixed town for a device without GPS (the laptop). The phone uses the
     /// user's position instead.
     pub lokasi: Option<String>,
     pub wake: String,
