@@ -75,6 +75,10 @@ grep -q 'substring(8).tokenize(".")\[0\] as int' $f
 step "config only"
 (cd app && flutter build apk --config-only)
 
+# the workflow's rust-cache: the cargo target dir the last run left (here: a dir in the tools volume)
+R=$T/rust-target
+[ -n "$SKIP_HUB" ] || [ ! -d $R ] || { mkdir -p app/build/rinf && cp -a $R app/build/rinf/build; echo "rust target restored"; }
+
 step "bundle"
 # the laptop container has ~3.7 GB: 2 cargo jobs, not the runner's 4
 export CARGO_BUILD_JOBS=2
@@ -85,4 +89,5 @@ export CARGO_BUILD_JOBS=2
 step "rust hub in the bundle"
 unzip -l app/build/app/outputs/bundle/release/app-release.aab | grep 'libhub.so'
 [ -d "$H" ] || { mkdir -p $T/hub && cp -r app/build/rinf/jniLibs/release "$H"; du -sh "$H"; }
+[ -n "$SKIP_HUB" ] || { rm -rf $R && cp -a app/build/rinf/build $R; du -sh $R; }
 echo "CI-LOCAL: PASS"

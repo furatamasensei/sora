@@ -76,6 +76,14 @@ jobs:
           sudo docker image prune --all --force >/dev/null 2>&1 || true
           echo "### Disk: before \`$before\` / after \`$(df -h / | tail -1)\`" >> "$GITHUB_STEP_SUMMARY"
           df -h /
+      # On a hub miss (both measured runs, 46858869916 and 46995946798), cargo rebuilt all 183 of the hub's crates
+      # for both ABIs: 20 of the 35 minutes. This restores the dependency crates the last run compiled into
+      # cargokit's --target-dir, so cargo rebuilds only what changed (the workspace crates)
+      - if: steps.hub.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> app/build/rinf/build"
+          cache-bin: false # ~/.cargo/bin (rinf) has its own cache below
       # Play's "what's new" (en-US, id-ID): the commits since the previous version tag, rewritten for users by an
       # LLM (~USD 0.0006 a release), its opening line unlike every earlier release's (kept in GitHub Releases);
       # a generic note naming the version if it fails
@@ -93,6 +101,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+      # Caches ~/.gradle (wrapper, dependencies, compiled scripts, the build cache that gradle.properties enables).
+      # Without it every run downloaded and configured from nothing: 7 of the 35 minutes before the first task ran
+      - uses: gradle/actions/setup-gradle@v4
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.50.1
@@ -145,7 +156,7 @@ jobs:
           ./gradlew bundleRelease -Ptarget-platform=android-arm,android-arm64
           -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease
           ${{ steps.hub.outputs.cache-hit == 'true' && '-x :rinf:cargokitCargoBuildHubRelease' || '' }}
-          "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
+          "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
       # a bundle without the Rust hub opens to a black screen (dlopen "libhub.so" not found): never upload one
       - name: Rust hub in the bundle
         run: unzip -l app/build/app/outputs/bundle/release/app-release.aab | grep -q 'lib/arm64-v8a/libhub.so'
