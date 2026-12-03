@@ -254,33 +254,41 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
     return RefreshIndicator(
       onRefresh: cubit.load,
       child: expanded
-          ? ListView(
-              padding: const EdgeInsets.only(top: 12, bottom: 96),
-              children: [
-                header,
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: LayoutBuilder(
-                    builder: (context, box) {
-                      // the cards share the width left inside the page's 16 margins
-                      final columns = box.maxWidth >= 1400 ? 3 : 2;
-                      final width = (box.maxWidth - 12 * (columns - 1)) / columns;
-                      return Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
+          ? LayoutBuilder(
+              builder: (context, box) {
+                // the cards share the width left inside the page's 16 margins
+                final columns = box.maxWidth >= 1400 ? 3 : 2;
+                final width = (box.maxWidth - 32 - 12 * (columns - 1)) / columns;
+                final rows = (cards.length + columns - 1) ~/ columns;
+                // a row of cards at a time: a long list of lists builds only what is on screen
+                return ListView.builder(
+                  padding: const EdgeInsets.only(top: 12, bottom: 96),
+                  itemCount: rows + 2,
+                  itemBuilder: (context, i) {
+                    if (i == 0) return header;
+                    if (i > rows) return footer ?? const SizedBox.shrink();
+                    final from = (i - 1) * columns;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final card in cards)
-                            SizedBox(width: width, child: card),
+                          for (var col = 0; col < columns; col++) ...[
+                            if (col > 0) const SizedBox(width: 12),
+                            SizedBox(
+                              width: width,
+                              child: from + col < cards.length ? cards[from + col] : const SizedBox.shrink(),
+                            ),
+                          ],
                         ],
-                      );
-                    },
-                  ),
-                ),
-                ?footer,
-              ],
+                      ),
+                    );
+                  },
+                );
+              },
             )
           : Readable(
-              child: ReorderableListView(
+              child: ReorderableListView.builder(
                 // 12 + the card's 4 margin = 16 below the tab bar, like the 16 at the sides
                 padding: const EdgeInsets.only(top: 12, bottom: 96),
                 buildDefaultDragHandles: false,
@@ -288,7 +296,8 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
                 // the one row for a new parent list, below every card
                 footer: footer,
                 header: header,
-                children: cards,
+                itemCount: cards.length,
+                itemBuilder: (context, i) => cards[i],
               ),
             ),
     );

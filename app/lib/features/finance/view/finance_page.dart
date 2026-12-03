@@ -523,86 +523,22 @@ class _Records extends StatelessWidget {
     final t = Theme.of(context);
     final state = context.read<FinanceCubit>().state;
     final ids = {for (final e in state.data.txns.entries) e.value: e.key};
-    final rows = <Widget>[
-      for (final _ in reading)
-        ListTile(
-          leading: CircleAvatar(
-            backgroundColor: t.colorScheme.surfaceContainerHighest,
-            child: const Icon(TablerIcons.receipt, size: 20),
-          ),
-          title: Shimmer(child: Text(context.l10n.financeReadingReceipt)),
-        ),
-    ];
     final spentOn = <String, int>{};
     for (final y in stats.shown) {
       if (!y.income) spentOn.update(y.at.substring(0, 10), (v) => v + y.amount, ifAbsent: () => y.amount);
     }
+    // the day headers are worked out up front (they are cheap); each record's row builds as it scrolls in
+    final plan = <({String? day, int total, Txn? txn})>[];
     String? day;
     for (final x in stats.shown) {
-      if (x.at.substring(0, 10) != day) {
-        day = x.at.substring(0, 10);
-        final total = spentOn[day] ?? 0;
-        rows.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Row(
-              children: [
-                Text(dayLabel(context, x.day), style: t.textTheme.labelLarge),
-                const Spacer(),
-                if (total > 0)
-                  Text(
-                    '-${context.money(total)}',
-                    style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                  ),
-              ],
-            ),
-          ),
-        );
+      final on = x.at.substring(0, 10);
+      if (on != day) {
+        day = on;
+        plan.add((day: day, total: spentOn[day] ?? 0, txn: null));
       }
-      final id = ids[x];
-      rows.add(
-        ListTile(
-          onTap: id == null ? null : () => onOpen(id),
-          leading: CircleAvatar(
-            backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
-            child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
-          ),
-          title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            [
-              catLabel(context, x.cat),
-              if (x.method != null) methodLabel(context, x.method!),
-              if (x.amount == 0) context.l10n.financeIncomplete,
-            ].join(' · '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (x.src == 'sora')
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Icon(TablerIcons.microphone, size: 14, color: t.colorScheme.onSurfaceVariant),
-                ),
-              if (x.src == 'struk')
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Icon(TablerIcons.receipt, size: 14, color: t.colorScheme.onSurfaceVariant),
-                ),
-              Text(
-                '${x.income ? '+' : '-'}${context.money(x.amount)}',
-                style: t.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: x.income ? incomeColor(t.brightness) : null,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      plan.add((day: null, total: 0, txn: x));
     }
-    if (rows.isEmpty) {
+    if (reading.isEmpty && plan.isEmpty) {
       return ListView(
         children: [
           EmptyState(
@@ -616,8 +552,80 @@ class _Records extends StatelessWidget {
     // Lazy: an eager Column of every row took 330 ms to build and 450 ms to lay out at 100 records.
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 96),
-      itemCount: rows.length,
-      itemBuilder: (_, i) => Readable(child: rows[i]),
+      itemCount: reading.length + plan.length,
+      itemBuilder: (_, i) {
+        if (i < reading.length) {
+          return Readable(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: t.colorScheme.surfaceContainerHighest,
+                child: const Icon(TablerIcons.receipt, size: 20),
+              ),
+              title: Shimmer(child: Text(context.l10n.financeReadingReceipt)),
+            ),
+          );
+        }
+        final row = plan[i - reading.length];
+        if (row.txn == null) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Row(
+              children: [
+                Text(dayLabel(context, DateTime.parse(row.day!)), style: t.textTheme.labelLarge),
+                const Spacer(),
+                if (row.total > 0)
+                  Text(
+                    '-${context.money(row.total)}',
+                    style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+              ],
+            ),
+          );
+        }
+        final x = row.txn!;
+        final id = ids[x];
+        return Readable(
+          child: ListTile(
+            onTap: id == null ? null : () => onOpen(id),
+            leading: CircleAvatar(
+              backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
+              child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
+            ),
+            title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              [
+                catLabel(context, x.cat),
+                if (x.method != null) methodLabel(context, x.method!),
+                if (x.amount == 0) context.l10n.financeIncomplete,
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (x.src == 'sora')
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Icon(TablerIcons.microphone, size: 14, color: t.colorScheme.onSurfaceVariant),
+                  ),
+                if (x.src == 'struk')
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Icon(TablerIcons.receipt, size: 14, color: t.colorScheme.onSurfaceVariant),
+                  ),
+                Text(
+                  '${x.income ? '+' : '-'}${context.money(x.amount)}',
+                  style: t.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: x.income ? incomeColor(t.brightness) : null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
