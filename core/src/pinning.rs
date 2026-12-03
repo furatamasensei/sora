@@ -147,9 +147,18 @@ mod tests {
     #[test]
     fn a_foreign_certificate_is_not_pinned() {
         let mut foreign = pem_der(INTERMEDIATE_PEM).unwrap();
-        // the last byte of the signature is outside the SPKI, so the hash must change
-        *foreign.last_mut().unwrap() ^= 0xff;
+        // another key: flip the SPKI's last byte (inside the public key), which leaves the DER parseable
+        let spki_end = {
+            let key = spki(&foreign).unwrap();
+            key.as_ptr() as usize - foreign.as_ptr() as usize + key.len()
+        };
+        foreign[spki_end - 1] ^= 0xff;
+        assert!(spki(&foreign).is_some(), "still a certificate");
         assert!(!is_pinned(&foreign));
+        // the signature is outside the SPKI: a re-signed copy of a pinned CA's key is still that key
+        let mut resigned = pem_der(INTERMEDIATE_PEM).unwrap();
+        *resigned.last_mut().unwrap() ^= 0xff;
+        assert!(is_pinned(&resigned));
         assert!(spki_pin(b"not a certificate").is_none());
     }
 
