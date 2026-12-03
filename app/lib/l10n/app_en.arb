@@ -771,6 +771,10 @@
   "@agendaNextMonth": {
     "description": "Calendar arrow tooltip in the month grid"
   },
+  "agendaPickMonth": "Choose month and year",
+  "@agendaPickMonth": {
+    "description": "Tooltip of the calendar's month title, which opens a month and year picker"
+  },
   "agendaPrevWeek": "Previous week",
   "@agendaPrevWeek": {
     "description": "Calendar arrow tooltip in the week strip"
