@@ -75,6 +75,7 @@
     crate the run compiles its own unit hash, so it never overwrites the main tree's artifacts (no file edits):
     ```powershell
     $env:CARGO_TARGET_DIR = "C:\Users\donny\dev\sorarin\target"
+    $env:CARGO_INCREMENTAL = "0"   # a worktree builds once or twice: its incremental dir (~150 MB) is only leftover
     cargo test -p sora-core --lib net:: `
       --config "profile.dev.package.sora-core.codegen-units=255" `
       --config "profile.dev.package.workspace-hack.codegen-units=255"
@@ -84,6 +85,18 @@
     Without the `workspace-hack` line the main tree's next build was `Dirty` and rebuilt for 82 s.
   - Check with `-v`: dependencies print `Fresh`, and workspace crates print `Compiling` with no `Dirty` line. A `Dirty`
     line means a workspace crate still shares the main tree's hash: stop and add its `--config` line.
+- Disk: the project must not grow with every iteration (measured 2026-12-04: 7.8 GB free, ~30 GB of it leftovers).
+  - Windows builds: `firebase_core` downloads and extracts its 9.2 GB C++ SDK into each checkout's `build/windows`
+    unless the user env var `FIREBASE_CPP_SDK_DIR` points to a 14.1.0 SDK (machine setup:
+    `~/.cache/firebase-cpp-sdk-14.1.0/firebase_cpp_sdk_windows`). The log line `Found Firebase SDK version` means it
+    is reused; a `firebase_cpp_sdk_windows_*.zip` download means the variable is missing (a shell started before it
+    was set).
+  - Every worktree compiles its own copy of the workspace crates into the shared target (~100 MB each) and cargo
+    never prunes them: `CARGO_INCREMENTAL=0` in worktree runs (above) and the weekly scheduled task `dev-disk-gc`
+    (`~/.local/bin/dev-disk-gc.ps1`, `cargo sweep --time 7` on both targets) keep it bounded.
+  - A killed `flutter run`/`flutter test` leaves `%TEMP%\flutter_tools.*` (~260 MB each); `dev-disk-gc` removes those
+    older than a day. Quit `flutter run` with `q` when you can.
+  - After a PR merges, remove its worktree (above): a worktree left behind keeps its `app/build` too.
 - Paid APIs (anything billed per call, per token, by credits or pay-as-you-go: OpenRouter, Groq, Tavily, cloud
   GPUs): never estimate a cost from memory. In order: (1) fetch the live pricing from the source
   (`curl -s https://openrouter.ai/api/v1/models`), (2) run ONE sample with the exact request and read its real
