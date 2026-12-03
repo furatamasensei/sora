@@ -644,7 +644,7 @@
     "description": "Destructive button of the delete-conversation dialog; also the action in the sheet"
   },
   "chatSessionActionFailed": "Couldn't do that. Try again.",
-  "@chatSessionDeleteFailed": {
+  "@chatSessionActionFailed": {
     "description": "Snackbar when archiving or deleting a conversation failed (offline)"
   },
   "chatSessionArchiveEmpty": "Nothing archived yet.",
