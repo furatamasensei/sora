@@ -237,6 +237,9 @@ fn env_var<'a>(env: &'a str, key: &str) -> Option<&'a str> {
     env.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == key).map(|(_, v)| v.trim().trim_matches('"'))
 }
 
+/// A transcript that is Sora's own last reply (her voice leaking past the echo canceller).
+const ECHO: &str = "gema balasan sendiri";
+
 #[derive(Clone, Copy, PartialEq)]
 enum Listen {
     Idle,
@@ -488,29 +491,51 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             }
             // Owner check before STT, like the desktop: strangers' speech never leaves the phone.
             let awake = matches!(listen, Listen::Awake(_));
+            let verified = owner_until.is_some_and(|t| Instant::now() < t);
+            // a cut-in that failed the voice check while the owner is verified: measured, the owner's own words over
+            // Sora's reply scored 0.14 and 0.19 (threshold 0.48) and were dropped; its transcript decides instead
+            let mut echo_of: Option<String> = None;
             let pcm = if awake && crate::actors::barge::trusted_follow_up(owner_until, Instant::now(), trusted) {
                 log("suara: pemilik sudah diverifikasi barusan");
                 u.pcm
             } else {
+                let pcm = u.pcm.clone();
                 match if trusted || awake { owner_follow_up(u.pcm, vp.as_ref()) } else { owner_audio(u.pcm, vp.as_ref()) } {
                     Some(p) => {
                         owner_until = Some(Instant::now() + crate::actors::barge::OWNER_TRUST);
                         p
                     }
+                    None if trusted && verified => {
+                        echo_of = Some(agent.last_reply());
+                        pcm
+                    }
                     None => continue,
                 }
             };
-            let mut stt = |pcm: &[i16], prompt: Option<&str>| speech::transcribe(&http, &stt_ep, pcm, prompt);
+            let mut stt = |pcm: &[i16], prompt: Option<&str>| {
+                let t = speech::transcribe(&http, &stt_ep, pcm, prompt)?;
+                match &echo_of {
+                    Some(reply) if !t.trim().is_empty() && sora_core::text::said(reply, &t) => Err(ECHO.to_string()),
+                    _ => Ok(t),
+                }
+            };
             let u = Utterance { pcm, tail_secs: u.tail_secs };
             CANCEL.store(false, Ordering::SeqCst);
             let (result, cut) = std::thread::scope(|sc| {
                 let h = sc.spawn(|| handle(&mut agent, &host, &http, &out, &mut stt, listen, u, &heard_seq));
-                let cut = barge_watch(m, || h.is_finished(), |pcm| owner_follow_up(pcm.to_vec(), vp.as_ref()).is_some());
+                // the owner verified a moment ago (voice mode, mid-talk) cuts in on their voice alone: their words over
+                // the reply score far below the threshold; an echo is caught by its transcript afterwards
+                let cut = barge_watch(m, || h.is_finished(), |pcm| owner_until.is_some_and(|t| Instant::now() < t) || owner_follow_up(pcm.to_vec(), vp.as_ref()).is_some());
                 (h.join().unwrap_or_else(|_| Err("jawaban berhenti mendadak".into())), cut)
             });
             pending = cut;
             listen = match result {
                 Ok(next) => next,
+                // Sora's own reply came back through the mic: not a command, the conversation goes on
+                Err(e) if e == ECHO => {
+                    log("suara: gema balasan Sora sendiri, diabaikan");
+                    listen
+                }
                 Err(e) => {
                     // the server turned the session down (expired, revoked): the app asks for a sign-in
                     if e.contains("HTTP 401") {

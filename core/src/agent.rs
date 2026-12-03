@@ -268,6 +268,11 @@ impl Agent {
     }
 
     /// Sets the current conversation aside and starts an empty one.
+    /// The text of Sora's last reply ('' = none yet): what her own voice leaking into the mic would say.
+    pub fn last_reply(&self) -> String {
+        self.history.iter().rev().find(|m| m["role"] == "assistant" && m["content"].is_string()).and_then(|m| m["content"].as_str()).unwrap_or("").to_string()
+    }
+
     pub fn take_conversation(&mut self) -> Conversation {
         let c = Conversation {
             history: std::mem::take(&mut self.history),

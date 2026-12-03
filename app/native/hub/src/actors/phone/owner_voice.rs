@@ -46,12 +46,18 @@ pub(super) fn owner_audio(pcm: Vec<i16>, vp: Option<&Voiceprint>) -> Option<Vec<
 /// screen's code (`PhoneView::enroll_error`) and the log line.
 pub(super) fn enroll_take(http: &UreqHttp, stt: &sora_core::Endpoint, line: &str, pcm: &[i16], seq: &AtomicU32) -> Result<Vec<f32>, (&'static str, String)> {
     let failed = |e: String| ("failed", format!("rekam suara gagal: {e}"));
+    let t0 = std::time::Instant::now();
     let heard = speech::transcribe(http, stt, pcm, Some(line)).map_err(failed)?;
+    // the step after each take felt slow: where the time goes
+    log(format!("⏱ rekam suara: STT {:.1} s, rekaman {:.1} s", t0.elapsed().as_secs_f32(), pcm.len() as f32 / protocol::MIC_RATE as f32));
     set_heard(&heard, seq);
     if !sora_core::text::said(&heard, line) {
         return Err(("mismatch", format!("rekam suara: dengar \"{heard}\", bukan \"{line}\" → ulangi")));
     }
     let model = MODEL_READY.get().ok_or_else(|| failed("model suara belum siap".into()))?;
-    model.lock().map_err(|e| failed(e.to_string()))?.embed(pcm).map_err(failed)
+    let t1 = std::time::Instant::now();
+    let e = model.lock().map_err(|e| failed(e.to_string()))?.embed(pcm).map_err(failed);
+    log(format!("⏱ rekam suara: model suara {:.1} s", t1.elapsed().as_secs_f32()));
+    e
 }
 
