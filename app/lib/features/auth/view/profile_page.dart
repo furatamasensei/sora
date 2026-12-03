@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/app_cubit.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
+import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
 import '../../subscription/data/play_store.dart';
 import '../../subscription/data/subscription_repository.dart';
@@ -118,50 +120,97 @@ class _Subscription extends StatefulWidget {
 }
 
 class _SubscriptionState extends State<_Subscription> {
-  // drawn from the last read (prefetched at launch) while a fresh one is on its way; the usage row draws the same
+  // drawn from the last reads (prefetched at launch) while fresh ones are on their way
   late final _repo = context.read<SubscriptionRepository>();
-  late final Future<Quota?> _fresh = _repo.quota();
+  late final Future<void> _fresh = _read();
 
-  static final _manageUrl = Uri.parse(
+  static final _playManageUrl = Uri.parse(
     'https://play.google.com/store/account/subscriptions?sku=$storeProduct&package=org.atomiklabs.sora',
   );
 
+  Future<void> _read() => Future.wait([_repo.quota(), _repo.payments()]);
+
   @override
-  Widget build(BuildContext context) => FutureBuilder<Quota?>(
+  Widget build(BuildContext context) => FutureBuilder<void>(
     future: _fresh,
     builder: (context, snap) => ValueListenableBuilder<Quota?>(
       valueListenable: _repo.last,
-      builder: (context, q, _) {
-        final status = q == null && snap.connectionState == ConnectionState.waiting
-            ? context.l10n.authSubscriptionChecking
-            : q == null
-            ? context.l10n.authSubscriptionUnavailable
-            : q.active
-            ? context.l10n.authSubscriptionActive
-            : context.l10n.authSubscriptionInactive;
-        return _Group(
-          children: [
-            ListTile(
-              leading: const Icon(TablerIcons.creditCard),
-              title: Text(context.l10n.authSubscriptionRow),
-              subtitle: Text(status),
-              trailing: q?.active == true
-                  ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary)
-                  : null,
-            ),
-            const UsageRow(refresh: false), // read above
-            if (Platform.isAndroid && q?.active == true)
+      builder: (context, q, _) => ValueListenableBuilder<PaymentOptions?>(
+        valueListenable: _repo.lastPayments,
+        builder: (context, payments, _) {
+          final status = q == null && snap.connectionState == ConnectionState.waiting
+              ? context.l10n.authSubscriptionChecking
+              : q == null
+              ? context.l10n.authSubscriptionUnavailable
+              : q.active
+              ? context.l10n.authSubscriptionActive
+              : context.l10n.authSubscriptionInactive;
+          final external = payments?.manage == true;
+          final credits =
+              !Platform.isAndroid && q?.active == true && payments?.xendit.available == true && payments!.packs.isNotEmpty;
+          return _Group(
+            children: [
               ListTile(
-                leading: const Icon(TablerIcons.settings),
-                title: Text(context.l10n.authManageSubscription),
-                trailing: const Icon(TablerIcons.chevronRight),
-                onTap: () => launchUrl(_manageUrl, mode: LaunchMode.externalApplication),
+                leading: const Icon(TablerIcons.creditCard),
+                title: Text(context.l10n.authSubscriptionRow),
+                subtitle: Text(status),
+                trailing: q?.active == true
+                    ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary)
+                    : null,
               ),
-          ],
-        );
-      },
+              const UsageRow(refresh: false), // read above
+              if (credits)
+                ListTile(
+                  leading: const Icon(TablerIcons.plus),
+                  title: Text(context.l10n.authCreditsRow),
+                  subtitle: Text(context.l10n.authCreditsRowSubtitle),
+                  trailing: const Icon(TablerIcons.chevronRight),
+                  onTap: () => context.push('/credits'),
+                ),
+              if (!Platform.isAndroid && q?.active == true && external)
+                ListTile(
+                  leading: const Icon(TablerIcons.settings),
+                  title: Text(context.l10n.authManageSubscription),
+                  trailing: const Icon(TablerIcons.chevronRight),
+                  onTap: () => _cancel(context, q!),
+                ),
+              if (Platform.isAndroid && q?.active == true)
+                ListTile(
+                  leading: const Icon(TablerIcons.settings),
+                  title: Text(context.l10n.authManageSubscription),
+                  trailing: const Icon(TablerIcons.chevronRight),
+                  onTap: () => launchUrl(_playManageUrl, mode: LaunchMode.externalApplication),
+                ),
+            ],
+          );
+        },
+      ),
     ),
   );
+
+  /// Asks first; the paid period stays open, only the next charge stops.
+  Future<void> _cancel(BuildContext context, Quota q) async {
+    final l = context.l10n;
+    final date = q.reset == null
+        ? ''
+        : DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(q.reset!);
+    final ok = await confirm(
+      context,
+      title: l.authCancelSubscriptionTitle,
+      body: l.authCancelSubscriptionBody(date),
+      action: l.authCancelSubscriptionAction,
+    );
+    if (!ok || !context.mounted) return;
+    try {
+      await _repo.cancel();
+      await _read();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.authCancelSubscriptionDone)));
+    } on SubscriptionError catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(userError(l, e.response))));
+    }
+  }
 }
 
 /// A group of rows on one rounded surface, as on the settings page.

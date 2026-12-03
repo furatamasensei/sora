@@ -1,0 +1,83 @@
+// The Otomasi page: rows come from the server, and every write reloads them, so a change made on another device shows.
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../core/load_status.dart';
+import '../../../core/network/api_client.dart';
+import '../data/automations_repository.dart';
+
+class AutomationsState {
+  const AutomationsState({this.status = LoadStatus.loading, this.items = const [], this.busy});
+
+  final LoadStatus status;
+  final List<Automation> items;
+
+  /// The id whose switch, run or delete is in flight.
+  final String? busy;
+
+  AutomationsState copyWith({LoadStatus? status, List<Automation>? items, String? busy, bool clearBusy = false}) =>
+      AutomationsState(status: status ?? this.status, items: items ?? this.items, busy: clearBusy ? null : busy ?? this.busy);
+}
+
+class AutomationsCubit extends Cubit<AutomationsState> {
+  /// Starts from what the repository already knows (the prefetch), so the page's first frame has the rows.
+  AutomationsCubit(this._repo)
+    : super(_repo.snapshot == null ? const AutomationsState() : AutomationsState(status: LoadStatus.ready, items: _repo.snapshot!));
+
+  final AutomationsRepository _repo;
+
+  Future<void> load() async {
+    final items = await _repo.load();
+    if (isClosed) return;
+    if (items == null) {
+      if (state.items.isEmpty) emit(state.copyWith(status: LoadStatus.failed));
+      return;
+    }
+    emit(state.copyWith(status: LoadStatus.ready, items: items));
+  }
+
+  /// Creates (id null) or replaces one; the list reloads when the server took it.
+  Future<ApiResponse> save({
+    String? id,
+    required String name,
+    required String prompt,
+    required AutomationSchedule schedule,
+    required bool enabled,
+  }) async {
+    emit(state.copyWith(busy: id ?? 'new'));
+    final r = id == null
+        ? await _repo.create(name: name, prompt: prompt, schedule: schedule, enabled: enabled)
+        : await _repo.update(id, name: name, prompt: prompt, schedule: schedule, enabled: enabled);
+    if (!isClosed) emit(state.copyWith(clearBusy: true));
+    if (r.ok) await load();
+    return r;
+  }
+
+  Future<ApiResponse> setEnabled(Automation a, bool on) async {
+    emit(state.copyWith(busy: a.id));
+    final r = await _repo.update(
+      a.id,
+      name: a.name,
+      prompt: a.prompt,
+      schedule: a.schedule,
+      enabled: on,
+    );
+    if (!isClosed) emit(state.copyWith(clearBusy: true));
+    if (r.ok) await load();
+    return r;
+  }
+
+  Future<ApiResponse> runNow(String id) async {
+    emit(state.copyWith(busy: id));
+    final r = await _repo.runNow(id);
+    if (!isClosed) emit(state.copyWith(clearBusy: true));
+    return r;
+  }
+
+  Future<ApiResponse> delete(String id) async {
+    emit(state.copyWith(busy: id));
+    final r = await _repo.delete(id);
+    if (!isClosed) emit(state.copyWith(clearBusy: true));
+    if (r.ok) await load();
+    return r;
+  }
+}

@@ -4,10 +4,13 @@ import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/layout/window_size.dart';
+import '../../../core/widgets/dialogs.dart';
 import '../../../l10n/l10n.dart';
-import '../../home/view/widgets/home_drawer.dart' show DrawerTile;
+import '../../home/view/widgets/home_drawer.dart' show DrawerTile, openPage;
 import '../bloc/chat_cubit.dart';
 import '../data/sessions_repository.dart';
 
@@ -46,22 +49,123 @@ class _SessionListState extends State<SessionList> {
     _wasOpen = open;
   }
 
+  /// Re-reads once, after an archive or delete, without a second network round.
+  Future<void> _reload() async {
+    final list = await context.read<SessionsRepository>().list();
+    if (mounted) setState(() => _list = Future.value(list));
+  }
+
+  /// Archive and Delete, from a long press or the wide window's trailing menu.
+  Future<void> _actions(SessionSummary s) async {
+    final l = context.l10n;
+    final choice = await showAdaptiveSheet<String>(
+      context,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+              child: Text(
+                s.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(sheet).textTheme.titleSmall,
+              ),
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: const Icon(TablerIcons.archive),
+              title: Text(l.chatSessionArchive),
+              onTap: () => Navigator.pop(sheet, 'archive'),
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: Icon(TablerIcons.trash, color: Theme.of(sheet).colorScheme.error),
+              title: Text(l.chatSessionDelete, style: TextStyle(color: Theme.of(sheet).colorScheme.error)),
+              onTap: () => Navigator.pop(sheet, 'delete'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'archive') {
+      await _archive(s);
+    } else {
+      await _delete(s);
+    }
+  }
+
+  Future<void> _archive(SessionSummary s) async {
+    final ok = await context.read<SessionsRepository>().setArchived(s.id, true);
+    if (!mounted) return;
+    if (!ok) {
+      toast(context, context.l10n.chatSessionActionFailed);
+      return;
+    }
+    await _reload();
+    if (!mounted) return;
+    final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    m.showSnackBar(
+      SnackBar(
+        content: Text(context.l10n.chatSessionArchived),
+        action: SnackBarAction(label: context.l10n.chatSessionUndo, onPressed: () => _restore(s.id)),
+      ),
+    );
+  }
+
+  Future<void> _restore(String id) async {
+    final ok = await context.read<SessionsRepository>().setArchived(id, false);
+    if (!mounted || !ok) return;
+    await _reload();
+  }
+
+  Future<void> _delete(SessionSummary s) async {
+    final l = context.l10n;
+    final yes = await confirm(
+      context,
+      title: l.chatSessionDeleteTitle,
+      body: l.chatSessionDeleteBody(s.title),
+      action: l.chatSessionDelete,
+      destructive: true,
+    );
+    if (!yes || !mounted) return;
+    final chat = context.read<ChatCubit>();
+    final ok = await context.read<SessionsRepository>().delete(s.id);
+    if (!mounted) return;
+    if (!ok) {
+      toast(context, context.l10n.chatSessionActionFailed);
+      return;
+    }
+    if (chat.state.session == s.id) chat.newChat();
+    await _reload();
+  }
+
+  void _openArchive() {
+    widget.drawer.hideDrawer();
+    openPage(context, '/archive');
+  }
+
   @override
   Widget build(BuildContext context) {
     final chat = context.read<ChatCubit>();
     final current = context.select((ChatCubit c) => c.state.session);
     final t = Theme.of(context);
+    final l = context.l10n;
+    final wide = WindowSize.of(context) != WindowSize.compact;
     return FutureBuilder(
       future: _list,
       builder: (context, snap) {
         final list = snap.data;
-        if (list == null || list.isEmpty) return const SizedBox.shrink();
+        if (list == null) return const SizedBox.shrink();
         String? group;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final s in list) ...[
-              if (groupOf(s.updated, DateTime.now(), context.l10n) case final g when g != group) ...[
+              if (groupOf(s.updated, DateTime.now(), l) case final g when g != group) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
                   child: Text(
@@ -73,6 +177,17 @@ class _SessionListState extends State<SessionList> {
               DrawerTile(
                 title: s.title,
                 selected: s.id == current,
+                onLongPress: () => _actions(s),
+                trailing: wide
+                    ? PopupMenuButton<String>(
+                        icon: const Icon(TablerIcons.dots, size: 18),
+                        onSelected: (v) => v == 'archive' ? _archive(s) : _delete(s),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 'archive', child: Text(l.chatSessionArchive)),
+                          PopupMenuItem(value: 'delete', child: Text(l.chatSessionDelete)),
+                        ],
+                      )
+                    : null,
                 onTap: () {
                   chat.open(s.id);
                   widget.drawer.hideDrawer();
@@ -81,6 +196,8 @@ class _SessionListState extends State<SessionList> {
                 },
               ),
             ],
+            const SizedBox(height: 8),
+            DrawerTile(icon: TablerIcons.archive, title: l.chatSessionArchive, onTap: _openArchive),
           ],
         );
       },

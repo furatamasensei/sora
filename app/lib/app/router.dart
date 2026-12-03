@@ -10,6 +10,8 @@ import '../features/auth/view/login_page.dart';
 import '../features/auth/view/profile_page.dart';
 import '../features/auth/view/qr_login_page.dart';
 import '../features/auth/view/scan_login_page.dart';
+import '../features/automations/view/automations_page.dart';
+import '../features/chat/view/archive_page.dart';
 import '../features/finance/view/finance_page.dart';
 import '../features/glasses/view/glasses_page.dart';
 import '../features/glasses/view/pairing_page.dart';
@@ -28,6 +30,7 @@ import '../features/settings/view/settings_page.dart';
 import '../core/analytics.dart';
 import '../core/config.dart';
 import '../features/subscription/data/play_store.dart';
+import '../features/subscription/view/credits_page.dart';
 import '../features/subscription/view/subscribe_page.dart';
 import '../features/todo/view/todo_list_page.dart';
 import '../features/todo/view/todo_lists_page.dart';
@@ -94,6 +97,8 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
         GoRoute(path: '/memory', builder: (_, _) => const MemoryPage()),
         GoRoute(path: '/instructions', builder: (_, _) => const InstructionsPage()),
+        GoRoute(path: '/credits', builder: (_, _) => const CreditsPage()),
+        GoRoute(path: '/archive', builder: (_, _) => const ArchivePage()),
         GoRoute(path: '/link-computer', builder: (_, _) => const ScanLoginPage()),
         GoRoute(path: '/agenda', builder: (_, _) => const AgendaPage()),
         GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage()),
@@ -111,6 +116,7 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
           builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs),
         ),
         GoRoute(path: '/finance', builder: (_, _) => const FinancePage()),
+        GoRoute(path: '/automations', builder: (_, _) => const AutomationsPage()),
         GoRoute(path: '/integrations', builder: (_, _) => const IntegrationsPage()),
         GoRoute(path: '/integrations/:id', builder: (_, s) => IntegrationDetailPage(toolId: s.pathParameters['id']!)),
         GoRoute(path: '/glasses', redirect: (_, _) => _glassesRedirect, builder: (_, _) => const GlassesPage()),

@@ -20,6 +20,7 @@ pub mod memory;
 pub mod net;
 pub mod page;
 pub mod pairing;
+pub mod pinning;
 pub mod place;
 pub mod redact;
 pub mod resample;

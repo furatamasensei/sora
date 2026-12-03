@@ -10,9 +10,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/analytics.dart';
 import '../features/agenda/data/agenda_repository.dart';
 import '../features/assistant/engine/engine.dart';
+import '../features/automations/data/automations_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/profile.dart';
 import '../features/calendar/data/calendar_repository.dart';
+import '../features/chat/data/sessions_repository.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
 import '../features/memory/data/memory_repository.dart';
@@ -103,6 +105,7 @@ class AppCubit extends Cubit<AppState> {
     required this._auth,
     required this._settings,
     required this._todo,
+    this._automations,
     required this._notes,
     this._memory,
     required this._engine,
@@ -110,6 +113,7 @@ class AppCubit extends Cubit<AppState> {
     this._finance,
     this._calendar,
     this._integrations,
+    this._sessions,
     this._subscription,
     this._analytics = const NoAnalytics(),
     this._onboarding = const PrefsOnboardingFlag(),
@@ -119,12 +123,14 @@ class AppCubit extends Cubit<AppState> {
   final AuthRepository _auth;
   final SettingsSyncRepository _settings;
   final TodoRepository _todo;
+  final AutomationsRepository? _automations;
   final AgendaRepository? _agenda;
   final NotesRepository _notes;
   final MemoryRepository? _memory;
   final FinanceRepository? _finance;
   final CalendarRepository? _calendar;
   final IntegrationsRepository? _integrations;
+  final SessionsRepository? _sessions;
   final SubscriptionRepository? _subscription;
   final Analytics _analytics;
   final Engine _engine;
@@ -158,7 +164,11 @@ class AppCubit extends Cubit<AppState> {
       _analytics.user('subscribed', quota.active ? 'yes' : 'no');
       if (quota.reset != null) _analytics.user('quota_used', quotaBand(quota.percent));
     }
-    if (quota?.active == false) return emit(state.copyWith(phase: AppPhase.subscribe));
+    if (quota?.active == false) {
+      // the subscribe page opens with its providers and prices already read
+      unawaited(_subscription?.payments() ?? Future.value(null));
+      return emit(state.copyWith(phase: AppPhase.subscribe));
+    }
     if (_engine.started) {
       // signed in again while Sora runs: just the new session for every AI call
       _engine.session(token);
@@ -207,6 +217,7 @@ class AppCubit extends Cubit<AppState> {
     emit(state.copyWith(phase: AppPhase.ready, askPermissions: askPermissions));
     // data ready before its page opens
     unawaited(_todo.prefetch());
+    unawaited(_automations?.prefetch());
     unawaited(_agenda?.prefetch());
     unawaited(_notes.prefetch());
     unawaited(_memory?.prefetch());
@@ -249,6 +260,7 @@ class AppCubit extends Cubit<AppState> {
     _memory?.forget();
     _finance?.forget();
     _integrations?.forget();
+    _sessions?.forget();
     _calendar?.known = null;
     if (!isClosed) emit(state.copyWith(phase: AppPhase.signedOut, session: () => null, profile: () => null));
   }

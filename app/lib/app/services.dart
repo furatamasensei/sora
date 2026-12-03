@@ -15,6 +15,7 @@ import '../features/assistant/engine/desktop_engine.dart';
 import '../features/assistant/engine/engine.dart';
 import '../features/assistant/engine/phone_engine.dart';
 import '../features/assistant/phone_tools/phone_tools.dart';
+import '../features/automations/data/automations_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/google_auth.dart';
 import '../features/calendar/data/calendar_repository.dart';
@@ -39,6 +40,7 @@ class Services {
     required this.integrations,
     required this.settings,
     required this.todo,
+    required this.automations,
     required this.agenda,
     required this.notes,
     required this.memory,
@@ -67,6 +69,7 @@ class Services {
       calendar: calendar,
       integrations: integrations,
       settings: settings,
+      automations: AutomationsRepository(api),
       todo: TodoRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       agenda: AgendaRepository(api)
@@ -101,6 +104,7 @@ class Services {
   final IntegrationsRepository integrations;
   final SettingsSyncRepository settings;
   final TodoRepository todo;
+  final AutomationsRepository automations;
   final AgendaRepository agenda;
   final NotesRepository notes;
   final MemoryRepository memory;
