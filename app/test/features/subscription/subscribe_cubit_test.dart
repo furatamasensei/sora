@@ -56,7 +56,16 @@ void main() {
     store = FakeStore();
     opened = 0;
     when(() => repo.accountId()).thenAnswer((_) async => 'acc');
+    when(() => repo.payments()).thenAnswer((_) async => null);
   });
+
+  PaymentOptions providers({bool xendit = true, bool dodo = true}) => PaymentOptions(
+    active: false,
+    source: null,
+    xendit: PaymentMethod(available: xendit, priceIdr: 165000),
+    dodo: PaymentMethod(available: dodo, priceUsd: 10),
+    packs: const [CreditPack(idr: 25000, usd: 1.5)],
+  );
 
   SubscribeCubit cubit() => SubscribeCubit(repo, store, onActive: () async => opened++);
 
@@ -131,6 +140,68 @@ void main() {
     store.playDown = Exception('BillingResponse.serviceUnavailable');
     await c.restore();
     expect((c.state.busy, c.state.error), (false, SubscribeError.play));
+    expect(opened, 0);
+  });
+
+  test('desktop: a computer preselects Xendit in Indonesian and Dodo otherwise', () async {
+    final options = providers();
+    when(() => repo.payments()).thenAnswer((_) async => options);
+    final id = SubscribeCubit(repo, null, onActive: () async => opened++);
+    await id.load(language: 'id');
+    expect(id.state.provider, 'xendit');
+    expect(id.canBuy, true);
+    final en = SubscribeCubit(repo, null, onActive: () async => opened++);
+    await en.load(language: 'en');
+    expect(en.state.provider, 'dodo');
+  });
+
+  test('desktop: one unavailable provider is skipped', () async {
+    when(() => repo.payments()).thenAnswer((_) async => providers(dodo: false));
+    final c = SubscribeCubit(repo, null, onActive: () async => opened++);
+    await c.load(language: 'en');
+    expect(c.state.provider, 'xendit');
+  });
+
+  test('desktop: buying opens the checkout and continues when the webhook activates the account', () async {
+    var openedUrl = '';
+    var calls = 0;
+    when(() => repo.payments()).thenAnswer((_) async => providers());
+    when(() => repo.checkoutSubscription('dodo')).thenAnswer((_) async => const Checkout(url: 'https://dodo.test/x'));
+    when(() => repo.quota()).thenAnswer((_) async {
+      calls++;
+      return Quota(active: calls > 1, percent: 0);
+    });
+    final c = SubscribeCubit(
+      repo,
+      null,
+      onActive: () async => opened++,
+      openUrl: (url) async {
+        openedUrl = url.toString();
+        return true;
+      },
+      pollEvery: const Duration(milliseconds: 5),
+    );
+    await c.load(language: 'en');
+    await c.buy();
+    expect(openedUrl, 'https://dodo.test/x');
+    expect(c.state.waiting, true);
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    expect(opened, 1);
+    expect(c.state.waiting, true, reason: 'the page closes as the app moves on');
+  });
+
+  test('desktop: a browser that will not open, or a refused checkout, says why', () async {
+    when(() => repo.payments()).thenAnswer((_) async => providers());
+    when(() => repo.checkoutSubscription('xendit')).thenAnswer((_) async => const Checkout(url: 'https://x.test'));
+    final closed = SubscribeCubit(repo, null, onActive: () async => opened++, openUrl: (_) async => false);
+    await closed.load(language: 'id');
+    await closed.buy();
+    expect(closed.state.error, SubscribeError.browser);
+    when(() => repo.checkoutSubscription('xendit')).thenThrow(const SubscriptionError(ApiResponse(409, {'code': 'already_active'})));
+    final refused = SubscribeCubit(repo, null, onActive: () async => opened++, openUrl: (_) async => true);
+    await refused.load(language: 'id');
+    await refused.buy();
+    expect(refused.state.refusal?.status, 409);
     expect(opened, 0);
   });
 

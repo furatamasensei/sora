@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/analytics.dart';
 import '../../../core/network/api_client.dart';
@@ -9,34 +10,71 @@ import '../data/play_store.dart';
 import '../data/subscription_repository.dart';
 
 /// What went wrong here, worded by the page; a server refusal keeps its response instead ([refusal]).
-enum SubscribeError { play, notActive, noneActive, noConnection, noPurchase, purchaseFailed }
+enum SubscribeError { play, notActive, noneActive, noConnection, noPurchase, purchaseFailed, browser }
 
 class SubscribeState extends Equatable {
-  const SubscribeState({this.price, this.busy = false, this.error, this.refusal});
+  const SubscribeState({
+    this.price,
+    this.busy = false,
+    this.waiting = false,
+    this.error,
+    this.refusal,
+    this.options,
+    this.provider,
+  });
 
   /// Play's price in the buyer's currency; null until loaded (or on a computer).
   final String? price;
   final bool busy;
+
+  /// The browser is open and the page is polling for the webhook to activate the account.
+  final bool waiting;
   final SubscribeError? error;
 
   /// The server's refusal of a purchase.
   final ApiResponse? refusal;
 
-  SubscribeState copyWith({String? price, bool? busy, SubscribeError? error, ApiResponse? refusal}) => SubscribeState(
+  /// Desktop/web: what the server offers (null while loading or offline).
+  final PaymentOptions? options;
+
+  /// Desktop/web: the chosen provider (`xendit` or `dodo`).
+  final String? provider;
+
+  SubscribeState copyWith({
+    String? price,
+    bool? busy,
+    bool? waiting,
+    SubscribeError? error,
+    ApiResponse? refusal,
+    PaymentOptions? options,
+    String? provider,
+  }) => SubscribeState(
     price: price ?? this.price,
     busy: busy ?? this.busy,
+    waiting: waiting ?? this.waiting,
     error: error ?? this.error,
     refusal: refusal ?? this.refusal,
+    options: options ?? this.options,
+    provider: provider ?? this.provider,
   );
 
   @override
-  List<Object?> get props => [price, busy, error, refusal];
+  List<Object?> get props => [price, busy, waiting, error, refusal, options, provider];
 }
 
-/// The subscribe screen: buy or restore on Android (`store`), or check again on a computer (no store).
+/// The subscribe screen: buy or restore on Android (`store`), or pick Xendit/Dodo, open their hosted checkout in
+/// the browser, and poll until the webhook activates the account on a computer.
 class SubscribeCubit extends Cubit<SubscribeState> {
-  SubscribeCubit(this._repo, this._store, {required this.onActive, this._analytics = const NoAnalytics()})
-    : super(const SubscribeState()) {
+  SubscribeCubit(
+    this._repo,
+    this._store, {
+    required this.onActive,
+    this._analytics = const NoAnalytics(),
+    Future<bool> Function(Uri url)? openUrl,
+    this.pollEvery = const Duration(seconds: 3),
+    this.pollFor = const Duration(minutes: 5),
+  }) : _openUrl = openUrl ?? _openInBrowser,
+       super(const SubscribeState()) {
     _sub = _store?.purchases.listen(_purchased);
     _notBought = _store?.notBought.listen((cancelled) {
       if (!isClosed) emit(SubscribeState(price: state.price, error: cancelled ? null : SubscribeError.purchaseFailed));
@@ -46,29 +84,121 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   final SubscriptionRepository _repo;
   final SubscriptionStore? _store;
   final Analytics _analytics;
+  final Future<bool> Function(Uri url) _openUrl;
+
+  /// How often the page asks the server while a checkout is open, and how long it keeps asking.
+  final Duration pollEvery;
+  final Duration pollFor;
 
   /// The account is open now: the app moves on.
   final Future<void> Function() onActive;
   StreamSubscription<StorePurchase>? _sub;
   StreamSubscription<bool>? _notBought;
+  Timer? _poll;
 
-  bool get canBuy => _store != null;
+  bool get canBuy => _store != null || state.provider != null;
 
-  Future<void> load() async {
+  /// Android (Play) vs a computer (hosted checkout); the page hides "Restore purchase" without a store.
+  bool get hasStore => _store != null;
+
+  static Future<bool> _openInBrowser(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
+
+  /// Android: Play's price; a computer: the providers the server offers, with the locale's default chosen.
+  Future<void> load({String language = 'en'}) async {
     _analytics.event('subscribe_view');
+    // the page draws the last read at once (prefetched when the account was found locked), then refreshes it
+    final cached = _repo.lastPayments.value;
+    if (_store == null && cached != null) {
+      emit(SubscribeState(options: cached, provider: cached.defaultProvider(language)));
+    }
     final price = await _store?.price();
-    if (!isClosed) emit(state.copyWith(price: price));
+    final options = _store == null ? await _repo.payments() : null;
+    if (isClosed) return;
+    final shown = options ?? cached;
+    emit(SubscribeState(price: price, options: shown, provider: shown?.defaultProvider(language)));
+  }
+
+  /// Desktop/web: the buyer picked the other provider.
+  void select(String provider) {
+    if (state.provider == provider) return;
+    emit(state.copyWith(provider: provider));
   }
 
   Future<void> buy() async {
+    if (_store == null) return _buyExternal();
     final id = await _repo.accountId();
     final store = _store;
-    if (id == null || store == null) return;
+    if (id == null) return;
     emit(SubscribeState(price: state.price, busy: true));
     _analytics.event('subscribe_start');
     if (!await store.buy(id) && !isClosed) {
       emit(SubscribeState(price: state.price, error: SubscribeError.play));
     }
+  }
+
+  /// Desktop/web: open the provider's page, then poll until its webhook has activated the account.
+  Future<void> _buyExternal() async {
+    final provider = state.provider;
+    if (provider == null) return;
+    emit(SubscribeState(price: state.price, options: state.options, provider: provider, busy: true));
+    _analytics.event('subscribe_start');
+    final Checkout checkout;
+    try {
+      checkout = await _repo.checkoutSubscription(provider);
+    } on SubscriptionError catch (e) {
+      _analytics.event('subscribe_failed');
+      if (!isClosed) {
+        emit(SubscribeState(price: state.price, options: state.options, provider: provider, refusal: e.response));
+      }
+      return;
+    }
+    var opened = false;
+    try {
+      opened = await _openUrl(Uri.parse(checkout.url!));
+    } catch (_) {
+      opened = false;
+    }
+    if (isClosed) return;
+    if (!opened) {
+      _analytics.event('subscribe_failed');
+      emit(SubscribeState(price: state.price, options: state.options, provider: provider, error: SubscribeError.browser));
+      return;
+    }
+    emit(SubscribeState(price: state.price, options: state.options, provider: provider, waiting: true));
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _poll?.cancel();
+    final deadline = DateTime.now().add(pollFor);
+    _poll = Timer.periodic(pollEvery, (timer) async {
+      if (isClosed) {
+        timer.cancel();
+        return;
+      }
+      final q = await _repo.quota();
+      if (isClosed) {
+        timer.cancel();
+        return;
+      }
+      if (q?.active == true) {
+        timer.cancel();
+        _analytics.event('subscribe_success');
+        await onActive();
+        return;
+      }
+      if (DateTime.now().isAfter(deadline)) {
+        timer.cancel();
+        emit(
+          SubscribeState(
+            price: state.price,
+            options: state.options,
+            provider: state.provider,
+            error: SubscribeError.notActive,
+          ),
+        );
+      }
+    });
   }
 
   Future<void> restore() async {
@@ -87,14 +217,19 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     if (!isClosed) emit(SubscribeState(price: state.price, error: error));
   }
 
-  /// A computer: the subscription was bought on the phone.
+  /// No provider usable right now: ask the account again (it may have been bought on another device).
   Future<void> check() async {
-    emit(SubscribeState(price: state.price, busy: true));
+    emit(SubscribeState(price: state.price, options: state.options, provider: state.provider, busy: true));
     final q = await _repo.quota();
     if (q?.active == true) return onActive();
     if (!isClosed) {
       emit(
-        SubscribeState(price: state.price, error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive),
+        SubscribeState(
+          price: state.price,
+          options: state.options,
+          provider: state.provider,
+          error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive,
+        ),
       );
     }
   }
@@ -119,6 +254,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
 
   @override
   Future<void> close() async {
+    _poll?.cancel();
     await _sub?.cancel();
     await _notBought?.cancel();
     return super.close();

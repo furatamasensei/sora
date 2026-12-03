@@ -155,7 +155,11 @@ class AppCubit extends Cubit<AppState> {
       _analytics.user('subscribed', quota.active ? 'yes' : 'no');
       if (quota.reset != null) _analytics.user('quota_used', quotaBand(quota.percent));
     }
-    if (quota?.active == false) return emit(state.copyWith(phase: AppPhase.subscribe));
+    if (quota?.active == false) {
+      // the subscribe page opens with its providers and prices already read
+      unawaited(_subscription?.payments() ?? Future.value(null));
+      return emit(state.copyWith(phase: AppPhase.subscribe));
+    }
     if (_engine.started) {
       // signed in again while Sora runs: just the new session for every AI call
       _engine.session(token);

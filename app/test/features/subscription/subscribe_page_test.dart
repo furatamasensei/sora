@@ -13,7 +13,13 @@ import 'subscribe_cubit_test.dart' show FakeStore, MockRepo;
 
 class MockApp extends MockCubit<AppState> implements AppCubit {}
 
-Future<void> pump(WidgetTester t, {FakeStore? store, Size size = const Size(400, 800), double textScale = 1}) async {
+Future<void> pump(
+  WidgetTester t, {
+  FakeStore? store,
+  Size size = const Size(400, 800),
+  double textScale = 1,
+  bool noProviders = false,
+}) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   t.platformDispatcher.textScaleFactorTestValue = textScale;
