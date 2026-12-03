@@ -10,6 +10,7 @@ import '../features/auth/view/login_page.dart';
 import '../features/auth/view/profile_page.dart';
 import '../features/auth/view/qr_login_page.dart';
 import '../features/auth/view/scan_login_page.dart';
+import '../features/automations/view/automations_page.dart';
 import '../features/finance/view/finance_page.dart';
 import '../features/glasses/view/glasses_page.dart';
 import '../features/glasses/view/pairing_page.dart';
@@ -107,6 +108,7 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
           builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs),
         ),
         GoRoute(path: '/finance', builder: (_, _) => const FinancePage()),
+        GoRoute(path: '/automations', builder: (_, _) => const AutomationsPage()),
         GoRoute(path: '/integrations', builder: (_, _) => const IntegrationsPage()),
         GoRoute(path: '/integrations/:id', builder: (_, s) => IntegrationDetailPage(toolId: s.pathParameters['id']!)),
         GoRoute(path: '/glasses', redirect: (_, _) => _glassesRedirect, builder: (_, _) => const GlassesPage()),

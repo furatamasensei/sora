@@ -4125,5 +4125,191 @@
   "serverErrorIntegrationFileUnreachable": "That file can't be opened. Check that your account still has access to it.",
   "@serverErrorIntegrationFileUnreachable": {
     "description": "Server error: Google refused a file (missing or no access)"
+  },
+  "automationsTitle": "Automations",
+  "@automationsTitle": {
+    "description": "Automations page title and the drawer row that opens it"
+  },
+  "automationsIntro": "Sora runs these on the server, even when your phone is off.",
+  "@automationsIntro": {
+    "description": "One line at the top of the Automations list"
+  },
+  "automationsNew": "New automation",
+  "@automationsNew": {
+    "description": "Button that opens the empty create sheet, and its title"
+  },
+  "automationsEdit": "Edit automation",
+  "@automationsEdit": {
+    "description": "Title of the sheet that edits an existing automation"
+  },
+  "automationsEmptyTitle": "No automations yet",
+  "@automationsEmptyTitle": {
+    "description": "Empty state title on the Automations page"
+  },
+  "automationsEmptyBody": "Write the task once and Sora does it on the schedule you pick.",
+  "@automationsEmptyBody": {
+    "description": "Empty state body on the Automations page"
+  },
+  "automationsLoadFailed": "Automations can't be opened right now.",
+  "@automationsLoadFailed": {
+    "description": "Shown when the list could not be read at all (offline, no cache)"
+  },
+  "automationsName": "Name",
+  "@automationsName": {
+    "description": "Name field label in the create sheet"
+  },
+  "automationsNameHint": "Morning summary",
+  "@automationsNameHint": {
+    "description": "Example name shown in the name field"
+  },
+  "automationsPrompt": "What Sora should do",
+  "@automationsPrompt": {
+    "description": "Prompt field label in the create sheet"
+  },
+  "automationsPromptHint": "Every morning at 7, summarise today's agenda and to-dos",
+  "@automationsPromptHint": {
+    "description": "Example prompt shown in the prompt field"
+  },
+  "automationsSchedule": "Schedule",
+  "@automationsSchedule": {
+    "description": "Section label above the schedule picker"
+  },
+  "automationsDaily": "Daily",
+  "@automationsDaily": {
+    "description": "Schedule kind: every day"
+  },
+  "automationsWeekly": "Weekly",
+  "@automationsWeekly": {
+    "description": "Schedule kind: chosen weekdays"
+  },
+  "automationsMonthly": "Monthly",
+  "@automationsMonthly": {
+    "description": "Schedule kind: a day of the month"
+  },
+  "automationsTime": "Time",
+  "@automationsTime": {
+    "description": "Label of the time picker in the schedule section"
+  },
+  "automationsDayOfMonth": "Date",
+  "@automationsDayOfMonth": {
+    "description": "Label of the day-of-month picker for a monthly schedule"
+  },
+  "automationsEnabled": "On",
+  "@automationsEnabled": {
+    "description": "Switch that turns an automation on or off"
+  },
+  "automationsSave": "Save",
+  "@automationsSave": {
+    "description": "Saves the automation in the create sheet"
+  },
+  "automationsDelete": "Delete",
+  "@automationsDelete": {
+    "description": "Menu entry that deletes an automation"
+  },
+  "automationsDeleteConfirm": "Delete {name}?",
+  "@automationsDeleteConfirm": {
+    "description": "Delete confirmation title; name is the automation's name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsDeleteConfirmBody": "It stops running. The runs it already made stay in your conversations.",
+  "@automationsDeleteConfirmBody": {
+    "description": "Delete confirmation body"
+  },
+  "automationsRunNow": "Run now",
+  "@automationsRunNow": {
+    "description": "Menu entry that runs an automation immediately"
+  },
+  "automationsQueued": "Sora is running it now. Reload in a moment for the result.",
+  "@automationsQueued": {
+    "description": "Shown after Run now starts the turn on the server"
+  },
+  "automationsNextRun": "Next {when}",
+  "@automationsNextRun": {
+    "description": "Next run line; when is a formatted date and time",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsPaused": "Off",
+  "@automationsPaused": {
+    "description": "Shown instead of the next run while an automation is switched off"
+  },
+  "automationsStatusOk": "Done: {summary}",
+  "@automationsStatusOk": {
+    "description": "Last result line after a successful run; summary is Sora's own words",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsStatusFailed": "Failed: {summary}",
+  "@automationsStatusFailed": {
+    "description": "Last result line after a failed run",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsStatusSkipped": "Skipped: {summary}",
+  "@automationsStatusSkipped": {
+    "description": "Last result line when the run was skipped (no subscription or no quota)",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsLimit": "An account keeps up to 10 automations.",
+  "@automationsLimit": {
+    "description": "Shown when the account already holds the maximum of 10"
+  },
+  "automationsValidation": "A name and what Sora should do are needed.",
+  "@automationsValidation": {
+    "description": "Shown when the sheet is saved with an empty name or prompt"
+  },
+  "automationsServerError": "Couldn't save it right now, try again.",
+  "@automationsServerError": {
+    "description": "Fallback error line for any failed write"
+  },
+  "automationsScheduleDaily": "Every day at {time}",
+  "@automationsScheduleDaily": {
+    "description": "A daily schedule in words",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsScheduleWeekly": "Every {days} at {time}",
+  "@automationsScheduleWeekly": {
+    "description": "A weekly schedule in words; days is a list of weekday names",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsScheduleMonthly": "Day {day} of every month at {time}",
+  "@automationsScheduleMonthly": {
+    "description": "A monthly schedule in words; day is the day of the month",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/analytics.dart';
 import '../features/agenda/data/agenda_repository.dart';
 import '../features/assistant/engine/engine.dart';
+import '../features/automations/data/automations_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/profile.dart';
 import '../features/calendar/data/calendar_repository.dart';
@@ -102,6 +103,7 @@ class AppCubit extends Cubit<AppState> {
     required this._auth,
     required this._settings,
     required this._todo,
+    this._automations,
     required this._notes,
     required this._engine,
     this._agenda,
@@ -117,6 +119,7 @@ class AppCubit extends Cubit<AppState> {
   final AuthRepository _auth;
   final SettingsSyncRepository _settings;
   final TodoRepository _todo;
+  final AutomationsRepository? _automations;
   final AgendaRepository? _agenda;
   final NotesRepository _notes;
   final FinanceRepository? _finance;
@@ -204,6 +207,7 @@ class AppCubit extends Cubit<AppState> {
     emit(state.copyWith(phase: AppPhase.ready, askPermissions: askPermissions));
     // data ready before its page opens
     unawaited(_todo.prefetch());
+    unawaited(_automations?.prefetch());
     unawaited(_agenda?.prefetch());
     unawaited(_notes.prefetch());
     unawaited(_finance?.prefetch());
