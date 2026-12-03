@@ -160,6 +160,12 @@ jobs:
       # a bundle without the Rust hub opens to a black screen (dlopen "libhub.so" not found): never upload one
       - name: Rust hub in the bundle
         run: unzip -l app/build/app/outputs/bundle/release/app-release.aab | grep -q 'lib/arm64-v8a/libhub.so'
+      # readable native frames in Sentry: the bundle's debug files, keyed by debug id, not by release
+      - name: Upload debug files to Sentry
+        working-directory: app
+        run: dart run sentry_dart_plugin
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       - uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

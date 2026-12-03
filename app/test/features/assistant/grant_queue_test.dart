@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:sora/features/assistant/engine/phone_engine.dart' show oneAtATime;
 
-/// Crashlytics bba63a3e: "Izinkan semua" tapped again while its loop was still asking → two overlapping requests,
+/// Seen in a crash report: "Izinkan semua" tapped again while its loop was still asking → two overlapping requests,
 /// which Android's permission_handler refuses with a PlatformException.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -4,6 +4,9 @@
 /// Rust hub with the same `SORARIN_SERVER` env, see core/src/pairing.rs).
 const sorarinServer = String.fromEnvironment('SORARIN_SERVER', defaultValue: 'https://sorarin-api.kindsmoke-5946e350.indonesiacentral.azurecontainerapps.io');
 
+/// Where uncaught release-build errors go (project sora-app); a DSN is a public, write-only key.
+const sentryDsn = String.fromEnvironment('SENTRY_DSN', defaultValue: 'https://5171de53fb5dbf749daa941525508cb3@o4512536080482304.ingest.us.sentry.io/4512536106893312');
+
 /// The Web OAuth client: Google puts it in the ID token's audience, which is what the server checks.
 const webClientId = '984305381127-88ba41l17p45nthnm3fp9agv5evb2m9j.apps.googleusercontent.com';
 
