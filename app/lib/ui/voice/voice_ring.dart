@@ -346,7 +346,8 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
       },
       child: SizedBox.square(
         dimension: widget.size,
-        child: CustomPaint(painter: _RingPainter(this)),
+        // its own layer: the ring repaints every frame, the text beside it shouldn't (it did, in the profile)
+        child: RepaintBoundary(child: CustomPaint(painter: _RingPainter(this))),
       ),
     );
   }

@@ -1,5 +1,6 @@
 // Part of the voice ring port (see voice_ring.dart for its source and MIT license).
 import 'dart:math' as m;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -118,19 +119,19 @@ RingFrame auraFrame(
     frames.add([ux, uz, vx, vy, vz]);
     rks.add(R * (1 + gap * (kd - (rings - 1) / 2)));
     final sl = m.sin(lean);
-    final d = <double>[], f = <double>[], a = <double>[];
+    // typed lists: a growable List<double> boxes every sample (it showed in the per-frame profile)
+    final d = Float64List(2 * segs), f = Float64List(segs), a = Float64List(segs);
     for (var i = 0; i < segs; i++) {
       final th = i / segs * tau;
       final c = m.cos(th), s = m.sin(th);
       final x = ux * c + vx * s, y = vy * s, z = uz * c + vz * s;
       final fi = field(x, y, z);
-      d
-        ..add(x)
-        ..add(y);
-      f.add(fi);
+      d[2 * i] = x;
+      d[2 * i + 1] = y;
+      f[i] = fi;
       sum += fi;
       count++;
-      a.add(0.62 + 0.38 * clamp01((z / sl + 1) / 2));
+      a[i] = 0.62 + 0.38 * clamp01((z / sl + 1) / 2);
     }
     dirs.add(d);
     fs.add(f);
