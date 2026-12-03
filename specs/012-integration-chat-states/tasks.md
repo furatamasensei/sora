@@ -12,7 +12,7 @@ description: "Tasks for 012 integration states, plans and results in chat"
 ## Phase 1: Setup
 
 - [X] T001 Create branch `012-integration-chat-states` in sorarin (from its main) for the server tasks
-- [ ] T002 [P] Add `two_dimensional_scrollables` to app/pubspec.yaml (research.md R7)
+- [X] T002 [P] Add `two_dimensional_scrollables` to app/pubspec.yaml (research.md R7)
 - [ ] T003 [P] Enable Google Sheets API in project sora-516305 and add the `spreadsheets` scope to the consent screen's data access (owner-confirmed outward change; docs/google-cloud-setup.md updated with the step)
 
 ## Phase 2: Foundational (blocks every story)
@@ -42,11 +42,11 @@ description: "Tasks for 012 integration states, plans and results in chat"
 - [X] T016 [US2] Voice words in core/src/agent.rs: while a plan waits, "ya/oke/konfirmasi/lanjut" → answer ok, "batal/jangan/nggak" → no, else expire (contracts/core-and-app.md "Voice"); test beside T012
 - [X] T017 [P] [US2] ~~`UiCommand::PlanAnswer`~~ not needed: the card sends `[[plan:<id>:ok|no]]` through the existing chat send and core recognizes it (contracts/core-and-app.md "Plan answer")
 - [X] T018 [P] [US2] Desktop: no new job, same marker through `UiCommand::SendText` (see T017)
-- [ ] T019 [US2] Split ```plan / ```file blocks out of the reply in app/lib/features/chat/view/reply_text.dart (same way as ```openui)
-- [ ] T020 [US2] PlanCard widget in app/lib/features/chat/view/widgets/plan_card.dart: tool icon, kind, linked file name, numbered steps, Batal/Konfirmasi; state from the conversation (waiting / confirmed / cancelled / expired, data-model.md Plan state); buttons disabled after one tap
-- [ ] T021 [US2] Send the answer from the card through the chat bridge (app/lib/features/chat/bloc/chat_cubit.dart) and show `[[plan:…]]` user turns as "Konfirmasi"/"Batal" bubbles
-- [ ] T022 [P] [US2] Widget test app/test/features/chat/plan_card_test.dart: steps render, one tap sends one answer, a later user turn shows expired, 360 dp and 1.6× text without overflow
-- [ ] T023 [P] [US2] Plan card strings in app/lib/l10n/app_{en,id,ja,pt}.arb
+- [X] T019 [US2] Split ```plan / ```file blocks out of the reply in app/lib/features/chat/view/reply_text.dart (same way as ```openui)
+- [X] T020 [US2] PlanCard widget in app/lib/features/chat/view/widgets/plan_card.dart: tool icon, kind, linked file name, numbered steps, Batal/Konfirmasi; state from the conversation (waiting / confirmed / cancelled / expired, data-model.md Plan state); buttons disabled after one tap
+- [X] T021 [US2] Send the answer from the card through the chat bridge (app/lib/features/chat/bloc/chat_cubit.dart) and show `[[plan:…]]` user turns as "Konfirmasi"/"Batal" bubbles
+- [X] T022 [P] [US2] Widget test app/test/features/chat/plan_card_test.dart: steps render, one tap sends one answer, a later user turn shows expired, 360 dp and 1.6× text without overflow
+- [X] T023 [P] [US2] Plan card strings in app/lib/l10n/app_{en,id,ja,pt}.arb
 - [X] T042 [US2] When the Calendar integration is installed, `kalender` create/edit/delete calls go through `rencana` (FR-003) in core/src/agent.rs / core/src/calendar.rs; Agenda-only writes (Calendar not installed) stay direct; test beside T012
 
 ## Phase 5: User Story 3 - Existing spreadsheets (P2)
@@ -59,7 +59,7 @@ description: "Tasks for 012 integration states, plans and results in chat"
 - [X] T027 [US3] Google calls in server/src/services/google.rs: spreadsheet metadata (tabs), duplicate/rename via batchUpdate, values batchUpdate/batchClear (USER_ENTERED), map 403/404 to `integration_file_unreachable` (research.md R3; confirm request field bodies against the Sheets reference)
 - [X] T028 [US3] Routes and handlers `POST /integrations/sheets/open`, `POST /integrations/sheets/{id}/batch` in server/src/routes/mod.rs and server/src/http/handlers/integrations.rs (contracts/server-sheets.md); add `integration_file_unreachable` to server/ERROR_CODES.md
 - [ ] T029 [US3] Core tools `sheets_open(url)`, `sheets_tabs(id)`, `sheets_read(id, tab?)` (read) and `sheets_batch(id, ops)` (write, plan-only) in core/src/integrations.rs; name lookup through the known-file list; test the name lookup and link parsing
-- [ ] T030 [P] [US3] Map `integration_file_unreachable` to plain words in app/lib/l10n/server_errors.dart and the 4 ARBs
+- [X] T030 [P] [US3] Map `integration_file_unreachable` to plain words in app/lib/l10n/server_errors.dart and the 4 ARBs
 
 ## Phase 6: User Story 4 - Result in the viewer panel (P2)
 
@@ -67,12 +67,12 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 - [X] T031 [US4] sorarin: `GET /integrations/sheets/{id}/grid` and `PUT /integrations/sheets/{id}/cell` (contracts/server-sheets.md; grid shape data-model.md Sheet grid) in server/src/services/google.rs, handlers and routes; tests in server/tests/integrations_tests.rs
 - [X] T032 [US4] Core: after a confirmed Sheets plan, append the ```file block (data-model.md File card) to the reply in core/src/agent.rs; test beside T012
-- [ ] T033 [US4] Viewer panel host in app/lib/features/viewer/viewer_panel.dart: chat + panel side by side on `WindowSize.expanded` (expand/collapse, close), its own route below; wire into the chat page and app/lib/app/router.dart
-- [ ] T034 [US4] Sheet viewer in app/lib/features/viewer/sheet/sheet_view.dart: `TableView` with pinned column letters and row numbers, values, bold, fill colour, tab bar, title, saved indicator, open-in-Sheets (url_launcher); data via a repository in app/lib/features/viewer/sheet/sheet_repository.dart (ApiClient)
-- [ ] T035 [US4] Cell edit in app/lib/features/viewer/sheet/sheet_view.dart: tap → edit field → `PUT cell`; formula cells ask first; failure keeps the old value with a plain message
-- [ ] T036 [US4] FileCard in app/lib/features/chat/view/widgets/file_card.dart: summary lines + file row; opens the panel; a live (just-arrived) card opens it automatically
-- [ ] T037 [P] [US4] Widget tests app/test/features/viewer/viewer_panel_test.dart (side by side at 1280, route at 360, expand/close) and app/test/features/viewer/sheet_view_test.dart (grid from a fake server, tab switch, cell edit success/failure, formula confirm)
-- [ ] T038 [P] [US4] Panel, file card and cell strings in app/lib/l10n/app_{en,id,ja,pt}.arb
+- [X] T033 [US4] Viewer panel host in app/lib/features/viewer/viewer_panel.dart: chat + panel side by side on `WindowSize.expanded` (expand/collapse, close), its own route below; wire into the chat page and app/lib/app/router.dart
+- [X] T034 [US4] Sheet viewer in app/lib/features/viewer/sheet/sheet_view.dart: `TableView` with pinned column letters and row numbers, values, bold, fill colour, tab bar, title, saved indicator, open-in-Sheets (url_launcher); data via a repository in app/lib/features/viewer/sheet/sheet_repository.dart (ApiClient)
+- [X] T035 [US4] Cell edit in app/lib/features/viewer/sheet/sheet_view.dart: tap → edit field → `PUT cell`; formula cells ask first; failure keeps the old value with a plain message
+- [X] T036 [US4] FileCard in app/lib/features/chat/view/widgets/file_card.dart: summary lines + file row; opens the panel; a live (just-arrived) card opens it automatically
+- [X] T037 [P] [US4] Widget tests app/test/features/viewer/viewer_panel_test.dart (side by side at 1280, route at 360, expand/close) and app/test/features/viewer/sheet_view_test.dart (grid from a fake server, tab switch, cell edit success/failure, formula confirm)
+- [X] T038 [P] [US4] Panel, file card and cell strings in app/lib/l10n/app_{en,id,ja,pt}.arb
 
 ## Phase 7: Polish
 
@@ -82,13 +82,13 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 ## Phase 8: Accuracy, live references, full viewer (FR-017..FR-020)
 
-- [ ] T043 sorarin: batch `write` returns what Google stored (FORMULA render, formatted dates) and showed (FORMATTED_VALUE batchGet) per op; batch response adds `tabs` after the run (research.md R10) in server/src/services/google.rs and server/src/actions/integrations.rs; tests in server/tests/integrations_tests.rs
-- [ ] T044 sorarin: grid reads the whole used range: gridProperties rowCount/columnCount, `cols` up to the sheet's column count (cap 200), `from` row for paging; adds per cell `fg` text colour, `i` italic, `al` alignment, `e` error flag, and the tab's charts (EmbeddedChart spec: basicChart/pieChart type, title, domain and series ranges, anchor) in server/src/services/google.rs and server/src/actions/integrations.rs; tests
-- [ ] T045 Core check after a confirmed plan: compare each write op's stored content with the plan, list error cells, check tabs, and build deterministic summary lines for the reply and the ```file block `summary` (data-model.md Check) in core/src/agent.rs; IMPORTRANGE #REF! named as "needs access"; tests
-- [ ] T046 Core tool `hitung` (exact decimal arithmetic, list aggregates) in core/src/calc.rs + tools registration; prompt rule FR-019 and IMPORTRANGE default FR-017 in core/src/integrations.rs; tests
-- [ ] T047 App viewer: paged rows and all columns, text colour, italic, alignment, error cells, IMPORTRANGE access banner with open-in-Sheets, reload visible cells after a cell edit (app/lib/features/viewer/sheet/); widget tests
-- [ ] T048 App viewer charts: bar/column/line/area/pie with fl_chart from the chart spec and the grid's values, other types as a named placeholder that opens Sheets (app/lib/features/viewer/sheet/sheet_charts.dart); widget tests
-- [ ] T049 [P] Strings for T047/T048 in the 4 ARBs
+- [X] T043 sorarin: batch `write` returns what Google stored (FORMULA render, formatted dates) and showed (FORMATTED_VALUE batchGet) per op; batch response adds `tabs` after the run (research.md R10) in server/src/services/google.rs and server/src/actions/integrations.rs; tests in server/tests/integrations_tests.rs
+- [X] T044 sorarin: grid reads the whole used range: gridProperties rowCount/columnCount, `cols` up to the sheet's column count (cap 200), `from` row for paging; adds per cell `fg` text colour, `i` italic, `al` alignment, `e` error flag, and the tab's charts (EmbeddedChart spec: basicChart/pieChart type, title, domain and series ranges, anchor) in server/src/services/google.rs and server/src/actions/integrations.rs; tests
+- [X] T045 Core check after a confirmed plan: compare each write op's stored content with the plan, list error cells, check tabs, and build deterministic summary lines for the reply and the ```file block `summary` (data-model.md Check) in core/src/agent.rs; IMPORTRANGE #REF! named as "needs access"; tests
+- [X] T046 Core tool `hitung` (exact decimal arithmetic, list aggregates) in core/src/calc.rs + tools registration; prompt rule FR-019 and IMPORTRANGE default FR-017 in core/src/integrations.rs; tests
+- [X] T047 App viewer: paged rows and all columns, text colour, italic, alignment, error cells, IMPORTRANGE access banner with open-in-Sheets, reload visible cells after a cell edit (app/lib/features/viewer/sheet/); widget tests
+- [X] T048 App viewer charts: bar/column/line/area/pie with fl_chart from the chart spec and the grid's values, other types as a named placeholder that opens Sheets (app/lib/features/viewer/sheet/sheet_charts.dart); widget tests
+- [X] T049 [P] Strings for T047/T048 in the 4 ARBs
 
 ## Dependencies
 
