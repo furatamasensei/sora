@@ -167,6 +167,30 @@ const RESYNC_AFTER: Duration = Duration::from_secs(60);
 /// page) is offered from the next turn, not the next talk.
 const INSTALLED_FOR: Duration = Duration::from_secs(20);
 
+/// Claude bills a prompt it has to read again in full unless the request asks for its cache (OpenRouter's measured
+/// usage: 44 of 44 calls with 0 cached tokens, ~95 % of the cost being the 13-20k prompt sent again every call).
+fn is_claude(model: &str) -> bool {
+    model.contains("claude") || model.starts_with("anthropic/")
+}
+
+/// Cache breakpoints (Anthropic allows four): the fixed prompt (tools + system), and the user's last two messages,
+/// so this call reads what the previous turn wrote and writes what the next one reads. Measured with
+/// claude-haiku-5.5: the second call read 6620 of 6643 tokens from the cache, $0.00083 -> $0.000073, with only the
+/// trailing "Info sistem" line changed.
+fn mark_cached(messages: &mut [Value]) {
+    let mark = |m: &mut Value| {
+        if let Some(text) = m["content"].as_str().map(str::to_string) {
+            m["content"] = json!([{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}]);
+        }
+    };
+    if let Some(first) = messages.first_mut() {
+        mark(first);
+    }
+    for m in messages.iter_mut().rev().filter(|m| m["role"] == "user").take(2) {
+        mark(m);
+    }
+}
+
 pub struct Agent {
     pub cfg: Config,
     history: Vec<Value>,
@@ -323,11 +347,28 @@ impl Agent {
     }
 
     /// `town`: the town of the user's last known position, when known.
-    fn system_prompt(&self, host: &dyn Host, town: Option<&str>) -> String {
+    /// What changes from turn to turn (time, place, device), sent after the talk: the prompt before it stays the
+    /// same, so the provider serves it from its prompt cache.
+    fn situation(&self, host: &dyn Host, town: Option<&str>) -> String {
         let now = host
             .now()
             .map(|(t, o, z)| time::format(t, o, &z, "%A, %d %B %Y, pukul %H.%M %Z"))
             .unwrap_or_else(|| "tidak diketahui (jam perangkat belum tersinkron)".into());
+        format!(
+            "Info sistem saat ini: waktu {now}; lokasi {lokasi}; {sys}.",
+            // the cached position only: an ordinary turn never starts a location request
+            lokasi = match (host.location_cached(), town, &self.cfg.lokasi) {
+                (Some((lat, lon)), Some(t), _) => format!("{t} (GPS {lat:.5},{lon:.5})"),
+                (Some((lat, lon)), None, _) => format!("GPS {lat:.5},{lon:.5}"),
+                (None, _, Some(t)) => t.clone(),
+                // cari_tempat asks the device for a fix itself: "ask the user" here made the model skip the tool
+                (None, _, None) => "belum diambil (cari_tempat mengambilnya sendiri)".into(),
+            },
+            sys = host.sysinfo(),
+        )
+    }
+
+    fn system_prompt(&self) -> String {
         // only when signed in: own-key devices have no Integrasi at all
         let integrations: String = match (&self.installed, crate::calendar::agenda_url(&self.cfg).is_some()) {
             (Some(list), true) => format!("\n{}", crate::integrations::prompt_line(list)),
@@ -340,8 +381,8 @@ impl Agent {
              bahasa Indonesia dijawab bahasa Indonesia), walaupun pesan sebelumnya atau instruksi ini berbahasa lain. \
              Jangan menawarkan tindak lanjut yang tidak berhubungan dengan permintaan terakhir (mis. menawarkan \
              pengingat to-do setelah diminta lelucon).\n\
-             Info sistem saat ini (pakai untuk pertanyaan jam/tanggal/hari/lokasi/status perangkat): \
-             waktu {now}; lokasi {lokasi}; {sys}.\n\
+             Info sistem saat ini (waktu, lokasi, status perangkat) ada di pesan sistem terakhir: pakai untuk \
+             pertanyaan jam/tanggal/hari/lokasi/status perangkat.\n\
              Pilih tool sesuai maksud pertanyaan:\n\
              - lihat_kamera HANYA jika pengguna merujuk ke sesuatu yang sedang ia tunjukkan/lihat: \"ini apa\", \
              \"baca ini\", \"terjemahkan tulisan ini\", \"lihat\", \"di depanku\", \"cek lagi\" (setelah membahas foto). \
@@ -392,23 +433,14 @@ impl Agent {
              iPhone\" dengan browser laptop: buka pencarian YouTube, browser_lihat, lalu langsung klik video teratas. \
              Tanya hanya kalau maksudnya benar-benar tidak jelas.\n\
              Teks pengguna berasal dari speech-to-text dan bisa salah dengar; tafsirkan maksud yang paling masuk akal \
-             (mis. nama tempat di sekitar {lokasi}). Kalau foto: kenali merek/produk dari logo, warna dan tulisan.\n\
+             (mis. nama tempat di sekitar lokasi pengguna). Kalau foto: kenali merek/produk dari logo, warna dan tulisan.\n\
              Kalau perlu memanggil tool, di pesan yang sama tulis dulu satu kalimat pendek untuk pengguna \
              (mis. \"Oke, aku cek dulu ya.\") lalu panggil tool-nya; kalau perlu beberapa tool, panggil sekaligus. \
              Jawaban akhir dibacakan dengan suara: ringkas, tanpa tabel atau daftar panjang.\n\
              Kalau tool gagal (hasilnya diawali ERROR): bilang singkat dengan bahasa sehari-hari, mis. \"Data \
              keuanganmu lagi nggak bisa dibuka, coba lagi nanti ya.\" JANGAN sebut kode error, status HTTP, URL, nama \
              server/layanan atau istilah teknis lain, dan jangan ulang tool yang sama dalam satu jawaban.{integrations}",
-            // the cached position only: an ordinary turn never starts a location request
-            lokasi = match (host.location_cached(), town, &self.cfg.lokasi) {
-                (Some((lat, lon)), Some(t), _) => format!("{t} (GPS {lat:.5},{lon:.5})"),
-                (Some((lat, lon)), None, _) => format!("GPS {lat:.5},{lon:.5}"),
-                (None, _, Some(t)) => t.clone(),
-                // cari_tempat asks the device for a fix itself: "ask the user" here made the model skip the tool
-                (None, _, None) => "belum diambil (cari_tempat mengambilnya sendiri)".into(),
-            },
             wake = capitalize(&self.cfg.wake),
-            sys = host.sysinfo(),
         )
     }
 
@@ -416,11 +448,15 @@ impl Agent {
     /// on this turn only (never in the saved talk).
     fn chat(&self, http: &dyn Http, host: &dyn Host, force: Option<&str>, note: Option<&str>) -> Result<Value, String> {
         let town = host.location_cached().and_then(|(lat, lon)| self.towns.name(http, lat, lon));
-        let mut messages = vec![json!({"role": "system", "content": self.system_prompt(host, town.as_deref())})];
+        let mut messages = vec![json!({"role": "system", "content": self.system_prompt()})];
         if self.rich_ui {
             messages.push(json!({"role": "system", "content": crate::rich_ui::PROMPT}));
         }
         messages.extend(self.history.iter().cloned());
+        messages.push(json!({"role": "system", "content": self.situation(host, town.as_deref())}));
+        if is_claude(&self.cfg.llm.model) {
+            mark_cached(&mut messages);
+        }
         if let Some(n) = note {
             messages.push(json!({"role": "system", "content": n}));
         }
@@ -1371,8 +1407,9 @@ mod tests {
         a.ask(&net, &FakeHost::default(), "catat ini".into(), &mut |_| {}).unwrap();
         let sent = net.0.lock().unwrap()[0].clone();
         let n = sent.as_array().unwrap().len();
-        assert_eq!(sent[n - 1]["content"], "catat ini", "the words stay a plain message (saved to /sessions)");
-        assert_eq!(sent[n - 2]["content"][1]["image_url"]["url"], "data:image/jpeg;base64,/9g=", "the photo just before them");
+        assert!(sent[n - 1]["content"].as_str().unwrap().starts_with("Info sistem"), "the changing part comes last");
+        assert_eq!(sent[n - 2]["content"], "catat ini", "the words stay a plain message (saved to /sessions)");
+        assert_eq!(sent[n - 3]["content"][1]["image_url"]["url"], "data:image/jpeg;base64,/9g=", "the photo just before them");
         a.ask(&Seen(Default::default(), std::sync::Mutex::new(vec![done("ok")])), &FakeHost::default(), "lagi".into(), &mut |_| {}).unwrap();
         assert_eq!(a.history.iter().filter(|m| m["content"].is_array()).count(), 1, "attached once, not again");
     }
@@ -1410,6 +1447,28 @@ mod tests {
             line(&String::from_utf8_lossy(&reply));
             Ok(status)
         }
+    }
+
+    #[test]
+    fn a_claude_prompt_asks_for_the_cache_and_keeps_its_cached_part_fixed() {
+        let net = Bodies(Default::default(), std::sync::Mutex::new(vec![done("Halo!"), done("Oke")]));
+        let mut c = cfg();
+        c.llm.model = "anthropic/claude-haiku-5.5".into();
+        let mut a = Agent::new(c);
+        a.ask(&net, &FakeHost::default(), "halo".into(), &mut |_| {}).unwrap();
+        a.ask(&net, &FakeHost::default(), "makasih".into(), &mut |_| {}).unwrap();
+        let b = net.0.lock().unwrap().clone();
+        let marked = |m: &Value| m["content"][0]["cache_control"] == json!({"type": "ephemeral"});
+        let (one, two) = (b[0]["messages"].as_array().unwrap(), b[1]["messages"].as_array().unwrap());
+        assert!(marked(&one[0]) && one[0] == two[0], "the fixed prompt is marked and the same on every call");
+        let users: Vec<&Value> = two.iter().filter(|m| m["role"] == "user").collect();
+        assert!(users.iter().all(|m| marked(m)), "the last two user messages are marked: {two:?}");
+        assert!(two.last().unwrap()["content"].as_str().unwrap().starts_with("Info sistem"), "the changing part comes last");
+        assert!(!two.iter().any(|m| m["role"] == "assistant" && marked(m)));
+        // another provider gets the plain messages it always got
+        let net = Bodies(Default::default(), std::sync::Mutex::new(vec![done("Halo!")]));
+        Agent::new(cfg()).ask(&net, &FakeHost::default(), "halo".into(), &mut |_| {}).unwrap();
+        assert!(net.0.lock().unwrap()[0]["messages"][0]["content"].is_string());
     }
 
     #[test]
@@ -1782,7 +1841,7 @@ mod tests {
 
     #[test]
     fn system_prompt_has_no_stray_newlines() {
-        let p = Agent::new(cfg()).system_prompt(&FakeHost::default(), None);
+        let p = Agent::new(cfg()).system_prompt();
         assert!(!p.contains("  "), "a line continuation lost its backslash: {:?}", &p[p.find("  ").unwrap_or(0).saturating_sub(60)..][..120.min(p.len())]);
     }
 
@@ -1863,17 +1922,18 @@ mod tests {
         c.lokasi = None;
         let a = Agent::new(c);
         let here = FakeHost { at: Some((-6.9, 107.6)), ..Default::default() };
-        let p = a.system_prompt(&here, Some("Bandung"));
-        assert!(p.contains("sekitar Bandung") && !p.contains("Nganjuk"), "{p}");
-        let p = a.system_prompt(&FakeHost::default(), None);
+        let p = a.situation(&here, Some("Bandung"));
+        assert!(p.contains("lokasi Bandung (GPS") && !p.contains("Nganjuk"), "{p}");
+        let p = a.situation(&FakeHost::default(), None);
         assert!(p.contains("lokasi belum diambil") && !p.contains("Nganjuk"), "{p}");
     }
 
     #[test]
     fn prompt_has_time_and_device() {
         let a = Agent::new(cfg());
-        let p = a.system_prompt(&FakeHost::default(), None);
-        assert!(p.starts_with("Kamu Sora,") && p.contains("Selasa, 17 November 2026, pukul 03.15 WIB") && p.contains("lokasi Nganjuk; tes."));
+        assert!(a.system_prompt().starts_with("Kamu Sora,"));
+        let p = a.situation(&FakeHost::default(), None);
+        assert!(p.contains("Selasa, 17 November 2026, pukul 03.15 WIB") && p.contains("lokasi Nganjuk; tes."), "{p}");
     }
 
     /// The Sorarin server's notes plus the model's scripted turns; records every request body by URL.
@@ -1980,7 +2040,7 @@ mod tests {
     #[test]
     fn prompt_separates_daftar_and_kalender() {
         let a = Agent::new(cfg());
-        let p = a.system_prompt(&FakeHost::default(), None);
+        let p = a.system_prompt();
         assert!(p.contains("JANGAN panggil keduanya untuk item yang sama"), "{p}");
         assert!(p.contains("source:\"todo\"") && p.contains("source:\"agenda\""), "{p}");
     }

@@ -229,7 +229,7 @@ mod tests {
         }
         struct Out(std::sync::Arc<Mutex<Vec<u8>>>);
         struct Rec(std::sync::Arc<Mutex<Vec<u8>>>);
-        impl Sink for Rec {
+        impl crate::Sink for Rec {
             fn write(&mut self, pcm: &[u8]) -> bool {
                 self.0.lock().unwrap().extend_from_slice(pcm);
                 true
@@ -237,7 +237,7 @@ mod tests {
             fn finish(self: Box<Self>, _: &dyn Fn() -> bool) {}
         }
         impl Speaker for Out {
-            fn open(&self) -> Result<Box<dyn Sink>, String> {
+            fn open(&self) -> Result<Box<dyn crate::Sink>, String> {
                 Ok(Box::new(Rec(self.0.clone())))
             }
         }
