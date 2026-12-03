@@ -137,7 +137,7 @@ pub fn specs(installed: &[String]) -> Vec<Value> {
             json!({"type": "object", "properties": {"id": s("The spreadsheet id."), "tab": s("The tab title (default: the first tab).")}, "required": ["id"]})));
         writes.push((SHEETS_CREATE, "create a spreadsheet in the Sora folder", json!({"title": "string", "rows": "[[cell, ...], ...]"})));
         writes.push((SHEETS_APPEND, "add rows at the end of a tab", json!({"id": "string", "rows": "[[cell, ...], ...]"})));
-        writes.push((SHEETS_BATCH, "edit an existing spreadsheet, ops run in order", json!({"id": "string", "ops": [
+        writes.push((SHEETS_BATCH, "edit an existing spreadsheet, ops run in order; data from another spreadsheet goes in as ONE live reference in the top-left cell of the target range, =IMPORTRANGE(\"<url>\", \"'<Tab>'!<range>\"), never as copied values unless the owner asked for a copy; work on the owner's file directly, never on a copy", json!({"id": "string", "ops": [
             {"op": "duplicate_tab", "from": "tab title", "title": "new tab title"},
             {"op": "rename_tab", "tab": "tab title", "title": "new title"},
             {"op": "clear", "range": "'Tab'!A10:E40"},
@@ -164,7 +164,7 @@ pub fn specs(installed: &[String]) -> Vec<Value> {
         let list: Vec<String> = writes.iter().map(|(n, d, a)| format!("- {n}: {d}; args {a}")).collect();
         let names: Vec<&str> = writes.iter().map(|w| w.0).collect();
         v.push(f(PLAN, &format!(
-            "Propose a change to the user's files, an email, or (Calendar) the agenda. Nothing changes now: the user sees the steps and taps Konfirmasi or Batal, and only then the calls run, exactly once. Use it for EVERY change; reading needs no plan. After calling it, stop and wait for the answer. Calls you can put in a plan:\n{}",
+            "Propose a change to the user's files, an email, or (Calendar) the agenda. Nothing changes now: the user sees the steps and taps Konfirmasi or Batal, and only then the calls run, exactly once. Use it for EVERY change; reading needs no plan. After calling it, stop and wait for the answer. Work on the user's file directly: never make a copy of the file or of a tab unless the user asks (duplicate_tab only when the user wants a new tab from a template). Data from another spreadsheet is linked live with =IMPORTRANGE(\"<url>\", \"'<Tab>'!<range>\") in the top-left cell of the target range, not copied. Calls you can put in a plan:\n{}",
             list.join("\n")),
             json!({"type": "object", "properties": {
                 "tool": {"type": "string", "enum": ALL, "description": "The integration the change is for."},
@@ -190,6 +190,9 @@ pub fn prompt_line(installed: &[String]) -> String {
     );
     if !installed.is_empty() {
         line.push_str(" Setiap perubahan file, email, atau (kalau Google Calendar terpasang) agenda harus lewat tool rencana; baca langsung tanpa rencana.");
+    }
+    if on(SHEETS) {
+        line.push_str(" Angka apa pun tentang file harus dari sel yang kamu baca atau hasil rumus lembar; hitungan lain lewat tool hitung, jangan mengira-ngira. Data dari spreadsheet lain ditautkan langsung dengan =IMPORTRANGE(\"<url>\", \"'<Tab>'!<range>\") di sel kiri atas, bukan disalin, kecuali pengguna minta salinan; kerjakan file pengguna langsung, jangan membuat salinan file atau tab kecuali diminta.");
     }
     if installed.iter().any(|i| i == GMAIL) {
         line.push_str(" Gmail hanya untuk mengirim email; kamu tidak bisa membaca, mencari atau meringkas email.");
@@ -490,6 +493,8 @@ mod tests {
 
         let p = prompt_line(&["sheets".to_string()]);
         assert!(p.contains("Google Sheets") && p.contains("Gmail") && p.contains("Integrasi"), "{p}");
+        assert!(p.contains("IMPORTRANGE") && p.contains("hitung"), "live cross-file references and no mental arithmetic: {p}");
+        assert!(!prompt_line(&["gmail".to_string()]).contains("IMPORTRANGE"), "the sheets rules only when Sheets is installed");
         assert!(p.contains("rencana") && !p.contains("tidak bisa membaca"), "the gmail rule only when it is installed: {p}");
         let p = prompt_line(&["gmail".to_string()]);
         assert!(p.contains("tidak bisa membaca"), "{p}");
