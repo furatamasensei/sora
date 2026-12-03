@@ -424,6 +424,12 @@ class _Row extends StatelessWidget {
                     label: Text(context.l10n.chatResend),
                   ),
                 ),
+                // while she writes, the newest line and her status sit above the bottom fade (`_Fade`, 24 dp) instead
+                // of under it; the action row takes that room once she is done
+                _SmoothReveal(
+                  shown: m.status == ReplyStatus.writing,
+                  child: const SizedBox(height: 24),
+                ),
                 _SmoothReveal(
                   shown: (m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty,
                   child: _Actions(message: m),
