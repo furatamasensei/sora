@@ -82,3 +82,7 @@ the codes above are the ones to use from now on.
 | `attachment_store_failed` | 500 | Failed to save the attachment | The file could not be stored or sealed; try uploading again. |
 | `attachment_not_found` | 404 | Attachment not found | The attachment does not exist for this account, or was deleted. |
 | `attachment_unreadable` | 404 | Attachment can't be opened | The stored attachment cannot be opened with the server's key. |
+| `invalid_referral_code` | 400 | That invite code is not valid | The referral code is mistyped, too short/long, or belongs to nobody; nothing was saved. |
+| `own_referral_code` | 400 | That is your own code | The account entered the code it shares; a friend's code is needed. |
+| `already_referred` | 409 | A friend's code was already entered | One code per account and it cannot be changed; the page keeps showing the first. |
+| `referral_expired` | 409 | A friend's code can only be entered in the first 7 days | The seven-day window from the first sign-in has closed. |
