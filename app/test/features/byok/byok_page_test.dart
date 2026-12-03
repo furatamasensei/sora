@@ -12,7 +12,7 @@ import 'byok_store.dart';
 Future<ByokRepository> pump(WidgetTester t, {ByokStore? store}) async {
   store ??= ByokStore();
   final repo = ByokRepository(apiOn(ScriptedServer(store.handle)));
-  await repo.prefetch();
+  await t.runAsync(repo.prefetch); // real async work: the widget test's fake clock would never finish it
   await t.pumpWidget(
     RepositoryProvider.value(
       value: repo,
@@ -47,6 +47,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Anthropic'));
     await t.enterText(find.byType(TextField), 'sk-ant-4242');
+    await t.pump(); // the button reads the chosen provider and the typed key on the next frame
     await t.tap(find.widgetWithText(FilledButton, 'Simpan'));
     await t.pumpAndSettle();
     expect(store.keys.containsKey('anthropic'), isTrue);
@@ -99,6 +100,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Anthropic'));
     await t.enterText(find.byType(TextField), 'bad');
+    await t.pump(); // the button reads the chosen provider and the typed key on the next frame
     await t.tap(find.widgetWithText(FilledButton, 'Simpan'));
     await t.pumpAndSettle();
     expect(find.text('Penyedia menolak kunci ini.'), findsOneWidget);
