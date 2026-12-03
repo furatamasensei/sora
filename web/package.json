@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "deploy": "cf deploy"
+    "deploy": "cf deploy",
+    "test": "bun test"
   },
   "devDependencies": {
     "cf": "^1.0.0-rc.7",

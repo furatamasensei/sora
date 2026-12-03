@@ -1,4 +1,5 @@
-import { home, privacy, notFound } from "./pages.ts";
+import { home } from "./home.ts";
+import { notFound, privacy } from "./pages.ts";
 
 /// The server's own address; api.sorarin.app forwards here unchanged (method, headers, body, streamed replies).
 const ORIGIN = "https://sorarin-api.kindsmoke-5946e350.indonesiacentral.azurecontainerapps.io";
@@ -51,7 +52,8 @@ export default {
       // a new Request to the origin keeps the stream: Sora's replies and spoken audio arrive as they are written
       return fetch(new Request(ORIGIN + url.pathname + url.search, req));
     }
-    if (url.pathname === "/") return html(home);
+    if (url.pathname === "/") return html(home("id"));
+    if (url.pathname === "/en" || url.pathname === "/en/") return html(home("en"));
     if (url.pathname === "/privasi" || url.pathname === "/privacy") return html(privacy);
     return html(notFound, 404);
   },

@@ -1,4 +1,5 @@
-// The public pages of sorarin.app, plain HTML: the home page and the privacy policy Google Play links to.
+// The public pages of sorarin.app that are not the marketing page (web/src/home.ts): the privacy policy Google Play
+// links to, and the 404.
 
 const CONTACT = "support@sorarin.app";
 
@@ -29,18 +30,6 @@ ${body}
 <footer><a href="/">Sora</a> · <a href="/privasi">Kebijakan Privasi</a> · <a href="mailto:${CONTACT}">${CONTACT}</a></footer>
 </main></body>
 </html>`;
-
-export const home = page(
-  "Sora — asisten suara pribadi",
-  `<h1>Sora</h1>
-<p class="muted">Asisten suara pribadi di HP, laptop, dan kacamata pintar.</p>
-<p>Panggil Sora, lalu bicara seperti ke teman: catat tugas, atur agenda, cari tempat terdekat, tanya apa saja, atau minta dia
-membaca lampiran. Sora hanya menuruti suaramu sendiri, karena setiap perintah dicek dulu dengan rekaman suara pemiliknya.</p>
-<h2>Berlangganan</h2>
-<p>Sora tersedia dengan langganan bulanan lewat Google Play. Langganan bisa dibatalkan kapan saja dari Google Play.</p>
-<h2>Bantuan</h2>
-<p>Ada pertanyaan? Kirim email ke <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>`,
-);
 
 export const privacy = page(
   "Kebijakan Privasi — Sora",
