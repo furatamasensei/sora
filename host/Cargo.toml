@@ -3,6 +3,7 @@ name = "sora-host"
 version = "0.1.0"
 edition = "2024"
 description = "Sora on a computer: link to the glasses, presence, voice pipeline and the assistant (UI-free)"
+license = "AGPL-3.0-only"
 
 [dependencies]
 btleplug = "0.11"
