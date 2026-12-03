@@ -835,5 +835,11 @@
   "subscribePurchaseFailed": "Pembelian belum berhasil. Coba lagi.",
   "updateTitle": "Ada versi baru Sora",
   "updateBody": "Perbarui dulu supaya Sora tetap lancar.",
-  "updateButton": "Perbarui sekarang"
+  "updateButton": "Perbarui sekarang",
+  "nativeIntegrationConnecting": "Menghubungkan ke {tool}…",
+  "nativeIntegrationReading": "Membaca {tool}…",
+  "nativeIntegrationReadingFile": "Membaca {file}…",
+  "nativeIntegrationWorking": "Mengerjakan di {tool}…",
+  "nativeIntegrationWorkingFile": "Mengedit {file}…",
+  "nativeIntegrationFinishing": "Menyelesaikan…"
 }

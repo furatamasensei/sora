@@ -104,4 +104,18 @@ void main() {
       expect(text, contains(DateFormat.MMMMd(l.localeName).format(DateTime.utc(2026, 12, 31))), reason: code);
     }
   });
+
+  test('integration phases name the tool or the file, and unknown ones fall back', () async {
+    final id = await l10n('id');
+    expect(nativeText(id, 'activity.integration.sheets.connecting'), 'Menghubungkan ke Google Sheets…');
+    expect(nativeText(id, 'activity.integration.sheets.reading|Gaji Desember'), 'Membaca Gaji Desember…');
+    expect(nativeText(id, 'activity.integration.docs.reading'), 'Membaca Google Docs…');
+    expect(nativeText(id, 'activity.integration.sheets.working|Gaji'), 'Mengedit Gaji…');
+    expect(nativeText(id, 'activity.integration.gmail.working'), 'Mengerjakan di Gmail…');
+    expect(nativeText(id, 'activity.integration.sheets.finishing|Gaji'), 'Menyelesaikan…');
+    expect(nativeText(id, 'activity.integration.sheets.dancing'), 'Mengerjakan…');
+    expect(nativeText(id, 'activity.integration.fax.reading'), 'Mengerjakan…');
+    final en = await l10n('en');
+    expect(nativeText(en, 'activity.integration.sheets.reading|A|B'), 'Reading A…', reason: 'only the first argument is the file');
+  });
 }

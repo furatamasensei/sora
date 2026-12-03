@@ -835,5 +835,11 @@
   "subscribePurchaseFailed": "A compra não deu certo. Tente de novo.",
   "updateTitle": "Há uma nova versão da Sora",
   "updateBody": "Atualize primeiro para a Sora continuar funcionando bem.",
-  "updateButton": "Atualizar agora"
+  "updateButton": "Atualizar agora",
+  "nativeIntegrationConnecting": "Conectando ao {tool}…",
+  "nativeIntegrationReading": "Lendo {tool}…",
+  "nativeIntegrationReadingFile": "Lendo {file}…",
+  "nativeIntegrationWorking": "Trabalhando no {tool}…",
+  "nativeIntegrationWorkingFile": "Editando {file}…",
+  "nativeIntegrationFinishing": "Finalizando…"
 }

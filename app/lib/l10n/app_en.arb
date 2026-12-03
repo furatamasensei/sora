@@ -3954,5 +3954,54 @@
   "updateButton": "Update now",
   "@updateButton": {
     "description": "Button on the update page that starts the Google Play update again."
+  },
+  "nativeIntegrationConnecting": "Connecting to {tool}…",
+  "@nativeIntegrationConnecting": {
+    "description": "Integration phase: connecting (tool = e.g. Google Sheets)",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "nativeIntegrationReading": "Reading {tool}…",
+  "@nativeIntegrationReading": {
+    "description": "Integration phase: reading, file unknown",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "nativeIntegrationReadingFile": "Reading {file}…",
+  "@nativeIntegrationReadingFile": {
+    "description": "Integration phase: reading a named file",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "nativeIntegrationWorking": "Working in {tool}…",
+  "@nativeIntegrationWorking": {
+    "description": "Integration phase: making the confirmed changes, file unknown",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "nativeIntegrationWorkingFile": "Editing {file}…",
+  "@nativeIntegrationWorkingFile": {
+    "description": "Integration phase: making the confirmed changes to a named file",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "nativeIntegrationFinishing": "Finishing up…",
+  "@nativeIntegrationFinishing": {
+    "description": "Integration phase: results are back, Sora writes the answer"
   }
 }

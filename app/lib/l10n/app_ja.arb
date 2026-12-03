@@ -835,5 +835,11 @@
   "subscribePurchaseFailed": "購入できませんでした。もう一度お試しください。",
   "updateTitle": "Soraの新しいバージョンがあります",
   "updateBody": "Soraを快適に使い続けるため、先にアップデートしてください。",
-  "updateButton": "今すぐアップデート"
+  "updateButton": "今すぐアップデート",
+  "nativeIntegrationConnecting": "{tool} に接続中…",
+  "nativeIntegrationReading": "{tool} を読み込み中…",
+  "nativeIntegrationReadingFile": "{file} を読み込み中…",
+  "nativeIntegrationWorking": "{tool} で作業中…",
+  "nativeIntegrationWorkingFile": "{file} を編集中…",
+  "nativeIntegrationFinishing": "仕上げ中…"
 }

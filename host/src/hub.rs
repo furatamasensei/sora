@@ -1487,7 +1487,14 @@ impl Hub {
     fn ai_event(&mut self, e: Out) {
         let chat = |kind, text| ChatItem { kind, text, photo: None };
         match e {
-            Out::Status(s) => self.ai_status = Some(s),
+            Out::Status(s) => {
+                // what Sora is doing now, on the reply in the chat (a code the app translates)
+                if s.starts_with("activity.") && self.chat_state.replying {
+                    let r = self.chat_state.reply;
+                    self.chat_ev("activity", r, &s, "");
+                }
+                self.ai_status = Some(s);
+            }
             Out::Log(s) => self.log(s),
             Out::Heard(t) => {
                 self.chat_user(&t);
@@ -1503,11 +1510,6 @@ impl Hub {
                         self.chat_ev("changed", 0, "agenda", "");
                     }
                     _ => {}
-                }
-                if self.chat_state.replying {
-                    let a = sora_core::agent::activity(tool);
-                    let r = self.chat_state.reply;
-                    self.chat_ev("activity", r, a, "");
                 }
                 self.chat.push(chat(ChatKind::Tool, t));
             }
