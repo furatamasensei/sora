@@ -24,7 +24,11 @@ class MockNotes extends Mock implements NotesRepository {}
 
 class MockEngine extends Mock implements Engine {}
 
-class MockSubscription extends Mock implements SubscriptionRepository {}
+class MockSubscription extends Mock implements SubscriptionRepository {
+  // a locked account prefetches the subscribe page's options: none here
+  @override
+  Future<PaymentOptions?> payments() async => null;
+}
 
 class MemFlag implements OnboardingFlag {
   MemFlag(this._done);
