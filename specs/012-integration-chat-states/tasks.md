@@ -35,10 +35,10 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 **Goal**: no write without a confirmed plan. **Independent test**: add two rows: card shown, sheet unchanged; Batal unchanged; Konfirmasi rows appear.
 
-- [ ] T012 [US2] Tests in core/src/agent.rs: a direct write-tool call is refused; `rencana` with a non-write or uninstalled call is refused (data-model.md Plan.calls validation); a valid `rencana` ends the turn with a ```plan block whose JSON has no `calls`; `PlanAnswer ok` runs the calls once and a second answer is ignored (data-model.md Plan state); a new user turn expires it; `no` runs nothing
+- [ ] T012 [US2] Tests in core/src/agent.rs: a direct write-tool call is refused; `rencana` with a non-write or uninstalled call is refused (data-model.md Plan.calls validation); read tools still run without a plan (FR-007); a valid `rencana` ends the turn with a ```plan block whose JSON has no `calls`; `PlanAnswer ok` runs the calls once and a second answer is ignored (data-model.md Plan state); a new user turn expires it; `no` runs nothing
 - [ ] T013 [US2] Add the `rencana` tool spec (tool, kind, file, steps 1..20, calls ≤ 20 per data-model.md Plan.steps / Plan.calls) and list write tools only as allowed `calls[].name` in core/src/integrations.rs; remove `gmail_draft`, `draft`, `confirmed` and the draft id hash
 - [ ] T014 [US2] Plan state in core/src/agent.rs: pending plan (id, calls) replacing `draft`/`send_blocked`; `rencana` validates, stores, appends the ```plan block to the reply and ends the turn; any other user turn expires it (data-model.md Plan state)
-- [ ] T015 [US2] `Agent::answer_plan(id, ok)` in core/src/agent.rs: records `[[plan:<id>:ok|no]]`, ok runs the stored calls in order with phase `working`, then lets the model write the summary; no adds a one-line acknowledgement
+- [ ] T015 [US2] `Agent::answer_plan(id, ok)` in core/src/agent.rs: records `[[plan:<id>:ok|no]]`; ok re-reads the target file's tabs first and, if a tab a call names is gone, runs nothing and asks the model for a new plan (spec Edge Cases); otherwise runs the stored calls in order with phase `working`, stops at the first failure, and lets the model write the summary naming done and not-done steps; no adds a one-line acknowledgement
 - [ ] T016 [US2] Voice words in core/src/agent.rs: while a plan waits, "ya/oke/konfirmasi/lanjut" → answer ok, "batal/jangan/nggak" → no, else expire (contracts/core-and-app.md "Voice"); test beside T012
 - [ ] T017 [P] [US2] `UiCommand::PlanAnswer { plan, ok }` in app/native/hub/src/signals/mod.rs; phone handler calling `answer_plan` in app/native/hub/src/actors/phone/mod.rs
 - [ ] T018 [P] [US2] Desktop: `Job::PlanAnswer` in host/src/assistant.rs and its hub entry in host/src/hub.rs + app/native/hub/src/actors/desktop.rs
@@ -47,6 +47,7 @@ description: "Tasks for 012 integration states, plans and results in chat"
 - [ ] T021 [US2] Send the answer from the card through the chat bridge (app/lib/features/chat/bloc/chat_cubit.dart) and show `[[plan:…]]` user turns as "Konfirmasi"/"Batal" bubbles
 - [ ] T022 [P] [US2] Widget test app/test/features/chat/plan_card_test.dart: steps render, one tap sends one answer, a later user turn shows expired, 360 dp and 1.6× text without overflow
 - [ ] T023 [P] [US2] Plan card strings in app/lib/l10n/app_{en,id,ja,pt}.arb
+- [ ] T042 [US2] When the Calendar integration is installed, `kalender` create/edit/delete calls go through `rencana` (FR-003) in core/src/agent.rs / core/src/calendar.rs; Agenda-only writes (Calendar not installed) stay direct; test beside T012
 
 ## Phase 5: User Story 3 - Existing spreadsheets (P2)
 
@@ -54,7 +55,7 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 - [ ] T024 [US3] sorarin tests in server/tests/integrations_tests.rs (mock_workspace): sheets install requires `spreadsheets`; an old drive.file grant lists Sheets as `reconnect`; open by link registers a known file (data-model.md Known file.origin); grid; batch stops at first failure; cell write; Google 403/404 → 404 `integration_file_unreachable`
 - [ ] T025 [US3] Sheets scope → `spreadsheets` in server/src/actions/integrations.rs `TOOLS` and the install check in server/src/services/google.rs; Sheets health `reconnect` when the grant lacks it
-- [ ] T026 [US3] Known files: `origin`, `used_at` on `FileRecord` (default `sora`) in server/src/actions/integrations.rs; include them in `GET /integrations/drive`
+- [ ] T026 [US3] Known files: add data-model.md Known file.origin (default `sora`) and Known file.used_at to `FileRecord` in server/src/actions/integrations.rs; include them in `GET /integrations/drive`
 - [ ] T027 [US3] Google calls in server/src/services/google.rs: spreadsheet metadata (tabs), duplicate/rename via batchUpdate, values batchUpdate/batchClear (USER_ENTERED), map 403/404 to `integration_file_unreachable` (research.md R3; confirm request field bodies against the Sheets reference)
 - [ ] T028 [US3] Routes and handlers `POST /integrations/sheets/open`, `POST /integrations/sheets/{id}/batch` in server/src/routes/mod.rs and server/src/http/handlers/integrations.rs (contracts/server-sheets.md); add `integration_file_unreachable` to server/ERROR_CODES.md
 - [ ] T029 [US3] Core tools `sheets_open(url)`, `sheets_tabs(id)`, `sheets_read(id, tab?)` (read) and `sheets_batch(id, ops)` (write, plan-only) in core/src/integrations.rs; name lookup through the known-file list; test the name lookup and link parsing
@@ -77,7 +78,7 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 - [ ] T039 Gmail send through `rencana` (FR-015): prompt text and tool descriptions in core/src/integrations.rs no longer mention drafts; test that `gmail_send` only runs from a confirmed plan
 - [ ] T040 [P] Update specs/010-integrations-marketplace references to the Gmail draft flow and docs/google-cloud-setup.md (Sheets API, spreadsheets scope)
-- [ ] T041 PR gate: run quickstart.md "Automated" once (cargo check + affected core tests, sorarin integrations_tests, the listed flutter tests, `dart tool/l10n_check.dart`), then the manual steps on phone and desktop
+- [ ] T041 PR gate: run quickstart.md "Automated" once (cargo check + affected core tests, sorarin integrations_tests, the listed flutter tests, `dart tool/l10n_check.dart`), then the manual steps on phone and desktop, timing SC-001 (phase ≤ 1 s) and SC-004 (panel ≤ 5 s, cell edit ≤ 5 s) on the phone
 
 ## Dependencies
 

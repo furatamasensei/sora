@@ -86,7 +86,7 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 - The file changed between the plan and Konfirmasi (someone edited it): Sora re-reads before writing and, if a step no longer fits (tab renamed, rows gone), stops and shows a new plan.
 - A multi-step plan fails halfway: the reply lists which steps were done and which were not; done steps are not repeated silently.
 - The grant was withdrawn in the Google account: the phase line ends, the answer says the tool needs reconnecting, and the Integrasi page shows it.
-- The owner confirms twice (double tap, two devices): the change runs once.
+- The owner confirms twice (double tap): the change runs once. A plan is confirmed on the device that made it; the same card seen on another device says so and cannot be confirmed there.
 - The chat is reopened later: plan cards keep their final state (confirmed / cancelled / expired), file cards reopen the panel.
 - A computer (desktop app): phases, plan cards, summaries and the sheet panel work the same.
 - A very large tab: the panel shows the used range only and loads more rows as the owner scrolls.
@@ -99,7 +99,7 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 - **FR-002**: The phase line MUST name the file when the step concerns one, and MUST end when the reply ends, success or not.
 - **FR-003**: Every write, edit, delete, share or send through an integration MUST be preceded by a plan card; nothing MUST change before the owner confirms it.
 - **FR-004**: A plan card MUST show the tool, the kind of change, the file name (opening the file when tapped) and numbered steps in plain Indonesian.
-- **FR-005**: Konfirmasi MUST run exactly the listed steps, once, even if pressed twice or from two devices.
+- **FR-005**: Konfirmasi MUST run exactly the listed steps, once, even if pressed twice; only the device that made the plan can confirm it.
 - **FR-006**: Batal, a new request, or a changed instruction MUST make the card unconfirmable; Batal MUST change nothing.
 - **FR-007**: Read-only requests MUST NOT show a plan card.
 - **FR-008**: In voice mode a plan MUST be readable aloud in short form and confirmable or cancellable by voice.
@@ -127,7 +127,7 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 - **SC-002**: 0 file changes or sends happen without a confirmed plan, across a test run of every write action of every tool.
 - **SC-003**: The owner's monthly payroll task (duplicate last month's tab, set the period, add the month's first rows) is done from one request plus one confirmation, with no manual step in Google Sheets.
 - **SC-004**: After a spreadsheet change, the owner can see the changed tab inside the chat within 5 seconds of the reply ending, and a cell edited there shows in Google Sheets within 5 seconds.
-- **SC-005**: Double-confirming a plan (double tap, two devices) produces exactly one change in 100% of trials.
+- **SC-005**: Double-confirming a plan (double tap, or a tap on another device) produces exactly one change in 100% of trials.
 
 ## Assumptions
 
