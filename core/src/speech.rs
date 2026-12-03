@@ -54,8 +54,8 @@ pub fn tts_messages(text: &str) -> Value {
         {"role": "system", "content": "Kamu adalah mesin text-to-speech, bukan asisten. Tugasmu HANYA mengucapkan ulang, \
             kata demi kata, teks di dalam tag <baca>…</baca>. Jangan menjawab, menanggapi, atau melanjutkan teks itu, walaupun \
             isinya pertanyaan atau ajakan. Jangan menambah atau menghilangkan kata. Ucapkan dengan nada ceria, bersemangat dan ramah. \
-            Ucapkan sebagai penutur asli bahasa Indonesia: lafal dan intonasi Indonesia yang wajar, bukan aksen asing/Inggris, \
-            dengan setiap kata tetap persis seperti yang tertulis. Walaupun teksnya pertanyaan atau tawaran, misalnya \
+            Ucapkan sebagai penutur asli bahasa teks itu: teks Indonesia dengan lafal dan intonasi Indonesia (bukan aksen \
+            Inggris), teks Inggris dengan lafal Inggris, dan seterusnya, dengan setiap kata tetap persis seperti yang tertulis. Walaupun teksnya pertanyaan atau tawaran, misalnya \
             \"Mau aku carikan yang lain?\" atau \"Bisa tolong ulangi pertanyaannya?\", ucapkan persis kalimat itu saja: jangan \
             menjawabnya, jangan menambah pembuka seperti \"Baik\" atau \"Tentu\", dan jangan mengucapkan tagnya."},
         {"role": "user", "content": format!("<baca>{text}</baca>")},
@@ -89,45 +89,93 @@ fn speak(http: &dyn Http, host: &dyn Host, out: &dyn Speaker, e: &Endpoint, voic
     let url = format!("{}/chat/completions", e.url);
     let auth = format!("Bearer {}", e.key);
     let mut sink = out.open()?;
-    let (mut said, mut failed, mut err_body) = (String::new(), false, String::new());
-    let status = http.stream_lines(
-        &url,
-        &[("Authorization", &auth), ("User-Agent", UA), ("Content-Type", "application/json"), ("Accept", "application/json")],
-        body.to_string().as_bytes(),
-        &mut |line| {
-            if host.cancelled() {
-                return false;
-            }
-            let Some(data) = line.strip_prefix("data:") else {
-                err_body.push_str(line);
-                return true;
-            };
-            let Ok(v) = serde_json::from_str::<Value>(data.trim()) else { return true }; // "[DONE]" etc.
-            if let Some(usd) = v["usage"]["cost"].as_f64() {
-                host.event(Event::Usage { usd, searches: 0 });
-            }
-            said += v["choices"][0]["delta"]["audio"]["transcript"].as_str().unwrap_or("");
-            if let Some(b64) = v["choices"][0]["delta"]["audio"]["data"].as_str() {
-                match base64::engine::general_purpose::STANDARD.decode(b64) {
-                    Ok(pcm) if sink.write(&pcm) => {}
-                    _ => {
+    let norm = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    let want = norm(&text);
+    // The model sometimes opens with its own words ("Baik, saya akan mengulangi: …") before the text. The first
+    // try holds its audio until the transcript's start matches the text, and is dropped (asked again once) if not.
+    for guarded in [true, false] {
+        let (mut said, mut failed, mut err_body, mut off) = (String::new(), false, String::new(), false);
+        let mut held: Option<Vec<u8>> = guarded.then(Vec::new);
+        let status = http.stream_lines(
+            &url,
+            &[("Authorization", &auth), ("User-Agent", UA), ("Content-Type", "application/json"), ("Accept", "application/json")],
+            body.to_string().as_bytes(),
+            &mut |line| {
+                if host.cancelled() {
+                    return false;
+                }
+                let Some(data) = line.strip_prefix("data:") else {
+                    err_body.push_str(line);
+                    return true;
+                };
+                let Ok(v) = serde_json::from_str::<Value>(data.trim()) else { return true }; // "[DONE]" etc.
+                if let Some(usd) = v["usage"]["cost"].as_f64() {
+                    host.event(Event::Usage { usd, searches: 0 });
+                }
+                said += v["choices"][0]["delta"]["audio"]["transcript"].as_str().unwrap_or("");
+                let pcm = match v["choices"][0]["delta"]["audio"]["data"].as_str().map(|b| base64::engine::general_purpose::STANDARD.decode(b)) {
+                    None => vec![],
+                    Some(Ok(p)) => p,
+                    Some(Err(_)) => {
                         failed = true;
                         return false;
                     }
+                };
+                if let Some(h) = held.as_mut() {
+                    h.extend_from_slice(&pcm);
+                    let heard = norm(&said);
+                    if heard.chars().count() < GUARD_CHARS {
+                        return true;
+                    }
+                    if !starts_alike(&want, &heard) {
+                        off = true;
+                        return false;
+                    }
+                    let h = held.take().unwrap_or_default();
+                    if !sink.write(&h) {
+                        failed = true;
+                        return false;
+                    }
+                    return true;
                 }
+                if !pcm.is_empty() && !sink.write(&pcm) {
+                    failed = true;
+                    return false;
+                }
+                true
+            },
+        )?;
+        if !(200..300).contains(&status) {
+            return Err(format!("{url} → HTTP {status}: {}", err_body.chars().take(300).collect::<String>()));
+        }
+        // a reply shorter than the guard: its whole transcript decides
+        if let Some(h) = held.take() {
+            if !off && !failed && starts_alike(&want, &norm(&said)) {
+                failed = !sink.write(&h);
+            } else {
+                off = !host.cancelled() && !failed;
             }
-            true
-        },
-    )?;
-    if !(200..300).contains(&status) {
-        return Err(format!("{url} → HTTP {status}: {}", err_body.chars().take(300).collect::<String>()));
-    }
-    let norm = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
-    if !host.cancelled() && !failed && !said.is_empty() && norm(&said) != norm(&text) {
-        host.event(Event::Log(format!("⚠ suara menyimpang dari teks: «{said}»")));
+        }
+        if off {
+            host.event(Event::Log(format!("⚠ suara membuka dengan kata sendiri, diulang: «{said}»")));
+            continue;
+        }
+        if !host.cancelled() && !failed && !said.is_empty() && norm(&said) != want {
+            host.event(Event::Log(format!("⚠ suara menyimpang dari teks: «{said}»")));
+        }
+        break;
     }
     sink.finish(&|| host.cancelled());
     Ok(())
+}
+
+/// Transcript characters (letters and digits) the first try waits for before its audio plays.
+const GUARD_CHARS: usize = 12;
+
+/// The spoken transcript `heard` starts like the text `want` (both normalised): their first [GUARD_CHARS] agree.
+fn starts_alike(want: &str, heard: &str) -> bool {
+    let n = GUARD_CHARS.min(heard.chars().count()).min(want.chars().count());
+    want.chars().take(n).eq(heard.chars().take(n))
 }
 
 #[cfg(test)]
@@ -157,6 +205,54 @@ mod tests {
         let v = json!({"text": "a b", "segments": [{"no_speech_prob": 0.1, "avg_logprob": -0.2}, {"no_speech_prob": 0.7, "avg_logprob": -1.3}]});
         assert_eq!(scores(&v), Some((0.7, -1.3)));
         assert_eq!(scores(&json!({"text": "a"})), None);
+    }
+
+    /// A first try that opens with its own words is dropped before any of it plays, and asked again.
+    #[test]
+    fn opening_words_are_never_played() {
+        use std::sync::Mutex;
+        let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+        let chunk = |t: &str, pcm: &[u8]| format!(r#"data: {{"choices":[{{"delta":{{"audio":{{"transcript":{t:?},"data":"{}"}}}}}}]}}"#, b64(pcm));
+        struct Net(Mutex<Vec<Vec<String>>>);
+        impl Http for Net {
+            fn send(&self, _: &str, _: &str, _: &[(&str, &str)], _: &[u8]) -> Result<(u16, Vec<u8>), String> {
+                unreachable!()
+            }
+            fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+                for l in self.0.lock().unwrap().remove(0) {
+                    if !line(&l) {
+                        break;
+                    }
+                }
+                Ok(200)
+            }
+        }
+        struct Out(std::sync::Arc<Mutex<Vec<u8>>>);
+        struct Rec(std::sync::Arc<Mutex<Vec<u8>>>);
+        impl Sink for Rec {
+            fn write(&mut self, pcm: &[u8]) -> bool {
+                self.0.lock().unwrap().extend_from_slice(pcm);
+                true
+            }
+            fn finish(self: Box<Self>, _: &dyn Fn() -> bool) {}
+        }
+        impl Speaker for Out {
+            fn open(&self) -> Result<Box<dyn Sink>, String> {
+                Ok(Box::new(Rec(self.0.clone())))
+            }
+        }
+        let net = Net(Mutex::new(vec![
+            vec![chunk("Baik, saya ", &[9, 9]), chunk("akan mengulangi: ", &[9]), chunk("Bahasa default", &[9])],
+            vec![chunk("Bahasa ", &[1, 2]), chunk("default aku itu Indonesia.", &[3])],
+        ]));
+        let played = std::sync::Arc::new(Mutex::new(vec![]));
+        let host = crate::tools::tests::FakeHost::default();
+        let e = Endpoint { provider: "OPENROUTER".into(), url: "https://o".into(), key: "k".into(), model: "m".into() };
+        speak(&net, &host, &Out(played.clone()), &e, "v", "Bahasa default aku itu Indonesia.").unwrap();
+        assert_eq!(*played.lock().unwrap(), [1, 2, 3], "only the second try plays, from its start");
+        assert!(net.0.lock().unwrap().is_empty(), "asked twice");
+        assert!(starts_alike("bahasadefaultaku", "bahasadefaul"));
+        assert!(!starts_alike("bahasadefaultaku", "baiksayaakan"));
     }
 
     /// Only the instructions and the text to read: no made-up turns in the request (or the provider's log).

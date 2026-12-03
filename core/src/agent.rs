@@ -162,6 +162,9 @@ pub fn hear_command(stt: Stt, host: &dyn Host, cfg: &Config, pcm: &[i16]) -> Res
 const PART_EVERY: Duration = Duration::from_millis(50);
 /// A stored talk is checked against `/sessions` before a turn after this long without syncing.
 const RESYNC_AFTER: Duration = Duration::from_secs(60);
+/// The installed integrations are asked again before a turn after this long: one installed mid-talk (Integrasi
+/// page) is offered from the next turn, not the next talk.
+const INSTALLED_FOR: Duration = Duration::from_secs(20);
 
 pub struct Agent {
     pub cfg: Config,
@@ -198,6 +201,7 @@ pub struct Agent {
     title: Option<String>,
     /// The Google tools the account installed (GET /integrations), fetched once a session and after a 409.
     installed: Option<Vec<String>>,
+    installed_at: Option<Instant>,
     /// The plan shown and not answered yet; any other user turn expires it (FR-005: it runs once, or never).
     plan: Option<Plan>,
     /// File names by Google id, from integration results in this talk: the phase line names the file.
@@ -226,7 +230,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None, plan: None, names: Default::default(), tail: None }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None, installed_at: None, plan: None, names: Default::default(), tail: None }
     }
 
     /// The last reply as `/sessions` keeps it (secrets read from notes as `[rahasia]`): what may leave the device
@@ -691,9 +695,10 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
             host.event(Event::Log("🆕 percakapan baru (sesi sudah 1 jam)".into()));
         }
         self.catch_up(http, host);
-        // once a session (and again after a 409): what the account installed, so only those tools are offered
-        if self.installed.is_none() {
+        // what the account installed, so only those tools are offered: again after a 409 or INSTALLED_FOR
+        if self.installed.is_none() || self.installed_at.is_none_or(|t| t.elapsed() > INSTALLED_FOR) {
             self.installed = crate::integrations::installed_ids(&self.cfg, http).ok();
+            self.installed_at = Some(Instant::now());
         }
         self.ended = false;
         let mark = self.history.len();

@@ -20,7 +20,7 @@ pub fn spec() -> Value {
             "action": {"type": "string", "enum": ["add", "pay", "settle", "list", "update", "delete"]},
             "who": s("add: the person (required); pay/settle/update/delete: whose debt; list: only this person."),
             "dir": {"type": "string", "enum": ["piutang", "hutang"], "description": "add (required): piutang = they owe the user, hutang = the user owes them; pay/settle/list: narrows."},
-            "amount": {"type": "integer", "description": "add/pay (required), update: whole rupiah, e.g. \"500rb\" = 500000."},
+            "amount": s("add/pay (required), update: the rupiah amount as the user said it, words kept: \"500rb\", \"500 juta\", \"1,5 miliar\", \"500 triliun\" (never count the zeros yourself)."),
             "at": s("add/pay: the day YYYY-MM-DD (default today)."),
             "due": s("add/update: the due date YYYY-MM-DD; \"\" removes it."),
             "note": s("add/update: what it was for, short."),
@@ -129,7 +129,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
             a => norm_day(&a).map(|d| Some(d[..10].to_string())).ok_or_else(|| format!("`{k}` \"{a}\" must be YYYY-MM-DD; work out the date yourself (today is {today})")),
         }
     };
-    let amount = || args["amount"].as_f64().filter(|a| *a > 0.0).map(|a| a.round() as u64);
+    let amount = || crate::text::rupiah(&args["amount"]).filter(|a| *a > 0);
     let all = call(http, &url, key, "GET", None)?;
     match arg("action").as_str() {
         "add" => {
