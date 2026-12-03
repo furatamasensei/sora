@@ -3,7 +3,7 @@
 **Feature Branch**: `012-integration-chat-states`
 **Created**: 2026-12-03
 **Status**: Draft
-**Input**: When Sora uses a Google integration (Sheets, Docs, Drive, Gmail, Calendar), the chat shows what it is doing step by step (connecting, reading, working, finishing), like the existing "Sora sedang mendengarkan". Before any change to a file or anything sent, Sora shows a plan card (the file, numbered steps, Batal / Konfirmasi) and changes nothing until the owner confirms. After the work the reply shows a summary and, for Google Sheets, an interactive sheet panel of the changed tab inside the chat, so the owner can check and edit the result there. Sora can edit the owner's existing spreadsheets (e.g. "NGJ-TCR Mr Donny"): duplicate a tab as a template, rename, update cells. Results open in Sora's own viewer panel: on the right of the chat on a wide screen, as a page of its own on a phone. Visual reference: the owner's screenshots of Gemini's Workspace plan card and Sheets panel. Owner decisions: access to the owner's spreadsheets, each file named by its link the first time (searching Drive by name needs a restricted Google permission with a yearly security assessment) and remembered by name after; confirmation on every file change; the panel is drawn by the app itself from the sheet's data (Google blocks signing in to a Google account inside embedded browsers, so the real editor cannot be embedded).
+**Input**: When Sora uses a Google integration (Sheets, Docs, Drive, Gmail, Calendar), the chat shows what it is doing step by step (connecting, reading, working, finishing), like the existing "Sora sedang mendengarkan". Before any change to a file or anything sent, Sora shows a plan card (the file, numbered steps, Batal / Konfirmasi) and changes nothing until the owner confirms. After the work the reply shows a summary and, for Google Sheets, an interactive sheet view of the changed tab, so the owner can check and edit the result without leaving Sora. Sora can edit the owner's existing spreadsheets (e.g. "NGJ-TCR Mr Donny"): duplicate a tab as a template, rename, update cells. Results open in Sora's own viewer panel: on the right of the chat on a wide screen, as a page of its own on a phone. Visual reference: the owner's screenshots of Gemini's Workspace plan card and Sheets panel. Owner decisions: access to the owner's spreadsheets, each file named by its link the first time (searching Drive by name needs a restricted Google permission with a yearly security assessment) and remembered by name after; confirmation on every file change; the panel is drawn by the app itself from the sheet's data (Google blocks signing in to a Google account inside embedded browsers, so the real editor cannot be embedded).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -56,8 +56,8 @@ The owner pastes the link of a spreadsheet they already have, or names one Sora 
 1. **Given** Sheets is installed with the old, narrower permission, **When** the owner asks about an existing file, **Then** Sora says the tool needs reconnecting for that, and the Integrasi page shows Sheets as needing reconnection.
 2. **Given** the owner names a spreadsheet Sora has not worked on, **When** Sora looks it up, **Then** it asks for the file's link and changes nothing.
 3. **Given** a link Sora cannot open (not a spreadsheet, or not shared with the owner's account), **When** Sora tries it, **Then** it says so plainly and changes nothing.
-5. **Given** a file Sora worked on before, **When** the owner names it later (also on another device), **Then** Sora finds it without the link.
 4. **Given** a confirmed plan to duplicate a tab, **When** it runs, **Then** the copy keeps the template's formulas and formatting and is placed in the same file.
+5. **Given** a file Sora worked on before, **When** the owner names it later (also on another device), **Then** Sora finds it without the link.
 
 ---
 
@@ -87,7 +87,7 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 - A multi-step plan fails halfway: the reply lists which steps were done and which were not; done steps are not repeated silently.
 - The grant was withdrawn in the Google account: the phase line ends, the answer says the tool needs reconnecting, and the Integrasi page shows it.
 - The owner confirms twice (double tap, two devices): the change runs once.
-- The chat is reopened later: plan cards keep their final state (confirmed / cancelled / expired), panels show as compact file rows.
+- The chat is reopened later: plan cards keep their final state (confirmed / cancelled / expired), file cards reopen the panel.
 - A computer (desktop app): phases, plan cards, summaries and the sheet panel work the same.
 - A very large tab: the panel shows the used range only and loads more rows as the owner scrolls.
 
