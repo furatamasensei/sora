@@ -1,51 +1,59 @@
-# Sora: ESP32-S3 voice assistant
+# Sora: your AI assistant
 
-Rust firmware + Flutter app (`app/`, phone and computer) turning a Freenove-style ESP32-S3 N16R8 CAM board
-(OV3660, SD slot) with an INMP441 mic into a voice assistant. The PC does speech-to-text, the LLM and
-speech; the board is ears, eyes and storage. WiFi and BLE are kept for upcoming device-to-device links
-(WiFi starts on first use to save ~40 KB of internal RAM).
+Sora is a personal AI assistant you talk to or type to. She answers in Indonesian (and English, Japanese and
+Portuguese), remembers your earlier talks, and does things for you: your agenda, to-dos, notes and money, and
+your Google Calendar, Sheets, Docs, Drive and Gmail once you connect them.
 
-- `core/`     – **sora-core**: the assistant's brain (agent + tools, prompts, wake word, VAD, STT/TTS via
-  provider adapters), compiled for both the firmware and the apps. Platform bits come in via the `Http` and
-  `Host` traits. Headless check against real providers: `cargo run -p sora-core --example ask -- "…"`
-- `companion/` – Android app (Flutter) that lends the glasses the phone's abilities over Bluetooth:
-  read/reply messages (notification access), calls, calendar (native CalendarContract), music
-  (YouTube Music + media keys), Google Maps navigation, GPS. Build: `flutter build apk` (toolchain in
-  ~/.local/opt, Android SDK in ~/Android/Sdk). BLE via flutter_reactive_ble (BSD; flutter_blue_plus 2.x
-  needs a paid license for commercial use).
-## Reset to a new-user state
+It runs on Android and on computers (Windows, macOS, Linux). A web version is on the way. Your account, data and
+every AI call go through the Sorarin server, a separate repository.
 
-Before testing sign-in, pairing, or onboarding from scratch, follow `docs/reset-state.md` (Android, desktop,
-board NVS, and the account's server settings). Do not re-derive the commands.
+## What Sora does
 
-- `protocol/` – shared wire format (postcard + CRC16 + COBS over UART0 @ 2 Mbaud)
-- `firmware/` – esp-idf-svc firmware (ESP-IDF v5.5.5 in `firmware/.embuild`). Flash: `firmware/flash.sh [port]`
+- **Chat and voice.** Type, or say the wake word and talk. Sora answers out loud, and the text keeps pace with
+  her voice. She only listens to the voice you enrolled.
+- **Your day.** She handles the agenda (two-way sync with Google Calendar), to-do lists with due dates and
+  subtasks, notes with folders and images, and finance: transactions, budgets, debts and reminders.
+- **Google Workspace.** Before she changes a file or sends anything, she shows you a plan card and waits for
+  your OK. Sheets open inside the chat.
+- **Memory of past talks.** Every conversation is saved to your account, so any device can pick up from an
+  earlier one ("tadi kita ngomongin apa?").
+- **Subscription.** The quota comes with a Google Play subscription.
 
-Voice assistant: INMP441 mic on I2S (SCK 41, WS 42, SD 14, L/R→GND), BOOT button = wake without the wake word.
-Speech-to-text (Groq or local Whisper small) → chat model (OpenRouter / OpenCode Go, picked by prefix in
-`.env`) with tools `lihat_kamera`, `ambil_foto`, `cari_tempat` (OpenStreetMap), `cari_web` (Tavily), spoken
-replies via an audio-output model (`TTS_PROVIDER`). Config in `.env` at the repo root;
-the tab stays disabled until every variable is filled. Always listening: say `WAKE_WORD`, the command is
-submitted after a 0.8 s pause. Voice match: "Daftarkan suara saya" records 5 takes into
-`~/esp32-checker/voiceprint.json` (WeSpeaker ResNet34, embedded from `host/models/`); other voices are
-then ignored.
-Assistant camera sleeps (OV3660 standby) and wakes on speech; while awake it runs at UXGA, the board
-keeps ~3 s of frames in PSRAM and sends nothing until asked. The frame from the moment you stop
-talking is pinned (`CamMark`) and sent only if a tool asks: `lihat_kamera` (look) or `ambil_foto`
-(also saved to the SD card as `/DCIM/IMG_<time>.jpg`).
+## Repository
 
-Standalone mode: with no app talking to the board for 5 s, the glasses run Sora themselves (WiFi →
-Groq STT / OpenRouter / Tavily directly, replies on the I2S speaker: MAX98357A BCLK 21, LRC 47, DIN 2).
-Send the settings once from the Asisten tab ("Kirim pengaturan ke kacamata": `.env` incl. `WIFI_SSID`,
-`WIFI_PASSWORD`, `TZ_OFFSET`); they're kept in NVS.
-Presence: the glasses always send a BLE beacon ("Sora", manufacturer data `Y`, counter, IPv4). The app
-is the brain only while it hears it at ≥ `PRESENCE_RSSI` dBm (default -85, 6 dB hysteresis, lost after 8 s);
-out of range it goes passive (sends nothing) and the glasses take over ~5 s later. Without a cable the app
-connects over WiFi (TCP port 7070) to the IP from the beacon.
+| Path | What it is |
+|------|------------|
+| `app/` | The Flutter app for Android and desktop. It covers the UI, sign-in, the pages and the subscription. |
+| `app/native/hub/` | The Rust side of the app, bridged with rinf. It runs Sora on the device: mic, wake word, voice match, speech and playback. |
+| `core/` | **sora-core**, Sora's brain. It holds the agent loop, tools, prompts, wake word, VAD, and the STT and TTS provider adapters. Platform pieces come in through the `Http` and `Host` traits. |
+| `host/` | Desktop audio and devices for the computer app (capture, denoise, speaker). |
+| `web/` | The website: landing page and privacy policy. |
+| `specs/` | Feature specs, written with GitHub Spec Kit. |
+| `docs/` | Setup notes: Google Cloud, Play Billing, and resetting to a new-user state. |
+| `tools/` | Dev tools: wake-word scoring and a local CI runner. |
 
-## Board quirks
-- Flash chip XM25QH128A (RDID 0x207018): stock ESP-IDF bootloaders (5.5 and 6.1) boot-loop on it.
-  `firmware/bootloader/bootloader-xmc-patched.bin` accepts it; always flash with it (flash.sh does).
-- `CONFIG_SCCB_HARDWARE_I2C_DRIVER_LEGACY=y` is required: esp-idf-hal links the legacy I2C driver
-  and IDF aborts at boot if the camera uses the new one too.
-- Factory firmware backup: `~/esp32-backup/factory-16MB.bin` (restore with `esptool write-flash 0 <file>`).
+`firmware/` and `protocol/` hold earlier hardware experiments. They are no longer developed.
+
+## Getting started
+
+1. Install Flutter and Rust (stable, with the Android targets you build for).
+2. Run `npm install` in the repo root once. It installs the commit-message hook (Conventional Commits).
+3. Put the provider settings in `.env` at the repo root. Point a dev build at a local Sorarin server with
+   `--dart-define=SORARIN_SERVER=http://127.0.0.1:8080`.
+4. Run the app: `cd app && flutter run -d <device>`.
+
+Before any build, read [`AGENTS.md`](AGENTS.md). It holds the build rules for this repo: the cargokit patch, the
+arm64-only Android builds and the Windows environment. Skipping them costs a 25-minute rebuild.
+
+To check the brain on its own against real providers:
+
+```sh
+cargo run -p sora-core --example ask -- "jadwalku hari ini apa?"
+```
+
+To test sign-in or onboarding as a brand-new user, follow [`docs/reset-state.md`](docs/reset-state.md).
+
+## Contributing
+
+`main` is protected. Work on a branch and open a pull request. Commit messages follow Conventional Commits, and
+new features go through Spec Kit (`specs/`). [`AGENTS.md`](AGENTS.md) holds the full working rules.
