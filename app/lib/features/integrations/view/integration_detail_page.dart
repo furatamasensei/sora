@@ -131,7 +131,7 @@ class _DetailView extends StatelessWidget {
                   spacing: 12,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(backgroundColor: t.colorScheme.secondaryContainer, child: Icon(integrationIcon(tool.id), size: 22)),
+                    ToolIcon(id: tool.id, size: 56),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
