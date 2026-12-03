@@ -58,7 +58,7 @@ description: "Tasks for 012 integration states, plans and results in chat"
 - [X] T026 [US3] Known files: add data-model.md Known file.origin (default `sora`) and Known file.used_at to `FileRecord` in server/src/actions/integrations.rs; include them in `GET /integrations/drive`
 - [X] T027 [US3] Google calls in server/src/services/google.rs: spreadsheet metadata (tabs), duplicate/rename via batchUpdate, values batchUpdate/batchClear (USER_ENTERED), map 403/404 to `integration_file_unreachable` (research.md R3; confirm request field bodies against the Sheets reference)
 - [X] T028 [US3] Routes and handlers `POST /integrations/sheets/open`, `POST /integrations/sheets/{id}/batch` in server/src/routes/mod.rs and server/src/http/handlers/integrations.rs (contracts/server-sheets.md); add `integration_file_unreachable` to server/ERROR_CODES.md
-- [ ] T029 [US3] Core tools `sheets_open(url)`, `sheets_tabs(id)`, `sheets_read(id, tab?)` (read) and `sheets_batch(id, ops)` (write, plan-only) in core/src/integrations.rs; name lookup through the known-file list; test the name lookup and link parsing
+- [X] T029 [US3] (sheets_tabs folded into sheets_open, which returns the tabs) Core tools `sheets_open(url)`, `sheets_tabs(id)`, `sheets_read(id, tab?)` (read) and `sheets_batch(id, ops)` (write, plan-only) in core/src/integrations.rs; name lookup through the known-file list; test the name lookup and link parsing
 - [X] T030 [P] [US3] Map `integration_file_unreachable` to plain words in app/lib/l10n/server_errors.dart and the 4 ARBs
 
 ## Phase 6: User Story 4 - Result in the viewer panel (P2)
