@@ -39,6 +39,8 @@ the repo and is gitignored.
   client trusts the same two CAs). Both still run full webpki verification and both reject any chain from another CA,
   which is the attack (rogue/proxy CA) this feature is for. Documented in `docs/cert-pinning.md`.
 - The pinned root's cross-certificate expires 2029-06-19; a release with new pins must ship before that date.
+- The glasses firmware uses the ESP-IDF TLS client, not `ureq`, so it is not pinned by this change; it speaks to the
+  same host with a device token. Adding the same pins there is a separate change (the firmware's CA bundle).
 
 ## 4. Android release build
 
