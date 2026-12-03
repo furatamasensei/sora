@@ -177,28 +177,28 @@ class _PairingViewState extends State<_PairingView> {
       return SecureScreen(
         child: Scaffold(
           appBar: AppBar(title: Text(context.l10n.glassesPairTitle)),
-        body: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          child: LayoutBuilder(
-            builder: (context, box) => box.maxWidth >= wideLayout
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 32,
-                    children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr]),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: view(true),
+          body: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: LayoutBuilder(
+              builder: (context, box) => box.maxWidth >= wideLayout
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 32,
+                      children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr]),
                         ),
-                      ),
-                    ],
-                  )
-                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr, ...view(false)]),
-          ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: view(true),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr, ...view(false)]),
+            ),
         ),
         ),
       );
