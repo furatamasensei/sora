@@ -8,6 +8,7 @@ description = "Sora assistant logic shared by the glasses firmware and the compa
 base64 = "0.23.1"
 protocol = { version = "0.1.0", path = "../protocol" }
 serde_json = "1.0.154"
+sha2 = "0.11"
 ureq = { version = "3.5.2", optional = true }
 tract-onnx = { version = "0.23", optional = true }
 sonora = { version = "0.3", optional = true }

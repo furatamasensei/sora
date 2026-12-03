@@ -3,11 +3,20 @@ use crate::Http;
 use std::time::Duration;
 
 #[derive(Clone)]
-pub struct UreqHttp(ureq::Agent);
+pub struct UreqHttp {
+    /// Every other host: the platform's roots.
+    open: ureq::Agent,
+    /// The deployed server: only the pinned CAs may sign its chain, so a proxy's root cannot impersonate it.
+    pinned: ureq::Agent,
+}
 
 impl UreqHttp {
     pub fn new() -> Self {
-        Self(ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(90))).http_status_as_error(false).build().into())
+        Self { open: agent(None), pinned: agent(Some(pinned_tls())) }
+    }
+
+    fn agent(&self, url: &str) -> &ureq::Agent {
+        if crate::pinning::is_pinned_host(url) { &self.pinned } else { &self.open }
     }
 
     fn request(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<ureq::http::Response<ureq::Body>, String> {
@@ -24,15 +33,36 @@ impl UreqHttp {
             }
             req.send(body)
         };
+        let agent = self.agent(url);
         let r = match method {
-            "GET" => with(self.0.get(url)),
-            "DELETE" => with(self.0.delete(url)),
-            "PUT" => with_body(self.0.put(url)),
-            "PATCH" => with_body(self.0.patch(url)),
-            _ => with_body(self.0.post(url)),
+            "GET" => with(agent.get(url)),
+            "DELETE" => with(agent.delete(url)),
+            "PUT" => with_body(agent.put(url)),
+            "PATCH" => with_body(agent.patch(url)),
+            _ => with_body(agent.post(url)),
         };
         r.map_err(|e| e.to_string())
     }
+}
+
+fn agent(tls: Option<ureq::tls::TlsConfig>) -> ureq::Agent {
+    let mut config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(90)))
+        .http_status_as_error(false);
+    if let Some(tls) = tls {
+        config = config.tls_config(tls);
+    }
+    config.build().into()
+}
+
+fn pinned_tls() -> ureq::tls::TlsConfig {
+    let anchors: Vec<ureq::tls::Certificate<'static>> = crate::pinning::pinned_pems()
+        .iter()
+        .filter_map(|pem| ureq::tls::Certificate::from_pem(pem.as_bytes()).ok())
+        .collect();
+    ureq::tls::TlsConfig::builder()
+        .root_certs(ureq::tls::RootCerts::Specific(std::sync::Arc::new(anchors)))
+        .build()
 }
 
 impl Http for UreqHttp {

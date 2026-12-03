@@ -151,11 +151,21 @@ class HomeDrawer extends StatelessWidget {
 
 /// One row of the drawer: a pill that is filled when it is the current one.
 class DrawerTile extends StatelessWidget {
-  const DrawerTile({super.key, this.icon, required this.title, this.selected = false, required this.onTap});
+  const DrawerTile({
+    super.key,
+    this.icon,
+    required this.title,
+    this.selected = false,
+    required this.onTap,
+    this.onLongPress,
+    this.trailing,
+  });
   final IconData? icon;
   final String title;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +181,9 @@ class DrawerTile extends StatelessWidget {
       selectedTileColor: c.secondaryContainer,
       leading: icon == null ? null : Icon(icon, size: 20),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyLarge),
+      trailing: trailing,
       onTap: onTap,
+      onLongPress: onLongPress,
     );
   }
 }

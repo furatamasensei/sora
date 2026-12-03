@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/widgets/secure_screen.dart';
 import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/qr_login_cubit.dart';
@@ -34,57 +35,59 @@ class _QrView extends StatelessWidget {
     final c = Theme.of(context).colorScheme;
     final code = s.code;
     final signingIn = s.token != null;
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(icon: const Icon(TablerIcons.arrowLeft), onPressed: () => context.pop()),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                children: [
-                  Text(context.l10n.authQrTitle, style: t.headlineSmall),
-                  const SizedBox(height: 32),
-                  SizedBox.square(
-                    dimension: 240,
-                    child: code != null && !signingIn
-                        // white all around: the quiet zone the scanner needs, in the dark theme too
-                        ? Container(
-                            color: Colors.white,
-                            padding: const EdgeInsets.all(16),
-                            child: QrImageView(
-                              data: '$loginQrPrefix$code',
-                              backgroundColor: Colors.white,
-                              padding: EdgeInsets.zero,
+    return SecureScreen(
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(icon: const Icon(TablerIcons.arrowLeft), onPressed: () => context.pop()),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Column(
+                  children: [
+                    Text(context.l10n.authQrTitle, style: t.headlineSmall),
+                    const SizedBox(height: 32),
+                    SizedBox.square(
+                      dimension: 240,
+                      child: code != null && !signingIn
+                          // white all around: the quiet zone the scanner needs, in the dark theme too
+                          ? Container(
+                              color: Colors.white,
+                              padding: const EdgeInsets.all(16),
+                              child: QrImageView(
+                                data: '$loginQrPrefix$code',
+                                backgroundColor: Colors.white,
+                                padding: EdgeInsets.zero,
+                              ),
+                            )
+                          : Center(
+                              child: Text(
+                                signingIn ? context.l10n.authSignInBusy : context.l10n.authQrMakingCode,
+                                style: t.bodyLarge,
+                              ),
                             ),
-                          )
-                        : Center(
-                            child: Text(
-                              signingIn ? context.l10n.authSignInBusy : context.l10n.authQrMakingCode,
-                              style: t.bodyLarge,
-                            ),
-                          ),
-                  ),
-                  const SizedBox(height: 32),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(context.l10n.authQrSteps, style: t.bodyLarge?.copyWith(height: 1.6)),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(context.l10n.authQrCodeRefresh, style: t.bodySmall),
-                  if (s.failed)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        s.failure == null ? context.l10n.authQrFailed : userError(context.l10n, s.failure!),
-                        textAlign: TextAlign.center,
-                        style: t.bodySmall?.copyWith(color: c.error),
-                      ),
                     ),
-                ],
+                    const SizedBox(height: 32),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(context.l10n.authQrSteps, style: t.bodyLarge?.copyWith(height: 1.6)),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(context.l10n.authQrCodeRefresh, style: t.bodySmall),
+                    if (s.failed)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          s.failure == null ? context.l10n.authQrFailed : userError(context.l10n, s.failure!),
+                          textAlign: TextAlign.center,
+                          style: t.bodySmall?.copyWith(color: c.error),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -609,6 +609,47 @@
   "@chatSessionOlder": {
     "description": "Conversation list heading: active longer ago than a month"
   },
+  "chatSessionArchive": "Archive",
+  "@chatSessionArchive": {
+    "description": "Drawer and Settings row that opens the archived conversations; also the page title"
+  },
+  "chatSessionArchived": "Conversation archived",
+  "@chatSessionArchived": {
+    "description": "Snackbar after archiving a conversation"
+  },
+  "chatSessionUndo": "Undo",
+  "@chatSessionUndo": {
+    "description": "Snackbar action that brings an archived conversation back"
+  },
+  "chatSessionRestore": "Restore",
+  "@chatSessionRestore": {
+    "description": "Archive page action that unarchives a conversation"
+  },
+  "chatSessionDeleteTitle": "Delete conversation?",
+  "@chatSessionDeleteTitle": {
+    "description": "Confirmation title before deleting a stored conversation"
+  },
+  "chatSessionDeleteBody": "\"{title}\" will be deleted from every device.",
+  "@chatSessionDeleteBody": {
+    "description": "Confirmation body before deleting a stored conversation",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSessionDelete": "Delete",
+  "@chatSessionDelete": {
+    "description": "Destructive button of the delete-conversation dialog; also the action in the sheet"
+  },
+  "chatSessionActionFailed": "Couldn't do that. Try again.",
+  "@chatSessionActionFailed": {
+    "description": "Snackbar when archiving or deleting a conversation failed (offline)"
+  },
+  "chatSessionArchiveEmpty": "Nothing archived yet.",
+  "@chatSessionArchiveEmpty": {
+    "description": "Archive page with no archived conversations"
+  },
   "chatCmdRecord": "Log money in or out",
   "@chatCmdRecord": {
     "description": "Slash command hint: /catat adds a finance record"
@@ -2772,6 +2813,14 @@
   "@settingsFooter": {
     "description": "Footer credit at the bottom of Settings"
   },
+  "settingsDeveloperTools": "Developer tools",
+  "@settingsDeveloperTools": {
+    "description": "Bottom switch that reveals technical settings"
+  },
+  "settingsDeveloperToolsSubtitle": "Technical settings and device details",
+  "@settingsDeveloperToolsSubtitle": {
+    "description": "Subtitle of the Developer tools switch"
+  },
   "settingsForgetTitle": "Forget your voice?",
   "@settingsForgetTitle": {
     "description": "Confirmation title before deleting the voiceprint"
@@ -3003,7 +3052,11 @@
   "subscribeUsageRefill": "Refills on {date}",
   "@subscribeUsageRefill": {
     "description": "Under the usage bar: the day the quota fills again",
-    "placeholders": {"date": {"type": "String"}}
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   },
   "glassesTitle": "Glasses",
   "@glassesTitle": {
@@ -4125,6 +4178,99 @@
   "serverErrorIntegrationFileUnreachable": "That file can't be opened. Check that your account still has access to it.",
   "@serverErrorIntegrationFileUnreachable": {
     "description": "Server error: Google refused a file (missing or no access)"
+  },
+  "subscribeWaiting": "Finish the payment in your browser. This page continues by itself once it goes through.",
+  "@subscribeWaiting": {
+    "description": "Desktop/web subscribe page: the hosted checkout was opened and the app is polling"
+  },
+  "subscribeWaitingButton": "Waiting for payment…",
+  "@subscribeWaitingButton": {
+    "description": "Desktop/web subscribe button while polling for activation"
+  },
+  "subscribeBrowserFailed": "The browser couldn't be opened. Try again.",
+  "@subscribeBrowserFailed": {
+    "description": "Desktop/web subscribe: the browser could not open the checkout"
+  },
+  "subscribeProvidersUnavailable": "Subscribing isn't available right now. Try again later.",
+  "@subscribeProvidersUnavailable": {
+    "description": "Desktop/web subscribe: neither Xendit nor Dodo is configured"
+  },
+  "creditsTitle": "Extra quota",
+  "@creditsTitle": {
+    "description": "QRIS credit top-up page title"
+  },
+  "creditsNote": "Buy extra quota for this month with QRIS. It's added to what you have left.",
+  "@creditsNote": {
+    "description": "QRIS credits: what buying extra quota does"
+  },
+  "creditsUnavailable": "Extra quota isn't available right now.",
+  "@creditsUnavailable": {
+    "description": "QRIS credits: Xendit missing or no packs configured"
+  },
+  "creditsPackSubtitle": "added to this month's quota",
+  "@creditsPackSubtitle": {
+    "description": "QRIS credits: a pack adds budget to the current period"
+  },
+  "creditsBuy": "Buy with QRIS",
+  "@creditsBuy": {
+    "description": "QRIS credits: creates the QR"
+  },
+  "creditsScan": "Scan with your bank or e-wallet app",
+  "@creditsScan": {
+    "description": "QRIS credits: how to pay the QR"
+  },
+  "creditsWaiting": "Waiting for payment",
+  "@creditsWaiting": {
+    "description": "QRIS credits: polling the order"
+  },
+  "creditsPaid": "Paid. Your quota has been topped up.",
+  "@creditsPaid": {
+    "description": "QRIS credits: the order was paid and the budget added"
+  },
+  "creditsExpired": "This QR has expired.",
+  "@creditsExpired": {
+    "description": "QRIS credits: Xendit's QR expiry passed"
+  },
+  "creditsRetry": "Choose another pack",
+  "@creditsRetry": {
+    "description": "QRIS credits: choose another pack after expiry"
+  },
+  "creditsDone": "Done",
+  "@creditsDone": {
+    "description": "QRIS credits: closes the page after payment"
+  },
+  "authCreditsRow": "Add quota",
+  "@authCreditsRow": {
+    "description": "Profile: opens the QRIS credits page (desktop/web only)"
+  },
+  "authCreditsRowSubtitle": "Buy extra quota with QRIS",
+  "@authCreditsRowSubtitle": {
+    "description": "Profile: how extra quota is bought"
+  },
+  "authCancelSubscriptionTitle": "Cancel subscription?",
+  "@authCancelSubscriptionTitle": {
+    "description": "Profile: cancelling an Xendit/Dodo subscription asks first"
+  },
+  "authCancelSubscriptionBody": "You can still use Sora until {date}. After that it won't renew.",
+  "@authCancelSubscriptionBody": {
+    "description": "Profile: access stays until this date",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "authCancelSubscriptionAction": "Cancel subscription",
+  "@authCancelSubscriptionAction": {
+    "description": "Profile: confirms cancelling the external subscription"
+  },
+  "authCancelSubscriptionDone": "The subscription won't renew.",
+  "@authCancelSubscriptionDone": {
+    "description": "Profile: the subscription will not renew"
+  },
+  "serverErrorPaymentProvider": "The payment provider can't be reached right now. Try again.",
+  "@serverErrorPaymentProvider": {
+    "description": "Server error: Xendit or Dodo could not be reached"
   },
   "automationsTitle": "Automations",
   "@automationsTitle": {
