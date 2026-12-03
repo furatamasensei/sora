@@ -3,7 +3,7 @@
 **Feature Branch**: `012-integration-chat-states`
 **Created**: 2026-12-03
 **Status**: Draft
-**Input**: When Sora uses a Google integration (Sheets, Docs, Drive, Gmail, Calendar), the chat shows what it is doing step by step (connecting, reading, working, finishing), like the existing "Sora sedang mendengarkan". Before any change to a file or anything sent, Sora shows a plan card (the file, numbered steps, Batal / Konfirmasi) and changes nothing until the owner confirms. After the work the reply shows a summary and, for Google Sheets, the real Google Sheets editor of the changed file inside the chat, so the owner can check and edit the result there. Sora can edit the owner's existing spreadsheets by name (e.g. "NGJ-TCR Mr Donny"): duplicate a tab as a template, rename, update cells. Visual reference: the owner's screenshots of Gemini's Workspace plan card and Sheets panel. Owner decisions: the panel is the real Google editor, not a copy of it (whether Google allows signing in there is unproven and is checked first); full access to the owner's spreadsheets; confirmation on every file change.
+**Input**: When Sora uses a Google integration (Sheets, Docs, Drive, Gmail, Calendar), the chat shows what it is doing step by step (connecting, reading, working, finishing), like the existing "Sora sedang mendengarkan". Before any change to a file or anything sent, Sora shows a plan card (the file, numbered steps, Batal / Konfirmasi) and changes nothing until the owner confirms. After the work the reply shows a summary and, for Google Sheets, an interactive sheet panel of the changed tab inside the chat, so the owner can check and edit the result there. Sora can edit the owner's existing spreadsheets by name (e.g. "NGJ-TCR Mr Donny"): duplicate a tab as a template, rename, update cells. Visual reference: the owner's screenshots of Gemini's Workspace plan card and Sheets panel. Owner decisions: full access to the owner's spreadsheets; confirmation on every file change; the panel is drawn by the app itself from the sheet's data (Google blocks signing in to a Google account inside embedded browsers, so the real editor cannot be embedded).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -60,20 +60,21 @@ The owner names a spreadsheet they already have ("file NGJ-TCR Mr Donny"). Sora 
 
 ---
 
-### User Story 4 - Check the result in the real editor, in the chat (Priority: P2)
+### User Story 4 - Check and fix the result in the chat (Priority: P2)
 
-After a confirmed change to a spreadsheet, the reply ends with a summary of what changed and a panel showing the real Google Sheets editor opened on the changed tab. The panel has the file title, a saved indicator, Share, expand to full screen, open in Google Sheets, and close. The owner can scroll, check, and edit cells right there.
+After a confirmed change to a spreadsheet, the reply ends with a summary of what changed and a sheet panel showing the changed tab as a grid: column letters, row numbers, the cells' values and the header formatting it can show (bold, fill colour), and the file's tabs at the bottom. The panel has the file title, a saved indicator, expand to full screen, open in Google Sheets, and close. The owner can scroll, switch tabs, and edit a cell's value right there; the edit is saved to the file.
 
 **Why this priority**: It lets the owner verify Sora's work without leaving the chat, but the plan, the change and the summary already deliver the outcome without it.
 
-**Independent Test**: After a confirmed change, the panel shows the file on the new tab; editing a cell in the panel shows the edit in Google Sheets on another device.
+**Independent Test**: After a confirmed change, the panel shows the new tab's cells; editing a cell in the panel shows the edit in Google Sheets on another device within seconds.
 
 **Acceptance Scenarios**:
 
 1. **Given** a confirmed change to a spreadsheet, **When** the reply finishes, **Then** a summary lists what changed and the panel opens on the changed tab.
 2. **Given** the panel, **When** the owner taps expand, **Then** it fills the screen; back returns to the chat at the same place.
 3. **Given** the panel, **When** the owner taps open, **Then** the file opens in the Google Sheets app or browser.
-4. **Given** Google will not let the owner sign in inside the panel, **When** the panel would show, **Then** the reply shows the summary with an "Buka di Google Sheets" button instead, and nothing looks broken.
+4. **Given** the owner edits a cell in the panel, **When** they finish typing, **Then** the value is saved to the file and the saved indicator shows it; a failed save keeps the old value and says so plainly.
+6. **Given** a cell holds a formula, **When** the owner views it, **Then** the panel shows its computed value, and editing it replaces the formula only after the owner confirms that.
 5. **Given** the owner closes the panel, **When** they scroll back later, **Then** a compact file row lets them open it again.
 
 ---
@@ -86,7 +87,8 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 - The grant was withdrawn in the Google account: the phase line ends, the answer says the tool needs reconnecting, and the Integrasi page shows it.
 - The owner confirms twice (double tap, two devices): the change runs once.
 - The chat is reopened later: plan cards keep their final state (confirmed / cancelled / expired), panels show as compact file rows.
-- A computer (desktop app): phases, plan cards and summaries work the same; the panel follows the same sign-in check.
+- A computer (desktop app): phases, plan cards, summaries and the sheet panel work the same.
+- A very large tab: the panel shows the used range only and loads more rows as the owner scrolls.
 
 ## Requirements *(mandatory)*
 
@@ -103,8 +105,8 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 - **FR-009**: Sora MUST be able to find the owner's existing spreadsheets by name and, after confirmation, duplicate a tab within the same file, rename a tab, clear a range, and write cells.
 - **FR-010**: When more than one spreadsheet matches a name, Sora MUST ask which one before planning.
 - **FR-011**: Sheets MUST ask Google for access to the owner's spreadsheets; an account installed with the narrower permission MUST be shown as needing reconnection for existing-file requests.
-- **FR-012**: After a confirmed spreadsheet change, the reply MUST show a summary of what changed and the real Google Sheets editor of that file on the changed tab, with title, Share, expand, open externally and close.
-- **FR-013**: When the editor cannot be shown signed in, the reply MUST show the summary and a button that opens the file in Google Sheets instead.
+- **FR-012**: After a confirmed spreadsheet change, the reply MUST show a summary of what changed and a sheet panel of that file on the changed tab: grid with column letters and row numbers, computed values, bold and fill colour, the file's tabs, title, saved indicator, expand, open in Google Sheets, and close.
+- **FR-013**: The owner MUST be able to edit a cell's value in the panel and have it saved to the file; replacing a formula MUST be confirmed first; a failed save MUST keep the old value and say so plainly.
 - **FR-014**: Plan cards and result panels MUST keep their final state when the chat is reopened (panels as compact file rows).
 - **FR-015**: Gmail sending MUST use the same plan card (recipient, subject, body summary) in place of today's text approval.
 - **FR-016**: All new text MUST exist in the four app languages; errors MUST be plain words, never codes, URLs or service errors.
@@ -122,12 +124,12 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 - **SC-001**: In every integration reply, the owner sees the tool and phase within 1 second of Sora starting to use it.
 - **SC-002**: 0 file changes or sends happen without a confirmed plan, across a test run of every write action of every tool.
 - **SC-003**: The owner's monthly payroll task (duplicate last month's tab, set the period, add the month's first rows) is done from one request plus one confirmation, with no manual step in Google Sheets.
-- **SC-004**: After a spreadsheet change, the owner can see the changed tab inside the chat within 5 seconds of the reply ending, or gets the open-in-Sheets button when signing in there is not possible.
+- **SC-004**: After a spreadsheet change, the owner can see the changed tab inside the chat within 5 seconds of the reply ending, and a cell edited there shows in Google Sheets within 5 seconds.
 - **SC-005**: Double-confirming a plan (double tap, two devices) produces exactly one change in 100% of trials.
 
 ## Assumptions
 
-- The real-editor panel depends on Google allowing the owner to sign in inside the app's embedded browser; this is unproven and is verified first on the phone and the desktop app. If Google refuses, FR-013's fallback is what ships for that device.
+- The panel is not the Google editor: it shows values and the formatting listed in FR-012 (not charts, merged-cell drawing, conditional formats or data validation menus); "open in Google Sheets" covers the rest. Google has blocked signing in to Google accounts inside embedded browsers since 4 January 2021 (Google developer guidance, August 2020), which rules out embedding the real editor.
 - Full spreadsheet access is a sensitive Google permission: the app stays in testing (named test users) until Google's verification passes; that review is outside this feature.
 - Docs, Drive and Calendar get phases and plan cards (US1, US2); the in-chat editor panel is for Google Sheets only in this feature.
 - Calendar changes made through the Agenda (Sorarin's own storage, when Calendar is not installed) are not integration changes and need no plan card.
