@@ -20,41 +20,17 @@ void main() {
       ('error.subscription', 'Langganan kamu belum aktif. Buka app Sorarin di HP untuk berlangganan.'),
       ('error.quota|', 'Kuota Sora bulan ini sudah habis.'),
       ('error.quota|2026-12-31', 'Kuota Sora bulan ini sudah habis. Terisi lagi tanggal 31 Desember.'),
-      ('link.off', 'tidak terhubung'),
-      ('link.wait', 'port terbuka, firmware belum menjawab'),
-      ('link.online|12', 'online · ping 12 ms'),
-      ('link.onlineWifi|12', 'online · ping 12 ms (WiFi)'),
-      ('presence.near|-70', '📶 kacamata dekat (-70 dBm)'),
-      ('presence.away', '🚶 di luar jangkauan: kacamata Sora mandiri'),
-      ('presence.scanning', 'Bluetooth: memindai…'),
-      ('presence.error|adapter mati', 'Bluetooth: adapter mati'),
-      (
-        'presence.hint|-70',
-        'Patokan: sinyal Bluetooth kacamata ≥ -70 dBm (PRESENCE_RSSI di .env) dan terdengar dalam 8 detik terakhir.',
-      ),
-      (
-        'info.ok|32 °C|1j 2m 3d|120|100|2.5',
-        '32 °C · 1j 2m 3d · RAM bebas 120 KB (min 100 KB) · PSRAM 2.5 MB',
-      ),
-      ('info.ok|-|0j 0m 5d|120|100|2.5', '- · 0j 0m 5d · RAM bebas 120 KB (min 100 KB) · PSRAM 2.5 MB'),
-      ('info.hint|1.2.3|BROWN_OUT', '1.2.3 · reset terakhir: BROWN_OUT'),
       ('listen.idle|sora', '💤 Ucapkan "sora" lalu perintahmu'),
       ('listen.checking', '… memeriksa kata panggilan'),
       ('listen.awake', '🎙 Mendengarkan… bicara sekarang'),
       ('listen.busy|Mencari di web…', '⏳ Mencari di web…'),
       ('listen.busy|', '⏳ memproses…'),
       (r'cost|0.0123|203|3', r'Biaya sesi ini: $0.0123 (≈ Rp203) · Tavily 3 pencarian'),
-      ('wifi.off', 'tidak terhubung'),
-      ('wifi.connecting', 'menghubungkan…'),
-      ('wifi.ok|192.168.1.7|192.168.1.1|-60', 'terhubung · IP 192.168.1.7 · gateway 192.168.1.1 · -60 dBm'),
-      ('wifi.failed|salah sandi', 'gagal — salah sandi'),
-      ('wifi.failed|a|b', 'gagal — a|b'),
       ('activity.web_search', 'Mencari di web…'),
       ('activity.working', 'Mengerjakan…'),
       ('activity.thinking', 'Berpikir…'),
       ('activity.hearing', 'mengenali suara…'),
       ('listen.busy|activity.web_search', '⏳ Mencari di web…'),
-      ('notice.unpaired', 'Kacamata belum dipasangkan. Pasangkan lewat menu Kacamata (HP atau komputer).'),
       ('notice.board_error|frame rusak | lagi', 'frame rusak | lagi'),
     ]) {
       expect(nativeText(id, code), text, reason: code);
@@ -65,22 +41,19 @@ void main() {
     expect(nativeText(await l10n('en'), 'error.quota|2026-12-31'),
         "You've used up this month's Sora quota. It refills on December 31.");
     expect(nativeText(await l10n('ja'), 'error.quota|2026-12-31'), '今月のSoraのクォータを使い切りました。12月31日に回復します。');
-    expect(nativeText(await l10n('pt'), 'presence.away'), '🚶 fora de alcance: os óculos Sora funcionam sozinhos');
     expect(nativeText(await l10n('pt'), 'cost|0.0123|203|1'), r'Custo desta sessão: $0.0123 (≈ Rp203) · Tavily 1 pesquisa');
   });
 
   test('an argument that holds a pipe is kept whole in every language', () async {
     for (final code in ['en', 'id', 'ja', 'pt']) {
       final l = await l10n(code);
-      expect(nativeText(l, 'wifi.failed|a|b'), contains('a|b'), reason: code);
-      expect(nativeText(l, 'notice.board_error|x | y'), contains('x | y'), reason: code);
+      expect(nativeText(l, 'listen.busy|a|b'), contains('a|b'), reason: code);
     }
   });
 
   test('activity codes read naturally and none is left untranslated', () async {
     expect(nativeText(await l10n('en'), 'activity.web_search'), 'Searching the web…');
     expect(nativeText(await l10n('ja'), 'activity.thinking'), '考えています…');
-    expect(nativeText(await l10n('pt'), 'notice.unpaired'), startsWith('Os óculos ainda não'));
   });
 
   test('a date it cannot read still says the quota ran out', () async {
@@ -91,7 +64,7 @@ void main() {
 
   test('anything that is not a code shows unchanged', () async {
     final id = await l10n('id');
-    for (final text in ['', 'halo', 'Sora bilang apa?', 'a|b', 'link.unknown|1', 'Maaf, Sora gagal menjawab.']) {
+    for (final text in ['', 'halo', 'Sora bilang apa?', 'a|b', 'unknown.code|1', 'Maaf, Sora gagal menjawab.']) {
       expect(nativeText(id, text), text, reason: text);
     }
   });

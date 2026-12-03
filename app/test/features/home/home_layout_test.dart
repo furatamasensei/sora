@@ -11,7 +11,6 @@ import 'package:sora/core/analytics.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/chat/data/sessions_repository.dart';
-import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/features/home/view/home_page.dart';
 import 'package:sora/features/home/view/home_shell.dart';
 import 'package:sora/features/home/view/widgets/home_drawer.dart';
@@ -27,7 +26,6 @@ class FakeEngine extends Engine {
   @override
   List<DeviceStatus> get devices => const [];
   @override
-  PairFeed? get pairFeed => null;
   @override
   List<Capability> get capabilities => const [];
   @override
@@ -37,7 +35,6 @@ class FakeEngine extends Engine {
   @override
   String get blocked => '';
   @override
-  bool get glassesListening => false;
   @override
   Future<void> start(String session) async {}
   @override
@@ -45,7 +42,6 @@ class FakeEngine extends Engine {
   @override
   void session(String token) {}
   @override
-  String get linkText => '';
   @override
   void startEnroll() {}
   @override

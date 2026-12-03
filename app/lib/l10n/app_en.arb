@@ -89,7 +89,6 @@
   "@shellDeviceComputer": {
     "description": "Label of the computer in the device icons"
   },
-  "shellDeviceGlasses": "Glasses",
   "@shellDeviceGlasses": {
     "description": "Label of the glasses in the device icons"
   },
@@ -117,7 +116,6 @@
       }
     }
   },
-  "shellEnrollMic": "getting the microphone ready…",
   "@shellEnrollMic": {
     "description": "Voice setup page while the microphone is not ready yet"
   },
@@ -213,11 +211,9 @@
   "@engineBlockedMic": {
     "description": "Home greeting: Sora cannot start without the microphone"
   },
-  "engineBlockedMicBluetooth": "Allow the microphone and Bluetooth in Devices & permissions.",
   "@engineBlockedMicBluetooth": {
     "description": "Home greeting: Sora cannot start without the microphone and Bluetooth"
   },
-  "engineLinkGlasses": "{status}\nYour glasses (or the computer through them) are listening; the phone lends its tools and checks the owner's voice for the glasses.",
   "@engineLinkGlasses": {
     "description": "Settings: the glasses link while they hear for the phone",
     "placeholders": {
@@ -226,7 +222,6 @@
       }
     }
   },
-  "engineLinkPhone": "{status}\nThe phone itself is listening for \"{wake}\" until the glasses are nearby again.",
   "@engineLinkPhone": {
     "description": "Settings: the phone hears by itself until the glasses are near",
     "placeholders": {
@@ -246,11 +241,9 @@
   "@engineNotifyReady": {
     "description": "Android foreground-service notification text"
   },
-  "engineVoiceTimeout": "the phone's voice model didn't answer",
   "@engineVoiceTimeout": {
     "description": "Glasses owner check failed because the phone's voice model timed out"
   },
-  "engineStatusNotStarted": "not started",
   "@engineStatusNotStarted": {
     "description": "Glasses link status before it starts"
   },
@@ -278,7 +271,6 @@
       }
     }
   },
-  "engineSectionUsb": "Glasses over USB / WiFi",
   "@engineSectionUsb": {
     "description": "Computer settings section: the glasses' USB link"
   },
@@ -286,15 +278,12 @@
   "@engineSectionAssistant": {
     "description": "Computer settings section: the assistant"
   },
-  "engineSectionWifi": "Glasses WiFi",
   "@engineSectionWifi": {
     "description": "Computer settings section: the glasses' WiFi"
   },
-  "engineSectionBle": "Glasses Bluetooth",
   "@engineSectionBle": {
     "description": "Computer settings section: the glasses' Bluetooth"
   },
-  "engineBrokenPackets": "{count, plural, =1{1 broken packet} other{{count} broken packets}}",
   "@engineBrokenPackets": {
     "description": "Computer settings: how many USB packets arrived corrupted",
     "placeholders": {
@@ -303,31 +292,24 @@
       }
     }
   },
-  "enginePort": "Port",
   "@enginePort": {
     "description": "Computer settings: the serial port dropdown"
   },
-  "engineReloadPorts": "Reload ports",
   "@engineReloadPorts": {
     "description": "Computer settings button: look for serial ports again"
   },
-  "engineDisconnect": "Disconnect",
   "@engineDisconnect": {
     "description": "Computer settings button: drop the glasses link"
   },
-  "engineConnect": "Connect",
   "@engineConnect": {
     "description": "Computer settings button: link the glasses"
   },
-  "engineResetBoard": "Reset board",
   "@engineResetBoard": {
     "description": "Computer settings button: reset the glasses board"
   },
-  "engineCameraOn": "Camera on",
   "@engineCameraOn": {
     "description": "Computer settings button while the glasses' camera is awake"
   },
-  "engineCameraStart": "Turn the camera on for 10 s",
   "@engineCameraStart": {
     "description": "Computer settings button: wake the glasses' camera for ten seconds"
   },
@@ -335,7 +317,6 @@
   "@engineReloadEnv": {
     "description": "Computer settings button: reload the environment file"
   },
-  "engineStandalone": "Glasses standalone mode: {mode}",
   "@engineStandalone": {
     "description": "Computer settings line: the glasses' standalone mode",
     "placeholders": {
@@ -344,31 +325,24 @@
       }
     }
   },
-  "enginePassword": "Password",
   "@enginePassword": {
     "description": "WiFi join dialog: the network password field"
   },
-  "engineScanning": "Scanning…",
   "@engineScanning": {
     "description": "Computer settings button while a WiFi or Bluetooth scan runs"
   },
-  "engineScanWifi": "Scan WiFi",
   "@engineScanWifi": {
     "description": "Computer settings button: look for WiFi networks"
   },
-  "engineWifiDisconnect": "Disconnect WiFi",
   "@engineWifiDisconnect": {
     "description": "Computer settings button: leave the glasses' WiFi"
   },
-  "engineHidden": "(hidden)",
   "@engineHidden": {
     "description": "Computer settings: a WiFi network that does not broadcast its name"
   },
-  "engineAdvertise": "Advertise",
   "@engineAdvertise": {
     "description": "Computer settings switch: advertise the glasses over Bluetooth"
   },
-  "engineScanBluetooth": "Scan Bluetooth",
   "@engineScanBluetooth": {
     "description": "Computer settings button: look for Bluetooth devices"
   },
@@ -384,7 +358,6 @@
   "@engineCapCamera": {
     "description": "Capability name: camera"
   },
-  "engineCapBluetooth": "Bluetooth",
   "@engineCapBluetooth": {
     "description": "Capability name: Bluetooth"
   },
@@ -428,7 +401,6 @@
   "@engineHintCamera": {
     "description": "Capability hint: camera"
   },
-  "engineHintBluetooth": "Connect to the glasses.",
   "@engineHintBluetooth": {
     "description": "Capability hint: Bluetooth"
   },
@@ -2956,15 +2928,12 @@
   "@onboardingSkip": {
     "description": "Button that skips an optional onboarding step"
   },
-  "onboardingGlassesTitle": "Got Sorarin glasses?",
   "@onboardingGlassesTitle": {
     "description": "Onboarding step: pair the glasses"
   },
-  "onboardingGlassesBody": "Pair them now so Sora comes along on your glasses. You can also do it later from the Glasses menu.",
   "@onboardingGlassesBody": {
     "description": "Body of the glasses step"
   },
-  "onboardingGlassesPair": "Pair them",
   "@onboardingGlassesPair": {
     "description": "Opens the glasses pairing page"
   },
@@ -3058,35 +3027,27 @@
       }
     }
   },
-  "glassesTitle": "Glasses",
   "@glassesTitle": {
     "description": "Title of the glasses page"
   },
-  "glassesUnpairTitle": "Unpair them?",
   "@glassesUnpairTitle": {
     "description": "Confirmation title before unpairing"
   },
-  "glassesUnpairBody": "These glasses forget your WiFi and account, and need pairing again.",
   "@glassesUnpairBody": {
     "description": "Confirmation body before unpairing"
   },
-  "glassesUnpairAction": "Unpair",
   "@glassesUnpairAction": {
     "description": "Confirmation button that unpairs"
   },
-  "glassesUnpairRow": "Unpair",
   "@glassesUnpairRow": {
     "description": "Row button beside paired glasses"
   },
-  "glassesLoading": "Loading…",
   "@glassesLoading": {
     "description": "Glasses page while the list loads"
   },
-  "glassesEmpty": "No glasses yet",
   "@glassesEmpty": {
     "description": "Glasses page with no paired glasses"
   },
-  "glassesName": "Glasses {id}",
   "@glassesName": {
     "description": "A paired pair of glasses, by its id",
     "placeholders": {
@@ -3095,7 +3056,6 @@
       }
     }
   },
-  "glassesPairedSince": "Connected since {date}",
   "@glassesPairedSince": {
     "description": "When the glasses were paired; the date follows",
     "placeholders": {
@@ -3105,59 +3065,45 @@
       }
     }
   },
-  "glassesPairButton": "Pair glasses",
   "@glassesPairButton": {
     "description": "Button that opens the pairing page"
   },
-  "glassesPairTitle": "Pair glasses",
   "@glassesPairTitle": {
     "description": "Title of the pairing page"
   },
-  "glassesPairedToast": "Glasses connected",
   "@glassesPairedToast": {
     "description": "Toast once pairing succeeds"
   },
-  "glassesWifiName": "WiFi name",
   "@glassesWifiName": {
     "description": "Pairing form field: WiFi name"
   },
-  "glassesWifiPassword": "WiFi password",
   "@glassesWifiPassword": {
     "description": "Pairing form field: WiFi password"
   },
-  "glassesMakeQr": "Make QR",
   "@glassesMakeQr": {
     "description": "Pairing form button that makes the QR"
   },
-  "glassesMaking": "Making…",
   "@glassesMaking": {
     "description": "Pairing form while the code is made"
   },
-  "glassesQrHere": "The QR shows up here",
   "@glassesQrHere": {
     "description": "Placeholder where the pairing QR will appear"
   },
-  "glassesAimAtQr": "Point the glasses at this QR",
   "@glassesAimAtQr": {
     "description": "Instruction above the pairing QR"
   },
-  "glassesCameraTitle": "What the glasses see",
   "@glassesCameraTitle": {
     "description": "Heading over the glasses' camera view"
   },
-  "glassesTryAgain": "Try again",
   "@glassesTryAgain": {
     "description": "Retries pairing after a failed attempt"
   },
-  "glassesCodeExpired": "The code expired, make a new one",
   "@glassesCodeExpired": {
     "description": "Pairing code ran out"
   },
-  "glassesCameraOff": "Bluetooth or permissions aren't on",
   "@glassesCameraOff": {
     "description": "Glasses camera view when the link to the glasses is not running"
   },
-  "glassesCameraWaiting": "Waiting for a picture from the glasses…",
   "@glassesCameraWaiting": {
     "description": "Glasses camera view before the first frame arrives"
   },
@@ -3183,15 +3129,12 @@
       }
     }
   },
-  "desktopLinkOff": "not connected",
   "@desktopLinkOff": {
     "description": "Computer settings: the glasses are not linked"
   },
-  "desktopLinkWait": "port is open, firmware hasn't answered",
   "@desktopLinkWait": {
     "description": "Computer settings: the serial port is open but the glasses are silent"
   },
-  "desktopLinkOnline": "online · ping {ping} ms",
   "@desktopLinkOnline": {
     "description": "Computer settings: the glasses answer over the cable or Wi-Fi",
     "placeholders": {
@@ -3200,7 +3143,6 @@
       }
     }
   },
-  "desktopLinkOnlineWifi": "online · ping {ping} ms (Wi-Fi)",
   "@desktopLinkOnlineWifi": {
     "description": "Computer settings: the glasses answer over Wi-Fi",
     "placeholders": {
@@ -3209,7 +3151,6 @@
       }
     }
   },
-  "desktopPresenceNear": "📶 glasses nearby ({rssi} dBm)",
   "@desktopPresenceNear": {
     "description": "Computer settings: the glasses' Bluetooth signal is in range",
     "placeholders": {
@@ -3218,15 +3159,12 @@
       }
     }
   },
-  "desktopPresenceAway": "🚶 out of range: the Sora glasses work on their own",
   "@desktopPresenceAway": {
     "description": "Computer settings: the glasses' Bluetooth is out of range"
   },
-  "desktopPresenceScanning": "Bluetooth: scanning…",
   "@desktopPresenceScanning": {
     "description": "Computer settings: looking for the glasses over Bluetooth"
   },
-  "desktopPresenceError": "Bluetooth: {error}",
   "@desktopPresenceError": {
     "description": "Computer settings: the Bluetooth scan failed, with the reason",
     "placeholders": {
@@ -3235,7 +3173,6 @@
       }
     }
   },
-  "desktopPresenceHint": "Rule of thumb: the glasses' Bluetooth signal is ≥ {rssi} dBm (PRESENCE_RSSI in .env) and they were heard in the last 8 seconds.",
   "@desktopPresenceHint": {
     "description": "Computer settings: under the presence line, how it is judged",
     "placeholders": {
@@ -3244,7 +3181,6 @@
       }
     }
   },
-  "desktopInfo": "{temp} · {uptime} · free RAM {heapFree} KB (min {heapMin} KB) · PSRAM {psram} MB",
   "@desktopInfo": {
     "description": "Computer settings: the glasses' temperature, uptime and memory",
     "placeholders": {
@@ -3265,7 +3201,6 @@
       }
     }
   },
-  "desktopInfoHint": "{firmware} · last reset: {reason}",
   "@desktopInfoHint": {
     "description": "Computer settings: under the glasses' info, their firmware and last reset",
     "placeholders": {
@@ -3322,15 +3257,12 @@
       }
     }
   },
-  "desktopWifiOff": "not connected",
   "@desktopWifiOff": {
     "description": "Computer settings: the glasses are not on Wi-Fi"
   },
-  "desktopWifiConnecting": "connecting…",
   "@desktopWifiConnecting": {
     "description": "Computer settings: the glasses are joining a Wi-Fi network"
   },
-  "desktopWifiOk": "connected · IP {ip} · gateway {gateway} · {rssi} dBm",
   "@desktopWifiOk": {
     "description": "Computer settings: the glasses' Wi-Fi address and signal",
     "placeholders": {
@@ -3345,7 +3277,6 @@
       }
     }
   },
-  "desktopWifiFailed": "failed — {error}",
   "@desktopWifiFailed": {
     "description": "Computer settings: joining Wi-Fi failed, with the reason",
     "placeholders": {
@@ -3378,11 +3309,9 @@
   "@serverErrorMethodNotAllowed": {
     "description": "Server code method_not_allowed: the app used the wrong HTTP method"
   },
-  "serverErrorDeviceUnpaired": "These glasses aren't connected to your account anymore. Pair them again from your phone.",
   "@serverErrorDeviceUnpaired": {
     "description": "Server code device_unpaired: the glasses were unpaired from the account"
   },
-  "serverErrorDeviceOnly": "That didn't work. Try again in a moment.",
   "@serverErrorDeviceOnly": {
     "description": "Server code device_only: only the glasses may call this endpoint"
   },
@@ -3486,23 +3415,18 @@
   "@serverErrorSettingsNotFound": {
     "description": "Server code settings_not_found: this account never saved settings"
   },
-  "serverErrorPairCodeFailed": "We couldn't make a pairing code. Try again.",
   "@serverErrorPairCodeFailed": {
     "description": "Server code pair_code_failed: the pairing code could not be made"
   },
-  "serverErrorInvalidDeviceId": "We couldn't recognise these glasses. Try pairing them again.",
   "@serverErrorInvalidDeviceId": {
     "description": "Server code invalid_device_id: the device id is not 12 uppercase hex characters"
   },
-  "serverErrorInvalidPairCode": "That pairing code isn't valid. Make a new one on your phone.",
   "@serverErrorInvalidPairCode": {
     "description": "Server code invalid_pair_code: the pairing code is wrong, used, or expired"
   },
-  "serverErrorDevicePairedElsewhere": "These glasses are paired to another account. Unpair them there first.",
   "@serverErrorDevicePairedElsewhere": {
     "description": "Server code device_paired_elsewhere: the glasses belong to another account"
   },
-  "serverErrorDeviceNotFound": "We couldn't find those glasses on this account.",
   "@serverErrorDeviceNotFound": {
     "description": "Server code device_not_found: no such glasses are paired to this account"
   },
@@ -3835,19 +3759,15 @@
   "@serverErrorInvalidInput": {
     "description": "Server code invalid_input: an integration or calendar request body was missing or malformed, nothing changed"
   },
-  "glassesLinkBtOff": "Bluetooth is off",
   "@glassesLinkBtOff": {
     "description": "Status line while linking the glasses: the phone or computer has Bluetooth switched off"
   },
-  "glassesLinkBtDenied": "Bluetooth permission not granted",
   "@glassesLinkBtDenied": {
     "description": "Status line while linking the glasses: the app lacks the Bluetooth permission"
   },
-  "glassesLinkBtUnsupported": "this device doesn't support Bluetooth LE",
   "@glassesLinkBtUnsupported": {
     "description": "Status line while linking the glasses: no Bluetooth Low Energy on this device"
   },
-  "glassesLinkBtNotReady": "Bluetooth isn't ready ({state})",
   "@glassesLinkBtNotReady": {
     "description": "Status line while linking the glasses: Bluetooth is in some other state",
     "placeholders": {
@@ -3857,27 +3777,21 @@
       }
     }
   },
-  "glassesLinkScanning": "looking for the glasses…",
   "@glassesLinkScanning": {
     "description": "Status line while linking the glasses: scanning for them"
   },
-  "glassesLinkNotFound": "can't see the glasses",
   "@glassesLinkNotFound": {
     "description": "Status line while linking the glasses: the scan ended without finding them"
   },
-  "glassesLinkConnecting": "connecting…",
   "@glassesLinkConnecting": {
     "description": "Status line while linking the glasses: connecting to the one found"
   },
-  "glassesLinkLost": "disconnected, looking again…",
   "@glassesLinkLost": {
     "description": "Status line while linking the glasses: the link dropped and the scan restarts"
   },
-  "glassesLinkConnected": "connected to the glasses",
   "@glassesLinkConnected": {
     "description": "Status line while linking the glasses: linked"
   },
-  "engineVoiceUnavailable": "voice check isn't available on this phone",
   "@engineVoiceUnavailable": {
     "description": "Sent to the glasses when they ask the phone to check a voice and it cannot"
   },
@@ -4025,11 +3939,9 @@
   "@nativeActivityLoadingWhisper": {
     "description": "Computer status: loading the speech model"
   },
-  "nativeNoticeUnpaired": "The glasses aren't paired yet. Pair them from the Glasses menu (phone or computer).",
   "@nativeNoticeUnpaired": {
     "description": "Notice: the glasses are not paired"
   },
-  "nativeNoticeBoardError": "The glasses reported a problem: {detail}",
   "@nativeNoticeBoardError": {
     "description": "Notice: the glasses board reported an error, with its own detail text",
     "placeholders": {
