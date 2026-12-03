@@ -364,6 +364,13 @@ void main() {
       clock: () => DateTime(2026, 12, 2, 8, 30),
     );
 
+    test('a calendar known to be connected shows its sync button from the first frame', () {
+      when(() => calendarRepo.known).thenReturn(true);
+      final c = buildCubit();
+      expect(c.state.connected, isTrue);
+      c.close();
+    });
+
     blocTest<AgendaCubit, AgendaState>(
       'load shows cached data immediately, then fresh server data and connection status',
       setUp: () {
