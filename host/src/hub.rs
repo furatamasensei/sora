@@ -315,8 +315,13 @@ pub struct Hub {
     pair: Option<(u32, String, String)>,
 }
 
+/// The glasses are not in this release (the app's `glassesEnabled`): no Bluetooth scan for their beacon and no
+/// probing for their USB/WiFi link every 5 s.
+pub const GLASSES: bool = false;
+
 impl Hub {
     pub fn new(notify: Notify) -> Self {
+        let rssi = env_var("PRESENCE_RSSI").and_then(|v| v.parse().ok()).unwrap_or(-85.0);
         let ports = link::list_ports();
         let port = link::usb_port().unwrap_or_default();
         let mut hub = Self {
@@ -324,7 +329,7 @@ impl Hub {
             chat_state: ChatState::default(),
             chat_out: vec![],
             devices: crate::devices::watch(notify.clone()),
-            presence: Presence::spawn(notify.clone(), env_var("PRESENCE_RSSI").and_then(|v| v.parse().ok()).unwrap_or(-85.0)),
+            presence: if GLASSES { Presence::spawn(notify.clone(), rssi) } else { Presence::off(rssi) },
             ai: assistant::load_config().map(|c| assistant::Assistant::spawn(c, notify.clone())),
             notify,
             session_env: String::new(),
@@ -798,16 +803,27 @@ impl Hub {
             // the glasses' camera while they are linked and have one, then the computer's own (checked, not assumed)
             let alive = self.last_rx.is_some_and(|t| t.elapsed() < Duration::from_secs(5));
             let glasses = alive && self.info.as_ref().is_some_and(|i| i.camera_sensor.is_some());
-            let webcam = !self.devices.lock().unwrap().cameras.is_empty();
-            *a.cams.lock().unwrap() = [(glasses, "kacamata"), (webcam, "webcam")].into_iter().filter_map(|(ok, n)| ok.then_some(n)).collect();
+            // the webcam is looked up when Sora wants a photo (`camera_sources`), never polled
+            *a.cams.lock().unwrap() = if glasses { vec!["kacamata"] } else { vec![] };
         }
         let laptop: Vec<Vec<i16>> = self.laptop_mic.as_ref().map(|m| m.try_iter().collect()).unwrap_or_default();
         for s in laptop.into_iter().filter(|s| !s.is_empty()) {
             self.on_audio(ears::LAPTOP, s);
         }
-        self.watch_mic();
-        // a mic plugged in (or the first one granted) after start: open it then
-        if self.laptop_mic.is_none() && !self.devices.lock().unwrap().mics.is_empty() && self.mic_tried.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
+        // Sora isn't voice-first: the laptop mic is open only in voice mode or while recording the owner's voice
+        let wants_mic = self.voice_mode || self.enroll.is_some();
+        if !wants_mic && self.laptop_mic.is_some() {
+            self.close_laptop_mic();
+        }
+        if wants_mic {
+            self.watch_mic();
+        }
+        // asked for (or a mic plugged in / first granted while asked for): open it then
+        if wants_mic
+            && self.laptop_mic.is_none()
+            && !self.devices.lock().unwrap().mics.is_empty()
+            && self.mic_tried.is_none_or(|t| t.elapsed() > Duration::from_secs(5))
+        {
             self.open_laptop_mic();
         }
         if let Some((ear, u)) = self.pick.expire(Instant::now()) {
@@ -856,7 +872,7 @@ impl Hub {
             self.near = state;
         }
         // No cable: reach the glasses over WiFi at the address in their beacon.
-        if self.link.is_none() && !self.passive() && self.last_wifi_try.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
+        if GLASSES && self.link.is_none() && !self.passive() && self.last_wifi_try.is_none_or(|t| t.elapsed() > Duration::from_secs(5)) {
             self.last_wifi_try = Some(Instant::now());
             let usb = link::usb_port();
             // A beacon older than 5 s means the board is off: its IP is stale, don't dial it.
@@ -918,6 +934,13 @@ impl Hub {
                 self.mic_err = Some(e);
             }
         }
+    }
+
+    /// Dropping the receiver ends the capture thread (its keep-alive send fails), which closes the device.
+    fn close_laptop_mic(&mut self) {
+        self.laptop_mic = None;
+        (self.mic_peak, self.mic_window, self.mic_tried) = (None, None, None);
+        self.log("🎙 mic laptop ditutup");
     }
 
     /// Follows the system's default mic when it changes, and notices one that hears nothing at all (an empty jack):

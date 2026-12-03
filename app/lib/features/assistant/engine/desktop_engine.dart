@@ -42,7 +42,6 @@ class _UsbFeed extends PairFeed {
 List<Capability> desktopCapabilities(UiView? v, AvailabilityState bt) => [
   capability('Mikrofon', present: v?.mics.isNotEmpty ?? false),
   capability('Speaker', present: v?.speakers.isNotEmpty ?? false),
-  capability('Kamera', present: v?.cameras.isNotEmpty ?? false),
   capability(
     'Bluetooth',
     present: bt != AvailabilityState.unsupported,

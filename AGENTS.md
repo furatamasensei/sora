@@ -51,6 +51,18 @@
   bindgen) rerun whenever a plain shell and the MSVC env alternate, rebuilding everything above them each time. Rerun
   the script after a Visual Studio or Windows SDK update. Firmware (xtensa): run `~/export-esp.ps1` first, which sets
   esp-clang's `LIBCLANG_PATH` for that shell (there is no user-wide `LIBCLANG_PATH` any more).
+- **Every cargo or `flutter build/run` command an agent runs starts with these two lines** (PowerShell), or it fails
+  ~10 min in and the retry rebuilds whisper-rs-sys from scratch:
+  ```powershell
+  Remove-Item Env:LIBCLANG_PATH -ErrorAction SilentlyContinue
+  $env:Path = 'C:\Program Files (x86)\Microsoft Visual Studio8\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMakein;' + $env:Path
+  ```
+  Why (measured 2026-12-03): Claude Code is often started from a terminal that ran `~/export-esp.ps1`, so every tool
+  shell inherits esp-clang's `LIBCLANG_PATH` (process chain `bash <- claude.exe <- powershell.exe`; it is not set
+  user/machine-wide or in the profile). The cargo config sets LLVM's libclang with `force = false`, so the inherited
+  one wins and whisper-rs-sys's bindgen panics: `assertion left == right failed: "x86_64-pc-windows-msvc"`. And `cmake`
+  is not on `PATH` outside a VS developer shell: `cmake-0.1.58 ... failed to execute command: program not found`.
+  Either error in a build log means a shell skipped these lines; fix the shell, never clean `target/`.
 - Cargo must never rebuild what it already built. After a change, a second `cargo check/build/test -v` of the same
   package must print no `Dirty` line. One that does is a bug to fix at its cause (features differing between
   packages → `.config/hakari.toml` platforms + `cargo hakari generate`; an env var a build script watches; a build

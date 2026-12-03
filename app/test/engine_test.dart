@@ -166,10 +166,10 @@ void main() {
   });
 
   test('desktop_capabilities_from_view', () {
-    final c = {for (final x in desktopCapabilities(_ui(cameras: ['Webcam X']), AvailabilityState.unsupported)) x.id: x.state};
+    final c = {for (final x in desktopCapabilities(_ui(), AvailabilityState.unsupported)) x.id: x.state};
     expect(c['Mikrofon'], CapState.absent);
     expect(c['Speaker'], CapState.absent);
-    expect(c['Kamera'], CapState.ready);
+    expect(c.containsKey('Kamera'), false); // the webcam is found when Sora asks for a photo, not polled
     expect(c['Bluetooth'], CapState.absent);
     final on = {for (final x in desktopCapabilities(_ui(mics: ['default']), AvailabilityState.poweredOff)) x.id: x.state};
     expect(on['Mikrofon'], CapState.ready);
