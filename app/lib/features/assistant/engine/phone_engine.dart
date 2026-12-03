@@ -135,7 +135,7 @@ class PhoneEngine extends Engine {
     notifyListeners();
   }
 
-  // Android's permission_handler refuses a request while another is open (Crashlytics bba63a3e: "Izinkan semua"
+  // Android's permission_handler refuses a request while another is open (seen in a crash report: "Izinkan semua"
   // tapped again mid-loop); every caller (that page, its row buttons, onboarding) goes through this queue.
   late final _grantNext = oneAtATime(_grant);
 
