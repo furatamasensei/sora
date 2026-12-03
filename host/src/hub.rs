@@ -686,11 +686,9 @@ impl Hub {
         }
         // Denoised audio feeds only the meter: RNNoise also dims this mic's voice, which kept the
         // VAD (and so the wake word) from ever triggering. Whisper copes with the raw noise.
-        if self.last_audio.is_none_or(|t| t.elapsed() > Duration::from_millis(1500)) {
-            self.live.extend(self.nr.push(&s));
-            while self.live.len() > MIC_RATE as usize * 3 {
-                self.live.pop_front();
-            }
+        self.live.extend(self.nr.push(&s));
+        while self.live.len() > MIC_RATE as usize * 3 {
+            self.live.pop_front();
         }
         if self.ai.is_err() {
             return;

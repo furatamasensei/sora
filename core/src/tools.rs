@@ -30,7 +30,7 @@ pub fn specs(cfg: &Config, host: &dyn Host, installed: Option<&[String]>) -> Val
     let mut v = vec![];
     if !cams.is_empty() {
         v.push(f("lihat_kamera", "Lihat foto kamera (1600x1200) yang diambil saat pengguna selesai bicara. Hanya untuk pertanyaan tentang benda/tulisan yang sedang ditunjukkan pengguna (\"ini apa\", \"baca/terjemahkan tulisan ini\"). Jangan dipakai untuk pertanyaan umum.", none.clone()));
-        v.push(f("ambil_foto", "Ambil foto saat pengguna selesai bicara dan SIMPAN di komputer; fotonya juga dilampirkan. Pakai saat pengguna minta difoto/difotokan (\"foto ini\", \"fotoin\", \"jepret\").", none));
+        v.push(f("ambil_foto", "Ambil foto saat pengguna selesai bicara dan SIMPAN di komputer; fotonya juga dilampirkan. Pakai saat pengguna minta difoto/difotokan (\"foto ini\", \"fotoin\", \"jepret\").", none.clone()));
     }
     if screen {
         v.push(f("lihat_layar", "Layar yang sedang dilihat pengguna: layar laptop saat tool ini dipanggil, atau layar HP saat pengguna memanggil Sora lewat gestur asisten. Untuk \"ini apa\", tulisan, error atau kode yang terlihat di layar.", none));
@@ -186,7 +186,7 @@ fn screen(host: &dyn Host) -> Result<ToolOut, String> {
     if jpeg.is_empty() {
         return Err("layar ini tidak bisa dilihat".into());
     }
-    Ok(ToolOut::image(jpeg, "Tangkapan layar dilampirkan di pesan berikutnya."))
+    Ok(ToolOut { text: "Tangkapan layar dilampirkan di pesan berikutnya.".into(), image: Some(jpeg), searches: 0 })
 }
 
 /// Named lists kept on the device itself, so they work without a phone.
@@ -281,7 +281,7 @@ pub(crate) mod tests {
 
     #[test]
     fn photo_saves_with_local_time_name() {
-        let out = camera(&FakeHost::default(), true).unwrap();
+        let out = camera(&FakeHost { cams: Some(vec!["webcam"]), ..Default::default() }, true).unwrap();
         assert!(out.text.contains("/photos/IMG_20261117_031522.jpg"), "{}", out.text);
         assert!(out.image.is_some());
     }
@@ -419,10 +419,11 @@ pub(crate) mod tests {
         let names = |c: &Config| -> Vec<String> {
             specs(c, &FakeHost::default(), None).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
-        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "baca_halaman", "hitung", "daftar", "akhiri_percakapan"]);
+        // the default fake host has no camera (no glasses any more): camera tools are covered by the webcam tests
+        assert_eq!(names(&own_keys()), ["cari_tempat", "cari_web", "baca_halaman", "hitung", "daftar", "akhiri_percakapan"]);
         let mut signed_in = own_keys();
         signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
-        assert_eq!(names(&signed_in)[8..], ["kalender", "catatan", "keuangan", "hutang", "sesi_lama", "ingat"], "calendar, notes, money and memory only through the Sorarin server");
+        assert_eq!(names(&signed_in)[6..], ["kalender", "catatan", "keuangan", "hutang", "sesi_lama", "ingat"], "calendar, notes, money and memory only through the Sorarin server");
         let phone = |c: &Config| -> Vec<String> {
             let h = FakeHost { reader: true, ..Default::default() };
             specs(c, &h, None).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
