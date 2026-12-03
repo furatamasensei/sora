@@ -83,7 +83,7 @@ the repo and is gitignored.
 - **CORS** (`server/src/config/mod.rs`): every path answers preflights (`paths = ["*"]`), because no Sorarin route
   lives under the framework's default `api/*`. Origins come from `WEB_ORIGINS` (comma separated, blanks ignored);
   `WEB_ORIGINS_DEV` adds `http://localhost:<port>` and `http://127.0.0.1:<port>` only. Methods are GET/POST/PUT/
-  PATCH/DELETE/OPTIONS, allowed headers are `Authorization`, `Content-Type`, `X-Name`, `X-Timezone-Offset`,
+  PATCH/DELETE/OPTIONS, allowed headers are `Authorization`, `Content-Type`, `X-Name`, `X-Timezone-Offset`, `X-Qr-Secret`,
   exposed headers are `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, preflight cached 600 s,
   credentials off. Webhooks never carry an `Origin`, so they are unaffected.
   - Setting `WEB_ORIGINS` in the container app is required for the web client; an unset value keeps the framework's
@@ -93,10 +93,13 @@ the repo and is gitignored.
   `max-age=15552000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
   `X-Frame-Options: DENY` and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'`.
   The API serves JSON only, so default-deny is safe.
-- **Rate limits** (`server/src/routes/mod.rs`, per IP for anonymous callers, per account once signed in): sign-in
-  10/min, QR create 10/min, QR poll 60/min (the computer polls every 2 s), QR approve 20/min, pair-code creation
-  6/min, device claim 10/min. Answers 429 with `Retry-After` and the quota headers. The IP is the request's client IP;
-  behind the container app's ingress the framework's trusted-proxy handling applies.
+- **Rate limits** (`server/src/routes/mod.rs` plus `http/middleware/rate.rs`): sign-in 10/min, QR create 10/min, QR
+  poll 60/min (the computer polls every 2 s), QR approve 20/min, pair-code creation 6/min, device claim 10/min, all
+  counted per client IP; pairing-code creation and QR approval also carry a per-account counter (the framework's
+  throttle cannot see Sorarin's caller, so the account key lives in a small middleware). Answers 429 with
+  `Retry-After` and the quota headers. The IP is the request's client IP; behind the container app's ingress the
+  framework's trusted-proxy handling applies. Counts live in the cache store (per process with the default memory
+  store).
 - **Body limits**: sign-in, device claim and QR approve 8 KiB, QR create and pair-code creation 1 KiB; the global
   16 MiB and per-route limits are unchanged.
 - **Per-account isolation**: `server/tests/account_isolation_tests.rs` proves, per store, that account B cannot read
