@@ -12,6 +12,7 @@ class SessionSummary {
     required this.updated,
     required this.device,
     this.archived = false,
+    this.searchText = '',
   });
   final String id;
 
@@ -24,6 +25,9 @@ class SessionSummary {
 
   /// Hidden from the drawer, listed on the Archive page, still readable by Sora.
   final bool archived;
+
+  /// The untruncated title and the first thing said, for the search (what shows is cut to fit).
+  final String searchText;
 }
 
 class SessionsRepository {
@@ -116,6 +120,7 @@ class SessionsRepository {
           updated: (value['updated'] as num?)?.toInt() ?? started,
           device: '${value['device'] ?? ''}',
           archived: value['archived'] == true,
+          searchText: '$title $first',
         ),
       );
     }

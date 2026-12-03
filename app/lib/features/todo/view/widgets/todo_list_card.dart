@@ -52,10 +52,14 @@ class TodoListCard extends StatelessWidget {
     this.filter = const TodoFilter(),
     this.flat = false,
     this.showHandle = true,
+    this.initialTask,
   });
 
   /// The drag handle: only where the card sits in a [ReorderableListView] (a phone's single column).
   final bool showHandle;
+
+  /// A task to open as soon as the card is a page (from a search result or a reminder).
+  final List<String>? initialTask;
 
   /// The main to-do (`_inbox`): no list header, its tasks shown as top-level cards, each in the tab it belongs to.
   final bool flat;
@@ -109,6 +113,7 @@ class TodoListCard extends StatelessWidget {
       onMeta: onMeta,
       filter: filter,
       showHandle: showHandle,
+      initialTask: initialTask,
     );
     if (cubit != null) return BlocProvider.value(value: cubit!, child: card);
     return BlocProvider(
@@ -125,6 +130,7 @@ class _Card extends StatefulWidget {
     this.onMeta,
     this.filter = const TodoFilter(),
     this.showHandle = true,
+    this.initialTask,
     required this.index,
     required this.name,
     required this.items,
@@ -140,6 +146,7 @@ class _Card extends StatefulWidget {
   final String name;
   final List<TodoItem> items;
   final bool expanded, showDone, page, flat;
+  final List<String>? initialTask;
   final bool showHandle;
   final ValueChanged<TodoMeta>? onMeta;
   final TodoFilter filter;
@@ -153,6 +160,17 @@ class _Card extends StatefulWidget {
 }
 
 class _CardState extends State<_Card> {
+  @override
+  void initState() {
+    super.initState();
+    final task = widget.initialTask;
+    if (task != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openTask(task);
+      });
+    }
+  }
+
   /// The item being edited in place (by its text), if any.
   /// The item edited in place, by its path (see [TodoListCubit.changeAt]).
   String? _editPath;
@@ -598,6 +616,7 @@ class _CardState extends State<_Card> {
       tags: widget.tags,
       showDone: widget.showDone,
       onChanged: widget.onChanged,
+      task: null,
     ),
   );
 
