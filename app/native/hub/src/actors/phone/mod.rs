@@ -527,9 +527,10 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             CANCEL.store(false, Ordering::SeqCst);
             let (result, cut) = std::thread::scope(|sc| {
                 let h = sc.spawn(|| handle(&mut agent, &host, &http, &out, &mut stt, listen, u, &heard_seq));
-                // the owner verified a moment ago (voice mode, mid-talk) cuts in on their voice alone: their words over
-                // the reply score far below the threshold; an echo is caught by its transcript afterwards
-                let cut = barge_watch(m, || h.is_finished(), |pcm| owner_until.is_some_and(|t| Instant::now() < t) || owner_follow_up(pcm.to_vec(), vp.as_ref()).is_some());
+                // the owner's own turn (or one verified a moment ago) is cut on their voice alone, for the whole reply:
+                // their words over the reply score far below the threshold (measured 0.19 and 0.29 against 0.48, so a
+                // long reply could not be cut once the 20 s ran out); an echo is caught by its transcript afterwards
+                let cut = barge_watch(m, || h.is_finished(), |pcm| owner_turn || owner_until.is_some_and(|t| Instant::now() < t) || owner_follow_up(pcm.to_vec(), vp.as_ref()).is_some());
                 (h.join().unwrap_or_else(|_| Err("jawaban berhenti mendadak".into())), cut)
             });
             pending = cut;
@@ -601,6 +602,8 @@ fn barge_watch(m: &mut audio::Mic, finished: impl Fn() -> bool, owner: impl Fn(&
             log(format!("⏹ dipotong oleh suara pengguna (level balasan {:.2})", speak_level()));
         }
         if until.is_some() {
+            // the owner is talking now: the composer's wave follows their voice (it stayed flat until they stopped)
+            with_view(|w| (w.listen, w.mic_level, w.mic_speaking) = ("awake".into(), level(&chunk), v.speaking()));
             if let Some(u) = done.into_iter().next() {
                 return Some(u);
             }
@@ -646,12 +649,14 @@ fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
     let thanks = crate::actors::barge::is_thanks(&text);
     with_view(|v| (v.listen, v.activity) = ("busy".into(), "activity.thinking".into()));
     let (tts, voice) = (agent.cfg.tts.clone().filter(|_| speak && SPEAK.load(Ordering::SeqCst)), agent.cfg.voice.clone());
+    chat::hold(tts.is_some()); // spoken: the reply's text appears with her voice, not ahead of it
     let reply = agent.ask(http, host, text, &mut |line| {
         if let Some(e) = &tts {
             speech::say(http, host, out, e, &voice, line);
         }
     });
     match &reply {
+        Ok(Some(_)) if tts.is_some() => {} // shown with the voice, below
         Ok(Some(_)) => chat::done(&agent.saved_reply().unwrap_or_default()),
         Ok(None) => chat::stopped(),
         Err(e) => {
@@ -663,10 +668,9 @@ fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
         }
     }
     let reply = reply?;
-    if let Some(r) = reply {
-        if let Some(e) = &tts {
-            speech::say(http, host, out, e, &voice, &r);
-        }
+    if let (Some(r), Some(e)) = (reply, &tts) {
+        say_shown(http, host, out, e, &voice, &r);
+        chat::done(&agent.saved_reply().unwrap_or_default());
     }
     agent.save_session(http, host);
     if thanks || agent.ended {
@@ -674,6 +678,31 @@ fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
         return Ok(Listen::Idle);
     }
     Ok(Listen::Awake(Instant::now() + FOLLOW_UP_FOR))
+}
+
+/// Speaks the reply while its text appears in the chat as far as she has said it: the speaker's played bytes against
+/// the voice's own transcript marks (`speech::say_marked`). What is left shows once she stops (`chat::done`).
+fn say_shown(http: &UreqHttp, host: &PhoneHost, out: &audio::Out, e: &sora_core::Endpoint, voice: &str, spoken: &str) {
+    let shown = chat::shown_now();
+    let marks = std::sync::Mutex::new(Vec::<(usize, f32)>::new());
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|sc| {
+        sc.spawn(|| {
+            let mut last = 0;
+            while !stop.load(Ordering::Relaxed) {
+                let at = audio::played();
+                let part = marks.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|m| m.0 <= at).fold(0f32, |a, m| a.max(m.1));
+                let n = crate::actors::barge::upto(&shown, part);
+                if n > last {
+                    chat::reveal(&shown[..n]);
+                    last = n;
+                }
+                std::thread::sleep(Duration::from_millis(80));
+            }
+        });
+        speech::say_marked(http, host, out, e, voice, spoken, &mut |b, p| marks.lock().unwrap_or_else(|e| e.into_inner()).push((b, p)));
+        stop.store(true, Ordering::Relaxed);
+    });
 }
 
 /// Voice mode ends with the talk (silence, "makasih", Sora closing it): back to text mode, the mic closed.
