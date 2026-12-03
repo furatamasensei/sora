@@ -24,6 +24,8 @@ pub(super) struct PhoneHost {
 impl Host for PhoneHost {
     fn event(&self, e: Event) {
         match e {
+            // each provider call's price (after its "📤 LLM"/"📤 TTS" line): text vs voice chat costs, measured
+            Event::Usage { usd, .. } if usd > 0.0 => log(format!("💰 ${usd:.5}")),
             Event::Usage { .. } | Event::Photo(_) => {}
             Event::Reply(s) => {
                 log(format!("Sora: {s}"));
