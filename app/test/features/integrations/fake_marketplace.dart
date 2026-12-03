@@ -10,7 +10,11 @@ class MemSessions implements SessionStore {
   @override
   Future<String?> read() async => 'tok';
   @override
-  Future<void> write(String t) async {}
+  Future<String?> account() async => null;
+  @override
+  Future<int?> expiresAt() async => null;
+  @override
+  Future<void> write(String t, {String? account, int? expiresAt}) async {}
   @override
   Future<void> clear() async {}
 }

@@ -3516,6 +3516,26 @@
   "@serverErrorIntegrationFileUnknown": {
     "description": "Server code integration_file_unknown: the integration cannot read the file"
   },
+  "integrationsSummary": "{connected} of {total} tools connected",
+  "@integrationsSummary": {
+    "description": "Integrations page summary: how many of the tools are connected", "placeholders": {"connected": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "integrationsSummaryBody": "Each tool asks Google only for its own permission. Remove one any time.",
+  "@integrationsSummaryBody": {
+    "description": "Integrations page summary, under the count: each tool asks only for its own Google permission"
+  },
+  "integrationsSectionConnected": "Connected",
+  "@integrationsSectionConnected": {
+    "description": "Integrations page section heading: the installed tools"
+  },
+  "integrationsSectionAvailable": "Available",
+  "@integrationsSectionAvailable": {
+    "description": "Integrations page section heading: the tools not installed yet"
+  },
+  "integrationsReconnectBanner": "{name} needs reconnecting before Sora can use it again.",
+  "@integrationsReconnectBanner": {
+    "description": "Banner at the top of the Integrations page when a tool lost its Google permission; name is the tool (e.g. Gmail)", "placeholders": {"name": {"type": "String"}}
+  },
   "integrationsTitle": "Integrations",
   "@integrationsTitle": {
     "description": "Integrations page title and the drawer entry that opens it"
