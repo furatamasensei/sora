@@ -16,7 +16,7 @@ import 'package:sora/core/config.dart';
 import 'package:sora/l10n/l10n.dart';
 import 'package:sora/ui/voice/orb_size.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
-import 'package:sora/features/assistant/engine/assist_bridge.dart';
+import 'package:sora/features/assistant/engine/assistant_role.dart';
 import 'package:sora/ui/voice/voice_glow.dart';
 import 'package:sora/ui/voice/voice_ring.dart';
 
@@ -90,7 +90,7 @@ class _OnboardingState extends State<Onboarding> {
     _life = AppLifecycleListener(
       onResume: () async {
         if (_step == 'assistant') {
-          if (await AssistBridge.isAssistant() && mounted && _step == 'assistant') _next();
+          if (await isDefaultAssistant() && mounted && _step == 'assistant') _next();
           return;
         }
         await _engine.refreshPermissions();
@@ -140,7 +140,7 @@ class _OnboardingState extends State<Onboarding> {
     final step = _step;
     final session = context.read<AppCubit>().state.session ?? '';
     if (step == 'glasses') return; // no clip recorded for it
-    if (step == 'assistant' && await AssistBridge.isAssistant()) {
+    if (step == 'assistant' && await isDefaultAssistant()) {
       if (mounted && _step == step) _next(); // already the phone's assistant: nothing to ask
       return;
     }
@@ -267,7 +267,7 @@ class _OnboardingState extends State<Onboarding> {
           title: context.l10n.onboardingAssistantTitle,
           body: body(context.l10n.onboardingAssistantBody),
           actions: [
-            primary(context.l10n.onboardingAssistantPick, AssistBridge.openSettings),
+            primary(context.l10n.onboardingAssistantPick, openAssistantSettings),
             TextButton(onPressed: _next, child: Text(context.l10n.onboardingSkip)),
           ],
         );
