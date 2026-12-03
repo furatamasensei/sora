@@ -38,6 +38,7 @@ class _SoraAppState extends State<SoraApp> {
     finance: s.finance,
     calendar: s.calendar,
     integrations: s.integrations,
+    sessions: s.sessions,
     engine: s.engine,
     subscription: s.subscription,
     analytics: s.analytics,
