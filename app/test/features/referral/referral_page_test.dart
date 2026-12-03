@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +47,8 @@ void main() {
     );
     expect(find.text('Punya kode teman?'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'xyz789');
+    await t.ensureVisible(find.text('Simpan')); // below the fold of the 800x600 test screen
+    await t.pump();
     await t.tap(find.text('Simpan'));
     await t.pumpAndSettle();
     expect(find.text('Kode tersimpan'), findsOneWidget);
@@ -67,8 +70,18 @@ void main() {
       t,
       const ReferralInfo(code: 'ABC234', joined: 0, paid: 0, bonus: 0, canEnter: true, daysLeft: 7),
     );
+    // the test binding has no clipboard: answer the platform channel and keep what was written
+    String? copied;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await t.ensureVisible(find.text('Salin pesan undangan'));
+    await t.pump();
     await t.tap(find.text('Salin pesan undangan'));
     await t.pumpAndSettle();
     expect(find.text('Disalin'), findsOneWidget);
+    expect(copied, contains('ABC234'));
   });
 }
