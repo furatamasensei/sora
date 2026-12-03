@@ -67,9 +67,41 @@ the repo and is gitignored.
 
 ## 6. Dependencies
 
-See section 7 (filled by the dependency audit).
+- `cargo audit` is not installed in this environment and installing it needs a build, so the advisory scan was not
+  run here. `flutter pub outdated` and `flutter analyze` could not run either: the Flutter tool cannot read the SDK's
+  engine version in this sandbox ("Access is denied"). Both are left for the integrator to run at the PR gate.
+- Dependency changes made by this feature: `sha2` added to `sora-core` (pure Rust, no C/OpenSSL, safe for the
+  ESP-IDF build). No other new crate. `cargo hakari generate` must run because a workspace crate gained a dependency.
+- No dependency that pulls `openssl`/`native-tls` was added; the Android cross-compile constraints still hold.
 
 ## 7. Server
 
-Pending the server audit: CORS, security headers, rate limits, body limits, per-account isolation tests,
-constant-time secret comparisons and log review are recorded here once the server work lands.
+- **CORS** (`server/src/config/mod.rs`): every path answers preflights (`paths = ["*"]`), because no Sorarin route
+  lives under the framework's default `api/*`. Origins come from `WEB_ORIGINS` (comma separated, blanks ignored);
+  `WEB_ORIGINS_DEV` adds `http://localhost:<port>` and `http://127.0.0.1:<port>` only. Methods are GET/POST/PUT/
+  PATCH/DELETE/OPTIONS, allowed headers are `Authorization`, `Content-Type`, `X-Name`, `X-Timezone-Offset`,
+  exposed headers are `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, preflight cached 600 s,
+  credentials off. Webhooks never carry an `Origin`, so they are unaffected.
+  - Setting `WEB_ORIGINS` in the container app is required for the web client; an unset value keeps the framework's
+    "any origin" default so nothing that works today breaks. With bearer tokens (no cookies) a wildcard origin does
+    not let another site read a response without the token.
+- **Security headers** (`server/src/http/middleware/security.rs`, appended after the framework's own): HSTS
+  `max-age=15552000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `X-Frame-Options: DENY` and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'`.
+  The API serves JSON only, so default-deny is safe.
+- **Rate limits** (`server/src/routes/mod.rs`, per IP for anonymous callers, per account once signed in): sign-in
+  10/min, QR create 10/min, QR poll 60/min (the computer polls every 2 s), QR approve 20/min, pair-code creation
+  6/min, device claim 10/min. Answers 429 with `Retry-After` and the quota headers. The IP is the request's client IP;
+  behind the container app's ingress the framework's trusted-proxy handling applies.
+- **Body limits**: sign-in, device claim and QR approve 8 KiB, QR create and pair-code creation 1 KiB; the global
+  16 MiB and per-route limits are unchanged.
+- **Per-account isolation**: `server/tests/account_isolation_tests.rs` proves, per store, that account B cannot read
+  or delete account A's data and that A's data survives: settings, memos, finance, chat sessions, notes, agenda
+  (including the calendar sync offer), paired devices, attachments (download and delete), and the integrations grant,
+  its installed tools, its files and its documents. No cross-account leak was found; no handler needed changing.
+- **Constant time**: the QR login secret was compared with `!=` on two hex hashes; it now uses
+  `ring::constant_time::verify_slices_are_equal`. Other secret comparisons are database lookups by hash or are handled
+  by the framework's token decryption, which authenticate before returning data.
+- **Logs/Sentry**: no handler logs a token, a provider key or a request body; Sentry receives tracing spans and errors,
+  which carry the route path (the QR code in `/auth/qr/{code}` is short-lived and single-use) but not headers or
+  bodies. No change needed.
