@@ -98,25 +98,20 @@ pub fn load(cfg: &Config, http: &dyn Http, id: &str) -> Result<Stored, String> {
 }
 
 /// Saves the talk `id` (upsert) as active at `now`; the first save of a talk also drops the least recently active
-/// beyond `KEEP`. A talk archived in the app keeps its `archived` flag: continuing it does not unarchive it.
+/// beyond `KEEP`. A talk archived in the app stays archived: the server keeps the flag when this save leaves it out.
 #[allow(clippy::too_many_arguments)]
 pub fn save(cfg: &Config, http: &dyn Http, host: &dyn Host, id: &str, started: u64, now: u64, first: bool, title: Option<&str>, history: &[Value]) -> Result<(), String> {
     let Some(url) = sessions_url(cfg) else { return Ok(()) };
     let key = &cfg.llm.key;
-    // PUT replaces the whole object, and stale() needs the same map: read it once, before writing.
-    let all = crate::finance::call(http, &url, key, "GET", None)?;
     let mut update = Map::new();
     if first {
-        for old in stale(&all, id) {
+        for old in stale(&crate::finance::call(http, &url, key, "GET", None)?, id) {
             update.insert(old, Value::Null);
         }
     }
     let mut talk = json!({"started": started, "updated": now, "device": host.device(), "turns": turns(history)});
     if let Some(t) = title {
         talk["title"] = json!(t);
-    }
-    if all.get(id).is_some_and(|s| s["archived"].as_bool() == Some(true)) {
-        talk["archived"] = json!(true);
     }
     update.insert(id.into(), talk);
     crate::finance::call(http, &url, key, "PUT", Some(&Value::Object(update))).map(|_| ())
@@ -184,7 +179,7 @@ mod tests {
     use crate::tools::tests::{own_keys, FakeHost};
     use std::sync::Mutex;
 
-    /// The server's `/sessions`: an object merged per id, `null` deletes.
+    /// The server's `/sessions`: an object merged per id, `null` deletes, an archived flag kept.
     #[derive(Default)]
     struct Srv(Mutex<Map<String, Value>>);
 
@@ -195,10 +190,14 @@ mod tests {
             let mut m = self.0.lock().unwrap();
             if method == "PUT" {
                 let Value::Object(u) = serde_json::from_slice(body).unwrap() else { panic!() };
-                for (k, v) in u {
+                for (k, mut v) in u {
                     if v.is_null() {
                         m.remove(&k);
                     } else {
+                        // the server keeps an archived flag a save leaves out (sorarin accounts::keep_archived)
+                        if v.get("archived").is_none() && m.get(&k).is_some_and(|o| o["archived"] == true) {
+                            v["archived"] = json!(true);
+                        }
                         m.insert(k, v);
                     }
                 }
