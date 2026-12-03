@@ -95,7 +95,11 @@ class _OnboardingState extends State<Onboarding> {
         if (mounted && _engine.permissions[_step] == true) _next();
       },
     );
-    _enter();
+    // after initState: the welcome clip looks up the locale, which throws inside initState (debug), and the throw
+    // was swallowed as a missing clip, so the first page stayed silent
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _enter();
+    });
   }
 
   void _onView() {
