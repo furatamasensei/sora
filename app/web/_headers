@@ -5,6 +5,6 @@
   # A browser tab has no voice and no location to hand out: nothing in the page may ask for them.
   Permissions-Policy: microphone=(), geolocation=()
 
-# The engine and its wasm are content-addressed and never change under the same name.
+# The service worker decides what to update: never let the browser cache it.
 /flutter_service_worker.js
   Cache-Control: no-cache
