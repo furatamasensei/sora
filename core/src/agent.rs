@@ -571,7 +571,7 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
     /// earlier step makes). None = fine, or the tabs could not be read (the steps then report their own errors).
     fn missing_tab(&self, http: &dyn Http, host: &dyn Host, calls: &[(String, Value)]) -> Option<String> {
         let mut tabs: std::collections::HashMap<String, Vec<String>> = Default::default();
-        for (name, args) in calls.iter().filter(|(n, _)| n == "sheets_batch") {
+        for (_, args) in calls.iter().filter(|(n, _)| n == "sheets_batch") {
             let id = args["id"].as_str()?;
             if !tabs.contains_key(id) {
                 let open = crate::integrations::run(&self.cfg, http, host, "sheets_open", &json!({"url": id})).ok()?;
