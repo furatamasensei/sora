@@ -92,12 +92,21 @@ class WebChat implements ChatTransport {
 
   ChatEvent _failed(String code) => ChatEvent(kind: 'failed', session: 'web', id: _reply, text: code, turns: '');
 
-  /// The server's refusal in the app's words (`nativeText` renders these codes).
-  String _refusal(ApiResponse r) => switch ((r.data is Map ? (r.data! as Map)['code'] : null)) {
-    'subscription_inactive' => 'error.subscription',
-    'quota_exceeded' => 'error.quota',
-    _ => 'error.chatFailed',
-  };
+  /// The server's refusal in the app's words (`nativeText` renders these codes). The reply is asked as text, so a
+  /// refusal's JSON body arrives as a string.
+  String _refusal(ApiResponse r) {
+    var body = r.data;
+    if (body is String) {
+      try {
+        body = jsonDecode(body);
+      } catch (_) {}
+    }
+    return switch (body is Map ? body['code'] : null) {
+      'subscription_inactive' => 'error.subscription',
+      'quota_exceeded' => 'error.quota',
+      _ => 'error.chatFailed',
+    };
+  }
 
   void _emit(ChatEvent e) {
     if (!_events.isClosed) _events.add(e);
