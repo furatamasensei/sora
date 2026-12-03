@@ -54,6 +54,8 @@ the repo and is gitignored.
   the speech-recognition service must be exported because the OS binds them (each is guarded by its platform
   permission). The foreground service and both notification receivers are `exported="false"`. Nothing was exported
   that does not have to be.
+- A rooted phone or an emulator only writes a log line (`MainActivity.warnIfUnusualDevice`); nothing blocks or nags the
+  owner.
 - Note: `INTERNET` reaches the release manifest through `google_sign_in_android`'s manifest rather than ours; it
   works today but is not under this repo's control.
 
