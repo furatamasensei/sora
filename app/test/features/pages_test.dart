@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sora/features/notes/view/widgets/note_image.dart';
 import 'package:sora/app/flutter_material.dart';
+import 'package:sora/app/theme.dart';
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/agenda/view/agenda_page.dart';
@@ -79,6 +80,7 @@ Future<Store> pump(WidgetTester t, String start, {Store? store}) async {
         localizationsDelegates: flutterMaterialDelegates,
         supportedLocales: appLocales,
         locale: const Locale('id'),
+        theme: lightTheme,
         builder: (c, child) => withFlutterMaterial(c, child!),
       ),
     ),
@@ -124,7 +126,10 @@ void main() {
   testWidgets('notes: write a new one, it shows in the list and on the server', (t) async {
     final store = await pump(t, '/notes');
     expect(find.text('Rapat'), findsOneWidget);
-    await t.tap(find.byTooltip('Catatan baru'));
+    // the add button opens to a new note or a new folder
+    await t.tap(find.byTooltip('Tambah'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Catatan baru'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).at(0), 'Belanja bulanan');
     // the body is a formatted editor, saved as markdown
@@ -137,13 +142,13 @@ void main() {
     t.widget<QuillEditor>(find.byType(QuillEditor)).controller.updateSelection(const TextSelection(baseOffset: 0, extentOffset: 5), ChangeSource.local);
     await t.pump();
     // heading picker first in the scrolling formats; undo and redo fixed on the right, outside them
-    expect(t.getTopLeft(find.text('Normal')).dx, lessThan(t.getTopLeft(find.byTooltip('Bold')).dx));
+    expect(t.getTopLeft(find.text('Normal')).dx, lessThan(t.getTopLeft(find.byTooltip('Tebal')).dx));
     final screen = t.view.physicalSize.width / t.view.devicePixelRatio;
     expect(t.getTopRight(find.byTooltip('Redo')).dx, greaterThan(screen - 60));
     expect(t.getTopRight(find.byTooltip('Undo')).dx, lessThanOrEqualTo(t.getTopLeft(find.byTooltip('Redo')).dx));
     expect(t.getTopRight(find.byType(SingleChildScrollView).last).dx, lessThanOrEqualTo(t.getTopLeft(find.byTooltip('Undo')).dx));
     // an active format is a coloured icon, not a filled button
-    final bold = t.widget<fm.IconButton>(find.descendant(of: find.byTooltip('Bold'), matching: find.byType(fm.IconButton)));
+    final bold = t.widget<fm.IconButton>(find.descendant(of: find.byTooltip('Tebal'), matching: find.byType(fm.IconButton)));
     expect(bold.style?.backgroundColor?.resolve({}), Colors.transparent);
     expect(bold.style?.foregroundColor?.resolve({}), isNot(Colors.transparent));
     t.state<QuillRawEditorState>(find.byType(QuillRawEditor)).showToolbar();
@@ -159,7 +164,10 @@ void main() {
 
   testWidgets('notes: an image in a note is saved as an attachment line and shows on its card', (t) async {
     final store = await pump(t, '/notes');
-    await t.tap(find.byTooltip('Catatan baru'));
+    // the add button opens to a new note or a new folder
+    await t.tap(find.byTooltip('Tambah'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Catatan baru'));
     await t.pumpAndSettle();
     expect(find.byTooltip('Gambar'), findsOneWidget);
     await t.enterText(find.byType(TextField).at(0), 'Foto');
@@ -241,10 +249,11 @@ void main() {
     await t.tap(find.byTooltip('Filter'));
     await t.pumpAndSettle();
     // Material's chip at its default size, in the to-do look: a pill without a border, the to-do fills
-    final chip = t.widget<FilterChip>(find.widgetWithText(FilterChip, 'Terlambat'));
-    expect(chip.shape, isA<StadiumBorder>());
-    expect(chip.side, BorderSide.none);
-    expect(chip.showCheckmark, isFalse);
+    // the look comes from the app theme's chipTheme (one chip look app-wide), not per-chip overrides
+    final chips = Theme.of(t.element(find.widgetWithText(FilterChip, 'Terlambat'))).chipTheme;
+    expect(chips.shape, isA<StadiumBorder>());
+    expect(chips.side, BorderSide.none);
+    expect(chips.showCheckmark, isFalse);
     for (final who in ['Saya', 'Sora']) {
       expect(find.descendant(of: find.widgetWithText(FilterChip, who), matching: find.byType(CreatorAvatar)), findsOneWidget, reason: who);
     }
