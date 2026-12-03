@@ -82,7 +82,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
        super(const SubscribeState()) {
     _sub = _store?.purchases.listen(_purchased);
     _notBought = _store?.notBought.listen((cancelled) {
-      if (!isClosed && !cancelled) emit(state.copyWith(error: SubscribeError.purchaseFailed));
+      if (!isClosed) emit(_idle(error: cancelled ? null : SubscribeError.purchaseFailed));
     });
   }
 
@@ -105,6 +105,20 @@ class SubscribeCubit extends Cubit<SubscribeState> {
 
   /// Android (Play) vs a computer (hosted checkout); the page hides "Restore purchase" without a store.
   bool get hasStore => _store != null;
+
+  /// An action starts: buttons off, the last reason cleared; the price, plans and choices stay.
+  SubscribeState get _busy =>
+      SubscribeState(price: state.price, options: state.options, provider: state.provider, tier: state.tier, busy: true);
+
+  /// An action ended without opening the app: buttons back, with its reason (none when the buyer just closed it).
+  SubscribeState _idle({SubscribeError? error, ApiResponse? refusal}) => SubscribeState(
+    price: state.price,
+    options: state.options,
+    provider: state.provider,
+    tier: state.tier,
+    error: error,
+    refusal: refusal,
+  );
 
   static Future<bool> _openInBrowser(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
@@ -156,10 +170,10 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     final id = await _repo.accountId();
     final store = _store;
     if (id == null) return;
-    emit(state.copyWith(busy: true));
+    emit(_busy);
     _analytics.event('subscribe_start');
     if (!await store.buy(id, _product(state.tier ?? 'pro')) && !isClosed) {
-      emit(state.copyWith(error: SubscribeError.play));
+      emit(_idle(error: SubscribeError.play));
     }
   }
 
@@ -167,14 +181,14 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   Future<void> _buyExternal() async {
     final provider = state.provider;
     if (provider == null) return;
-    emit(state.copyWith(busy: true));
+    emit(_busy);
     _analytics.event('subscribe_start');
     final Checkout checkout;
     try {
       checkout = await _repo.checkoutSubscription(provider, tier: state.tier);
     } on SubscriptionError catch (e) {
       _analytics.event('subscribe_failed');
-      if (!isClosed) emit(state.copyWith(refusal: e.response));
+      if (!isClosed) emit(_idle(refusal: e.response));
       return;
     }
     var opened = false;
@@ -186,10 +200,10 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     if (isClosed) return;
     if (!opened) {
       _analytics.event('subscribe_failed');
-      emit(state.copyWith(error: SubscribeError.browser));
+      emit(_idle(error: SubscribeError.browser));
       return;
     }
-    emit(state.copyWith(waiting: true));
+    emit(SubscribeState(price: state.price, options: state.options, provider: state.provider, tier: state.tier, waiting: true));
     _startPolling();
   }
   void _startPolling() {
@@ -214,14 +228,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
       }
       if (DateTime.now().isAfter(deadline)) {
         timer.cancel();
-        emit(
-          SubscribeState(
-            price: state.price,
-            options: state.options,
-            provider: state.provider,
-            error: SubscribeError.notActive,
-          ),
-        );
+        emit(_idle(error: SubscribeError.notActive));
       }
     });
   }
@@ -229,7 +236,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   Future<void> restore() async {
     final store = _store;
     if (store == null) return;
-    emit(state.copyWith(busy: true));
+    emit(_busy);
     _analytics.event('subscribe_restore');
     // a purchase found goes on through _purchased, which ends the wait; nothing found would leave the buttons off
     SubscribeError error;
@@ -239,27 +246,27 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     } catch (_) {
       error = SubscribeError.play;
     }
-    if (!isClosed) emit(state.copyWith(error: error));
+    if (!isClosed) emit(_idle(error: error));
   }
 
   /// No provider usable right now: ask the account again (it may have been bought on another device).
   Future<void> check() async {
-    emit(state.copyWith(busy: true));
+    emit(_busy);
     final q = await _repo.quota();
     if (q?.active == true && (state.tier == null || q!.tier == state.tier)) return onActive();
     if (!isClosed) {
-      emit(state.copyWith(error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive));
+      emit(_idle(error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive));
     }
   }
 
   Future<void> _purchased(StorePurchase p) async {
-    emit(state.copyWith(busy: true));
+    emit(_busy);
     try {
       final q = await _repo.verify(p.token, p.product);
       // a Free account is always active: a purchase only counts when it opened a paid plan
       if (!q.active || q.tier == 'free') {
         _analytics.event('subscribe_failed');
-        if (!isClosed) emit(state.copyWith(error: SubscribeError.notActive));
+        if (!isClosed) emit(_idle(error: SubscribeError.notActive));
         return;
       }
       await p.complete();
@@ -267,7 +274,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
       await onActive();
     } on SubscriptionError catch (e) {
       _analytics.event('subscribe_failed');
-      if (!isClosed) emit(state.copyWith(refusal: e.response));
+      if (!isClosed) emit(_idle(refusal: e.response));
     }
   }
 

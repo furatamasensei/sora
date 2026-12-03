@@ -233,16 +233,22 @@ class _Plans extends StatelessWidget {
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, box) {
-        final wide = box.maxWidth >= 520;
-        final width = wide ? (box.maxWidth - 3 * 8) / 4 : (box.maxWidth - 8) / 2;
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [for (final offer in options.tiers) SizedBox(width: width, child: card(offer))],
-        );
-      },
+    // two per row: the page is at most 560 wide, and SliverFillRemaining measures intrinsic height, which a
+    // LayoutBuilder cannot give
+    final tiers = options.tiers;
+    return Column(
+      spacing: 8,
+      children: [
+        for (var i = 0; i < tiers.length; i += 2)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Expanded(child: card(tiers[i])),
+              Expanded(child: i + 1 < tiers.length ? card(tiers[i + 1]) : const SizedBox()),
+            ],
+          ),
+      ],
     );
   }
 }
