@@ -610,6 +610,8 @@
   "onboardingVoiceTitle": "あなたの声を覚えさせてください",
   "onboardingVoiceListen": "まずはSoraの声を聞いてください。",
   "onboardingVoiceRecord": "{step}/{total}回目：次のことばを話してください",
+  "enrollErrorMismatch": "ことばが違いました。もう一度話してください。",
+  "enrollErrorFailed": "録音がサーバーに届きませんでした。接続を確認して、もう一度話してください。",
   "onboardingAssistantTitle": "Soraを既定のアシスタントに",
   "onboardingAssistantBody": "あとは電源ボタンを長押し（または画面下の角からスワイプ）すれば、どのアプリでも画面の内容について聞けます。",
   "onboardingAssistantPick": "Soraを選ぶ",

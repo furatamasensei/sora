@@ -18,6 +18,7 @@ class SoraView {
     required this.enrollStep,
     required this.enrollTotal,
     required this.enrollLine,
+    this.enrollError = '',
     required this.aiMissing,
     required this.aiHint,
     required this.activity,
@@ -45,6 +46,16 @@ class SoraView {
   final bool ear;
   final int enrollStep, enrollTotal;
   final String enrollLine;
+
+  /// The last voice-setup take didn't count: '', 'mismatch' or 'failed' (phone only so far).
+  final String enrollError;
+
+  /// [enrollError] as the sentence the voice setup shows ('' = none).
+  String get enrollErrorText => switch (enrollError) {
+    'mismatch' => engineTexts.enrollErrorMismatch,
+    'failed' => engineTexts.enrollErrorFailed,
+    _ => '',
+  };
   final List<String> aiMissing;
 
   /// The whole sentence the home page shows while `aiMissing` isn't empty.
@@ -72,6 +83,7 @@ class SoraView {
     enrollStep: v.enrollStep,
     enrollTotal: v.enrollTotal,
     enrollLine: v.enrollLine,
+    enrollError: v.enrollError,
     aiMissing: v.aiMissing,
     aiHint: engineTexts.engineAiMissingPhone(v.aiMissing.join(', ')),
     activity: v.activity,

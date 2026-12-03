@@ -42,13 +42,16 @@ pub(super) fn owner_audio(pcm: Vec<i16>, vp: Option<&Voiceprint>) -> Option<Vec<
 }
 
 
-/// One voice-setup take: it counts only if it says the line on screen (like the desktop's).
-pub(super) fn enroll_take(http: &UreqHttp, stt: &sora_core::Endpoint, line: &str, pcm: &[i16], seq: &AtomicU32) -> Result<Vec<f32>, String> {
-    let heard = speech::transcribe(http, stt, pcm, Some(line))?;
+/// One voice-setup take: it counts only if it says the line on screen (like the desktop's). The error is the
+/// screen's code (`PhoneView::enroll_error`) and the log line.
+pub(super) fn enroll_take(http: &UreqHttp, stt: &sora_core::Endpoint, line: &str, pcm: &[i16], seq: &AtomicU32) -> Result<Vec<f32>, (&'static str, String)> {
+    let failed = |e: String| ("failed", format!("rekam suara gagal: {e}"));
+    let heard = speech::transcribe(http, stt, pcm, Some(line)).map_err(failed)?;
     set_heard(&heard, seq);
     if !sora_core::text::said(&heard, line) {
-        return Err(format!("rekam suara: dengar \"{heard}\", bukan \"{line}\" → ulangi"));
+        return Err(("mismatch", format!("rekam suara: dengar \"{heard}\", bukan \"{line}\" → ulangi")));
     }
-    MODEL_READY.get().ok_or("model suara belum siap, ulangi sebentar lagi")?.lock().map_err(|e| e.to_string())?.embed(pcm)
+    let model = MODEL_READY.get().ok_or_else(|| failed("model suara belum siap".into()))?;
+    model.lock().map_err(|e| failed(e.to_string()))?.embed(pcm).map_err(failed)
 }
 

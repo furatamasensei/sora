@@ -450,8 +450,14 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         for u in cut_in.into_iter().chain(done) {
             if let Some(takes) = enroll.as_mut() {
                 match enroll_take(&http, &stt_ep, &lines[takes.len().min(ENROLL_TAKES - 1)], &u.pcm, &heard_seq) {
-                    Ok(e) => takes.push(e),
-                    Err(e) => log(e),
+                    Ok(e) => {
+                        takes.push(e);
+                        with_view(|v| v.enroll_error.clear());
+                    }
+                    Err((code, e)) => {
+                        log(e);
+                        with_view(|v| v.enroll_error = code.into());
+                    }
                 }
                 if takes.len() == ENROLL_TAKES {
                     let p = Voiceprint::enroll(takes);

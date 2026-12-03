@@ -610,6 +610,8 @@
   "onboardingVoiceTitle": "Vamos conhecer sua voz",
   "onboardingVoiceListen": "Ouça a Sora primeiro.",
   "onboardingVoiceRecord": "Gravando {step} de {total}: diga",
+  "enrollErrorMismatch": "Não era a frase. Diga de novo.",
+  "enrollErrorFailed": "A gravação não chegou ao servidor. Verifique a conexão e diga de novo.",
   "onboardingAssistantTitle": "Defina a Sora como assistente padrão",
   "onboardingAssistantBody": "Depois segure o botão de energia (ou deslize do canto de baixo) em qualquer app e pergunte sobre o que está na tela.",
   "onboardingAssistantPick": "Escolher a Sora",

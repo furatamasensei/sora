@@ -26,6 +26,8 @@ class EnrollView extends StatelessWidget {
             if (state.showHeard) Transcript(v.heard, v.heardId),
             Text(context.l10n.shellEnrollStep(v.enrollStep, v.enrollTotal), style: t.bodyLarge, textAlign: TextAlign.center),
             Text('"${v.enrollLine}"', style: t.titleLarge, textAlign: TextAlign.center),
+            if (v.enrollErrorText.isNotEmpty)
+              Text(v.enrollErrorText, style: t.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
             if (!v.ear) Text(context.l10n.shellEnrollMic, style: t.bodySmall, textAlign: TextAlign.center),
           ],
         ),

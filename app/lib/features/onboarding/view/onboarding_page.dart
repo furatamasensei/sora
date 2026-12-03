@@ -250,6 +250,8 @@ class _OnboardingState extends State<Onboarding> {
                     : context.l10n.onboardingVoiceListen,
               ),
               if (recording) Text('"${v.enrollLine}"', style: t.titleLarge, textAlign: TextAlign.center),
+              if (recording && v.enrollErrorText.isNotEmpty)
+                Text(v.enrollErrorText, style: t.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
             ],
           ),
           actions: const [],

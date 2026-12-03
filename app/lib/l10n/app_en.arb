@@ -2879,6 +2879,14 @@
       }
     }
   },
+  "enrollErrorMismatch": "That wasn't the line. Say it again.",
+  "@enrollErrorMismatch": {
+    "description": "Voice setup: the take said something other than the line on screen"
+  },
+  "enrollErrorFailed": "The recording didn't reach the server. Check the connection and say it again.",
+  "@enrollErrorFailed": {
+    "description": "Voice setup: the take could not be transcribed (network, server or session)"
+  },
   "onboardingAssistantTitle": "Make Sora your default assistant",
   "@onboardingAssistantTitle": {
     "description": "Onboarding step: make Sora the phone's assistant"
@@ -3518,7 +3526,15 @@
   },
   "integrationsSummary": "{connected} of {total} tools connected",
   "@integrationsSummary": {
-    "description": "Integrations page summary: how many of the tools are connected", "placeholders": {"connected": {"type": "int"}, "total": {"type": "int"}}
+    "description": "Integrations page summary: how many of the tools are connected",
+    "placeholders": {
+      "connected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   },
   "integrationsSummaryBody": "Each tool asks Google only for its own permission. Remove one any time.",
   "@integrationsSummaryBody": {
@@ -3534,7 +3550,12 @@
   },
   "integrationsReconnectBanner": "{name} needs reconnecting before Sora can use it again.",
   "@integrationsReconnectBanner": {
-    "description": "Banner at the top of the Integrations page when a tool lost its Google permission; name is the tool (e.g. Gmail)", "placeholders": {"name": {"type": "String"}}
+    "description": "Banner at the top of the Integrations page when a tool lost its Google permission; name is the tool (e.g. Gmail)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "integrationsTitle": "Integrations",
   "@integrationsTitle": {

@@ -610,6 +610,8 @@
   "onboardingVoiceTitle": "Kenalan dengan suaramu",
   "onboardingVoiceListen": "Dengarkan Sora dulu, ya.",
   "onboardingVoiceRecord": "Rekam {step}/{total}: ucapkan",
+  "enrollErrorMismatch": "Kalimatnya belum pas. Ucapkan lagi.",
+  "enrollErrorFailed": "Rekaman tidak sampai ke server. Cek koneksi, lalu ucapkan lagi.",
   "onboardingAssistantTitle": "Jadikan Sora asisten default",
   "onboardingAssistantBody": "Lalu tahan tombol power (atau usap dari sudut bawah) di app mana pun, dan tanya tentang yang ada di layar.",
   "onboardingAssistantPick": "Pilih Sora",
