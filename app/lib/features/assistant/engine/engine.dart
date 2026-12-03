@@ -35,10 +35,14 @@ abstract class Engine extends ChangeNotifier {
 
   /// A new snapshot from Rust (~10×/s).
   @protected
-  void publish(SoraView v) {
+  /// [levelsOnly]: the snapshot differs from the last only in its audio levels. Those are pulled every frame
+  /// (micLevel, voiceLevel), so listeners aren't told: the hub sends ~10 snapshots/s, and rebuilding every page
+  /// reading the engine for each kept the idle app busy (measured: ~11 builds/s at idle).
+  void publish(SoraView v, {bool levelsOnly = false}) {
     if (v.speakLevel > 0.02) _spoke = DateTime.now();
     final old = _view;
     final changed = v.heard.isNotEmpty && (old == null || v.heard != old.heard || v.heardId != old.heardId);
+    final wasShowing = _showHeard;
     if (changed || (_showHeard && v.userVoice)) {
       _showHeard = true;
       _hideHeard?.cancel();
@@ -48,8 +52,12 @@ abstract class Engine extends ChangeNotifier {
       });
     }
     _view = v;
+    if (levelsOnly && !changed && wasShowing == _showHeard && speaking == _toldSpeaking) return;
+    _toldSpeaking = speaking;
     notifyListeners();
   }
+
+  bool _toldSpeaking = false;
 
   /// Her reply is audible, or was within 0.8 s (through the pauses between words).
   bool get speaking => DateTime.now().difference(_spoke) < const Duration(milliseconds: 800);

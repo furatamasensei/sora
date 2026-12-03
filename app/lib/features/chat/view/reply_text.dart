@@ -1,5 +1,6 @@
 // Sora's replies are light markdown (paragraphs, lists, bold, inline code, links): drawn as rich text, parsed once per
-// text change (a streaming reply re-parses only itself). A ```openui block under the text is drawn as UI.
+// text change (a streaming reply re-parses only itself). A ```openui block under the text is drawn as UI, and a
+// ```plan / ```file block as its card.
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 
@@ -15,21 +16,52 @@ import '../openui/openui_view.dart';
   return (text.trim(), j < 0 ? after : after.substring(0, j));
 }
 
+/// The reply's text and every block under it. A plan or file block without its closing fence is still arriving:
+/// it is left out until it is complete (the UI block keeps its streaming source, as before).
+({String text, String? ui, String? plan, String? file}) splitReply(String t) {
+  var text = t;
+  String? plan, file;
+  for (final name in const ['plan', 'file']) {
+    final tag = '```$name';
+    final i = text.indexOf(tag);
+    if (i < 0) continue;
+    final after = text.substring(i + tag.length);
+    final j = after.indexOf('```');
+    text = j < 0 ? text.substring(0, i) : text.substring(0, i) + after.substring(j + 3);
+    if (j < 0) continue;
+    final body = after.substring(0, j);
+    if (name == 'plan') {
+      plan = body;
+    } else {
+      file = body;
+    }
+  }
+  final (plain, ui) = splitUi(text);
+  // the blocks sit after the prose: the blank lines before them are not part of the text
+  return (text: plain.trimRight(), ui: ui, plan: plan, file: file);
+}
+
 class ReplyText extends StatefulWidget {
-  const ReplyText(this.text, {super.key, this.style, this.onAction});
+  const ReplyText(this.text, {super.key, this.style, this.onAction, this.planBuilder, this.fileBuilder});
   final String text;
   final TextStyle? style;
 
   /// What the UI block's buttons, chips and forms ask (null = the block is not drawn).
   final OuAction? onAction;
 
+  /// Draws a ```plan block (null = not drawn here).
+  final Widget? Function(String json)? planBuilder;
+
+  /// Draws a ```file block (null = not drawn here).
+  final Widget? Function(String json)? fileBuilder;
+
   @override
   State<ReplyText> createState() => _ReplyTextState();
 }
 
 class _ReplyTextState extends State<ReplyText> {
-  late var _split = splitUi(widget.text);
-  late List<md.Node> _nodes = _parse(_split.$1);
+  late var _split = splitReply(widget.text);
+  late List<md.Node> _nodes = _parse(_split.text);
 
   // encodeHtml off: drawn as text, so "&" stays "&" (it showed as "&amp;", seen)
   static List<md.Node> _parse(String t) =>
@@ -39,16 +71,20 @@ class _ReplyTextState extends State<ReplyText> {
   void didUpdateWidget(ReplyText old) {
     super.didUpdateWidget(old);
     if (old.text != widget.text) {
-      final was = _split.$1;
-      _split = splitUi(widget.text);
-      if (_split.$1 != was) _nodes = _parse(_split.$1);
+      final was = _split.text;
+      _split = splitReply(widget.text);
+      if (_split.text != was) _nodes = _parse(_split.text);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final base = widget.style ?? DefaultTextStyle.of(context).style;
-    final ui = _split.$2;
+    final ui = _split.ui;
+    final plan = _split.plan;
+    final file = _split.file;
+    final planCard = plan == null ? null : widget.planBuilder?.call(plan);
+    final fileCard = file == null ? null : widget.fileBuilder?.call(file);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -67,6 +103,8 @@ class _ReplyTextState extends State<ReplyText> {
             // no closing fence after the block yet: still arriving
             streaming: !widget.text.substring(widget.text.indexOf('```openui') + 9).contains('```'),
           ),
+        if (planCard != null) KeyedSubtree(key: ValueKey('plan-$plan'), child: planCard),
+        if (fileCard != null) KeyedSubtree(key: ValueKey('file-$file'), child: fileCard),
       ],
     );
   }

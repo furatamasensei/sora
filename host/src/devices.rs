@@ -12,7 +12,8 @@ pub struct Devices {
 
 /// One look at the hardware now. A backend that fails (no sound server, no video driver) counts as "none".
 pub fn probe() -> Devices {
-    Devices { mics: audio_names(true), speakers: audio_names(false), cameras: camera_names() }
+    // cameras are not polled: nothing needs them listed; `camera_names` looks them up when Sora wants a photo
+    Devices { mics: audio_names(true), speakers: audio_names(false), cameras: vec![] }
 }
 
 /// The system's default input/output, as the OS chose it. Listing every device instead opened each ALSA PCM in
@@ -26,7 +27,7 @@ fn audio_names(input: bool) -> Vec<String> {
     dev.filter(usable).and_then(|d| d.name().ok()).into_iter().collect()
 }
 
-fn camera_names() -> Vec<String> {
+pub fn camera_names() -> Vec<String> {
     let mut names: Vec<String> = nokhwa::query(nokhwa::utils::ApiBackend::Auto).map(|c| c.iter().map(|i| i.human_name()).collect()).unwrap_or_default();
     names.dedup(); // one webcam can show up as two video nodes (measured: the same name twice)
     names

@@ -5,6 +5,8 @@
 pub mod aec;
 pub mod calendar;
 pub mod agent;
+pub mod calc;
+pub mod check;
 pub mod attachments;
 pub mod claim;
 pub mod config;

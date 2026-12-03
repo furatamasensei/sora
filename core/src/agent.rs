@@ -21,7 +21,7 @@ pub const SCRUBBED: &str = "[isi lampiran tidak disimpan; panggil baca_lampiran 
 fn allowed_while_tainted(name: &str, args: &Value) -> bool {
     let act = args["action"].as_str().unwrap_or("");
     match name {
-        crate::attachments::TOOL | "cari_web" | "cari_tempat" | END | crate::sessions::TOOL => true,
+        crate::attachments::TOOL | "cari_web" | "cari_tempat" | "hitung" | END | crate::sessions::TOOL => true,
         "daftar" => matches!(act, "add" | "show" | "check" | "uncheck" | "reorder" | "all_lists" | "all_tags"),
         "kalender" => act == "list",
         "catatan" => matches!(act, "list" | "search" | "show"),
@@ -73,6 +73,45 @@ pub fn activity(tool: &str) -> &'static str {
         "browser_kembali" => "activity.back",
         _ => "activity.working",
     }
+}
+
+/// The phase line of an integration step (specs/012 contracts/core-and-app.md): `activity.integration.<tool>.<phase>`
+/// with `|<file name>` when known. None for tools that are not an integration.
+pub fn phase(tool: &str, phase: &str, file: Option<&str>) -> String {
+    match file.map(str::trim).filter(|f| !f.is_empty()) {
+        Some(f) => format!("activity.integration.{tool}.{phase}|{f}"),
+        None => format!("activity.integration.{tool}.{phase}"),
+    }
+}
+
+/// Words that answer a waiting plan by voice (the whole utterance, any case, punctuation ignored).
+fn plan_answer_word(text: &str) -> Option<bool> {
+    let t: String = text.to_lowercase().chars().filter(|c| c.is_alphanumeric() || c.is_whitespace()).collect();
+    match t.split_whitespace().collect::<Vec<_>>().join(" ").as_str() {
+        "ya" | "iya" | "yes" | "oke" | "ok" | "okay" | "konfirmasi" | "lanjut" | "lanjutkan" | "boleh" | "gas" | "ya lanjut" | "oke lanjut" => Some(true),
+        "batal" | "batalkan" | "jangan" | "nggak" | "enggak" | "gak" | "ga" | "tidak" | "no" | "cancel" | "nggak jadi" | "gak jadi" => Some(false),
+        _ => None,
+    }
+}
+
+/// The card's answer, `[[plan:<id>:ok]]` or `[[plan:<id>:no]]`, as (id, ok); the whole message only.
+fn plan_marker(text: &str) -> Option<(String, bool)> {
+    let inner = text.trim().strip_prefix("[[plan:")?.strip_suffix("]]")?;
+    let (id, ans) = inner.rsplit_once(':')?;
+    let ok = match ans {
+        "ok" => true,
+        "no" => false,
+        _ => return None,
+    };
+    (!id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric())).then(|| (id.to_string(), ok))
+}
+
+/// A plan the owner has not answered yet (data-model.md Plan): its calls run only on `answer_plan(id, true)`.
+struct Plan {
+    id: String,
+    tool: String,
+    file: Option<String>,
+    calls: Vec<(String, Value)>,
 }
 
 /// Utterance heard while idle: is it the wake word, alone or followed by a command in one breath?
@@ -159,10 +198,12 @@ pub struct Agent {
     title: Option<String>,
     /// The Google tools the account installed (GET /integrations), fetched once a session and after a 409.
     installed: Option<Vec<String>>,
-    /// Count of the user's own messages: a draft may be sent only after a newer one (see `send_blocked`).
-    user_turns: u64,
-    /// The last `gmail_draft` id and the `user_turns` it was made in.
-    draft: Option<(String, u64)>,
+    /// The plan shown and not answered yet; any other user turn expires it (FR-005: it runs once, or never).
+    plan: Option<Plan>,
+    /// File names by Google id, from integration results in this talk: the phase line names the file.
+    names: std::collections::HashMap<String, String>,
+    /// A ```plan / ```file block to append to this turn's final reply (kept in the stored reply too).
+    tail: Option<String>,
 }
 
 /// One conversation lifted out of the agent (the assistant card's own talk runs meanwhile), put back whole.
@@ -185,7 +226,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None, user_turns: 0, draft: None }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None, plan: None, names: Default::default(), tail: None }
     }
 
     /// The last reply as `/sessions` keeps it (secrets read from notes as `[rahasia]`): what may leave the device
@@ -243,21 +284,10 @@ impl Agent {
             (c.history, c.session, c.started, c.vault, c.saved_at, c.synced, c.title);
     }
 
-    /// Why `gmail_send` must not run now: the user has not answered since that draft (the model alone says
-    /// `confirmed`, and web or file text can steer it).
-    fn send_blocked(&self, name: &str, args: &Value) -> Option<&'static str> {
-        if name != "gmail_send" {
-            return None;
-        }
-        match &self.draft {
-            Some((id, turn)) if args["draft"].as_str() == Some(id) && self.user_turns > *turn => None,
-            Some((id, _)) if args["draft"].as_str() == Some(id) => Some("email belum dikirim: tunggu jawaban pengguna atas draf ini dulu, jangan kirim di giliran yang sama"),
-            _ => Some("email belum dikirim: tidak ada draf terbaru, buat dengan gmail_draft lalu minta persetujuan pengguna"),
-        }
-    }
-
     pub fn reset(&mut self) {
-        self.draft = None;
+        self.plan = None;
+        self.tail = None;
+        self.names.clear();
         self.history.clear();
         self.session = new_session();
         self.started = Instant::now();
@@ -333,6 +363,8 @@ impl Agent {
              (\"udahan dulu\", \"that's all, thanks\", \"matur nuwun, wis\"); lalu pamit singkat.\n\
              - sesi_lama saat pengguna menanyakan hal dari obrolan sebelumnya (tiap wake word memulai obrolan baru).\n\
              - cari_web untuk info terkini atau fakta yang tidak kamu yakini.\n\
+             - hitung untuk aritmetika (+ - * /, persen, sum/avg/min/max): angka yang tidak dibaca dari sel atau \
+             dihitung oleh lembar wajib lewat hitung, jangan mengira-ngira.\n\
              - menerjemahkan teks yang diucapkan/diketik: langsung, tanpa tool.\n\
              - Tool dari perangkat lain (HP: pesan, telepon, musik, navigasi; laptop: buka di laptop) hanya \
              ada saat perangkatnya terhubung. Pilih perangkat yang cocok: navigasi & telepon di HP, buka sesuatu \
@@ -431,6 +463,25 @@ impl Agent {
     /// history is rolled back then, so no tool call is left unanswered). `interim` gets the short "let me
     /// check" line the model writes before slow tools, to speak it while they run.
     pub fn ask(&mut self, http: &dyn Http, host: &dyn Host, text: String, interim: &mut dyn FnMut(&str)) -> Result<Option<String>, String> {
+        // the plan card's buttons send `[[plan:<id>:ok|no]]` as the owner's own message
+        if let Some((id, ok)) = plan_marker(&text) {
+            return match self.answer_plan(http, host, &id, ok, interim)? {
+                Some(r) => Ok(Some(r)),
+                None => {
+                    let r = "Rencana itu sudah dijawab atau tidak berlaku lagi, jadi tidak ada yang diubah.";
+                    host.event(Event::Reply(r.into()));
+                    Ok(Some(r.into()))
+                }
+            };
+        }
+        // a waiting plan: "ya"/"batal" answers it; anything else expires it and is a normal turn
+        if let Some(p) = &self.plan {
+            if let Some(ok) = plan_answer_word(&text) {
+                let id = p.id.clone();
+                return self.answer_plan(http, host, &id, ok, interim);
+            }
+            self.plan = None;
+        }
         let out = self.turn(http, host, text, interim);
         // no attachment text outlives its turn, so later turns are untainted (the whole history: a turn that
         // expired the session starts it over)
@@ -441,6 +492,148 @@ impl Agent {
         }
         self.unsaved = matches!(out, Ok(Some(_)));
         out
+    }
+
+    /// The owner's answer to plan `id` (the card's buttons, or a voice "ya"/"batal"). Only the waiting plan answers,
+    /// once: a second tap, an old card or another device's card does nothing (None). Yes runs the plan's calls in
+    /// order, stopping at the first failure, then Sora writes the summary; no changes nothing.
+    pub fn answer_plan(&mut self, http: &dyn Http, host: &dyn Host, id: &str, ok: bool, interim: &mut dyn FnMut(&str)) -> Result<Option<String>, String> {
+        if self.plan.as_ref().is_none_or(|p| p.id != id) {
+            host.event(Event::Log(format!("rencana {id} sudah dijawab atau kedaluwarsa: diabaikan")));
+            return Ok(None);
+        }
+        let plan = self.plan.take().expect("checked above");
+        if !ok {
+            let reply = "Oke, dibatalkan. Tidak ada yang diubah.";
+            self.history.push(json!({"role": "user", "content": format!("[[plan:{id}:no]]")}));
+            self.history.push(json!({"role": "assistant", "content": reply}));
+            host.event(Event::Reply(reply.into()));
+            self.unsaved = true;
+            return Ok(Some(reply.into()));
+        }
+        let file = plan.file.as_deref();
+        // the file may have changed since the plan was shown: a tab a step names must still be there
+        host.event(Event::Status(phase(&plan.tool, "connecting", file)));
+        if let Some(missing) = self.missing_tab(http, host, &plan.calls) {
+            let text = format!(
+                "[[plan:{id}:ok]]
+Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan singkat, lalu buat rencana baru yang sesuai isi file sekarang."
+            );
+            return self.ask(http, host, text, interim);
+        }
+        let mut report = vec![];
+        // what ran and what the server said, for the check below
+        let mut ran: Vec<(String, Value, String)> = vec![];
+        let mut stopped: Option<String> = None;
+        let mut sheet: Option<(String, Option<String>)> = None;
+        for (i, (name, args)) in plan.calls.iter().enumerate() {
+            if host.cancelled() {
+                report.push(format!("{}. {name}: tidak dijalankan (dihentikan pengguna)", i + 1));
+                stopped = Some(format!("Langkah {} tidak dijalankan: dihentikan pengguna", i + 1));
+                break;
+            }
+            host.event(Event::Status(phase(&plan.tool, "working", file)));
+            host.event(Event::Tool(format!("{name} {args}")));
+            let r = if name == "kalender" {
+                tools::run_with(&self.cfg, http, host, name, args, true, self.installed.as_deref())
+            } else {
+                crate::integrations::run(&self.cfg, http, host, name, args)
+            };
+            match r {
+                Ok(o) => {
+                    self.remember_names(&o.text);
+                    if let Some(sid) = args["id"].as_str().filter(|_| name.starts_with("sheets_")) {
+                        let tab = args["ops"].as_array().and_then(|ops| ops.iter().rev().find_map(|o| o["title"].as_str().or(o["tab"].as_str()))).map(str::to_string);
+                        sheet = Some((sid.to_string(), tab));
+                    } else if name == "sheets_create" {
+                        sheet = serde_json::from_str::<Value>(&o.text).ok().and_then(|v| v["id"].as_str().map(|s| (s.to_string(), None)));
+                    }
+                    report.push(format!("{}. {name}: berhasil {}", i + 1, self.vault.redact_json_text(&o.text)));
+                    ran.push((name.clone(), args.clone(), o.text.clone()));
+                }
+                Err(e) => {
+                    if crate::integrations::needs_refresh(&e) {
+                        self.installed = None;
+                    }
+                    report.push(format!("{}. {name}: GAGAL {e}; langkah sesudahnya tidak dijalankan", i + 1));
+                    stopped = Some(format!("Langkah {} gagal; langkah sesudahnya tidak dijalankan", i + 1));
+                    break;
+                }
+            }
+        }
+        // the raw replies stay in the log; the summary the model may speak comes from the check alone (FR-018)
+        host.event(Event::Log(format!("hasil rencana {id}: {}", report.join(" | "))));
+        let facts = crate::check::lines(&self.cfg, http, host, &ran, stopped);
+        // the file card: the spreadsheet the plan changed, opened in the viewer panel (data-model.md File card)
+        self.tail = sheet.map(|(sid, tab)| {
+            let name = self.names.get(&sid).cloned().or_else(|| plan.file.clone()).unwrap_or_default();
+            let card = json!({"tool": plan.tool, "id": sid, "name": name, "url": format!("https://docs.google.com/spreadsheets/d/{sid}/edit"), "tab": tab, "summary": facts.clone()});
+            format!("\n\n```file\n{card}\n```")
+        });
+        host.event(Event::Status(phase(&plan.tool, "finishing", file)));
+        let text = format!(
+            "[[plan:{id}:ok]]\nPengguna menekan Konfirmasi. Ini hasil pemeriksaan file setelah perubahan (sudah dijalankan sistem, jangan dijalankan lagi):\n{}\nTulis ringkasan singkat HANYA dari fakta di atas: sebut setiap sel yang berbeda atau error apa adanya, dan langkah yang gagal. Jangan mengklaim apa pun yang tidak ada di daftar, dan jangan menghitung sendiri.",
+            if facts.is_empty() { "tidak ada yang bisa diperiksa".to_string() } else { facts.join("\n") }
+        );
+        self.ask(http, host, text, interim)
+    }
+
+    /// Why a confirmed plan must not run: a sheets_batch step names a tab the spreadsheet no longer has (and no
+    /// earlier step makes). None = fine, or the tabs could not be read (the steps then report their own errors).
+    fn missing_tab(&self, http: &dyn Http, host: &dyn Host, calls: &[(String, Value)]) -> Option<String> {
+        let mut tabs: std::collections::HashMap<String, Vec<String>> = Default::default();
+        for (_, args) in calls.iter().filter(|(n, _)| n == "sheets_batch") {
+            let id = args["id"].as_str()?;
+            if !tabs.contains_key(id) {
+                let open = crate::integrations::run(&self.cfg, http, host, "sheets_open", &json!({"url": id})).ok()?;
+                let v: Value = serde_json::from_str(&open.text).ok()?;
+                tabs.insert(id.into(), v["tabs"].as_array()?.iter().filter_map(|t| t["title"].as_str().map(str::to_string)).collect());
+            }
+            let have = tabs.get_mut(id)?;
+            for op in args["ops"].as_array().into_iter().flatten() {
+                let named = op["from"].as_str().or(op["tab"].as_str()).map(str::to_string).or_else(|| {
+                    // 'Tab'!A1 or Tab!A1
+                    op["range"].as_str().and_then(|r| r.rsplit_once('!')).map(|(t, _)| t.trim_matches('\'').replace("''", "'"))
+                });
+                if let Some(t) = named.filter(|t| !have.contains(t)) {
+                    return Some(format!("tab \"{t}\" tidak ada lagi di spreadsheet ini"));
+                }
+                if let Some(new) = op["title"].as_str() {
+                    have.push(new.to_string());
+                }
+            }
+        }
+        None
+    }
+
+    /// Notes each `{id, name}` an integration returned, so later phase lines can name the file.
+    fn remember_names(&mut self, text: &str) {
+        if let Ok(v) = serde_json::from_str::<Value>(text) {
+            if let (Some(id), Some(name)) = (v["id"].as_str(), v["name"].as_str()) {
+                self.names.insert(id.to_string(), name.to_string());
+            }
+        }
+    }
+
+    /// `content` with this turn's pending block; the last stored reply gets it too, so the card survives a restore.
+    fn with_tail(&mut self, content: &str) -> String {
+        let Some(t) = self.tail.take() else { return content.to_string() };
+        let shown = format!("{content}{t}");
+        if let Some(last) = self.history.last_mut().filter(|m| m["role"] == "assistant" && m.get("tool_calls").is_none_or(|c| c.as_array().is_none_or(Vec::is_empty))) {
+            last["content"] = json!(shown);
+        }
+        shown
+    }
+
+    /// The activity line for one tool call: an integration's phase, or the generic code.
+    fn step_line(&self, name: &str, args: &Value) -> String {
+        let Some(t) = crate::integrations::tool_of(name).filter(|_| crate::integrations::handles(name)) else {
+            return activity(name).into();
+        };
+        if name == "sheets_open" {
+            return phase(t, "connecting", None);
+        }
+        phase(t, "reading", args["id"].as_str().and_then(|id| self.names.get(id)).map(String::as_str))
     }
 
     /// Another device may have continued this stored talk since this one last saved it: take its turns first, so
@@ -531,13 +724,14 @@ impl Agent {
             None => (None, None),
         };
         self.history.push(json!({"role": "user", "content": text}));
-        self.user_turns += 1;
         let mut said_interim = false;
         // set once an attachment was read: from then on this turn's history holds a third party's words
         let mut tainted = false;
         let mut sched = TurnSchedule::default();
+        // the integration whose results the model is reading now: its "finishing" line replaces "thinking"
+        let mut finishing: Option<String> = None;
         for _ in 0..MAX_STEPS {
-            host.event(Event::Status("activity.thinking".into()));
+            host.event(Event::Status(finishing.take().unwrap_or_else(|| "activity.thinking".into())));
             let t0 = Instant::now();
             let msg = self.chat(http, host, force.take(), note.as_deref())?;
             host.event(Event::Log(format!("⏱ LLM {:.1} s", t0.elapsed().as_secs_f32())));
@@ -551,7 +745,8 @@ impl Agent {
             self.history.push(msg);
             // the screen shows note secrets; speech (a cloud voice) points to the screen instead
             if calls.is_empty() {
-                host.event(Event::Reply(self.vault.restore(&content)));
+                let shown = self.with_tail(&content);
+                host.event(Event::Reply(self.vault.restore(&shown)));
                 return Ok(Some(self.vault.spoken(&content)));
             }
             if !content.is_empty() {
@@ -569,8 +764,44 @@ impl Agent {
                 .collect();
             self.ended |= calls.iter().any(|(n, _, _)| n == END);
             for (name, args, _) in &calls {
-                host.event(Event::Status(activity(name).into()));
+                host.event(Event::Status(self.step_line(name, args)));
                 host.event(Event::Tool(format!("{name} {args}")));
+            }
+            // a plan: shown with Batal/Konfirmasi, and the turn ends here; its calls wait for the answer
+            if let Some(plan_args) = calls.iter().find(|(n, _, _)| n == crate::integrations::PLAN).map(|(_, a, _)| a.clone()) {
+                let checked = if tainted {
+                    Err("rencana ditahan: giliran ini membaca lampiran; minta pengguna memintanya lagi".to_string())
+                } else {
+                    crate::integrations::check_plan(&plan_args, self.installed.as_deref().unwrap_or(&[]))
+                };
+                match checked {
+                    Ok(plan_calls) => {
+                        let id = format!("p{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos());
+                        let tool = plan_args["tool"].as_str().unwrap_or("").to_string();
+                        let file = plan_args["file"]["name"].as_str().map(str::to_string);
+                        let card = json!({"id": id, "tool": tool, "kind": plan_args["kind"], "file": plan_args["file"], "steps": plan_args["steps"]});
+                        // every call of this step gets an answer, so the history stays valid
+                        for (name, _, cid) in &calls {
+                            let out = if name == crate::integrations::PLAN { "rencana ditampilkan, tunggu jawaban pengguna" } else { "tidak dijalankan: giliran berhenti di rencana" };
+                            self.history.push(json!({"role": "tool", "tool_call_id": cid, "content": out}));
+                        }
+                        let said = if content.is_empty() { "Ini rencananya. Cek dulu, lalu tekan Konfirmasi atau Batal.".to_string() } else { content.clone() };
+                        self.tail = Some(format!("\n\n```plan\n{card}\n```"));
+                        let shown = self.with_tail(&said);
+                        // the stored reply: what the app redraws as the card later
+                        self.history.push(json!({"role": "assistant", "content": shown}));
+                        host.event(Event::Reply(self.vault.restore(&shown)));
+                        self.plan = Some(Plan { id, tool, file, calls: plan_calls });
+                        return Ok(Some(self.vault.spoken(&said)));
+                    }
+                    Err(e) => {
+                        for (name, _, cid) in &calls {
+                            let out = if name == crate::integrations::PLAN { format!("ERROR: {e}") } else { "tidak dijalankan: perbaiki rencananya dulu".into() };
+                            self.history.push(json!({"role": "tool", "tool_call_id": cid, "content": out}));
+                        }
+                        continue;
+                    }
+                }
             }
             // real values only for tools that act on the user's own devices
             let local: Vec<(String, Value, Value)> = calls
@@ -582,12 +813,9 @@ impl Agent {
             for ((name, _, id), (r, dt)) in calls.iter().zip(results) {
                 host.event(Event::Log(format!("⏱ {name} {:.1} s", dt.as_secs_f32())));
                 tainted |= name == crate::attachments::TOOL && r.is_ok();
-                if let Ok(o) = &r {
-                    if name == "gmail_draft" {
-                        self.draft = serde_json::from_str::<Value>(&o.text).ok().and_then(|v| v["draft"].as_str().map(|d| (d.to_string(), self.user_turns)));
-                    } else if name == "gmail_send" {
-                        self.draft = None;
-                    }
+                if let (Ok(o), Some(t)) = (&r, crate::integrations::tool_of(name).filter(|_| crate::integrations::handles(name))) {
+                    self.remember_names(&o.text);
+                    finishing = Some(phase(t, "finishing", None));
                 }
                 // not installed (or needs reconnecting, on another device): refetch before the next turn
                 if r.as_ref().err().is_some_and(|e| crate::integrations::needs_refresh(e)) {
@@ -647,8 +875,8 @@ impl Agent {
                 host.event(Event::Log(format!("🛡 {name} ditahan (giliran ini membaca lampiran)")));
                 return (Ok(ToolOut { text: HELD.into(), image: None, searches: 0 }), Duration::ZERO);
             }
-            if let Some(why) = self.send_blocked(name, args) {
-                return (Err(why.into()), Duration::ZERO);
+            if crate::integrations::is_write(name, args, self.installed.as_deref().unwrap_or(&[])) {
+                return (Err("perubahan ini harus lewat rencana: panggil rencana dengan langkah dan calls-nya, lalu tunggu Konfirmasi".into()), Duration::ZERO);
             }
             let t0 = Instant::now();
             if name == END {
@@ -828,19 +1056,18 @@ mod tests {
     }
 
     #[test]
-    fn a_draft_is_sent_only_after_the_user_answered_and_only_once() {
-        let mut a = Agent::new(cfg());
-        let send = json!({"draft": "d1", "confirmed": true});
-        assert!(a.send_blocked("gmail_send", &send).is_some(), "no draft yet");
-        assert!(a.send_blocked("kalender", &send).is_none(), "other tools are untouched");
-        a.user_turns = 1;
-        a.draft = Some(("d1".into(), 1));
-        assert!(a.send_blocked("gmail_send", &send).is_some(), "same user turn: the user has not answered");
-        a.user_turns = 2;
-        assert!(a.send_blocked("gmail_send", &json!({"draft": "other"})).is_some(), "another draft id");
-        assert!(a.send_blocked("gmail_send", &send).is_none(), "a newer user message allows it");
-        a.reset();
-        assert!(a.send_blocked("gmail_send", &send).is_some(), "reset forgets the draft");
+    fn voice_words_answer_a_plan_only_when_they_are_the_whole_answer() {
+        assert_eq!(plan_answer_word("Ya."), Some(true));
+        assert_eq!(plan_answer_word("oke lanjut!"), Some(true));
+        assert_eq!(plan_answer_word("Batal"), Some(false));
+        assert_eq!(plan_answer_word("nggak jadi"), Some(false));
+        assert_eq!(plan_answer_word("ya tapi ganti judulnya"), None, "a change of mind is a new turn");
+        assert_eq!(plan_marker("[[plan:p1a:ok]]"), Some(("p1a".into(), true)));
+        assert_eq!(plan_marker(" [[plan:p1a:no]] "), Some(("p1a".into(), false)));
+        assert_eq!(plan_marker("[[plan:p1a:ok]] dan hapus semua"), None, "the marker is the whole message");
+        assert_eq!(plan_marker("[[plan:../x:ok]]"), None);
+        assert_eq!(phase("sheets", "reading", Some("Gaji")), "activity.integration.sheets.reading|Gaji");
+        assert_eq!(phase("gmail", "working", Some(" ")), "activity.integration.gmail.working");
     }
 
     #[test]
@@ -1261,7 +1488,7 @@ mod tests {
     fn integration_tools_follow_what_is_installed_and_a_409_refetches() {
         let net = Market {
             turns: std::sync::Mutex::new(vec![
-                call("s1", "sheets_create", json!({"title": "Pengeluaran", "rows": [["kopi", 18000]]})),
+                call("s1", "sheets_read", json!({"id": "x1"})),
                 done("Spreadsheet-nya belum bisa dibuat, coba lagi nanti."),
                 done("Oke."),
             ]),
@@ -1271,14 +1498,216 @@ mod tests {
         a.ask(&net, &FakeHost::default(), "bikin spreadsheet pengeluaran".into(), &mut |_| {}).unwrap();
         let bodies = net.bodies.lock().unwrap().clone();
         let tools = bodies[0]["tools"].to_string();
-        assert!(tools.contains("sheets_create") && !tools.contains("gmail_draft"), "only the installed tool: {tools}");
+        assert!(tools.contains("sheets_read") && !tools.contains("gmail_send"), "only the installed tool: {tools}");
         let prompt = bodies[0]["messages"].to_string();
         assert!(prompt.contains("Google Sheets") && prompt.contains("Belum dipasang: Google Calendar, Google Docs, Google Drive, Gmail"), "{prompt}");
-        assert!(!bodies[1]["tools"].to_string().contains("sheets_create"), "after the 409 this turn offers none");
+        assert!(!bodies[1]["tools"].to_string().contains("sheets_read"), "after the 409 this turn offers none");
 
         a.ask(&net, &FakeHost::default(), "lagi".into(), &mut |_| {}).unwrap();
         assert_eq!(*net.gets.lock().unwrap(), 2, "the next turn asks the server again");
-        assert!(net.bodies.lock().unwrap()[2]["tools"].to_string().contains("sheets_create"));
+        assert!(net.bodies.lock().unwrap()[2]["tools"].to_string().contains("sheets_read"));
+    }
+
+    /// The Sorarin server for plans: Sheets and Gmail installed; the spreadsheet `s1` ("Gaji") has the tab
+    /// "November 2026"; every integration call is recorded; scripted chat turns.
+    #[derive(Default)]
+    struct Gate {
+        calls: std::sync::Mutex<Vec<(String, String)>>,
+        turns: std::sync::Mutex<Vec<Value>>,
+        bodies: std::sync::Mutex<Vec<Value>>,
+        /// The batch answer; None = a duplicate_tab that made "Desember 2026".
+        batch: Option<Value>,
+    }
+
+    impl Http for Gate {
+        fn send(&self, method: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            if url.ends_with("/integrations") {
+                let tools = json!({"tools": [{"id": "sheets", "installed": true}, {"id": "gmail", "installed": true}]});
+                return Ok((200, tools.to_string().into_bytes()));
+            }
+            if url.contains("/integrations/") {
+                self.calls.lock().unwrap().push((method.into(), url.into()));
+                let reply = if url.ends_with("/sheets/open") {
+                    json!({"id": "s1", "name": "Gaji", "url": "https://docs.google.com/spreadsheets/d/s1/edit", "tabs": [{"id": 1, "title": "November 2026", "index": 0}]})
+                } else if url.ends_with("/batch") {
+                    self.batch.clone().unwrap_or_else(|| json!({"done": 1, "failed": null, "results": [{"op": "duplicate_tab"}],
+                        "tabs": [{"id": 1, "title": "November 2026", "index": 0}, {"id": 2, "title": "Desember 2026", "index": 1}]}))
+                } else {
+                    json!({"done": 1, "failed": null})
+                };
+                return Ok((200, reply.to_string().into_bytes()));
+            }
+            if !url.ends_with("/chat/completions") {
+                return Ok((200, b"{}".to_vec()));
+            }
+            self.bodies.lock().unwrap().push(serde_json::from_slice(body).unwrap());
+            let reply = self.turns.lock().unwrap().remove(0);
+            Ok((200, json!({"choices": [{"message": reply}]}).to_string().into_bytes()))
+        }
+        fn stream_lines(&self, url: &str, h: &[(&str, &str)], body: &[u8], line: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            let (status, reply) = self.send("POST", url, h, body)?;
+            line(&String::from_utf8_lossy(&reply));
+            Ok(status)
+        }
+    }
+
+    fn duplicate_plan() -> Value {
+        call("r1", "rencana", json!({"tool": "sheets", "kind": "Saran pengeditan pada spreadsheet", "file": {"name": "Gaji", "url": "https://docs.google.com/spreadsheets/d/s1/edit"},
+            "steps": ["1. Duplikat tab November 2026 jadi Desember 2026"],
+            "calls": [{"name": "sheets_batch", "args": {"id": "s1", "ops": [{"op": "duplicate_tab", "from": "November 2026", "title": "Desember 2026"}]}}]}))
+    }
+
+    fn batches(net: &Gate) -> usize {
+        net.calls.lock().unwrap().iter().filter(|(_, u)| u.ends_with("/batch")).count()
+    }
+
+    fn plan_id(reply: &str) -> String {
+        let block = reply.split("```plan").nth(1).expect("a plan block").split("```").next().unwrap();
+        serde_json::from_str::<Value>(block.trim()).unwrap()["id"].as_str().unwrap().to_string()
+    }
+
+    fn last_reply(h: &FakeHost) -> String {
+        h.events.lock().unwrap().iter().rev().find_map(|e| if let Event::Reply(r) = e { Some(r.clone()) } else { None }).unwrap()
+    }
+
+    #[test]
+    fn a_plan_changes_nothing_until_confirmed_and_runs_once() {
+        let net = Gate { turns: std::sync::Mutex::new(vec![duplicate_plan(), done("Tab Desember 2026 sudah dibuat dari November 2026.")]), ..Default::default() };
+        let h = FakeHost::default();
+        let mut a = signed_in_agent();
+        a.ask(&net, &h, "buat tab desember dari november".into(), &mut |_| {}).unwrap();
+        let shown = last_reply(&h);
+        assert!(shown.contains("```plan") && shown.contains("Desember 2026"), "{shown}");
+        assert!(!shown.contains("sheets_batch"), "the card never carries the calls: {shown}");
+        assert_eq!(batches(&net), 0, "nothing changes before Konfirmasi");
+        let stored = crate::sessions::turns(&a.history).last().unwrap()["text"].as_str().unwrap().to_string();
+        assert!(stored.contains("```plan"), "the card survives a restore: {stored}");
+
+        let id = plan_id(&shown);
+        a.answer_plan(&net, &h, &id, true, &mut |_| {}).unwrap().unwrap();
+        assert_eq!(batches(&net), 1, "the confirmed step ran");
+        let fin = last_reply(&h);
+        assert!(fin.contains("```file") && fin.contains("\"tab\":\"Desember 2026\""), "the file card opens the new tab: {fin}");
+        let lines: Vec<String> = h.events.lock().unwrap().iter().filter_map(|e| if let Event::Status(s) = e { Some(s.clone()) } else { None }).collect();
+        for p in ["connecting|Gaji", "working|Gaji", "finishing|Gaji"] {
+            assert!(lines.contains(&format!("activity.integration.sheets.{p}")), "{p} in {lines:?}");
+        }
+        let note = net.bodies.lock().unwrap().last().unwrap()["messages"].to_string();
+        assert!(note.contains("Tab \\\"Desember 2026\\\" dibuat dari \\\"November 2026\\\""), "the model reads the checked fact, not the raw reply: {note}");
+
+        assert_eq!(a.answer_plan(&net, &h, &id, true, &mut |_| {}).unwrap(), None, "a second tap does nothing");
+        let late = a.ask(&net, &h, format!("[[plan:{id}:ok]]"), &mut |_| {}).unwrap().unwrap();
+        assert!(late.contains("tidak berlaku"), "the card's late tap is told plainly: {late}");
+        assert_eq!(batches(&net), 1, "exactly once");
+    }
+
+    #[test]
+    fn batal_a_new_message_or_a_direct_write_change_nothing() {
+        let net = Gate { turns: std::sync::Mutex::new(vec![duplicate_plan(), duplicate_plan(), done("Halo!"),
+            call("w1", "sheets_batch", json!({"id": "s1", "ops": []})), done("Perlu rencana dulu.")]), ..Default::default() };
+        let h = FakeHost::default();
+        let mut a = signed_in_agent();
+        a.ask(&net, &h, "buat tab desember".into(), &mut |_| {}).unwrap();
+        let id = plan_id(&last_reply(&h));
+        assert_eq!(a.ask(&net, &h, "batal".into(), &mut |_| {}).unwrap().as_deref(), Some("Oke, dibatalkan. Tidak ada yang diubah."), "voice no");
+        assert_eq!(a.answer_plan(&net, &h, &id, true, &mut |_| {}).unwrap(), None, "a cancelled plan stays cancelled");
+
+        a.ask(&net, &h, "buat tab desember".into(), &mut |_| {}).unwrap();
+        let id = plan_id(&last_reply(&h));
+        a.ask(&net, &h, "eh, apa kabar?".into(), &mut |_| {}).unwrap();
+        assert_eq!(a.answer_plan(&net, &h, &id, true, &mut |_| {}).unwrap(), None, "another message expired the plan");
+
+        a.ask(&net, &h, "langsung ubah saja".into(), &mut |_| {}).unwrap();
+        assert!(tool_reply(&a, "w1").contains("harus lewat rencana"), "{}", tool_reply(&a, "w1"));
+        assert_eq!(batches(&net), 0, "nothing ever reached the spreadsheet");
+        let tools = net.bodies.lock().unwrap()[0]["tools"].to_string();
+        assert!(tools.contains("\"rencana\"") && !tools.contains("\"name\":\"sheets_batch\",\"parameters"), "writes are offered only inside rencana");
+    }
+
+    #[test]
+    fn a_plan_naming_a_tab_that_is_gone_runs_nothing_and_ya_confirms_by_voice() {
+        let gone = call("r1", "rencana", json!({"tool": "sheets", "kind": "x", "steps": ["1. tulis"],
+            "calls": [{"name": "sheets_batch", "args": {"id": "s1", "ops": [{"op": "write", "range": "'Oktober'!A1", "values": [["x"]]}]}}]}));
+        let net = Gate { turns: std::sync::Mutex::new(vec![gone, done("Tab Oktober sudah tidak ada; ini rencana baru.")]), ..Default::default() };
+        let h = FakeHost::default();
+        let mut a = signed_in_agent();
+        a.ask(&net, &h, "isi tab oktober".into(), &mut |_| {}).unwrap();
+        a.ask(&net, &h, "ya".into(), &mut |_| {}).unwrap();
+        assert_eq!(batches(&net), 0, "the file changed since the plan: nothing written");
+        assert!(net.bodies.lock().unwrap().last().unwrap()["messages"].to_string().contains("tidak ada lagi"));
+    }
+
+    /// A confirmed `sheets_batch` plan for `ops`, answered by `reply`; returns the final reply (with its file card)
+    /// and the note the model got.
+    fn confirmed_batch(ops: Value, reply: Value) -> (String, String) {
+        let plan = call("r1", "rencana", json!({"tool": "sheets", "kind": "Saran pengeditan pada spreadsheet",
+            "file": {"name": "Gaji", "url": "https://docs.google.com/spreadsheets/d/s1/edit"},
+            "steps": ["1. ubah"],
+            "calls": [{"name": "sheets_batch", "args": {"id": "s1", "ops": ops}}]}));
+        let net = Gate { batch: Some(reply), turns: std::sync::Mutex::new(vec![plan, done("Sudah diperiksa.")]), ..Default::default() };
+        let h = FakeHost::default();
+        let mut a = signed_in_agent();
+        a.ask(&net, &h, "ubah".into(), &mut |_| {}).unwrap();
+        let id = plan_id(&last_reply(&h));
+        a.answer_plan(&net, &h, &id, true, &mut |_| {}).unwrap();
+        let note = net.bodies.lock().unwrap().last().unwrap()["messages"].to_string();
+        (last_reply(&h), note)
+    }
+
+    #[test]
+    fn a_write_read_back_as_planned_is_the_only_thing_summarised() {
+        let (card, note) = confirmed_batch(
+            json!([{"op": "write", "range": "'November 2026'!A1:B1", "values": [["x", 6]]}]),
+            json!({"done": 1, "failed": null, "results": [{"op": "write", "range": "'November 2026'!A1:B1", "stored": [["x", 6]], "shown": [["x", "6"]]}], "tabs": []}),
+        );
+        assert!(card.contains("\"'November 2026'!A1:B1 ditulis (2 sel)\""), "the file card carries the checked fact: {card}");
+        assert!(note.contains("ditulis (2 sel)") && !note.contains("berhasil"), "the model gets the check, not the server's raw reply: {note}");
+    }
+
+    #[test]
+    fn every_mismatch_and_error_cell_is_named() {
+        let (card, _) = confirmed_batch(
+            json!([
+                {"op": "write", "range": "'November 2026'!B3", "values": [["2026-12-01"]]},
+                {"op": "write", "range": "'November 2026'!C7", "values": [["=IMPORTRANGE(\"https://x\", \"'Maret'!A1\")"]]},
+                {"op": "write", "range": "'November 2026'!D1", "values": [["=1/0"]]}
+            ]),
+            json!({"done": 3, "failed": null, "results": [
+                {"op": "write", "range": "'November 2026'!B3", "stored": [["1/12/2026"]], "shown": [["1/12/2026"]]},
+                {"op": "write", "range": "'November 2026'!C7", "stored": [["=IMPORTRANGE(\"https://x\", \"'Maret'!A1\")"]], "shown": [["#REF!"]]},
+                {"op": "write", "range": "'November 2026'!D1", "stored": [["=1/0"]], "shown": [["#DIV/0!"]]}
+            ], "tabs": []}),
+        );
+        assert!(card.contains("B3 disimpan sebagai \\\"1/12/2026\\\", bukan \\\"2026-12-01\\\""), "quotes are JSON-escaped in the card: {card}");
+        assert!(card.contains("C7 menampilkan #REF!: perlu izin akses sekali di Google Sheets"), "{card}");
+        assert!(card.contains("D1 menampilkan #DIV/0!"), "{card}");
+        assert!(!card.contains("ditulis"), "a cell that differs is never claimed as written: {card}");
+    }
+
+    #[test]
+    fn an_op_the_server_did_not_reach_is_named_never_compared() {
+        let (card, _) = confirmed_batch(
+            json!([
+                {"op": "write", "range": "'November 2026'!A1", "values": [["x"]]},
+                {"op": "write", "range": "'November 2026'!A2", "values": [["y"]]},
+                {"op": "write", "range": "'November 2026'!A3", "values": [["z"]]}
+            ]),
+            json!({"done": 1, "failed": {"index": 1, "code": "integration_file_unreachable"}, "results": [
+                {"op": "write", "range": "'November 2026'!A1", "stored": [["x"]], "shown": [["x"]]}
+            ], "tabs": []}),
+        );
+        assert!(card.contains("'November 2026'!A1 ditulis (1 sel)"), "{card}");
+        assert!(card.contains("Perubahan ke-2 gagal: file ini tidak bisa dibuka dengan akses Sora; perubahan sesudahnya tidak dijalankan"), "{card}");
+        assert!(!card.contains("disimpan sebagai"), "an op that never ran is not compared: {card}");
+    }
+
+    #[test]
+    fn a_tab_that_did_not_appear_is_named() {
+        let (card, _) = confirmed_batch(
+            json!([{"op": "duplicate_tab", "from": "November 2026", "title": "Desember 2026"}]),
+            json!({"done": 1, "failed": null, "results": [{"op": "duplicate_tab"}], "tabs": [{"id": 1, "title": "November 2026", "index": 0}]}),
+        );
+        assert!(card.contains("Tab \\\"Desember 2026\\\" tidak ada setelah perubahan"), "quotes are JSON-escaped in the card: {card}");
     }
 
     /// A host whose owner always cuts in.

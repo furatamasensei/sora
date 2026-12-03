@@ -61,8 +61,10 @@ class PhoneEngine extends Engine {
     AssistBridge(this);
     _subs.add(
       PhoneView.rustSignalStream.listen((p) {
-        _raw = p.message;
-        publish(SoraView.fromPhone(p.message));
+        final n = p.message, o = _raw;
+        final levelsOnly = o != null && n.copyWith(micLevel: o.micLevel, speakLevel: o.speakLevel) == o;
+        _raw = n;
+        publish(SoraView.fromPhone(n), levelsOnly: levelsOnly);
       }),
     );
     _subs.add(VoiceprintSaved.rustSignalStream.listen((p) => _settings.push({'voiceprint': p.message.json})));

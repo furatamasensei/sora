@@ -10,6 +10,7 @@ String nativeText(AppLocalizations l10n, String codeOrText) {
   String arg(int i) => i < p.length ? p[i] : '';
   // The last argument of a one-argument code is free text (an error) that may hold `|` itself: it takes the rest.
   String rest(int i) => i < p.length ? p.sublist(i).join('|') : '';
+  if (p.first.startsWith('activity.integration.')) return _integrationPhase(l10n, p.first, arg(1));
   switch (p.first) {
     case 'error.chatFailed':
       return l10n.nativeErrorChatFailed;
@@ -108,4 +109,29 @@ String nativeText(AppLocalizations l10n, String codeOrText) {
       return l10n.nativeNoticeBoardError(rest(1));
   }
   return codeOrText;
+}
+
+/// The display name of an integration id (`sheets`), or null for an unknown one.
+String? integrationLabel(AppLocalizations l10n, String id) => switch (id) {
+  'calendar' => l10n.integrationsToolCalendar,
+  'sheets' => l10n.integrationsToolSheets,
+  'docs' => l10n.integrationsToolDocs,
+  'drive' => l10n.integrationsToolDrive,
+  'gmail' => l10n.integrationsToolGmail,
+  _ => null,
+};
+
+/// `activity.integration.<tool>.<phase>` with an optional file name (specs/012 contracts/core-and-app.md).
+String _integrationPhase(AppLocalizations l10n, String code, String file) {
+  final parts = code.split('.');
+  final tool = parts.length > 2 ? integrationLabel(l10n, parts[2]) : null;
+  final phase = parts.length > 3 ? parts[3] : '';
+  if (tool == null) return l10n.nativeActivityWorking;
+  return switch (phase) {
+    'connecting' => l10n.nativeIntegrationConnecting(tool),
+    'reading' => file.isEmpty ? l10n.nativeIntegrationReading(tool) : l10n.nativeIntegrationReadingFile(file),
+    'working' => file.isEmpty ? l10n.nativeIntegrationWorking(tool) : l10n.nativeIntegrationWorkingFile(file),
+    'finishing' => l10n.nativeIntegrationFinishing,
+    _ => l10n.nativeActivityWorking,
+  };
 }

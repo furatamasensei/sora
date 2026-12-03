@@ -42,16 +42,18 @@ impl Host for PhoneHost {
                     _ => {}
                 }
                 super::chat::tool(tool);
-                let a = sora_core::agent::activity(tool);
                 log(s);
-                super::chat::activity(a);
-                with_view(|v| v.activity = a.into());
             }
             Event::ReplyPart(s) => {
                 super::chat::part(&s);
                 with_view(|v| v.reply = s);
             }
             Event::Title(t) => super::chat::title(&t),
+            // what Sora is doing now (a code the app translates): thinking, a tool, an integration phase
+            Event::Status(s) if s.starts_with("activity.") => {
+                super::chat::activity(&s);
+                with_view(|v| v.activity = s);
+            }
             Event::Status(s) | Event::Log(s) => log(s),
         }
     }

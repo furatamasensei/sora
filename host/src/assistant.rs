@@ -324,6 +324,9 @@ impl Host for DeskHost {
 
     fn camera_sources(&self) -> Vec<&'static str> {
         let mut cams = self.cams.lock().unwrap().clone();
+        if !crate::devices::camera_names().is_empty() {
+            cams.push("webcam"); // enumerated when Sora asks, so nothing touches the camera stack at idle
+        }
         if cfg!(any(target_os = "linux", windows)) {
             cams.push("layar"); // the laptop's own screen is always there to capture
         }

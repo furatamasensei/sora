@@ -30,6 +30,8 @@ import '../features/subscription/view/subscribe_page.dart';
 import '../features/todo/view/todo_list_page.dart';
 import '../features/todo/view/todo_lists_page.dart';
 import '../features/todo/view/todo_task_page.dart';
+import '../features/viewer/viewer_cubit.dart';
+import '../features/viewer/viewer_panel.dart';
 import 'app_cubit.dart';
 
 /// A glasses screen while the glasses are off sale: home instead (the top-level redirect puts onboarding first).
@@ -108,6 +110,11 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/integrations', builder: (_, _) => const IntegrationsPage()),
         GoRoute(path: '/integrations/:id', builder: (_, s) => IntegrationDetailPage(toolId: s.pathParameters['id']!)),
         GoRoute(path: '/glasses', redirect: (_, _) => _glassesRedirect, builder: (_, _) => const GlassesPage()),
+        // a file card on a phone: the viewer as a page of its own (wide windows keep it beside the chat)
+        GoRoute(
+          path: '/file',
+          builder: (_, s) => ViewerPage(file: s.extra is ViewerFile ? s.extra! as ViewerFile : null),
+        ),
       ],
     ),
     // outside `/` so onboarding can open it too

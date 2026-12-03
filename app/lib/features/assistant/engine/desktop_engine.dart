@@ -42,7 +42,6 @@ class _UsbFeed extends PairFeed {
 List<Capability> desktopCapabilities(UiView? v, AvailabilityState bt) => [
   capability('Mikrofon', present: v?.mics.isNotEmpty ?? false),
   capability('Speaker', present: v?.speakers.isNotEmpty ?? false),
-  capability('Kamera', present: v?.cameras.isNotEmpty ?? false),
   capability(
     'Bluetooth',
     present: bt != AvailabilityState.unsupported,
@@ -60,16 +59,22 @@ String desktopVoiceBlocker(UiView? v) => v == null
     ? engineTexts.engineDesktopAiMissingVoice(v.aiMissing.join(', '), v.envPath)
     : '';
 
+/// [n] differs from the last snapshot [o] only in its audio levels (the voice flag `userVoice` aside).
+bool desktopLevelsOnly(UiView n, UiView? o) =>
+    o != null &&
+    (n.micVoice > 0.5) == (o.micVoice > 0.5) &&
+    n.copyWith(micLevel: o.micLevel, micVoice: o.micVoice, micRms: o.micRms, wave: o.wave, speakLevel: o.speakLevel) == o;
+
 class DesktopEngine extends Engine {
   final SettingsSyncRepository _settings;
 
   DesktopEngine({required this._settings}) {
     _subs.add(
       UiView.rustSignalStream.listen((p) {
-        final n = p.message;
-        if (n.pairSeq != 0 && n.pairSeq != raw?.pairSeq) _feed.pairStatus.value = (n.pairState, n.pairText);
+        final n = p.message, o = raw;
+        if (n.pairSeq != 0 && n.pairSeq != o?.pairSeq) _feed.pairStatus.value = (n.pairState, n.pairText);
         raw = n;
-        publish(SoraView.fromDesktop(n));
+        publish(SoraView.fromDesktop(n), levelsOnly: desktopLevelsOnly(n, o));
       }),
     );
     if (glassesEnabled) {

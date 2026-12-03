@@ -28,6 +28,7 @@ import '../features/subscription/data/play_store.dart';
 import '../features/subscription/data/subscription_repository.dart';
 import '../features/todo/data/todo_repository.dart';
 import '../features/update/app_updater.dart';
+import '../features/viewer/sheet/sheet_repository.dart';
 
 class Services {
   Services._({
@@ -42,6 +43,7 @@ class Services {
     required this.finance,
     required this.sessions,
     required this.glasses,
+    required this.sheets,
     required this.engine,
     required this.subscription,
     required this.store,
@@ -72,6 +74,7 @@ class Services {
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       glasses: GlassesRepository(api),
       sessions: SessionsRepository(api),
+      sheets: SheetRepository(api),
       // the platform under the shared UI: Sora on the phone, or the hub on a computer
       engine: Platform.isAndroid
           ? PhoneEngine(
@@ -100,6 +103,7 @@ class Services {
   final FinanceRepository finance;
   final GlassesRepository glasses;
   final SessionsRepository sessions;
+  final SheetRepository sheets;
   final Engine engine;
   final SubscriptionRepository subscription;
   final SubscriptionStore? store;

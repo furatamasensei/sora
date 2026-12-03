@@ -48,6 +48,7 @@ pub fn specs(cfg: &Config, host: &dyn Host, installed: Option<&[String]>) -> Val
         f("cari_web", "Cari informasi terkini di web.", q("Kata kunci pencarian.")),
         f("baca_halaman", "Baca seluruh teks sebuah halaman web dari link-nya (mis. link halaman yang sedang dilihat pengguna di layar HP), untuk meringkas atau menjawab tentang isinya.",
             json!({"type": "object", "properties": {"url": {"type": "string", "description": "Link http/https halaman."}}, "required": ["url"]})),
+        crate::calc::spec(),
         crate::lists::spec(),
         f(crate::agent::END, "End the conversation when the user means to, in any language or wording (goodbye, that's all, udahan, matur nuwun wis, ciao). Then say a short goodbye. Sora goes back to waiting for its wake word; the mic stays on.", json!({"type": "object", "properties": {}})),
     ]);
@@ -137,6 +138,7 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
                 .collect();
             Ok(ToolOut { text: json!({"hasil": results}).to_string(), image: None, searches: 1 })
         }
+        "hitung" => crate::calc::run(args).map(ToolOut::text),
         "kalender" => crate::calendar::run(cfg, http, host, args).map(ToolOut::text),
         "catatan" => crate::memos::run(cfg, http, host, args).map(ToolOut::text),
         "keuangan" => crate::finance::run(cfg, http, host, args).map(ToolOut::text),
@@ -439,10 +441,10 @@ pub(crate) mod tests {
         let names = |c: &Config| -> Vec<String> {
             specs(c, &FakeHost::default(), None).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
-        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "baca_halaman", "daftar", "akhiri_percakapan"]);
+        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "baca_halaman", "hitung", "daftar", "akhiri_percakapan"]);
         let mut signed_in = own_keys();
         signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
-        assert_eq!(names(&signed_in)[7..], ["kalender", "catatan", "keuangan", "hutang", "sesi_lama"], "calendar, notes and money only through the Sorarin server");
+        assert_eq!(names(&signed_in)[8..], ["kalender", "catatan", "keuangan", "hutang", "sesi_lama"], "calendar, notes and money only through the Sorarin server");
         let phone = |c: &Config| -> Vec<String> {
             let h = FakeHost { reader: true, ..Default::default() };
             specs(c, &h, None).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()

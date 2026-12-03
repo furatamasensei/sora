@@ -43,6 +43,9 @@ type), per-tool-call GET (a request on every turn).
 
 ## D5. Gmail: draft, then confirm
 
+> Superseded by specs/012-integration-chat-states (research.md R4): every send now goes through a plan card the owner
+> confirms; `gmail_draft` and the draft id are gone.
+
 **Decision**: `gmail_draft` sends nothing; it returns the recipient, subject and body plus a draft id that is a hash of
 those fields keyed by a per-process secret. `gmail_send` accepts only that exact draft id together with
 `confirmed: true` and the same fields; the model sets `confirmed` only after the user said yes in that conversation.

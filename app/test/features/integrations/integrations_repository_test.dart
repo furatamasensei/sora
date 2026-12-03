@@ -30,20 +30,20 @@ void main() {
     final server = FakeServer(allTools());
     final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: google);
 
-    for (final (id, scope) in [
-      ('calendar', calendarScope),
-      ('sheets', driveFileScope),
-      ('docs', driveFileScope),
-      ('drive', driveFileScope),
-      ('gmail', gmailSendScope),
+    for (final (id, scopes) in [
+      ('calendar', [calendarScope]),
+      // the owner's existing spreadsheets need spreadsheets; drive.file files the ones Sora creates (specs/012 FR-011)
+      ('sheets', [spreadsheetsScope, driveFileScope]),
+      ('docs', [driveFileScope]),
+      ('drive', [driveFileScope]),
+      ('gmail', [gmailSendScope]),
     ]) {
       google.asked.clear();
       server.calls.clear();
       final r = (await repo.install(id))!;
       expect(r.ok, isTrue, reason: id);
-      expect(google.asked.single, [scope, 'openid', 'email'], reason: '$id asks for its permission and the account identity');
+      expect(google.asked.single, [...scopes, 'openid', 'email'], reason: '$id asks for its permission and the account identity');
       expect(server.calls.single, 'POST /integrations/$id/install');
-      expect(driveFileScope, isNot(contains('spreadsheets')), reason: 'Sheets and Docs use drive.file, not the sensitive scopes');
     }
   });
 

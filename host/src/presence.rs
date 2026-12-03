@@ -65,6 +65,11 @@ impl Presence {
         Self { seen, threshold, state: State::Unknown, born: Instant::now(), weak_since: None }
     }
 
+    /// No scan at all: presence stays [`State::Unknown`], so the computer is the brain (glasses not shipped yet).
+    pub fn off(threshold: f32) -> Self {
+        Self { seen: Arc::default(), threshold, state: State::Unknown, born: Instant::now(), weak_since: None }
+    }
+
     pub fn seen(&self) -> Seen {
         self.seen.lock().unwrap().clone()
     }

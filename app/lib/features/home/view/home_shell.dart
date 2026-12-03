@@ -11,6 +11,7 @@ import '../../../core/analytics.dart';
 import '../../../core/layout/window_size.dart';
 import '../../chat/bloc/chat_cubit.dart';
 import '../../chat/data/sessions_repository.dart';
+import '../../viewer/viewer_cubit.dart';
 import 'widgets/home_drawer.dart';
 
 class HomeShell extends StatefulWidget {
@@ -41,28 +42,33 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final panel = WindowSize.of(context) == WindowSize.expanded;
     return BlocProvider(
-      // every app start opens a new, empty conversation (old ones are in the menu)
-      create: widget.chat ??
-          (context) => ChatCubit(rate: context.read<SessionsRepository>().rate, analytics: context.read<Analytics>()),
-      child: BlocListener<AppCubit, AppState>(
-        // a later launch with permissions missing opens their page once
-        listenWhen: (a, b) => b.askPermissions && !a.askPermissions,
-        listener: (context, _) {
-          context.read<AppCubit>().permissionsAsked();
-          context.push('/permissions');
-        },
-        child: panel
-            ? Row(
-                children: [
-                  SizedBox(
-                    width: 288,
-                    child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
-                  ),
-                  VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
-                  Expanded(child: widget.child),
-                ],
-              )
-            : widget.child,
+      // what is open in the viewer panel, shared by the chat and its own page
+      create: (_) => ViewerCubit(),
+      child: BlocProvider(
+        // every app start opens a new, empty conversation (old ones are in the menu)
+        create:
+            widget.chat ??
+            (context) => ChatCubit(rate: context.read<SessionsRepository>().rate, analytics: context.read<Analytics>()),
+        child: BlocListener<AppCubit, AppState>(
+          // a later launch with permissions missing opens their page once
+          listenWhen: (a, b) => b.askPermissions && !a.askPermissions,
+          listener: (context, _) {
+            context.read<AppCubit>().permissionsAsked();
+            context.push('/permissions');
+          },
+          child: panel
+              ? Row(
+                  children: [
+                    SizedBox(
+                      width: 288,
+                      child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
+                    ),
+                    VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
+                    Expanded(child: widget.child),
+                  ],
+                )
+              : widget.child,
+        ),
       ),
     );
   }
