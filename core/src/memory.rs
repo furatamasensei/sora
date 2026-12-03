@@ -76,11 +76,13 @@ fn instruction(v: &Value) -> String {
 pub fn context(cfg: &Config, http: &dyn Http) -> Option<Context> {
     let url = prefs_url(cfg)?;
     let m = crate::finance::call(http, &url, &cfg.llm.key, "GET", None).ok()?;
+    // a Map panics on a missing key: an older server or an empty /prefs must not crash the turn
+    let at = |k: &str| m.get(k).unwrap_or(&Value::Null);
     Some(Context {
-        about: instruction(&m["about"]),
-        style: instruction(&m["style"]),
-        remember: m["remember"].as_bool().unwrap_or(true),
-        facts: facts(&m["facts"]),
+        about: instruction(at("about")),
+        style: instruction(at("style")),
+        remember: at("remember").as_bool().unwrap_or(true),
+        facts: facts(at("facts")),
     })
 }
 
