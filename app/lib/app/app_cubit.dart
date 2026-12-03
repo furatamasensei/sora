@@ -14,6 +14,7 @@ import '../features/assistant/engine/engine.dart';
 import '../features/automations/data/automations_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/profile.dart';
+import '../features/byok/data/byok_repository.dart';
 import '../features/calendar/data/calendar_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
 import '../features/finance/data/finance_repository.dart';
@@ -109,6 +110,7 @@ class AppCubit extends Cubit<AppState> {
     this._automations,
     required this._notes,
     this._memory,
+    this._byok,
     required this._engine,
     this._agenda,
     this._finance,
@@ -128,6 +130,7 @@ class AppCubit extends Cubit<AppState> {
   final AgendaRepository? _agenda;
   final NotesRepository _notes;
   final MemoryRepository? _memory;
+  final ByokRepository? _byok;
   final FinanceRepository? _finance;
   final CalendarRepository? _calendar;
   final IntegrationsRepository? _integrations;
@@ -222,6 +225,7 @@ class AppCubit extends Cubit<AppState> {
     unawaited(_agenda?.prefetch());
     unawaited(_notes.prefetch());
     unawaited(_memory?.prefetch());
+    unawaited(_byok?.prefetch());
     unawaited(_finance?.prefetch());
     unawaited(_integrations?.prefetch());
     unawaited(_calendar?.connected());
@@ -259,6 +263,7 @@ class AppCubit extends Cubit<AppState> {
     _agenda?.forget();
     _notes.forget();
     _memory?.forget();
+    _byok?.forget();
     _finance?.forget();
     _integrations?.forget();
     _sessions?.forget();

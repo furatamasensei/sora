@@ -18,6 +18,7 @@ import '../features/assistant/phone_tools/phone_tools.dart';
 import '../features/automations/data/automations_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/google_auth.dart';
+import '../features/byok/data/byok_repository.dart';
 import '../features/calendar/data/calendar_repository.dart';
 import '../features/glasses/data/glasses_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
@@ -44,6 +45,7 @@ class Services {
     required this.agenda,
     required this.notes,
     required this.memory,
+    required this.byok,
     required this.finance,
     required this.sessions,
     required this.glasses,
@@ -63,6 +65,7 @@ class Services {
     final calendar = CalendarRepository(api: api, google: google);
     final integrations = IntegrationsRepository(api: api, google: google);
     final settings = SettingsSyncRepository(api);
+    final subscription = SubscriptionRepository(api, sessions);
     return Services._(
       api: api,
       auth: AuthRepository(api: api, sessions: sessions, google: google),
@@ -76,6 +79,7 @@ class Services {
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       notes: NotesRepository(api),
       memory: MemoryRepository(api),
+      byok: ByokRepository(api, subscription: subscription),
       finance: FinanceRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       glasses: GlassesRepository(api),
@@ -89,7 +93,7 @@ class Services {
               tools: PhoneTools.all(dio: Dio()),
             )
           : DesktopEngine(settings: settings),
-      subscription: SubscriptionRepository(api, sessions),
+      subscription: subscription,
       // Play Billing on Android; a computer has no store (bought on the phone)
       store: Platform.isAndroid ? PlayStore() : null,
       // newer versions come from Play; a computer has no release channel yet
@@ -108,6 +112,7 @@ class Services {
   final AgendaRepository agenda;
   final NotesRepository notes;
   final MemoryRepository memory;
+  final ByokRepository byok;
   final FinanceRepository finance;
   final GlassesRepository glasses;
   final SessionsRepository sessions;

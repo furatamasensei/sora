@@ -162,6 +162,17 @@ class _SettingsPageState extends State<SettingsPage> {
                 _Group(
                   children: [
                     ListTile(
+                      leading: const Icon(TablerIcons.key),
+                      title: Text(context.l10n.byokTitle),
+                      subtitle: Text(context.l10n.byokSettingsSubtitle),
+                      trailing: const Icon(TablerIcons.chevronRight),
+                      onTap: () => context.push('/keys'),
+                    ),
+                  ],
+                ),
+                _Group(
+                  children: [
+                    ListTile(
                       leading: const Icon(TablerIcons.shieldCheck),
                       title: Text(context.l10n.settingsDevicesPermissions),
                       subtitle: Text(context.l10n.settingsDevicesPermissionsSubtitle),
