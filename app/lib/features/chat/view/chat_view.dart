@@ -97,7 +97,10 @@ class _ChatViewState extends State<ChatView> {
     super.didChangeDependencies();
     _chat = context.read<ChatCubit>();
     // another page opened over the chat: voice mode ends, as when leaving the app (ModalRoute.of rebuilds on it)
-    if (ModalRoute.of(context)?.isCurrent == false && context.read<ChatCubit>().state.voice) _stopVoice();
+    if (ModalRoute.of(context)?.isCurrent == false && _chat!.state.voice) {
+      _chat!.stop();
+      _chat!.setVoice(false);
+    }
   }
 
   @override
