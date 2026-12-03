@@ -365,18 +365,18 @@ class _Summary extends StatelessWidget {
                   children: [
                     StatTile(
                       label: context.l10n.financeIncome,
-                      value: context.money(s.income),
+                      amount: s.income,
                       change: cmp ? FinStats.change(s.income, s.prevIncome) : null,
                     ),
                     StatTile(
                       label: context.l10n.financeSpending,
-                      value: context.money(s.spending),
+                      amount: s.spending,
                       change: cmp ? FinStats.change(s.spending, s.prevSpending) : null,
                       goodWhenUp: false,
                     ),
                     StatTile(
                       label: context.l10n.financeNet,
-                      value: context.money(s.net),
+                      amount: s.net,
                       change: cmp ? FinStats.change(s.net, s.prevIncome - s.prevSpending) : null,
                       info: context.l10n.financeNetInfo,
                     ),
@@ -386,8 +386,8 @@ class _Summary extends StatelessWidget {
                       info: context.l10n.financeSavingsRateInfo,
                     ),
                     if (owedToMe > 0 || iOwe > 0) ...[
-                      StatTile(label: context.l10n.financeDebtsTotalOwed, value: context.money(owedToMe)),
-                      StatTile(label: context.l10n.financeDebtsTotalOwe, value: context.money(iOwe)),
+                      StatTile(label: context.l10n.financeDebtsTotalOwed, amount: owedToMe),
+                      StatTile(label: context.l10n.financeDebtsTotalOwe, amount: iOwe),
                     ],
                   ],
                 ),
@@ -449,7 +449,7 @@ class _Summary extends StatelessWidget {
                     header: [context.l10n.financeHeaderShop, context.l10n.financeHeaderTransactions, context.l10n.financeHeaderTotal],
                     rows: [
                       for (final m in s.topMerchants)
-                        [Text(m.name, overflow: TextOverflow.ellipsis), Text('${m.count}×'), Text(context.money(m.total))],
+                        [Text(m.name, overflow: TextOverflow.ellipsis), Text('${m.count}×'), MoneyText(m.total)],
                     ],
                   ),
                 ),
@@ -459,7 +459,7 @@ class _Summary extends StatelessWidget {
                   child: MiniTable(
                     header: [context.l10n.financeHeaderTransactions, context.l10n.financeHeaderDate, context.l10n.financeHeaderAmount],
                     rows: [
-                      for (final t in s.biggest) [_CatLabel(t, label: txnTitle(t)), Text(dayLabel(context, t.day)), Text(context.money(t.amount))],
+                      for (final t in s.biggest) [_CatLabel(t, label: txnTitle(t)), Text(dayLabel(context, t.day)), MoneyText(t.amount)],
                     ],
                     onTap: (i) {
                       final id = _idOf(s.biggest[i]);
@@ -478,7 +478,7 @@ class _Summary extends StatelessWidget {
                         [
                           Text(r.merchant, overflow: TextOverflow.ellipsis),
                           Text('${r.months}'),
-                          Text(context.money(r.amount)),
+                          MoneyText(r.amount),
                         ],
                     ],
                   ),
