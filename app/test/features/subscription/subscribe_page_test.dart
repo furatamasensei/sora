@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/analytics.dart';
+import 'package:sora/features/subscription/data/play_store.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
 import 'package:sora/features/subscription/view/subscribe_page.dart';
 
@@ -13,12 +14,31 @@ import 'subscribe_cubit_test.dart' show FakeStore, MockRepo;
 
 class MockApp extends MockCubit<AppState> implements AppCubit {}
 
+const _plans = [
+  TierOffer(id: 'free', usd: 0, idr: 0, play: ''),
+  TierOffer(id: 'pro', usd: 10, idr: 165000, play: storeProductPro),
+  TierOffer(id: 'max', usd: 100, idr: 1650000, play: storeProductMax),
+  TierOffer(id: 'ultra', usd: 200, idr: 3300000, play: storeProductUltra),
+];
+
+PaymentOptions options({String tier = 'free'}) => PaymentOptions(
+  active: tier != 'free',
+  source: null,
+  tier: tier,
+  xendit: const PaymentMethod(available: true, priceIdr: 165000),
+  dodo: const PaymentMethod(available: false, priceUsd: 10),
+  packs: const [],
+  tiers: _plans,
+);
+
 Future<void> pump(
   WidgetTester t, {
   FakeStore? store,
+  String tier = 'free',
+  bool withPlans = true,
+  bool embedded = false,
   Size size = const Size(400, 800),
   double textScale = 1,
-  bool noProviders = false,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -26,7 +46,8 @@ Future<void> pump(
   addTearDown(t.view.reset);
   addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
   final repo = MockRepo();
-  when(() => repo.quota()).thenAnswer((_) async => const Quota(active: false, percent: 0));
+  when(() => repo.lastPayments).thenReturn(ValueNotifier(null));
+  when(() => repo.payments()).thenAnswer((_) async => withPlans ? options(tier: tier) : null);
   await t.pumpWidget(
     MultiRepositoryProvider(
       providers: [
@@ -40,13 +61,13 @@ Future<void> pump(
           supportedLocales: appLocales,
           locale: const Locale('id'),
           builder: (c, child) => withFlutterMaterial(c, child!),
-          home: SubscribePage(store: store),
+          home: SubscribePage(store: store, embedded: embedded),
         ),
       ),
     ),
   );
   await t.pump();
-  await t.pump(const Duration(milliseconds: 100)); // the orb animates forever: no pumpAndSettle
+  await t.pump(const Duration(milliseconds: 200)); // the orb animates forever: no pumpAndSettle
 }
 
 void main() {
@@ -58,20 +79,32 @@ void main() {
   });
 
   testWidgets('computer: no purchase here, only check again', (t) async {
-    await pump(t);
-    expect(find.textContaining('lewat app Sorarin di Android'), findsOneWidget);
+    await pump(t, withPlans: false);
+    expect(find.textContaining('Pilih paket'), findsOneWidget);
     expect(find.text('Cek lagi'), findsOneWidget);
     expect(find.text('Berlangganan'), findsNothing);
   });
 
+  testWidgets('the four plans, the current one marked, choosing one moves the button', (t) async {
+    await pump(t, tier: 'pro', embedded: true);
+    for (final name in ['Gratis', 'Pro', 'Max', 'Ultra']) {
+      expect(find.text(name), findsOneWidget, reason: name);
+    }
+    expect(find.text('Paket sekarang'), findsOneWidget, reason: 'only the current plan is marked');
+    expect(find.text('Pilih paket ini'), findsOneWidget);
+    await t.tap(find.text('Ultra'));
+    await t.pump();
+    expect(find.text('Rp3.300.000'), findsOneWidget, reason: 'Xendit\'s price for Ultra');
+  });
+
   testWidgets('360 dp and a large text size: the card scrolls, no overflow', (t) async {
-    await pump(t, store: FakeStore(), size: const Size(360, 740), textScale: 1.6);
+    await pump(t, store: FakeStore(), tier: 'max', embedded: true, size: const Size(360, 740), textScale: 1.6);
     expect(t.takeException(), isNull);
   });
 
   testWidgets('desktop: the card keeps a readable width', (t) async {
     await pump(t, store: FakeStore(), size: const Size(1280, 800));
-    expect(t.getSize(find.byType(CustomScrollView)).width, 480);
+    expect(t.getSize(find.byType(CustomScrollView)).width, 560);
     expect(t.takeException(), isNull);
   });
 }
