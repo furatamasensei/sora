@@ -26,7 +26,7 @@ jobs:
       tag: ${{ steps.v.outputs.tag }}
       build: ${{ steps.v.outputs.build }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: app/pubspec.yaml
       - id: v
@@ -52,7 +52,7 @@ jobs:
       # bundle end to end in a clean ubuntu:24.04 with 5.8 GB (tools/ci-local/)
       CARGO_BUILD_JOBS: 2
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the previous tag, for the changelog
       # The Rust hub (libhub.so per ABI, ~60 MB each) only changes with the Rust sources: on a hit, cargo and the disk
