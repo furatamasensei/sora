@@ -45,6 +45,18 @@
 - **Rationale**: A tab can be 26 × 200+ cells; nested ListViews do not pin row numbers while scrolling sideways. It is the Flutter team's own package. Checked: not in `pubspec.yaml` today.
 - **Alternatives**: `DataTable` (builds every cell, no pinning).
 
+## R9. Live cross-file references
+
+- **Decision**: Data from another spreadsheet is written as `=IMPORTRANGE("<url>", "<Tab>!<range>")` by default (rencana's tool description says so); values are copied only when the owner asks for a copy.
+- **Rationale**: IMPORTRANGE keeps the reference live (Google help 3093340: receiving documents refresh on source updates, hourly while open, and on open). Limits there: 10 MB per request; no volatile functions inside.
+- **Access**: "The first time the destination sheet pulls data from a new source sheet, the user will be prompted to grant permission" (#REF! "You need to connect these sheets. Allow access"). The help page documents no API for granting it: belum terbukti that it can be granted programmatically, so Sora does not try an undocumented route. An IMPORTRANGE cell showing #REF! after a change is reported as "needs access allowed once in Google Sheets", and the panel offers to open the file.
+
+## R10. Checking what was written (no unverified claims)
+
+- **Decision**: The server's batch `write` uses `values:batchUpdate` with `includeValuesInResponse=true`, `responseValueRenderOption=FORMULA`, `responseDateTimeRenderOption=FORMATTED_STRING`, then reads the same ranges with `values:batchGet` (`FORMATTED_VALUE`). Each op reports what Google stored and shows. Core compares stored content with the plan (formulas exactly, numbers numerically, text after trimming) and turns the result into the summary lines and the file card itself; the model gets that report and is told to state nothing else. `duplicate_tab`/`rename_tab` are checked against the tab list read after the batch; `clear` against an empty read.
+- **Error cells**: shown values `#REF!`, `#VALUE!`, `#N/A`, `#DIV/0!`, `#NAME?`, `#NUM!`, `#NULL!`, `#ERROR!`, `#SPILL!`, `#CALC!` are named with their cell.
+- **Numbers**: a core tool `hitung` evaluates arithmetic (+ − × ÷, parentheses, percent, sum/average/min/max of a list) exactly with decimals; the prompt forbids stating a computed number that did not come from a cell, a formula result or `hitung` (FR-019).
+
 ## R8. Viewer panel placement
 
 - **Decision**: `WindowSize.expanded` (≥ 1024 dp): the chat page becomes chat + panel side by side (panel ~45%, expandable to the full width). Smaller: the panel is pushed as its own route.

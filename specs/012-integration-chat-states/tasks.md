@@ -80,6 +80,16 @@ description: "Tasks for 012 integration states, plans and results in chat"
 - [X] T040 [P] Update specs/010-integrations-marketplace references to the Gmail draft flow and docs/google-cloud-setup.md (Sheets API, spreadsheets scope)
 - [ ] T041 PR gate: run quickstart.md "Automated" once (cargo check + affected core tests, sorarin integrations_tests, the listed flutter tests, `dart tool/l10n_check.dart`), then the manual steps on phone and desktop, timing SC-001 (phase ≤ 1 s) and SC-004 (panel ≤ 5 s, cell edit ≤ 5 s) on the phone
 
+## Phase 8: Accuracy, live references, full viewer (FR-017..FR-020)
+
+- [ ] T043 sorarin: batch `write` returns what Google stored (FORMULA render, formatted dates) and showed (FORMATTED_VALUE batchGet) per op; batch response adds `tabs` after the run (research.md R10) in server/src/services/google.rs and server/src/actions/integrations.rs; tests in server/tests/integrations_tests.rs
+- [ ] T044 sorarin: grid reads the whole used range: gridProperties rowCount/columnCount, `cols` up to the sheet's column count (cap 200), `from` row for paging; adds per cell `fg` text colour, `i` italic, `al` alignment, `e` error flag, and the tab's charts (EmbeddedChart spec: basicChart/pieChart type, title, domain and series ranges, anchor) in server/src/services/google.rs and server/src/actions/integrations.rs; tests
+- [ ] T045 Core check after a confirmed plan: compare each write op's stored content with the plan, list error cells, check tabs, and build deterministic summary lines for the reply and the ```file block `summary` (data-model.md Check) in core/src/agent.rs; IMPORTRANGE #REF! named as "needs access"; tests
+- [ ] T046 Core tool `hitung` (exact decimal arithmetic, list aggregates) in core/src/calc.rs + tools registration; prompt rule FR-019 and IMPORTRANGE default FR-017 in core/src/integrations.rs; tests
+- [ ] T047 App viewer: paged rows and all columns, text colour, italic, alignment, error cells, IMPORTRANGE access banner with open-in-Sheets, reload visible cells after a cell edit (app/lib/features/viewer/sheet/); widget tests
+- [ ] T048 App viewer charts: bar/column/line/area/pie with fl_chart from the chart spec and the grid's values, other types as a named placeholder that opens Sheets (app/lib/features/viewer/sheet/sheet_charts.dart); widget tests
+- [ ] T049 [P] Strings for T047/T048 in the 4 ARBs
+
 ## Dependencies
 
 - Setup → Foundational → US1 → US2. US3 server tasks (T024–T028) can run in parallel with US1/US2 (other repo). US4 needs US2 (plan → file card) and T031.

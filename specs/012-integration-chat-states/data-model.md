@@ -34,6 +34,10 @@ Validation: every `calls[].name` is a write tool of `tool` and is installed; ste
 
 Existing `FileRecord` keyed by Google id, plus `origin: "sora" | "link"` and `used_at`. `origin` defaults to `sora` for records already stored.
 
+## Check (core, after a confirmed plan)
+
+Per write op: `range`, `planned` (rows of the plan's values), `stored` (what Google keeps: formulas as text), `shown` (formatted values). Derived: `matches` (cells equal after normalising: formula exact, number numeric, text trimmed), `different` (cell, planned, stored), `errors` (cell, shown error such as `#REF!`; an IMPORTRANGE cell with `#REF!` = needs access). Per tab op: tab present in the tab list read after the run. Never persisted: it becomes the reply's summary lines and the file card `summary`.
+
 ## Sheet grid (server → app)
 
 `{name, url, tabs:[{id,title,index}], tab, frozen:{rows,cols}, rows:[[{v, f?, b?, bg?}]]}`: `v` formatted value, `f` formula, `b` bold, `bg` `#rrggbb`.

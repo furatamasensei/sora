@@ -90,6 +90,8 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 - The chat is reopened later: plan cards keep their final state (confirmed / cancelled / expired), file cards reopen the panel.
 - A computer (desktop app): phases, plan cards, summaries and the sheet panel work the same.
 - A very large tab: the panel shows the used range only and loads more rows as the owner scrolls.
+- Data from another spreadsheet: Sora links it live with a cross-file reference instead of pasting a copy, unless the owner asks for a copy. The first time two files are linked Google needs the owner to allow access once in Google Sheets: the reply and the panel say so and offer to open the file there.
+- A written cell comes back different from the plan (Google read "1/12/2026" as a date, a formula shows #REF!): the summary says what the cell actually holds and names the cell; it never claims the planned value.
 
 ## Requirements *(mandatory)*
 
@@ -111,6 +113,10 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 - **FR-014**: Plan cards and file cards MUST keep their final state when the chat is reopened; a file card MUST reopen the panel.
 - **FR-015**: Gmail sending MUST use the same plan card (recipient, subject, body summary) in place of today's text approval.
 - **FR-016**: All new text MUST exist in the four app languages; errors MUST be plain words, never codes, URLs or service errors.
+- **FR-017**: Sora MUST work on the owner's file directly: data from another spreadsheet is referenced live (a cross-file reference the sheet keeps up to date), and a copy is made only when the owner asks for one. When Google needs the one-time access between two files, Sora and the panel MUST say so plainly and offer to open the file in Google Sheets.
+- **FR-018**: After a confirmed change Sora MUST read the changed ranges and tabs back from the file and check them: each written cell holds what the plan wrote (value or formula), new or renamed tabs exist, cleared ranges are empty, and no changed cell shows an error. The summary MUST state only these checked facts and MUST name every mismatch and error cell; nothing is claimed that was not read back.
+- **FR-019**: Every number Sora states about a file MUST come from a cell it read or from a formula the sheet computed; a calculation the file does not hold MUST be done by a deterministic calculator, never by the model's own arithmetic.
+- **FR-020**: The viewer panel MUST show the whole used range (every column, rows loaded as the owner scrolls), the cells' effective formatting including conditional formatting (fill, text colour, bold, italic, alignment), pivot table results as cells, and the tab's charts (bar, column, line, area, pie drawn in the app; any other chart type shown as a named placeholder that opens Google Sheets); after a cell edit the visible cells reload so dependent cells show their new values.
 
 ### Key Entities
 
@@ -118,6 +124,7 @@ After a confirmed change to a spreadsheet, the reply ends with a summary of what
 - **Plan**: the proposed change; tool, kind of change, file (name, link), ordered steps, state (waiting, confirmed, cancelled, expired), the request it belongs to.
 - **Result**: what a confirmed plan did; summary lines, the file and the tab to open, and which steps succeeded.
 - **Known file**: a spreadsheet Sora worked on for the account; name, link, last used.
+- **Check**: what was read back after a confirmed change; per changed range the planned and the stored content, the error cells, and whether tabs exist; the source of the summary lines.
 
 ## Success Criteria *(mandatory)*
 
