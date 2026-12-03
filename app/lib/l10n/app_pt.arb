@@ -955,5 +955,7 @@
   "instructionsStyle": "Como a Sora deve responder",
   "instructionsStyleHint": "Exemplo: responda curto, use português informal, sem emoji.",
   "instructionsSaved": "Salvo",
-  "instructionsSaving": "Salvando…"
+  "instructionsSaving": "Salvando…",
+  "listRetry": "Tentar de novo",
+  "listMore": "Mostrar mais"
 }

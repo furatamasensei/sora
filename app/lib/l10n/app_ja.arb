@@ -955,5 +955,7 @@
   "instructionsStyle": "Sora の答え方",
   "instructionsStyleHint": "例：短く答える。くだけた日本語で。絵文字は使わない。",
   "instructionsSaved": "保存しました",
-  "instructionsSaving": "保存中…"
+  "instructionsSaving": "保存中…",
+  "listRetry": "再試行",
+  "listMore": "さらに表示"
 }

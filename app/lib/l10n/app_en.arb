@@ -4533,5 +4533,13 @@
   "instructionsSaving": "Saving…",
   "@instructionsSaving": {
     "description": "Instructions page: a save is under way"
+  },
+  "listRetry": "Try again",
+  "@listRetry": {
+    "description": "List footer: the next page failed to load; tapping it tries again"
+  },
+  "listMore": "Show more",
+  "@listMore": {
+    "description": "A list with many rows shows a page at a time; this shows the next one"
   }
 }
