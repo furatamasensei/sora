@@ -1,0 +1,2 @@
+# Every page is the same app: a deep link (/settings, /notes) opens index.html and the router takes it from there.
+/* /index.html 200

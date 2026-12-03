@@ -1,0 +1,10 @@
+# Cloudflare Pages: every reply from the built app (Flutter copies web/ into build/web).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  # A browser tab has no voice and no location to hand out: nothing in the page may ask for them.
+  Permissions-Policy: microphone=(), geolocation=()
+
+# The engine and its wasm are content-addressed and never change under the same name.
+/flutter_service_worker.js
+  Cache-Control: no-cache
