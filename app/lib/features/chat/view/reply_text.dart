@@ -37,7 +37,8 @@ import '../openui/openui_view.dart';
     }
   }
   final (plain, ui) = splitUi(text);
-  return (text: plain, ui: ui, plan: plan, file: file);
+  // the blocks sit after the prose: the blank lines before them are not part of the text
+  return (text: plain.trimRight(), ui: ui, plan: plan, file: file);
 }
 
 class ReplyText extends StatefulWidget {
