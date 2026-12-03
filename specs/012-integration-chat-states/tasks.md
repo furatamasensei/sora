@@ -53,11 +53,11 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 **Goal**: open by link, remember by name, batch edits. **Independent test**: paste link, duplicate November → Desember after Konfirmasi.
 
-- [ ] T024 [US3] sorarin tests in server/tests/integrations_tests.rs (mock_workspace): sheets install requires `spreadsheets`; an old drive.file grant lists Sheets as `reconnect`; open by link registers a known file (data-model.md Known file.origin); grid; batch stops at first failure; cell write; Google 403/404 → 404 `integration_file_unreachable`
-- [ ] T025 [US3] Sheets scope → `spreadsheets` in server/src/actions/integrations.rs `TOOLS` and the install check in server/src/services/google.rs; Sheets health `reconnect` when the grant lacks it
-- [ ] T026 [US3] Known files: add data-model.md Known file.origin (default `sora`) and Known file.used_at to `FileRecord` in server/src/actions/integrations.rs; include them in `GET /integrations/drive`
-- [ ] T027 [US3] Google calls in server/src/services/google.rs: spreadsheet metadata (tabs), duplicate/rename via batchUpdate, values batchUpdate/batchClear (USER_ENTERED), map 403/404 to `integration_file_unreachable` (research.md R3; confirm request field bodies against the Sheets reference)
-- [ ] T028 [US3] Routes and handlers `POST /integrations/sheets/open`, `POST /integrations/sheets/{id}/batch` in server/src/routes/mod.rs and server/src/http/handlers/integrations.rs (contracts/server-sheets.md); add `integration_file_unreachable` to server/ERROR_CODES.md
+- [X] T024 [US3] sorarin tests in server/tests/integrations_tests.rs (mock_workspace): sheets install requires `spreadsheets`; an old drive.file grant lists Sheets as `reconnect`; open by link registers a known file (data-model.md Known file.origin); grid; batch stops at first failure; cell write; Google 403/404 → 404 `integration_file_unreachable`
+- [X] T025 [US3] Sheets scope → `spreadsheets` in server/src/actions/integrations.rs `TOOLS` and the install check in server/src/services/google.rs; Sheets health `reconnect` when the grant lacks it
+- [X] T026 [US3] Known files: add data-model.md Known file.origin (default `sora`) and Known file.used_at to `FileRecord` in server/src/actions/integrations.rs; include them in `GET /integrations/drive`
+- [X] T027 [US3] Google calls in server/src/services/google.rs: spreadsheet metadata (tabs), duplicate/rename via batchUpdate, values batchUpdate/batchClear (USER_ENTERED), map 403/404 to `integration_file_unreachable` (research.md R3; confirm request field bodies against the Sheets reference)
+- [X] T028 [US3] Routes and handlers `POST /integrations/sheets/open`, `POST /integrations/sheets/{id}/batch` in server/src/routes/mod.rs and server/src/http/handlers/integrations.rs (contracts/server-sheets.md); add `integration_file_unreachable` to server/ERROR_CODES.md
 - [ ] T029 [US3] Core tools `sheets_open(url)`, `sheets_tabs(id)`, `sheets_read(id, tab?)` (read) and `sheets_batch(id, ops)` (write, plan-only) in core/src/integrations.rs; name lookup through the known-file list; test the name lookup and link parsing
 - [ ] T030 [P] [US3] Map `integration_file_unreachable` to plain words in app/lib/l10n/server_errors.dart and the 4 ARBs
 
@@ -65,8 +65,8 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 **Goal**: summary + file card + panel with an editable grid. **Independent test**: after Konfirmasi the panel opens on the new tab; a cell edit shows in Google Sheets.
 
-- [ ] T031 [US4] sorarin: `GET /integrations/sheets/{id}/grid` and `PUT /integrations/sheets/{id}/cell` (contracts/server-sheets.md; grid shape data-model.md Sheet grid) in server/src/services/google.rs, handlers and routes; tests in server/tests/integrations_tests.rs
-- [ ] T032 [US4] Core: after a confirmed Sheets plan, append the ```file block (data-model.md File card) to the reply in core/src/agent.rs; test beside T012
+- [X] T031 [US4] sorarin: `GET /integrations/sheets/{id}/grid` and `PUT /integrations/sheets/{id}/cell` (contracts/server-sheets.md; grid shape data-model.md Sheet grid) in server/src/services/google.rs, handlers and routes; tests in server/tests/integrations_tests.rs
+- [X] T032 [US4] Core: after a confirmed Sheets plan, append the ```file block (data-model.md File card) to the reply in core/src/agent.rs; test beside T012
 - [ ] T033 [US4] Viewer panel host in app/lib/features/viewer/viewer_panel.dart: chat + panel side by side on `WindowSize.expanded` (expand/collapse, close), its own route below; wire into the chat page and app/lib/app/router.dart
 - [ ] T034 [US4] Sheet viewer in app/lib/features/viewer/sheet/sheet_view.dart: `TableView` with pinned column letters and row numbers, values, bold, fill colour, tab bar, title, saved indicator, open-in-Sheets (url_launcher); data via a repository in app/lib/features/viewer/sheet/sheet_repository.dart (ApiClient)
 - [ ] T035 [US4] Cell edit in app/lib/features/viewer/sheet/sheet_view.dart: tap → edit field → `PUT cell`; formula cells ask first; failure keeps the old value with a plain message
@@ -76,8 +76,8 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 ## Phase 7: Polish
 
-- [ ] T039 Gmail send through `rencana` (FR-015): prompt text and tool descriptions in core/src/integrations.rs no longer mention drafts; test that `gmail_send` only runs from a confirmed plan
-- [ ] T040 [P] Update specs/010-integrations-marketplace references to the Gmail draft flow and docs/google-cloud-setup.md (Sheets API, spreadsheets scope)
+- [X] T039 Gmail send through `rencana` (FR-015): prompt text and tool descriptions in core/src/integrations.rs no longer mention drafts; test that `gmail_send` only runs from a confirmed plan
+- [X] T040 [P] Update specs/010-integrations-marketplace references to the Gmail draft flow and docs/google-cloud-setup.md (Sheets API, spreadsheets scope)
 - [ ] T041 PR gate: run quickstart.md "Automated" once (cargo check + affected core tests, sorarin integrations_tests, the listed flutter tests, `dart tool/l10n_check.dart`), then the manual steps on phone and desktop, timing SC-001 (phase ≤ 1 s) and SC-004 (panel ≤ 5 s, cell edit ≤ 5 s) on the phone
 
 ## Dependencies
