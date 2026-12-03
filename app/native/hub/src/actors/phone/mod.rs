@@ -387,10 +387,11 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             }
             with_view(|v| v.voice = vp.as_ref().map_or(-1.0, |p| p.threshold));
         }
-        // typed in the card: the owner's own words (no STT, no voice check), answered on screen only
+        // typed or tapped (a plan's Konfirmasi): the owner's own words (no STT, no voice check), answered on screen, and
+        // spoken too while voice mode is on (seen: a plan confirmed in voice mode was answered silently)
         if let Some(text) = typed.take().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) {
             CANCEL.store(false, Ordering::SeqCst);
-            listen = answer(&mut agent, &host, &http, &out, text, &heard_seq, false).unwrap_or_else(|e| {
+            listen = answer(&mut agent, &host, &http, &out, text, &heard_seq, VOICE.load(Ordering::SeqCst)).unwrap_or_else(|e| {
                 log(format!("⚠ {e}"));
                 Listen::Idle
             });
@@ -640,7 +641,7 @@ fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
     answer(agent, host, http, out, text, seq, true)
 }
 
-/// Answers one command; `speak` false = text only (typed in the card).
+/// Answers one command; `speak` false = text only (typed with voice mode off).
 fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out, text: String, seq: &AtomicU32, speak: bool) -> Result<Listen, String> {
     set_heard(&text, seq);
     log(format!("perintah: {text}"));
