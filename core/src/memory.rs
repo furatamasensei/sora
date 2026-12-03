@@ -65,13 +65,20 @@ fn facts(text: &Value) -> Vec<Fact> {
     }).collect()
 }
 
+/// Each custom-instructions field, in characters: the app's limit, kept here too since `/settings` takes any text.
+pub const MAX_INSTRUCTION: usize = 1500;
+
+fn instruction(v: &Value) -> String {
+    v.as_str().unwrap_or("").trim().chars().take(MAX_INSTRUCTION).collect()
+}
+
 /// The owner's instructions, switch and facts; None when the account can't be read (offline, own keys).
 pub fn context(cfg: &Config, http: &dyn Http) -> Option<Context> {
     let url = prefs_url(cfg)?;
     let m = crate::finance::call(http, &url, &cfg.llm.key, "GET", None).ok()?;
     Some(Context {
-        about: m["about"].as_str().unwrap_or("").trim().to_string(),
-        style: m["style"].as_str().unwrap_or("").trim().to_string(),
+        about: instruction(&m["about"]),
+        style: instruction(&m["style"]),
         remember: m["remember"].as_bool().unwrap_or(true),
         facts: facts(&m["facts"]),
     })
@@ -203,6 +210,9 @@ mod tests {
         let s = Server(Mutex::new(json!({"prefs": {}, "facts": {}})));
         let c = context(&server(), &s).unwrap();
         assert_eq!(c, Context { about: String::new(), style: String::new(), remember: true, facts: vec![] });
+        // a field longer than the app allows is cut, not sent whole in every prompt
+        let s = Server(Mutex::new(json!({"prefs": {"about": "a".repeat(5000)}, "facts": {}})));
+        assert_eq!(context(&server(), &s).unwrap().about.chars().count(), MAX_INSTRUCTION);
         // own keys: no server, no context
         assert_eq!(context(&crate::tools::tests::own_keys(), &s), None);
     }
