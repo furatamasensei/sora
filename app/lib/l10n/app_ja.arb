@@ -846,5 +846,21 @@
   "nativeIntegrationReadingFile": "{file} を読み込み中…",
   "nativeIntegrationWorking": "{tool} で作業中…",
   "nativeIntegrationWorkingFile": "{file} を編集中…",
-  "nativeIntegrationFinishing": "仕上げ中…"
+  "nativeIntegrationFinishing": "仕上げ中…",
+  "planConfirm": "確認",
+  "planCancel": "キャンセル",
+  "planConfirmed": "確認済み",
+  "planCancelled": "キャンセル済み",
+  "planExpired": "期限切れ",
+  "viewerOpenInSheets": "Google スプレッドシートで開く",
+  "viewerExpand": "拡大",
+  "viewerCollapse": "元に戻す",
+  "viewerClose": "閉じる",
+  "viewerSaved": "保存済み",
+  "viewerLoadFailed": "このシートはまだ読み込めません。",
+  "viewerSaveFailed": "変更は保存されませんでした。",
+  "viewerFormulaTitle": "数式を置き換えますか？",
+  "viewerFormulaBody": "このセルには数式があります。新しい値が数式を置き換えます。",
+  "viewerReplaceFormula": "置き換える",
+  "serverErrorIntegrationFileUnreachable": "そのファイルを開けません。アカウントにまだアクセス権があるか確認してください。"
 }

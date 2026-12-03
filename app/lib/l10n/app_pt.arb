@@ -846,5 +846,21 @@
   "nativeIntegrationReadingFile": "Lendo {file}…",
   "nativeIntegrationWorking": "Trabalhando no {tool}…",
   "nativeIntegrationWorkingFile": "Editando {file}…",
-  "nativeIntegrationFinishing": "Finalizando…"
+  "nativeIntegrationFinishing": "Finalizando…",
+  "planConfirm": "Confirmar",
+  "planCancel": "Cancelar",
+  "planConfirmed": "Confirmado",
+  "planCancelled": "Cancelado",
+  "planExpired": "Expirado",
+  "viewerOpenInSheets": "Abrir no Google Sheets",
+  "viewerExpand": "Expandir",
+  "viewerCollapse": "Recolher",
+  "viewerClose": "Fechar",
+  "viewerSaved": "Salvo",
+  "viewerLoadFailed": "Ainda não foi possível carregar esta planilha.",
+  "viewerSaveFailed": "A alteração não foi salva.",
+  "viewerFormulaTitle": "Substituir a fórmula?",
+  "viewerFormulaBody": "Esta célula tem uma fórmula. O novo valor vai substituí-la.",
+  "viewerReplaceFormula": "Substituir",
+  "serverErrorIntegrationFileUnreachable": "Não foi possível abrir esse arquivo. Verifique se a sua conta ainda tem acesso."
 }

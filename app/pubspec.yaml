@@ -42,6 +42,7 @@ dependencies:
   flutter_contacts: ^2.6.0
   flutter_phone_direct_caller: ^2.2.1
   url_launcher: ^6.3.3
+  two_dimensional_scrollables: ^0.5.7
   geolocator: ^14.1.2
   permission_handler: ^13.0.2
   flutter_foreground_task: ^11.0.3

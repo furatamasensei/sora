@@ -7,6 +7,7 @@ import 'dart:math' show max;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
@@ -14,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/config.dart';
+import '../../../core/layout/window_size.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/shimmer.dart';
 import '../../../l10n/l10n.dart';
@@ -21,10 +23,13 @@ import '../../../l10n/native_text.dart';
 import '../../../ui/voice/mic_waveform.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
+import '../../viewer/viewer_cubit.dart';
 import '../bloc/chat_cubit.dart';
 import '../data/chat_bridge.dart';
 import 'reply_text.dart';
 import 'slash_commands.dart';
+import 'widgets/file_card.dart';
+import 'widgets/plan_card.dart';
 
 class ChatView extends StatefulWidget {
   const ChatView({super.key, this.empty});
@@ -157,6 +162,9 @@ class _ChatViewState extends State<ChatView> {
                                 key: ValueKey(rowKey),
                                 message: msg,
                                 question: msg.fromUser ? null : _questionBefore(m, at),
+                                nextUser: msg.fromUser ? null : _nextUser(m, at),
+                                // a reply that arrived in this session: its file card opens the panel once
+                                live: !msg.fromUser && at >= _initialCount,
                                 animate: animate,
                                 onAnimated: () => _animatedKeys.add(rowKey),
                               );
@@ -191,6 +199,14 @@ class _ChatViewState extends State<ChatView> {
 
   static String? _questionBefore(List<ChatMessage> m, int i) {
     for (var j = i - 1; j >= 0; j--) {
+      if (m[j].fromUser) return m[j].text;
+    }
+    return null;
+  }
+
+  /// The owner's first turn after the reply at [i] (a plan's answer, or what expired it).
+  static String? _nextUser(List<ChatMessage> m, int i) {
+    for (var j = i + 1; j < m.length; j++) {
       if (m[j].fromUser) return m[j].text;
     }
     return null;
@@ -241,9 +257,24 @@ class LiveOrb extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.message, this.question, this.animate = false, this.onAnimated});
+  const _Row({
+    super.key,
+    required this.message,
+    this.question,
+    this.nextUser,
+    this.live = false,
+    this.animate = false,
+    this.onAnimated,
+  });
   final ChatMessage message;
   final String? question;
+
+  /// The owner's first turn after a reply (a plan's answer, or what expired it).
+  final String? nextUser;
+
+  /// The reply arrived in this session (not a restored conversation).
+  final bool live;
+
   final bool animate;
   final VoidCallback? onAnimated;
 
@@ -283,7 +314,8 @@ class _Row extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: SelectableText(
-                    m.text,
+                    // a plan's answer is a marker with core's results after it: shown as its two words only
+                    _bubbleText(context, m.text),
                     style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onPrimaryContainer),
                   ),
                 ),
@@ -349,6 +381,10 @@ class _Row extends StatelessWidget {
                             onAction: (kind, value) => kind == 'url'
                                 ? launchUrl(Uri.parse(value), mode: LaunchMode.externalApplication)
                                 : context.read<ChatCubit>().send(value),
+                            planBuilder: (json) =>
+                                PlanCard(json, nextUser: nextUser, onAnswer: context.read<ChatCubit>().send),
+                            fileBuilder: (json) =>
+                                FileCard(json, live: live, onOpen: (file) => _openFile(context, file)),
                           ),
                   ),
                 ),
@@ -543,7 +579,7 @@ class _Actions extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             icon: Icon(TablerIcons.copy, size: 18, color: c),
             onPressed: () {
-              Clipboard.setData(ClipboardData(text: splitUi(message.text).$1)); // the words, not the UI markup
+              Clipboard.setData(ClipboardData(text: splitReply(message.text).text)); // the words, not the UI markup
               ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(l.chatCopied), duration: const Duration(seconds: 1)));
             },
@@ -1124,6 +1160,22 @@ class _ListeningIndicator extends StatelessWidget {
             )
           : null,
     );
+  }
+}
+
+/// A user turn's bubble: a plan answer reads as "Konfirmasi" / "Batal", never the marker core appended results to.
+String _bubbleText(BuildContext context, String text) {
+  if (!text.startsWith('[[plan:')) return text;
+  final end = text.indexOf(']]');
+  return end > 0 && text.substring(0, end + 2).endsWith(':no]]') ? context.l10n.planCancel : context.l10n.planConfirm;
+}
+
+/// Opens a file from its card: beside the chat on a wide window, its own page on a phone.
+void _openFile(BuildContext context, ViewerFile file) {
+  if (WindowSize.of(context) == WindowSize.expanded) {
+    context.read<ViewerCubit>().open(file);
+  } else {
+    GoRouter.maybeOf(context)?.push('/file', extra: file);
   }
 }
 

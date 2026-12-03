@@ -846,5 +846,21 @@
   "nativeIntegrationReadingFile": "Membaca {file}…",
   "nativeIntegrationWorking": "Mengerjakan di {tool}…",
   "nativeIntegrationWorkingFile": "Mengedit {file}…",
-  "nativeIntegrationFinishing": "Menyelesaikan…"
+  "nativeIntegrationFinishing": "Menyelesaikan…",
+  "planConfirm": "Konfirmasi",
+  "planCancel": "Batal",
+  "planConfirmed": "Dikonfirmasi",
+  "planCancelled": "Dibatalkan",
+  "planExpired": "Kedaluwarsa",
+  "viewerOpenInSheets": "Buka di Google Sheets",
+  "viewerExpand": "Perbesar",
+  "viewerCollapse": "Kembalikan",
+  "viewerClose": "Tutup",
+  "viewerSaved": "Tersimpan",
+  "viewerLoadFailed": "Lembar ini belum bisa dimuat.",
+  "viewerSaveFailed": "Perubahan belum tersimpan.",
+  "viewerFormulaTitle": "Ganti formula?",
+  "viewerFormulaBody": "Sel ini berisi formula. Nilai baru akan menggantikan formula itu.",
+  "viewerReplaceFormula": "Ganti",
+  "serverErrorIntegrationFileUnreachable": "File itu tidak bisa dibuka. Periksa apakah akunmu masih punya akses."
 }
