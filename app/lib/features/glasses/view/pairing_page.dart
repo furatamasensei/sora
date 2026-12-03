@@ -8,6 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/analytics.dart';
 import '../../../core/config.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../../core/widgets/secure_screen.dart';
 import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
@@ -173,30 +174,32 @@ class _PairingViewState extends State<_PairingView> {
       ];
       // One screen, no scrolling: the QR and what the glasses see stay in view together while aiming. Wide (a
       // computer): side by side; narrow (a phone): the camera view under the QR.
-      return Scaffold(
-        appBar: AppBar(title: Text(context.l10n.glassesPairTitle)),
-        body: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          child: LayoutBuilder(
-            builder: (context, box) => box.maxWidth >= wideLayout
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 32,
-                    children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr]),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: view(true),
+      return SecureScreen(
+        child: Scaffold(
+          appBar: AppBar(title: Text(context.l10n.glassesPairTitle)),
+          body: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: LayoutBuilder(
+              builder: (context, box) => box.maxWidth >= wideLayout
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 32,
+                      children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr]),
                         ),
-                      ),
-                    ],
-                  )
-                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr, ...view(false)]),
-          ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: view(true),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...form, qr, ...view(false)]),
+            ),
+        ),
         ),
       );
     },
