@@ -111,6 +111,7 @@ flutter:
   uses-material-design: true
   shaders:
     - shaders/voice_glow.frag
+    - shaders/voice_ring.frag
   assets:
     - assets/onboarding/id/
     - assets/onboarding/en/

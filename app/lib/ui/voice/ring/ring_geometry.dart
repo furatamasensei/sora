@@ -7,22 +7,31 @@ import 'idle_motion.dart';
 import 'ring_math.dart';
 import 'voice_follower.dart';
 
-/// The skin field shared by the line types, its sphere average taken out (skinField).
-double Function(double, double, double) _skinField(double aLobe, double aFine, double T, {double radius = 1}) {
-  final k = 1 / m.max(0.05, radius);
-  final p1 = 0.9 * T, p2 = -0.7 * T + 1.3, p3 = 2.1 * T, p4 = -1.6 * T;
-  final lobe1 = m.sqrt(2.1 * 2.1 + 1.3 * 1.3), lobe2 = m.sqrt(1.9 * 1.9 + 1.7 * 1.7);
-  final fineDiff = m.sqrt(m.pow(4.3 - 2.9, 2) + 3.7 * 3.7 + 3.1 * 3.1);
-  final fineSum = m.sqrt(m.pow(4.3 + 2.9, 2) + 3.7 * 3.7 + 3.1 * 3.1);
-  final mean =
-      aLobe * (0.55 * m.sin(p1) * sinc(lobe1 * k) + 0.45 * m.sin(p2) * sinc(lobe2 * k)) +
-      aFine * 0.5 * (m.cos(p3 - p4) * sinc(fineDiff * k) - m.cos(p3 + p4) * sinc(fineSum * k));
-  return (x0, y0, z0) {
+/// The skin field shared by the line types, its sphere average taken out (skinField). Its numbers are also
+/// handed to the ring shader (shaders/voice_ring.frag `skin`), which evaluates the same field per pixel.
+class _SkinField {
+  _SkinField(this.aLobe, this.aFine, double T, {double radius = 1})
+    : k = 1 / m.max(0.05, radius),
+      p1 = 0.9 * T,
+      p2 = -0.7 * T + 1.3,
+      p3 = 2.1 * T,
+      p4 = -1.6 * T {
+    final lobe1 = m.sqrt(2.1 * 2.1 + 1.3 * 1.3), lobe2 = m.sqrt(1.9 * 1.9 + 1.7 * 1.7);
+    final fineDiff = m.sqrt(m.pow(4.3 - 2.9, 2) + 3.7 * 3.7 + 3.1 * 3.1);
+    final fineSum = m.sqrt(m.pow(4.3 + 2.9, 2) + 3.7 * 3.7 + 3.1 * 3.1);
+    mean =
+        aLobe * (0.55 * m.sin(p1) * sinc(lobe1 * k) + 0.45 * m.sin(p2) * sinc(lobe2 * k)) +
+        aFine * 0.5 * (m.cos(p3 - p4) * sinc(fineDiff * k) - m.cos(p3 + p4) * sinc(fineSum * k));
+  }
+  final double aLobe, aFine, k, p1, p2, p3, p4;
+  late final double mean;
+
+  double call(double x0, double y0, double z0) {
     final x = x0 * k, y = y0 * k, z = z0 * k;
     return aLobe * (0.55 * m.sin(2.1 * x + 1.3 * y + p1) + 0.45 * m.sin(1.7 * z - 1.9 * y + p2)) +
         aFine * m.sin(4.3 * x - 3.1 * z + p3) * m.sin(3.7 * y + 2.9 * x + p4) -
         mean;
-  };
+  }
 }
 
 class RingStroke {
@@ -45,6 +54,7 @@ class RingFrame {
     this.idle, [
     this.morph = 0,
     this.breaks = const {},
+    this.shade = const [],
   ]);
   final List<RingStroke> strokes;
   final double r, angle, intensity, halo, specR, specA, fringe, idle;
@@ -53,6 +63,11 @@ class RingFrame {
   final double morph;
   final Set<int> breaks;
   final Offset spec;
+
+  /// What the ring shader needs to trace the same rings per pixel: the skin field (aLobe, aFine, p1..p4, k, its
+  /// sphere mean), the bend's mean and first harmonic (mean, c1, s1), then per ring (ux, uz, vx, vy, vz, radius,
+  /// alpha). Empty when the frame was made with points.
+  final List<double> shade;
 }
 
 /// The ring geometry for one instant (auraFrame), centred in a `size` box. With a `shape` (from `sampleShape`,
@@ -65,13 +80,14 @@ RingFrame auraFrame(
   (List<Offset>, Set<int>)? shape,
   double morph = 0,
   IdleMotion? idle,
+  bool points = true,
 }) {
   final half = size / 2;
   final l = v.level, lo = v.softBands[0], mid = v.softBands[1], hi = v.bands[2], T = v.drive, P = v.processing;
   final voice = 0.5 * l + 0.5 * v.soft;
   final R = half * 0.56 * (1 + 0.17 * v.soft) * (1 - 0.06 * P) * (1 + (idle?.radius ?? 0));
   const deform = 1.45;
-  final field = _skinField(
+  final field = _SkinField(
     0.02 + (0.14 * lo + 0.06 * l) * deform,
     0.01 + (0.07 * mid + 0.03 * hi) * deform,
     T,
@@ -83,6 +99,7 @@ RingFrame auraFrame(
   final segs = ringSegments(size);
 
   final dirs = <List<double>>[], fs = <List<double>>[], as = <List<double>>[], rks = <double>[];
+  final frames = <List<double>>[]; // each ring's plane: (ux, uz, vx, vy, vz); uy is 0
   var sum = 0.0;
   var count = 0;
   for (var k = 0; k < rings; k++) {
@@ -98,6 +115,7 @@ RingFrame auraFrame(
     final ul = m.sqrt(nx * nx + nz * nz);
     final ux = nz / ul, uz = -nx / ul;
     final vx = ny * uz, vy = nz * ux - nx * uz, vz = -ny * ux;
+    frames.add([ux, uz, vx, vy, vz]);
     rks.add(R * (1 + gap * (kd - (rings - 1) / 2)));
     final sl = m.sin(lean);
     final d = <double>[], f = <double>[], a = <double>[];
@@ -134,9 +152,14 @@ RingFrame auraFrame(
     s1 = 2 * s1 / count;
   }
   final strokes = <RingStroke>[];
+  final shade = <double>[];
+  if (!points) {
+    shade.addAll([field.aLobe, field.aFine, field.p1, field.p2, field.p3, field.p4, field.k, field.mean, mean, c1, s1]);
+  }
   for (var k = 0; k < rings; k++) {
     final pts = <Offset>[];
-    for (var i = 0; i < fs[k].length; i++) {
+    if (!points) shade.addAll([...frames[k], rks[k], as[k].reduce((a, b) => a + b) / as[k].length]);
+    for (var i = 0; points && i < fs[k].length; i++) {
       final x = dirs[k][2 * i], y = dirs[k][2 * i + 1];
       final len = m.max(1e-9, m.sqrt(x * x + y * y));
       final bend = 1 + fs[k][i] - mean - c1 * (x / len) - s1 * (y / len);
@@ -162,6 +185,7 @@ RingFrame auraFrame(
     v.idle,
     shape == null ? 0 : morph,
     shape?.$2 ?? const {},
+    shade,
   );
 }
 
