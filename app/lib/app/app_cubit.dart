@@ -13,6 +13,7 @@ import '../features/assistant/engine/engine.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/profile.dart';
 import '../features/calendar/data/calendar_repository.dart';
+import '../features/chat/data/sessions_repository.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
 import '../features/notes/data/notes_repository.dart';
@@ -108,6 +109,7 @@ class AppCubit extends Cubit<AppState> {
     this._finance,
     this._calendar,
     this._integrations,
+    this._sessions,
     this._subscription,
     this._analytics = const NoAnalytics(),
     this._onboarding = const PrefsOnboardingFlag(),
@@ -122,6 +124,7 @@ class AppCubit extends Cubit<AppState> {
   final FinanceRepository? _finance;
   final CalendarRepository? _calendar;
   final IntegrationsRepository? _integrations;
+  final SessionsRepository? _sessions;
   final SubscriptionRepository? _subscription;
   final Analytics _analytics;
   final Engine _engine;
@@ -248,6 +251,7 @@ class AppCubit extends Cubit<AppState> {
     _notes.forget();
     _finance?.forget();
     _integrations?.forget();
+    _sessions?.forget();
     _calendar?.known = null;
     if (!isClosed) emit(state.copyWith(phase: AppPhase.signedOut, session: () => null, profile: () => null));
   }

@@ -6,13 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/app/locale_cubit.dart';
 import 'package:sora/app/theme_cubit.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
-import 'package:sora/features/assistant/engine/sora_view.dart';
 import 'package:sora/features/auth/data/profile.dart';
 import 'package:sora/features/settings/view/settings_page.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
@@ -24,14 +24,22 @@ class MockSubscription extends Mock implements SubscriptionRepository {}
 
 class MockEngine extends Mock implements Engine {}
 
-SoraView _view({double voice = -1}) => SoraView(
+SoraView _view({double voice = -1, String providers = '', List<String> log = const []}) => SoraView(
   listen: 'idle', heard: '', heardId: 0, speakLevel: 0, micLevel: 0, userVoice: false, ear: false, enrollStep: 0,
   enrollTotal: 0, enrollLine: '', aiMissing: const [], aiHint: '', activity: '', reply: '', voice: voice, wake: '',
-  providers: '', hasTts: false, speak: false, log: const [], notice: '', signedOut: false,
+  providers: providers, hasTts: false, speak: false, log: log, notice: '', signedOut: false,
 );
 
 /// `viaGo`: the page is the router's only route entry, as the wide window's menu panel opens it.
-Future<MockEngine> pump(WidgetTester t, {Size size = const Size(400, 800), double textScale = 1, bool viaGo = false, SoraView? view}) async {
+Future<MockEngine> pump(
+  WidgetTester t, {
+  Size size = const Size(400, 800),
+  double textScale = 1,
+  bool viaGo = false,
+  SoraView? view,
+  bool developerTools = false,
+}) async {
+  SharedPreferences.setMockInitialValues(developerTools ? {'developer_tools': true} : {});
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   t.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -107,6 +115,34 @@ void main() {
       expect(find.text(eyebrow), findsNothing);
     }
     expect(find.text('Bahasa'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('developer rows are hidden until Developer tools is on, and change at once', (t) async {
+    await pump(t, view: _view(voice: 0.4, providers: 'OpenRouter: gpt', log: ['engine start']));
+    expect(find.text('Lanjutan'), findsNothing);
+    await t.scrollUntilVisible(find.text('Alat pengembang'), 300);
+    expect(find.text('Lanjutan'), findsNothing);
+    await t.ensureVisible(find.text('Alat pengembang'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Alat pengembang'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Lanjutan'), 300);
+    expect(find.text('Lanjutan'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Alat pengembang'), -300);
+    await t.ensureVisible(find.text('Alat pengembang'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Alat pengembang'));
+    await t.pumpAndSettle();
+    expect(find.text('Lanjutan'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a device that already turned Developer tools on opens with the advanced rows', (t) async {
+    await pump(t, view: _view(voice: 0.4), developerTools: true);
+    await t.scrollUntilVisible(find.text('Lanjutan'), 300);
+    expect(find.text('Lanjutan'), findsOneWidget);
+    expect(find.text('Alat pengembang'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

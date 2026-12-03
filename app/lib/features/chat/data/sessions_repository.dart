@@ -6,7 +6,13 @@ import '../../../core/config.dart';
 import '../../../core/network/api_client.dart';
 
 class SessionSummary {
-  const SessionSummary({required this.id, required this.title, required this.updated, required this.device});
+  const SessionSummary({
+    required this.id,
+    required this.title,
+    required this.updated,
+    required this.device,
+    this.archived = false,
+  });
   final String id;
 
   /// Sora's title for it, else the first thing the user said, trimmed.
@@ -15,17 +21,55 @@ class SessionSummary {
   /// Last activity, Unix seconds.
   final int updated;
   final String device;
+
+  /// Hidden from the drawer, listed on the Archive page, still readable by Sora.
+  final bool archived;
 }
 
 class SessionsRepository {
   SessionsRepository(this._api);
   final ApiClient _api;
 
-  /// Newest activity first; null when the list could not be read (signed out, offline).
-  Future<List<SessionSummary>?> list() async {
+  /// The raw body last read, so archiving rewrites the stored object whole.
+  Map<String, Object?>? _memory;
+
+  /// Newest activity first, active or archived only; null when nothing was ever read (signed out, offline).
+  Future<List<SessionSummary>?> list({bool archived = false}) async {
     final r = await _api.get('/sessions');
-    if (!r.ok || r.data is! Map) return null;
-    return summarize((r.data as Map).cast<String, Object?>());
+    if (r.ok && r.data is Map) _memory = (r.data as Map).cast<String, Object?>();
+    final all = _memory;
+    return all == null ? null : summarize(all).where((s) => s.archived == archived).toList();
+  }
+
+  /// Signed out: the next account must not see this one's conversations.
+  void forget() => _memory = null;
+
+  /// Archived conversations already read this run, for a page's first frame before the network answers.
+  List<SessionSummary>? get archivedSnapshot =>
+      _memory == null ? null : summarize(_memory!).where((s) => s.archived).toList();
+
+  /// Marks `id` archived (or back) in its stored object; false when it is gone or offline.
+  Future<bool> setArchived(String id, bool archived) async {
+    final all = await _fresh();
+    final stored = all?[id];
+    if (stored is! Map) return false;
+    final next = {...stored, 'archived': archived};
+    final ok = (await _api.send('PUT', '/sessions', body: {id: next})).ok;
+    if (ok) _memory = {...?all, id: next};
+    return ok;
+  }
+
+  /// Removes `id` from the account's stored conversations; false when not sent.
+  Future<bool> delete(String id) async {
+    final ok = (await _api.send('PUT', '/sessions', body: {id: null})).ok;
+    if (ok) _memory?.remove(id);
+    return ok;
+  }
+
+  Future<Map<String, Object?>?> _fresh() async {
+    final r = await _api.get('/sessions');
+    if (r.ok && r.data is Map) return _memory = (r.data as Map).cast<String, Object?>();
+    return _memory;
   }
 
   /// Thumbs up/down on reply `message` with its exchange, unsealed for the team (no email). False = not sent.
@@ -71,6 +115,7 @@ class SessionsRepository {
           title: title.length > 60 ? '${title.substring(0, 59).trimRight()}…' : title,
           updated: (value['updated'] as num?)?.toInt() ?? started,
           device: '${value['device'] ?? ''}',
+          archived: value['archived'] == true,
         ),
       );
     }

@@ -5,10 +5,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 
 import '../config.dart';
 import '../storage/session_store.dart';
+import 'pinning.dart';
 
 /// A server reply: `status` 0 means it never arrived (offline, timeout).
 class ApiResponse {
@@ -40,7 +42,12 @@ class ApiClient {
           validateStatus: (_) => true,
         ),
       ) {
-    if (adapter != null) _dio.httpClientAdapter = adapter;
+    if (adapter != null) {
+      _dio.httpClientAdapter = adapter;
+    } else if (isPinnedHost(Uri.parse(baseUrl))) {
+      // the deployed server is pinned to its CA family: a proxy's root cannot read the session token
+      _dio.httpClientAdapter = IOHttpClientAdapter(createHttpClient: pinnedHttpClient);
+    }
     _cache = CacheOptions(
       store: cacheStore,
       // the server sends no cache headers: keep every good GET, use it when the network fails
