@@ -50,6 +50,13 @@ pub fn owner_follow_up(scores: &[f32], threshold: f32) -> bool {
 /// dropped, so Sora had to be called twice.
 pub const OWNER_TRUST: std::time::Duration = std::time::Duration::from_secs(20);
 
+/// The trust once Sora's reply has ended: an owner's turn (not an echo) counts [`OWNER_TRUST`] from the reply's end,
+/// not from the check. Measured on the phone: a 34 s reply used up the 20 s, and the owner's next question scored
+/// [0.15 0.40] against 0.48 and was dropped without a word (voice mode looked stuck listening).
+pub fn trust_after_reply(owner_turn: bool, still_talking: bool, now: std::time::Instant, was: Option<std::time::Instant>) -> Option<std::time::Instant> {
+    if owner_turn && still_talking { Some(now + OWNER_TRUST) } else { was }
+}
+
 /// A follow-up skips the voice check while the owner was verified within [`OWNER_TRUST`]. Never a cut-in: those
 /// begin over Sora's own voice, and her reply leaking past the echo canceller was answered as a command (a loop).
 pub fn trusted_follow_up(verified_until: Option<std::time::Instant>, now: std::time::Instant, cut_in: bool) -> bool {
@@ -92,6 +99,16 @@ mod tests {
         assert!(!trusted_follow_up(until, now + OWNER_TRUST, false), "the window ran out");
         assert!(!trusted_follow_up(None, now, false), "never verified");
         assert!(!trusted_follow_up(until, now, true), "a cut-in over Sora is always checked");
+    }
+
+    #[test]
+    fn the_owner_stays_trusted_after_a_long_reply_but_not_after_an_echo_or_a_closed_talk() {
+        let (verified, end) = (std::time::Instant::now(), std::time::Instant::now() + std::time::Duration::from_secs(34));
+        let was = Some(verified + OWNER_TRUST);
+        let after = trust_after_reply(true, true, end, was);
+        assert!(trusted_follow_up(after, end + std::time::Duration::from_secs(5), false), "5 s after a 34 s reply");
+        assert_eq!(trust_after_reply(false, true, end, was), was, "an echo of Sora earns nothing");
+        assert_eq!(trust_after_reply(true, false, end, was), was, "the talk closed (\"makasih\")");
     }
 
     #[test]

@@ -522,6 +522,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                     _ => Ok(t),
                 }
             };
+            let owner_turn = echo_of.is_none();
             let u = Utterance { pcm, tail_secs: u.tail_secs };
             CANCEL.store(false, Ordering::SeqCst);
             let (result, cut) = std::thread::scope(|sc| {
@@ -532,6 +533,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 (h.join().unwrap_or_else(|_| Err("jawaban berhenti mendadak".into())), cut)
             });
             pending = cut;
+            owner_until = crate::actors::barge::trust_after_reply(owner_turn && result.is_ok(), matches!(result, Ok(Listen::Awake(_))), Instant::now(), owner_until);
             listen = match result {
                 Ok(next) => next,
                 // Sora's own reply came back through the mic: not a command, the conversation goes on
