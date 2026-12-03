@@ -150,7 +150,13 @@ class _SlidingDrawerState extends State<SlidingDrawer> with SingleTickerProvider
         borderRadius: const BorderRadius.all(Radius.circular(28)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24)],
       ),
-      drawer: widget.drawer,
+      // AdvancedDrawer keeps the menu built while closed: its live orb ticked and repainted 120 times a second off
+      // screen (measured: raster 50 % + UI 44 % of a core on an idle chat), so it only ticks while the menu shows
+      drawer: AnimatedBuilder(
+        animation: _anim,
+        builder: (_, drawer) => TickerMode(enabled: _anim.value > 0, child: drawer!),
+        child: widget.drawer,
+      ),
       child: widget.child,
     ),
   );

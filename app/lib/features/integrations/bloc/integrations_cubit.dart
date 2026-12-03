@@ -27,7 +27,9 @@ class IntegrationsState {
 }
 
 class IntegrationsCubit extends Cubit<IntegrationsState> {
-  IntegrationsCubit(this._repo) : super(const IntegrationsState());
+  /// Starts from what the repository already knows (the prefetch), so the page's first frame has the tools.
+  IntegrationsCubit(this._repo)
+    : super(_repo.snapshot == null ? const IntegrationsState() : IntegrationsState(status: LoadStatus.ready, tools: _repo.snapshot!));
 
   final IntegrationsRepository _repo;
 

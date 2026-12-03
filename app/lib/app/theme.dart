@@ -35,7 +35,61 @@ ThemeData _lines(ThemeData t) {
     dividerColor: line,
     dividerTheme: t.dividerTheme.copyWith(color: line),
     chipTheme: _chips(t.colorScheme),
+    appBarTheme: _bar(t.scaffoldBackgroundColor),
   );
+}
+
+/// How far content fades into the page at an edge (the chat's top and bottom, every page's bar).
+const fadeHeight = 40.0;
+
+/// [page] at an edge fading to clear along [begin] → [end], by an ease (smoothstep) rather than a straight ramp: a
+/// straight 24 dp ramp ended in a hard line where text met the solid colour.
+LinearGradient pageFade(Color page, {Alignment begin = Alignment.topCenter, Alignment end = Alignment.bottomCenter}) {
+  const n = 8;
+  final stops = [for (var i = 0; i <= n; i++) i / n];
+  return LinearGradient(
+    begin: begin,
+    end: end,
+    stops: stops,
+    colors: [for (final t in stops) page.withValues(alpha: page.a * (1 - t * t * (3 - 2 * t)))],
+  );
+}
+
+/// Every page's top bar as the chat's: the page colour, never tinted when content scrolls under it, and the content
+/// fading into it below (the chat's `_Fade`).
+AppBarTheme _bar(Color page) => AppBarTheme(
+  backgroundColor: page,
+  surfaceTintColor: Colors.transparent,
+  scrolledUnderElevation: 0,
+  elevation: 0,
+  shape: _FadeBelow(page),
+);
+
+/// A plain rectangle that also paints a fade from [color] to clear just under itself: the bar is painted over the
+/// page's body (Scaffold paints its app bar last, and an app bar does not clip), so the body fades into the bar.
+class _FadeBelow extends ShapeBorder {
+  const _FadeBelow(this.color);
+  final Color color;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => Path()..addRect(rect);
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRect(rect);
+  @override
+  ShapeBorder scale(double t) => this;
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final below = Rect.fromLTWH(rect.left, rect.bottom, rect.width, fadeHeight);
+    canvas.drawRect(below, Paint()..shader = pageFade(color).createShader(below));
+  }
+
+  @override
+  bool operator ==(Object other) => other is _FadeBelow && other.color == color;
+  @override
+  int get hashCode => color.hashCode;
 }
 
 TextTheme _tight(TextTheme x) => x.copyWith(

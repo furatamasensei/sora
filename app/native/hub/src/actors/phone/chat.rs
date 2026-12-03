@@ -15,6 +15,8 @@ struct State {
     /// The reply being written now (its message number), and its text as Sora shows it.
     reply: u32,
     shown: String,
+    /// Voice mode: the reply's text waits for her voice (`reveal`) instead of appearing as it is written.
+    hold: bool,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -73,12 +75,30 @@ pub(super) fn user(text: &str) {
 
 /// The reply so far.
 pub(super) fn part(text: &str) {
-    let r = with(|s| {
+    let (r, hold) = with(|s| {
         s.shown = text.to_string();
-        s.reply
+        (s.reply, s.hold)
     });
-    send("part", r, text, "");
+    if !hold {
+        send("part", r, text, "");
+    }
 }
+
+/// Voice mode: the reply's text appears as she says it (`reveal`), not as it is written.
+pub(super) fn hold(on: bool) {
+    with(|s| s.hold = on);
+}
+
+/// The reply as shown so far (the whole text once written).
+pub(super) fn shown_now() -> String {
+    with(|s| s.shown.clone())
+}
+
+/// The reply as far as she has said it (voice mode, see `hold`).
+pub(super) fn reveal(text: &str) {
+    send("part", with(|s| s.reply), text, "");
+}
+
 
 /// The reply as finally shown (vault-restored), from `Event::Reply`.
 pub(super) fn shown(text: &str) {
@@ -117,3 +137,4 @@ pub(super) fn failed(err: &str) {
 pub(super) fn mode(voice: bool) {
     send("mode", 0, if voice { "voice" } else { "text" }, "");
 }
+

@@ -237,6 +237,9 @@ fn env_var<'a>(env: &'a str, key: &str) -> Option<&'a str> {
     env.lines().filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == key).map(|(_, v)| v.trim().trim_matches('"'))
 }
 
+/// A transcript that is Sora's own last reply (her voice leaking past the echo canceller).
+const ECHO: &str = "gema balasan sendiri";
+
 #[derive(Clone, Copy, PartialEq)]
 enum Listen {
     Idle,
@@ -249,6 +252,8 @@ const BUILT_ENV: &str = include_str!("../../../phone.env");
 fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx: Receiver<Cmd>) -> Result<(), String> {
     let dir = data_dir();
     let _ = std::fs::remove_file(dir.join("sora.env")); // an older build kept pasted API keys here
+    // the app's language at start (the voice-setup lines); shortcut: a language switched later shows on the next start
+    let lang = env.lines().rev().find_map(|l| l.strip_prefix("APP_LANG=")).unwrap_or("id").to_string();
     let env = format!("{}\n{env}", sora_core::pairing::on_server(BUILT_ENV)); // later lines win: the session's keys
     let cfg = match sora_core::parse_config(&env) {
         Ok(c) => c,
@@ -382,10 +387,11 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             }
             with_view(|v| v.voice = vp.as_ref().map_or(-1.0, |p| p.threshold));
         }
-        // typed in the card: the owner's own words (no STT, no voice check), answered on screen only
+        // typed or tapped (a plan's Konfirmasi): the owner's own words (no STT, no voice check), answered on screen, and
+        // spoken too while voice mode is on (seen: a plan confirmed in voice mode was answered silently)
         if let Some(text) = typed.take().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) {
             CANCEL.store(false, Ordering::SeqCst);
-            listen = answer(&mut agent, &host, &http, &out, text, &heard_seq, false).unwrap_or_else(|e| {
+            listen = answer(&mut agent, &host, &http, &out, text, &heard_seq, VOICE.load(Ordering::SeqCst)).unwrap_or_else(|e| {
                 log(format!("⚠ {e}"));
                 Listen::Idle
             });
@@ -397,7 +403,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             continue;
         }
         let step = enroll.as_ref().map(|e| e.len());
-        let lines = enroll_lines(&agent.cfg.wake);
+        let lines = enroll_lines(&agent.cfg.wake, &lang);
         with_view(|v| {
             v.enroll_step = step.map_or(0, |n| n as u32 + 1);
             v.enroll_line = step.map_or(String::new(), |n| lines[n.min(ENROLL_TAKES - 1)].clone());
@@ -450,8 +456,14 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         for u in cut_in.into_iter().chain(done) {
             if let Some(takes) = enroll.as_mut() {
                 match enroll_take(&http, &stt_ep, &lines[takes.len().min(ENROLL_TAKES - 1)], &u.pcm, &heard_seq) {
-                    Ok(e) => takes.push(e),
-                    Err(e) => log(e),
+                    Ok(e) => {
+                        takes.push(e);
+                        with_view(|v| v.enroll_error.clear());
+                    }
+                    Err((code, e)) => {
+                        log(e);
+                        with_view(|v| v.enroll_error = code.into());
+                    }
                 }
                 if takes.len() == ENROLL_TAKES {
                     let p = Voiceprint::enroll(takes);
@@ -480,29 +492,57 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             }
             // Owner check before STT, like the desktop: strangers' speech never leaves the phone.
             let awake = matches!(listen, Listen::Awake(_));
+            let verified = owner_until.is_some_and(|t| Instant::now() < t);
+            // a cut-in that failed the voice check while the owner is verified: measured, the owner's own words over
+            // Sora's reply scored 0.14 and 0.19 (threshold 0.48) and were dropped; its transcript decides instead
+            let mut echo_of: Option<String> = None;
             let pcm = if awake && crate::actors::barge::trusted_follow_up(owner_until, Instant::now(), trusted) {
                 log("suara: pemilik sudah diverifikasi barusan");
                 u.pcm
             } else {
+                let pcm = u.pcm.clone();
                 match if trusted || awake { owner_follow_up(u.pcm, vp.as_ref()) } else { owner_audio(u.pcm, vp.as_ref()) } {
                     Some(p) => {
                         owner_until = Some(Instant::now() + crate::actors::barge::OWNER_TRUST);
                         p
                     }
+                    None if trusted && verified => {
+                        echo_of = Some(agent.last_reply());
+                        pcm
+                    }
                     None => continue,
                 }
             };
-            let mut stt = |pcm: &[i16], prompt: Option<&str>| speech::transcribe(&http, &stt_ep, pcm, prompt);
+            let mut stt = |pcm: &[i16], prompt: Option<&str>| {
+                // the language Whisper heard: English speech came back translated to Indonesian (not reproduced with
+                // a synthetic voice, so logged to catch it)
+                let (t, _, lang) = speech::transcribe_scored(&http, &stt_ep, pcm, prompt)?;
+                log(format!("STT bahasa: {lang}"));
+                match &echo_of {
+                    Some(reply) if !t.trim().is_empty() && sora_core::text::said(reply, &t) => Err(ECHO.to_string()),
+                    _ => Ok(t),
+                }
+            };
+            let owner_turn = echo_of.is_none();
             let u = Utterance { pcm, tail_secs: u.tail_secs };
             CANCEL.store(false, Ordering::SeqCst);
             let (result, cut) = std::thread::scope(|sc| {
                 let h = sc.spawn(|| handle(&mut agent, &host, &http, &out, &mut stt, listen, u, &heard_seq));
-                let cut = barge_watch(m, || h.is_finished(), |pcm| owner_follow_up(pcm.to_vec(), vp.as_ref()).is_some());
+                // the owner's own turn (or one verified a moment ago) is cut on their voice alone, for the whole reply:
+                // their words over the reply score far below the threshold (measured 0.19 and 0.29 against 0.48, so a
+                // long reply could not be cut once the 20 s ran out); an echo is caught by its transcript afterwards
+                let cut = barge_watch(m, || h.is_finished(), |pcm| owner_turn || owner_until.is_some_and(|t| Instant::now() < t) || owner_follow_up(pcm.to_vec(), vp.as_ref()).is_some());
                 (h.join().unwrap_or_else(|_| Err("jawaban berhenti mendadak".into())), cut)
             });
             pending = cut;
+            owner_until = crate::actors::barge::trust_after_reply(owner_turn && result.is_ok(), matches!(result, Ok(Listen::Awake(_))), Instant::now(), owner_until);
             listen = match result {
                 Ok(next) => next,
+                // Sora's own reply came back through the mic: not a command, the conversation goes on
+                Err(e) if e == ECHO => {
+                    log("suara: gema balasan Sora sendiri, diabaikan");
+                    listen
+                }
                 Err(e) => {
                     // the server turned the session down (expired, revoked): the app asks for a sign-in
                     if e.contains("HTTP 401") {
@@ -563,6 +603,8 @@ fn barge_watch(m: &mut audio::Mic, finished: impl Fn() -> bool, owner: impl Fn(&
             log(format!("⏹ dipotong oleh suara pengguna (level balasan {:.2})", speak_level()));
         }
         if until.is_some() {
+            // the owner is talking now: the composer's wave follows their voice (it stayed flat until they stopped)
+            with_view(|w| (w.listen, w.mic_level, w.mic_speaking) = ("awake".into(), level(&chunk), v.speaking()));
             if let Some(u) = done.into_iter().next() {
                 return Some(u);
             }
@@ -599,7 +641,7 @@ fn handle(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
     answer(agent, host, http, out, text, seq, true)
 }
 
-/// Answers one command; `speak` false = text only (typed in the card).
+/// Answers one command; `speak` false = text only (typed with voice mode off).
 fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out, text: String, seq: &AtomicU32, speak: bool) -> Result<Listen, String> {
     set_heard(&text, seq);
     log(format!("perintah: {text}"));
@@ -608,12 +650,14 @@ fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
     let thanks = crate::actors::barge::is_thanks(&text);
     with_view(|v| (v.listen, v.activity) = ("busy".into(), "activity.thinking".into()));
     let (tts, voice) = (agent.cfg.tts.clone().filter(|_| speak && SPEAK.load(Ordering::SeqCst)), agent.cfg.voice.clone());
+    chat::hold(tts.is_some()); // spoken: the reply's text appears with her voice, not ahead of it
     let reply = agent.ask(http, host, text, &mut |line| {
         if let Some(e) = &tts {
             speech::say(http, host, out, e, &voice, line);
         }
     });
     match &reply {
+        Ok(Some(_)) if tts.is_some() => {} // shown with the voice, below
         Ok(Some(_)) => chat::done(&agent.saved_reply().unwrap_or_default()),
         Ok(None) => chat::stopped(),
         Err(e) => {
@@ -625,10 +669,9 @@ fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
         }
     }
     let reply = reply?;
-    if let Some(r) = reply {
-        if let Some(e) = &tts {
-            speech::say(http, host, out, e, &voice, &r);
-        }
+    if let (Some(r), Some(e)) = (reply, &tts) {
+        say_shown(http, host, out, e, &voice, &r);
+        chat::done(&agent.saved_reply().unwrap_or_default());
     }
     agent.save_session(http, host);
     if thanks || agent.ended {
@@ -636,6 +679,32 @@ fn answer(agent: &mut Agent, host: &PhoneHost, http: &UreqHttp, out: &audio::Out
         return Ok(Listen::Idle);
     }
     Ok(Listen::Awake(Instant::now() + FOLLOW_UP_FOR))
+}
+
+/// Speaks the reply while its text appears in the chat as far as she has said it: the bytes the speaker has played
+/// against the audio's length (`speech::say_marked`). What is left shows once she stops (`chat::done`).
+fn say_shown(http: &UreqHttp, host: &PhoneHost, out: &audio::Out, e: &sora_core::Endpoint, voice: &str, spoken: &str) {
+    let shown = chat::shown_now();
+    let letters = shown.chars().filter(|c| c.is_alphanumeric()).count();
+    let mark = std::sync::Mutex::new(None::<(usize, bool)>);
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|sc| {
+        sc.spawn(|| {
+            let mut last = String::new();
+            while !stop.load(Ordering::Relaxed) {
+                // the speaker's count is this reply's only once it has handed audio over
+                let part = mark.lock().unwrap_or_else(|e| e.into_inner()).map_or(0.0, |(w, all)| crate::actors::barge::said_share(audio::played(), w, all, letters));
+                let s = crate::actors::barge::shown_part(&shown, part);
+                if s.len() > last.len() {
+                    chat::reveal(&s);
+                    last = s;
+                }
+                std::thread::sleep(Duration::from_millis(80));
+            }
+        });
+        speech::say_marked(http, host, out, e, voice, spoken, &mut |w, all| *mark.lock().unwrap_or_else(|e| e.into_inner()) = Some((w, all)));
+        stop.store(true, Ordering::Relaxed);
+    });
 }
 
 /// Voice mode ends with the talk (silence, "makasih", Sora closing it): back to text mode, the mic closed.

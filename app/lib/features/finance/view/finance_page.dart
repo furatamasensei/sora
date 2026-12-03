@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_expandable_fab/flutter_expandable_fab.dart';
 import 'package:image_picker/image_picker.dart';
@@ -27,7 +26,7 @@ import 'widgets/txn_sheet.dart';
 
 /// Money: a dashboard of the chosen period and the records, filled by Sora, by hand or from receipt photos.
 class FinancePage extends StatelessWidget {
-  const FinancePage({super.key, this.demo = kDebugMode});
+  const FinancePage({super.key, this.demo = false});
 
   /// Example records among the account's own (debug builds).
   final bool demo;
@@ -344,6 +343,9 @@ class _Summary extends StatelessWidget {
       );
     }
     final rate = s.savingsRate;
+    // open debts, whole like the Debts tab: what others owe the owner and what the owner owes
+    int owed(String dir) => state.data.debts.values.where((d) => !d.settled && d.dir == dir).fold(0, (n, d) => n + d.left);
+    final (owedToMe, iOwe) = (owed('piutang'), owed('hutang'));
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
       children: [
@@ -363,18 +365,18 @@ class _Summary extends StatelessWidget {
                   children: [
                     StatTile(
                       label: context.l10n.financeIncome,
-                      value: context.money(s.income),
+                      amount: s.income,
                       change: cmp ? FinStats.change(s.income, s.prevIncome) : null,
                     ),
                     StatTile(
                       label: context.l10n.financeSpending,
-                      value: context.money(s.spending),
+                      amount: s.spending,
                       change: cmp ? FinStats.change(s.spending, s.prevSpending) : null,
                       goodWhenUp: false,
                     ),
                     StatTile(
                       label: context.l10n.financeNet,
-                      value: context.money(s.net),
+                      amount: s.net,
                       change: cmp ? FinStats.change(s.net, s.prevIncome - s.prevSpending) : null,
                       info: context.l10n.financeNetInfo,
                     ),
@@ -383,6 +385,10 @@ class _Summary extends StatelessWidget {
                       value: rate == null ? '—' : '${(rate * 100).round()}%',
                       info: context.l10n.financeSavingsRateInfo,
                     ),
+                    if (owedToMe > 0 || iOwe > 0) ...[
+                      StatTile(label: context.l10n.financeDebtsTotalOwed, amount: owedToMe),
+                      StatTile(label: context.l10n.financeDebtsTotalOwe, amount: iOwe),
+                    ],
                   ],
                 ),
               ),
@@ -443,7 +449,7 @@ class _Summary extends StatelessWidget {
                     header: [context.l10n.financeHeaderShop, context.l10n.financeHeaderTransactions, context.l10n.financeHeaderTotal],
                     rows: [
                       for (final m in s.topMerchants)
-                        [Text(m.name, overflow: TextOverflow.ellipsis), Text('${m.count}×'), Text(context.money(m.total))],
+                        [Text(m.name, overflow: TextOverflow.ellipsis), Text('${m.count}×'), MoneyText(m.total)],
                     ],
                   ),
                 ),
@@ -453,7 +459,7 @@ class _Summary extends StatelessWidget {
                   child: MiniTable(
                     header: [context.l10n.financeHeaderTransactions, context.l10n.financeHeaderDate, context.l10n.financeHeaderAmount],
                     rows: [
-                      for (final t in s.biggest) [_CatLabel(t, label: txnTitle(t)), Text(dayLabel(context, t.day)), Text(context.money(t.amount))],
+                      for (final t in s.biggest) [_CatLabel(t, label: txnTitle(t)), Text(dayLabel(context, t.day)), MoneyText(t.amount)],
                     ],
                     onTap: (i) {
                       final id = _idOf(s.biggest[i]);
@@ -472,7 +478,7 @@ class _Summary extends StatelessWidget {
                         [
                           Text(r.merchant, overflow: TextOverflow.ellipsis),
                           Text('${r.months}'),
-                          Text(context.money(r.amount)),
+                          MoneyText(r.amount),
                         ],
                     ],
                   ),

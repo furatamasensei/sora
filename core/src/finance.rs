@@ -34,7 +34,7 @@ pub fn spec() -> Value {
             "action": {"type": "string", "enum": ["add", "list", "summary", "update", "delete", "budget"]},
             "id": s("update/delete: the record's id from list."),
             "type": {"type": "string", "enum": ["out", "in"], "description": "add: out = spending (default), in = income."},
-            "amount": {"type": "integer", "description": "add/update/budget: whole rupiah, e.g. \"25 ribu\" = 25000, \"1,5 juta\" = 1500000."},
+            "amount": s("add/update/budget: the rupiah amount as the user said it, words kept: \"25 ribu\", \"1,5 juta\", \"2 miliar\" (never count the zeros yourself)."),
             "cat": {"type": "string", "enum": cats, "description": "add/update/budget/list: the category."},
             "merchant": s("add/update: the shop, app or person (\"Indomaret\", \"GoFood\", \"Pak Budi\"), when said."),
             "note": s("add/update: what it was for, short (\"bakso\", \"bensin\")."),
@@ -110,7 +110,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
     let put = |update: Map<String, Value>| call(http, &url, key, "PUT", Some(&Value::Object(update)));
     let all = call(http, &url, key, "GET", None)?;
     let cat_ok = |c: &str, kind: &str| if kind == "in" { IN_CATS.contains(&c) } else { OUT_CATS.contains(&c) };
-    let amount = || args["amount"].as_f64().filter(|a| *a >= 0.0).map(|a| a.round() as u64);
+    let amount = || crate::text::rupiah(&args["amount"]);
     let (from, to) = (
         Some(arg("from")).filter(|s| !s.is_empty()).unwrap_or_else(|| format!("{}01", &today[..8])),
         Some(arg("to")).filter(|s| !s.is_empty()).unwrap_or_else(|| today.clone()),

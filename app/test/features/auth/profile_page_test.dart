@@ -18,6 +18,7 @@ Future<void> pump(
   WidgetTester t, {
   Profile? profile,
   Quota? quota = const Quota(active: true, percent: 37),
+  PaymentOptions? payments,
   MockApp? app,
   Size size = const Size(800, 1600),
   double textScale = 1,
@@ -33,6 +34,9 @@ Future<void> pump(
   when(() => cubit.signOut()).thenAnswer((_) async {});
   final repo = MockSubscription();
   when(() => repo.quota()).thenAnswer((_) async => quota);
+  when(() => repo.last).thenReturn(ValueNotifier(quota)); // prefetched at launch
+  when(() => repo.payments()).thenAnswer((_) async => payments);
+  when(() => repo.lastPayments).thenReturn(ValueNotifier(payments));
   final router = GoRouter(
     initialLocation: '/',
     routes: [
@@ -79,6 +83,24 @@ void main() {
     expect(find.text('Keluar'), findsOneWidget);
     expect(find.text('Hubungkan komputer'), findsNothing, reason: 'a computer does not pair with one');
     expect(find.text('Kelola langganan'), findsNothing, reason: 'Play manages it on the phone');
+  });
+
+  testWidgets('desktop: an active Xendit subscription offers manage and extra quota', (t) async {
+    await pump(
+      t,
+      profile: const Profile('Donny', 'donny@contoh.id', null),
+      quota: Quota(active: true, percent: 10, reset: DateTime(2027, 1, 3)),
+      payments: const PaymentOptions(
+        active: true,
+        source: 'xendit',
+        manage: true,
+        xendit: PaymentMethod(available: true, priceIdr: 165000),
+        dodo: PaymentMethod(available: false, priceUsd: 10),
+        packs: [CreditPack(idr: 25000, usd: 1.5)],
+      ),
+    );
+    expect(find.text('Kelola langganan'), findsOneWidget);
+    expect(find.text('Tambah kuota'), findsOneWidget);
   });
 
   testWidgets('while the profile loads the header still shows its lines', (t) async {
@@ -137,7 +159,13 @@ void main() {
 
   testWidgets('a wide window opens the page with go: signing out still reaches signOut', (t) async {
     final app = MockApp();
-    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null), app: app, size: const Size(1280, 800), viaGo: true);
+    await pump(
+      t,
+      profile: const Profile('Donny', 'donny@contoh.id', null),
+      app: app,
+      size: const Size(1280, 800),
+      viaGo: true,
+    );
     await t.tap(find.text('Keluar'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, 'Keluar'));

@@ -609,6 +609,47 @@
   "@chatSessionOlder": {
     "description": "Conversation list heading: active longer ago than a month"
   },
+  "chatSessionArchive": "Archive",
+  "@chatSessionArchive": {
+    "description": "Drawer and Settings row that opens the archived conversations; also the page title"
+  },
+  "chatSessionArchived": "Conversation archived",
+  "@chatSessionArchived": {
+    "description": "Snackbar after archiving a conversation"
+  },
+  "chatSessionUndo": "Undo",
+  "@chatSessionUndo": {
+    "description": "Snackbar action that brings an archived conversation back"
+  },
+  "chatSessionRestore": "Restore",
+  "@chatSessionRestore": {
+    "description": "Archive page action that unarchives a conversation"
+  },
+  "chatSessionDeleteTitle": "Delete conversation?",
+  "@chatSessionDeleteTitle": {
+    "description": "Confirmation title before deleting a stored conversation"
+  },
+  "chatSessionDeleteBody": "\"{title}\" will be deleted from every device.",
+  "@chatSessionDeleteBody": {
+    "description": "Confirmation body before deleting a stored conversation",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSessionDelete": "Delete",
+  "@chatSessionDelete": {
+    "description": "Destructive button of the delete-conversation dialog; also the action in the sheet"
+  },
+  "chatSessionActionFailed": "Couldn't do that. Try again.",
+  "@chatSessionActionFailed": {
+    "description": "Snackbar when archiving or deleting a conversation failed (offline)"
+  },
+  "chatSessionArchiveEmpty": "Nothing archived yet.",
+  "@chatSessionArchiveEmpty": {
+    "description": "Archive page with no archived conversations"
+  },
   "chatCmdRecord": "Log money in or out",
   "@chatCmdRecord": {
     "description": "Slash command hint: /catat adds a finance record"
@@ -770,6 +811,10 @@
   "agendaNextMonth": "Next month",
   "@agendaNextMonth": {
     "description": "Calendar arrow tooltip in the month grid"
+  },
+  "agendaPickMonth": "Choose month and year",
+  "@agendaPickMonth": {
+    "description": "Tooltip of the calendar's month title, which opens a month and year picker"
   },
   "agendaPrevWeek": "Previous week",
   "@agendaPrevWeek": {
@@ -2768,6 +2813,14 @@
   "@settingsFooter": {
     "description": "Footer credit at the bottom of Settings"
   },
+  "settingsDeveloperTools": "Developer tools",
+  "@settingsDeveloperTools": {
+    "description": "Bottom switch that reveals technical settings"
+  },
+  "settingsDeveloperToolsSubtitle": "Technical settings and device details",
+  "@settingsDeveloperToolsSubtitle": {
+    "description": "Subtitle of the Developer tools switch"
+  },
   "settingsForgetTitle": "Forget your voice?",
   "@settingsForgetTitle": {
     "description": "Confirmation title before deleting the voiceprint"
@@ -2879,6 +2932,14 @@
       }
     }
   },
+  "enrollErrorMismatch": "That wasn't the line. Say it again.",
+  "@enrollErrorMismatch": {
+    "description": "Voice setup: the take said something other than the line on screen"
+  },
+  "enrollErrorFailed": "The recording didn't reach the server. Check the connection and say it again.",
+  "@enrollErrorFailed": {
+    "description": "Voice setup: the take could not be transcribed (network, server or session)"
+  },
   "onboardingAssistantTitle": "Make Sora your default assistant",
   "@onboardingAssistantTitle": {
     "description": "Onboarding step: make Sora the phone's assistant"
@@ -2987,6 +3048,15 @@
   "subscribeUsage": "Usage",
   "@subscribeUsage": {
     "description": "Subscription usage row title"
+  },
+  "subscribeUsageRefill": "Refills on {date}",
+  "@subscribeUsageRefill": {
+    "description": "Under the usage bar: the day the quota fills again",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   },
   "glassesTitle": "Glasses",
   "@glassesTitle": {
@@ -3518,7 +3588,15 @@
   },
   "integrationsSummary": "{connected} of {total} tools connected",
   "@integrationsSummary": {
-    "description": "Integrations page summary: how many of the tools are connected", "placeholders": {"connected": {"type": "int"}, "total": {"type": "int"}}
+    "description": "Integrations page summary: how many of the tools are connected",
+    "placeholders": {
+      "connected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   },
   "integrationsSummaryBody": "Each tool asks Google only for its own permission. Remove one any time.",
   "@integrationsSummaryBody": {
@@ -3534,7 +3612,12 @@
   },
   "integrationsReconnectBanner": "{name} needs reconnecting before Sora can use it again.",
   "@integrationsReconnectBanner": {
-    "description": "Banner at the top of the Integrations page when a tool lost its Google permission; name is the tool (e.g. Gmail)", "placeholders": {"name": {"type": "String"}}
+    "description": "Banner at the top of the Integrations page when a tool lost its Google permission; name is the tool (e.g. Gmail)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "integrationsTitle": "Integrations",
   "@integrationsTitle": {
@@ -4095,5 +4178,360 @@
   "serverErrorIntegrationFileUnreachable": "That file can't be opened. Check that your account still has access to it.",
   "@serverErrorIntegrationFileUnreachable": {
     "description": "Server error: Google refused a file (missing or no access)"
+  },
+  "subscribeWaiting": "Finish the payment in your browser. This page continues by itself once it goes through.",
+  "@subscribeWaiting": {
+    "description": "Desktop/web subscribe page: the hosted checkout was opened and the app is polling"
+  },
+  "subscribeWaitingButton": "Waiting for payment…",
+  "@subscribeWaitingButton": {
+    "description": "Desktop/web subscribe button while polling for activation"
+  },
+  "subscribeBrowserFailed": "The browser couldn't be opened. Try again.",
+  "@subscribeBrowserFailed": {
+    "description": "Desktop/web subscribe: the browser could not open the checkout"
+  },
+  "subscribeProvidersUnavailable": "Subscribing isn't available right now. Try again later.",
+  "@subscribeProvidersUnavailable": {
+    "description": "Desktop/web subscribe: neither Xendit nor Dodo is configured"
+  },
+  "creditsTitle": "Extra quota",
+  "@creditsTitle": {
+    "description": "QRIS credit top-up page title"
+  },
+  "creditsNote": "Buy extra quota for this month with QRIS. It's added to what you have left.",
+  "@creditsNote": {
+    "description": "QRIS credits: what buying extra quota does"
+  },
+  "creditsUnavailable": "Extra quota isn't available right now.",
+  "@creditsUnavailable": {
+    "description": "QRIS credits: Xendit missing or no packs configured"
+  },
+  "creditsPackSubtitle": "added to this month's quota",
+  "@creditsPackSubtitle": {
+    "description": "QRIS credits: a pack adds budget to the current period"
+  },
+  "creditsBuy": "Buy with QRIS",
+  "@creditsBuy": {
+    "description": "QRIS credits: creates the QR"
+  },
+  "creditsScan": "Scan with your bank or e-wallet app",
+  "@creditsScan": {
+    "description": "QRIS credits: how to pay the QR"
+  },
+  "creditsWaiting": "Waiting for payment",
+  "@creditsWaiting": {
+    "description": "QRIS credits: polling the order"
+  },
+  "creditsPaid": "Paid. Your quota has been topped up.",
+  "@creditsPaid": {
+    "description": "QRIS credits: the order was paid and the budget added"
+  },
+  "creditsExpired": "This QR has expired.",
+  "@creditsExpired": {
+    "description": "QRIS credits: Xendit's QR expiry passed"
+  },
+  "creditsRetry": "Choose another pack",
+  "@creditsRetry": {
+    "description": "QRIS credits: choose another pack after expiry"
+  },
+  "creditsDone": "Done",
+  "@creditsDone": {
+    "description": "QRIS credits: closes the page after payment"
+  },
+  "authCreditsRow": "Add quota",
+  "@authCreditsRow": {
+    "description": "Profile: opens the QRIS credits page (desktop/web only)"
+  },
+  "authCreditsRowSubtitle": "Buy extra quota with QRIS",
+  "@authCreditsRowSubtitle": {
+    "description": "Profile: how extra quota is bought"
+  },
+  "authCancelSubscriptionTitle": "Cancel subscription?",
+  "@authCancelSubscriptionTitle": {
+    "description": "Profile: cancelling an Xendit/Dodo subscription asks first"
+  },
+  "authCancelSubscriptionBody": "You can still use Sora until {date}. After that it won't renew.",
+  "@authCancelSubscriptionBody": {
+    "description": "Profile: access stays until this date",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "authCancelSubscriptionAction": "Cancel subscription",
+  "@authCancelSubscriptionAction": {
+    "description": "Profile: confirms cancelling the external subscription"
+  },
+  "authCancelSubscriptionDone": "The subscription won't renew.",
+  "@authCancelSubscriptionDone": {
+    "description": "Profile: the subscription will not renew"
+  },
+  "serverErrorPaymentProvider": "The payment provider can't be reached right now. Try again.",
+  "@serverErrorPaymentProvider": {
+    "description": "Server error: Xendit or Dodo could not be reached"
+  },
+  "automationsTitle": "Automations",
+  "@automationsTitle": {
+    "description": "Automations page title and the drawer row that opens it"
+  },
+  "automationsIntro": "Sora runs these on the server, even when your phone is off.",
+  "@automationsIntro": {
+    "description": "One line at the top of the Automations list"
+  },
+  "automationsNew": "New automation",
+  "@automationsNew": {
+    "description": "Button that opens the empty create sheet, and its title"
+  },
+  "automationsEdit": "Edit automation",
+  "@automationsEdit": {
+    "description": "Title of the sheet that edits an existing automation"
+  },
+  "automationsEmptyTitle": "No automations yet",
+  "@automationsEmptyTitle": {
+    "description": "Empty state title on the Automations page"
+  },
+  "automationsEmptyBody": "Write the task once and Sora does it on the schedule you pick.",
+  "@automationsEmptyBody": {
+    "description": "Empty state body on the Automations page"
+  },
+  "automationsLoadFailed": "Automations can't be opened right now.",
+  "@automationsLoadFailed": {
+    "description": "Shown when the list could not be read at all (offline, no cache)"
+  },
+  "automationsName": "Name",
+  "@automationsName": {
+    "description": "Name field label in the create sheet"
+  },
+  "automationsNameHint": "Morning summary",
+  "@automationsNameHint": {
+    "description": "Example name shown in the name field"
+  },
+  "automationsPrompt": "What Sora should do",
+  "@automationsPrompt": {
+    "description": "Prompt field label in the create sheet"
+  },
+  "automationsPromptHint": "Every morning at 7, summarise today's agenda and to-dos",
+  "@automationsPromptHint": {
+    "description": "Example prompt shown in the prompt field"
+  },
+  "automationsSchedule": "Schedule",
+  "@automationsSchedule": {
+    "description": "Section label above the schedule picker"
+  },
+  "automationsDaily": "Daily",
+  "@automationsDaily": {
+    "description": "Schedule kind: every day"
+  },
+  "automationsWeekly": "Weekly",
+  "@automationsWeekly": {
+    "description": "Schedule kind: chosen weekdays"
+  },
+  "automationsMonthly": "Monthly",
+  "@automationsMonthly": {
+    "description": "Schedule kind: a day of the month"
+  },
+  "automationsTime": "Time",
+  "@automationsTime": {
+    "description": "Label of the time picker in the schedule section"
+  },
+  "automationsDayOfMonth": "Date",
+  "@automationsDayOfMonth": {
+    "description": "Label of the day-of-month picker for a monthly schedule"
+  },
+  "automationsEnabled": "On",
+  "@automationsEnabled": {
+    "description": "Switch that turns an automation on or off"
+  },
+  "automationsSave": "Save",
+  "@automationsSave": {
+    "description": "Saves the automation in the create sheet"
+  },
+  "automationsDelete": "Delete",
+  "@automationsDelete": {
+    "description": "Menu entry that deletes an automation"
+  },
+  "automationsDeleteConfirm": "Delete {name}?",
+  "@automationsDeleteConfirm": {
+    "description": "Delete confirmation title; name is the automation's name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsDeleteConfirmBody": "It stops running. The runs it already made stay in your conversations.",
+  "@automationsDeleteConfirmBody": {
+    "description": "Delete confirmation body"
+  },
+  "automationsRunNow": "Run now",
+  "@automationsRunNow": {
+    "description": "Menu entry that runs an automation immediately"
+  },
+  "automationsQueued": "Sora is running it now. Reload in a moment for the result.",
+  "@automationsQueued": {
+    "description": "Shown after Run now starts the turn on the server"
+  },
+  "automationsNextRun": "Next {when}",
+  "@automationsNextRun": {
+    "description": "Next run line; when is a formatted date and time",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsPaused": "Off",
+  "@automationsPaused": {
+    "description": "Shown instead of the next run while an automation is switched off"
+  },
+  "automationsStatusOk": "Done: {summary}",
+  "@automationsStatusOk": {
+    "description": "Last result line after a successful run; summary is Sora's own words",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsStatusFailed": "Failed: {summary}",
+  "@automationsStatusFailed": {
+    "description": "Last result line after a failed run",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsStatusSkipped": "Skipped: {summary}",
+  "@automationsStatusSkipped": {
+    "description": "Last result line when the run was skipped (no subscription or no quota)",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsLimit": "An account keeps up to 10 automations.",
+  "@automationsLimit": {
+    "description": "Shown when the account already holds the maximum of 10"
+  },
+  "automationsValidation": "A name and what Sora should do are needed.",
+  "@automationsValidation": {
+    "description": "Shown when the sheet is saved with an empty name or prompt"
+  },
+  "automationsServerError": "Couldn't save it right now, try again.",
+  "@automationsServerError": {
+    "description": "Fallback error line for any failed write"
+  },
+  "automationsScheduleDaily": "Every day at {time}",
+  "@automationsScheduleDaily": {
+    "description": "A daily schedule in words",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsScheduleWeekly": "Every {days} at {time}",
+  "@automationsScheduleWeekly": {
+    "description": "A weekly schedule in words; days is a list of weekday names",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "automationsScheduleMonthly": "Day {day} of every month at {time}",
+  "@automationsScheduleMonthly": {
+    "description": "A monthly schedule in words; day is the day of the month",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryAllow": "Let Sora remember",
+  "@memoryAllow": {
+    "description": "Settings switch: whether Sora may save and use facts about the owner"
+  },
+  "memoryAllowSubtitle": "Facts about you she can use in every new chat. Off stops new memories and hides the old ones from her.",
+  "@memoryAllowSubtitle": {
+    "description": "Under the switch: what turning it off does"
+  },
+  "memoryFactsTitle": "What Sora remembers",
+  "@memoryFactsTitle": {
+    "description": "Settings row and page title: the list of remembered facts"
+  },
+  "memoryFactsSubtitle": "Facts from past chats, on every device",
+  "@memoryFactsSubtitle": {
+    "description": "Under the memory list row"
+  },
+  "memoryEmpty": "Nothing remembered yet. Talk with Sora and she'll remember what matters.",
+  "@memoryEmpty": {
+    "description": "Memory page: no facts saved yet"
+  },
+  "memoryDelete": "Forget",
+  "@memoryDelete": {
+    "description": "Memory page: delete one fact (icon tooltip and swipe)"
+  },
+  "memoryDeleteAll": "Forget all",
+  "@memoryDeleteAll": {
+    "description": "Memory page: delete every fact, and the dialog's confirm button"
+  },
+  "memoryDeleteAllTitle": "Forget everything?",
+  "@memoryDeleteAllTitle": {
+    "description": "Memory page: confirmation title before deleting every fact"
+  },
+  "memoryDeleteAllBody": "Sora will forget every fact she remembers about you. This can't be undone.",
+  "@memoryDeleteAllBody": {
+    "description": "Memory page: confirmation body before deleting every fact"
+  },
+  "memorySaveFailed": "Couldn't save that. Try again in a moment.",
+  "@memorySaveFailed": {
+    "description": "Memory and instructions: a save to the account failed"
+  },
+  "instructionsTitle": "Instructions for Sora",
+  "@instructionsTitle": {
+    "description": "Settings row and page title: the owner's custom instructions"
+  },
+  "instructionsSubtitle": "How she should answer you",
+  "@instructionsSubtitle": {
+    "description": "Under the instructions row"
+  },
+  "instructionsIntro": "Only you can see this. It applies to every chat, by text or voice, on all your devices, from the next message on.",
+  "@instructionsIntro": {
+    "description": "Instructions page: what the two fields do and when they apply"
+  },
+  "instructionsAbout": "About you",
+  "@instructionsAbout": {
+    "description": "Instructions page: label of the field describing the owner"
+  },
+  "instructionsAboutHint": "For example: I'm Donny, I live in Nganjuk, I work as a teacher.",
+  "@instructionsAboutHint": {
+    "description": "Instructions page: example for the About you field"
+  },
+  "instructionsStyle": "How Sora should answer",
+  "@instructionsStyle": {
+    "description": "Instructions page: label of the field for the desired answer style"
+  },
+  "instructionsStyleHint": "For example: keep it short, use casual Indonesian, don't use emoji.",
+  "@instructionsStyleHint": {
+    "description": "Instructions page: example for the answer style field"
+  },
+  "instructionsSaved": "Saved",
+  "@instructionsSaved": {
+    "description": "Instructions page: the current text is on the account"
+  },
+  "instructionsSaving": "Saving…",
+  "@instructionsSaving": {
+    "description": "Instructions page: a save is under way"
   }
 }

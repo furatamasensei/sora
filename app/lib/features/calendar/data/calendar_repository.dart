@@ -11,9 +11,14 @@ class CalendarRepository {
   final ApiClient _api;
   final GoogleAuth _google;
 
+  /// The last answer the server gave (null before any): the agenda's first frame shows its sync button from it.
+  bool? known;
+
   Future<bool> connected() async {
     final r = await _api.get('/calendar/status');
-    return r.ok && !r.fromCache && r.data is Map && (r.data as Map)['connected'] == true;
+    final fresh = r.ok && !r.fromCache && r.data is Map;
+    if (fresh) known = (r.data as Map)['connected'] == true;
+    return fresh && known!;
   }
 
   Future<bool> connect() async {
@@ -22,6 +27,7 @@ class CalendarRepository {
     if (code == null) return false;
     final ok = (await _api.send('POST', '/integrations/calendar/install', body: {'code': code})).ok;
     if (!ok) return false;
+    known = true;
     try {
       await _api.send('POST', '/agenda/sync');
     } catch (_) {}

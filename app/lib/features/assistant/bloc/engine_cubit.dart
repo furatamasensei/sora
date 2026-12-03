@@ -38,7 +38,8 @@ class EngineState extends Equatable {
   /// The permissions still to ask for, in onboarding order.
   List<String> get setupSteps => [
     for (final c in capabilities)
-      if (c.state == CapState.needsPermission || c.state == CapState.denied) c.id,
+      // Google Calendar is an integration (Integrations page), not an onboarding step
+      if ((c.state == CapState.needsPermission || c.state == CapState.denied) && c.id != 'Kalender') c.id,
   ];
 
   @override

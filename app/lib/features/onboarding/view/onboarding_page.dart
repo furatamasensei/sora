@@ -29,7 +29,6 @@ const _permClip = {
   'Baca notifikasi (pesan)': 'notif_read',
   'Kontak': 'contacts',
   'Telepon': 'phone',
-  'Kalender': 'calendar',
   'Tampil di atas app lain': 'overlay',
 };
 
@@ -96,7 +95,11 @@ class _OnboardingState extends State<Onboarding> {
         if (mounted && _engine.permissions[_step] == true) _next();
       },
     );
-    _enter();
+    // after initState: the welcome clip looks up the locale, which throws inside initState (debug), and the throw
+    // was swallowed as a missing clip, so the first page stayed silent
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _enter();
+    });
   }
 
   void _onView() {
@@ -250,6 +253,8 @@ class _OnboardingState extends State<Onboarding> {
                     : context.l10n.onboardingVoiceListen,
               ),
               if (recording) Text('"${v.enrollLine}"', style: t.titleLarge, textAlign: TextAlign.center),
+              if (recording && v.enrollErrorText.isNotEmpty)
+                Text(v.enrollErrorText, style: t.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error), textAlign: TextAlign.center),
             ],
           ),
           actions: const [],

@@ -136,6 +136,7 @@ void main() {
         enrollStep: 0,
         enrollTotal: 3,
         enrollLine: '',
+        enrollError: 'failed',
         ear: true,
         micSpeaking: true,
         micLevel: 0.3,
@@ -153,6 +154,7 @@ void main() {
     expect(v.aiHint, 'Asisten mati: GROQ_API_KEY');
     expect(v.notice, '');
     expect(v.heardId, 2);
+    expect(v.enrollErrorText, contains('server'), reason: 'a take that never reached STT is said on screen');
   });
 
   test('desktop view maps', () {

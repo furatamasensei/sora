@@ -156,13 +156,13 @@ class AgendaCubit extends Cubit<AgendaState> {
     required this._calendar,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now,
-       super(_initial(_agenda, _todo, clock ?? DateTime.now)) {
+       super(_initial(_agenda, _todo, _calendar, clock ?? DateTime.now)) {
     _changesSub = _agenda.changes.listen((_) {
       if (!isClosed) unawaited(load());
     });
   }
 
-  static AgendaState _initial(AgendaRepository agenda, TodoRepository todo, DateTime Function() clock) {
+  static AgendaState _initial(AgendaRepository agenda, TodoRepository todo, CalendarRepository calendar, DateTime Function() clock) {
     final now = clock();
     final today = DateTime(now.year, now.month, now.day);
     final events = agenda.snapshot;
@@ -175,6 +175,7 @@ class AgendaCubit extends Cubit<AgendaState> {
       selectedDate: today,
       focusedDate: today,
       lastSync: agenda.lastSync,
+      connected: calendar.known ?? false,
     );
   }
 

@@ -17,7 +17,10 @@ pub fn spec() -> Value {
     json!({"type": "function", "function": {"name": TOOL,
         "description": "Earlier talks with the user (each wake starts a new one), from any of their devices. Use when the \
             user asks about something said before this talk (\"tadi kamu bilang apa?\", \"what did you say last time?\"). \
-            Without arguments reads the last earlier talk; index 1 the one before it, and so on; list: true lists recent ones.",
+            Without arguments reads the last earlier talk; index 1 the one before it, and so on; list: true lists recent ones. \
+            Answer from it in your own words, as a short natural recap of what the talk was about and how it ended (e.g. \
+            \"Tadi kita ngecek agendamu hari ini, ternyata kosong.\"): never retell it turn by turn (\"kamu nanya…, aku \
+            jawab…\") and never copy its wording.",
         "parameters": {"type": "object", "properties": {
             "index": {"type": "integer", "description": "0 = the last earlier talk (default), 1 = the one before, …"},
             "list": {"type": "boolean", "description": "true: list recent talks (time, device, first line) instead."}
@@ -64,7 +67,8 @@ pub fn updated(s: &Value) -> u64 {
 }
 
 /// The ids past the `KEEP` most recently active (counting `keep`, which always stays): a reopened old talk is not
-/// dropped while it is in use.
+/// dropped while it is in use. An archived talk counts by its last activity like any other: archiving neither
+/// protects it nor drops it earlier.
 pub fn stale(all: &Map<String, Value>, keep: &str) -> Vec<String> {
     let mut others: Vec<(&String, u64)> = all.iter().filter(|(k, _)| *k != keep).map(|(k, v)| (k, updated(v))).collect();
     others.sort_by(|a, b| b.1.cmp(&a.1));
@@ -94,7 +98,7 @@ pub fn load(cfg: &Config, http: &dyn Http, id: &str) -> Result<Stored, String> {
 }
 
 /// Saves the talk `id` (upsert) as active at `now`; the first save of a talk also drops the least recently active
-/// beyond `KEEP`.
+/// beyond `KEEP`. A talk archived in the app stays archived: the server keeps the flag when this save leaves it out.
 #[allow(clippy::too_many_arguments)]
 pub fn save(cfg: &Config, http: &dyn Http, host: &dyn Host, id: &str, started: u64, now: u64, first: bool, title: Option<&str>, history: &[Value]) -> Result<(), String> {
     let Some(url) = sessions_url(cfg) else { return Ok(()) };
@@ -172,6 +176,44 @@ fn answer(all: &Map<String, Value>, args: &Value, current: &str, offset: i32) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tools::tests::{own_keys, FakeHost};
+    use std::sync::Mutex;
+
+    /// The server's `/sessions`: an object merged per id, `null` deletes, an archived flag kept.
+    #[derive(Default)]
+    struct Srv(Mutex<Map<String, Value>>);
+
+    impl Http for Srv {
+        fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            assert_eq!(url, format!("{}/sessions", crate::pairing::SERVER));
+            assert!(headers.contains(&("Authorization", "Bearer k")));
+            let mut m = self.0.lock().unwrap();
+            if method == "PUT" {
+                let Value::Object(u) = serde_json::from_slice(body).unwrap() else { panic!() };
+                for (k, mut v) in u {
+                    if v.is_null() {
+                        m.remove(&k);
+                    } else {
+                        // the server keeps an archived flag a save leaves out (sorarin accounts::keep_archived)
+                        if v.get("archived").is_none() && m.get(&k).is_some_and(|o| o["archived"] == true) {
+                            v["archived"] = json!(true);
+                        }
+                        m.insert(k, v);
+                    }
+                }
+            }
+            Ok((200, Value::Object(m.clone()).to_string().into_bytes()))
+        }
+        fn stream_lines(&self, _: &str, _: &[(&str, &str)], _: &[u8], _: &mut dyn FnMut(&str) -> bool) -> Result<u16, String> {
+            unreachable!()
+        }
+    }
+
+    fn signed_in() -> Config {
+        let mut cfg = own_keys();
+        cfg.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
+        cfg
+    }
 
     #[test]
     fn turns_keep_only_words_and_final_replies() {
@@ -212,6 +254,48 @@ lainnya").as_deref(), Some("Mencari Warung Bakso"));
         let mut s = stale(&all, "s1");
         s.sort();
         assert_eq!(s, ["s2", "s3"], "50 kept: the newest 49 plus the current one");
+    }
+
+    #[test]
+    fn continuing_an_archived_talk_keeps_it_archived() {
+        let cfg = signed_in();
+        let srv = Srv::default();
+        srv.0.lock().unwrap().insert(
+            "a".into(),
+            json!({"started": 1, "updated": 2, "device": "HP", "turns": [{"role": "user", "text": "kemarin"}], "archived": true}),
+        );
+        save(&cfg, &srv, &FakeHost::default(), "a", 1, 9, false, Some("Kemarin"), &[json!({"role": "user", "content": "lanjut"})]).unwrap();
+        let a = srv.0.lock().unwrap().get("a").cloned().unwrap();
+        assert_eq!(a["archived"], true, "still archived");
+        assert_eq!(a["updated"], 9);
+        assert_eq!(a["title"], "Kemarin");
+        assert_eq!(a["turns"][0]["text"], "lanjut");
+    }
+
+    #[test]
+    fn sesi_lama_reads_archived_talks() {
+        let mut all = Map::new();
+        all.insert(
+            "old".into(),
+            json!({"started": 5, "device": "HP", "turns": [{"role": "user", "text": "kemarin"}], "archived": true}),
+        );
+        let out = answer(&all, &json!({}), "now", 0);
+        assert!(out.contains("kemarin"), "{out}");
+    }
+
+    #[test]
+    fn archived_talks_are_pruned_by_activity_like_others() {
+        let mut all = Map::new();
+        for i in 1..=52u64 {
+            let mut s = json!({"started": i, "device": "HP", "turns": []});
+            if i == 1 {
+                s["archived"] = json!(true);
+            }
+            all.insert(format!("s{i}"), s);
+        }
+        let mut s = stale(&all, "s52");
+        s.sort();
+        assert_eq!(s, ["s1", "s2"], "the oldest goes first, archived or not; no extra drop");
     }
 
     #[test]

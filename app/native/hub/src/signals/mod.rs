@@ -248,6 +248,9 @@ pub struct PhoneView {
     pub enroll_step: u32,
     pub enroll_total: u32,
     pub enroll_line: String,
+    /// The last voice-setup take didn't count: "", "mismatch" (another line was heard) or "failed" (not
+    /// transcribed: network, server, session).
+    pub enroll_error: String,
     /// Listening on the phone's own mic (not linked to the glasses, or recording the voice).
     pub ear: bool,
     pub mic_speaking: bool,

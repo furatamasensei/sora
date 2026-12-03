@@ -1,25 +1,55 @@
-// Settings, the same page on every device: grouped rows (account, assistant, owner's voice, devices, look), the
-// platform's own sections, then the advanced details folded away.
+// Settings, the same page on every device: grouped rows (account, assistant, owner's voice, devices, look), then a
+// Developer tools switch that reveals the technical details for a phone or computer.
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/app_cubit.dart';
 import '../../../app/locale_cubit.dart';
 import '../../../app/theme_cubit.dart';
 import '../../../core/layout/adaptive_sheet.dart';
+import '../../../core/layout/window_size.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
+import '../../memory/data/memory_repository.dart';
 import '../../assistant/engine/assist_bridge.dart';
 import '../../auth/view/widgets/avatar.dart';
 import '../../subscription/view/usage_row.dart';
+import 'widgets/memory_switch_tile.dart';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  static const _devKey = 'developer_tools';
+  bool _dev = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadDev());
+  }
+
+  Future<void> _loadDev() async {
+    final on = (await SharedPreferences.getInstance()).getBool(_devKey) ?? false;
+    if (mounted) setState(() => _dev = on);
+  }
+
+  /// Saved at once; the sections below follow the switch without a restart.
+  Future<void> _setDev(bool on) async {
+    setState(() => _dev = on);
+    await (await SharedPreferences.getInstance()).setBool(_devKey, on);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,10 +75,17 @@ class SettingsPage extends StatelessWidget {
                       onTap: () => context.push('/profile'),
                     ),
                     const UsageRow(),
+                    ListTile(
+                      leading: const Icon(TablerIcons.archive),
+                      title: Text(context.l10n.chatSessionArchive),
+                      trailing: const Icon(TablerIcons.chevronRight),
+                      onTap: () => WindowSize.of(context) == WindowSize.expanded
+                          ? context.go('/archive')
+                          : context.push('/archive'),
+                    ),
                   ],
                 ),
                 _Group(
-                  title: context.l10n.settingsGroupAssistant,
                   children: [
                     if (Platform.isAndroid) const _DefaultAssistantRow(),
                     if (v != null && v.hasTts)
@@ -65,13 +102,10 @@ class SettingsPage extends StatelessWidget {
                         title: Text(context.l10n.settingsWakeWord),
                         subtitle: Text(v.wake),
                       ),
-                    if (v != null && v.aiMissing.isNotEmpty)
-                      ListTile(leading: const Icon(TablerIcons.alertCircle), title: Text(v.aiHint)),
                   ],
                 ),
                 if (v != null)
                   _Group(
-                    title: context.l10n.settingsGroupOwnerVoice,
                     children: [
                       ListTile(
                         leading: const Icon(TablerIcons.userCheck),
@@ -103,7 +137,25 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 _Group(
-                  title: context.l10n.settingsGroupDevices,
+                  children: [
+                    MemorySwitchTile(repo: context.read<MemoryRepository>()),
+                    ListTile(
+                      leading: const Icon(TablerIcons.bulb),
+                      title: Text(context.l10n.memoryFactsTitle),
+                      subtitle: Text(context.l10n.memoryFactsSubtitle),
+                      trailing: const Icon(TablerIcons.chevronRight),
+                      onTap: () => context.push('/memory'),
+                    ),
+                    ListTile(
+                      leading: const Icon(TablerIcons.message),
+                      title: Text(context.l10n.instructionsTitle),
+                      subtitle: Text(context.l10n.instructionsSubtitle),
+                      trailing: const Icon(TablerIcons.chevronRight),
+                      onTap: () => context.push('/instructions'),
+                    ),
+                  ],
+                ),
+                _Group(
                   children: [
                     ListTile(
                       leading: const Icon(TablerIcons.shieldCheck),
@@ -123,13 +175,30 @@ class SettingsPage extends StatelessWidget {
                       ),
                   ],
                 ),
-                _Group(title: context.l10n.settingsGroupAppearance, children: const [_ThemeRow(), LanguageRow()]),
-                for (final s in engine.extraSettings)
+                _Group(children: const [_ThemeRow(), LanguageRow()]),
+                _Group(
+                  children: [
+                    SwitchListTile(
+                      secondary: const Icon(TablerIcons.terminal2),
+                      title: Text(context.l10n.settingsDeveloperTools),
+                      subtitle: Text(context.l10n.settingsDeveloperToolsSubtitle),
+                      value: _dev,
+                      onChanged: (on) => unawaited(_setDev(on)),
+                    ),
+                  ],
+                ),
+                if (_dev && v != null && v.aiMissing.isNotEmpty)
                   _Group(
-                    title: s.title,
-                    children: [Padding(padding: const EdgeInsets.all(16), child: s.build(context))],
+                    children: [
+                      ListTile(leading: const Icon(TablerIcons.alertCircle), title: Text(v.aiHint)),
+                    ],
                   ),
-                if (v != null)
+                if (_dev)
+                  for (final s in engine.extraSettings)
+                    _Group(
+                      children: [Padding(padding: const EdgeInsets.all(16), child: s.build(context))],
+                    ),
+                if (_dev && v != null)
                   _Group(
                     children: [
                       ExpansionTile(
@@ -204,10 +273,9 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-/// A titled group of rows on one rounded surface.
+/// A group of rows on one rounded surface.
 class _Group extends StatelessWidget {
-  const _Group({this.title, required this.children});
-  final String? title;
+  const _Group({required this.children});
   final List<Widget> children;
 
   @override
@@ -219,11 +287,6 @@ class _Group extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (title != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(title!, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.primary)),
-            ),
           Material(
             color: t.colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(20),

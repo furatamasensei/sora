@@ -375,6 +375,38 @@ void main() {
     expect(find.text('Tersinkron ke Google Calendar'), findsOneWidget);
   });
 
+  testWidgets('the month swipes to the next with a slide, and its title picks any month and year', (t) async {
+    await _pumpAgenda(t, size: const Size(360, 740));
+    expect(find.text('Desember 2026'), findsOneWidget);
+
+    // a swipe slides the next month in: halfway, both months are on screen
+    final g = await t.startGesture(t.getCenter(find.text('15')));
+    await g.moveBy(const Offset(-20, 0)); // past the drag slop
+    await t.pump();
+    await g.moveBy(const Offset(-130, 0));
+    await t.pump();
+    expect(find.text('31'), findsWidgets, reason: 'December still showing');
+    expect(find.text('Januari 2027'), findsNothing, reason: 'the title turns once the page settles');
+    expect(find.text('28'), findsAtLeastNWidgets(2), reason: 'January sliding in beside it');
+    await g.moveBy(const Offset(-60, 0));
+    await g.up();
+    await t.pumpAndSettle();
+    expect(find.text('Januari 2027'), findsOneWidget);
+
+    await t.tap(find.byTooltip('Bulan sebelumnya'));
+    await t.pumpAndSettle();
+    expect(find.text('Desember 2026'), findsOneWidget);
+
+    await t.tap(find.text('Desember 2026'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('2027'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Mar'));
+    await t.pumpAndSettle();
+    expect(find.text('Maret 2027'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('a computer window puts the month beside the day, with no overflow', (t) async {
     await _pumpAgenda(t, size: const Size(1280, 800));
 
