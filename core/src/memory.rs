@@ -125,7 +125,7 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Resu
     }
     let (id, fact) = match action.as_str() {
         "add" => {
-            let tag: u32 = text.bytes().fold(0, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) % 10_000;
+            let tag: u32 = text.bytes().fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) % 10_000;
             let id = format!("f{now}_{tag}");
             (id, json!({"text": text, "created": now}))
         }
