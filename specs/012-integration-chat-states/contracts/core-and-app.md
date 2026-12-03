@@ -14,7 +14,7 @@
 - ```` ```file {"tool","id","name","url","tab"?,"summary":[...]} ````
 
 ## Plan answer (app → hub → core)
-New UiCommand `PlanAnswer { plan: String, ok: bool }` on both hubs. Core: if the plan is `waiting`, records the user turn `[[plan:<id>:ok|no]]`; ok runs `calls` in order (phase `working`), then the model writes the summary; no adds a one-line acknowledgement. Otherwise ignored (already answered, expired).
+The card sends the owner's message `[[plan:<id>:ok]]` / `[[plan:<id>:no]]` through the existing chat send (no new signal: both hubs pass typed text to `Agent::ask` already). Core recognizes the whole-message marker: if the plan is `waiting`, records the user turn starting with that marker; ok runs `calls` in order (phase `working`), then the model writes the summary; no adds a one-line acknowledgement. Otherwise it answers that the plan no longer applies and changes nothing (already answered, expired, another device's card).
 
 ## Voice
 While a plan is `waiting`, the next utterance "ya", "oke", "konfirmasi", "lanjut" confirms; "batal", "jangan", "nggak" cancels; anything else expires the plan and is a normal turn.

@@ -1,5 +1,6 @@
 // The chat on Sora's home: the conversation (newest at the bottom, lazy) and the composer. Only this listens to the
 // chat cubit; a streaming reply rebuilds the list's visible rows, never the home page around it.
+import '../../integrations/view/widgets/tool_tile.dart';
 import 'dart:io';
 import 'dart:math' show max;
 
@@ -315,12 +316,24 @@ class _Row extends StatelessWidget {
                     switchOutCurve: Curves.easeInCubic,
                     layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
                     child: waiting
-                        ? Shimmer(
+                        ? Row(
                             key: ValueKey('wait-${m.activity}'),
-                            child: Text(
-                              m.activity.isEmpty ? context.l10n.chatThinking : nativeText(context.l10n, m.activity),
-                              style: t.textTheme.bodyLarge,
-                            ),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // an integration step shows its tool, like the Integrasi page
+                              if (_integrationOf(m.activity) case final id?) ...[
+                                ToolIcon(id: id, size: 24),
+                                const SizedBox(width: 8),
+                              ],
+                              Flexible(
+                                child: Shimmer(
+                                  child: Text(
+                                    m.activity.isEmpty ? context.l10n.chatThinking : nativeText(context.l10n, m.activity),
+                                    style: t.textTheme.bodyLarge,
+                                  ),
+                                ),
+                              ),
+                            ],
                           )
                         : m.status == ReplyStatus.failed
                         ? Text(
@@ -1112,4 +1125,12 @@ class _ListeningIndicator extends StatelessWidget {
           : null,
     );
   }
+}
+
+/// The integration id of an `activity.integration.<id>.<phase>` code, else null.
+String? _integrationOf(String activity) {
+  const prefix = 'activity.integration.';
+  if (!activity.startsWith(prefix)) return null;
+  final id = activity.substring(prefix.length).split('.').first;
+  return const {'calendar', 'sheets', 'docs', 'drive', 'gmail'}.contains(id) ? id : null;
 }

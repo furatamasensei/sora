@@ -94,6 +94,18 @@ fn plan_answer_word(text: &str) -> Option<bool> {
     }
 }
 
+/// The card's answer, `[[plan:<id>:ok]]` or `[[plan:<id>:no]]`, as (id, ok); the whole message only.
+fn plan_marker(text: &str) -> Option<(String, bool)> {
+    let inner = text.trim().strip_prefix("[[plan:")?.strip_suffix("]]")?;
+    let (id, ans) = inner.rsplit_once(':')?;
+    let ok = match ans {
+        "ok" => true,
+        "no" => false,
+        _ => return None,
+    };
+    (!id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric())).then(|| (id.to_string(), ok))
+}
+
 /// A plan the owner has not answered yet (data-model.md Plan): its calls run only on `answer_plan(id, true)`.
 struct Plan {
     id: String,
@@ -449,6 +461,17 @@ impl Agent {
     /// history is rolled back then, so no tool call is left unanswered). `interim` gets the short "let me
     /// check" line the model writes before slow tools, to speak it while they run.
     pub fn ask(&mut self, http: &dyn Http, host: &dyn Host, text: String, interim: &mut dyn FnMut(&str)) -> Result<Option<String>, String> {
+        // the plan card's buttons send `[[plan:<id>:ok|no]]` as the owner's own message
+        if let Some((id, ok)) = plan_marker(&text) {
+            return match self.answer_plan(http, host, &id, ok, interim)? {
+                Some(r) => Ok(Some(r)),
+                None => {
+                    let r = "Rencana itu sudah dijawab atau tidak berlaku lagi, jadi tidak ada yang diubah.";
+                    host.event(Event::Reply(r.into()));
+                    Ok(Some(r.into()))
+                }
+            };
+        }
         // a waiting plan: "ya"/"batal" answers it; anything else expires it and is a normal turn
         if let Some(p) = &self.plan {
             if let Some(ok) = plan_answer_word(&text) {
@@ -1028,6 +1051,10 @@ mod tests {
         assert_eq!(plan_answer_word("Batal"), Some(false));
         assert_eq!(plan_answer_word("nggak jadi"), Some(false));
         assert_eq!(plan_answer_word("ya tapi ganti judulnya"), None, "a change of mind is a new turn");
+        assert_eq!(plan_marker("[[plan:p1a:ok]]"), Some(("p1a".into(), true)));
+        assert_eq!(plan_marker(" [[plan:p1a:no]] "), Some(("p1a".into(), false)));
+        assert_eq!(plan_marker("[[plan:p1a:ok]] dan hapus semua"), None, "the marker is the whole message");
+        assert_eq!(plan_marker("[[plan:../x:ok]]"), None);
         assert_eq!(phase("sheets", "reading", Some("Gaji")), "activity.integration.sheets.reading|Gaji");
         assert_eq!(phase("gmail", "working", Some(" ")), "activity.integration.gmail.working");
     }
@@ -1552,6 +1579,8 @@ mod tests {
         assert!(net.bodies.lock().unwrap().last().unwrap()["messages"].to_string().contains("berhasil"), "the model reads what ran");
 
         assert_eq!(a.answer_plan(&net, &h, &id, true, &mut |_| {}).unwrap(), None, "a second tap does nothing");
+        let late = a.ask(&net, &h, format!("[[plan:{id}:ok]]"), &mut |_| {}).unwrap().unwrap();
+        assert!(late.contains("tidak berlaku"), "the card's late tap is told plainly: {late}");
         assert_eq!(batches(&net), 1, "exactly once");
     }
 

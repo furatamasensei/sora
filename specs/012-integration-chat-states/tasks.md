@@ -11,43 +11,43 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 ## Phase 1: Setup
 
-- [ ] T001 Create branch `012-integration-chat-states` in sorarin (from its main) for the server tasks
+- [X] T001 Create branch `012-integration-chat-states` in sorarin (from its main) for the server tasks
 - [ ] T002 [P] Add `two_dimensional_scrollables` to app/pubspec.yaml (research.md R7)
 - [ ] T003 [P] Enable Google Sheets API in project sora-516305 and add the `spreadsheets` scope to the consent screen's data access (owner-confirmed outward change; docs/google-cloud-setup.md updated with the step)
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T004 Forward every `activity.*` `Event::Status` as the reply activity and stop setting activity from `Event::Tool` in app/native/hub/src/actors/phone/host.rs (contracts/core-and-app.md "Activity codes")
-- [ ] T005 [P] Same rule on the desktop: `Out::Status` with an `activity.` prefix pushes the chat `activity` event in host/src/hub.rs (keep `ai_status` for the shell)
-- [ ] T006 [P] Parse `activity.integration.<tool>.<phase>[|file]` in app/lib/l10n/native_text.dart into a localized line; add the 4 phase strings (with tool and file placeholders) to app/lib/l10n/app_{en,id,ja,pt}.arb
-- [ ] T007 [P] Test the code parsing and fallbacks (unknown tool/phase → "Working on it…") in app/test/l10n/native_text_test.dart
+- [X] T004 Forward every `activity.*` `Event::Status` as the reply activity and stop setting activity from `Event::Tool` in app/native/hub/src/actors/phone/host.rs (contracts/core-and-app.md "Activity codes")
+- [X] T005 [P] Same rule on the desktop: `Out::Status` with an `activity.` prefix pushes the chat `activity` event in host/src/hub.rs (keep `ai_status` for the shell)
+- [X] T006 [P] Parse `activity.integration.<tool>.<phase>[|file]` in app/lib/l10n/native_text.dart into a localized line; add the 4 phase strings (with tool and file placeholders) to app/lib/l10n/app_{en,id,ja,pt}.arb
+- [X] T007 [P] Test the code parsing and fallbacks (unknown tool/phase → "Working on it…") in app/test/l10n/native_text_test.dart
 
 ## Phase 3: User Story 1 - See what Sora is doing (P1) 🎯 MVP
 
 **Goal**: real phases for every integration step. **Independent test**: read a Sora-created sheet; the line shows Menghubungkan → Membaca <name> → answer.
 
-- [ ] T008 [US1] Test in core/src/agent.rs `#[cfg(test)]`: a recording Host sees `activity.integration.sheets.connecting` when the installed list is fetched, `…reading|<name>` for a read tool, `…finishing` after integration results, and no integration code for non-integration tools
-- [ ] T009 [US1] Map integration tools to their tool id and read/write kind in core/src/integrations.rs (one table used by T010 and later the plan gate)
-- [ ] T010 [US1] Emit the phase codes in core/src/agent.rs: `connecting` around `installed_ids` fetch, `reading` per read call (file name from args / known files), `finishing` after the last integration result of a step; keep `activity()` for other tools
-- [ ] T011 [P] [US1] Show the tool's `ToolIcon` beside the shimmer line when the activity is an integration code in app/lib/features/chat/view/chat_view.dart (reuse features/integrations/view/widgets/tool_tile.dart)
+- [X] T008 [US1] Test in core/src/agent.rs `#[cfg(test)]`: a recording Host sees `activity.integration.sheets.connecting` when the installed list is fetched, `…reading|<name>` for a read tool, `…finishing` after integration results, and no integration code for non-integration tools
+- [X] T009 [US1] Map integration tools to their tool id and read/write kind in core/src/integrations.rs (one table used by T010 and later the plan gate)
+- [X] T010 [US1] Emit the phase codes in core/src/agent.rs: `connecting` around `installed_ids` fetch, `reading` per read call (file name from args / known files), `finishing` after the last integration result of a step; keep `activity()` for other tools
+- [X] T011 [P] [US1] Show the tool's `ToolIcon` beside the shimmer line when the activity is an integration code in app/lib/features/chat/view/chat_view.dart (reuse features/integrations/view/widgets/tool_tile.dart)
 
 ## Phase 4: User Story 2 - Approve a plan before anything changes (P1)
 
 **Goal**: no write without a confirmed plan. **Independent test**: add two rows: card shown, sheet unchanged; Batal unchanged; Konfirmasi rows appear.
 
-- [ ] T012 [US2] Tests in core/src/agent.rs: a direct write-tool call is refused; `rencana` with a non-write or uninstalled call is refused (data-model.md Plan.calls validation); read tools still run without a plan (FR-007); a valid `rencana` ends the turn with a ```plan block whose JSON has no `calls`; `PlanAnswer ok` runs the calls once and a second answer is ignored (data-model.md Plan state); a new user turn expires it; `no` runs nothing
-- [ ] T013 [US2] Add the `rencana` tool spec (tool, kind, file, steps 1..20, calls ≤ 20 per data-model.md Plan.steps / Plan.calls) and list write tools only as allowed `calls[].name` in core/src/integrations.rs; remove `gmail_draft`, `draft`, `confirmed` and the draft id hash
-- [ ] T014 [US2] Plan state in core/src/agent.rs: pending plan (id, calls) replacing `draft`/`send_blocked`; `rencana` validates, stores, appends the ```plan block to the reply and ends the turn; any other user turn expires it (data-model.md Plan state)
-- [ ] T015 [US2] `Agent::answer_plan(id, ok)` in core/src/agent.rs: records `[[plan:<id>:ok|no]]`; ok re-reads the target file's tabs first and, if a tab a call names is gone, runs nothing and asks the model for a new plan (spec Edge Cases); otherwise runs the stored calls in order with phase `working`, stops at the first failure, and lets the model write the summary naming done and not-done steps; no adds a one-line acknowledgement
-- [ ] T016 [US2] Voice words in core/src/agent.rs: while a plan waits, "ya/oke/konfirmasi/lanjut" → answer ok, "batal/jangan/nggak" → no, else expire (contracts/core-and-app.md "Voice"); test beside T012
-- [ ] T017 [P] [US2] `UiCommand::PlanAnswer { plan, ok }` in app/native/hub/src/signals/mod.rs; phone handler calling `answer_plan` in app/native/hub/src/actors/phone/mod.rs
-- [ ] T018 [P] [US2] Desktop: `Job::PlanAnswer` in host/src/assistant.rs and its hub entry in host/src/hub.rs + app/native/hub/src/actors/desktop.rs
+- [X] T012 [US2] Tests in core/src/agent.rs: a direct write-tool call is refused; `rencana` with a non-write or uninstalled call is refused (data-model.md Plan.calls validation); read tools still run without a plan (FR-007); a valid `rencana` ends the turn with a ```plan block whose JSON has no `calls`; `PlanAnswer ok` runs the calls once and a second answer is ignored (data-model.md Plan state); a new user turn expires it; `no` runs nothing
+- [X] T013 [US2] Add the `rencana` tool spec (tool, kind, file, steps 1..20, calls ≤ 20 per data-model.md Plan.steps / Plan.calls) and list write tools only as allowed `calls[].name` in core/src/integrations.rs; remove `gmail_draft`, `draft`, `confirmed` and the draft id hash
+- [X] T014 [US2] Plan state in core/src/agent.rs: pending plan (id, calls) replacing `draft`/`send_blocked`; `rencana` validates, stores, appends the ```plan block to the reply and ends the turn; any other user turn expires it (data-model.md Plan state)
+- [X] T015 [US2] `Agent::answer_plan(id, ok)` in core/src/agent.rs: records `[[plan:<id>:ok|no]]`; ok re-reads the target file's tabs first and, if a tab a call names is gone, runs nothing and asks the model for a new plan (spec Edge Cases); otherwise runs the stored calls in order with phase `working`, stops at the first failure, and lets the model write the summary naming done and not-done steps; no adds a one-line acknowledgement
+- [X] T016 [US2] Voice words in core/src/agent.rs: while a plan waits, "ya/oke/konfirmasi/lanjut" → answer ok, "batal/jangan/nggak" → no, else expire (contracts/core-and-app.md "Voice"); test beside T012
+- [X] T017 [P] [US2] ~~`UiCommand::PlanAnswer`~~ not needed: the card sends `[[plan:<id>:ok|no]]` through the existing chat send and core recognizes it (contracts/core-and-app.md "Plan answer")
+- [X] T018 [P] [US2] Desktop: no new job, same marker through `UiCommand::SendText` (see T017)
 - [ ] T019 [US2] Split ```plan / ```file blocks out of the reply in app/lib/features/chat/view/reply_text.dart (same way as ```openui)
 - [ ] T020 [US2] PlanCard widget in app/lib/features/chat/view/widgets/plan_card.dart: tool icon, kind, linked file name, numbered steps, Batal/Konfirmasi; state from the conversation (waiting / confirmed / cancelled / expired, data-model.md Plan state); buttons disabled after one tap
 - [ ] T021 [US2] Send the answer from the card through the chat bridge (app/lib/features/chat/bloc/chat_cubit.dart) and show `[[plan:…]]` user turns as "Konfirmasi"/"Batal" bubbles
 - [ ] T022 [P] [US2] Widget test app/test/features/chat/plan_card_test.dart: steps render, one tap sends one answer, a later user turn shows expired, 360 dp and 1.6× text without overflow
 - [ ] T023 [P] [US2] Plan card strings in app/lib/l10n/app_{en,id,ja,pt}.arb
-- [ ] T042 [US2] When the Calendar integration is installed, `kalender` create/edit/delete calls go through `rencana` (FR-003) in core/src/agent.rs / core/src/calendar.rs; Agenda-only writes (Calendar not installed) stay direct; test beside T012
+- [X] T042 [US2] When the Calendar integration is installed, `kalender` create/edit/delete calls go through `rencana` (FR-003) in core/src/agent.rs / core/src/calendar.rs; Agenda-only writes (Calendar not installed) stay direct; test beside T012
 
 ## Phase 5: User Story 3 - Existing spreadsheets (P2)
 
