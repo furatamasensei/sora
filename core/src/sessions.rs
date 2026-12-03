@@ -17,7 +17,10 @@ pub fn spec() -> Value {
     json!({"type": "function", "function": {"name": TOOL,
         "description": "Earlier talks with the user (each wake starts a new one), from any of their devices. Use when the \
             user asks about something said before this talk (\"tadi kamu bilang apa?\", \"what did you say last time?\"). \
-            Without arguments reads the last earlier talk; index 1 the one before it, and so on; list: true lists recent ones.",
+            Without arguments reads the last earlier talk; index 1 the one before it, and so on; list: true lists recent ones. \
+            Answer from it in your own words, as a short natural recap of what the talk was about and how it ended (e.g. \
+            \"Tadi kita ngecek agendamu hari ini, ternyata kosong.\"): never retell it turn by turn (\"kamu nanya…, aku \
+            jawab…\") and never copy its wording.",
         "parameters": {"type": "object", "properties": {
             "index": {"type": "integer", "description": "0 = the last earlier talk (default), 1 = the one before, …"},
             "list": {"type": "boolean", "description": "true: list recent talks (time, device, first line) instead."}
