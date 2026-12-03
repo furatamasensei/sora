@@ -31,7 +31,7 @@ Future<void> _open(WidgetTester t, {required Size size, double textScale = 1}) a
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, _) => TodoListPage(args: (cubit: cubit, lists: lists, name: 'belanja', tags: const {}, showDone: false, onChanged: (_) {})),
+        builder: (_, _) => TodoListPage(args: (cubit: cubit, lists: lists, name: 'belanja', tags: const {}, showDone: false, onChanged: (_) {}, task: null)),
       ),
       GoRoute(path: '/todo/task', builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs)),
     ],
