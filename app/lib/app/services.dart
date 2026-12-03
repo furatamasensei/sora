@@ -20,6 +20,7 @@ import '../features/auth/data/google_auth.dart';
 import '../features/calendar/data/calendar_repository.dart';
 import '../features/glasses/data/glasses_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
+import '../features/memory/data/memory_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/notes/data/notes_repository.dart';
@@ -40,6 +41,7 @@ class Services {
     required this.todo,
     required this.agenda,
     required this.notes,
+    required this.memory,
     required this.finance,
     required this.sessions,
     required this.glasses,
@@ -70,6 +72,7 @@ class Services {
       agenda: AgendaRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       notes: NotesRepository(api),
+      memory: MemoryRepository(api),
       finance: FinanceRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       glasses: GlassesRepository(api),
@@ -100,6 +103,7 @@ class Services {
   final TodoRepository todo;
   final AgendaRepository agenda;
   final NotesRepository notes;
+  final MemoryRepository memory;
   final FinanceRepository finance;
   final GlassesRepository glasses;
   final SessionsRepository sessions;

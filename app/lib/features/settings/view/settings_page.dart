@@ -14,9 +14,11 @@ import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
+import '../../memory/data/memory_repository.dart';
 import '../../assistant/engine/assist_bridge.dart';
 import '../../auth/view/widgets/avatar.dart';
 import '../../subscription/view/usage_row.dart';
+import 'widgets/memory_switch_tile.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -100,6 +102,25 @@ class SettingsPage extends StatelessWidget {
                         ),
                     ],
                   ),
+                _Group(
+                  children: [
+                    MemorySwitchTile(repo: context.read<MemoryRepository>()),
+                    ListTile(
+                      leading: const Icon(TablerIcons.bulb),
+                      title: Text(context.l10n.memoryFactsTitle),
+                      subtitle: Text(context.l10n.memoryFactsSubtitle),
+                      trailing: const Icon(TablerIcons.chevronRight),
+                      onTap: () => context.push('/memory'),
+                    ),
+                    ListTile(
+                      leading: const Icon(TablerIcons.message),
+                      title: Text(context.l10n.instructionsTitle),
+                      subtitle: Text(context.l10n.instructionsSubtitle),
+                      trailing: const Icon(TablerIcons.chevronRight),
+                      onTap: () => context.push('/instructions'),
+                    ),
+                  ],
+                ),
                 _Group(
                   children: [
                     ListTile(

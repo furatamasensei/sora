@@ -18,6 +18,8 @@ import '../features/home/view/home_shell.dart';
 import '../features/home/view/syncing_page.dart';
 import '../features/integrations/view/integration_detail_page.dart';
 import '../features/integrations/view/integrations_page.dart';
+import '../features/memory/view/instructions_page.dart';
+import '../features/memory/view/memory_page.dart';
 import '../features/notes/view/note_editor_page.dart';
 import '../features/notes/view/notes_page.dart';
 import '../features/onboarding/view/onboarding_page.dart';
@@ -90,6 +92,8 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/profile', builder: (_, _) => const ProfilePage()),
         GoRoute(path: '/permissions', builder: (_, _) => const PermissionsPage()),
         GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
+        GoRoute(path: '/memory', builder: (_, _) => const MemoryPage()),
+        GoRoute(path: '/instructions', builder: (_, _) => const InstructionsPage()),
         GoRoute(path: '/link-computer', builder: (_, _) => const ScanLoginPage()),
         GoRoute(path: '/agenda', builder: (_, _) => const AgendaPage()),
         GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage()),
