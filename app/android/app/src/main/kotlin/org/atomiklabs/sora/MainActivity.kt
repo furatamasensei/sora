@@ -4,10 +4,12 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.media.AudioManager
 import android.provider.AlarmClock
 import android.os.SystemClock
+import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -28,6 +30,22 @@ class MainActivity : FlutterActivity() {
         engine ?: FlutterEngine(context.applicationContext).also { engine = it }
 
     override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        warnIfUnusualDevice()
+    }
+
+    /** A rooted phone or an emulator only gets a log line: the owner may have a good reason, and nothing here blocks. */
+    private fun warnIfUnusualDevice() {
+        val fingerprint = Build.FINGERPRINT.lowercase()
+        val model = Build.MODEL.lowercase()
+        val emulator = fingerprint.startsWith("generic") || fingerprint.contains("emulator") ||
+            model.contains("sdk_gphone") || model.contains("goldfish") || model.contains("ranchu")
+        val su = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su").any { java.io.File(it).exists() }
+        val rooted = su || Build.TAGS?.contains("test-keys") == true
+        if (emulator || rooted) Log.w("Sora", "unusual device: emulator=$emulator rooted=$rooted")
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
