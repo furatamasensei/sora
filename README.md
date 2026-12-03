@@ -26,7 +26,6 @@ It runs on Android and on computers (Windows, macOS, Linux). A web version is on
 | `app/native/hub/` | The Rust side of the app, bridged with rinf. It runs Sora on the device: mic, wake word, voice match, speech and playback. |
 | `core/` | **sora-core**, Sora's brain. It holds the agent loop, tools, prompts, wake word, VAD, and the STT and TTS provider adapters. Platform pieces come in through the `Http` and `Host` traits. |
 | `host/` | Desktop audio and devices for the computer app (capture, denoise, speaker). |
-| `web/` | The website: landing page and privacy policy. |
 | `specs/` | Feature specs, written with GitHub Spec Kit. |
 | `docs/` | Setup notes: Google Cloud, Play Billing, and resetting to a new-user state. |
 | `tools/` | Dev tools: wake-word scoring and a local CI runner. |
