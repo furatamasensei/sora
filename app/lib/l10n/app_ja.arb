@@ -862,5 +862,7 @@
   "viewerFormulaTitle": "数式を置き換えますか？",
   "viewerFormulaBody": "このセルには数式があります。新しい値が数式を置き換えます。",
   "viewerReplaceFormula": "置き換える",
+  "viewerNeedsAccess": "このシートは別のファイルからデータを読み取っています。Google スプレッドシートで一度だけアクセスを許可してください。",
+  "viewerChartUnavailable": "このグラフはここではまだ表示できません。",
   "serverErrorIntegrationFileUnreachable": "そのファイルを開けません。アカウントにまだアクセス権があるか確認してください。"
 }

@@ -862,5 +862,7 @@
   "viewerFormulaTitle": "Substituir a fórmula?",
   "viewerFormulaBody": "Esta célula tem uma fórmula. O novo valor vai substituí-la.",
   "viewerReplaceFormula": "Substituir",
+  "viewerNeedsAccess": "Esta planilha lê dados de outro arquivo. Permita o acesso uma vez no Google Sheets.",
+  "viewerChartUnavailable": "Este gráfico ainda não pode ser exibido aqui.",
   "serverErrorIntegrationFileUnreachable": "Não foi possível abrir esse arquivo. Verifique se a sua conta ainda tem acesso."
 }

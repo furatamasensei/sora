@@ -4084,6 +4084,14 @@
   "@viewerReplaceFormula": {
     "description": "Viewer: confirms replacing a formula"
   },
+  "viewerNeedsAccess": "This sheet reads from another file. Allow access to it once in Google Sheets.",
+  "@viewerNeedsAccess": {
+    "description": "Viewer banner: an IMPORTRANGE cell shows #REF! until the owner grants access in Google Sheets"
+  },
+  "viewerChartUnavailable": "This chart can't be shown here yet.",
+  "@viewerChartUnavailable": {
+    "description": "Viewer charts: the chart type is not drawn in the app, or its values cannot be read"
+  },
   "serverErrorIntegrationFileUnreachable": "That file can't be opened. Check that your account still has access to it.",
   "@serverErrorIntegrationFileUnreachable": {
     "description": "Server error: Google refused a file (missing or no access)"
