@@ -32,7 +32,7 @@ every AI call go through the Sorarin server, a separate repository.
 | `docs/` | Setup notes: Google Cloud, Play Billing, and resetting to a new-user state. |
 | `tools/` | Dev tools: wake-word scoring and a local CI runner. |
 
-`firmware/` and `protocol/` hold earlier hardware experiments. They are no longer developed.
+The ESP32 glasses firmware and its wire protocol live in the private `furatamasensei/sora-glasses` repo.
 
 ## Getting started
 
