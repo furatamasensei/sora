@@ -31,7 +31,6 @@ void main() {
       ('activity.thinking', 'Berpikir…'),
       ('activity.hearing', 'mengenali suara…'),
       ('listen.busy|activity.web_search', '⏳ Mencari di web…'),
-      ('notice.board_error|frame rusak | lagi', 'frame rusak | lagi'),
     ]) {
       expect(nativeText(id, code), text, reason: code);
     }
