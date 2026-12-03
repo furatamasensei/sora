@@ -106,6 +106,7 @@ the repo and is gitignored.
 - **Constant time**: the QR login secret was compared with `!=` on two hex hashes; it now uses
   `ring::constant_time::verify_slices_are_equal`. Other secret comparisons are database lookups by hash or are handled
   by the framework's token decryption, which authenticate before returning data.
-- **Logs/Sentry**: no handler logs a token, a provider key or a request body; Sentry receives tracing spans and errors,
-  which carry the route path (the QR code in `/auth/qr/{code}` is short-lived and single-use) but not headers or
-  bodies. No change needed.
+- **Logs/Sentry**: the Play calls used to report the transport error's text, which contains the request URL and so the
+  purchase token; they now report a stable code (`play fetch failed`, `play acknowledge failed`, `rtdn fetch failed`).
+  No other handler logs a token, a provider key or a request body. Sentry still receives tracing spans, which carry the
+  route path (the QR code in `/auth/qr/{code}` is short-lived and single-use) but not headers or bodies.
