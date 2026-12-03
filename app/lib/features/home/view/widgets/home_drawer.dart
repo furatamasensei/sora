@@ -90,6 +90,7 @@ class HomeDrawer extends StatelessWidget {
                     for (final (icon, title, path) in pages)
                       DrawerTile(icon: icon, title: title, selected: _at(path), onTap: () => _go(context, path)),
                     DrawerTile(icon: TablerIcons.plug, title: context.l10n.integrationsTitle, selected: _at('/integrations'), onTap: () => _go(context, '/integrations')),
+                    DrawerTile(icon: TablerIcons.calendarRepeat, title: context.l10n.automationsTitle, selected: _at('/automations'), onTap: () => _go(context, '/automations')),
                     SessionList(drawer: controller),
                   ],
                 ),
