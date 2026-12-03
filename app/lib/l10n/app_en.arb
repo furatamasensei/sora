@@ -4632,5 +4632,126 @@
   "planModelApplies": "Takes effect the next time Sora starts",
   "@planModelApplies": {
     "description": "Settings model row: when a newly picked model starts being used"
+  },
+  "referralTitle": "Invite friends",
+  "@referralTitle": {
+    "description": "The profile row and the referral page's title"
+  },
+  "referralRowSubtitle": "Share your code, you both get extra quota",
+  "@referralRowSubtitle": {
+    "description": "The profile row under 'Invite friends'"
+  },
+  "referralShareNote": "Every friend who starts a paid plan gives you both +50% of the period's quota. Up to three friends count each period.",
+  "@referralShareNote": {
+    "description": "Referral page: what an invite is worth"
+  },
+  "referralCodeLabel": "Your invite code",
+  "@referralCodeLabel": {
+    "description": "Referral page: the label under the account's own code"
+  },
+  "referralCopy": "Copy invite message",
+  "@referralCopy": {
+    "description": "Referral page: the button that copies the invite text"
+  },
+  "referralCopied": "Copied",
+  "@referralCopied": {
+    "description": "Referral page: the code or message is on the clipboard"
+  },
+  "referralShareText": "Come try Sora with me! Enter my invite code {code} on the Invite friends page.",
+  "@referralShareText": {
+    "description": "The invite message copied instead of a share sheet",
+    "placeholders": {
+      "code": { "type": "String" }
+    }
+  },
+  "referralJoined": "{count, plural, =0{No friends yet} =1{1 friend joined} other{{count} friends joined}}",
+  "@referralJoined": {
+    "description": "Referral page: friends who entered this account's code",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "referralPaid": "{count, plural, =0{Nobody has subscribed yet} =1{1 friend has subscribed} other{{count} friends have subscribed}}",
+  "@referralPaid": {
+    "description": "Referral page: friends who started paying, each worth +50%",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "referralBonusCurrent": "{percent, plural, =0{No bonus this period yet} other{{percent}% bonus this period}}",
+  "@referralBonusCurrent": {
+    "description": "Referral page: the bonus the account carries this period",
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "referralFriendCode": "Friend's code: {code}",
+  "@referralFriendCode": {
+    "description": "Referral page: the friend's code this account entered",
+    "placeholders": {
+      "code": { "type": "String" }
+    }
+  },
+  "referralFriendCodeNote": "Your +50% starts when you begin your first paid plan.",
+  "@referralFriendCodeNote": {
+    "description": "Referral page: when the entered code starts paying"
+  },
+  "referralEnterTitle": "Have a friend's code?",
+  "@referralEnterTitle": {
+    "description": "Referral page: the entry section's title"
+  },
+  "referralEnterHint": "Invite code",
+  "@referralEnterHint": {
+    "description": "Referral page: the code field's label"
+  },
+  "referralEnterSave": "Save",
+  "@referralEnterSave": {
+    "description": "Referral page: saves the entered friend code"
+  },
+  "referralEnterNote": "A code can be entered once, in the 7 days after you sign up.",
+  "@referralEnterNote": {
+    "description": "Referral page: the entry rule"
+  },
+  "referralDaysLeft": "{count, plural, =1{1 day left} other{{count} days left}}",
+  "@referralDaysLeft": {
+    "description": "Referral page: days left to enter a code",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "referralExpired": "The 7 days for entering a friend's code have passed.",
+  "@referralExpired": {
+    "description": "Referral page: the entry window is closed"
+  },
+  "referralUnavailable": "The invite page can't be opened right now.",
+  "@referralUnavailable": {
+    "description": "Referral page: the server could not be reached and nothing was cached"
+  },
+  "referralSaved": "Code saved",
+  "@referralSaved": {
+    "description": "Referral page: the friend's code was accepted"
+  },
+  "referralBonusActive": "Referral bonus +{percent}%",
+  "@referralBonusActive": {
+    "description": "The usage row: the referral bonus under the quota bar",
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "serverErrorInvalidReferralCode": "That invite code is not valid.",
+  "@serverErrorInvalidReferralCode": {
+    "description": "Server refusal: the referral code does not exist or is mistyped"
+  },
+  "serverErrorOwnReferralCode": "That is your own code.",
+  "@serverErrorOwnReferralCode": {
+    "description": "Server refusal: the account entered its own referral code"
+  },
+  "serverErrorAlreadyReferred": "A friend's code was already entered.",
+  "@serverErrorAlreadyReferred": {
+    "description": "Server refusal: one code per account, already used"
+  },
+  "serverErrorReferralExpired": "A friend's code can only be entered in the first 7 days.",
+  "@serverErrorReferralExpired": {
+    "description": "Server refusal: the seven-day entry window has closed"
   }
 }
