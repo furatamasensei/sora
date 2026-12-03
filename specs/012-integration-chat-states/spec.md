@@ -1,0 +1,134 @@
+# Feature Specification: Integration States, Plans and Results in Chat
+
+**Feature Branch**: `012-integration-chat-states`
+**Created**: 2026-12-03
+**Status**: Draft
+**Input**: When Sora uses a Google integration (Sheets, Docs, Drive, Gmail, Calendar), the chat shows what it is doing step by step (connecting, reading, working, finishing), like the existing "Sora sedang mendengarkan". Before any change to a file or anything sent, Sora shows a plan card (the file, numbered steps, Batal / Konfirmasi) and changes nothing until the owner confirms. After the work the reply shows a summary and, for Google Sheets, the real Google Sheets editor of the changed file inside the chat, so the owner can check and edit the result there. Sora can edit the owner's existing spreadsheets by name (e.g. "NGJ-TCR Mr Donny"): duplicate a tab as a template, rename, update cells. Visual reference: the owner's screenshots of Gemini's Workspace plan card and Sheets panel. Owner decisions: the panel is the real Google editor, not a copy of it (whether Google allows signing in there is unproven and is checked first); full access to the owner's spreadsheets; confirmation on every file change.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - See what Sora is doing with a tool (Priority: P1)
+
+The owner asks something that needs an integration ("tambah baris di sheet payroll"). While Sora works, the reply shows a live line that names the tool and the phase: connecting to it, reading, working, finishing. It changes as Sora moves on and disappears into the answer when done. The owner never waits on a generic "Working on it…" without knowing what is happening.
+
+**Why this priority**: Integration calls take seconds; today the owner sees one generic line for all of them. This is the smallest slice that makes the work visible, and every other story builds on it.
+
+**Independent Test**: With Sheets installed, ask Sora to read a spreadsheet: the reply shows "Menghubungkan ke Google Sheets", then "Membaca …", then the answer.
+
+**Acceptance Scenarios**:
+
+1. **Given** a tool is installed, **When** Sora starts using it, **Then** the reply shows the tool's name and the phase "menghubungkan".
+2. **Given** Sora reads from the tool, **When** the read runs, **Then** the line says it is reading and which file, when there is one.
+3. **Given** Sora changes something, **When** the change runs, **Then** the line says it is working; when the last step ends it says it is finishing, then the answer replaces the line.
+4. **Given** a step fails, **When** the reply ends, **Then** the line is gone and the answer says plainly what did not work, never a code or service error.
+
+---
+
+### User Story 2 - Approve a plan before anything changes (Priority: P1)
+
+Before Sora writes, edits, deletes, shares or sends anything through an integration, the reply shows a plan card: the tool's icon, what kind of change it is, the file name (tappable, opens the file), and numbered steps in plain words (e.g. "Duplikasi tab November 2026 menjadi Desember 2026", "Isi baris 1: 1 Desember | Regular Class Meeting | …"). Two buttons: Batal and Konfirmasi. Nothing changes until Konfirmasi. Batal ends it with nothing changed. The owner can also answer in words ("ganti barisnya jadi 3 seat") and Sora shows a new plan.
+
+**Why this priority**: The owner decided every change needs consent; this replaces today's text-only approval for email and extends it to every file change.
+
+**Independent Test**: Ask Sora to add two rows to a spreadsheet: a plan card appears and the sheet is unchanged; tap Batal: still unchanged; ask again and tap Konfirmasi: the rows appear.
+
+**Acceptance Scenarios**:
+
+1. **Given** a request that changes a file or sends something, **When** Sora is ready, **Then** a plan card appears and the file is unchanged.
+2. **Given** a plan card, **When** the owner taps Konfirmasi, **Then** Sora carries out exactly the listed steps and the card shows it was confirmed; its buttons no longer act.
+3. **Given** a plan card, **When** the owner taps Batal, **Then** nothing changes, the card shows it was cancelled, and Sora says so in one line.
+4. **Given** a plan card, **When** the owner types or says a change instead, **Then** the old card can no longer be confirmed and Sora shows a new plan.
+5. **Given** a request that only reads, **When** Sora answers, **Then** no plan card is shown.
+6. **Given** voice mode, **When** a plan is ready, **Then** Sora reads a short version aloud and "ya"/"konfirmasi" confirms, "batal"/"jangan" cancels.
+
+---
+
+### User Story 3 - Work on the owner's existing spreadsheets (Priority: P2)
+
+The owner names a spreadsheet they already have ("file NGJ-TCR Mr Donny"). Sora finds it, reads its tabs, and can duplicate a tab as a template, rename a tab, clear rows, and write cells, all inside that file, never as a local copy.
+
+**Why this priority**: The owner's real workflow (monthly payroll from last month's template) lives in existing files; today Sora can only touch files it created.
+
+**Independent Test**: With Sheets reconnected under the new permission, ask "buat tab Desember 2026 dari template November 2026 di file NGJ-TCR Mr Donny": after Konfirmasi the new tab exists in that file with November's formulas and no November attendance rows.
+
+**Acceptance Scenarios**:
+
+1. **Given** Sheets is installed with the old, narrower permission, **When** the owner asks about an existing file, **Then** Sora says the tool needs reconnecting for that, and the Integrasi page shows Sheets as needing reconnection.
+2. **Given** two spreadsheets match the name, **When** Sora looks it up, **Then** it asks which one (showing both names and when each changed) before planning.
+3. **Given** no spreadsheet matches, **When** Sora looks it up, **Then** it says so and changes nothing.
+4. **Given** a confirmed plan to duplicate a tab, **When** it runs, **Then** the copy keeps the template's formulas and formatting and is placed in the same file.
+
+---
+
+### User Story 4 - Check the result in the real editor, in the chat (Priority: P2)
+
+After a confirmed change to a spreadsheet, the reply ends with a summary of what changed and a panel showing the real Google Sheets editor opened on the changed tab. The panel has the file title, a saved indicator, Share, expand to full screen, open in Google Sheets, and close. The owner can scroll, check, and edit cells right there.
+
+**Why this priority**: It lets the owner verify Sora's work without leaving the chat, but the plan, the change and the summary already deliver the outcome without it.
+
+**Independent Test**: After a confirmed change, the panel shows the file on the new tab; editing a cell in the panel shows the edit in Google Sheets on another device.
+
+**Acceptance Scenarios**:
+
+1. **Given** a confirmed change to a spreadsheet, **When** the reply finishes, **Then** a summary lists what changed and the panel opens on the changed tab.
+2. **Given** the panel, **When** the owner taps expand, **Then** it fills the screen; back returns to the chat at the same place.
+3. **Given** the panel, **When** the owner taps open, **Then** the file opens in the Google Sheets app or browser.
+4. **Given** Google will not let the owner sign in inside the panel, **When** the panel would show, **Then** the reply shows the summary with an "Buka di Google Sheets" button instead, and nothing looks broken.
+5. **Given** the owner closes the panel, **When** they scroll back later, **Then** a compact file row lets them open it again.
+
+---
+
+### Edge Cases
+
+- The owner leaves the plan card unanswered and asks something else: the card stays unconfirmable after a new request; confirming later needs a new plan.
+- The file changed between the plan and Konfirmasi (someone edited it): Sora re-reads before writing and, if a step no longer fits (tab renamed, rows gone), stops and shows a new plan.
+- A multi-step plan fails halfway: the reply lists which steps were done and which were not; done steps are not repeated silently.
+- The grant was withdrawn in the Google account: the phase line ends, the answer says the tool needs reconnecting, and the Integrasi page shows it.
+- The owner confirms twice (double tap, two devices): the change runs once.
+- The chat is reopened later: plan cards keep their final state (confirmed / cancelled / expired), panels show as compact file rows.
+- A computer (desktop app): phases, plan cards and summaries work the same; the panel follows the same sign-in check.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+- **FR-001**: While an integration is in use, the reply MUST show the tool's name and the current phase: connecting, reading, working, finishing.
+- **FR-002**: The phase line MUST name the file when the step concerns one, and MUST end when the reply ends, success or not.
+- **FR-003**: Every write, edit, delete, share or send through an integration MUST be preceded by a plan card; nothing MUST change before the owner confirms it.
+- **FR-004**: A plan card MUST show the tool, the kind of change, the file name (opening the file when tapped) and numbered steps in plain Indonesian.
+- **FR-005**: Konfirmasi MUST run exactly the listed steps, once, even if pressed twice or from two devices.
+- **FR-006**: Batal, a new request, or a changed instruction MUST make the card unconfirmable; Batal MUST change nothing.
+- **FR-007**: Read-only requests MUST NOT show a plan card.
+- **FR-008**: In voice mode a plan MUST be readable aloud in short form and confirmable or cancellable by voice.
+- **FR-009**: Sora MUST be able to find the owner's existing spreadsheets by name and, after confirmation, duplicate a tab within the same file, rename a tab, clear a range, and write cells.
+- **FR-010**: When more than one spreadsheet matches a name, Sora MUST ask which one before planning.
+- **FR-011**: Sheets MUST ask Google for access to the owner's spreadsheets; an account installed with the narrower permission MUST be shown as needing reconnection for existing-file requests.
+- **FR-012**: After a confirmed spreadsheet change, the reply MUST show a summary of what changed and the real Google Sheets editor of that file on the changed tab, with title, Share, expand, open externally and close.
+- **FR-013**: When the editor cannot be shown signed in, the reply MUST show the summary and a button that opens the file in Google Sheets instead.
+- **FR-014**: Plan cards and result panels MUST keep their final state when the chat is reopened (panels as compact file rows).
+- **FR-015**: Gmail sending MUST use the same plan card (recipient, subject, body summary) in place of today's text approval.
+- **FR-016**: All new text MUST exist in the four app languages; errors MUST be plain words, never codes, URLs or service errors.
+
+### Key Entities
+
+- **Integration step**: one thing Sora does with a tool; tool, phase, optional file name.
+- **Plan**: the proposed change; tool, kind of change, file (name, link), ordered steps, state (waiting, confirmed, cancelled, expired), the request it belongs to.
+- **Result**: what a confirmed plan did; summary lines, the file and the tab to open, and which steps succeeded.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: In every integration reply, the owner sees the tool and phase within 1 second of Sora starting to use it.
+- **SC-002**: 0 file changes or sends happen without a confirmed plan, across a test run of every write action of every tool.
+- **SC-003**: The owner's monthly payroll task (duplicate last month's tab, set the period, add the month's first rows) is done from one request plus one confirmation, with no manual step in Google Sheets.
+- **SC-004**: After a spreadsheet change, the owner can see the changed tab inside the chat within 5 seconds of the reply ending, or gets the open-in-Sheets button when signing in there is not possible.
+- **SC-005**: Double-confirming a plan (double tap, two devices) produces exactly one change in 100% of trials.
+
+## Assumptions
+
+- The real-editor panel depends on Google allowing the owner to sign in inside the app's embedded browser; this is unproven and is verified first on the phone and the desktop app. If Google refuses, FR-013's fallback is what ships for that device.
+- Full spreadsheet access is a sensitive Google permission: the app stays in testing (named test users) until Google's verification passes; that review is outside this feature.
+- Docs, Drive and Calendar get phases and plan cards (US1, US2); the in-chat editor panel is for Google Sheets only in this feature.
+- Calendar changes made through the Agenda (Sorarin's own storage, when Calendar is not installed) are not integration changes and need no plan card.
+- Existing installs keep working for files Sora created until the owner reconnects Sheets.
