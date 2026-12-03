@@ -13,7 +13,7 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 - [X] T001 Create branch `012-integration-chat-states` in sorarin (from its main) for the server tasks
 - [X] T002 [P] Add `two_dimensional_scrollables` to app/pubspec.yaml (research.md R7)
-- [ ] T003 [P] Enable Google Sheets API in project sora-516305 and add the `spreadsheets` scope to the consent screen's data access (owner-confirmed outward change; docs/google-cloud-setup.md updated with the step)
+- [ ] T003 [P] (APIs enabled 2026-12-03: sheets, docs, drive, gmail; consent-screen scopes still to add, console only) Enable Google Sheets API in project sora-516305 and add the `spreadsheets` scope to the consent screen's data access (owner-confirmed outward change; docs/google-cloud-setup.md updated with the step)
 
 ## Phase 2: Foundational (blocks every story)
 
