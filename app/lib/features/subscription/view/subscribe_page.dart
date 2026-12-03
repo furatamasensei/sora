@@ -23,15 +23,19 @@ class SubscribePage extends StatelessWidget {
   final bool embedded;
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (ctx) => SubscribeCubit(
-      ctx.read<SubscriptionRepository>(),
-      store,
-      onActive: ctx.read<AppCubit>().subscribed,
-      analytics: ctx.read<Analytics>(),
-    )..load(language: Localizations.localeOf(ctx).languageCode),
-    child: _SubscribeView(embedded: embedded),
-  );
+  Widget build(BuildContext context) {
+    // Read here: a provider's create runs inside a child's initState, where an inherited lookup that listens throws.
+    final language = Localizations.localeOf(context).languageCode;
+    return BlocProvider(
+      create: (ctx) => SubscribeCubit(
+        ctx.read<SubscriptionRepository>(),
+        store,
+        onActive: ctx.read<AppCubit>().subscribed,
+        analytics: ctx.read<Analytics>(),
+      )..load(language: language),
+      child: _SubscribeView(embedded: embedded),
+    );
+  }
 }
 
 class _SubscribeView extends StatelessWidget {
