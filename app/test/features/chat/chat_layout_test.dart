@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/features/chat/view/chat_view.dart';
-import 'package:sora/src/bindings/bindings.dart';
+import 'package:sora/features/chat/data/chat_event.dart';
 
 import 'chat_cubit_test.dart' show FakeBridge;
 

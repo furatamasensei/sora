@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/features/chat/data/chat_bridge.dart';
-import 'package:sora/src/bindings/bindings.dart';
+import 'package:sora/features/chat/data/chat_event.dart';
 
 import '../../support/recording_analytics.dart';
 

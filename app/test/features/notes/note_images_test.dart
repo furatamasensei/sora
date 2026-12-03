@@ -5,9 +5,30 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sora/features/notes/data/memo.dart';
+import 'package:sora/features/notes/data/note_images.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
 
 import '../../support/fake_server.dart';
+
+/// The phone's own store, in a temp folder the test can look into.
+class TestImages implements NoteImages {
+  TestImages(this.dir);
+  final Directory dir;
+
+  @override
+  Future<void> keep(String key, String ext, Uint8List bytes) => File('${dir.path}/$key.$ext').writeAsBytes(bytes);
+
+  @override
+  Future<List<WaitingImage>> waiting() async => [
+    await for (final f in dir.list()) if (f is File) (name: f.uri.pathSegments.last, bytes: await f.readAsBytes()),
+  ];
+
+  @override
+  Future<void> remove(String name) async {
+    final f = File('${dir.path}/$name');
+    if (await f.exists()) await f.delete();
+  }
+}
 
 void main() {
   late Directory dir;
@@ -29,7 +50,7 @@ void main() {
         if (m == 'PUT' && p == '/memos') memos.addAll(b! as Map<String, Object?>);
         return (200, memos);
       })),
-      pendingDir: () async => dir,
+      images: TestImages(dir),
       retryAfter: (_) => Duration.zero,
     );
     final src = repo.addImage('foto.png', bytes);
@@ -50,7 +71,7 @@ void main() {
     await File('${dir.path}/p7.jpg').writeAsBytes(bytes);
     final repo = NotesRepository(
       apiOn(ScriptedServer((m, p, b) => p == '/attachments' ? (200, {'id': 'a7'}) : (200, <String, Object?>{}))),
-      pendingDir: () async => dir,
+      images: TestImages(dir),
       retryAfter: (_) => Duration.zero,
     );
     expect(await repo.image('local:p7'), bytes, reason: 'shown from its file meanwhile');
@@ -66,7 +87,7 @@ void main() {
         if (m == 'DELETE') deleted.add(p);
         return (200, <String, Object?>{});
       })),
-      pendingDir: () async => dir,
+      images: TestImages(dir),
       retryAfter: (_) => Duration.zero,
     );
     await repo.save('n1', const Memo(body: 'a\n![](att:x1)\n![](att:x2)'));
@@ -87,7 +108,7 @@ void main() {
         if (p == '/attachments') return (200, {'id': 'u${++uploads}'});
         return (200, <String, Object?>{});
       })),
-      pendingDir: () async => dir,
+      images: TestImages(dir),
       retryAfter: (_) => Duration.zero,
     );
     // stored already, then dropped

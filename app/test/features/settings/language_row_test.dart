@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,9 +11,8 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
-    final dir = Directory.systemTemp.createTempSync('language_row');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final cubit = LocaleCubit(file: File('${dir.path}/locale'));
+    // nothing saved: the device's language, then whatever the test picks
+    final cubit = LocaleCubit(read: () => null, write: (_) {});
     addTearDown(cubit.close);
 
     await t.pumpWidget(

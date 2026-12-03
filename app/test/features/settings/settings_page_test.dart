@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,8 +43,6 @@ Future<MockEngine> pump(
   t.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(t.view.reset);
   addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-  final dir = Directory.systemTemp.createTempSync('sora_settings_test');
-  addTearDown(() => dir.deleteSync(recursive: true));
   final app = MockApp();
   whenListen(
     app,
@@ -74,8 +70,8 @@ Future<MockEngine> pump(
         providers: [
           BlocProvider<AppCubit>.value(value: app),
           BlocProvider<EngineCubit>.value(value: EngineCubit(engine)),
-          BlocProvider<ThemeCubit>.value(value: ThemeCubit(file: File('${dir.path}/theme'))),
-          BlocProvider<LocaleCubit>.value(value: LocaleCubit(file: File('${dir.path}/locale'))),
+          BlocProvider<ThemeCubit>.value(value: ThemeCubit(read: () => null, write: (_) {})),
+          BlocProvider<LocaleCubit>.value(value: LocaleCubit(read: () => null, write: (_) {})),
         ],
         child: viaGo
             ? MaterialApp.router(
