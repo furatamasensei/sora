@@ -23,18 +23,33 @@ Future<String?> askText(BuildContext context, {required String title, required S
   );
 }
 
-/// Asks to confirm something that can't be undone.
-Future<bool> confirm(BuildContext context, {required String title, required String body, String? action}) async =>
+/// Asks to confirm something that can't be undone; `destructive` paints the action red.
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String body,
+  String? action,
+  bool destructive = false,
+}) async =>
     await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l10n.shellDialogCancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action ?? context.l10n.shellDialogDelete)),
-        ],
-      ),
+      builder: (ctx) {
+        final c = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.l10n.shellDialogCancel)),
+            FilledButton(
+              style: destructive
+                  ? FilledButton.styleFrom(backgroundColor: c.error, foregroundColor: c.onError)
+                  : null,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(action ?? context.l10n.shellDialogDelete),
+            ),
+          ],
+        );
+      },
     ) ==
     true;
 
