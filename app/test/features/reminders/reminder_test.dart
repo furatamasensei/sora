@@ -30,7 +30,7 @@ void main() {
       now: now,
       events: {
         'a': event('a', DateTime(2026, 12, 4, 14)),
-        'b': event('b', DateTime(2026, 12, 5, 12)),
+        'b': event('b', DateTime(2026, 12, 5, 8)),
         'c': event('c', DateTime(2026, 12, 6, 9)),
       },
     );

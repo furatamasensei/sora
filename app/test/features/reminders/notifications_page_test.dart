@@ -77,7 +77,7 @@ void main() {
       lists: <String, List<TodoItem>>{
         'kerja': [
           TodoItem('Telat', due: DateTime(2026, 12, 3)),
-          TodoItem('Hari ini', due: DateTime(2026, 12, 4), dueHasTime: false),
+          TodoItem('Kirim laporan', due: DateTime(2026, 12, 4), dueHasTime: false),
         ],
       },
       debts: const {'d1': Debt(who: 'Budi', dir: 'piutang', amount: 1000, at: '2026-12-01', due: '2026-12-06')},

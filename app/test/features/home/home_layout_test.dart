@@ -177,7 +177,8 @@ void main() {
     expect(find.byIcon(TablerIcons.bell), findsOneWidget);
     expect(find.descendant(of: find.byType(Badge), matching: find.text('1')), findsNothing);
 
-    // one task due today, nothing read yet
+    // the app opened again with one task due today, nothing read yet (a fresh tree: the badge counts on start)
+    await t.pumpWidget(const SizedBox());
     final today = DateTime.now();
     await pumpHome(t, todoLists: {
       'kerja': [TodoItem('Susu', due: DateTime(today.year, today.month, today.day))],
