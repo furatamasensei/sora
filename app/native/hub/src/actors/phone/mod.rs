@@ -513,7 +513,10 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 }
             };
             let mut stt = |pcm: &[i16], prompt: Option<&str>| {
-                let t = speech::transcribe(&http, &stt_ep, pcm, prompt)?;
+                // the language Whisper heard: English speech came back translated to Indonesian (not reproduced with
+                // a synthetic voice, so logged to catch it)
+                let (t, _, lang) = speech::transcribe_scored(&http, &stt_ep, pcm, prompt)?;
+                log(format!("STT bahasa: {lang}"));
                 match &echo_of {
                     Some(reply) if !t.trim().is_empty() && sora_core::text::said(reply, &t) => Err(ECHO.to_string()),
                     _ => Ok(t),
