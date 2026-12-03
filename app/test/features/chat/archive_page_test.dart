@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/flutter_material.dart';
+import 'package:sora/core/paging.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/features/chat/data/sessions_repository.dart';
 import 'package:sora/features/chat/view/archive_page.dart';
@@ -22,8 +23,8 @@ void main() {
 
   Future<MockSessions> pump(WidgetTester t) async {
     final repo = MockSessions();
-    when(() => repo.archivedSnapshot).thenReturn(const [archived]);
-    when(() => repo.list(archived: true)).thenAnswer((_) async => const [archived]);
+    when(() => repo.pageSnapshot(archived: true)).thenReturn(const [archived]);
+    when(() => repo.page(archived: true, cursor: null)).thenAnswer((_) async => const CursorPage([archived]));
     final chat = ChatCubit(bridge: FakeBridge(), events: const Stream.empty());
     addTearDown(chat.close);
     await t.pumpWidget(
@@ -74,8 +75,8 @@ void main() {
 
   testWidgets('an empty archive says so', (t) async {
     final repo = MockSessions();
-    when(() => repo.archivedSnapshot).thenReturn(null);
-    when(() => repo.list(archived: true)).thenAnswer((_) async => const []);
+    when(() => repo.pageSnapshot(archived: true)).thenReturn(null);
+    when(() => repo.page(archived: true, cursor: null)).thenAnswer((_) async => const CursorPage<SessionSummary>([]));
     final chat = ChatCubit(bridge: FakeBridge(), events: const Stream.empty());
     addTearDown(chat.close);
     await t.pumpWidget(
