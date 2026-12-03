@@ -1650,7 +1650,8 @@ mod tests {
         a.ask(&net, &h, "ubah".into(), &mut |_| {}).unwrap();
         let id = plan_id(&last_reply(&h));
         a.answer_plan(&net, &h, &id, true, &mut |_| {}).unwrap();
-        (last_reply(&h), net.bodies.lock().unwrap().last().unwrap()["messages"].to_string())
+        let note = net.bodies.lock().unwrap().last().unwrap()["messages"].to_string();
+        (last_reply(&h), note)
     }
 
     #[test]
@@ -1681,6 +1682,23 @@ mod tests {
         assert!(card.contains("C7 menampilkan #REF!: perlu izin akses sekali di Google Sheets"), "{card}");
         assert!(card.contains("D1 menampilkan #DIV/0!"), "{card}");
         assert!(!card.contains("ditulis"), "a cell that differs is never claimed as written: {card}");
+    }
+
+    #[test]
+    fn an_op_the_server_did_not_reach_is_named_never_compared() {
+        let (card, _) = confirmed_batch(
+            json!([
+                {"op": "write", "range": "'November 2026'!A1", "values": [["x"]]},
+                {"op": "write", "range": "'November 2026'!A2", "values": [["y"]]},
+                {"op": "write", "range": "'November 2026'!A3", "values": [["z"]]}
+            ]),
+            json!({"done": 1, "failed": {"index": 1, "code": "integration_file_unreachable"}, "results": [
+                {"op": "write", "range": "'November 2026'!A1", "stored": [["x"]], "shown": [["x"]]}
+            ], "tabs": []}),
+        );
+        assert!(card.contains("'November 2026'!A1 ditulis (1 sel)"), "{card}");
+        assert!(card.contains("Perubahan ke-2 gagal: file ini tidak bisa dibuka dengan akses Sora; perubahan sesudahnya tidak dijalankan"), "{card}");
+        assert!(!card.contains("disimpan sebagai"), "an op that never ran is not compared: {card}");
     }
 
     #[test]

@@ -32,7 +32,17 @@ fn batch(args: &Value, reply: &str, out: &mut Vec<String>) {
     };
     let results = v["results"].as_array();
     let tabs = v["tabs"].as_array();
+    let ran = results.map_or(0, Vec::len);
     for (i, op) in args["ops"].as_array().into_iter().flatten().enumerate() {
+        // an op the server did not get to changed nothing: say so, never compare it as if it ran
+        if i >= ran {
+            let why = match v["failed"]["index"].as_u64() {
+                Some(f) if f as usize == i => format!("gagal: {}", plain(v["failed"]["code"].as_str().unwrap_or(""))),
+                _ => "tidak dijalankan".into(),
+            };
+            out.push(format!("Perubahan ke-{} {why}; perubahan sesudahnya tidak dijalankan", i + 1));
+            break;
+        }
         let r = results.and_then(|r| r.get(i)).cloned().unwrap_or(Value::Null);
         match op["op"].as_str().unwrap_or("") {
             "write" => write(op, &r, out),
@@ -44,10 +54,22 @@ fn batch(args: &Value, reply: &str, out: &mut Vec<String>) {
     }
 }
 
+/// A server code in the owner's words (FR-016: no codes on screen).
+fn plain(code: &str) -> &'static str {
+    match code {
+        "integration_file_unreachable" => "file ini tidak bisa dibuka dengan akses Sora",
+        "integration_needs_reconnect" => "Google Sheets perlu dihubungkan ulang",
+        "invalid_input" => "isi perubahannya tidak valid",
+        "google_unavailable" => "Google sedang tidak bisa dihubungi",
+        _ => "penyebabnya tidak dilaporkan server",
+    }
+}
+
 fn write(op: &Value, r: &Value, out: &mut Vec<String>) {
     let range = op["range"].as_str().unwrap_or("").trim();
     let (col, row) = start(range);
-    let (cells, bad) = compare(&grid(&op["values"]), &grid(&r["stored"]), &grid(&r["shown"]), col, row, out);
+    let tab = range.rsplit_once('!').map_or(String::new(), |(t, _)| format!("{t}!"));
+    let (cells, bad) = compare(&grid(&op["values"]), &grid(&r["stored"]), &grid(&r["shown"]), &tab, col, row, out);
     if cells > 0 && bad == 0 {
         out.push(format!("{range} ditulis ({cells} sel)"));
     }
@@ -99,8 +121,11 @@ fn written(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
         return;
     };
     let rows = grid(&g["rows"]);
-    // what Google keeps (a formula as text) and what the cell shows
-    let stored: Vec<Vec<Value>> = rows.iter().map(|r| r.iter().map(|c| if c["f"].is_string() { c["f"].clone() } else { c["v"].clone() }).collect()).collect();
+    // what Google keeps: a formula as text, a number as the exact `n` (never the formatted "1,000"), else the text
+    let stored: Vec<Vec<Value>> = rows
+        .iter()
+        .map(|r| r.iter().map(|c| if c["f"].is_string() { c["f"].clone() } else if c["n"].is_number() { c["n"].clone() } else { c["v"].clone() }).collect())
+        .collect();
     let shown: Vec<Vec<Value>> = rows.iter().map(|r| r.iter().map(|c| c["v"].clone()).collect()).collect();
     let planned = grid(&args["rows"]);
     if planned.is_empty() {
@@ -114,20 +139,20 @@ fn written(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
         let last = rows.iter().rposition(|r| r.iter().any(|c| !text(&c["v"]).is_empty() || !text(&c["f"]).is_empty())).map_or(0, |i| i + 1);
         last.saturating_sub(planned.len())
     };
-    let (cells, bad) = compare(&planned, &stored, &shown, 0, row, out);
+    let title = g["tab"].as_str().unwrap_or("");
+    let (cells, bad) = compare(&planned, &stored, &shown, &format!("'{title}'!"), 0, row, out);
     if cells > 0 && bad == 0 {
-        let title = g["tab"].as_str().unwrap_or("");
         out.push(format!("'{title}'!{} ditulis ({cells} sel)", area(&planned, row)));
     }
 }
 
 /// The planned cells against the stored ones, naming every mismatch and error cell.
-fn compare(planned: &[Vec<Value>], stored: &[Vec<Value>], shown: &[Vec<Value>], col: usize, row: usize, out: &mut Vec<String>) -> (usize, usize) {
+fn compare(planned: &[Vec<Value>], stored: &[Vec<Value>], shown: &[Vec<Value>], tab: &str, col: usize, row: usize, out: &mut Vec<String>) -> (usize, usize) {
     let (mut cells, mut bad) = (0, 0);
     for (ri, prow) in planned.iter().enumerate() {
         for (ci, p) in prow.iter().enumerate() {
             cells += 1;
-            let name = a1(col + ci, row + ri);
+            let name = format!("{tab}{}", a1(col + ci, row + ri));
             let s = at(stored, ri, ci);
             if let Some(e) = error(&at(shown, ri, ci)) {
                 bad += 1;

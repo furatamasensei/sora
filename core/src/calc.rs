@@ -73,11 +73,9 @@ impl Q {
         Q::new(self.n.checked_neg().ok_or_else(overflow)?, self.d)
     }
 
-    fn less(self, o: Q) -> bool {
-        match (self.n.checked_mul(o.d), o.n.checked_mul(self.d)) {
-            (Some(a), Some(b)) => a < b,
-            _ => (self.n as f64 / self.d as f64) < (o.n as f64 / o.d as f64),
-        }
+    /// Exact comparison; too large to compare exactly is refused, never guessed through floats.
+    fn less(self, o: Q) -> Result<bool, String> {
+        self.sub(o).map(|d| d.n < 0)
     }
 
     /// Exact when the fraction terminates (denominator only 2s and 5s), else 10 places after `≈`.
@@ -198,7 +196,7 @@ impl<'a> P<'a> {
         }
         let mut v = self.primary()?;
         while self.eat(b'%') {
-            v = v.div(Q::new(1, 100)?)?;
+            v = v.mul(Q::new(1, 100)?)?;
         }
         Ok(v)
     }
@@ -249,7 +247,7 @@ impl<'a> P<'a> {
         }
         let t = String::from_utf8_lossy(&self.s[start..self.i]).to_string();
         let (int, frac) = t.split_once('.').unwrap_or((t.as_str(), ""));
-        if int.is_empty() && frac.is_empty() {
+        if (int.is_empty() && frac.is_empty()) || frac.contains('.') {
             return Err(bad());
         }
         let digits = format!("{int}{frac}");
@@ -273,7 +271,7 @@ fn func(name: &str, args: Vec<Q>) -> Result<Q, String> {
         "min" | "max" => {
             let mut it = args.into_iter();
             let first = it.next().ok_or_else(empty)?;
-            it.try_fold(first, |a, b| Ok::<Q, String>(if (name == "min") == b.less(a) { b } else { a }))
+            it.try_fold(first, |a, b| Ok::<Q, String>(if (name == "min") == b.less(a)? { b } else { a }))
         }
         _ => Err(format!("fungsi {name} tidak dikenal; yang ada: sum, avg, min, max")),
     }
