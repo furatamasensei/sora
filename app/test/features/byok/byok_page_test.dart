@@ -71,7 +71,10 @@ void main() {
 
     await t.tap(find.text('Transkripsi suara'));
     await t.pumpAndSettle();
-    expect(find.text('Bawaan Sora'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(BottomSheet), matching: find.text('Bawaan Sora')),
+      findsOneWidget,
+    );
     await t.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('OpenAI')));
     await t.pumpAndSettle();
     expect(find.text('Pilih model'), findsOneWidget);

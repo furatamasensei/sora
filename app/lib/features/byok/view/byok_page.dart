@@ -36,15 +36,27 @@ class _ByokView extends StatefulWidget {
 class _ByokViewState extends State<_ByokView> {
   late final _cubit = context.read<ByokCubit>();
 
+  /// A sheet is open: it says its own refusal, so no snackbar behind it.
+  bool _sheet = false;
+
   @override
   void initState() {
     super.initState();
     _cubit.stream.listen((s) {
       final message = s.message;
-      if (message != null && mounted) {
+      if (message != null && mounted && !_sheet) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       }
     });
+  }
+
+  Future<void> _sheetRun(Future<void> Function() action) async {
+    _sheet = true;
+    try {
+      await action();
+    } finally {
+      _sheet = false;
+    }
   }
 
   Future<void> _delete(ByokKey key) async {
@@ -103,7 +115,7 @@ class _ByokViewState extends State<_ByokView> {
                     ListTile(
                       leading: const Icon(TablerIcons.plus),
                       title: Text(l.byokAddKey),
-                      onTap: s.busy ? null : () => unawaited(addKey(context, _cubit)),
+                      onTap: s.busy ? null : () => unawaited(_sheetRun(() => addKey(context, _cubit))),
                     ),
                   ],
                 ),
@@ -113,7 +125,7 @@ class _ByokViewState extends State<_ByokView> {
                       _CapabilityRow(
                         capability: capability,
                         snapshot: snapshot,
-                        onTap: s.busy ? null : () => unawaited(editRoute(context, _cubit, capability)),
+                        onTap: s.busy ? null : () => unawaited(_sheetRun(() => editRoute(context, _cubit, capability))),
                       ),
                   ],
                 ),
