@@ -609,6 +609,48 @@
   "@chatSessionOlder": {
     "description": "Conversation list heading: active longer ago than a month"
   },
+
+  "chatSessionArchive": "Archive",
+  "@chatSessionArchive": {
+    "description": "Drawer and Settings row that opens the archived conversations; also the page title"
+  },
+  "chatSessionArchived": "Conversation archived",
+  "@chatSessionArchived": {
+    "description": "Snackbar after archiving a conversation"
+  },
+  "chatSessionUndo": "Undo",
+  "@chatSessionUndo": {
+    "description": "Snackbar action that brings an archived conversation back"
+  },
+  "chatSessionRestore": "Restore",
+  "@chatSessionRestore": {
+    "description": "Archive page action that unarchives a conversation"
+  },
+  "chatSessionDeleteTitle": "Delete conversation?",
+  "@chatSessionDeleteTitle": {
+    "description": "Confirmation title before deleting a stored conversation"
+  },
+  "chatSessionDeleteBody": "\"{title}\" will be deleted from every device.",
+  "@chatSessionDeleteBody": {
+    "description": "Confirmation body before deleting a stored conversation",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSessionDelete": "Delete",
+  "@chatSessionDelete": {
+    "description": "Destructive button of the delete-conversation dialog; also the action in the sheet"
+  },
+  "chatSessionActionFailed": "Couldn't do that. Try again.",
+  "@chatSessionDeleteFailed": {
+    "description": "Snackbar when archiving or deleting a conversation failed (offline)"
+  },
+  "chatSessionArchiveEmpty": "Nothing archived yet.",
+  "@chatSessionArchiveEmpty": {
+    "description": "Archive page with no archived conversations"
+  },
   "chatCmdRecord": "Log money in or out",
   "@chatCmdRecord": {
     "description": "Slash command hint: /catat adds a finance record"
@@ -2771,6 +2813,15 @@
   "settingsFooter": "Sora by Atomik Labs",
   "@settingsFooter": {
     "description": "Footer credit at the bottom of Settings"
+  },
+
+  "settingsDeveloperTools": "Developer tools",
+  "@settingsDeveloperTools": {
+    "description": "Bottom switch that reveals technical settings"
+  },
+  "settingsDeveloperToolsSubtitle": "Technical settings and device details",
+  "@settingsDeveloperToolsSubtitle": {
+    "description": "Subtitle of the Developer tools switch"
   },
   "settingsForgetTitle": "Forget your voice?",
   "@settingsForgetTitle": {
