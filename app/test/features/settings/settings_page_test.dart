@@ -13,7 +13,6 @@ import 'package:sora/app/locale_cubit.dart';
 import 'package:sora/app/theme_cubit.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
-import 'package:sora/features/assistant/engine/sora_view.dart';
 import 'package:sora/features/auth/data/profile.dart';
 import 'package:sora/features/settings/view/settings_page.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
