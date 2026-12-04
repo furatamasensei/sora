@@ -29,6 +29,10 @@ class MockSubscription extends Mock implements SubscriptionRepository {
   // a locked account prefetches the subscribe page's options: none here
   @override
   Future<PaymentOptions?> payments() async => null;
+
+  // sign-in warms the plans page's caches; nothing to warm here
+  @override
+  Future<void> prefetch() async {}
 }
 
 class MemFlag implements OnboardingFlag {
@@ -172,20 +176,19 @@ void main() {
     expect(phases, containsAllInOrder([AppPhase.syncing, AppPhase.ready]));
     verify(() => engine.setVoiceprint('VP')).called(1);
     verify(() => engine.setSpeak(false)).called(1);
-    expect(c.state.askPermissions, isFalse);
   });
 
-  test('signing in with permissions missing: onboarding for just those (account set up elsewhere)', () async {
+  test('signing in with permissions missing: straight home, each asked where it is used', () async {
     final c = build(synced: {'voiceprint': 'VP'}, missing: ['Mikrofon']);
     await c.signedIn('tok');
-    expect((c.state.phase, c.state.permissionsOnly), (AppPhase.onboarding, true));
-    verify(() => engine.holdStart = true).called(1);
+    expect(c.state.phase, AppPhase.ready);
+    verifyNever(() => engine.holdStart = true);
   });
 
-  test('signing in again on this device with permissions missing: onboarding too', () async {
+  test('signing in again on this device with permissions missing: straight home too', () async {
     final c = build(onboarded: true, synced: {'voiceprint': 'VP'}, missing: ['Kontak']);
     await c.signedIn('tok');
-    expect((c.state.phase, c.state.permissionsOnly), (AppPhase.onboarding, true));
+    expect(c.state.phase, AppPhase.ready);
   });
 
   test('signing in with every permission granted and a voiceprint: straight home', () async {
@@ -194,19 +197,17 @@ void main() {
     expect(c.state.phase, AppPhase.ready);
   });
 
-  test('first use without a voiceprint: the full onboarding, not just permissions', () async {
+  test('first use without a voiceprint: onboarding', () async {
     final c = build(missing: ['Mikrofon']);
     await c.signedIn('tok');
-    expect((c.state.phase, c.state.permissionsOnly), (AppPhase.onboarding, false));
+    expect(c.state.phase, AppPhase.onboarding);
   });
 
-  test('a later launch with permissions missing asks for them once', () async {
+  test('a later launch with permissions missing: straight home (asked where used)', () async {
     when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
     final c = build(onboarded: true, missing: ['Kontak']);
     await c.start();
-    expect((c.state.phase, c.state.askPermissions), (AppPhase.ready, true));
-    c.permissionsAsked();
-    expect(c.state.askPermissions, isFalse);
+    expect(c.state.phase, AppPhase.ready);
   });
 
   test('signing in again while Sora runs hands it the new session', () async {

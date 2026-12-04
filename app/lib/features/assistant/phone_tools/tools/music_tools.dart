@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../phone_tool.dart';
@@ -80,6 +81,10 @@ class PlayMusicTool extends PhoneTool {
   Map<String, dynamic> get properties => {'cari': stringParam('Judul lagu/album/artis.')};
   @override
   List<String> get required => const ['cari'];
+  // opens YouTube Music: overlay is needed only when Sora cannot stand in front of it (research.md R3)
+  @override
+  List<String> get permissions =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed ? const [] : const ['Tampil di atas app lain'];
 
   @override
   Future<String> run(ToolArgs a) async {

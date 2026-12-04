@@ -73,8 +73,14 @@ Future<void> pump(
 void main() {
   testWidgets('phone: the price from Play, subscribe and restore', (t) async {
     await pump(t, store: FakeStore());
-    expect(find.textContaining('Rp165.000'), findsOneWidget);
-    expect(find.text('Berlangganan'), findsOneWidget);
+    // Play's price in the note and on the chosen plan's card
+    expect(find.textContaining('Rp165.000'), findsWidgets);
+    expect(
+      find.byWidgetPredicate((w) => w is Image && '${(w.image as AssetImage).assetName}'.contains('plans/')),
+      findsNWidgets(3),
+      reason: 'a phone shows the plans too: Free, Pro, and Max/Ultra on one card',
+    );
+    expect(find.text('Pilih Pro'), findsOneWidget, reason: 'each card carries its own buy button');
     expect(find.text('Pulihkan pembelian'), findsOneWidget);
   });
 
@@ -85,16 +91,24 @@ void main() {
     expect(find.text('Berlangganan'), findsNothing);
   });
 
-  testWidgets('the four plans, the current one marked, choosing one moves the button', (t) async {
+  testWidgets('the plan cards, the current one marked, the big card switches between Max and Ultra', (t) async {
     await pump(t, tier: 'pro', embedded: true);
-    for (final name in ['Gratis', 'Pro', 'Max', 'Ultra']) {
-      expect(find.text(name), findsOneWidget, reason: name);
+    // each card is named for screen readers; Max and Ultra share one card
+    Finder plan(String name) => find.byWidgetPredicate((w) => w is Semantics && w.properties.label == name);
+    for (final name in ['Gratis', 'Pro', 'Max']) {
+      expect(plan(name), findsOneWidget, reason: name);
     }
     expect(find.text('Paket sekarang'), findsOneWidget, reason: 'only the current plan is marked');
-    expect(find.text('Pilih paket ini'), findsOneWidget);
-    await t.tap(find.text('Ultra'));
+    expect(find.text('Pilih Max'), findsOneWidget);
+    // the switch names each big plan by how many times Pro's quota it carries (price ratio: 10x, 20x)
+    await t.fling(find.byType(PageView), const Offset(-300, 0), 1000); // swipe to the big card
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100)); // the page settles (the orb never does: no pumpAndSettle)
+    }
+    await t.tap(find.text('20×'));
     await t.pump();
     expect(find.text('Rp3.300.000'), findsOneWidget, reason: 'Xendit\'s price for Ultra');
+    expect(find.text('Pilih Ultra'), findsOneWidget);
   });
 
   testWidgets('360 dp and a large text size: the card scrolls, no overflow', (t) async {

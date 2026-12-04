@@ -1,0 +1,7 @@
+# Research
+
+- **Forms under drive.file** — Decision: use `drive.file` for forms. Rationale: Google's reference lists `drive` or `drive.file` for `forms.create`, `forms.batchUpdate` and `forms.responses.list` (https://developers.google.com/workspace/forms/api/reference/rest/v1/forms.responses/list). Alternative `forms.body` + `forms.responses.readonly`: sensitive scopes needing verification, rejected.
+- **Picker access** — Decision: Google Picker opened from a server page with an access token the server mints from the stored grant, `setAppId(<project number>)` and a browser API key restricted to `picker.googleapis.com` and the server origin; picked files become accessible to the app under `drive.file`. Alternative upload-into-Sora: copies the file, rejected by the spec (no copy).
+- **Opening the page** — Decision: the app asks the server for a one-time picker URL (5-minute nonce bound to the account) and opens it in the browser; the page posts the picked files back with the nonce. Rationale: no session token in a URL, no web view plumbing.
+- **Form item shape** — Decision: a small item schema (`type`, `title`, `options`, `required`, `answer`, `points`) the server maps to Forms `createItem` requests, and edit ops `add`, `update`, `delete`, `move`, `info`. Rationale: the model writes a short schema reliably; raw Forms requests are long and error-prone.
+- **Setup done**: Forms API, Picker API and API Keys API enabled in project sora-516305 (number 984305381127).

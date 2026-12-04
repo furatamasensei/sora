@@ -45,7 +45,8 @@ void main() {
       // the owner's existing spreadsheets need spreadsheets; drive.file files the ones Sora creates (specs/012 FR-011)
       ('sheets', [spreadsheetsScope, driveFileScope]),
       ('docs', [driveFileScope]),
-      ('drive', [driveFileScope, driveMetadataScope]),
+      // no restricted scope: Drive sees only what Sora made or the owner picked (specs/028 FR-011)
+      ('drive', [driveFileScope]),
       ('gmail', [gmailSendScope]),
     ]) {
       google.asked.clear();

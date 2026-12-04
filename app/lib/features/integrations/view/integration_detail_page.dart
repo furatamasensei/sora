@@ -17,6 +17,8 @@ import '../data/integrations_repository.dart';
 import 'tool_texts.dart';
 import 'widgets/sync_offer_sheet.dart';
 import 'widgets/tool_tile.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// One tool: what Sora can and never does with it, the connected Google account, and its actions.
 class IntegrationDetailPage extends StatelessWidget {
@@ -71,6 +73,15 @@ class _DetailView extends StatelessWidget {
     toast(context, result == null ? l10n.integrationsSyncFailed : l10n.integrationsSyncDone(result.$1, result.$2));
   }
 
+  /// Google's own picker, in the browser: the files picked there become Sora's to read and edit.
+  Future<void> _pick(BuildContext context, IntegrationsCubit cubit) async {
+    final l10n = context.l10n;
+    final (url, r) = await cubit.pickerUrl();
+    if (!context.mounted) return;
+    if (url == null) return toast(context, userError(l10n, r));
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
   Future<void> _remove(BuildContext context, IntegrationTool tool) async {
     final l10n = context.l10n;
     final name = l10n.toolName(tool.id);
@@ -101,7 +112,7 @@ class _DetailView extends StatelessWidget {
     final t = Theme.of(context);
     final cubit = context.read<IntegrationsCubit>();
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.toolName(toolId))),
+      appBar: FadeAppBar(title: Text(l10n.toolName(toolId))),
       body: BlocBuilder<IntegrationsCubit, IntegrationsState>(
         builder: (context, s) {
           final tool = s.tool(toolId);
@@ -172,6 +183,15 @@ class _DetailView extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (tool.installed && !tool.needsReconnect && const {'drive', 'docs', 'sheets', 'forms'}.contains(tool.id))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(TablerIcons.folderOpen),
+                    title: Text(l10n.integrationsPickFiles),
+                    subtitle: Text(l10n.integrationsPickFilesHint),
+                    trailing: const Icon(TablerIcons.externalLink, size: 18),
+                    onTap: busy ? null : () => _pick(context, cubit),
+                  ),
                 if (tool.installed && tool.id == 'calendar')
                   Align(
                     alignment: Alignment.centerLeft,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
+import '../../../../core/widgets/labeled_field.dart';
 import '../../../../l10n/l10n.dart';
 import '../../bloc/finance_cubit.dart';
 import '../../data/categories.dart';
@@ -90,6 +91,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             ),
             _title(context.l10n.financeType),
             SegmentedButton<String>(
+              showSelectedIcon: false,
               segments: [
                 ButtonSegment(value: 'all', label: Text(context.l10n.financeAll)),
                 ButtonSegment(value: 'out', label: Text(context.l10n.financeSpending)),
@@ -114,6 +116,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             ),
             _title(context.l10n.financeNeedWantFilter),
             SegmentedButton<bool?>(
+              showSelectedIcon: false,
               emptySelectionAllowed: true,
               segments: [
                 ButtonSegment(value: true, label: Text(context.l10n.financeNeed)),
@@ -145,22 +148,28 @@ class _FilterSheetState extends State<_FilterSheet> {
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: _min,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(labelText: context.l10n.financeMin, prefixText: 'Rp '),
-                    onChanged: (v) => _set(_f.copyWith(minAmount: () => int.tryParse(v))),
+                  child: LabeledField(
+                    label: context.l10n.financeMin,
+                    child: TextField(
+                      controller: _min,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(prefixText: 'Rp '),
+                      onChanged: (v) => _set(_f.copyWith(minAmount: () => int.tryParse(v))),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: TextField(
-                    controller: _max,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(labelText: context.l10n.financeMax, prefixText: 'Rp '),
-                    onChanged: (v) => _set(_f.copyWith(maxAmount: () => int.tryParse(v))),
+                  child: LabeledField(
+                    label: context.l10n.financeMax,
+                    child: TextField(
+                      controller: _max,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(prefixText: 'Rp '),
+                      onChanged: (v) => _set(_f.copyWith(maxAmount: () => int.tryParse(v))),
+                    ),
                   ),
                 ),
               ],
@@ -191,6 +200,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             ],
             _title(context.l10n.financeDay),
             SegmentedButton<bool?>(
+              showSelectedIcon: false,
               emptySelectionAllowed: true,
               segments: [
                 ButtonSegment(value: false, label: Text(context.l10n.financeWeekday)),

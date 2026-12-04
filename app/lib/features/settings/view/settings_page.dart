@@ -1,11 +1,16 @@
 // Settings, the same page on every device: grouped rows (account, assistant, owner's voice, devices, look), then a
 // Developer tools switch that reveals the technical details for a phone or computer.
 import 'dart:async';
+
 import '../../../core/platform.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/widgets/group_card.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
@@ -24,6 +29,11 @@ import '../../subscription/view/model_row.dart';
 import '../../subscription/view/plan_row.dart';
 import '../../subscription/view/usage_row.dart';
 import 'widgets/memory_switch_tile.dart';
+
+import 'package:sora/core/widgets/edge_fade.dart';
+import '../../finance/data/debt_reminders.dart' show DebtReminders;
+import '../../reminders/data/notification_prefs.dart';
+import '../../reminders/data/todo_reminders.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -58,7 +68,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final t = Theme.of(context);
     final profile = context.select((AppCubit c) => c.state.profile);
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.settingsTitle)),
+      appBar: FadeAppBar(title: Text(context.l10n.settingsTitle)),
       body: BlocBuilder<EngineCubit, EngineState>(
         builder: (context, st) {
           final engine = context.read<EngineCubit>().engine;
@@ -67,7 +77,7 @@ class _SettingsPageState extends State<SettingsPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
-                _Group(
+                GroupCard(
                   children: [
                     ListTile(
                       leading: Avatar(profile, radius: 20),
@@ -83,13 +93,11 @@ class _SettingsPageState extends State<SettingsPage> {
                       leading: const Icon(TablerIcons.archive),
                       title: Text(context.l10n.chatSessionArchive),
                       trailing: const Icon(TablerIcons.chevronRight),
-                      onTap: () => WindowSize.of(context) == WindowSize.expanded
-                          ? context.go('/archive')
-                          : context.push('/archive'),
+                      onTap: () => WindowSize.of(context) == WindowSize.expanded ? context.go('/archive') : context.push('/archive'),
                     ),
                   ],
                 ),
-                _Group(
+                GroupCard(
                   children: [
                     if (isAndroid) const _DefaultAssistantRow(),
                     if (v != null && v.hasTts)
@@ -101,32 +109,24 @@ class _SettingsPageState extends State<SettingsPage> {
                         onChanged: engine.setSpeak,
                       ),
                     if (v != null && v.wake.isNotEmpty)
-                      ListTile(
-                        leading: const Icon(TablerIcons.microphone),
-                        title: Text(context.l10n.settingsWakeWord),
-                        subtitle: Text(v.wake),
-                      ),
+                      ListTile(leading: const Icon(TablerIcons.microphone), title: Text(context.l10n.settingsWakeWord), subtitle: Text(v.wake)),
                   ],
                 ),
                 if (v != null)
-                  _Group(
+                  GroupCard(
                     children: [
                       ListTile(
                         leading: const Icon(TablerIcons.userCheck),
-                        title: Text(
-                          v.voice < 0 ? context.l10n.settingsVoiceMissing : context.l10n.settingsVoiceRecorded,
-                        ),
-                        subtitle: Text(
-                          v.voice < 0 ? context.l10n.settingsVoiceMissingWhy : context.l10n.settingsVoiceRecordedWhy,
-                        ),
+                        title: Text(v.voice < 0 ? context.l10n.settingsVoiceMissing : context.l10n.settingsVoiceRecorded),
+                        subtitle: Text(v.voice < 0 ? context.l10n.settingsVoiceMissingWhy : context.l10n.settingsVoiceRecordedWhy),
                       ),
                       ListTile(
                         leading: const Icon(TablerIcons.recordMail),
-                        title: Text(
-                          v.voice < 0 ? context.l10n.settingsVoiceRecord : context.l10n.settingsVoiceRerecord,
-                        ),
+                        title: Text(v.voice < 0 ? context.l10n.settingsVoiceRecord : context.l10n.settingsVoiceRerecord),
                         enabled: v.enrollStep == 0 && v.aiMissing.isEmpty,
-                        onTap: () {
+                        onTap: () async {
+                          // recording needs the mic: asked for now, not before
+                          if (!await engine.ensureMic() || !context.mounted) return;
                           // back to home, where the setup page takes over
                           engine.startEnroll();
                           context.canPop() ? context.pop() : context.go('/');
@@ -140,7 +140,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                     ],
                   ),
-                _Group(
+                GroupCard(
                   children: [
                     MemorySwitchTile(repo: context.read<MemoryRepository>()),
                     ListTile(
@@ -159,7 +159,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ],
                 ),
-                _Group(
+                GroupCard(
                   children: [
                     ListTile(
                       leading: const Icon(TablerIcons.key),
@@ -170,7 +170,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ],
                 ),
-                _Group(
+                GroupCard(
                   children: [
                     ListTile(
                       leading: const Icon(TablerIcons.shieldCheck),
@@ -190,8 +190,9 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                   ],
                 ),
-                _Group(children: const [_ThemeRow(), LanguageRow()]),
-                _Group(
+                if (isAndroid) const _RemindersCard(),
+                GroupCard(children: const [_ThemeRow(), LanguageRow()]),
+                GroupCard(
                   children: [
                     SwitchListTile(
                       secondary: const Icon(TablerIcons.terminal2),
@@ -202,19 +203,19 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ],
                 ),
-                if (_dev && v != null && v.aiMissing.isNotEmpty)
-                  _Group(
-                    children: [
-                      ListTile(leading: const Icon(TablerIcons.alertCircle), title: Text(v.aiHint)),
-                    ],
+                // what runs behind the scenes (providers, models, env, log) only shows in a debug build
+                if (_dev && kDebugMode && v != null && v.aiMissing.isNotEmpty)
+                  GroupCard(
+                    children: [ListTile(leading: const Icon(TablerIcons.alertCircle), title: Text(v.aiHint))],
                   ),
-                if (_dev)
+                if (_dev && kDebugMode)
                   for (final s in engine.extraSettings)
-                    _Group(
+                    GroupCard(
                       children: [Padding(padding: const EdgeInsets.all(16), child: s.build(context))],
                     ),
-                if (_dev && v != null)
-                  _Group(
+                // a release build has only the voice threshold here: no card without it
+                if (_dev && v != null && (kDebugMode || v.voice >= 0))
+                  GroupCard(
                     children: [
                       ExpansionTile(
                         leading: const Icon(TablerIcons.adjustmentsHorizontal),
@@ -224,41 +225,34 @@ class _SettingsPageState extends State<SettingsPage> {
                         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         expandedCrossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (v.providers.isNotEmpty) Text(v.providers, style: t.textTheme.bodySmall),
+                          if (kDebugMode && v.providers.isNotEmpty) Text(v.providers, style: t.textTheme.bodySmall),
                           if (v.voice >= 0) ...[
                             const SizedBox(height: 12),
                             Text(context.l10n.settingsVoiceThreshold(v.voice), style: t.textTheme.bodySmall),
                             Slider(value: v.voice.clamp(0.2, 0.8), min: 0.2, max: 0.8, onChanged: engine.setThreshold),
                           ],
-                          const SizedBox(height: 8),
-                          Text(context.l10n.settingsLog, style: t.textTheme.labelMedium),
-                          const SizedBox(height: 6),
-                          Container(
-                            width: double.infinity,
-                            constraints: const BoxConstraints(maxHeight: 320),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: t.colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: SingleChildScrollView(
-                              reverse: true,
-                              child: SelectableText(
-                                v.log.join('\n'),
-                                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                          if (kDebugMode) ...[
+                            const SizedBox(height: 8),
+                            Text(context.l10n.settingsLog, style: t.textTheme.labelMedium),
+                            const SizedBox(height: 6),
+                            Container(
+                              width: double.infinity,
+                              constraints: const BoxConstraints(maxHeight: 320),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(color: t.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
+                              child: SingleChildScrollView(
+                                reverse: true,
+                                child: SelectableText(v.log.join('\n'), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ],
                   ),
                 const SizedBox(height: 8),
                 Center(
-                  child: Text(
-                    context.l10n.settingsFooter,
-                    style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                  ),
+                  child: Text(context.l10n.settingsFooter, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
                 ),
               ],
             ),
@@ -285,39 +279,6 @@ class _SettingsPageState extends State<SettingsPage> {
       forget();
       context.canPop() ? context.pop() : context.go('/');
     }
-  }
-}
-
-/// A group of rows on one rounded surface.
-class _Group extends StatelessWidget {
-  const _Group({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    if (children.isEmpty) return const SizedBox.shrink();
-    final t = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Material(
-            color: t.colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(20),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (final (i, c) in children.indexed) ...[
-                  if (i > 0) Divider(height: 1, indent: 56, color: t.dividerColor),
-                  c,
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -448,10 +409,67 @@ class _DefaultAssistantRowState extends State<_DefaultAssistantRow> {
   Widget build(BuildContext context) => ListTile(
     leading: const Icon(TablerIcons.sparkles),
     title: Text(context.l10n.settingsDefaultAssistant),
-    subtitle: Text(_held == true ? context.l10n.settingsDefaultAssistantOn : context.l10n.settingsDefaultAssistantOff),
-    trailing: _held == true
-        ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary)
-        : const Icon(TablerIcons.chevronRight),
+    // the onboarding's own explanation, which no longer has a step of its own
+    subtitle: Text(_held == true ? context.l10n.settingsDefaultAssistantOn : context.l10n.onboardingAssistantBody),
+    trailing: _held == true ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary) : const Icon(TablerIcons.chevronRight),
     onTap: openAssistantSettings,
   );
+}
+
+/// The phone's reminder notifications: each kind on or off, the morning hour, and quiet or not. A change reschedules
+/// at once.
+class _RemindersCard extends StatefulWidget {
+  const _RemindersCard();
+
+  @override
+  State<_RemindersCard> createState() => _RemindersCardState();
+}
+
+class _RemindersCardState extends State<_RemindersCard> {
+  void _changed(void Function() write) {
+    setState(write);
+    unawaited(TodoReminders.resync());
+    unawaited(DebtReminders.resync());
+  }
+
+  Future<void> _pickMorning() async {
+    final t = await showTimePicker(context: context, initialTime: NotificationPrefs.morning);
+    if (t != null && mounted) _changed(() => NotificationPrefs.morning = t);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return GroupCard(
+      label: l.settingsNotifyLabel,
+      children: [
+        SwitchListTile(
+          secondary: const Icon(TablerIcons.checklist),
+          title: Text(l.settingsNotifyTodo),
+          value: NotificationPrefs.todo,
+          onChanged: (on) => _changed(() => NotificationPrefs.todo = on),
+        ),
+        SwitchListTile(
+          secondary: const Icon(TablerIcons.cash),
+          title: Text(l.settingsNotifyDebts),
+          value: NotificationPrefs.debts,
+          onChanged: (on) => _changed(() => NotificationPrefs.debts = on),
+        ),
+        ListTile(
+          leading: const Icon(TablerIcons.sunrise),
+          title: Text(l.settingsNotifyMorning),
+          subtitle: Text(l.settingsNotifyMorningSubtitle),
+          trailing: Text(NotificationPrefs.morning.format(context)),
+          onTap: _pickMorning,
+        ),
+        SwitchListTile(
+          secondary: const Icon(TablerIcons.bellOff),
+          title: Text(l.settingsNotifyQuiet),
+          subtitle: Text(l.settingsNotifyQuietSubtitle),
+          value: NotificationPrefs.quiet,
+          onChanged: (on) => _changed(() => NotificationPrefs.quiet = on),
+        ),
+      ],
+    );
+  }
 }

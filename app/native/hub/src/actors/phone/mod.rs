@@ -30,6 +30,8 @@ const LISTEN_FOR: Duration = Duration::from_secs(8);
 /// The conversation stays open this long after Sora's last reply, no wake word needed (like ChatGPT's voice mode).
 /// It also closes on "udah"/"stop", on "makasih", and after an hour (`Agent`).
 const FOLLOW_UP_FOR: Duration = Duration::from_secs(300);
+/// Background level (frame RMS) over which music or noise is playing; a quiet room sits far under it.
+const LOUD_BACKGROUND: f32 = 600.0;
 const CHUNK: usize = sora_core::pcm::MIC_RATE as usize / 10; // 100 ms
 
 /// Voice mode in the app's chat (the mic button): the mic is open and Sora listens without a wake word. Off (text
@@ -82,7 +84,13 @@ pub fn start() {
     let (cmd_tx, cmd_rx) = channel::<Cmd>();
     let send_tx = cmd_tx.clone();
     let (tool_tx, tool_rx) = channel();
-    let _ = TOOL_TX.set(Mutex::new(tool_tx));
+    // a Dart hot restart runs start() again in the same process: the new brain gets the tool results
+    match TOOL_TX.get() {
+        Some(t) => *t.lock().unwrap_or_else(|e| e.into_inner()) = tool_tx,
+        None => {
+            let _ = TOOL_TX.set(Mutex::new(tool_tx));
+        }
+    }
     std::thread::spawn(|| match Tract::load(MODEL) {
         Ok(t) => {
             let _ = MODEL_READY.set(Mutex::new(t));
@@ -277,6 +285,10 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     let out = audio::Out;
     let lan = sora_core::claim::Lan::start("hp").map_err(log).ok();
     let (mut vad, mut listen, mut ear) = (Vad::default(), Listen::Idle, None);
+    // RNNoise's voice probability tells the VAD speech from music and noise; its cleaned audio is not used
+    let mut den = sora_core::denoise::Denoiser::default();
+    // the loudest and most voice-like moment of the current listening window, logged when it ends with nothing heard
+    let (mut peak_p, mut peak_rms) = (0f32, 0f32);
     // Like the desktop: no voiceprint yet = the voice setup comes first.
     let mut enroll: Option<Vec<Vec<f32>>> = vp.is_none().then(Vec::new);
     let heard_seq = Arc::new(AtomicU32::new(0));
@@ -285,7 +297,17 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     let mut owner_until: Option<Instant> = None;
     let mut typed: Option<String> = None;
     loop {
-        while let Ok(c) = cmd_rx.try_recv() {
+        loop {
+            let c = match cmd_rx.try_recv() {
+                Ok(c) => c,
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                // the app's side is gone (a Dart hot restart restarts the hub's tasks, not this thread): end, closing
+                // the mic, or every restart left another brain listening on its own mic beside the new one
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    log("Sora di HP: aplikasi dimulai ulang, otak lama berhenti");
+                    return Ok(());
+                }
+            };
             match c {
                 Cmd::StartEnroll => enroll = Some(vec![]),
                 Cmd::Typed(t) => typed = Some(t),
@@ -410,7 +432,16 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         }
         let m = match &mut mic {
             Some(m) => m,
-            None => mic.insert(audio::Mic::open()?),
+            None => match audio::Mic::open() {
+                Ok(m) => mic.insert(m),
+                Err(e) => {
+                    // no mic permission (the brain runs without it for typed chat): voice mode ends, the brain stays
+                    log(format!("🎙 mic HP tidak bisa dibuka: {e}"));
+                    end_voice();
+                    std::thread::sleep(Duration::from_secs(1));
+                    continue;
+                }
+            },
         };
         let chunk = m.read(CHUNK)?;
         if let Some(l) = &lan {
@@ -421,11 +452,20 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 listen = Listen::Awake(t.max(Instant::now() + LISTEN_FOR));
             } else if Instant::now() > t {
                 listen = Listen::Idle;
+                log(format!("🎙 tidak ada ucapan: suara maks {peak_p:.2}, rms maks {peak_rms:.0}, latar {:.0}", vad.background()));
+                (peak_p, peak_rms) = (0.0, 0.0);
                 end_voice(); // silence until the window ran out ends voice mode
             }
         }
         let noise = vad.noise();
-        let done = vad.push(&chunk);
+        let mut done = vec![];
+        for slice in chunk.chunks(320) {
+            den.push(slice);
+            vad.set_voice(den.voice);
+            peak_p = peak_p.max(den.voice);
+            peak_rms = peak_rms.max((slice.iter().map(|&x| (x as f32).powi(2)).sum::<f32>() / slice.len().max(1) as f32).sqrt());
+            done.extend(vad.push(slice));
+        }
         let (lv, sp) = (level(&chunk), vad.speaking());
         let awake = matches!(listen, Listen::Awake(_));
         with_view(|v| {
@@ -462,6 +502,12 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 vad = Vad::default();
                 continue;
             }
+            // music, white noise: not a human voice, so it never reaches STT (it came back as "hai hai hai ...")
+            let share = sora_core::denoise::voice_share(&u.pcm);
+            if share < 0.35 {
+                log(format!("🔇 diabaikan: bukan suara orang ({:.0}% suara)", share * 100.0));
+                continue;
+            }
             // The laptop may have heard it too: the nearest one answers.
             if let (Listen::Idle, Some(l), false) = (listen, &lan, trusted) {
                 let (score, end, at) = (sora_core::claim::clarity(&u.pcm, noise), sora_core::claim::ended_ms(u.tail_secs), Instant::now());
@@ -480,7 +526,13 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             // a cut-in that failed the voice check while the owner is verified: measured, the owner's own words over
             // Sora's reply scored 0.14 and 0.19 (threshold 0.48) and were dropped; its transcript decides instead
             let mut echo_of: Option<String> = None;
-            let pcm = if awake && crate::actors::barge::trusted_follow_up(owner_until, Instant::now(), trusted) {
+            // with music playing a sung line passes the speech checks and came back as a command: no trusted shortcut then,
+            // every utterance takes the voice check
+            let loud_background = vad.background() > LOUD_BACKGROUND;
+            if loud_background {
+                log(format!("suara latar keras (rms {:.0}): cek suara wajib", vad.background()));
+            }
+            let pcm = if awake && !loud_background && crate::actors::barge::trusted_follow_up(owner_until, Instant::now(), trusted) {
                 log("suara: pemilik sudah diverifikasi barusan");
                 u.pcm
             } else {

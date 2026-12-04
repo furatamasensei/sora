@@ -67,5 +67,7 @@ class IntegrationsCubit extends Cubit<IntegrationsState> {
 
   Future<int> localOnly() => _repo.localOnly();
 
+  Future<(String?, ApiResponse)> pickerUrl() => _repo.pickerUrl();
+
   Future<(int, int)?> syncAgenda() => _repo.syncAgenda();
 }

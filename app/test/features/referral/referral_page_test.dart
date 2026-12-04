@@ -11,6 +11,10 @@ import 'referral_cubit_test.dart' show MockReferralRepo;
 void main() {
   Future<MockReferralRepo> pump(WidgetTester t, ReferralInfo? info, {ReferralInfo? answer}) async {
     final repo = MockReferralRepo(info, answer: answer);
+    // a phone-sized screen: the friend's-code part sits below the invite card
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.6;
+    addTearDown(t.view.reset);
     await t.pumpWidget(
       RepositoryProvider<ReferralRepository>.value(
         value: repo,
@@ -32,9 +36,12 @@ void main() {
       const ReferralInfo(code: 'ABC234', joined: 2, paid: 1, bonus: 1, canEnter: false, daysLeft: 0, friendCode: 'XYZ789'),
     );
     expect(find.text('ABC234'), findsOneWidget);
-    expect(find.text('2 teman bergabung'), findsOneWidget);
-    expect(find.text('1 teman berlangganan'), findsOneWidget);
-    expect(find.text('Bonus 50% periode ini'), findsOneWidget);
+    // the counts under the card: friends joined, subscribed, this period's bonus
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Bergabung'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Berlangganan'), findsOneWidget);
+    expect(find.text('+50%'), findsOneWidget);
     expect(find.text('Kode teman: XYZ789'), findsOneWidget);
   });
 

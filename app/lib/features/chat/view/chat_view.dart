@@ -2,6 +2,7 @@
 // chat cubit; a streaming reply rebuilds the list's visible rows, never the home page around it.
 import '../../integrations/view/widgets/tool_tile.dart';
 import '../../../core/platform.dart';
+
 import 'dart:math' show max, min;
 
 import 'package:file_picker/file_picker.dart';
@@ -16,6 +17,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/theme.dart';
 import '../../../core/config.dart';
 import '../../../core/layout/window_size.dart';
+import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/shimmer.dart';
 import '../../../l10n/l10n.dart';
@@ -23,6 +25,7 @@ import '../../../l10n/native_text.dart';
 import '../../../ui/voice/mic_waveform.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
+import '../../onboarding/view/voice_offer_page.dart';
 import '../../viewer/viewer_cubit.dart';
 import '../bloc/chat_cubit.dart';
 import '../data/chat_bridge.dart';
@@ -47,6 +50,17 @@ class _ChatViewState extends State<ChatView> {
   /// it (shows the jump-to-bottom button).
   final _scroll = ScrollController();
   final _away = ValueNotifier(false);
+
+  /// Whether content is scrolled under the top / bottom edge: each edge's fade shows only then (at rest, none).
+  final _edges = ValueNotifier((top: false, bottom: false));
+
+  bool _edge(ScrollMetrics m) {
+    // reversed list: the leading edge is the bottom (newest), the trailing one the top (older messages)
+    final e = scrolledUnder(m);
+    _edges.value = (top: e.end, bottom: e.start);
+    return false;
+  }
+
   String _seenSession = '';
   int _initialCount = 0;
 
@@ -77,11 +91,7 @@ class _ChatViewState extends State<ChatView> {
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
         child: Center(
-          child: IconButton.filledTonal(
-            tooltip: context.l10n.chatJumpToNewest,
-            onPressed: _toBottom,
-            icon: const Icon(TablerIcons.arrowDown, size: 20),
-          ),
+          child: IconButton.filledTonal(tooltip: context.l10n.chatJumpToNewest, onPressed: _toBottom, icon: const Icon(TablerIcons.arrowDown, size: 20)),
         ),
       ),
     ),
@@ -117,11 +127,27 @@ class _ChatViewState extends State<ChatView> {
     }
     _scroll.dispose();
     _away.dispose();
+    _edges.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => BlocSelector<ChatCubit, ChatState, bool>(
+    selector: (s) => s.voice,
+    // back in voice mode ends voice mode, it does not leave the app
+    builder: (context, voice) => PopScope(
+      canPop: !voice,
+      onPopInvokedWithResult: (popped, _) {
+        if (popped || !voice) return;
+        final chat = context.read<ChatCubit>();
+        chat.stop();
+        chat.setVoice(false);
+      },
+      child: _body(context),
+    ),
+  );
+
+  Widget _body(BuildContext context) => Column(
     children: [
       Expanded(
         child: IgnoreKeyboard(
@@ -130,9 +156,7 @@ class _ChatViewState extends State<ChatView> {
               BlocConsumer<ChatCubit, ChatState>(
                 // another conversation opens at its newest message, without the button left from the last one
                 // another conversation, or the user's own new message: at the newest message, no button
-                listenWhen: (a, b) =>
-                    a.session != b.session ||
-                    (b.messages.length > a.messages.length && b.messages.isNotEmpty && b.messages.last.fromUser),
+                listenWhen: (a, b) => a.session != b.session || (b.messages.length > a.messages.length && b.messages.isNotEmpty && b.messages.last.fromUser),
                 listener: (context, s) {
                   if (s.session != _seenSession) {
                     _seenSession = s.session;
@@ -144,6 +168,7 @@ class _ChatViewState extends State<ChatView> {
                     if (_scroll.hasClients && _scroll.offset > 0) _toBottom();
                   }
                   _away.value = false;
+                  if (s.messages.isEmpty) _edges.value = (top: false, bottom: false); // no list, nothing under an edge
                 },
                 buildWhen: (a, b) => a.messages != b.messages,
                 builder: (context, s) {
@@ -170,45 +195,55 @@ class _ChatViewState extends State<ChatView> {
                               ),
                             ),
                           )
-                        : NotificationListener<ScrollNotification>(
+                        : NotificationListener<ScrollMetricsNotification>(
                             key: const ValueKey('list'),
-                            // older messages arrive 600 dp before the top of what is built
-                            onNotification: (n) {
-                              if (n.metrics.extentAfter < 600 && _shown < m.length) {
-                                setState(() => _shown = min(_shown + _turns, m.length));
-                              }
-                              return false;
-                            },
-                            child: ListView.builder(
-                              controller: _scroll,
-                              // newest at the bottom and kept in view while it grows, unless the user scrolled up
-                              reverse: true,
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                              itemCount: min(m.length, _shown),
-                              itemBuilder: (context, i) {
-                                final at = m.length - 1 - i;
-                                final msg = m[at];
-                                final rowKey = '${msg.fromUser}-${msg.id}-$at';
-                                final animate = at >= _initialCount && !_animatedKeys.contains(rowKey);
-                                return _Row(
-                                  key: ValueKey(rowKey),
-                                  message: msg,
-                                  question: msg.fromUser ? null : _questionBefore(m, at),
-                                  nextUser: msg.fromUser ? null : _nextUser(m, at),
-                                  // a reply that arrived in this session: its file card opens the panel once
-                                  live: !msg.fromUser && at >= _initialCount,
-                                  animate: animate,
-                                  onAnimated: () => _animatedKeys.add(rowKey),
-                                );
+                            // the list grew or shrank without a scroll (a new message, the keyboard)
+                            onNotification: (n) => _edge(n.metrics),
+                            child: NotificationListener<ScrollNotification>(
+                              // older messages arrive 600 dp before the top of what is built
+                              onNotification: (n) {
+                                if (n.metrics.extentAfter < 600 && _shown < m.length) {
+                                  setState(() => _shown = min(_shown + _turns, m.length));
+                                }
+                                return _edge(n.metrics);
                               },
+                              child: ListView.builder(
+                                controller: _scroll,
+                                // newest at the bottom and kept in view while it grows, unless the user scrolled up
+                                reverse: true,
+                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                                itemCount: min(m.length, _shown),
+                                itemBuilder: (context, i) {
+                                  final at = m.length - 1 - i;
+                                  final msg = m[at];
+                                  final rowKey = '${msg.fromUser}-${msg.id}-$at';
+                                  final animate = at >= _initialCount && !_animatedKeys.contains(rowKey);
+                                  return _Row(
+                                    key: ValueKey(rowKey),
+                                    message: msg,
+                                    question: msg.fromUser ? null : _questionBefore(m, at),
+                                    nextUser: msg.fromUser ? null : _nextUser(m, at),
+                                    // a reply that arrived in this session: its file card opens the panel once
+                                    live: !msg.fromUser && at >= _initialCount,
+                                    animate: animate,
+                                    onAnimated: () => _animatedKeys.add(rowKey),
+                                  );
+                                },
+                              ),
                             ),
                           ),
                   );
                 },
               ),
               // content fades out under the app bar and above the composer (painted over a solid page: no layer)
-              const _Fade(top: true),
-              const _Fade(top: false),
+              ValueListenableBuilder(
+                valueListenable: _edges,
+                builder: (context, e, _) => EdgeFade(top: true, shown: e.top),
+              ),
+              ValueListenableBuilder(
+                valueListenable: _edges,
+                builder: (context, e, _) => EdgeFade(top: false, shown: e.bottom),
+              ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -246,31 +281,6 @@ class _ChatViewState extends State<ChatView> {
   }
 }
 
-/// A strip at the top or bottom edge of the conversation that fades the content into the page colour.
-class _Fade extends StatelessWidget {
-  const _Fade({required this.top});
-  final bool top;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: top ? 0 : null,
-      bottom: top ? null : 0,
-      height: fadeHeight,
-      child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: top ? pageFade(bg) : pageFade(bg, begin: Alignment.bottomCenter, end: Alignment.topCenter),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The live orb (Sora's state and voice), drawn at the app's size and scaled to its box: its halo blur is fixed in
 /// pixels and was cut off square when drawn small.
 class LiveOrb extends StatelessWidget {
@@ -286,15 +296,7 @@ class LiveOrb extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({
-    super.key,
-    required this.message,
-    this.question,
-    this.nextUser,
-    this.live = false,
-    this.animate = false,
-    this.onAnimated,
-  });
+  const _Row({super.key, required this.message, this.question, this.nextUser, this.live = false, this.animate = false, this.onAnimated});
   final ChatMessage message;
   final String? question;
 
@@ -338,10 +340,7 @@ class _Row extends StatelessWidget {
                 Container(
                   margin: const EdgeInsets.only(top: 20, bottom: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: t.colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
+                  decoration: BoxDecoration(color: t.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(20)),
                   child: SelectableText(
                     // a plan's answer is a marker with core's results after it: shown as its two words only
                     _bubbleText(context, m.text),
@@ -382,10 +381,7 @@ class _Row extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               // an integration step shows its tool, like the Integrasi page
-                              if (_integrationOf(m.activity) case final id?) ...[
-                                ToolIcon(id: id, size: 24),
-                                const SizedBox(width: 8),
-                              ],
+                              if (_integrationOf(m.activity) case final id?) ...[ToolIcon(id: id, size: 24), const SizedBox(width: 8)],
                               Flexible(
                                 child: Shimmer(
                                   child: Text(
@@ -407,13 +403,10 @@ class _Row extends StatelessWidget {
                             key: const ValueKey('reply'),
                             style: t.textTheme.bodyLarge,
                             // the UI block's taps: a message to Sora, or a link in the browser
-                            onAction: (kind, value) => kind == 'url'
-                                ? launchUrl(Uri.parse(value), mode: LaunchMode.externalApplication)
-                                : context.read<ChatCubit>().send(value),
-                            planBuilder: (json) =>
-                                PlanCard(json, nextUser: nextUser, onAnswer: context.read<ChatCubit>().send),
-                            fileBuilder: (json) =>
-                                FileCard(json, live: live, onOpen: (file) => _openFile(context, file)),
+                            onAction: (kind, value) =>
+                                kind == 'url' ? launchUrl(Uri.parse(value), mode: LaunchMode.externalApplication) : context.read<ChatCubit>().send(value),
+                            planBuilder: (json) => PlanCard(json, nextUser: nextUser, onAnswer: context.read<ChatCubit>().send),
+                            fileBuilder: (json) => FileCard(json, live: live, onOpen: (file) => _openFile(context, file)),
                           ),
                   ),
                 ),
@@ -421,10 +414,7 @@ class _Row extends StatelessWidget {
                   shown: m.status == ReplyStatus.stopped,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      context.l10n.chatStopped,
-                      style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline),
-                    ),
+                    child: Text(context.l10n.chatStopped, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline)),
                   ),
                 ),
                 _SmoothReveal(
@@ -435,7 +425,7 @@ class _Row extends StatelessWidget {
                     label: Text(context.l10n.chatResend),
                   ),
                 ),
-                // while she writes, the newest line and her status sit above the bottom fade (`_Fade`) instead of
+                // while she writes, the newest line and her status sit above the bottom fade (`EdgeFade`) instead of
                 // under it; the action row takes that room once she is done
                 _SmoothReveal(
                   shown: m.status == ReplyStatus.writing,
@@ -498,13 +488,7 @@ class _MessageEntranceState extends State<_MessageEntrance> with SingleTickerPro
 
 /// Smoothly expands/collapses, fades, and optionally slides a child without popping or snapping.
 class _SmoothReveal extends StatefulWidget {
-  const _SmoothReveal({
-    required this.shown,
-    required this.child,
-    this.slideBegin = Offset.zero,
-    this.axisAlignment = -1.0,
-    this.centered = false,
-  });
+  const _SmoothReveal({required this.shown, required this.child, this.slideBegin = Offset.zero, this.axisAlignment = -1.0, this.centered = false});
 
   final bool shown;
   final Widget? child;
@@ -615,8 +599,7 @@ class _Actions extends StatelessWidget {
             icon: Icon(TablerIcons.copy, size: 18, color: c),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: splitReply(message.text).text)); // the words, not the UI markup
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text(l.chatCopied), duration: const Duration(seconds: 1)));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatCopied), duration: const Duration(seconds: 1)));
             },
           ),
           for (final (r, icon, filled, tip) in [
@@ -630,12 +613,7 @@ class _Actions extends StatelessWidget {
               onPressed: () async {
                 final messenger = ScaffoldMessenger.of(context);
                 final ok = await context.read<ChatCubit>().rate(message, r);
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(ok ? l.chatRatedThanks : l.chatRateFailed),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
+                messenger.showSnackBar(SnackBar(content: Text(ok ? l.chatRatedThanks : l.chatRateFailed), duration: const Duration(seconds: 2)));
               },
             ),
           IconButton(
@@ -662,13 +640,10 @@ class _ComposerState extends State<_Composer> {
   final _text = TextEditingController();
   Attachment? _attached;
 
-  /// The slash command picked for this message (shown as a chip at the left of the field).
-  SlashCommand? _command;
-
-  /// The commands for what is typed after "/" (none once a command is picked or a space typed).
+  /// The commands for what is typed after "/" (none once a space is typed: the command is chosen).
   List<SlashCommand> get _suggestions {
     final t = _text.text;
-    if (_command != null || !t.startsWith('/') || t.contains(' ')) return const [];
+    if (!t.startsWith('/') || t.contains(' ')) return const [];
     return matchingCommands(t.substring(1), phone: isAndroid);
   }
 
@@ -693,8 +668,12 @@ class _ComposerState extends State<_Composer> {
       _text.clear();
       return;
     }
-    setState(() => _command = c);
-    _text.clear();
+    // the command goes into the field as text, the cursor after it, ready for the rest of the message
+    final v = '/${c.name} ';
+    _text.value = TextEditingValue(
+      text: v,
+      selection: TextSelection.collapsed(offset: v.length),
+    );
   }
 
   /// The largest file sent to Sora (the model reads it whole).
@@ -711,23 +690,17 @@ class _ComposerState extends State<_Composer> {
     final a = _attached;
     final typed = _text.text.trim();
     if ((typed.isEmpty && a == null) || cubit.state.writing) return;
-    final c = _command;
     final l = context.l10n;
     cubit.send(
       typed.isNotEmpty
-          ? (c == null ? _text.text : '/${c.name} $typed')
-          : c != null
-          ? '/${c.name}'
+          ? _text.text
           : a!.isImage
           ? l.chatLookAtPhoto
           : l.chatLookAtFile,
       attachment: a,
     );
     _text.clear();
-    setState(() {
-      _attached = null;
-      _command = null;
-    });
+    setState(() => _attached = null);
   }
 
   /// A computer's keyboard: Enter sends, Shift+Enter breaks the line, Esc stops a reply (or clears what is typed).
@@ -756,19 +729,30 @@ class _ComposerState extends State<_Composer> {
       _text.clear();
       return;
     }
-    if (_command != null || _attached != null) {
-      setState(() {
-        _command = null;
-        _attached = null;
-      });
-    }
+    if (_attached != null) setState(() => _attached = null);
   }
 
-  void _startVoice() {
+  Future<void> _startVoice() async {
     // a browser tab has no microphone: voice mode would listen to nothing
     if (isWeb) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    context.read<ChatCubit>().setVoice(true);
+    final chat = context.read<ChatCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final denied = context.l10n.engineBlockedMic;
+    final engine = context.read<EngineCubit>().engine;
+    // the mic is asked for here, when voice needs it; refused, the chat stays in text mode
+    if (!await engine.ensureMic()) {
+      messenger.showSnackBar(SnackBar(content: Text(denied)));
+      return;
+    }
+    if (!mounted) return;
+    // the first voice use on this install: offer to record the owner's voice, once ("Later" keeps voice mode)
+    final record = await offerVoiceRecording(context, engine);
+    if (record == true) {
+      engine.startEnroll(); // home's setup page takes over the recording
+      return;
+    }
+    chat.setVoice(true);
   }
 
   void _stopVoice() {
@@ -786,31 +770,16 @@ class _ComposerState extends State<_Composer> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(TablerIcons.photo),
-              title: Text(l.chatPhotoFromGallery),
-              onTap: () => Navigator.pop(context, 'gallery'),
-            ),
+            ListTile(leading: const Icon(TablerIcons.photo), title: Text(l.chatPhotoFromGallery), onTap: () => Navigator.pop(context, 'gallery')),
             // a computer has no camera picker
-            if (isAndroid)
-              ListTile(
-                leading: const Icon(TablerIcons.camera),
-                title: Text(l.chatTakePhoto),
-                onTap: () => Navigator.pop(context, 'camera'),
-              ),
-            ListTile(
-              leading: const Icon(TablerIcons.file),
-              title: Text(l.chatFileOrPdf),
-              onTap: () => Navigator.pop(context, 'file'),
-            ),
+            if (isAndroid) ListTile(leading: const Icon(TablerIcons.camera), title: Text(l.chatTakePhoto), onTap: () => Navigator.pop(context, 'camera')),
+            ListTile(leading: const Icon(TablerIcons.file), title: Text(l.chatFileOrPdf), onTap: () => Navigator.pop(context, 'file')),
           ],
         ),
       ),
     );
     if (source == null || !mounted) return;
-    final a = await (source == 'file'
-        ? _file()
-        : _photo(source == 'camera' ? ImageSource.camera : ImageSource.gallery));
+    final a = await (source == 'file' ? _file() : _photo(source == 'camera' ? ImageSource.camera : ImageSource.gallery));
     if (!mounted || a == null) return;
     if (a.bytes.length > _maxBytes) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.chatFileTooLarge)));
@@ -847,6 +816,105 @@ class _ComposerState extends State<_Composer> {
     _ => 'application/octet-stream',
   };
 
+  /// How far the tray's bottom slides under the pill.
+  static const _tuck = 24.0;
+
+  /// What used to grow the pill (command suggestions, the picked command, the attachment) in a narrower card stacked
+  /// above it: inset on both sides, one tone below the composer, its bottom tucked under the pill's top edge.
+  Widget _tray(BuildContext context, Attachment? a) {
+    final t = Theme.of(context);
+    final suggest = _suggestions.isNotEmpty;
+    return SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        // a Material, not a coloured box: the suggestions' ink shows on it
+        child: Material(
+          color: t.colorScheme.surfaceContainer,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: _tuck),
+            child: suggest
+                ? ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.only(top: 6),
+                      children: [
+                        for (final c in _suggestions)
+                          InkWell(
+                            onTap: () => _pickCommand(c),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: '/${c.name}',
+                                      style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                    ),
+                                    const TextSpan(text: '   '),
+                                    TextSpan(
+                                      text: c.hint(context.l10n),
+                                      style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                                    ),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (a != null)
+                          a.isImage
+                              ? Stack(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Image.memory(a.bytes, height: 72, width: 72, fit: BoxFit.cover, cacheHeight: 216),
+                                    ),
+                                    Positioned(
+                                      top: 4,
+                                      right: 4,
+                                      child: Tooltip(
+                                        message: context.l10n.chatRemoveAttachment,
+                                        child: Material(
+                                          color: t.colorScheme.scrim.withValues(alpha: 0.6),
+                                          shape: const CircleBorder(),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () => setState(() => _attached = null),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(3),
+                                              child: Icon(TablerIcons.x, size: 12, color: Colors.white, semanticLabel: context.l10n.chatRemoveAttachment),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : _FileChip(a, onRemove: () => setState(() => _attached = null)),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -868,88 +936,18 @@ class _ComposerState extends State<_Composer> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _ListeningIndicator(voice: voice, writing: writing),
+                    // painted [_tuck] lower (outside the reveal, which clips) so the pill drawn after it covers its bottom
+                    Transform.translate(
+                      offset: const Offset(0, _tuck),
+                      child: _SmoothReveal(shown: !voice && (_suggestions.isNotEmpty || a != null), axisAlignment: 1.0, child: _tray(context, a)),
+                    ),
                     Container(
                       padding: const EdgeInsets.all(4), // the send button sits 8 dp from the edge on every side
-                      decoration: BoxDecoration(
-                        color: t.colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(28),
-                      ),
+                      decoration: BoxDecoration(color: t.colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(28)),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _SmoothReveal(
-                            shown: !voice && _suggestions.isNotEmpty,
-                            axisAlignment: 1.0,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxHeight: 280),
-                              child: ListView(
-                                shrinkWrap: true,
-                                padding: const EdgeInsets.only(top: 6),
-                                children: [
-                                  for (final c in _suggestions)
-                                    ListTile(
-                                      dense: true,
-                                      leading: Icon(c.icon, size: 20),
-                                      title: Text('/${c.name}'),
-                                      subtitle: Text(c.hint(context.l10n)),
-                                      onTap: () => _pickCommand(c),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          // the picked command above the field, like an attachment (in the row it squeezed the text)
-                          _SmoothReveal(
-                            shown: !voice && _command != null,
-                            axisAlignment: 1.0,
-                            child: _command == null
-                                ? null
-                                : Padding(
-                                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
-                                    child: InputChip(
-                                      avatar: Icon(_command!.icon, size: 16),
-                                      label: Text('/${_command!.name}'),
-                                      onDeleted: () => setState(() => _command = null),
-                                    ),
-                                  ),
-                          ),
-                          _SmoothReveal(
-                            shown: !voice && a != null,
-                            axisAlignment: 1.0,
-                            child: a == null
-                                ? null
-                                : Padding(
-                                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
-                                    child: a.isImage
-                                        ? Stack(
-                                            children: [
-                                              ClipRRect(
-                                                borderRadius: BorderRadius.circular(12),
-                                                child: Image.memory(
-                                                  a.bytes,
-                                                  height: 72,
-                                                  width: 72,
-                                                  fit: BoxFit.cover,
-                                                  cacheHeight: 216,
-                                                ),
-                                              ),
-                                              Positioned(
-                                                top: 2,
-                                                right: 2,
-                                                child: IconButton.filledTonal(
-                                                  tooltip: context.l10n.chatRemoveAttachment,
-                                                  visualDensity: VisualDensity.compact,
-                                                  iconSize: 14,
-                                                  icon: const Icon(TablerIcons.x),
-                                                  onPressed: () => setState(() => _attached = null),
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        : _FileChip(a, onRemove: () => setState(() => _attached = null)),
-                                  ),
-                          ),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
@@ -959,10 +957,7 @@ class _ComposerState extends State<_Composer> {
                                 switchOutCurve: Curves.easeInCubic,
                                 transitionBuilder: (child, anim) => FadeTransition(
                                   opacity: anim,
-                                  child: ScaleTransition(
-                                    scale: Tween(begin: 0.72, end: 1.0).animate(anim),
-                                    child: child,
-                                  ),
+                                  child: ScaleTransition(scale: Tween(begin: 0.72, end: 1.0).animate(anim), child: child),
                                 ),
                                 child: voice
                                     ? const SizedBox.square(key: ValueKey('voice-orb'), dimension: 48, child: LiveOrb())
@@ -985,25 +980,16 @@ class _ComposerState extends State<_Composer> {
                                     duration: const Duration(milliseconds: 280),
                                     switchInCurve: Curves.easeOutCubic,
                                     switchOutCurve: Curves.easeInCubic,
-                                    layoutBuilder: (cur, prev) => Stack(
-                                      alignment: Alignment.centerLeft,
-                                      children: [...prev, ?cur],
-                                    ),
+                                    layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
                                     transitionBuilder: (child, anim) => FadeTransition(
                                       opacity: anim,
-                                      child: ScaleTransition(
-                                        scale: Tween(begin: 0.96, end: 1.0).animate(anim),
-                                        child: child,
-                                      ),
+                                      child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(anim), child: child),
                                     ),
                                     child: voice
                                         ? Padding(
                                             key: const ValueKey('waveform'),
                                             padding: const EdgeInsets.symmetric(horizontal: 6),
-                                            child: MicWaveform(
-                                              level: context.read<EngineCubit>().engine.liveMicLevel,
-                                              height: 48,
-                                            ),
+                                            child: MicWaveform(level: context.read<EngineCubit>().engine.liveMicLevel, height: 48),
                                           )
                                         : Focus(
                                             canRequestFocus: false,
@@ -1017,11 +1003,7 @@ class _ComposerState extends State<_Composer> {
                                               onSubmitted: (_) => _send(),
                                               // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
                                               style: t.textTheme.bodyLarge,
-                                              decoration: const InputDecoration(
-                                                border: InputBorder.none,
-                                                isDense: true,
-                                                contentPadding: EdgeInsets.symmetric(vertical: 12),
-                                              ),
+                                              decoration: bareField(isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12)),
                                             ),
                                           ),
                                   ),
@@ -1080,11 +1062,7 @@ class _VoiceRightActionsState extends State<_VoiceRightActions> with SingleTicke
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 280),
-      value: widget.voice ? 1.0 : 0.0,
-    );
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 280), value: widget.voice ? 1.0 : 0.0);
     _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
   }
 
@@ -1126,11 +1104,7 @@ class _VoiceRightActionsState extends State<_VoiceRightActions> with SingleTicke
                       offset: Offset(t * 28, 0),
                       child: IgnorePointer(
                         ignoring: widget.voice,
-                        child: IconButton(
-                          tooltip: context.l10n.chatVoiceMode,
-                          icon: const Icon(TablerIcons.microphone),
-                          onPressed: widget.onStartVoice,
-                        ),
+                        child: IconButton(tooltip: context.l10n.chatVoiceMode, icon: const Icon(TablerIcons.microphone), onPressed: widget.onStartVoice),
                       ),
                     ),
                   ),
@@ -1158,7 +1132,13 @@ class _VoiceRightActionsState extends State<_VoiceRightActions> with SingleTicke
                 ),
                 child: Icon(
                   widget.voice || widget.writing ? TablerIcons.playerStopFilled : TablerIcons.arrowUp,
-                  key: ValueKey(widget.voice ? 'voice-stop' : widget.writing ? 'reply-stop' : 'send'),
+                  key: ValueKey(
+                    widget.voice
+                        ? 'voice-stop'
+                        : widget.writing
+                        ? 'reply-stop'
+                        : 'send',
+                  ),
                 ),
               ),
             ),
@@ -1177,9 +1157,7 @@ class _ListeningIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final listening = voice && !writing
-        ? context.select<EngineCubit, bool>((c) => c.state.view?.listen != 'busy' && !c.state.speaking)
-        : false;
+    final listening = voice && !writing ? context.select<EngineCubit, bool>((c) => c.state.view?.listen != 'busy' && !c.state.speaking) : false;
     return _SmoothReveal(
       shown: voice && !writing && listening,
       slideBegin: const Offset(0, 0.25),
@@ -1192,9 +1170,7 @@ class _ListeningIndicator extends StatelessWidget {
                 children: [
                   const SizedBox.square(dimension: 32, child: LiveOrb()),
                   const SizedBox(width: 4),
-                  Shimmer(
-                    child: Text(context.l10n.chatListening, style: Theme.of(context).textTheme.bodyMedium),
-                  ),
+                  Shimmer(child: Text(context.l10n.chatListening, style: Theme.of(context).textTheme.bodyMedium)),
                 ],
               ),
             )
@@ -1224,5 +1200,5 @@ String? _integrationOf(String activity) {
   const prefix = 'activity.integration.';
   if (!activity.startsWith(prefix)) return null;
   final id = activity.substring(prefix.length).split('.').first;
-  return const {'calendar', 'sheets', 'docs', 'drive', 'gmail'}.contains(id) ? id : null;
+  return const {'calendar', 'sheets', 'docs', 'drive', 'gmail', 'forms'}.contains(id) ? id : null;
 }

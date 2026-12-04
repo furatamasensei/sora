@@ -7,14 +7,7 @@ import 'tier_badge.dart';
 
 /// A row only paid plans open: a Free account sees the badge and opens the plans page instead (specs/024).
 class PaidRow extends StatelessWidget {
-  const PaidRow({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.path,
-    required this.selected,
-    required this.open,
-  });
+  const PaidRow({super.key, required this.icon, required this.title, required this.path, required this.selected, required this.open});
   final IconData icon;
   final String title;
   final String path;
@@ -28,13 +21,7 @@ class PaidRow extends StatelessWidget {
     valueListenable: context.read<SubscriptionRepository>().last,
     builder: (context, q, _) {
       final locked = q?.tier == 'free';
-      return DrawerTile(
-        icon: icon,
-        title: title,
-        selected: selected,
-        trailing: locked ? const TierBadge() : null,
-        onTap: () => open(locked ? '/plan' : path),
-      );
+      return DrawerTile(icon: icon, title: title, selected: selected, trailing: locked ? const TierBadge() : null, onTap: () => open(locked ? '/plan' : path));
     },
   );
 }

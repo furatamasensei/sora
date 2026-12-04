@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../l10n/l10n.dart';
 import '../../../core/widgets/readable.dart';
@@ -18,6 +19,7 @@ import 'widgets/folder_picker.dart';
 import 'widgets/note_image.dart';
 import 'widgets/note_selection_menu.dart';
 import 'widgets/note_toolbar.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// What the notes page hands the editor.
 typedef NoteEditorArgs = ({NotesCubit cubit, String id});
@@ -138,7 +140,7 @@ class _EditorState extends State<_Editor> {
     canPop: false,
     onPopInvokedWithResult: (didPop, _) => didPop ? null : _leave(),
     child: Scaffold(
-      appBar: AppBar(
+      appBar: FadeAppBar(
         actions: [
           IconButton(
             tooltip: _pinned ? context.l10n.notesUnpin : context.l10n.notesPin,
@@ -170,7 +172,7 @@ class _EditorState extends State<_Editor> {
                     TextField(
                       controller: _title,
                       style: Theme.of(context).textTheme.titleLarge,
-                      decoration: InputDecoration(hintText: context.l10n.notesEditorTitle, border: InputBorder.none),
+                      decoration: bareField(hintText: context.l10n.notesEditorTitle),
                     ),
                     Expanded(
                       child: QuillEditor.basic(

@@ -1,6 +1,8 @@
 //! Sora's brain, shared by the phone and the computer. Everything platform-specific comes in through two
 //! traits: [`Http`] (the network stack) and [`Host`] (camera, storage, clock, sound, status).
 
+#[cfg(feature = "denoise")]
+pub mod denoise;
 #[cfg(feature = "aec")]
 pub mod aec;
 pub mod calendar;

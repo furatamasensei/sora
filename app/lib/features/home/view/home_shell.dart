@@ -1,12 +1,9 @@
 // The signed-in app's frame. Expanded width: the menu is a panel beside whichever page is open. Narrower: just the
-// page (home has its swipe drawer). It also holds what home and the panel share: the chat's cubit and the prompt that
-// opens the permissions page.
+// page (home has its swipe drawer). It also holds what home and the panel share: the chat's cubit.
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/app_cubit.dart';
 import '../../../core/analytics.dart';
 import '../../../core/layout/window_size.dart';
 import '../../chat/bloc/chat_cubit.dart';
@@ -49,26 +46,18 @@ class _HomeShellState extends State<HomeShell> {
         create:
             widget.chat ??
             (context) => ChatCubit(rate: context.read<SessionsRepository>().rate, analytics: context.read<Analytics>()),
-        child: BlocListener<AppCubit, AppState>(
-          // a later launch with permissions missing opens their page once
-          listenWhen: (a, b) => b.askPermissions && !a.askPermissions,
-          listener: (context, _) {
-            context.read<AppCubit>().permissionsAsked();
-            context.push('/permissions');
-          },
-          child: panel
-              ? Row(
-                  children: [
-                    SizedBox(
-                      width: 288,
-                      child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
-                    ),
-                    VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
-                    Expanded(child: widget.child),
-                  ],
-                )
-              : widget.child,
-        ),
+        child: panel
+            ? Row(
+                children: [
+                  SizedBox(
+                    width: 288,
+                    child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
+                  ),
+                  VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
+                  Expanded(child: widget.child),
+                ],
+              )
+            : widget.child,
       ),
     );
   }

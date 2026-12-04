@@ -12,7 +12,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../assistant/bloc/engine_cubit.dart';
 import '../../../calendar/data/calendar_repository.dart';
+import '../../../reminders/reminder_permission.dart';
 import '../../bloc/todo_list_cubit.dart';
 import '../../bloc/todo_lists_cubit.dart';
 import '../../data/todo_filter.dart';
@@ -241,6 +243,14 @@ class _CardState extends State<_Card> {
     super.dispose();
   }
 
+  /// A due date is saved after the dialogs close: the messenger and engine are taken now, the ask runs then.
+  VoidCallback _reminderAsk() {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final engine = context.read<EngineCubit>().engine;
+    return () => askReminderNotification(engine, messenger, l10n);
+  }
+
   Future<void> _pickDueAt(List<String> path, TodoItem item) async {
     final now = DateTime.now();
     final day = await showDatePicker(
@@ -252,7 +262,9 @@ class _CardState extends State<_Card> {
     if (day == null || !mounted) return;
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(item.due ?? now));
     final at = time == null ? day : DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    final ask = _reminderAsk();
     await _cubit.setDueAt(path, at, withTime: time != null);
+    ask();
   }
 
   /// Only the day; a set time stays.
@@ -262,7 +274,9 @@ class _CardState extends State<_Card> {
     final day = await showDatePicker(context: context, initialDate: d, firstDate: DateTime(now.year - 1), lastDate: DateTime(now.year + 10));
     if (day == null || !mounted) return;
     final at = item.dueHasTime ? DateTime(day.year, day.month, day.day, d.hour, d.minute) : day;
+    final ask = _reminderAsk();
     await _cubit.setDueAt(path, at, withTime: item.dueHasTime);
+    ask();
   }
 
   /// Only the time, on the set day (today when there is none).
@@ -270,7 +284,9 @@ class _CardState extends State<_Card> {
     final d = item.due ?? DateTime.now();
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(d));
     if (time == null || !mounted) return;
+    final ask = _reminderAsk();
     await _cubit.setDueAt(path, DateTime(d.year, d.month, d.day, time.hour, time.minute));
+    ask();
   }
 
   /// A task's actions, at any depth: edit, due date, tags, subtask, delete.

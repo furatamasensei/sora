@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/group_card.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../agenda/data/agenda_repository.dart';
@@ -14,6 +15,8 @@ import '../../todo/data/todo_repository.dart';
 import '../../search/view/item_links.dart';
 import '../data/reminder.dart';
 import '../data/reminder_store.dart';
+
+import 'package:sora/core/widgets/edge_fade.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key, this.clock, this.store = const ReminderStore()});
@@ -48,41 +51,31 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.notificationsTitle)),
+      appBar: FadeAppBar(title: Text(l10n.notificationsTitle)),
       body: _reminders.isEmpty
           ? EmptyState(icon: TablerIcons.bellOff, title: l10n.notificationsEmptyTitle, body: l10n.notificationsEmptyBody)
           : Readable(
               child: ListView(
-                padding: const EdgeInsets.only(bottom: 32),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                 children: [
-                  ..._section(ReminderBucket.overdue, l10n.notificationsOverdue, TablerIcons.alertTriangle),
-                  ..._section(ReminderBucket.today, l10n.notificationsToday, TablerIcons.calendarEvent),
-                  ..._section(ReminderBucket.upcoming, l10n.notificationsUpcoming, TablerIcons.clock),
+                  _section(ReminderBucket.overdue, l10n.notificationsOverdue, TablerIcons.alertTriangle),
+                  _section(ReminderBucket.today, l10n.notificationsToday, TablerIcons.calendarEvent),
+                  _section(ReminderBucket.upcoming, l10n.notificationsUpcoming, TablerIcons.clock),
                 ],
               ),
             ),
     );
   }
 
-  /// One date group's header and rows; nothing at all when the group is empty.
-  List<Widget> _section(ReminderBucket bucket, String label, IconData icon) {
-    final items = [for (final r in _reminders) if (r.bucketAt(_now) == bucket) r];
-    if (items.isEmpty) return const [];
-    final t = Theme.of(context);
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Row(
-          spacing: 6,
-          children: [
-            Icon(icon, size: 16, color: t.colorScheme.onSurfaceVariant),
-            Text(label, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          ],
-        ),
-      ),
-      for (final r in items) _ReminderRow(reminder: r),
-    ];
-  }
+  /// One date group's card; nothing at all when the group is empty.
+  Widget _section(ReminderBucket bucket, String label, IconData icon) => GroupCard(
+    label: label,
+    icon: icon,
+    children: [
+      for (final r in _reminders)
+        if (r.bucketAt(_now) == bucket) _ReminderRow(reminder: r),
+    ],
+  );
 }
 
 /// One reminder: the item, where it sits, when it is due, and the way there.

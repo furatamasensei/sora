@@ -23,6 +23,7 @@ import 'widgets/debt_sheet.dart';
 import 'widgets/debts_tab.dart';
 import 'widgets/money.dart';
 import 'widgets/txn_sheet.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// Money: a dashboard of the chosen period and the records, filled by Sora, by hand or from receipt photos.
 class FinancePage extends StatelessWidget {
@@ -100,7 +101,7 @@ class _FinanceViewState extends State<_FinanceView> {
       // no field of its own (its sheets keep above the keyboard)
       child: IgnoreKeyboard(
         child: Scaffold(
-          appBar: AppBar(
+          appBar: FadeAppBar(
             title: Text(context.l10n.financeTitle),
             actions: [
               IconButton(

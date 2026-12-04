@@ -10,6 +10,9 @@ abstract class PhoneTool {
   /// Run by name (by core) but never offered to the model.
   bool get hidden => false;
 
+  /// Capability keys (research.md R3) asked for before [run]; none means no permission needed.
+  List<String> get permissions => const [];
+
   Future<String> run(ToolArgs args);
 
   Map<String, dynamic> get spec => {

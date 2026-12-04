@@ -7,6 +7,7 @@ import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/memory_cubit.dart';
 import '../data/memory_repository.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// Every fact Sora remembers, newest first; a fact can be swiped away or deleted with its icon, and all of them at
 /// once from the app bar (asked first).
@@ -62,7 +63,7 @@ class _MemoryViewState extends State<_MemoryView> {
     final l = context.l10n;
     final t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
+      appBar: FadeAppBar(
         title: Text(l.memoryFactsTitle),
         actions: [
           BlocBuilder<MemoryCubit, MemoryState>(

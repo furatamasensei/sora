@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../core/widgets/edge_fade.dart';
 import '../../../../core/layout/adaptive_sheet.dart';
+import '../../../../core/widgets/keyboard_inset.dart';
+import '../../../../core/widgets/labeled_field.dart';
 import '../../../../l10n/l10n.dart';
 import '../../bloc/byok_cubit.dart';
 import '../../data/byok_models.dart';
@@ -58,68 +61,78 @@ class _AddKeySheetState extends State<_AddKeySheet> {
     final t = Theme.of(context);
     final providers = widget.cubit.state.snapshot?.providers ?? const <ByokProvider>[];
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text(l.byokAddKey, style: t.textTheme.titleMedium),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+      child: KeyboardInset(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: FadedScroll(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final provider in providers)
-                      ChoiceChip(
-                        label: Text(provider.name),
-                        selected: _provider == provider.id,
-                        onSelected: _busy ? null : (_) => setState(() => _provider = provider.id),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                      child: Text(l.byokAddKey, style: t.textTheme.titleMedium),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final provider in providers)
+                            ChoiceChip(
+                              label: Text(provider.name),
+                              selected: _provider == provider.id,
+                              onSelected: _busy ? null : (_) => setState(() => _provider = provider.id),
+                            ),
+                        ],
                       ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                      child: LabeledField(
+                        label: l.byokKeyField,
+                        child: TextField(
+                          controller: _key,
+                          obscureText: true,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          enabled: !_busy,
+                          decoration: InputDecoration(hintText: l.byokKeyFieldHint),
+                          onChanged: (_) => setState(() {}),
+                          onSubmitted: (_) => unawaited(_save()),
+                        ),
+                      ),
+                    ),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                        child: Text(_error!, style: TextStyle(color: t.colorScheme.error)),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      child: Text(
+                        l.byokKeyFootnote,
+                        style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-                child: TextField(
-                  controller: _key,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enabled: !_busy,
-                  decoration: InputDecoration(labelText: l.byokKeyField, hintText: l.byokKeyFieldHint),
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => unawaited(_save()),
-                ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+              child: FilledButton(
+                onPressed: _busy || _provider == null || _key.text.trim().isEmpty
+                    ? null
+                    : () => unawaited(_save()),
+                child: Text(_busy ? l.byokSaving : l.byokSave),
               ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                  child: Text(_error!, style: TextStyle(color: t.colorScheme.error)),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-                child: FilledButton(
-                  onPressed: _busy || _provider == null || _key.text.trim().isEmpty
-                      ? null
-                      : () => unawaited(_save()),
-                  child: Text(_busy ? l.byokSaving : l.byokSave),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                child: Text(
-                  l.byokKeyFootnote,
-                  style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

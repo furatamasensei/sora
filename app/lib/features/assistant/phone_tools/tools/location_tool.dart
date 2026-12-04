@@ -40,6 +40,8 @@ class LocationTool extends PhoneTool {
   Map<String, dynamic> get properties => const {};
   @override
   bool get hidden => true;
+  @override
+  List<String> get permissions => const ['Lokasi'];
 
   /// The fix, or null (no permission, no position).
   Future<(double, double)?> fix() async {

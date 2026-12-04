@@ -82,3 +82,27 @@ mod tests {
         assert!(d.voice < 0.5, "noise taken for voice: {}", d.voice);
     }
 }
+
+#[cfg(test)]
+mod speech_tests {
+    use super::*;
+
+    #[test]
+    fn real_speech_opens_a_gated_turn() {
+        // an onboarding clip: 24 kHz speech, taken down to 16 kHz (2 of every 3 samples is enough for this check)
+        let raw = include_bytes!("../../app/assets/onboarding/id/assistant.pcm");
+        let s24: Vec<i16> = raw.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+        let pcm: Vec<i16> = s24.iter().enumerate().filter(|(i, _)| i % 3 != 2).map(|(_, &v)| v).collect();
+        let (mut d, mut v) = (Denoiser::default(), crate::vad::Vad::default());
+        let (mut opened, mut maxp, mut maxrms) = (false, 0f32, 0f32);
+        for slice in pcm.chunks(320) {
+            d.push(slice);
+            v.set_voice(d.voice);
+            v.push(slice);
+            maxp = maxp.max(d.voice);
+            maxrms = maxrms.max((slice.iter().map(|&x| (x as f32).powi(2)).sum::<f32>() / slice.len() as f32).sqrt());
+            opened |= v.speaking();
+        }
+        assert!(opened, "speech never opened a turn: max p {maxp}, max rms {maxrms}, share {}", voice_share(&pcm));
+    }
+}

@@ -16,6 +16,7 @@ import '../data/agenda_repository.dart';
 import 'widgets/agenda_entry_tile.dart';
 import 'widgets/calendar_grid.dart';
 import 'widgets/event_sheet.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// A one-shot note from the cubit, in the user's language.
 String agendaMessageText(BuildContext context, AgendaMessage message) {
@@ -134,7 +135,7 @@ class _AgendaView extends StatelessWidget {
 
         return IgnoreKeyboard(
           child: Scaffold(
-            appBar: AppBar(
+            appBar: FadeAppBar(
               title: Text(l10n.agendaTitle),
               actions: [
                 if (showTodayBtn)

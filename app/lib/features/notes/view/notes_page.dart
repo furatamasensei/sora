@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
 import '../../../l10n/l10n.dart';
@@ -18,6 +19,7 @@ import 'widgets/folder_picker.dart';
 import 'widgets/note_drag.dart';
 import 'widgets/note_image.dart';
 import '../data/notes_repository.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// Free-text notes: pinned first, then newest. The editor shares this page's cubit.
 class NotesPage extends StatelessWidget {
@@ -241,7 +243,7 @@ class _NotesViewState extends State<_NotesView> {
         canPop: s.folder == null && !searching,
         onPopInvokedWithResult: (didPop, _) => didPop ? null : (searching ? _endSearch() : _up()),
         child: Scaffold(
-          appBar: AppBar(
+          appBar: FadeAppBar(
             leading: searching
                 ? IconButton(tooltip: context.l10n.notesCloseSearch, icon: const Icon(TablerIcons.arrowLeft), onPressed: _endSearch)
                 : s.folder == null
@@ -256,7 +258,7 @@ class _NotesViewState extends State<_NotesView> {
                       autofocus: true,
                       onChanged: _cubit.search,
                       textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(hintText: context.l10n.notesSearchHint, border: InputBorder.none),
+                      decoration: bareField(hintText: context.l10n.notesSearchHint),
                     )
                   : Text(path.lastOrNull?.value.title ?? context.l10n.notesTitle, key: ValueKey(s.folder)),
             ),

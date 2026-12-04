@@ -1,7 +1,10 @@
 // The account's subscription as the app sees it (specs/008-subscription-quota, specs/020-external-payments): whether
 // it is open, how much of the period's AI quota is used (a percentage only), the Play purchase handed to the server
 // to check with Google, and the desktop/web providers' checkout, credits and cancellation.
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_store.dart';
@@ -57,7 +60,10 @@ class Quota {
       _ => null,
     },
     models: switch (j['model']) {
-      final List l => [for (final m in l) if (m is String) m],
+      final List l => [
+        for (final m in l)
+          if (m is String) m,
+      ],
       _ => const [],
     },
     bonus: (j['bonus'] as num?)?.toInt() ?? 0,
@@ -71,11 +77,8 @@ class PaymentMethod {
   final int? priceIdr;
   final double? priceUsd;
 
-  static PaymentMethod fromJson(Map<dynamic, dynamic> j) => PaymentMethod(
-    available: j['tersedia'] == true,
-    priceIdr: (j['harga_idr'] as num?)?.toInt(),
-    priceUsd: (j['harga_usd'] as num?)?.toDouble(),
-  );
+  static PaymentMethod fromJson(Map<dynamic, dynamic> j) =>
+      PaymentMethod(available: j['tersedia'] == true, priceIdr: (j['harga_idr'] as num?)?.toInt(), priceUsd: (j['harga_usd'] as num?)?.toDouble());
 }
 
 class CreditPack {
@@ -83,10 +86,7 @@ class CreditPack {
   final int idr;
   final double usd;
 
-  static CreditPack fromJson(Map<dynamic, dynamic> j) => CreditPack(
-    idr: (j['idr'] as num?)?.toInt() ?? 0,
-    usd: (j['usd'] as num?)?.toDouble() ?? 0,
-  );
+  static CreditPack fromJson(Map<dynamic, dynamic> j) => CreditPack(idr: (j['idr'] as num?)?.toInt() ?? 0, usd: (j['usd'] as num?)?.toDouble() ?? 0);
 }
 
 /// One plan on the upgrade page: its id, what each provider charges, and the Play product that sells it.
@@ -167,14 +167,21 @@ class PaymentOptions {
       xendit: PaymentMethod.fromJson((j['xendit'] as Map?) ?? const {}),
       dodo: PaymentMethod.fromJson((j['dodo'] as Map?) ?? const {}),
       packs: packs is List
-          ? [for (final p in packs) if (p is Map) CreditPack.fromJson(p)]
+          ? [
+              for (final p in packs)
+                if (p is Map) CreditPack.fromJson(p),
+            ]
           : const [],
       tiers: tiers is List
-          ? [for (final t in tiers) if (t is Map) TierOffer.fromJson(t)]
+          ? [
+              for (final t in tiers)
+                if (t is Map) TierOffer.fromJson(t),
+            ]
           : const [],
     );
   }
 }
+
 /// A checkout the server created: a hosted page to open, or a QRIS code to show.
 class Checkout {
   const Checkout({this.url, this.id, this.qr, this.expires, this.usd});
@@ -242,6 +249,35 @@ class SubscriptionRepository {
     return q;
   }
 
+  /// Play's prices from the last read (product id's tier → price text), kept on the device so the plan cards draw
+  /// their final text at once.
+  Map<String, String> playPrices = const {};
+  static const _pricesKey = 'play_prices';
+
+  /// Warms the plans page at sign-in: the device's copy of the options and Play prices at once, then the network.
+  Future<void> prefetch() async {
+    if (lastPayments.value == null) {
+      final r = await _api.get('/payments', cachedOnly: true);
+      if (r.ok && r.data is Map) lastPayments.value = PaymentOptions.fromJson(r.data! as Map);
+    }
+    if (playPrices.isEmpty) {
+      final raw = (await SharedPreferences.getInstance()).getString(_pricesKey);
+      try {
+        if (raw != null) playPrices = (jsonDecode(raw) as Map).cast<String, String>();
+      } on Object {
+        // an unreadable copy is only a slower first draw
+      }
+    }
+    await payments();
+  }
+
+  /// Keeps Play's latest prices, in memory and on the device.
+  Future<void> keepPlayPrices(Map<String, String> prices) async {
+    if (prices.isEmpty) return;
+    playPrices = prices;
+    await (await SharedPreferences.getInstance()).setString(_pricesKey, jsonEncode(prices));
+  }
+
   /// Provider availability, prices and credit packs; null when the server could not be reached.
   Future<PaymentOptions?> payments() async {
     final r = await _api.get('/payments');
@@ -256,22 +292,14 @@ class SubscriptionRepository {
 
   /// Hands a Play purchase to the server, which checks it with Google; the new quota row when it is good.
   Future<Quota> verify(String purchaseToken, String productId) async {
-    final r = await _api.send(
-      'POST',
-      '/subscription',
-      body: {'purchase_token': purchaseToken, 'product_id': productId},
-    );
+    final r = await _api.send('POST', '/subscription', body: {'purchase_token': purchaseToken, 'product_id': productId});
     if (r.ok && r.data is Map) return Quota.fromJson(r.data! as Map);
     throw SubscriptionError(r);
   }
 
   /// Creates a hosted subscription checkout for [tier] at [provider] (`xendit` or `dodo`).
   Future<Checkout> checkoutSubscription(String provider, {String? tier}) async {
-    final r = await _api.send(
-      'POST',
-      '/payments/checkout',
-      body: {'provider': provider, 'jenis': 'langganan', 'tingkat': ?tier},
-    );
+    final r = await _api.send('POST', '/payments/checkout', body: {'provider': provider, 'jenis': 'langganan', 'tingkat': ?tier});
     if (r.ok && r.data is Map) {
       final checkout = Checkout.fromJson(r.data! as Map);
       if (checkout.url != null) return checkout;
@@ -281,11 +309,7 @@ class SubscriptionRepository {
 
   /// Creates a QRIS order for [idr] of extra quota (active accounts only).
   Future<Checkout> buyCredits(int idr) async {
-    final r = await _api.send(
-      'POST',
-      '/payments/checkout',
-      body: {'provider': 'xendit', 'jenis': 'kredit', 'idr': idr},
-    );
+    final r = await _api.send('POST', '/payments/checkout', body: {'provider': 'xendit', 'jenis': 'kredit', 'idr': idr});
     if (r.ok && r.data is Map) {
       final checkout = Checkout.fromJson(r.data! as Map);
       if (checkout.id != null && checkout.qr != null) return checkout;

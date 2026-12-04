@@ -13,6 +13,8 @@ import '../../../l10n/l10n.dart';
 import '../bloc/credits_cubit.dart';
 import '../data/subscription_repository.dart';
 
+import 'package:sora/core/widgets/edge_fade.dart';
+
 /// Extra AI budget bought with QRIS (desktop/web only; Android stays on Play).
 class CreditsPage extends StatelessWidget {
   const CreditsPage({super.key});
@@ -37,7 +39,7 @@ class _CreditsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.creditsTitle)),
+      appBar: FadeAppBar(title: Text(context.l10n.creditsTitle)),
       body: BlocBuilder<CreditsCubit, CreditsState>(
         builder: (context, s) {
           final cubit = context.read<CreditsCubit>();
@@ -58,10 +60,7 @@ class _CreditsView extends StatelessWidget {
                 else if (!options.xendit.available || options.packs.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(8),
-                    child: Text(
-                      context.l10n.creditsUnavailable,
-                      style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                    ),
+                    child: Text(context.l10n.creditsUnavailable, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
                   )
                 else if (s.order == null)
                   _Packs(options: options, selected: s.selected, cubit: cubit)
@@ -78,10 +77,7 @@ class _CreditsView extends StatelessWidget {
                   ),
                 if (options != null && options.xendit.available && options.packs.isNotEmpty && s.order == null) ...[
                   const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: s.busy ? null : () => unawaited(cubit.buy()),
-                    child: Text(context.l10n.creditsBuy),
-                  ),
+                  FilledButton(onPressed: s.busy ? null : () => unawaited(cubit.buy()), child: Text(context.l10n.creditsBuy)),
                 ],
               ],
             ),
@@ -157,7 +153,11 @@ class _Qr extends StatelessWidget {
               : context.l10n.creditsScan,
           textAlign: TextAlign.center,
           style: t.textTheme.bodyLarge?.copyWith(
-            color: paid ? t.colorScheme.primary : expired ? t.colorScheme.error : null,
+            color: paid
+                ? t.colorScheme.primary
+                : expired
+                ? t.colorScheme.error
+                : null,
           ),
         ),
         const SizedBox(height: 8),

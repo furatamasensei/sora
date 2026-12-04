@@ -89,6 +89,7 @@ String? integrationLabel(AppLocalizations l10n, String id) => switch (id) {
   'docs' => l10n.integrationsToolDocs,
   'drive' => l10n.integrationsToolDrive,
   'gmail' => l10n.integrationsToolGmail,
+  'forms' => l10n.integrationsToolForms,
   _ => null,
 };
 

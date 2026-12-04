@@ -21,9 +21,8 @@ void main() {
     expect(r.single.when, DateTime(2026, 12, 5, 8));
   });
 
-  test('a task due today whose time has passed is reminded a minute from now', () {
-    final r = plan([TodoItem('Pagi', due: DateTime(2026, 12, 4, 8))]);
-    expect(r.single.when, now.add(const Duration(minutes: 1)));
+  test('a task whose time has passed is not reminded again (a reload never re-fires it)', () {
+    expect(plan([TodoItem('Pagi', due: DateTime(2026, 12, 4, 8))]), isEmpty);
   });
 
   test('done tasks, tasks without a due date and past days get nothing', () {

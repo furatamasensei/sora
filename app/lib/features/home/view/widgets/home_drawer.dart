@@ -38,10 +38,9 @@ class HomeDrawer extends StatelessWidget {
   /// Expanded width: the menu is a panel beside the content, so there is nothing to close.
   final bool permanent;
 
-  Future<void> _go(BuildContext context, String path) async {
-    if (!permanent) controller.hideDrawer();
-    await openPage(context, path);
-  }
+  /// The drawer stays open under the pushed page: back returns to the menu as it was, with no close animation and
+  /// rebuild racing the page's push.
+  Future<void> _go(BuildContext context, String path) => openPage(context, path);
 
   @override
   Widget build(BuildContext context) {

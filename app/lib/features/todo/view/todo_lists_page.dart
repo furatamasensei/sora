@@ -18,6 +18,7 @@ import 'todo_task_page.dart';
 import 'widgets/creator_chip.dart';
 import 'widgets/tag_chip.dart';
 import 'widgets/todo_list_card.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// All to-do lists, each a card that expands to its items.
 class TodoListsPage extends StatelessWidget {
@@ -138,7 +139,7 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(
+      appBar: FadeAppBar(
         title: Text(l10n.todoTitle),
         actions: [
           // on: the icon fills in the primary colour and a badge counts the filters

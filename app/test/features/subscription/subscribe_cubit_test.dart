@@ -10,7 +10,14 @@ import 'package:sora/features/subscription/data/subscription_repository.dart';
 
 import '../../support/recording_analytics.dart';
 
-class MockRepo extends Mock implements SubscriptionRepository {}
+class MockRepo extends Mock implements SubscriptionRepository {
+  // Play's prices kept on the device between visits: none until a page reads them
+  @override
+  Map<String, String> playPrices = const {};
+
+  @override
+  Future<void> keepPlayPrices(Map<String, String> prices) async => playPrices = prices;
+}
 
 /// Play as the test drives it: `bought` adds a purchase to the stream.
 class FakeStore implements SubscriptionStore {
@@ -147,6 +154,26 @@ void main() {
     await c.restore();
     expect((c.state.busy, c.state.error), (false, SubscribeError.play));
     expect(opened, 0);
+  });
+
+  test('a phone reads the four plans from the server too (the plan page was empty without them)', () async {
+    const plans = [
+      TierOffer(id: 'free', usd: 0, idr: 0, play: ''),
+      TierOffer(id: 'pro', usd: 10, idr: 165000, play: storeProductPro),
+    ];
+    final options = PaymentOptions(
+      active: false,
+      source: null,
+      xendit: const PaymentMethod(available: true, priceIdr: 165000),
+      dodo: const PaymentMethod(available: true, priceUsd: 10),
+      packs: const [],
+      tiers: plans,
+    );
+    when(() => repo.payments()).thenAnswer((_) async => options);
+    final c = cubit();
+    await c.load();
+    expect(c.state.options?.tiers, plans);
+    expect(c.state.tier, 'pro');
   });
 
   test('desktop: a computer preselects Xendit in Indonesian and Dodo otherwise', () async {

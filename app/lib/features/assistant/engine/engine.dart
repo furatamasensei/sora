@@ -109,6 +109,20 @@ abstract class Engine extends ChangeNotifier {
   /// onboarding then explains and moves on instead of waiting for a recording that never comes.
   String get voiceBlocked => '';
 
+  /// Pushes the app's permission page for [keys] and answers what the user picked; set once by the app, which owns
+  /// the route. Null: no page can be opened.
+  Future<bool?> Function(List<String> keys)? askPage;
+
+  /// Asks for every permission in [keys] the action needs, with the explanation page first; true when all are
+  /// granted. A computer asks itself, so there is nothing to do here.
+  Future<bool> ensure(List<String> keys) async => true;
+
+  /// Whether the OS will never show its dialog for [name] again (refused for good): the page offers Settings instead.
+  Future<bool> deniedForGood(String name) async => false;
+
+  /// Asks for the mic at the moment voice needs it (not before); whether Sora can listen now.
+  Future<bool> ensureMic() => ensure(const ['Mikrofon']);
+
   /// Starts Sora with the signed-in session; once.
   Future<void> start(String session);
   bool get started;

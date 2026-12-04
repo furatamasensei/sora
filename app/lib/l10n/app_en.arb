@@ -2849,6 +2849,43 @@
   "@onboardingContinue": {
     "description": "Leaves a step the device cannot grant"
   },
+  "permissionPageTitle": "Sora needs {names}",
+  "@permissionPageTitle": {
+    "description": "Full-screen permission page title; names are the permissions it asks for",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionPageBody": "Only for what you ask. You can change this any time in Devices & permissions.",
+  "@permissionPageBody": {
+    "description": "Reassurance under the permission's own explanation"
+  },
+  "permissionNotNow": "Not now",
+  "@permissionNotNow": {
+    "description": "Refuses a permission for now; the action that needed it stops"
+  },
+  "voiceOfferTitle": "Get to know your voice?",
+  "@voiceOfferTitle": {
+    "description": "Offered once, at the first use of voice mode"
+  },
+  "voiceOfferBody": "Record your voice so only you can command Sora and cut her off.",
+  "@voiceOfferBody": {
+    "description": "Why recording the owner's voice helps"
+  },
+  "voiceOfferRecord": "Record my voice",
+  "@voiceOfferRecord": {
+    "description": "Starts recording the owner's voice"
+  },
+  "voiceOfferLater": "Later",
+  "@voiceOfferLater": {
+    "description": "Skips the voice offer; recording stays in Settings"
+  },
+  "reminderNoNotifications": "Reminders won't ring: notifications are off for Sora. You can allow them in Devices & permissions.",
+  "@reminderNoNotifications": {
+    "description": "Snackbar after saving a reminder while the app's notifications are off"
+  },
   "subscribeNoteWithPrice": "Pick a plan — {price} a month for this one.",
   "@subscribeNoteWithPrice": {
     "description": "Subscribe page body with Play's price",
@@ -3295,19 +3332,19 @@
   "@integrationsSheetsNever": {
     "description": "Sheets detail page: what Sora never does"
   },
-  "integrationsDocsCan": "Create documents, append text and read the ones Sora made.",
+  "integrationsDocsCan": "Create documents, append text, and read the ones Sora made or you picked.",
   "@integrationsDocsCan": {
     "description": "Docs detail page: what Sora can do"
   },
-  "integrationsDocsNever": "Open, change or delete a document Sora did not create.",
+  "integrationsDocsNever": "Open, change or delete a document you did not pick and Sora did not create.",
   "@integrationsDocsNever": {
     "description": "Docs detail page: what Sora never does"
   },
-  "integrationsDriveCan": "Save files from your conversation and list the ones Sora saved.",
+  "integrationsDriveCan": "Save files from your conversation, and list the ones Sora saved or you picked.",
   "@integrationsDriveCan": {
     "description": "Drive detail page: what Sora can do"
   },
-  "integrationsDriveNever": "See or touch other files in your Drive.",
+  "integrationsDriveNever": "See or touch files in your Drive you did not pick.",
   "@integrationsDriveNever": {
     "description": "Drive detail page: what Sora never does"
   },
@@ -4104,6 +4141,46 @@
   "@planUltra": {
     "description": "The Ultra plan's name"
   },
+  "planPerMonth": "/month",
+  "@planPerMonth": {"description": "Plan page: after a monthly price"},
+  "planHeadline": "Pick a plan",
+  "@planHeadline": {"description": "Plan page title above the plan cards"},
+  "planFreeTagline": "Meet Sora",
+  "@planFreeTagline": {"description": "Plan page card text"},
+  "planProTagline": "Sora for every day",
+  "@planProTagline": {"description": "Plan page card text"},
+  "planMaxUltraTitle": "Max and Ultra",
+  "@planMaxUltraTitle": {"description": "Plan page card text"},
+  "planMaxUltraTagline": "Higher limits for heavy use",
+  "@planMaxUltraTagline": {"description": "Plan page card text"},
+  "planChoose": "Get {name}",
+  "@planChoose": {"description": "Plan card button", "placeholders": {"name": {"type": "String"}}},
+  "planFreeForever": "Free forever",
+  "@planFreeForever": {"description": "Plan page card text"},
+  "planNoCommitment": "No commitment · Cancel anytime",
+  "@planNoCommitment": {"description": "Plan page card text"},
+  "planEverythingFree": "Everything in Free, plus:",
+  "@planEverythingFree": {"description": "Plan page card text"},
+  "planEverythingPro": "Everything in Pro, plus:",
+  "@planEverythingPro": {"description": "Plan page card text"},
+  "planFreeF1": "Chat and talk with Sora by voice",
+  "@planFreeF1": {"description": "Plan page card text"},
+  "planFreeF2": "Notes, to-dos, agenda and money",
+  "@planFreeF2": {"description": "Plan page card text"},
+  "planFreeF3": "30 messages a day",
+  "@planFreeF3": {"description": "Plan page card text"},
+  "planProF1": "A full monthly quota",
+  "@planProF1": {"description": "Plan page card text"},
+  "planProF2": "Automations that run on a schedule",
+  "@planProF2": {"description": "Plan page card text"},
+  "planProF3": "Gmail, Calendar, Drive, Docs and Sheets",
+  "@planProF3": {"description": "Plan page card text"},
+  "planMaxF1": "{max}× (Max) or {ultra}× (Ultra) Pro's quota",
+  "@planMaxF1": {"description": "Plan page card text", "placeholders": {"max": {"type": "String"}, "ultra": {"type": "String"}}},
+  "planMaxF2": "Choose a stronger model",
+  "@planMaxF2": {"description": "Plan page card text"},
+  "planMaxF3": "Made for heavy daily use",
+  "@planMaxF3": {"description": "Plan page card text"},
   "planFreePrice": "Rp0",
   "@planFreePrice": {
     "description": "Price shown on the free plan's card"
@@ -4239,6 +4316,14 @@
   "@referralShareNote": {
     "description": "Referral page: what an invite is worth"
   },
+  "referralHeadline": "+50% quota, for both of you",
+  "@referralHeadline": {"description": "Invite friends page: hero headline"},
+  "referralStatJoined": "Joined",
+  "@referralStatJoined": {"description": "Invite friends page: label under a count"},
+  "referralStatPaid": "Subscribed",
+  "@referralStatPaid": {"description": "Invite friends page: label under a count"},
+  "referralStatBonus": "Bonus",
+  "@referralStatBonus": {"description": "Invite friends page: label under a count"},
   "referralCodeLabel": "Your invite code",
   "@referralCodeLabel": {
     "description": "Referral page: the label under the account's own code"
@@ -4520,5 +4605,57 @@
   "@authDeleteAccountBody": {"description": "Delete-account dialog body", "placeholders": {"word": {"type": "String"}}},
   "authDeleteAccountWord": "DELETE",
   "authDeleteAccountMismatch": "The word did not match; nothing was deleted.",
-  "authDeleteAccountCancelFirst": "Cancel your subscription first, then delete the account."
+  "authDeleteAccountCancelFirst": "Cancel your subscription first, then delete the account.",
+  "settingsNotifyLabel": "Reminders",
+  "@settingsNotifyLabel": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyTodo": "To-do reminders",
+  "@settingsNotifyTodo": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyDebts": "Debt reminders",
+  "@settingsNotifyDebts": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyMorning": "Morning reminder time",
+  "@settingsNotifyMorning": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyMorningSubtitle": "For to-dos without a time and debts that fall due",
+  "@settingsNotifyMorningSubtitle": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyQuiet": "Quiet reminders",
+  "@settingsNotifyQuiet": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyQuietSubtitle": "No sound or pop-up; they wait in the notification shade",
+  "@settingsNotifyQuietSubtitle": {
+    "description": "Settings: reminder notifications"
+  },
+  "integrationsToolForms": "Google Forms",
+  "@integrationsToolForms": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "integrationsFormsDesc": "Sora can make shareable forms and quizzes and read their answers.",
+  "@integrationsFormsDesc": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "integrationsFormsCan": "Create questionnaires and quizzes, change their questions, give you the link, and summarise the answers.",
+  "@integrationsFormsCan": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "integrationsFormsNever": "Open or change a form you did not pick and Sora did not create.",
+  "@integrationsFormsNever": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "integrationsPickFiles": "Pick files from Drive",
+  "@integrationsPickFiles": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "integrationsPickFilesHint": "Choose your own files so Sora can read and edit them, without a copy.",
+  "@integrationsPickFilesHint": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  }
 }

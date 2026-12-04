@@ -11,6 +11,7 @@ const HELD_END_FRAMES: usize = 100; // 2 s for a held turn (`hold`)
 const KEEP_TAIL_FRAMES: usize = 10; // keep 200 ms of the trailing silence so the last word isn't clipped
 const PRE_ROLL: usize = MIC_RATE as usize * 3 / 10; // 300 ms before the trigger, catches the first syllable
 const MAX: usize = MIC_RATE as usize * 15;
+const RECENT_FRAMES: usize = 150; // 3 s
 const MIN_VOICED_FRAMES: usize = 15; // < 300 ms of voice = click/cough, dropped
 
 pub struct Utterance {
@@ -30,12 +31,21 @@ pub struct Vad {
     silent_run: usize,
     voiced_total: usize,
     held: bool,
+    /// A speech detector's probability for the frames being pushed (the phone's RNNoise), when there is one.
+    voice: Option<f32>,
+    /// The last 3 s of frame levels, always kept: their quiet end is the background (music) right now.
+    recent: VecDeque<f32>,
 }
 
 impl Vad {
     /// Adapted background level (frame RMS).
     pub fn noise(&self) -> f32 {
         self.noise
+    }
+
+    /// How likely the samples pushed next are a human voice (0..1); kept until changed.
+    pub fn set_voice(&mut self, p: f32) {
+        self.voice = Some(p);
     }
 
     pub fn speaking(&self) -> bool {
@@ -69,6 +79,13 @@ impl Vad {
         out
     }
 
+    /// The 20th percentile of the recent frame levels: the background (music, a fan) right now.
+    pub fn background(&self) -> f32 {
+        let mut v: Vec<f32> = self.recent.iter().copied().collect();
+        v.sort_by(f32::total_cmp);
+        v.get(v.len() / 5).copied().unwrap_or(0.0)
+    }
+
     fn on_frame(&mut self, f: &[i16]) -> Option<Utterance> {
         let rms = (f.iter().map(|&v| (v as f32).powi(2)).sum::<f32>() / f.len() as f32).sqrt();
         if self.noise == 0.0 {
@@ -76,7 +93,19 @@ impl Vad {
         }
         // 3x the floor and at least 1200: at 2.5x/600 room noise and far-off talk kept opening utterances;
         // the owner's speech peaked at 1876–8010 (100 ms RMS) in the logged clips.
-        let voiced = rms > (self.noise * 3.0).max(1200.0);
+        // With a speech detector, loudness alone no longer opens a turn (music, white noise), so the loudness bar drops
+        // to 1.5x: music lifts the floor, and the owner talking over it is ~2x, not 3x.
+        self.recent.push_back(rms);
+        if self.recent.len() > RECENT_FRAMES {
+            self.recent.pop_front();
+        }
+        let voiced = match self.voice {
+            // RNNoise also hears sung vocals as a voice, and the slow floor never caught up with music, so a turn
+            // opened on a song ran to the 15 s cap. The background is the quiet end of the last 3 s instead (speech
+            // has gaps, music hardly any): the owner over the music is louder than it, the music alone is not.
+            Some(p) => p > 0.5 && rms > (self.background() * 2.0).max(1200.0),
+            None => rms > (self.noise * 3.0).max(1200.0),
+        };
         if voiced {
             self.voiced_run += 1;
             self.silent_run = 0;
@@ -127,6 +156,34 @@ mod tests {
         (0..n).map(|i| ((i as f32 * 0.2).sin() * 8000.0) as i16).collect()
     }
     const S: usize = MIC_RATE as usize;
+
+    fn tone_at(n: usize, amp: f32) -> Vec<i16> {
+        (0..n).map(|i| ((i as f32 * 0.2).sin() * amp) as i16).collect()
+    }
+
+    #[test]
+    fn voice_gate_ignores_loud_non_voice() {
+        let mut v = Vad::default();
+        v.set_voice(0.1); // loud, but the speech detector hears no voice in it (music, white noise)
+        assert!(v.push(&noise(S)).is_empty());
+        assert!(v.push(&tone(S * 3)).is_empty());
+        assert!(!v.speaking());
+    }
+
+    #[test]
+    fn voice_gate_hears_speech_over_music_and_ends_on_its_pause() {
+        let mut v = Vad::default();
+        v.set_voice(0.9); // a song with vocals: RNNoise hears a voice in it all along
+        // shortcut: the song's first ~0.6 s can open one short turn before the background catches up; the voice-share
+        // check before STT is what drops that one
+        v.push(&tone_at(S * 4, 3000.0));
+        assert!(!v.speaking(), "the song alone holds no turn open");
+        let mut turns = v.push(&tone_at(S, 9000.0)); // the owner talks over it
+        assert!(v.speaking());
+        turns.extend(v.push(&tone_at(S * 2, 3000.0))); // stops; the music goes on
+        assert!(!v.speaking(), "their pause ends the turn though the music plays on");
+        assert_eq!(turns.len(), 1);
+    }
 
     #[test]
     fn one_utterance_after_pause() {

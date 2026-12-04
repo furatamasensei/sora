@@ -61,6 +61,7 @@ Future<MockEngine> pump(
   when(() => engine.devices).thenReturn(const []);
   when(() => engine.capabilities).thenReturn(const []);
   when(() => engine.blocked).thenReturn('');
+  when(() => engine.ensureMic()).thenAnswer((_) async => true);
   when(() => engine.showHeard).thenReturn(false);
   when(() => engine.speaking).thenReturn(false);
   when(() => engine.extraSettings).thenReturn(const []);

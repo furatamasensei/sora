@@ -9,6 +9,7 @@ import 'package:sora/core/analytics.dart';
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/core/storage/session_store.dart';
 import 'package:sora/features/assistant/engine/desktop_engine.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/assistant/engine/phone_engine.dart';
 import 'package:sora/features/assistant/phone_tools/phone_tools.dart';
 import 'package:sora/features/auth/data/google_auth.dart';
@@ -25,9 +26,19 @@ Future<Services> createServices() async {
   final api = ApiClient(sessions: sessions, cacheStore: FileCacheStore(cacheDir));
   final google = PlatformGoogleAuth();
   final settings = SettingsSyncRepository(api);
-  final engine = Platform.isAndroid
-      ? PhoneEngine(settings: settings, calendar: CalendarRepository(api: api, google: google), tools: PhoneTools.all(dio: Dio()))
-      : DesktopEngine(settings: settings);
+  late final PhoneEngine phone;
+  final Engine engine;
+  if (Platform.isAndroid) {
+    // late-bound: the tools ask the engine that holds them for permissions
+    phone = PhoneEngine(
+      settings: settings,
+      calendar: CalendarRepository(api: api, google: google),
+      tools: PhoneTools.all(dio: Dio(), gate: (keys) => phone.ensure(keys)),
+    );
+    engine = phone;
+  } else {
+    engine = DesktopEngine(settings: settings);
+  }
   return Services.withPlatform(
     api: api,
     sessions: sessions,

@@ -28,13 +28,28 @@ List<Capability> phoneCapabilities(Map<String, bool> perms) => [
 ];
 
 /// [f], with each call starting only after the previous one finished (failed or not); each call keeps its own result.
-Future<void> Function(String) oneAtATime(Future<void> Function(String) f) {
+Future<T> Function(A) oneAtATime<A, T>(Future<T> Function(A) f) {
   Future<void> last = Future.value();
-  return (arg) {
+  return (A arg) {
     final next = last.then((_) => f(arg));
-    last = next.catchError((Object _) {}); // the failure still reaches this call's caller through $next
+    last = next.then((_) {}, onError: (Object _) {}); // the failure still reaches this call's caller through $next
     return next;
   };
+}
+
+/// What [PhoneEngine.ensure] decides, outside the widget: every key granted → true and no page; nothing can be shown
+/// (the app not in front, or no page hook) → false; else the page's own answer. The page is asked for missing keys
+/// only, in the order the action named them.
+Future<bool> ensureGate({
+  required List<String> keys,
+  required Map<String, bool> granted,
+  required bool inFront,
+  required Future<bool?> Function(List<String> keys)? page,
+}) async {
+  final missing = [for (final k in keys) if (granted[capabilityKey(k)] != true) capabilityKey(k)];
+  if (missing.isEmpty) return true;
+  if (!inFront || page == null) return false;
+  return await page(missing) == true;
 }
 
 class PhoneEngine extends Engine {
@@ -139,30 +154,74 @@ class PhoneEngine extends Engine {
     }
     await refreshPermissions();
     final s = _session;
-    if (s != null && !_started && !holdStart && _perms['Mikrofon'] == true) await start(s);
+    if (_started) {
+      await _startService();
+    } else if (s != null && !holdStart) {
+      await start(s);
+    }
   }
 
-  /// Foreground service (keeps working with the screen off) and Sora's brain. Needs the mic; without it it only
-  /// remembers the session for when it is granted.
+  /// Sora's brain, with or without the mic: typed chat needs none, and the mic is asked for when voice needs it
+  /// ([ensureMic]). The foreground service (keeps listening with the screen off) follows once the mic is granted.
   @override
   Future<void> start(String session) async {
     _session = session;
-    if (_started || _perms['Mikrofon'] != true) return;
+    if (_started) return;
+    _started = true;
+    notifyListeners();
+    // APP_LANG: the voice-setup lines follow the app's language
+    PhoneCommandStart(env: '${sessionEnv(session)}\nAPP_LANG=${engineTexts.localeName}', tools: jsonEncode(_tools.specs)).sendSignalToRust();
+    if (_perms.isEmpty) await refreshPermissions();
+    await _startService();
+  }
+
+  bool _service = false;
+
+  /// Android refuses a microphone (or location) foreground service without that permission: start it once the mic
+  /// is granted, with location only when that is granted too.
+  Future<void> _startService() async {
+    if (_service || _perms['Mikrofon'] != true) return;
+    _service = true;
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(channelId: 'sora', channelName: engineTexts.engineNotifyChannel),
       iosNotificationOptions: const IOSNotificationOptions(),
       foregroundTaskOptions: ForegroundTaskOptions(eventAction: ForegroundTaskEventAction.nothing(), allowWakeLock: true),
     );
     await FlutterForegroundTask.startService(
-      serviceTypes: [ForegroundServiceTypes.location, ForegroundServiceTypes.microphone],
+      serviceTypes: [ForegroundServiceTypes.microphone, if (_perms['Lokasi'] == true) ForegroundServiceTypes.location],
       notificationTitle: 'Sora',
       notificationText: engineTexts.engineNotifyReady,
     );
-    _started = true;
-    notifyListeners();
-    // APP_LANG: the voice-setup lines follow the app's language
-    PhoneCommandStart(env: '${sessionEnv(session)}\nAPP_LANG=${engineTexts.localeName}', tools: jsonEncode(_tools.specs)).sendSignalToRust();
   }
+
+  late final _ensureNext = oneAtATime(_ensure);
+
+  /// Asks for what an action needs, through the explanation page; the answer is whether all of it is granted.
+  @override
+  Future<bool> ensure(List<String> keys) => _ensureNext(keys);
+
+  Future<bool> _ensure(List<String> keys) async {
+    await refreshPermissions();
+    // no page can open with the app off screen (the assistant card, a scheduled action): the action stops
+    return ensureGate(
+      keys: keys,
+      granted: _perms,
+      inFront: WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+      page: askPage,
+    );
+  }
+
+  @override
+  Future<bool> deniedForGood(String name) async => switch (capabilityKey(name)) {
+    'Mikrofon' => await Permission.microphone.isPermanentlyDenied,
+    'Lokasi' => await Permission.locationWhenInUse.isPermanentlyDenied,
+    'Notifikasi app' => await Permission.notification.isPermanentlyDenied,
+    'Kontak' => await Permission.contacts.isPermanentlyDenied,
+    'Telepon' => await Permission.phone.isPermanentlyDenied,
+    'Tampil di atas app lain' => await Permission.systemAlertWindow.isPermanentlyDenied,
+    // the others open their own page or integration, not the system dialog
+    _ => false,
+  };
 
   @override
   bool get started => _started;
@@ -174,10 +233,10 @@ class PhoneEngine extends Engine {
   }
 
   @override
-  String get blocked {
-    if (_perms.isEmpty || _perms['Mikrofon'] == true) return '';
-    return engineTexts.engineBlockedMic;
-  }
+  String get blocked => ''; // the brain runs without the mic; voice asks for it (ensureMic)
+
+  @override
+  String get voiceBlocked => _perms['Mikrofon'] == false ? engineTexts.engineBlockedMic : '';
 
   @override
   void startEnroll() => PhoneCommandStartEnroll().sendSignalToRust();

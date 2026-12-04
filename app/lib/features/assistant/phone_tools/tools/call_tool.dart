@@ -13,6 +13,8 @@ class CallTool extends PhoneTool {
   Map<String, dynamic> get properties => {'kontak': stringParam('Nama kontak.')};
   @override
   List<String> get required => const ['kontak'];
+  @override
+  List<String> get permissions => const ['Telepon', 'Kontak'];
 
   @override
   Future<String> run(ToolArgs a) async {

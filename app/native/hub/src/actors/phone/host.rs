@@ -148,7 +148,8 @@ impl Host for PhoneHost {
         let rx = self.tool_rx.lock().map_err(|e| e.to_string())?;
         while rx.try_recv().is_ok() {}
         PhoneToolCall { id, name: name.into(), args: args.to_string() }.send_signal_to_dart();
-        let deadline = Instant::now() + Duration::from_secs(25);
+        // a tool may first show the permission page (reading, a clip, the system dialog): the brain waits for it
+        let deadline = Instant::now() + Duration::from_secs(90);
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
             match rx.recv_timeout(left) {
