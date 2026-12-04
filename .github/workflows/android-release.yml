@@ -58,7 +58,7 @@ jobs:
       # The Rust hub (libhub.so per ABI, ~60 MB each) only changes with the Rust sources: on a hit, cargo and the disk
       # clean-up are skipped (~18 of the 35 minutes). The key lists every crate the hub builds from.
       - id: hub
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: app/build/rinf/jniLibs/release
           key: hub-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml', 'app/native/hub/**', 'core/**', 'protocol/**', 'host/**', 'workspace-hack/**', 'vendor/**', '.github/workflows/android-release.yml') }}
@@ -108,11 +108,11 @@ jobs:
         with:
           flutter-version: 3.50.1
           # no SDK cache: it is 1.6 GB and restores no faster than the download (52 s); pub (122 MB) is cached below
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.PUB_CACHE }}
           key: pub-${{ hashFiles('app/pubspec.lock') }}
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/rinf
           key: rinf-cli-8.11.0
