@@ -139,29 +139,51 @@ class PhoneEngine extends Engine {
     }
     await refreshPermissions();
     final s = _session;
-    if (s != null && !_started && !holdStart && _perms['Mikrofon'] == true) await start(s);
+    if (_started) {
+      await _startService();
+    } else if (s != null && !holdStart) {
+      await start(s);
+    }
   }
 
-  /// Foreground service (keeps working with the screen off) and Sora's brain. Needs the mic; without it it only
-  /// remembers the session for when it is granted.
+  /// Sora's brain, with or without the mic: typed chat needs none, and the mic is asked for when voice needs it
+  /// ([ensureMic]). The foreground service (keeps listening with the screen off) follows once the mic is granted.
   @override
   Future<void> start(String session) async {
     _session = session;
-    if (_started || _perms['Mikrofon'] != true) return;
+    if (_started) return;
+    _started = true;
+    notifyListeners();
+    // APP_LANG: the voice-setup lines follow the app's language
+    PhoneCommandStart(env: '${sessionEnv(session)}\nAPP_LANG=${engineTexts.localeName}', tools: jsonEncode(_tools.specs)).sendSignalToRust();
+    if (_perms.isEmpty) await refreshPermissions();
+    await _startService();
+  }
+
+  bool _service = false;
+
+  /// Android refuses a microphone (or location) foreground service without that permission: start it once the mic
+  /// is granted, with location only when that is granted too.
+  Future<void> _startService() async {
+    if (_service || _perms['Mikrofon'] != true) return;
+    _service = true;
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(channelId: 'sora', channelName: engineTexts.engineNotifyChannel),
       iosNotificationOptions: const IOSNotificationOptions(),
       foregroundTaskOptions: ForegroundTaskOptions(eventAction: ForegroundTaskEventAction.nothing(), allowWakeLock: true),
     );
     await FlutterForegroundTask.startService(
-      serviceTypes: [ForegroundServiceTypes.location, ForegroundServiceTypes.microphone],
+      serviceTypes: [ForegroundServiceTypes.microphone, if (_perms['Lokasi'] == true) ForegroundServiceTypes.location],
       notificationTitle: 'Sora',
       notificationText: engineTexts.engineNotifyReady,
     );
-    _started = true;
-    notifyListeners();
-    // APP_LANG: the voice-setup lines follow the app's language
-    PhoneCommandStart(env: '${sessionEnv(session)}\nAPP_LANG=${engineTexts.localeName}', tools: jsonEncode(_tools.specs)).sendSignalToRust();
+  }
+
+  /// Asks for the mic when voice needs it; whether it is granted now.
+  @override
+  Future<bool> ensureMic() async {
+    if (_perms['Mikrofon'] != true) await grant('Mikrofon');
+    return _perms['Mikrofon'] == true;
   }
 
   @override
@@ -174,10 +196,10 @@ class PhoneEngine extends Engine {
   }
 
   @override
-  String get blocked {
-    if (_perms.isEmpty || _perms['Mikrofon'] == true) return '';
-    return engineTexts.engineBlockedMic;
-  }
+  String get blocked => ''; // the brain runs without the mic; voice asks for it (ensureMic)
+
+  @override
+  String get voiceBlocked => _perms['Mikrofon'] == false ? engineTexts.engineBlockedMic : '';
 
   @override
   void startEnroll() => PhoneCommandStartEnroll().sendSignalToRust();

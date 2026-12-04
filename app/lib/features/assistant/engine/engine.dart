@@ -109,6 +109,9 @@ abstract class Engine extends ChangeNotifier {
   /// onboarding then explains and moves on instead of waiting for a recording that never comes.
   String get voiceBlocked => '';
 
+  /// Asks for the mic at the moment voice needs it (not before); whether Sora can listen now.
+  Future<bool> ensureMic() async => true;
+
   /// Starts Sora with the signed-in session; once.
   Future<void> start(String session);
   bool get started;

@@ -126,7 +126,9 @@ class _SettingsPageState extends State<SettingsPage> {
                           v.voice < 0 ? context.l10n.settingsVoiceRecord : context.l10n.settingsVoiceRerecord,
                         ),
                         enabled: v.enrollStep == 0 && v.aiMissing.isEmpty,
-                        onTap: () {
+                        onTap: () async {
+                          // recording needs the mic: asked for now, not before
+                          if (!await engine.ensureMic() || !context.mounted) return;
                           // back to home, where the setup page takes over
                           engine.startEnroll();
                           context.canPop() ? context.pop() : context.go('/');

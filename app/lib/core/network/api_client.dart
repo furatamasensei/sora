@@ -100,7 +100,8 @@ class ApiClient {
       final r = await _dio.get<Object?>(path, options: _cache.toOptions().copyWith(headers: auth));
       final fromCache = r.extra[extraFromNetworkKey] == false;
       return _seen(ApiResponse(r.statusCode ?? 0, r.data, fromCache: fromCache));
-    } on DioException {
+    } on DioException catch (e) {
+      debugPrint('GET $path gagal: ${e.type} ${e.error}'); // l10n-ignore: log line; a TLS failure otherwise reads as "offline"
       return const ApiResponse(0, null);
     }
   }

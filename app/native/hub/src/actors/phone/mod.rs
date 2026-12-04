@@ -410,7 +410,16 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         }
         let m = match &mut mic {
             Some(m) => m,
-            None => mic.insert(audio::Mic::open()?),
+            None => match audio::Mic::open() {
+                Ok(m) => mic.insert(m),
+                Err(e) => {
+                    // no mic permission (the brain runs without it for typed chat): voice mode ends, the brain stays
+                    log(format!("🎙 mic HP tidak bisa dibuka: {e}"));
+                    end_voice();
+                    std::thread::sleep(Duration::from_secs(1));
+                    continue;
+                }
+            },
         };
         let chunk = m.read(CHUNK)?;
         if let Some(l) = &lan {

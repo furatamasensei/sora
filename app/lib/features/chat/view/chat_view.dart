@@ -764,11 +764,19 @@ class _ComposerState extends State<_Composer> {
     }
   }
 
-  void _startVoice() {
+  Future<void> _startVoice() async {
     // a browser tab has no microphone: voice mode would listen to nothing
     if (isWeb) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    context.read<ChatCubit>().setVoice(true);
+    final chat = context.read<ChatCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final denied = context.l10n.engineBlockedMic;
+    // the mic is asked for here, when voice needs it; refused, the chat stays in text mode
+    if (!await context.read<EngineCubit>().engine.ensureMic()) {
+      messenger.showSnackBar(SnackBar(content: Text(denied)));
+      return;
+    }
+    chat.setVoice(true);
   }
 
   void _stopVoice() {
