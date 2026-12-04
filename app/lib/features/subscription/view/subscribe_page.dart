@@ -253,8 +253,9 @@ class _PlansState extends State<_Plans> {
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     return Column(
       children: [
-        SizedBox(
-          height: 300 + 260 * scale,
+        // the carousel runs edge to edge, past the page's 24 dp side padding, so the next card peeks in uncut
+        CustomSingleChildLayout(
+          delegate: _Bleed(side: 24, height: 300 + 260 * scale),
           child: PageView(
             controller: _pages,
             onPageChanged: (i) => setState(() => _page = i),
@@ -373,6 +374,25 @@ class _PlansState extends State<_Plans> {
       ),
     );
   }
+}
+
+/// Lays its child out [side] wider on each side than the room it is given, at a fixed [height].
+class _Bleed extends SingleChildLayoutDelegate {
+  const _Bleed({required this.side, required this.height});
+  final double side;
+  final double height;
+
+  @override
+  Size getSize(BoxConstraints constraints) => Size(constraints.maxWidth, height);
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => BoxConstraints.tightFor(width: constraints.maxWidth + 2 * side, height: height);
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(-side, 0);
+
+  @override
+  bool shouldRelayout(_Bleed old) => old.side != side || old.height != height;
 }
 
 /// Desktop/web: the two providers as a choice, with the price each charges.
