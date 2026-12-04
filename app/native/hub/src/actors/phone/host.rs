@@ -65,7 +65,7 @@ impl Host for PhoneHost {
     }
 
     fn photo(&self, _save: Option<String>) -> Result<Photo, String> {
-        Err("kamera ada di kacamata, dan kacamata sedang tidak tersambung".into())
+        Err("HP ini tidak punya kamera".into())
     }
 
     /// No camera of its own; the screen the assistant card opened on, while it is open.

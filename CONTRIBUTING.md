@@ -4,8 +4,7 @@ Sora is licensed under the GNU Affero General Public License v3.0 only (see `LIC
 
 ## Setup
 
-Requires Rust (stable), Flutter 3.50.1, Node.js (for the commit hooks), and for the board also ESP-IDF v5.5.5 in
-`firmware/.embuild` as described in `AGENTS.md`.
+Requires Rust (stable), Flutter 3.50.1 and Node.js (for the commit hooks).
 
 ```shell
 npm install                 # installs husky's commit-msg hook (commitlint)
@@ -36,7 +35,6 @@ link the spec directory they implement. Small fixes, configuration and documenta
 
 ```shell
 cargo test -p sora-core --lib <module>::         # Rust: one module, not the whole suite
-cargo test -p protocol --test <file>
 flutter test app/test/<file>_test.dart            # Flutter: one file
 ```
 

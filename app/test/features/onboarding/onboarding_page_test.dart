@@ -25,10 +25,8 @@ MockEngine _engine() {
   when(() => e.devices).thenReturn(const []);
   when(() => e.capabilities).thenReturn(const []);
   when(() => e.blocked).thenReturn('');
-  when(() => e.glassesListening).thenReturn(false);
   when(() => e.showHeard).thenReturn(false);
   when(() => e.speaking).thenReturn(false);
-  when(() => e.linkText).thenReturn('');
   when(() => e.setupSteps).thenReturn(const []);
   when(() => e.permissions).thenReturn(const {});
   when(() => e.voiceBlocked).thenReturn('');

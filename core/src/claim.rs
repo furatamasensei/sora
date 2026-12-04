@@ -1,7 +1,6 @@
-//! Several brains can hear the same "hey sora": the laptop (its mic and the glasses'), the glasses on
-//! their own, the phone. Each claims an utterance on the LAN; the device nearest the user answers (the
-//! glasses, then the phone, then the laptop), and clarity only decides between two of the same kind. A
-//! brain waits for rival claims only when it has heard another brain lately.
+//! Several brains can hear the same "hey sora": the laptop and the phone. Each claims an utterance on the
+//! LAN; the device nearest the user answers (the phone, then the laptop), and clarity only decides
+//! between two of the same kind. A brain waits for rival claims only when it has heard another brain lately.
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -12,8 +11,8 @@ pub const PORT: u16 = 47474;
 /// devices' VADs close the same sentence up to ~200 ms apart).
 pub const WINDOW: Duration = Duration::from_millis(300);
 /// Claims whose speech ended this close to ours (wall clock, NTP-synced devices) are the same sentence.
-/// Matched by when the speech ended, not when the claim arrived: the glasses' slow STT can delay their
-/// claim by seconds.
+/// Matched by when the speech ended, not when the claim arrived: a slow STT can delay a claim by
+/// seconds.
 const SAME_MS: i64 = 1000;
 const HELLO_EVERY: Duration = Duration::from_secs(20);
 const SWEEP_EVERY: Duration = Duration::from_secs(300);
@@ -31,11 +30,10 @@ pub fn ended_ms(tail_secs: f32) -> i64 {
     now - (tail_secs * 1000.0) as i64
 }
 
-/// Primary key: the glasses (mic at the mouth), then the phone, then the laptop. Loudness is not
+/// Primary key: the phone, then the laptop. Loudness is not
 /// comparable across devices (a desk mic's AGC always beats a phone in hand), so priority decides first.
 fn rank(device: &str) -> u8 {
     match device {
-        "kacamata" => 3,
         "hp" => 2,
         _ => 1,
     }
@@ -82,7 +80,7 @@ impl Claims {
         self.peer.is_some_and(|t| now.duration_since(t) < PEER_FOR)
     }
 
-    /// Brains heard from lately ("laptop", "kacamata", "hp"), for the UI's device icons.
+    /// Brains heard from lately ("laptop", "hp"), for the UI's device icons.
     pub fn devices(&self, now: Instant) -> Vec<String> {
         self.devices.iter().filter(|d| now.duration_since(d.1) < PEER_FOR).map(|d| d.0.clone()).collect()
     }
@@ -125,7 +123,7 @@ pub struct Lan {
     /// Datagrams received (ours included): shows in the log whether the LAN reaches us at all.
     got: Arc<AtomicU32>,
     /// Brains heard from, by address: also sent to directly, since some routers don't pass broadcasts
-    /// between two WiFi clients (seen: laptop and phone never got each other's, the glasses got both).
+    /// between two WiFi clients (seen: laptop and phone never got each other's).
     peers: Arc<Mutex<Vec<IpAddr>>>,
 }
 
@@ -143,7 +141,7 @@ impl Lan {
     pub fn start(me: &'static str) -> Result<Self, String> {
         let sock = UdpSocket::bind(("0.0.0.0", PORT)).map_err(|e| format!("klaim LAN: {e}"))?;
         sock.set_broadcast(true).map_err(|e| e.to_string())?;
-        // Shared, not `try_clone`d: lwIP on the glasses has no dup() ("Function not implemented").
+        // Shared, not `try_clone`d: a platform without dup() keeps one socket.
         let sock = Arc::new(sock);
         let rx = sock.clone();
         let claims = Arc::new(Mutex::new(Claims::default()));
@@ -251,14 +249,6 @@ mod tests {
     }
 
     #[test]
-    fn glasses_beat_everyone_regardless_of_clarity() {
-        let (mut c, t) = (Claims::default(), Instant::now());
-        c.heard(&format!("sora-claim hp 8.000 {END}"), "kacamata", t);
-        c.heard(&format!("sora-claim laptop 9.000 {END}"), "kacamata", t);
-        assert!(!c.beaten("kacamata", 1.0, END, t));
-    }
-
-    #[test]
     fn same_kind_still_uses_clarity() {
         let (mut c, t) = (Claims::default(), Instant::now());
         c.heard(&format!("sora-claim pc 9.000 {END}"), "laptop", t);
@@ -281,21 +271,21 @@ mod tests {
 
     #[test]
     fn late_claimant_yields_to_whoever_went_ahead() {
-        // The laptop claimed 1.5 s before the slow glasses: it already answered, even if less clearly.
+        // The laptop claimed 1.5 s before a slow phone: it already answered, even if less clearly.
         let (mut c, t) = (Claims::default(), Instant::now());
-        c.heard(&format!("sora-claim laptop 2.000 {END}"), "kacamata", t);
-        assert!(c.beaten("kacamata", 5.0, END - 300, t + Duration::from_millis(1500)));
-        assert!(!c.beaten("kacamata", 5.0, END - 300, t + Duration::from_millis(100)));
+        c.heard(&format!("sora-claim laptop 2.000 {END}"), "hp", t);
+        assert!(c.beaten("hp", 5.0, END - 300, t + Duration::from_millis(1500)));
+        assert!(!c.beaten("hp", 5.0, END - 300, t + Duration::from_millis(100)));
     }
 
     #[test]
     fn tie_goes_by_rank() {
         let (mut c, t) = (Claims::default(), Instant::now());
-        c.heard(&format!("sora-claim kacamata 4.000 {END}"), "laptop", t);
+        c.heard(&format!("sora-claim hp 4.000 {END}"), "laptop", t);
         assert!(c.beaten("laptop", 4.0, END, t));
         let mut g = Claims::default();
-        g.heard(&format!("sora-claim laptop 4.000 {END}"), "kacamata", t);
-        assert!(!g.beaten("kacamata", 4.0, END, t));
+        g.heard(&format!("sora-claim laptop 4.000 {END}"), "hp", t);
+        assert!(!g.beaten("hp", 4.0, END, t));
     }
 
     #[test]
@@ -311,8 +301,8 @@ mod tests {
     #[test]
     fn hello_makes_a_peer_for_a_minute() {
         let (mut c, t) = (Claims::default(), Instant::now());
-        c.heard("sora-here kacamata", "laptop", t);
-        assert_eq!(c.devices(t), vec!["kacamata".to_string()]);
+        c.heard("sora-here hp", "laptop", t);
+        assert_eq!(c.devices(t), vec!["hp".to_string()]);
         assert!(c.has_peers(t + Duration::from_secs(59)));
         assert!(!c.has_peers(t + Duration::from_secs(61)));
     }

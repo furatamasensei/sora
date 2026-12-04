@@ -35,7 +35,7 @@ const RESTORE_INTO: [&str; 8] = ["catatan", "keuangan", "daftar", "kalender", "b
 
 /// Wake check only transcribes the start of an utterance: the wake word comes first, and it keeps
 /// background chatter from costing seconds each time.
-pub const WAKE_WINDOW: usize = protocol::MIC_RATE as usize * 3;
+pub const WAKE_WINDOW: usize = crate::pcm::MIC_RATE as usize * 3;
 
 /// What an utterance turned out to be.
 #[derive(Debug, PartialEq)]
@@ -196,7 +196,7 @@ pub struct Agent {
     history: Vec<Value>,
     /// Stable per conversation: OpenCode Go requires it in `x-opencode-session` (routing + prompt cache).
     session: String,
-    /// Run independent web lookups on parallel threads (off on the glasses: TLS needs big stacks).
+    /// Run independent web lookups on parallel threads.
     pub parallel: bool,
     /// When this conversation began (see `SESSION_MAX`).
     started: Instant,
@@ -218,7 +218,7 @@ pub struct Agent {
     /// Attached in the chat for the next message.
     attached: Option<crate::attachments::ChatFile>,
     /// The reply is shown in the app's chat, which draws ```openui blocks (`rich_ui::PROMPT`); off for the assistant
-    /// card and the glasses.
+    /// card.
     pub rich_ui: bool,
     /// The file attached in this talk, for `baca_lampiran` (images go straight into the conversation instead).
     file: Option<crate::attachments::ChatFile>,
@@ -1636,7 +1636,7 @@ mod tests {
             b["messages"].to_string().contains("```openui")
         };
         assert!(first(true), "the app's chat");
-        assert!(!first(false), "the card and the glasses: plain replies");
+        assert!(!first(false), "the card: plain replies");
     }
 
     #[test]

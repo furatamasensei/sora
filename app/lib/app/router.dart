@@ -13,8 +13,6 @@ import '../features/auth/view/scan_login_page.dart';
 import '../features/automations/view/automations_page.dart';
 import '../features/chat/view/archive_page.dart';
 import '../features/finance/view/finance_page.dart';
-import '../features/glasses/view/glasses_page.dart';
-import '../features/glasses/view/pairing_page.dart';
 import '../features/home/view/home_page.dart';
 import '../features/home/view/home_shell.dart';
 import '../features/home/view/syncing_page.dart';
@@ -25,10 +23,11 @@ import '../features/memory/view/memory_page.dart';
 import '../features/notes/view/note_editor_page.dart';
 import '../features/notes/view/notes_page.dart';
 import '../features/onboarding/view/onboarding_page.dart';
+import '../features/reminders/view/notifications_page.dart';
+import '../features/search/view/search_page.dart';
 import '../features/settings/view/permissions_page.dart';
 import '../features/settings/view/settings_page.dart';
 import '../core/analytics.dart';
-import '../core/config.dart';
 import '../features/subscription/data/play_store.dart';
 import '../features/subscription/view/credits_page.dart';
 import '../features/subscription/view/subscribe_page.dart';
@@ -38,9 +37,6 @@ import '../features/todo/view/todo_task_page.dart';
 import '../features/viewer/viewer_cubit.dart';
 import '../features/viewer/viewer_panel.dart';
 import 'app_cubit.dart';
-
-/// A glasses screen while the glasses are off sale: home instead (the top-level redirect puts onboarding first).
-String? get _glassesRedirect => glassesEnabled ? null : '/';
 
 /// Where each phase lives; null: any page of the signed-in app.
 String? _home(AppPhase p) => switch (p) {
@@ -63,7 +59,6 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
     final phase = app.state.phase;
     // the computer's QR sign-in sits on top of the login page; pairing can be opened from onboarding
     if (phase == AppPhase.signedOut && at == '/login/qr') return null;
-    if (glassesEnabled && phase == AppPhase.onboarding && at == '/glasses/pair') return null;
     final want = _home(phase);
     if (want != null) return at == want ? null : want;
     return const {'/starting', '/login', '/syncing', '/subscribe', '/onboarding'}.contains(at) ? '/' : null;
@@ -102,7 +97,13 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/plan', builder: (_, _) => SubscribePage(store: store, embedded: true)),
         GoRoute(path: '/archive', builder: (_, _) => const ArchivePage()),
         GoRoute(path: '/link-computer', builder: (_, _) => const ScanLoginPage()),
-        GoRoute(path: '/agenda', builder: (_, _) => const AgendaPage()),
+        GoRoute(
+          path: '/agenda',
+          // from a search result or a reminder: that day, and the event itself on it
+          builder: (_, s) => AgendaPage(initialDate: s.extra is DateTime ? s.extra! as DateTime : null),
+        ),
+        GoRoute(path: '/search', builder: (_, _) => const SearchPage()),
+        GoRoute(path: '/notifications', builder: (_, _) => const NotificationsPage()),
         GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage()),
         GoRoute(
           path: '/todo/list',
@@ -121,7 +122,6 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/automations', builder: (_, _) => const AutomationsPage()),
         GoRoute(path: '/integrations', builder: (_, _) => const IntegrationsPage()),
         GoRoute(path: '/integrations/:id', builder: (_, s) => IntegrationDetailPage(toolId: s.pathParameters['id']!)),
-        GoRoute(path: '/glasses', redirect: (_, _) => _glassesRedirect, builder: (_, _) => const GlassesPage()),
         // a file card on a phone: the viewer as a page of its own (wide windows keep it beside the chat)
         GoRoute(
           path: '/file',
@@ -129,8 +129,6 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         ),
       ],
     ),
-    // outside `/` so onboarding can open it too
-    GoRoute(path: '/glasses/pair', redirect: (_, _) => _glassesRedirect, builder: (_, _) => const PairingPage()),
   ],
 );
 

@@ -35,9 +35,12 @@ String agendaMessageText(BuildContext context, AgendaMessage message) {
 
 /// Unified built-in schedule screen showing monthly/weekly calendar and daily events + dated to-dos.
 class AgendaPage extends StatelessWidget {
-  const AgendaPage({super.key, this.clock});
+  const AgendaPage({super.key, this.clock, this.initialDate});
 
   final DateTime Function()? clock;
+
+  /// The day to open on, from a search result or a reminder; today when null.
+  final DateTime? initialDate;
 
   @override
   Widget build(BuildContext context) => BlocProvider(
@@ -46,6 +49,7 @@ class AgendaPage extends StatelessWidget {
       todo: ctx.read<TodoRepository>(),
       calendar: ctx.read<CalendarRepository>(),
       clock: clock,
+      initialDate: initialDate,
     )..load(),
     child: _AgendaView(clock: clock ?? DateTime.now),
   );

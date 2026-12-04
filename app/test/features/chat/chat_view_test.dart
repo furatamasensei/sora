@@ -11,7 +11,6 @@ import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/features/chat/view/chat_view.dart';
-import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/src/bindings/bindings.dart';
 import 'package:sora/ui/voice/mic_waveform.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
@@ -24,7 +23,6 @@ class _FakeEngine extends Engine {
   @override
   List<DeviceStatus> get devices => const [];
   @override
-  PairFeed? get pairFeed => null;
   @override
   List<Capability> get capabilities => const [];
   @override
@@ -34,7 +32,6 @@ class _FakeEngine extends Engine {
   @override
   String get blocked => '';
   @override
-  bool get glassesListening => false;
   @override
   Future<void> start(String session) async {}
   @override
@@ -42,7 +39,6 @@ class _FakeEngine extends Engine {
   @override
   void session(String token) {}
   @override
-  String get linkText => '';
   @override
   void startEnroll() {}
   @override
@@ -68,7 +64,6 @@ SoraView _view({String listen = 'awake', double micLevel = 0.5, double speakLeve
   speakLevel: speakLevel,
   micLevel: micLevel,
   userVoice: micLevel > 0.2,
-  ear: listen == 'awake',
   enrollStep: 0,
   enrollTotal: 3,
   enrollLine: '',

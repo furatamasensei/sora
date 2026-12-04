@@ -13,7 +13,6 @@ SoraView view({String listen = 'awake', String heard = '', int heardId = 0, Stri
   speakLevel: 0,
   micLevel: 0,
   userVoice: false,
-  ear: true,
   enrollStep: 0,
   enrollTotal: 0,
   enrollLine: '',

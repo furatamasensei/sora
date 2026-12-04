@@ -53,7 +53,7 @@ mod tests {
     use super::*;
     use sora_core::voice::{dequantize, features, normalize, quantize};
 
-    /// The phone runs the same model through tract, and the glasses send quantized features: both must
+    /// The phone runs the same model through tract: both must
     /// give the voiceprint ONNX Runtime gives. Clip: `SORA_TEST_PCM` (16 kHz mono s16le), else a synthetic
     /// voiced sweep. Slow (loads the model twice): `cargo test -p sora-host -- --ignored`.
     #[test]

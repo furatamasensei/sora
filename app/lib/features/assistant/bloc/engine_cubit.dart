@@ -14,10 +14,8 @@ class EngineState extends Equatable {
     this.devices = const [],
     this.capabilities = const [],
     this.blocked = '',
-    this.glassesListening = false,
     this.showHeard = false,
     this.speaking = false,
-    this.linkText = '',
     this.revision = 0,
   });
 
@@ -27,10 +25,8 @@ class EngineState extends Equatable {
   final List<DeviceStatus> devices;
   final List<Capability> capabilities;
   final String blocked;
-  final bool glassesListening;
   final bool showHeard;
   final bool speaking;
-  final String linkText;
 
   /// Bumped on every change, so a snapshot whose values look the same still rebuilds what reads the engine.
   final int revision;
@@ -43,7 +39,7 @@ class EngineState extends Equatable {
   ];
 
   @override
-  List<Object?> get props => [view, ringState, devices, capabilities, blocked, glassesListening, showHeard, speaking, linkText, revision];
+  List<Object?> get props => [view, ringState, devices, capabilities, blocked, showHeard, speaking, revision];
 }
 
 class EngineCubit extends Cubit<EngineState> {
@@ -64,10 +60,8 @@ class EngineCubit extends Cubit<EngineState> {
         devices: engine.devices,
         capabilities: engine.capabilities,
         blocked: engine.blocked,
-        glassesListening: engine.glassesListening,
         showHeard: engine.showHeard,
         speaking: engine.speaking,
-        linkText: engine.linkText,
         revision: state.revision + 1,
       ),
     );
