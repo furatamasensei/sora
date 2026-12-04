@@ -27,6 +27,17 @@
   in place: `rg -n patched "$LOCALAPPDATA/Pub/Cache/hosted/pub.dev/rinf-8.11.0/cargokit/gradle/plugin.gradle"` must
   match (original in `plugin.gradle.orig`; re-apply after `flutter pub get` re-extracts rinf or rinf is
   upgraded). Stop it and fix the patch if the log shows `Building hub for` anything but `aarch64-linux-android`.
+- **UI iteration workflow** (every UI change the owner is reviewing on the phone):
+  1. Keep the one `flutter run -d <phone>` attached; after each edit run `flutter analyze` on the touched files only,
+     then Dart MCP `hot_reload` (`hot_restart` when a reload is rejected or state/initState changed). The owner sees
+     the result right away; do not wait on anything else first.
+  2. Commit each accepted change on the feature branch right after the reload (one small Conventional Commit per
+     request). No push, no PR.
+  3. No tests while iterating: run the affected tests only when the owner says "test", then fix what fails.
+  4. Do not drive or screenshot the phone while the owner is using it; they review it themselves.
+  5. Do exactly what was asked, nothing extra. Report in a few lines what changed and that it is reloaded.
+  6. Reuse the app's shared looks (`lib/app/theme.dart`, `lib/core/widgets`, e.g. `GroupCard`, `bareField`,
+     `FadedScroll`) so pages stay consistent; a new shared look goes there, not into one screen.
 - Release APK, only when a release build itself is needed (otherwise `flutter run`). Test phone is arm64: build
   only arm64 — all three ABIs triples the Rust build time:
   `cd app/android && FLUTTER_ROOT='C:\Users\donny\dev\flutter' ./gradlew assembleRelease -Ptarget-platform=android-arm64
