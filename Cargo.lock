@@ -4056,6 +4056,8 @@ dependencies = [
  "num-integer",
  "num-traits",
  "once_cell",
+ "proc-macro2",
+ "quote",
  "rustfft",
  "rustix 1.1.6",
  "scopeguard",
@@ -4069,7 +4071,6 @@ dependencies = [
  "thiserror 2.0.21",
  "ureq",
  "zbus_utils",
- "zerocopy",
 ]
 
 [[package]]
