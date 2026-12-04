@@ -881,6 +881,93 @@ class _ComposerState extends State<_Composer> {
     _ => 'application/octet-stream',
   };
 
+  /// How far the tray's bottom slides under the pill.
+  static const _tuck = 24.0;
+
+  /// What used to grow the pill (command suggestions, the picked command, the attachment) in a narrower card stacked
+  /// above it: inset on both sides, one tone below the composer, its bottom tucked under the pill's top edge.
+  Widget _tray(BuildContext context, Attachment? a) {
+    final t = Theme.of(context);
+    final suggest = _suggestions.isNotEmpty;
+    return SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        // a Material, not a coloured box: the suggestions' ink shows on it
+        child: Material(
+          color: t.colorScheme.surfaceContainer,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: _tuck),
+            child: suggest
+                ? ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.only(top: 6),
+                      children: [
+                        for (final c in _suggestions)
+                          ListTile(
+                            dense: true,
+                            leading: Icon(c.icon, size: 20),
+                            title: Text('/${c.name}'),
+                            subtitle: Text(c.hint(context.l10n)),
+                            onTap: () => _pickCommand(c),
+                          ),
+                      ],
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (_command case final c?)
+                          InputChip(
+                            avatar: Icon(c.icon, size: 16),
+                            label: Text('/${c.name}'),
+                            onDeleted: () => setState(() => _command = null),
+                          ),
+                        if (a != null)
+                          a.isImage
+                              ? Stack(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Image.memory(
+                                        a.bytes,
+                                        height: 72,
+                                        width: 72,
+                                        fit: BoxFit.cover,
+                                        cacheHeight: 216,
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 2,
+                                      right: 2,
+                                      child: IconButton.filledTonal(
+                                        tooltip: context.l10n.chatRemoveAttachment,
+                                        visualDensity: VisualDensity.compact,
+                                        iconSize: 14,
+                                        icon: const Icon(TablerIcons.x),
+                                        onPressed: () => setState(() => _attached = null),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : _FileChip(a, onRemove: () => setState(() => _attached = null)),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -902,6 +989,15 @@ class _ComposerState extends State<_Composer> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _ListeningIndicator(voice: voice, writing: writing),
+                    // painted [_tuck] lower (outside the reveal, which clips) so the pill drawn after it covers its bottom
+                    Transform.translate(
+                      offset: const Offset(0, _tuck),
+                      child: _SmoothReveal(
+                        shown: !voice && (_suggestions.isNotEmpty || _command != null || a != null),
+                        axisAlignment: 1.0,
+                        child: _tray(context, a),
+                      ),
+                    ),
                     Container(
                       padding: const EdgeInsets.all(4), // the send button sits 8 dp from the edge on every side
                       decoration: BoxDecoration(
@@ -912,78 +1008,6 @@ class _ComposerState extends State<_Composer> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _SmoothReveal(
-                            shown: !voice && _suggestions.isNotEmpty,
-                            axisAlignment: 1.0,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxHeight: 280),
-                              child: ListView(
-                                shrinkWrap: true,
-                                padding: const EdgeInsets.only(top: 6),
-                                children: [
-                                  for (final c in _suggestions)
-                                    ListTile(
-                                      dense: true,
-                                      leading: Icon(c.icon, size: 20),
-                                      title: Text('/${c.name}'),
-                                      subtitle: Text(c.hint(context.l10n)),
-                                      onTap: () => _pickCommand(c),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          // the picked command above the field, like an attachment (in the row it squeezed the text)
-                          _SmoothReveal(
-                            shown: !voice && _command != null,
-                            axisAlignment: 1.0,
-                            child: _command == null
-                                ? null
-                                : Padding(
-                                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
-                                    child: InputChip(
-                                      avatar: Icon(_command!.icon, size: 16),
-                                      label: Text('/${_command!.name}'),
-                                      onDeleted: () => setState(() => _command = null),
-                                    ),
-                                  ),
-                          ),
-                          _SmoothReveal(
-                            shown: !voice && a != null,
-                            axisAlignment: 1.0,
-                            child: a == null
-                                ? null
-                                : Padding(
-                                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
-                                    child: a.isImage
-                                        ? Stack(
-                                            children: [
-                                              ClipRRect(
-                                                borderRadius: BorderRadius.circular(12),
-                                                child: Image.memory(
-                                                  a.bytes,
-                                                  height: 72,
-                                                  width: 72,
-                                                  fit: BoxFit.cover,
-                                                  cacheHeight: 216,
-                                                ),
-                                              ),
-                                              Positioned(
-                                                top: 2,
-                                                right: 2,
-                                                child: IconButton.filledTonal(
-                                                  tooltip: context.l10n.chatRemoveAttachment,
-                                                  visualDensity: VisualDensity.compact,
-                                                  iconSize: 14,
-                                                  icon: const Icon(TablerIcons.x),
-                                                  onPressed: () => setState(() => _attached = null),
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        : _FileChip(a, onRemove: () => setState(() => _attached = null)),
-                                  ),
-                          ),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
@@ -1051,6 +1075,7 @@ class _ComposerState extends State<_Composer> {
                                               style: t.textTheme.bodyLarge,
                                               decoration: const InputDecoration(
                                                 border: InputBorder.none,
+                                                filled: false,
                                                 isDense: true,
                                                 contentPadding: EdgeInsets.symmetric(vertical: 12),
                                               ),

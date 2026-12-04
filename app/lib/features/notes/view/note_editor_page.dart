@@ -171,7 +171,7 @@ class _EditorState extends State<_Editor> {
                     TextField(
                       controller: _title,
                       style: Theme.of(context).textTheme.titleLarge,
-                      decoration: InputDecoration(hintText: context.l10n.notesEditorTitle, border: InputBorder.none),
+                      decoration: InputDecoration(hintText: context.l10n.notesEditorTitle, border: InputBorder.none, filled: false),
                     ),
                     Expanded(
                       child: QuillEditor.basic(

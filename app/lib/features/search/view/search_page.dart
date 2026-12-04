@@ -74,7 +74,7 @@ class _SearchPageState extends State<SearchPage> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           onChanged: (v) => setState(() => _query = v),
-          decoration: InputDecoration(hintText: l10n.searchHint, border: InputBorder.none),
+          decoration: InputDecoration(hintText: l10n.searchHint, border: InputBorder.none, filled: false),
         ),
       ),
       body: q.isEmpty

@@ -603,4 +603,34 @@ void main() {
     await t.pump();
     expect(bridge.calls, contains('voice:false'));
   });
+
+  testWidgets('slash suggestions and a picked command sit in a card above the pill, which keeps its height', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final cubit = ChatCubit(bridge: FakeBridge(), events: const Stream<ChatEvent>.empty());
+    final engineCubit = EngineCubit(_FakeEngine()..push(_view(listen: 'idle', micLevel: 0)));
+    addTearDown(() async {
+      await cubit.close();
+      await engineCubit.close();
+    });
+    await pumpChat(t, cubit, engineCubit);
+    final pill = find.byWidgetPredicate(
+      (w) => w is Container && w.decoration is BoxDecoration && (w.decoration! as BoxDecoration).borderRadius == BorderRadius.circular(28),
+    );
+    final height = t.getSize(pill).height;
+
+    await t.enterText(find.byType(TextField), '/ca');
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('/catat'), findsOneWidget);
+    expect(t.getSize(pill).height, height, reason: 'the list does not grow the pill');
+    expect(t.getBottomLeft(find.text('/catat')).dy, lessThan(t.getTopLeft(pill).dy), reason: 'the list is above the pill');
+    expect(t.getSize(find.ancestor(of: find.text('/catat'), matching: find.byType(ListView))).width, lessThan(t.getSize(pill).width));
+
+    await t.tap(find.text('/catat'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byType(InputChip), findsOneWidget);
+    expect(t.getSize(pill).height, height, reason: 'the picked command does not grow the pill');
+    expect(t.getBottomLeft(find.byType(InputChip)).dy, lessThan(t.getTopLeft(pill).dy));
+  });
 }

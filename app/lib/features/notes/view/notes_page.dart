@@ -257,7 +257,7 @@ class _NotesViewState extends State<_NotesView> {
                       autofocus: true,
                       onChanged: _cubit.search,
                       textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(hintText: context.l10n.notesSearchHint, border: InputBorder.none),
+                      decoration: InputDecoration(hintText: context.l10n.notesSearchHint, border: InputBorder.none, filled: false),
                     )
                   : Text(path.lastOrNull?.value.title ?? context.l10n.notesTitle, key: ValueKey(s.folder)),
             ),

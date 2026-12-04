@@ -36,8 +36,90 @@ ThemeData _lines(ThemeData t) {
     dividerTheme: t.dividerTheme.copyWith(color: line),
     chipTheme: _chips(t.colorScheme),
     appBarTheme: _bar(t.scaffoldBackgroundColor),
+    inputDecorationTheme: _fields(t.colorScheme),
+    segmentedButtonTheme: _segments(t.colorScheme),
+    switchTheme: _switches(t.colorScheme),
+    checkboxTheme: _checkboxes(t.colorScheme),
+    dropdownMenuTheme: DropdownMenuThemeData(inputDecorationTheme: _fields(t.colorScheme), menuStyle: _menu(t.colorScheme)),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: t.colorScheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      inputDecorationTheme: _fields(t.colorScheme),
+    ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: t.colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      hourMinuteShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      dayPeriodShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      dayPeriodBorderSide: BorderSide.none,
+      inputDecorationTheme: _fields(t.colorScheme),
+    ),
   );
 }
+
+/// Form fields in the composer's look: its surface colour, round corners, no line at rest; a quiet ring shows focus
+/// and errors. Labels sit above the field (`LabeledField`), never floating inside it.
+InputDecorationTheme _fields(ColorScheme c) {
+  OutlineInputBorder ring(Color color, double width) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(20),
+    borderSide: width == 0 ? BorderSide.none : BorderSide(color: color, width: width),
+  );
+  return InputDecorationTheme(
+    filled: true,
+    fillColor: c.surfaceContainerHigh,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    floatingLabelBehavior: FloatingLabelBehavior.never,
+    hintStyle: TextStyle(color: c.onSurfaceVariant),
+    prefixIconColor: c.onSurfaceVariant,
+    suffixIconColor: c.onSurfaceVariant,
+    border: ring(c.primary, 0),
+    enabledBorder: ring(c.primary, 0),
+    disabledBorder: ring(c.primary, 0),
+    focusedBorder: ring(c.primary, 1.5),
+    errorBorder: ring(c.error, 1),
+    focusedErrorBorder: ring(c.error, 1.5),
+  );
+}
+
+/// Choices as one rounded track in the field colour; the picked one is filled, without a check mark (set
+/// `showSelectedIcon: false`) or lines between segments.
+SegmentedButtonThemeData _segments(ColorScheme c) => SegmentedButtonThemeData(
+  style: ButtonStyle(
+    shape: const WidgetStatePropertyAll(StadiumBorder()),
+    side: const WidgetStatePropertyAll(BorderSide.none),
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (s) => s.contains(WidgetState.selected) ? c.secondaryContainer : c.surfaceContainerHigh,
+    ),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (s) => s.contains(WidgetState.selected) ? c.onSecondaryContainer : c.onSurfaceVariant,
+    ),
+  ),
+);
+
+SwitchThemeData _switches(ColorScheme c) => SwitchThemeData(
+  trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+  trackColor: WidgetStateProperty.resolveWith(
+    (s) => s.contains(WidgetState.selected) ? c.primary : c.surfaceContainerHighest,
+  ),
+  thumbColor: WidgetStateProperty.resolveWith(
+    (s) => s.contains(WidgetState.selected) ? c.onPrimary : c.onSurfaceVariant,
+  ),
+);
+
+CheckboxThemeData _checkboxes(ColorScheme c) => CheckboxThemeData(
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+  side: BorderSide.none,
+  fillColor: WidgetStateProperty.resolveWith(
+    (s) => s.contains(WidgetState.selected) ? c.primary : c.surfaceContainerHighest,
+  ),
+);
+
+MenuStyle _menu(ColorScheme c) => MenuStyle(
+  backgroundColor: WidgetStatePropertyAll(c.surfaceContainerHigh),
+  surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+  shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+);
 
 /// How far content fades into the page at an edge (the chat's top and bottom, every page's bar).
 const fadeHeight = 40.0;
