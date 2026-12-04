@@ -21,6 +21,11 @@ String nativeText(AppLocalizations l10n, String codeOrText) {
       return date == null
           ? l10n.nativeErrorQuota
           : l10n.nativeErrorQuotaRefill(DateFormat.MMMMd(l10n.localeName).format(date));
+    case 'error.daily':
+      final date = DateTime.tryParse(arg(1));
+      return date == null
+          ? l10n.nativeErrorDaily
+          : l10n.nativeErrorDailyRefill(DateFormat.MMMMd(l10n.localeName).format(date));
     case 'listen.idle':
       return l10n.desktopListenIdle(arg(1));
     case 'listen.checking':

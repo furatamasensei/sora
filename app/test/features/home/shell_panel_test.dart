@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sora/features/subscription/data/subscription_repository.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/analytics.dart';
@@ -26,6 +27,12 @@ import 'package:sora/features/todo/data/todo_repository.dart';
 
 import '../chat/chat_cubit_test.dart' show FakeBridge;
 import 'home_layout_test.dart' show FakeEngine, size;
+
+/// The drawer's paid rows read the plan readout: nothing known yet.
+class _Subscription extends Mock implements SubscriptionRepository {
+  @override
+  final last = ValueNotifier<Quota?>(null);
+}
 
 class _App extends Mock implements AppCubit {}
 
@@ -92,6 +99,7 @@ Future<void> pumpApp(WidgetTester t) async {
     MultiRepositoryProvider(
       providers: [
         RepositoryProvider<Analytics>.value(value: const NoAnalytics()),
+        RepositoryProvider<SubscriptionRepository>.value(value: _Subscription()),
         RepositoryProvider<SessionsRepository>.value(value: sessions),
         RepositoryProvider<TodoRepository>.value(value: todo),
         RepositoryProvider<AgendaRepository>.value(value: agenda),

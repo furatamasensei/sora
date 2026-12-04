@@ -9,6 +9,7 @@ import '../features/assistant/bloc/engine_cubit.dart';
 import '../features/assistant/engine/engine_texts.dart';
 import '../features/desktop/desktop_chrome.dart';
 import '../features/update/update_gate.dart';
+import '../l10n/l10n.dart';
 import '../l10n/native_text.dart';
 import 'app_cubit.dart';
 import 'flutter_material.dart';
@@ -53,7 +54,7 @@ class _SoraAppState extends State<SoraApp> {
     super.initState();
     // a refused session anywhere (an old token after a server update) is renewed with no UI when possible
     s.api.onUnauthorized = () => unawaited(_app.sessionRefused());
-    // no active subscription → the subscribe screen; the period's quota used up → said once, plainly
+    // a past-due (refunded, on hold) account → the plans screen; the period's quota used up → said once, plainly
     s.api.onUnsubscribed = () {
       s.analytics.event('refused', {'reason': 'subscription'});
       _app.unsubscribed();
@@ -61,6 +62,19 @@ class _SoraAppState extends State<SoraApp> {
     s.api.onQuota = (reset) {
       s.analytics.event('refused', {'reason': 'quota'});
       _messenger.currentState?.showSnackBar(SnackBar(content: Text(nativeText(engineTexts, 'error.quota|${reset ?? ''}'))));
+    };
+    // a Free account's day is over: said plainly, with the way to the plans
+    s.api.onDailyLimit = (reset, kind) {
+      s.analytics.event('refused', {'reason': 'daily_limit'});
+      final sheet = _messenger.currentState;
+      final context = sheet?.context;
+      if (sheet == null || context == null) return;
+      sheet.showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.planDailyLimitBody),
+          action: SnackBarAction(label: context.l10n.planSeePlans, onPressed: () => _router.go('/plan')),
+        ),
+      );
     };
     _app.start();
   }

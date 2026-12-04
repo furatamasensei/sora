@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/analytics.dart';
+import '../core/model_choice.dart';
 import '../features/agenda/data/agenda_repository.dart';
 import '../features/assistant/engine/engine.dart';
 import '../features/automations/data/automations_repository.dart';
@@ -31,7 +32,7 @@ enum AppPhase {
   /// The account was already set up on another device: its settings are applied (no onboarding).
   syncing,
 
-  /// Signed in, but the account has no active subscription: only the subscribe screen.
+  /// Signed in, but the account's subscription is past due or refunded: only the plans screen reopens it.
   subscribe,
   onboarding,
   ready,
@@ -141,6 +142,8 @@ class AppCubit extends Cubit<AppState> {
   Map<String, Object?>? _synced;
 
   Future<void> start() async {
+    // before the engine starts, so this device's model goes into its config
+    await loadModelChoice();
     final t = await _auth.savedSession();
     if (t == null) return emit(state.copyWith(phase: AppPhase.signedOut, session: () => null));
     await _signedIn(t);
@@ -157,18 +160,16 @@ class AppCubit extends Cubit<AppState> {
   Future<void> _signedIn(String token, {bool login = false}) async {
     emit(state.copyWith(session: () => token));
     unawaited(_auth.profile().then((p) => isClosed ? null : emit(state.copyWith(profile: () => p))));
-    // no reply (offline) opens the app: the server still refuses every call of an unpaid account
+    // no reply (offline) opens the app: nothing is lost, Free works and a past-due account is refused by the server
     final quota = await _subscription?.quota();
     _analytics.user('platform', platformName);
     if (quota != null) {
       _analytics.user('subscribed', quota.active ? 'yes' : 'no');
       if (quota.reset != null) _analytics.user('quota_used', quotaBand(quota.percent));
     }
-    if (quota?.active == false) {
-      // the subscribe page opens with its providers and prices already read
-      unawaited(_subscription?.payments() ?? Future.value(null));
-      return emit(state.copyWith(phase: AppPhase.subscribe));
-    }
+    // Free is a plan: only a past-due account is sent to the plans page, and either way its prices are read first
+    unawaited(_subscription?.payments() ?? Future.value(null));
+    if (quota?.active == false) return emit(state.copyWith(phase: AppPhase.subscribe));
     if (_engine.started) {
       // signed in again while Sora runs: just the new session for every AI call
       _engine.session(token);

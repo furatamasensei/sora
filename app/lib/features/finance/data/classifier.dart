@@ -3,7 +3,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import '../../../core/config.dart';
+import '../../../core/model_choice.dart';
 import '../../../core/network/api_client.dart';
 import 'categories.dart';
 import 'txn.dart';
@@ -24,7 +24,7 @@ class Classifier {
       'POST',
       '/v1/openrouter/chat/completions',
       body: {
-        'model': soraModel,
+        'model': modelChoice.value,
         'max_tokens': maxTokens,
         'temperature': 0,
         'messages': [

@@ -16,12 +16,26 @@ Google accounts and cannot be done from code. Do them in order; each says what t
 3. Enrol in the 15% service fee tier: Play Console → Associated developer accounts (Account Group) → accept the
    15% terms. Auto-renewing subscriptions are 15% for Indonesian buyers either way; the tier also covers one-time purchases.
 
-## 3. The subscription product
-Monetize → Products → Subscriptions → Create:
-- Product ID: `sora_bulanan` (the app and server use exactly this id).
-- One base plan, auto-renewing, monthly, price USD 20 with local taxes added on top (let Play set the IDR price).
-- Grace period: on (the server treats `IN_GRACE_PERIOD` as active). Account hold: on.
-- No free trial unless you want one (the server only reads the state Google reports).
+## 3. The subscription products (four plans, specs/024-subscription-tiers)
+
+One Play subscription per paid plan; the app sells them by id and the server maps each id to a tier
+(`PLAY_PRODUCT_PRO`, `PLAY_PRODUCT_MAX`, `PLAY_PRODUCT_ULTRA`). Monetize → Products → Subscriptions → Create,
+three times:
+
+| Plan | Product ID | Price | Play's own quota on the server (QUOTA_USD × price/pro) |
+| --- | --- | --- | --- |
+| Pro (the plan that existed) | `sora_bulanan` | the current price (USD 20 shown here; `DODO_PLAN_USD` defaults to 10 for the external checkout) | × 1 |
+| Max | `sora_max` | USD 100 | × 10 |
+| Ultra | `sora_ultra` | USD 200 | × 20 |
+
+For each product:
+1. One base plan, auto-renewing, monthly, the price above with local taxes added on top (let Play set the IDR price).
+2. Grace period: on (the server treats `IN_GRACE_PERIOD` as active). Account hold: on.
+3. No free trial unless you want one (the server only reads the state Google reports).
+
+Upgrades and downgrades are Play's own plan changes on the same subscription; the server reads whichever product
+Google reports on the purchase, so no extra step is needed. A downgrade takes effect at the period end, as Play
+schedules it.
 
 ## 4. Testing
 1. Setup → License testing: add the testers' Google accounts.
@@ -47,10 +61,23 @@ Monetize → Products → Subscriptions → Create:
 5. Server env: `RTDN_AUDIENCE=https://<server>/play/rtdn`, `RTDN_PUSH_SA=<push service account email>`.
 
 ## 7. Server environment before deploying
-- `FREE_SUBS`: the team's account `sub`s (comma-separated), so the team is not locked out when the gate goes live.
-  A `sub` is the `sub` claim of the account's session token.
-- `QUOTA_USD`: AI budget per account per subscription period; set to `8` (code default `10`). At USD 20: $17 after
-  Play's 15%. Priced past every free tier (2026-12-02, 10 accounts): Azure always on with no free grant $23.65, Neon Launch
-  0.25 CU always on $19.35, Worker Paid $5, .app domain $1.18 = $4.92 per account; ($17 / 1.3) − $4.92 = $8.16 keeps
-  30% profit on cost. More accounts raise the margin; 3 Azure replicas ($70.96) need ~20 accounts for the same 30%.
-- The gate is live as soon as this server deploys: every account outside `FREE_SUBS` needs a subscription.
+- `FREE_SUBS`: the team's account `sub`s (comma-separated). They keep every feature and no quota is counted; a `sub`
+  is the `sub` claim of the account's session token.
+- `QUOTA_USD`: the Pro plan's AI budget per period (code default `10`); Max carries 10× it and Ultra 20×, in the same
+  ratio as the prices. Set it to `8` (see the cost note below).
+- Plans and prices: `TIER_MAX_USD` (default 100), `TIER_ULTRA_USD` (default 200), `PLAY_PRODUCT_PRO`
+  (`sora_bulanan`), `PLAY_PRODUCT_MAX` (`sora_max`), `PLAY_PRODUCT_ULTRA` (`sora_ultra`),
+  `XENDIT_PLAN_IDR` (Pro, 165000), `XENDIT_MAX_PLAN_IDR` (1650000), `XENDIT_ULTRA_PLAN_IDR` (3300000),
+  `DODO_PRODUCT_ID` (Pro), `DODO_MAX_PRODUCT_ID`, `DODO_ULTRA_PRODUCT_ID` (create the three products in Dodo's
+  sandbox and the three recurring plans in Xendit).
+- The Free plan: `FREE_MODEL` (default `meta-llama/llama-3.3-70b-instruct:free`, an OpenRouter `:free` model that
+  costs nothing), `FREE_MESSAGES_PER_DAY` (30), `FREE_AUDIO_MINUTES_PER_DAY` (10).
+- `STRONG_MODELS`: comma-separated extra models Max and Ultra may pick (default
+  `anthropic/claude-sonnet-5.5`). The server rewrites every request to a model the plan pays for, so a Free account
+  can never spend on a paid model.
+- Free accounts need no subscription anywhere: any account without a paid period is on the Free plan. Only a
+  past-due (on hold) or refunded subscription still locks the app, and buying is open to it.
+- Cost note: at USD 20 per Pro, $17 after Play's 15%. Priced past every free tier (2026-12-02, 10 accounts): Azure
+  always on with no free grant $23.65, Neon Launch 0.25 CU always on $19.35, Worker Paid $5, .app domain $1.18 =
+  $4.92 per account; ($17 / 1.3) − $4.92 = $8.16 keeps 30% profit on cost. More accounts raise the margin; 3 Azure
+  replicas ($70.96) need ~20 accounts for the same 30%.

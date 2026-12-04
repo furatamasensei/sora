@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sora/core/network/api_client.dart';
@@ -33,12 +32,16 @@ class FakeStore implements SubscriptionStore {
   @override
   Stream<StorePurchase> get purchases => _purchases.stream;
   @override
-  Future<String?> price() async => 'Rp165.000';
+  Future<String?> price(String productId) async => productId == storeProductMax ? 'Rp1.650.000' : 'Rp165.000';
   @override
-  Future<bool> buy(String accountId) async {
+  Future<bool> buy(String accountId, String productId) async {
     buyer = accountId;
+    boughtProduct = productId;
     return true;
   }
+
+  /// The product the last buy() opened.
+  String? boughtProduct;
 
   @override
   Future<bool> restore() async {
@@ -59,7 +62,7 @@ void main() {
     opened = 0;
     when(() => repo.accountId()).thenAnswer((_) async => 'acc');
     when(() => repo.payments()).thenAnswer((_) async => null);
-    when(() => repo.lastPayments).thenReturn(ValueNotifier<PaymentOptions?>(null)); // nothing cached yet
+    when(() => repo.lastPayments).thenReturn(ValueNotifier(null));
   });
 
   PaymentOptions providers({bool xendit = true, bool dodo = true}) => PaymentOptions(
@@ -169,10 +172,10 @@ void main() {
     var openedUrl = '';
     var calls = 0;
     when(() => repo.payments()).thenAnswer((_) async => providers());
-    when(() => repo.checkoutSubscription('dodo')).thenAnswer((_) async => const Checkout(url: 'https://dodo.test/x'));
+    when(() => repo.checkoutSubscription('dodo', tier: 'pro')).thenAnswer((_) async => const Checkout(url: 'https://dodo.test/x'));
     when(() => repo.quota()).thenAnswer((_) async {
       calls++;
-      return Quota(active: calls > 1, percent: 0);
+      return Quota(active: true, percent: 0, tier: calls > 1 ? 'pro' : 'free');
     });
     final c = SubscribeCubit(
       repo,
@@ -195,12 +198,12 @@ void main() {
 
   test('desktop: a browser that will not open, or a refused checkout, says why', () async {
     when(() => repo.payments()).thenAnswer((_) async => providers());
-    when(() => repo.checkoutSubscription('xendit')).thenAnswer((_) async => const Checkout(url: 'https://x.test'));
+    when(() => repo.checkoutSubscription('xendit', tier: 'pro')).thenAnswer((_) async => const Checkout(url: 'https://x.test'));
     final closed = SubscribeCubit(repo, null, onActive: () async => opened++, openUrl: (_) async => false);
     await closed.load(language: 'id');
     await closed.buy();
     expect(closed.state.error, SubscribeError.browser);
-    when(() => repo.checkoutSubscription('xendit')).thenThrow(const SubscriptionError(ApiResponse(409, {'code': 'already_active'})));
+    when(() => repo.checkoutSubscription('xendit', tier: 'pro')).thenThrow(const SubscriptionError(ApiResponse(409, {'code': 'already_active'})));
     final refused = SubscribeCubit(repo, null, onActive: () async => opened++, openUrl: (_) async => true);
     await refused.load(language: 'id');
     await refused.buy();
@@ -217,4 +220,37 @@ void main() {
     await c.check();
     expect(opened, 1);
   });
-}
+test('choosing Max buys that plan: Play product on a phone, the tier on a computer', () async {
+    const plans = [
+      TierOffer(id: 'free', usd: 0, idr: 0, play: ''),
+      TierOffer(id: 'pro', usd: 10, idr: 165000, play: storeProductPro),
+      TierOffer(id: 'max', usd: 100, idr: 1650000, play: storeProductMax),
+      TierOffer(id: 'ultra', usd: 200, idr: 3300000, play: storeProductUltra),
+    ];
+    final options = PaymentOptions(
+      active: true,
+      source: null,
+      tier: 'pro',
+      xendit: const PaymentMethod(available: true, priceIdr: 165000),
+      dodo: const PaymentMethod(available: true, priceUsd: 10),
+      packs: const [],
+      tiers: plans,
+    );
+    final phone = cubit();
+    await phone.load();
+    expect(phone.state.tier, 'pro');
+    await phone.selectTier('max');
+    expect(phone.state.price, 'Rp1.650.000');
+    await phone.buy();
+    expect(store.boughtProduct, storeProductMax);
+
+    when(() => repo.payments()).thenAnswer((_) async => options);
+    when(() => repo.checkoutSubscription('xendit', tier: 'max'))
+        .thenAnswer((_) async => const Checkout(url: 'https://x.test'));
+    final computer = SubscribeCubit(repo, null, onActive: () async {}, openUrl: (_) async => true);
+    await computer.load(language: 'id');
+    expect(computer.state.tier, 'pro', reason: 'the current plan first');
+    await computer.selectTier('max');
+    await computer.buy();
+    expect(computer.state.tier, 'max');
+  });}

@@ -2,7 +2,7 @@
 // for the drawer's list, and the team-readable feedback on a reply.
 import 'dart:io';
 
-import '../../../core/config.dart';
+import '../../../core/model_choice.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/paging.dart';
 
@@ -119,7 +119,7 @@ class SessionsRepository {
         'rating': rating,
         'question': question,
         'answer': answer,
-        'model': soraModel,
+        'model': modelChoice.value,
         'platform': Platform.operatingSystem,
       },
     );
