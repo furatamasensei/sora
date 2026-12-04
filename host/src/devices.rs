@@ -24,7 +24,7 @@ fn audio_names(input: bool) -> Vec<String> {
     let dev = if input { host.default_input_device() } else { host.default_output_device() };
     // a default with no usable format is a placeholder (a sound server with nothing behind it), not a device
     let usable = |d: &cpal::Device| if input { d.default_input_config().is_ok() } else { d.default_output_config().is_ok() };
-    dev.filter(usable).and_then(|d| d.name().ok()).into_iter().collect()
+    dev.filter(usable).map(|d| d.to_string()).into_iter().collect()
 }
 
 pub fn camera_names() -> Vec<String> {

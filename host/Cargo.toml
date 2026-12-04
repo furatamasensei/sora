@@ -6,8 +6,8 @@ description = "Sora on a computer: link to the glasses, presence, voice pipeline
 license = "AGPL-3.0-only"
 
 [dependencies]
-btleplug = "0.11"
-cpal = "0.15"
+btleplug = "0.13"
+cpal = "0.18"
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2"
@@ -19,7 +19,7 @@ protocol = { path = "../protocol" }
 serde_json = "1.0.154"
 serialport = { version = "4.10.1", default-features = false }
 tokio = { version = "1", features = ["rt", "time", "macros"] }
-tungstenite = "0.26"
+tungstenite = "0.30"
 ureq = { version = "3.5.2", features = ["json"] }
 whisper-rs = "0.16.0"
 sora-core = { path = "../core", features = ["ureq", "aec"] }
