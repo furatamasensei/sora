@@ -1,10 +1,11 @@
 // Archived conversations (stored with `archived: true`): opened, restored or deleted from here. Sora still reads
-// them through `sesi_lama`, and the drawer no longer lists them.
+// them through `sesi_lama`, and the drawer no longer lists them. A page at a time, like the drawer.
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/paging.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
@@ -20,24 +21,29 @@ class ArchivePage extends StatefulWidget {
 }
 
 class _ArchivePageState extends State<ArchivePage> {
+  late final SessionsRepository _repo = context.read<SessionsRepository>();
+
   /// Already-read archived conversations: the page draws its first frame from these, then the network refreshes it.
-  List<SessionSummary>? _list;
+  late final Paged<SessionSummary> _paged = Paged<SessionSummary>(
+    (cursor) => _repo.page(archived: true, cursor: cursor),
+    keyOf: (s) => s.id,
+  )..seed(_repo.pageSnapshot(archived: true) ?? const []);
 
   @override
   void initState() {
     super.initState();
-    _list = context.read<SessionsRepository>().archivedSnapshot;
-    _load();
+    _paged.more();
   }
 
-  Future<void> _load() async {
-    final list = await context.read<SessionsRepository>().list(archived: true);
-    if (mounted && list != null) setState(() => _list = list);
+  @override
+  void dispose() {
+    _paged.dispose();
+    super.dispose();
   }
 
   Future<void> _restore(SessionSummary s) async {
-    final ok = await context.read<SessionsRepository>().setArchived(s.id, false);
-    if (mounted && ok) await _load();
+    final ok = await _repo.setArchived(s.id, false);
+    if (mounted && ok) _paged.keepWhere((x) => x.id != s.id);
   }
 
   Future<void> _delete(SessionSummary s) async {
@@ -51,14 +57,14 @@ class _ArchivePageState extends State<ArchivePage> {
     );
     if (!yes || !mounted) return;
     final chat = context.read<ChatCubit>();
-    final ok = await context.read<SessionsRepository>().delete(s.id);
+    final ok = await _repo.delete(s.id);
     if (!mounted) return;
     if (!ok) {
       toast(context, context.l10n.chatSessionActionFailed);
       return;
     }
     if (chat.state.session == s.id) chat.newChat();
-    await _load();
+    _paged.keepWhere((x) => x.id != s.id);
   }
 
   void _open(SessionSummary s) {
@@ -68,46 +74,53 @@ class _ArchivePageState extends State<ArchivePage> {
 
   @override
   Widget build(BuildContext context) {
-    final list = _list;
     final t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.chatSessionArchive)),
       body: Readable(
-        child: list == null || list.isEmpty
-            ? Center(
-                child: Text(
-                  context.l10n.chatSessionArchiveEmpty,
-                  style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                ),
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                itemCount: list.length,
-                itemBuilder: (context, i) {
-                  final s = list[i];
-                  return ListTile(
-                    leading: const Icon(TablerIcons.archive),
-                    title: Text(s.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(groupOf(s.updated, DateTime.now(), context.l10n)),
-                    onTap: () => _open(s),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: context.l10n.chatSessionRestore,
-                          icon: const Icon(TablerIcons.restore),
-                          onPressed: () => _restore(s),
+        child: RefreshIndicator(
+          onRefresh: _paged.refresh,
+          child: ListenableBuilder(
+            listenable: _paged,
+            builder: (context, _) => _paged.items.isEmpty && !_paged.loading
+                ? ListView(
+                    children: [
+                      const SizedBox(height: 80),
+                      Center(
+                        child: Text(
+                          context.l10n.chatSessionArchiveEmpty,
+                          style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                         ),
-                        IconButton(
-                          tooltip: context.l10n.chatSessionDelete,
-                          icon: Icon(TablerIcons.trash, color: t.colorScheme.error),
-                          onPressed: () => _delete(s),
-                        ),
-                      ],
+                      ),
+                    ],
+                  )
+                : PagedListView<SessionSummary>(
+                    paged: _paged,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                    itemBuilder: (context, s, _) => ListTile(
+                      leading: const Icon(TablerIcons.archive),
+                      title: Text(s.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(groupOf(s.updated, DateTime.now(), context.l10n)),
+                      onTap: () => _open(s),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: context.l10n.chatSessionRestore,
+                            icon: const Icon(TablerIcons.restore),
+                            onPressed: () => _restore(s),
+                          ),
+                          IconButton(
+                            tooltip: context.l10n.chatSessionDelete,
+                            icon: Icon(TablerIcons.trash, color: t.colorScheme.error),
+                            onPressed: () => _delete(s),
+                          ),
+                        ],
+                      ),
                     ),
-                  );
-                },
-              ),
+                  ),
+          ),
+        ),
       ),
     );
   }

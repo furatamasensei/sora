@@ -1,19 +1,18 @@
 //! Owner voice check ("Voice Match"), the parts every device shares: WeSpeaker features (Kaldi fbank),
 //! the 1.5 s parts an utterance is judged in, voiceprints and enrollment. Running the model itself is
-//! the platform's [`Embed`] (ONNX Runtime on computers, tract on phones); the glasses compute the
-//! features and let a linked phone run the model.
+//! the platform's [`Embed`] (ONNX Runtime on computers, tract on phones).
 
 pub const MELS: usize = 80;
 const WIN: usize = 400; // 25 ms
 const HOP: usize = 160; // 10 ms
 const NFFT: usize = 512;
 /// Longer clips add little to the voiceprint but cost CPU.
-const MAX_SAMPLES: usize = protocol::MIC_RATE as usize * 6;
+const MAX_SAMPLES: usize = crate::pcm::MIC_RATE as usize * 6;
 /// Fewer frames than this (0.4 s) give no usable voiceprint.
 pub const MIN_FRAMES: usize = 40;
 /// Window for checking who is speaking: long enough for a stable voiceprint, short enough that a
 /// second voice in the same utterance gets its own window.
-pub const PART: usize = protocol::MIC_RATE as usize * 3 / 2;
+pub const PART: usize = crate::pcm::MIC_RATE as usize * 3 / 2;
 
 pub const ENROLL_TAKES: usize = 5;
 
@@ -121,7 +120,7 @@ pub fn features(pcm: &[i16]) -> (Vec<f32>, usize) {
     (f, n)
 }
 
-/// Features as bytes for a slow link (glasses -> phone over Bluetooth): 0.1 steps, ±12.7. After mean
+/// Features as bytes for the account (a compact voiceprint): 0.1 steps, ±12.7. After mean
 /// normalisation the values sit within about ±10.
 pub fn quantize(f: &[f32]) -> Vec<u8> {
     f.iter().map(|v| (v * 10.0).round().clamp(-127.0, 127.0) as i8 as u8).collect()
@@ -164,8 +163,7 @@ impl Voiceprint {
         Self { emb: mean(None), threshold: (worst - 0.2).clamp(0.35, 0.6) }
     }
 
-    /// 4 decimals (cosines don't move): ~2 KB, under the glasses' 4000-byte NVS string limit and quick
-    /// over Bluetooth (full f32 precision made 4.6 KB: "ESP_ERR_NVS_VALUE_TOO_LONG").
+    /// 4 decimals (cosines don't move): ~2 KB, quick to send and store (f32 precision made 4.6 KB).
     pub fn to_json(&self) -> String {
         let emb: Vec<String> = self.emb.iter().map(|x| format!("{x:.4}")).collect();
         format!("{{\"emb\":[{}],\"threshold\":{:.4}}}", emb.join(","), self.threshold)
@@ -230,14 +228,14 @@ fn mean_normalize(f: &mut [f32], frames: usize) {
 /// Triangular mel filters on Kaldi's mel scale, 20 Hz .. Nyquist, as sparse (fft bin, weight) lists.
 fn mel_bank() -> Vec<Vec<(usize, f32)>> {
     let mel = |f: f32| 1127.0 * (1.0 + f / 700.0).ln();
-    let (lo, hi) = (mel(20.0), mel(protocol::MIC_RATE as f32 / 2.0));
+    let (lo, hi) = (mel(20.0), mel(crate::pcm::MIC_RATE as f32 / 2.0));
     let step = (hi - lo) / (MELS + 1) as f32;
     (0..MELS)
         .map(|m| {
             let (l, c, r) = (lo + m as f32 * step, lo + (m + 1) as f32 * step, lo + (m + 2) as f32 * step);
             (0..NFFT / 2)
                 .filter_map(|k| {
-                    let f = mel(k as f32 * protocol::MIC_RATE as f32 / NFFT as f32);
+                    let f = mel(k as f32 * crate::pcm::MIC_RATE as f32 / NFFT as f32);
                     let w = if f > l && f <= c { (f - l) / (c - l) } else if f > c && f < r { (r - f) / (r - c) } else { 0.0 };
                     (w > 0.0).then_some((k, w))
                 })

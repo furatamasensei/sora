@@ -7,6 +7,7 @@ import 'package:sora/features/auth/data/auth_repository.dart';
 import 'package:sora/features/auth/data/profile.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
 
 import '../support/recording_analytics.dart';
@@ -24,7 +25,11 @@ class MockNotes extends Mock implements NotesRepository {}
 
 class MockEngine extends Mock implements Engine {}
 
-class MockSubscription extends Mock implements SubscriptionRepository {}
+class MockSubscription extends Mock implements SubscriptionRepository {
+  // a locked account prefetches the subscribe page's options: none here
+  @override
+  Future<PaymentOptions?> payments() async => null;
+}
 
 class MemFlag implements OnboardingFlag {
   MemFlag(this._done);
@@ -62,6 +67,7 @@ void main() {
   }
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({}); // start() reads the saved model choice
     auth = MockAuth();
     settings = MockSettings();
     todo = MockTodo();

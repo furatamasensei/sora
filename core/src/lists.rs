@@ -1,8 +1,8 @@
 //! The user's lists (`daftar`: shopping, notes, to-do… in any language), kept on the device and, when the device
 //! talks to the Sorarin server, synced with the account (`/notes`, sealed there) so every device sees the same.
 //!
-//! Locally all lists live under one key as `{name: [items]}`: the glasses' NVS keys are 15 bytes at most, so a key
-//! per list name (any script, any length) would not fit. Lists that changed while offline are named under
+//! Locally all lists live under one key as `{name: [items]}`: the device store's keys are 15 bytes at most, so a
+//! key per list name (any script, any length) would not fit. Lists that changed while offline are named under
 //! [`PENDING`] and sent up before the next read, so a newer copy on the server never overwrites them, nor they it.
 use crate::config::Config;
 use crate::{Host, Http};
@@ -17,8 +17,8 @@ pub const INBOX: &str = "_inbox";
 pub const MAIN: &str = "to-do utama";
 const PENDING: &str = "daftar_pending";
 
-/// The account's lists on the Sorarin server, when this device talks to it (signed-in phone, paired glasses: the
-/// session or device token is the provider key). With its own provider keys a device keeps its lists to itself.
+/// The account's lists on the Sorarin server, when this device talks to it (signed in: the session token is the
+/// provider key). With its own provider keys a device keeps its lists to itself.
 pub fn notes_url(cfg: &Config) -> Option<String> {
     cfg.llm.url.starts_with(crate::pairing::SERVER).then(|| format!("{}/notes", crate::pairing::SERVER))
 }
@@ -59,7 +59,7 @@ impl NotesSync<'_> {
     }
 
     /// The account's settings next to `/notes` (tag colours `todo_tags`, the lists' own `todo_meta`), `{}` when it
-    /// has none yet; None when this device may not read them (glasses) or the server is out of reach.
+    /// has none yet; None when the server is out of reach.
     fn settings(&self) -> Option<Map<String, Value>> {
         match self.send(&self.settings_url(), "GET", None) {
             Ok((200, b)) => serde_json::from_slice(&b).ok(),
@@ -1067,19 +1067,17 @@ mod tests {
         assert_eq!(r["past_due"], json!(["a"]));
     }
 
-    /// `/notes` and `/settings` of one account, merged per key like the Sorarin server; `glasses` gets 401 on settings.
+    /// `/notes` and `/settings` of one account, merged per key like the Sorarin server.
     #[derive(Default)]
     struct Account {
         notes: Mutex<Lists>,
         settings: Mutex<Lists>,
-        glasses: bool,
     }
 
     impl Http for Account {
         fn send(&self, method: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
             let store = match url {
                 "https://srv/notes" => &self.notes,
-                "https://srv/settings" if self.glasses => return Ok((401, b"{}".to_vec())),
                 "https://srv/settings" => &self.settings,
                 _ => panic!("{url}"),
             };
@@ -1126,17 +1124,6 @@ mod tests {
         assert_eq!(srv.settings.lock().unwrap()["todo_meta"]["proyek"]["tags"], json!(["lama"]));
         assert_eq!(srv.settings.lock().unwrap()["voiceprint"], json!("VP"), "other settings stay");
         assert!(run_args(s, &h, &json!({"action": "delete_tag", "tag": "nope"})).is_err());
-    }
-
-    #[test]
-    fn glasses_tag_tasks_but_leave_colours_to_the_phone() {
-        let srv = Account { glasses: true, ..Default::default() };
-        let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok", tz_offset: 7 * 3600, skip_calendar_sync: false });
-        let h = FakeHost::default();
-        let r = v(run_args(s, &h, &json!({"action": "add", "list": "todo", "items": [{"text": "Rapat", "tags": ["kerja"]}]})));
-        assert_eq!(srv.notes.lock().unwrap()["todo"][0]["tags"], json!(["kerja"]));
-        assert!(r.get("new_tags").is_none());
-        assert!(run_args(s, &h, &json!({"action": "color_tag", "tag": "kerja", "color": "blue"})).unwrap_err().contains("phone"));
     }
 
     #[test]
@@ -1191,14 +1178,14 @@ mod tests {
         let run = |a: &str, l: &str, i: &str| run(None, &h, a, l, i, "");
         run("add", "買い物リスト", "牛乳").unwrap();
         run("add", "to-do", "call mom").unwrap();
-        run("add", "catatan", "ide: kacamata").unwrap();
+        run("add", "catatan", "ide: produk").unwrap();
         assert_eq!(v(run("all_lists", "", ""))["lists"], json!({"買い物リスト": 1, "to-do": 1, "catatan": 1}));
         run("clear", "to-do", "").unwrap();
         run("delete_list", "catatan", "").unwrap();
         assert_eq!(v(run("all_lists", "", ""))["lists"], json!({"買い物リスト": 1}), "empty and deleted lists are not listed");
         assert_eq!(v(run("show", "買い物リスト", ""))["items"], json!(["牛乳"]));
         let keys: Vec<String> = h.kv.lock().unwrap().keys().cloned().collect();
-        assert!(keys.iter().all(|k| k.len() <= 15 && k.is_ascii()), "fits the glasses' NVS keys: {keys:?}");
+        assert!(keys.iter().all(|k| k.len() <= 15 && k.is_ascii()), "short ASCII keys keep the store portable: {keys:?}");
     }
 
     /// The Sorarin server's `/notes`: one object merged per key; `down` makes every call fail.
@@ -1232,16 +1219,16 @@ mod tests {
     fn lists_follow_the_account_across_devices() {
         let srv = NotesServer::default();
         let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok", tz_offset: 7 * 3600, skip_calendar_sync: false });
-        let (glasses, phone) = (FakeHost::default(), FakeHost::default());
-        run(s, &glasses, "add", "belanja", "susu", "").unwrap();
+        let (laptop, phone) = (FakeHost::default(), FakeHost::default());
+        run(s, &laptop, "add", "belanja", "susu", "").unwrap();
         assert_eq!(v(run(s, &phone, "show", "belanja", "", ""))["items"], json!(["susu"]));
         run(s, &phone, "add", "belanja", "telur", "").unwrap();
-        // the glasses' older copy must not overwrite the phone's change
-        assert_eq!(v(run(s, &glasses, "show", "belanja", "", ""))["items"], json!(["susu", "telur"]));
-        run(s, &glasses, "update", "belanja", "2", "telur ayam").unwrap();
+        // the laptop's older copy must not overwrite the phone's change
+        assert_eq!(v(run(s, &laptop, "show", "belanja", "", ""))["items"], json!(["susu", "telur"]));
+        run(s, &laptop, "update", "belanja", "2", "telur ayam").unwrap();
         run(s, &phone, "add", "todo", "bayar listrik", "").unwrap();
-        assert_eq!(v(run(s, &glasses, "all_lists", "", "", ""))["lists"], json!({"belanja": 2, "todo": 1}));
-        run(s, &glasses, "delete_list", "todo", "", "").unwrap();
+        assert_eq!(v(run(s, &laptop, "all_lists", "", "", ""))["lists"], json!({"belanja": 2, "todo": 1}));
+        run(s, &laptop, "delete_list", "todo", "", "").unwrap();
         assert_eq!(v(run(s, &phone, "all_lists", "", "", ""))["lists"], json!({"belanja": 2}));
         assert_eq!(
             srv.notes.lock().unwrap()["belanja"],
@@ -1256,18 +1243,18 @@ mod tests {
     fn offline_changes_are_kept_and_sent_later() {
         let srv = NotesServer::default();
         let s = Some(NotesSync { http: &srv, url: "https://srv/notes", key: "tok", tz_offset: 7 * 3600, skip_calendar_sync: false });
-        let (glasses, phone) = (FakeHost::default(), FakeHost::default());
-        run(s, &glasses, "add", "belanja", "susu", "").unwrap();
+        let (laptop, phone) = (FakeHost::default(), FakeHost::default());
+        run(s, &laptop, "add", "belanja", "susu", "").unwrap();
         srv.down.store(true, Ordering::Relaxed);
-        let r = v(run(s, &glasses, "add", "belanja", "telur", ""));
+        let r = v(run(s, &laptop, "add", "belanja", "telur", ""));
         assert_eq!(r["synced"], json!(false));
-        assert_eq!(v(run(s, &glasses, "show", "belanja", "", ""))["items"], json!(["susu", "telur"]), "offline: this device's copy");
+        assert_eq!(v(run(s, &laptop, "show", "belanja", "", ""))["items"], json!(["susu", "telur"]), "offline: this device's copy");
         srv.down.store(false, Ordering::Relaxed);
         run(s, &phone, "add", "todo", "x", "").unwrap();
         // back online: the pending list goes up before anything comes down, so "telur" is not lost
-        assert_eq!(v(run(s, &glasses, "show", "belanja", "", ""))["items"], json!(["susu", "telur"]));
+        assert_eq!(v(run(s, &laptop, "show", "belanja", "", ""))["items"], json!(["susu", "telur"]));
         assert_eq!(v(run(s, &phone, "show", "belanja", "", ""))["items"], json!(["susu", "telur"]));
-        assert_eq!(v(run(s, &glasses, "show", "todo", "", ""))["items"], json!(["x"]), "and the phone's list came down");
+        assert_eq!(v(run(s, &laptop, "show", "todo", "", ""))["items"], json!(["x"]), "and the phone's list came down");
     }
 
     #[test]

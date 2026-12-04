@@ -6,13 +6,8 @@ use serde::{Deserialize, Serialize};
 /// Everything the user can do in the desktop UI.
 #[derive(Deserialize, DartSignal)]
 pub enum UiCommand {
-    Connect { port: String },
-    Disconnect,
-    ResetBoard,
-    RefreshPorts,
     ClearNotice,
     SendText { text: String },
-    Typing,
     ResetChat,
     SetSpeak { on: bool },
     StartEnroll,
@@ -20,13 +15,7 @@ pub enum UiCommand {
     SetThreshold { value: f32 },
     /// The owner's voiceprint from the account (`Voiceprint::to_json`): used instead of recording it here.
     SetVoiceprint { json: String },
-    Look { secs: u32 },
     ReloadEnv,
-    WifiScan,
-    WifiConnect { ssid: String, password: String },
-    WifiDisconnect,
-    BleScan,
-    BleAdvertise { on: bool },
     /// Signed in: the session token as every provider's key (`sessionEnv` lines).
     Session { keys: String },
     /// Take the offered input instead of the default mic that hears nothing.
@@ -63,26 +52,6 @@ pub struct UiView {
     pub mics: Vec<String>,
     pub speakers: Vec<String>,
     pub cameras: Vec<String>,
-    /// Pairing progress from the glasses; a new `pair_seq` = a new message (same text may repeat).
-    pub pair_seq: u32,
-    pub pair_state: String,
-    pub pair_text: String,
-    pub ports: Vec<String>,
-    pub port: String,
-    pub connected: bool,
-    /// "off" (grey), "wait" (amber), "ok" (green) — for the status dot.
-    pub link_state: String,
-    pub link_text: String,
-    /// Phone companion linked to the glasses (as last reported by them).
-    pub phone_linked: bool,
-    pub presence_state: String,
-    pub presence_text: String,
-    /// Bluetooth signal of the glasses in dBm, when near.
-    pub presence_rssi: Option<f32>,
-    pub presence_hint: String,
-    pub info_text: String,
-    pub info_hint: String,
-    pub corrupt: u32,
     /// .env variables still missing; non-empty = assistant off.
     pub ai_missing: Vec<String>,
     pub env_path: String,
@@ -92,7 +61,6 @@ pub struct UiView {
     pub wake: String,
     pub providers: String,
     pub cost_text: String,
-    pub standalone: String,
     pub has_tts: bool,
     pub speak: bool,
     /// Owner voiceprint threshold, or negative = not enrolled (answers anyone).
@@ -102,18 +70,11 @@ pub struct UiView {
     pub enroll_total: u32,
     pub enroll_line: String,
     pub chat: Vec<ChatPiece>,
-    pub cam_awake: bool,
     pub mic_speaking: bool,
     pub mic_level: f32,
     pub mic_voice: f32,
     pub mic_rms: f32,
     pub wave: Vec<f32>,
-    pub aps: Vec<ApPiece>,
-    pub wifi_scanning: bool,
-    pub wifi_text: String,
-    pub ble: Vec<BlePiece>,
-    pub ble_scanning: bool,
-    pub ble_adv: bool,
     pub log: Vec<String>,
     pub notice: String,
     /// What speech-to-text heard last.
@@ -140,33 +101,10 @@ pub struct ChatPiece {
     pub photo: u32,
 }
 
-#[derive(Serialize, SignalPiece)]
-pub struct ApPiece {
-    pub ssid: String,
-    pub rssi: i32,
-    pub channel: u32,
-    pub auth: String,
-    pub bssid: String,
-}
-
-#[derive(Serialize, SignalPiece)]
-pub struct BlePiece {
-    pub addr: String,
-    pub name: String,
-    pub rssi: i32,
-}
-
 /// A photo shown in the chat; the JPEG is the binary part.
 #[derive(Serialize, RustSignalBinary)]
 pub struct PhotoBlob {
     pub id: u32,
-}
-
-/// Unpaired glasses' camera view (aiming at the pairing QR); the binary is `w`x`h` 8-bit gray.
-#[derive(Serialize, RustSignalBinary)]
-pub struct ScanBlob {
-    pub w: u32,
-    pub h: u32,
 }
 
 // ---------------- phone: Sora's own ear and brain (Android, native/hub/src/phone.rs) ----------------
@@ -179,8 +117,6 @@ pub enum PhoneCommand {
     Start { env: String, tools: String },
     /// Signed in again after the session ran out: the new token for every provider call.
     Session { token: String },
-    /// The phone listens only while it is the nearest brain (not linked to the glasses).
-    Ear { on: bool },
     /// The app is on screen (resumed); the mic closes while it isn't.
     Front { on: bool },
     ToolResult { id: u32, ok: bool, text: String },
@@ -190,8 +126,6 @@ pub enum PhoneCommand {
     /// The owner's voiceprint from the account (`Voiceprint::to_json`): used instead of recording it here.
     SetVoiceprint { json: String },
     SetSpeak { on: bool },
-    /// The glasses ask whether an utterance is the owner's: quantized features (base64) + voiceprint.
-    VerifyGlasses { id: u32, frames: u32, feats: String, voiceprint: String },
     /// The phone's assistant card (system gesture) opened or closed: while open the mic is on and Sora listens at once.
     Assist { on: bool },
     /// Typed in the assistant card or the chat: answered in text only, never spoken.
@@ -251,8 +185,6 @@ pub struct PhoneView {
     /// The last voice-setup take didn't count: "", "mismatch" (another line was heard) or "failed" (not
     /// transcribed: network, server, session).
     pub enroll_error: String,
-    /// Listening on the phone's own mic (not linked to the glasses, or recording the voice).
-    pub ear: bool,
     pub mic_speaking: bool,
     pub mic_level: f32,
     pub heard: String,
@@ -261,7 +193,7 @@ pub struct PhoneView {
     pub activity: String,
     pub reply: String,
     pub log: Vec<String>,
-    /// Other brains heard on the LAN lately ("laptop", "kacamata").
+    /// Other brains heard on the LAN lately ("laptop").
     pub lan_peers: Vec<String>,
     /// The server refused the session (expired or revoked): sign in again.
     pub signed_out: bool,
@@ -274,15 +206,6 @@ pub struct PhoneToolCall {
     pub id: u32,
     pub name: String,
     pub args: String,
-}
-
-/// Answer to `VerifyGlasses`: ok + similarity as text, or the error.
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
-#[derive(Serialize, RustSignal)]
-pub struct PhoneVerdict {
-    pub id: u32,
-    pub ok: bool,
-    pub text: String,
 }
 
 /// The owner's voiceprint was saved on this device (recorded or re-thresholded; `Voiceprint::to_json`, empty =

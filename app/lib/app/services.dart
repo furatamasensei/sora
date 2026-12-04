@@ -20,12 +20,12 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/google_auth.dart';
 import '../features/byok/data/byok_repository.dart';
 import '../features/calendar/data/calendar_repository.dart';
-import '../features/glasses/data/glasses_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
 import '../features/memory/data/memory_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/notes/data/notes_repository.dart';
+import '../features/referral/data/referral_repository.dart';
 import '../features/settings/data/settings_sync_repository.dart';
 import '../features/subscription/data/play_store.dart';
 import '../features/subscription/data/subscription_repository.dart';
@@ -44,11 +44,11 @@ class Services {
     required this.automations,
     required this.agenda,
     required this.notes,
+    required this.referral,
     required this.memory,
     required this.byok,
     required this.finance,
     required this.sessions,
-    required this.glasses,
     required this.sheets,
     required this.engine,
     required this.subscription,
@@ -78,11 +78,11 @@ class Services {
       agenda: AgendaRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       notes: NotesRepository(api),
+      referral: ReferralRepository(api),
       memory: MemoryRepository(api),
       byok: ByokRepository(api, subscription: subscription),
       finance: FinanceRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
-      glasses: GlassesRepository(api),
       sessions: SessionsRepository(api),
       sheets: SheetRepository(api),
       // the platform under the shared UI: Sora on the phone, or the hub on a computer
@@ -111,10 +111,10 @@ class Services {
   final AutomationsRepository automations;
   final AgendaRepository agenda;
   final NotesRepository notes;
+  final ReferralRepository referral;
   final MemoryRepository memory;
   final ByokRepository byok;
   final FinanceRepository finance;
-  final GlassesRepository glasses;
   final SessionsRepository sessions;
   final SheetRepository sheets;
   final Engine engine;

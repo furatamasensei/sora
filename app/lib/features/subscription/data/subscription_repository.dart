@@ -15,6 +15,7 @@ class Quota {
     this.dailyLeft,
     this.dailyReset,
     this.models = const [],
+    this.bonus = 0,
   });
   final bool active;
 
@@ -36,6 +37,9 @@ class Quota {
   /// The models this tier may run, first is the default.
   final List<String> models;
 
+  /// Referral +50% stacks active this period (specs/017-referral).
+  final int bonus;
+
   bool get paid => tier != 'free';
   bool get picksModel => tier == 'max' || tier == 'ultra';
 
@@ -56,6 +60,7 @@ class Quota {
       final List l => [for (final m in l) if (m is String) m],
       _ => const [],
     },
+    bonus: (j['bonus'] as num?)?.toInt() ?? 0,
   );
 }
 

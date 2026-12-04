@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../reminders/data/todo_reminders.dart';
 import 'todo_filter.dart';
 import 'todo_item.dart';
 
@@ -51,7 +52,11 @@ class TodoRepository {
     final r = await _api.get('/notes');
     if (!r.ok) return null;
     final lists = _parse(r.data);
-    if (!r.fromCache) _memory = lists;
+    if (!r.fromCache) {
+      _memory = lists;
+      // a due task's phone notification follows the server's copy, without opening the to-do page
+      unawaited(TodoReminders.sync(lists));
+    }
     return (lists: _copy(lists), stale: r.fromCache);
   }
 
@@ -93,6 +98,7 @@ class TodoRepository {
     final serverList = r.data is Map ? (r.data as Map)[name] : null;
     final saved = serverList is List ? [for (final i in serverList) TodoItem.fromJson(i)] : next;
     _memory = {...?_memory, name: saved};
+    unawaited(TodoReminders.sync(_memory!));
     return saved;
   }
 

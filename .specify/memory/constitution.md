@@ -23,12 +23,12 @@ Sorarin server with the session token. Per-account data on the server is sealed 
 Location, mic and screen are used only while needed, never held "just in case".
 Rationale: Sora hears and sees the owner's life; trust is the product.
 
-### IV. One Codebase, Three Devices
-Phone, laptop and glasses share the Rust core (`core`), the wire format (`protocol`) and the
-server. Behavior that exists on one device MUST be built in the shared layer (or mirrored with a
-note) rather than reinvented per device. A wire-format change MUST update every side that speaks it
-(firmware, host, phone) in the same change.
-Rationale: divergent copies are where the phone-only and glasses-only bugs come from.
+### IV. One Codebase, Two Devices
+Phone and laptop share the Rust core (`core`) and the server. Behavior that exists on one device
+MUST be built in the shared layer (or mirrored with a note) rather than reinvented per device. A
+change to a shared type MUST update every side that uses it (host, phone hub, app) in the same
+change.
+Rationale: divergent copies are where the phone-only bugs come from.
 
 ### V. Plain Indonesian for Users
 Everything a user reads or hears is Indonesian in everyday words. Errors are told plainly
@@ -59,4 +59,4 @@ hold the runtime detail. Amendments are made in a PR that updates this file with
 MAJOR for removing or redefining a principle, MINOR for a new principle or section, PATCH for
 wording. Every plan's Constitution Check MUST name any principle it bends and why.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 2.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-04

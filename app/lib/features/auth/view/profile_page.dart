@@ -37,6 +37,13 @@ class ProfilePage extends StatelessWidget {
             _Group(
               children: [
                 ListTile(
+                  leading: const Icon(TablerIcons.gift),
+                  title: Text(context.l10n.referralTitle),
+                  subtitle: Text(context.l10n.referralRowSubtitle),
+                  trailing: const Icon(TablerIcons.chevronRight),
+                  onTap: () => context.push('/referral'),
+                ),
+                ListTile(
                   leading: const Icon(TablerIcons.settings),
                   title: Text(context.l10n.authSettingsRow),
                   subtitle: Text(context.l10n.authSettingsRowSubtitle),

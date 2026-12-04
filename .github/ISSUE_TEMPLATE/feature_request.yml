@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest behaviour the assistant, app, firmware or web page does not have yet
+description: Suggest behaviour the assistant, app or web page does not have yet
 title: "[feat] "
 labels: ["enhancement", "needs-triage"]
 body:
@@ -25,7 +25,6 @@ body:
       options:
         - app (Flutter)
         - core (assistant logic)
-        - firmware (ESP32-S3 board)
         - web
         - repo tooling / CI
     validations:
