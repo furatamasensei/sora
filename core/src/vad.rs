@@ -30,12 +30,19 @@ pub struct Vad {
     silent_run: usize,
     voiced_total: usize,
     held: bool,
+    /// A speech detector's probability for the frames being pushed (the phone's RNNoise), when there is one.
+    voice: Option<f32>,
 }
 
 impl Vad {
     /// Adapted background level (frame RMS).
     pub fn noise(&self) -> f32 {
         self.noise
+    }
+
+    /// How likely the samples pushed next are a human voice (0..1); kept until changed.
+    pub fn set_voice(&mut self, p: f32) {
+        self.voice = Some(p);
     }
 
     pub fn speaking(&self) -> bool {
@@ -76,7 +83,12 @@ impl Vad {
         }
         // 3x the floor and at least 1200: at 2.5x/600 room noise and far-off talk kept opening utterances;
         // the owner's speech peaked at 1876–8010 (100 ms RMS) in the logged clips.
-        let voiced = rms > (self.noise * 3.0).max(1200.0);
+        // With a speech detector, loudness alone no longer opens a turn (music, white noise), so the loudness bar drops
+        // to 1.5x: music lifts the floor, and the owner talking over it is ~2x, not 3x.
+        let voiced = match self.voice {
+            Some(p) => p > 0.5 && rms > (self.noise * 1.5).max(1200.0),
+            None => rms > (self.noise * 3.0).max(1200.0),
+        };
         if voiced {
             self.voiced_run += 1;
             self.silent_run = 0;
@@ -127,6 +139,29 @@ mod tests {
         (0..n).map(|i| ((i as f32 * 0.2).sin() * 8000.0) as i16).collect()
     }
     const S: usize = MIC_RATE as usize;
+
+    fn tone_at(n: usize, amp: f32) -> Vec<i16> {
+        (0..n).map(|i| ((i as f32 * 0.2).sin() * amp) as i16).collect()
+    }
+
+    #[test]
+    fn voice_gate_ignores_loud_non_voice() {
+        let mut v = Vad::default();
+        v.set_voice(0.1); // loud, but the speech detector hears no voice in it (music, white noise)
+        assert!(v.push(&noise(S)).is_empty());
+        assert!(v.push(&tone(S * 3)).is_empty());
+        assert!(!v.speaking());
+    }
+
+    #[test]
+    fn voice_gate_hears_speech_over_loud_floor() {
+        let mut v = Vad::default();
+        v.set_voice(0.1);
+        assert!(v.push(&tone_at(S * 6, 4200.0)).is_empty()); // music lifts the floor toward ~3000 RMS
+        v.set_voice(0.9);
+        v.push(&tone_at(S, 8500.0)); // the owner over it: ~2x the music, under the 3x loudness-only bar
+        assert!(v.speaking());
+    }
 
     #[test]
     fn one_utterance_after_pause() {
