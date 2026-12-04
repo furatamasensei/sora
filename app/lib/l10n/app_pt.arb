@@ -714,10 +714,10 @@
   "integrationsCalendarNever": "Abrir outras coisas da sua conta Google: e-mails, arquivos e nomes ficam intactos.",
   "integrationsSheetsCan": "Criar planilhas, adicionar linhas e ler as que a Sora criou.",
   "integrationsSheetsNever": "Abrir ou mudar uma planilha que a Sora não criou.",
-  "integrationsDocsCan": "Criar documentos, adicionar texto e ler os que a Sora criou.",
-  "integrationsDocsNever": "Abrir, mudar ou excluir um documento que a Sora não criou.",
-  "integrationsDriveCan": "Salvar arquivos da conversa e listar os que a Sora salvou.",
-  "integrationsDriveNever": "Ver ou tocar em outros arquivos do seu Drive.",
+  "integrationsDocsCan": "Criar documentos, adicionar texto e ler os que a Sora criou ou que você escolheu.",
+  "integrationsDocsNever": "Abrir, mudar ou excluir um documento que você não escolheu e a Sora não criou.",
+  "integrationsDriveCan": "Salvar arquivos da conversa e listar os que a Sora salvou ou que você escolheu.",
+  "integrationsDriveNever": "Ver ou tocar em arquivos do seu Drive que você não escolheu.",
   "integrationsGmailCan": "Enviar um e-mail que você leu e aprovou antes.",
   "integrationsGmailNever": "Ler, buscar ou resumir seus e-mails.",
   "integrationsAccount": "Conectado a {account}",
@@ -1015,5 +1015,11 @@
   "settingsNotifyMorning": "Horário do lembrete da manhã",
   "settingsNotifyMorningSubtitle": "Para tarefas sem horário e dívidas que vencem",
   "settingsNotifyQuiet": "Lembretes silenciosos",
-  "settingsNotifyQuietSubtitle": "Sem som nem pop-up; ficam na barra de notificações"
+  "settingsNotifyQuietSubtitle": "Sem som nem pop-up; ficam na barra de notificações",
+  "integrationsToolForms": "Google Forms",
+  "integrationsFormsDesc": "A Sora pode criar formulários e quizzes compartilháveis e ler as respostas.",
+  "integrationsFormsCan": "Criar questionários e quizzes, mudar as perguntas, te dar o link e resumir as respostas.",
+  "integrationsFormsNever": "Abrir ou mudar um formulário que você não escolheu e a Sora não criou.",
+  "integrationsPickFiles": "Escolher arquivos do Drive",
+  "integrationsPickFilesHint": "Escolha seus arquivos para a Sora ler e editar, sem cópia."
 }

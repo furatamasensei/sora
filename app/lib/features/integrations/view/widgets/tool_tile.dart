@@ -8,7 +8,7 @@ import '../tool_texts.dart';
 
 /// The product's own logo (Google's branding assets): the tool reads at a glance as the app the user knows.
 String integrationLogo(String id) => switch (id) {
-  'calendar' || 'sheets' || 'docs' || 'drive' => 'assets/integrations/$id.png',
+  'calendar' || 'sheets' || 'docs' || 'drive' || 'forms' => 'assets/integrations/$id.png',
   _ => 'assets/integrations/gmail.png',
 };
 

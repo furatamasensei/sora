@@ -8,6 +8,7 @@ extension IntegrationTexts on AppLocalizations {
     'docs' => integrationsToolDocs,
     'drive' => integrationsToolDrive,
     'gmail' => integrationsToolGmail,
+    'forms' => integrationsToolForms,
     _ => id,
   };
 
@@ -17,6 +18,7 @@ extension IntegrationTexts on AppLocalizations {
     'docs' => integrationsDocsDesc,
     'drive' => integrationsDriveDesc,
     'gmail' => integrationsGmailDesc,
+    'forms' => integrationsFormsDesc,
     _ => '',
   };
 
@@ -26,6 +28,7 @@ extension IntegrationTexts on AppLocalizations {
     'docs' => integrationsDocsCan,
     'drive' => integrationsDriveCan,
     'gmail' => integrationsGmailCan,
+    'forms' => integrationsFormsCan,
     _ => '',
   };
 
@@ -35,6 +38,7 @@ extension IntegrationTexts on AppLocalizations {
     'docs' => integrationsDocsNever,
     'drive' => integrationsDriveNever,
     'gmail' => integrationsGmailNever,
+    'forms' => integrationsFormsNever,
     _ => '',
   };
 }

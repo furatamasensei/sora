@@ -13,8 +13,9 @@ pub const SHEETS: &str = "sheets";
 pub const DOCS: &str = "docs";
 pub const DRIVE: &str = "drive";
 pub const GMAIL: &str = "gmail";
+pub const FORMS: &str = "forms";
 /// Every tool, in the order the Integrasi page lists them.
-pub const ALL: [&str; 5] = [CALENDAR, SHEETS, DOCS, DRIVE, GMAIL];
+pub const ALL: [&str; 6] = [CALENDAR, SHEETS, DOCS, DRIVE, GMAIL, FORMS];
 
 const SHEETS_CREATE: &str = "sheets_create";
 const SHEETS_APPEND: &str = "sheets_append";
@@ -27,10 +28,19 @@ const DOCS_READ: &str = "docs_read";
 const DRIVE_SAVE: &str = "drive_save";
 const DRIVE_LIST: &str = "drive_list";
 const GMAIL_SEND: &str = "gmail_send";
-const TOOLS: [&str; 11] =
-    [SHEETS_CREATE, SHEETS_APPEND, SHEETS_READ, SHEETS_OPEN, SHEETS_BATCH, DOCS_CREATE, DOCS_APPEND, DOCS_READ, DRIVE_SAVE, DRIVE_LIST, GMAIL_SEND];
+const DRIVE_PICK: &str = "drive_pick";
+const FORMS_CREATE: &str = "forms_create";
+const FORMS_UPDATE: &str = "forms_update";
+const FORMS_READ: &str = "forms_read";
+const TOOLS: [&str; 15] = [
+    SHEETS_CREATE, SHEETS_APPEND, SHEETS_READ, SHEETS_OPEN, SHEETS_BATCH, DOCS_CREATE, DOCS_APPEND, DOCS_READ, DRIVE_SAVE, DRIVE_LIST,
+    GMAIL_SEND, DRIVE_PICK, FORMS_CREATE, FORMS_UPDATE, FORMS_READ,
+];
 /// Tools that change a file or send something: never offered directly, only as steps of a confirmed [`PLAN`].
-const WRITES: [&str; 7] = [SHEETS_CREATE, SHEETS_APPEND, SHEETS_BATCH, DOCS_CREATE, DOCS_APPEND, DRIVE_SAVE, GMAIL_SEND];
+const WRITES: [&str; 9] =
+    [SHEETS_CREATE, SHEETS_APPEND, SHEETS_BATCH, DOCS_CREATE, DOCS_APPEND, DRIVE_SAVE, GMAIL_SEND, FORMS_CREATE, FORMS_UPDATE];
+/// The integrations that work on Drive files: any one of them lets the user pick their own files for Sora.
+const FILE_TOOLS: [&str; 4] = [DRIVE, DOCS, SHEETS, FORMS];
 /// The tool the model calls to propose changes; they run only when the owner confirms (specs/012, FR-003).
 pub const PLAN: &str = "rencana";
 /// Calendar changes the account's `kalender` tool makes, which reach Google Calendar once Calendar is installed.
@@ -47,6 +57,7 @@ fn label(id: &str) -> &'static str {
         SHEETS => "Google Sheets",
         DOCS => "Google Docs",
         DRIVE => "Google Drive",
+        FORMS => "Google Forms",
         _ => "Gmail",
     }
 }
@@ -69,8 +80,9 @@ pub fn tool_of(name: &str) -> Option<&'static str> {
     Some(match name {
         SHEETS_CREATE | SHEETS_APPEND | SHEETS_READ | SHEETS_OPEN | SHEETS_BATCH => SHEETS,
         DOCS_CREATE | DOCS_APPEND | DOCS_READ => DOCS,
-        DRIVE_SAVE | DRIVE_LIST => DRIVE,
+        DRIVE_SAVE | DRIVE_LIST | DRIVE_PICK => DRIVE,
         GMAIL_SEND => GMAIL,
+        FORMS_CREATE | FORMS_UPDATE | FORMS_READ => FORMS,
         "kalender" => CALENDAR,
         _ => return None,
     })
@@ -144,15 +156,30 @@ pub fn specs(installed: &[String]) -> Vec<Value> {
             {"op": "write", "range": "'Tab'!A10", "values": "[[cell or =formula, ...], ...]"}]})));
     }
     if on(DOCS) {
-        v.push(f(DOCS_READ, "Read the text of a document Sora created.",
+        v.push(f(DOCS_READ, "Read the text of a document Sora created or the user picked (drive_pick).",
             json!({"type": "object", "properties": {"id": s("The document id.")}, "required": ["id"]})));
         writes.push((DOCS_CREATE, "create a Google Doc in the Sora folder", json!({"title": "string", "text": "string"})));
         writes.push((DOCS_APPEND, "append text to a document Sora created", json!({"id": "string", "text": "string"})));
     }
     if on(DRIVE) {
-        v.push(f(DRIVE_LIST, "List the files in the user's whole Google Drive (their own and Sora's), most recently changed first; `name` finds files whose name contains it. To read a spreadsheet found here, sheets_open it with its id first. `drive: \"reconnect\"` in the result: the user must reconnect Drive in Integrasi to list their whole Drive.",
+        v.push(f(DRIVE_LIST, "List the Drive files Sora can reach (ones it made and ones the user picked with drive_pick), most recently changed first; `name` finds files whose name contains it. To read a spreadsheet found here, sheets_open it with its id first. `drive: \"reconnect\"` in the result: the user must reconnect Drive in Integrasi.",
             json!({"type": "object", "properties": {"name": s("Part of the file name to look for (optional).")}})));
         writes.push((DRIVE_SAVE, "save a to-do attachment into Drive", json!({"list": "string", "item": "number or text", "sub": "optional", "lampiran": "optional attachment name", "name": "optional file name"})));
+    }
+    if FILE_TOOLS.iter().any(|t| on(t)) {
+        v.push(f(DRIVE_PICK, "Get a link where the user picks their own Google Drive files (documents, spreadsheets, forms, anything) for Sora to read and edit, without a copy. Use it when the user wants Sora to work on a file Sora cannot reach; give them the link and wait until they say they picked it.",
+            json!({"type": "object", "properties": {}})));
+    }
+    if on(FORMS) {
+        v.push(f(FORMS_READ, "Read a Google Form Sora created or the user picked: its questions, the number of responses, a count of each chosen option and the written answers, and quiz scores. Use it for any question about the answers.",
+            json!({"type": "object", "properties": {"id": s("The form id.")}, "required": ["id"]})));
+        writes.push((FORMS_CREATE, "create a shareable Google Form (questionnaire, survey, sign-up, or a quiz with quiz: true) in the Sora folder; returns the link respondents open (url) and the edit link; type is short | paragraph | choice | checkbox | dropdown | scale | date; a quiz question gives its answer and points", json!({"title": "string", "description": "optional", "quiz": "bool", "items": [{"type": "choice", "title": "question", "options": ["a", "b"], "required": "bool", "answer": "quiz: the correct option(s)", "points": "quiz: number", "low": "scale: 0 or 1", "high": "scale: 2-10"}]})));
+        writes.push((FORMS_UPDATE, "change a form, ops run in order; index counts questions from 0", json!({"id": "string", "ops": [
+            {"op": "add", "index": "optional, default the end", "item": "a forms_create item"},
+            {"op": "update", "index": 0, "item": "a forms_create item"},
+            {"op": "delete", "index": 0},
+            {"op": "move", "from": 0, "to": 2},
+            {"op": "info", "title": "optional", "description": "optional"}]})));
     }
     if on(GMAIL) {
         writes.push((GMAIL_SEND, "send an email from the user's address", json!({"to": ["address"], "subject": "string", "body": "string"})));
@@ -193,6 +220,9 @@ pub fn prompt_line(installed: &[String]) -> String {
     }
     if on(SHEETS) {
         line.push_str(" Angka apa pun tentang file harus dari sel yang kamu baca atau hasil rumus lembar; hitungan lain lewat tool hitung, jangan mengira-ngira. Data dari spreadsheet lain ditautkan langsung dengan =IMPORTRANGE(\"<url>\", \"'<Tab>'!<range>\") di sel kiri atas, bukan disalin, kecuali pengguna minta salinan; kerjakan file pengguna langsung, jangan membuat salinan file atau tab kecuali diminta.");
+    }
+    if FILE_TOOLS.iter().any(|t| on(t)) {
+        line.push_str(" Kamu hanya bisa membuka file Drive yang kamu buat atau yang dipilih pengguna; untuk file lain milik pengguna, panggil drive_pick dan berikan link-nya supaya pengguna memilih file itu.");
     }
     if installed.iter().any(|i| i == GMAIL) {
         line.push_str(" Gmail hanya untuk mengirim email; kamu tidak bisa membaca, mencari atau meringkas email.");
@@ -245,6 +275,16 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
             let name = if arg("name").is_empty() { att.name.clone() } else { arg("name") };
             tool("/integrations/drive", json!({"attachment": att.id, "name": name}))
         }
+        DRIVE_PICK => tool("/integrations/picker", json!({})),
+        FORMS_CREATE => {
+            let items = if args["items"].is_array() { args["items"].clone() } else { json!([]) };
+            tool("/integrations/forms", json!({"title": arg("title"), "description": arg("description"), "quiz": args["quiz"].as_bool().unwrap_or(false), "items": items}))
+        }
+        FORMS_UPDATE => {
+            let ops = if args["ops"].is_array() { args["ops"].clone() } else { json!([]) };
+            tool(&format!("/integrations/forms/{}/edit", file_id(&arg("id"))?), json!({"ops": ops}))
+        }
+        FORMS_READ => read(cfg, http, &format!("{base}/integrations/forms/{}", file_id(&arg("id"))?)),
         GMAIL_SEND => {
             let to = recipients(args);
             if to.is_empty() {
@@ -376,11 +416,13 @@ mod tests {
         assert!(names(&[]).is_empty(), "nothing installed, nothing offered");
         assert_eq!(
             names(&["sheets".to_string(), "gmail".to_string()]),
-            ["sheets_open", "sheets_read", "rencana"],
+            ["sheets_open", "sheets_read", "drive_pick", "rencana"],
             "reads directly, every write only inside rencana, in a stable order"
         );
-        assert_eq!(names(&["drive".to_string()]), ["drive_list", "rencana"]);
-        assert_eq!(names(&["docs".to_string(), "calendar".to_string()]), ["docs_read", "rencana"], "calendar's own tool is kalender");
+        assert_eq!(names(&["drive".to_string()]), ["drive_list", "drive_pick", "rencana"]);
+        assert_eq!(names(&["forms".to_string()]), ["drive_pick", "forms_read", "rencana"]);
+        assert_eq!(names(&["gmail".to_string()]), ["rencana"], "picking files needs a file integration");
+        assert_eq!(names(&["docs".to_string(), "calendar".to_string()]), ["docs_read", "drive_pick", "rencana"], "calendar's own tool is kalender");
         let plan = specs(&["sheets".to_string(), "gmail".to_string()]).pop().unwrap();
         let allowed = plan["function"]["parameters"]["properties"]["calls"]["items"]["properties"]["name"]["enum"].to_string();
         assert!(allowed.contains("sheets_batch") && allowed.contains("gmail_send") && !allowed.contains("sheets_read"), "{allowed}");
@@ -388,6 +430,28 @@ mod tests {
         for t in specs(&ALL.iter().map(|i| i.to_string()).collect::<Vec<_>>()) {
             assert_eq!(t["function"]["parameters"]["type"], "object");
         }
+    }
+
+    #[test]
+    fn form_and_picker_calls_reach_their_routes_and_form_writes_need_a_plan() {
+        let srv = Srv::default();
+        let cfg = signed_in();
+        let h = crate::tools::tests::FakeHost::default();
+        let base = crate::pairing::SERVER;
+        run(&cfg, &srv, &h, "forms_create", &json!({"title": "Kepuasan", "quiz": false, "items": [{"type": "scale", "title": "Puas?"}]})).unwrap();
+        let call = srv.seen.lock().unwrap().last().cloned().unwrap();
+        assert_eq!((call.0.as_str(), call.1.clone()), ("POST", format!("{base}/integrations/forms")));
+        assert!(call.2.contains("Puas?"), "{}", call.2);
+        run(&cfg, &srv, &h, "forms_update", &json!({"id": "f1", "ops": [{"op": "delete", "index": 0}]})).unwrap();
+        assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{base}/integrations/forms/f1/edit"));
+        run(&cfg, &srv, &h, "forms_read", &json!({"id": "f1"})).unwrap();
+        assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{base}/integrations/forms/f1"));
+        run(&cfg, &srv, &h, "drive_pick", &json!({})).unwrap();
+        assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{base}/integrations/picker"));
+        let installed = vec!["forms".to_string()];
+        assert!(is_write("forms_create", &json!({}), &installed) && !is_write("forms_read", &json!({}), &installed));
+        let plan = json!({"tool": "forms", "kind": "Kuisioner", "steps": ["buat"], "calls": [{"name": "forms_create", "args": {}}]});
+        assert!(check_plan(&plan, &installed).is_ok());
     }
 
     #[test]

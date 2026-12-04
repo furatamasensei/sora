@@ -714,10 +714,10 @@
   "integrationsCalendarNever": "Membuka hal lain di akun Google-mu: email, file dan nama orang tetap aman.",
   "integrationsSheetsCan": "Membuat spreadsheet, menambah baris dan membaca yang dibuat Sora.",
   "integrationsSheetsNever": "Membuka atau mengubah spreadsheet yang bukan dibuat Sora.",
-  "integrationsDocsCan": "Membuat dokumen, menambah tulisan dan membaca yang dibuat Sora.",
-  "integrationsDocsNever": "Membuka, mengubah atau menghapus dokumen yang bukan dibuat Sora.",
-  "integrationsDriveCan": "Menyimpan file dari obrolan dan menampilkan file yang disimpan Sora.",
-  "integrationsDriveNever": "Melihat atau menyentuh file lain di Drive-mu.",
+  "integrationsDocsCan": "Membuat dokumen, menambah tulisan dan membaca yang dibuat Sora atau yang kamu pilih.",
+  "integrationsDocsNever": "Membuka, mengubah atau menghapus dokumen yang tidak kamu pilih dan bukan dibuat Sora.",
+  "integrationsDriveCan": "Menyimpan file dari obrolan dan menampilkan file yang disimpan Sora atau yang kamu pilih.",
+  "integrationsDriveNever": "Melihat atau menyentuh file di Drive-mu yang tidak kamu pilih.",
   "integrationsGmailCan": "Mengirim email yang kamu baca dan setujui dulu.",
   "integrationsGmailNever": "Membaca, mencari atau meringkas emailmu.",
   "integrationsAccount": "Terhubung dengan {account}",
@@ -1015,5 +1015,11 @@
   "settingsNotifyMorning": "Jam pengingat pagi",
   "settingsNotifyMorningSubtitle": "Untuk tugas tanpa jam dan utang yang jatuh tempo",
   "settingsNotifyQuiet": "Pengingat tenang",
-  "settingsNotifyQuietSubtitle": "Tanpa suara dan pop-up; cukup muncul di bilah notifikasi"
+  "settingsNotifyQuietSubtitle": "Tanpa suara dan pop-up; cukup muncul di bilah notifikasi",
+  "integrationsToolForms": "Google Forms",
+  "integrationsFormsDesc": "Sora bisa membuat formulir dan kuis yang bisa dibagikan, lalu membaca jawabannya.",
+  "integrationsFormsCan": "Membuat kuisioner dan kuis, mengubah pertanyaannya, memberimu link-nya, dan merangkum jawaban.",
+  "integrationsFormsNever": "Membuka atau mengubah formulir yang tidak kamu pilih dan bukan dibuat Sora.",
+  "integrationsPickFiles": "Pilih file dari Drive",
+  "integrationsPickFilesHint": "Pilih file milikmu supaya Sora bisa membaca dan mengeditnya, tanpa disalin."
 }

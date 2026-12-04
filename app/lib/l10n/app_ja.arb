@@ -714,10 +714,10 @@
   "integrationsCalendarNever": "Googleアカウントのほかのものは開きません。メールやファイル、名前はそのままです。",
   "integrationsSheetsCan": "スプレッドシートを作成し、行を追加したり、Soraが作ったものを読み取ったりします。",
   "integrationsSheetsNever": "Soraが作っていないスプレッドシートを開いたり変更したりしません。",
-  "integrationsDocsCan": "ドキュメントを作成し、文章を追加したり、Soraが作ったものを読み取ったりします。",
-  "integrationsDocsNever": "Soraが作っていないドキュメントを開いたり、変更・削除したりしません。",
-  "integrationsDriveCan": "チャットのファイルを保存し、Soraが保存したファイルを一覧で見せます。",
-  "integrationsDriveNever": "ドライブのほかのファイルを見たり触ったりしません。",
+  "integrationsDocsCan": "ドキュメントを作成し、文章を追加し、Soraが作ったものやあなたが選んだものを読み取ります。",
+  "integrationsDocsNever": "あなたが選んでおらずSoraも作っていないドキュメントを開いたり、変更・削除したりしません。",
+  "integrationsDriveCan": "チャットのファイルを保存し、Soraが保存したものやあなたが選んだものを一覧で見せます。",
+  "integrationsDriveNever": "あなたが選んでいないドライブのファイルを見たり触ったりしません。",
   "integrationsGmailCan": "あなたが内容を読んで同意したメールを送ります。",
   "integrationsGmailNever": "メールを読んだり、検索したり、要約したりしません。",
   "integrationsAccount": "{account}と連携中",
@@ -1015,5 +1015,11 @@
   "settingsNotifyMorning": "朝のリマインド時刻",
   "settingsNotifyMorningSubtitle": "時刻のないタスクと期日の貸し借りに使います",
   "settingsNotifyQuiet": "控えめなリマインダー",
-  "settingsNotifyQuietSubtitle": "音やポップアップなしで通知欄に表示します"
+  "settingsNotifyQuietSubtitle": "音やポップアップなしで通知欄に表示します",
+  "integrationsToolForms": "Google フォーム",
+  "integrationsFormsDesc": "Soraが共有できるフォームやクイズを作り、回答を読み取れます。",
+  "integrationsFormsCan": "アンケートやクイズを作成し、質問を変更し、リンクを渡し、回答をまとめます。",
+  "integrationsFormsNever": "あなたが選んでおらずSoraも作っていないフォームを開いたり変更したりしません。",
+  "integrationsPickFiles": "ドライブからファイルを選ぶ",
+  "integrationsPickFilesHint": "自分のファイルを選ぶと、Soraがコピーせずに読み取り・編集できます。"
 }

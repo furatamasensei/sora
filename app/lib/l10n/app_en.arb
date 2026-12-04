@@ -3332,19 +3332,19 @@
   "@integrationsSheetsNever": {
     "description": "Sheets detail page: what Sora never does"
   },
-  "integrationsDocsCan": "Create documents, append text and read the ones Sora made.",
+  "integrationsDocsCan": "Create documents, append text, and read the ones Sora made or you picked.",
   "@integrationsDocsCan": {
     "description": "Docs detail page: what Sora can do"
   },
-  "integrationsDocsNever": "Open, change or delete a document Sora did not create.",
+  "integrationsDocsNever": "Open, change or delete a document you did not pick and Sora did not create.",
   "@integrationsDocsNever": {
     "description": "Docs detail page: what Sora never does"
   },
-  "integrationsDriveCan": "Save files from your conversation and list the ones Sora saved.",
+  "integrationsDriveCan": "Save files from your conversation, and list the ones Sora saved or you picked.",
   "@integrationsDriveCan": {
     "description": "Drive detail page: what Sora can do"
   },
-  "integrationsDriveNever": "See or touch other files in your Drive.",
+  "integrationsDriveNever": "See or touch files in your Drive you did not pick.",
   "@integrationsDriveNever": {
     "description": "Drive detail page: what Sora never does"
   },
@@ -4633,5 +4633,29 @@
   "settingsNotifyQuietSubtitle": "No sound or pop-up; they wait in the notification shade",
   "@settingsNotifyQuietSubtitle": {
     "description": "Settings: reminder notifications"
+  },
+  "integrationsToolForms": "Google Forms",
+  "@integrationsToolForms": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "integrationsFormsDesc": "Sora can make shareable forms and quizzes and read their answers.",
+  "@integrationsFormsDesc": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "integrationsFormsCan": "Create questionnaires and quizzes, change their questions, give you the link, and summarise the answers.",
+  "@integrationsFormsCan": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "integrationsFormsNever": "Open or change a form you did not pick and Sora did not create.",
+  "@integrationsFormsNever": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "integrationsPickFiles": "Pick files from Drive",
+  "@integrationsPickFiles": {
+    "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "integrationsPickFilesHint": "Choose your own files so Sora can read and edit them, without a copy.",
+  "@integrationsPickFilesHint": {
+    "description": "Integrations: Google Forms and the Drive file picker"
   }
 }

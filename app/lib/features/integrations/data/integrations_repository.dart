@@ -8,21 +8,19 @@ const driveFileScope = 'https://www.googleapis.com/auth/drive.file';
 const spreadsheetsScope = 'https://www.googleapis.com/auth/spreadsheets';
 const gmailSendScope = 'https://www.googleapis.com/auth/gmail.send';
 
-/// Lists the whole Drive (names and links, never contents): restricted, so a public release needs Google's verification.
-const driveMetadataScope = 'https://www.googleapis.com/auth/drive.metadata.readonly';
-
 /// Asked beside the tool's scope: the server reads the Google account from the id_token they produce.
 const identityScopes = ['openid', 'email'];
 
-/// Each tool asks Google for its own permissions only (FR-003). Docs and Drive work on the app's own files with
-/// drive.file, and Drive also lists the user's whole Drive; Sheets also edits the owner's existing spreadsheets (specs/012), and files new ones into the Sora
-/// folder through Drive.
+/// Each tool asks Google for its own permissions only (FR-003), never a restricted one (specs/028): Docs, Drive and
+/// Forms work with drive.file on the files Sora made or the owner picked; Sheets also edits the owner's existing
+/// spreadsheets (specs/012), and files new ones into the Sora folder through Drive.
 const integrationScopes = {
   'calendar': [calendarScope],
   'sheets': [spreadsheetsScope, driveFileScope],
   'docs': [driveFileScope],
-  'drive': [driveFileScope, driveMetadataScope],
+  'drive': [driveFileScope],
   'gmail': [gmailSendScope],
+  'forms': [driveFileScope],
 };
 
 enum IntegrationHealth { ok, reconnect }
@@ -94,6 +92,14 @@ class IntegrationsRepository {
   }
 
   Future<ApiResponse> uninstall(String id) => _api.send('DELETE', '/integrations/$id');
+
+  /// A five-minute link to Google's picker, where the owner picks their own Drive files for Sora; the refusal
+  /// (nothing installed) as the response.
+  Future<(String?, ApiResponse)> pickerUrl() async {
+    final r = await _api.send('POST', '/integrations/picker');
+    final url = r.ok && r.data is Map ? (r.data as Map)['url'] as String? : null;
+    return (url, r);
+  }
 
   /// Agenda events Sorarin holds that Google never got (0 when Calendar is not installed).
   Future<int> localOnly() async {
