@@ -68,6 +68,12 @@ class ProfilePage extends StatelessWidget {
                   title: Text(context.l10n.authSignOut, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   onTap: () => _signOut(context),
                 ),
+                ListTile(
+                  leading: Icon(TablerIcons.trash, color: Theme.of(context).colorScheme.error),
+                  title: Text(context.l10n.authDeleteAccount, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  subtitle: Text(context.l10n.authDeleteAccountSubtitle),
+                  onTap: () => _deleteAccount(context),
+                ),
               ],
             ),
           ],
@@ -77,6 +83,31 @@ class ProfilePage extends StatelessWidget {
   }
 
   /// Asked first: leaving closes this page and signs the account out.
+  /// Typed word first, since nothing comes back; a renewing subscription is cancelled before the account can go.
+  static Future<void> _deleteAccount(BuildContext context) async {
+    final l = context.l10n;
+    final typed = await askText(
+      context,
+      title: l.authDeleteAccountTitle,
+      action: l.authDeleteAccount,
+      hint: l.authDeleteAccountWord,
+      body: l.authDeleteAccountBody(l.authDeleteAccountWord),
+    );
+    if (!context.mounted || typed == null) return;
+    if (typed.trim().toUpperCase() != l.authDeleteAccountWord.toUpperCase()) return toast(context, l.authDeleteAccountMismatch);
+    final r = await context.read<AppCubit>().deleteAccount();
+    if (!context.mounted) return;
+    if (r.ok) return context.canPop() ? context.pop() : context.go('/');
+    if (r.status == 409) {
+      toast(context, l.authDeleteAccountCancelFirst);
+      if (isAndroid) {
+        await launchUrl(Uri.parse('https://play.google.com/store/account/subscriptions'), mode: LaunchMode.externalApplication);
+      }
+      return;
+    }
+    toast(context, userError(l, r));
+  }
+
   static Future<void> _signOut(BuildContext context) async {
     final ok = await confirm(
       context,

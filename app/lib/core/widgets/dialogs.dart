@@ -3,17 +3,24 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/l10n.dart';
 
 /// Asks for one line of text; null when cancelled.
-Future<String?> askText(BuildContext context, {required String title, required String action, String initial = '', String? hint}) {
+Future<String?> askText(BuildContext context, {required String title, required String action, String initial = '', String? hint, String? body}) {
   final c = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
-      content: TextField(
-        controller: c,
-        autofocus: true,
-        decoration: InputDecoration(hintText: hint),
-        onSubmitted: (v) => Navigator.pop(ctx, v),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (body != null) ...[Text(body), const SizedBox(height: 12)],
+          TextField(
+            controller: c,
+            autofocus: true,
+            decoration: InputDecoration(hintText: hint),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+        ],
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l10n.shellDialogCancel)),

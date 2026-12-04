@@ -4512,5 +4512,13 @@
   "byokKeyNeeded": "Save this provider's key first.",
   "@byokKeyNeeded": {
     "description": "Refusal: a route needs a saved key"
-  }
+  },
+  "authDeleteAccount": "Delete account",
+  "authDeleteAccountSubtitle": "Erase your data from Sora's server for good",
+  "authDeleteAccountTitle": "Delete your account?",
+  "authDeleteAccountBody": "Your notes, memory, chats, settings, automations and saved files are erased from Sora's server at once, and Sora's Google access is revoked. This cannot be undone. Type {word} to confirm.",
+  "@authDeleteAccountBody": {"description": "Delete-account dialog body", "placeholders": {"word": {"type": "String"}}},
+  "authDeleteAccountWord": "DELETE",
+  "authDeleteAccountMismatch": "The word did not match; nothing was deleted.",
+  "authDeleteAccountCancelFirst": "Cancel your subscription first, then delete the account."
 }
