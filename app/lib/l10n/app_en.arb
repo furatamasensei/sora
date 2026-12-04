@@ -4396,4 +4396,121 @@
   "@listMore": {
     "description": "A list with many rows shows a page at a time; this shows the next one"
   }
+,
+  "byokTitle": "Your own API key",
+  "@byokTitle": {
+    "description": "Settings row and page title: the account's own provider keys"
+  },
+  "byokSettingsSubtitle": "Use your provider key, off the quota",
+  "@byokSettingsSubtitle": {
+    "description": "Settings row subtitle: BYOK runs calls without the plan's quota"
+  },
+  "byokAddKey": "Add key",
+  "@byokAddKey": {
+    "description": "Button and sheet title to save a provider key"
+  },
+  "byokNoKeys": "No key yet",
+  "@byokNoKeys": {
+    "description": "Empty state of the saved keys list"
+  },
+  "byokNoKeysWhy": "Sora keeps using its own key until you add one.",
+  "@byokNoKeysWhy": {
+    "description": "Explains what happens with no BYOK key"
+  },
+  "byokKeyEnds": "Ends in {last4}",
+  "@byokKeyEnds": {
+    "description": "A saved key shown by its last four characters", "placeholders": {"last4": {"type": "String"}}
+  },
+  "byokKeyActive": "active",
+  "@byokKeyActive": {
+    "description": "Status of a key the provider accepted"
+  },
+  "byokDelete": "Delete",
+  "@byokDelete": {
+    "description": "Deletes a saved key"
+  },
+  "byokDeleteTitle": "Delete this key?",
+  "@byokDeleteTitle": {
+    "description": "Confirmation title before a key is deleted"
+  },
+  "byokDeleteBody": "Sora stops using {name} and goes back to its own key.",
+  "@byokDeleteBody": {
+    "description": "Confirmation body naming the provider whose key leaves", "placeholders": {"name": {"type": "String"}}
+  },
+  "byokCapChat": "Chat",
+  "@byokCapChat": {
+    "description": "Capability: chat messages"
+  },
+  "byokCapStt": "Speech to text",
+  "@byokCapStt": {
+    "description": "Capability: transcribing speech"
+  },
+  "byokCapTts": "Spoken replies",
+  "@byokCapTts": {
+    "description": "Capability: audio replies"
+  },
+  "byokUsingSora": "Sora's own",
+  "@byokUsingSora": {
+    "description": "A capability with no BYOK route runs on Sora's key"
+  },
+  "byokPickModel": "Pick a model",
+  "@byokPickModel": {
+    "description": "Sheet title listing the provider's models"
+  },
+  "byokNoProviders": "Save a provider key first.",
+  "@byokNoProviders": {
+    "description": "Shown when a capability has no provider with a saved key"
+  },
+  "byokKeyField": "API key",
+  "@byokKeyField": {
+    "description": "Label of the masked key field"
+  },
+  "byokKeyFieldHint": "Paste the key from your provider",
+  "@byokKeyFieldHint": {
+    "description": "Hint under the key field"
+  },
+  "byokSave": "Save",
+  "@byokSave": {
+    "description": "Saves the typed key"
+  },
+  "byokSaving": "Checking…",
+  "@byokSaving": {
+    "description": "The server is checking the key with the provider"
+  },
+  "byokKeyFootnote": "The key is stored encrypted on the server and never sent back to the app.",
+  "@byokKeyFootnote": {
+    "description": "Promise that the key stays on the server"
+  },
+  "byokModelsFailed": "Can't load the model list right now.",
+  "@byokModelsFailed": {
+    "description": "The provider's model list could not be fetched"
+  },
+  "byokModelsEmpty": "This provider listed no models.",
+  "@byokModelsEmpty": {
+    "description": "The provider returned an empty model list"
+  },
+  "byokFootnote": "Calls on your key are not counted against the plan's quota.",
+  "@byokFootnote": {
+    "description": "Bottom note: BYOK calls never use the quota"
+  },
+  "byokKeyInvalid": "The provider refused this key.",
+  "@byokKeyInvalid": {
+    "description": "Refusal: the provider rejected the key"
+  },
+  "byokProviderUnreachable": "The provider can't be reached right now.",
+  "@byokProviderUnreachable": {
+    "description": "Refusal: the provider did not answer"
+  },
+  "byokProviderUnknown": "Sora doesn't use this provider.",
+  "@byokProviderUnknown": {
+    "description": "Refusal: the provider id is not in Sora's catalog"
+  },
+  "byokCapabilityUnsupported": "This provider can't do that.",
+  "@byokCapabilityUnsupported": {
+    "description": "Refusal: the provider does not serve that capability"
+  },
+  "byokKeyNeeded": "Save this provider's key first.",
+  "@byokKeyNeeded": {
+    "description": "Refusal: a route needs a saved key"
+  }
 }

@@ -11,6 +11,7 @@ import '../features/auth/view/profile_page.dart';
 import '../features/auth/view/qr_login_page.dart';
 import '../features/auth/view/scan_login_page.dart';
 import '../features/automations/view/automations_page.dart';
+import '../features/byok/view/byok_page.dart';
 import '../features/chat/view/archive_page.dart';
 import '../features/finance/view/finance_page.dart';
 import '../features/home/view/home_page.dart';
@@ -92,6 +93,7 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/permissions', builder: (_, _) => const PermissionsPage()),
         GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
         GoRoute(path: '/memory', builder: (_, _) => const MemoryPage()),
+        GoRoute(path: '/keys', builder: (_, _) => const ByokPage()),
         GoRoute(path: '/instructions', builder: (_, _) => const InstructionsPage()),
         GoRoute(path: '/credits', builder: (_, _) => const CreditsPage()),
         GoRoute(path: '/referral', builder: (_, _) => const ReferralPage()),
