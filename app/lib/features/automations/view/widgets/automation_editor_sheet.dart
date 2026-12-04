@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../core/widgets/edge_fade.dart';
 import '../../../../core/widgets/dialogs.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
 import '../../../../core/widgets/labeled_field.dart';
@@ -100,7 +101,7 @@ class _AutomationEditorSheetState extends State<AutomationEditorSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Flexible(
-                child: SingleChildScrollView(
+                child: FadedScroll(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -6,6 +6,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../assistant/bloc/engine_cubit.dart';
 import '../../../reminders/reminder_permission.dart';
+import '../../../../core/widgets/edge_fade.dart';
 import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
 import '../../../../core/widgets/labeled_field.dart';
@@ -108,7 +109,7 @@ class _DebtFormState extends State<_DebtForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Flexible(
-            child: SingleChildScrollView(
+            child: FadedScroll(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

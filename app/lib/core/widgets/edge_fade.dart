@@ -11,13 +11,16 @@ import '../../app/theme.dart';
 /// A strip at the top or bottom of a scroll area (inside a [Stack]) that fades content into the page colour; faded
 /// in only while [shown] (content is scrolled under it).
 class EdgeFade extends StatelessWidget {
-  const EdgeFade({super.key, required this.top, required this.shown});
+  const EdgeFade({super.key, required this.top, required this.shown, this.color});
   final bool top;
   final bool shown;
 
+  /// The surface the content fades into; the page colour when null.
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final bg = color ?? Theme.of(context).scaffoldBackgroundColor;
     return Positioned(
       left: 0,
       right: 0,
@@ -33,6 +36,57 @@ class EdgeFade extends StatelessWidget {
               gradient: top ? pageFade(bg) : pageFade(bg, begin: Alignment.bottomCenter, end: Alignment.topCenter),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A scroll area in a sheet or dialog whose content fades out at the top and bottom while scrolled under that edge,
+/// e.g. the fields above a sheet's pinned save button. Fades into the surrounding sheet's colour.
+class FadedScroll extends StatefulWidget {
+  const FadedScroll({super.key, required this.child, this.padding});
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  State<FadedScroll> createState() => _FadedScrollState();
+}
+
+class _FadedScrollState extends State<FadedScroll> {
+  final _edges = ValueNotifier((start: false, end: false));
+
+  @override
+  void dispose() {
+    _edges.dispose();
+    super.dispose();
+  }
+
+  bool _onMetrics(ScrollMetrics m) {
+    _edges.value = scrolledUnder(m);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // the sheet's/dialog's own Material sets its colour explicitly
+    final bg = context.findAncestorWidgetOfExactType<Material>()?.color;
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) => _onMetrics(n.metrics),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) => n.depth == 0 && _onMetrics(n.metrics),
+        child: Stack(
+          children: [
+            SingleChildScrollView(padding: widget.padding, child: widget.child),
+            ValueListenableBuilder(
+              valueListenable: _edges,
+              builder: (_, e, _) => EdgeFade(top: true, shown: e.start, color: bg),
+            ),
+            ValueListenableBuilder(
+              valueListenable: _edges,
+              builder: (_, e, _) => EdgeFade(top: false, shown: e.end, color: bg),
+            ),
+          ],
         ),
       ),
     );
