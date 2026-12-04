@@ -85,6 +85,10 @@ class AuthRepository {
     return p;
   }
 
+  /// Deletes the account on the server for good (`DELETE /account`); a 409 `account_subscription_active` means a
+  /// subscription still renews and must be cancelled first.
+  Future<ApiResponse> deleteAccount() => _api.send('DELETE', '/account');
+
   Future<void> signOut() async {
     await _sessions.clear();
     await _profiles.clear();

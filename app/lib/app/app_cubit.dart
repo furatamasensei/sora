@@ -2,6 +2,7 @@
 // `phase`; nothing else decides which top-level screen shows.
 import 'dart:async';
 
+import '../core/network/api_client.dart';
 import '../core/platform.dart';
 
 import 'package:equatable/equatable.dart';
@@ -261,6 +262,13 @@ class AppCubit extends Cubit<AppState> {
   }
 
   /// The session is gone (signed out, or refused by the server): back to the login page.
+  /// Deletes the account on the server, then signs out here; a refusal comes back untouched.
+  Future<ApiResponse> deleteAccount() async {
+    final r = await _auth.deleteAccount();
+    if (r.ok) await signOut();
+    return r;
+  }
+
   Future<void> signOut() async {
     if (state.phase == AppPhase.signedOut) return;
     await _auth.signOut();

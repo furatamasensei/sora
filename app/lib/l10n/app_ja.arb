@@ -969,5 +969,12 @@
   "todoNotificationChannelDescription": "タスクの期限をお知らせします",
   "todoNotificationBody": "期限 {due}",
   "listRetry": "再試行",
-  "listMore": "さらに表示"
+  "listMore": "さらに表示",
+  "authDeleteAccount": "アカウントを削除",
+  "authDeleteAccountSubtitle": "Soraのサーバーからデータを完全に消去します",
+  "authDeleteAccountTitle": "アカウントを削除しますか？",
+  "authDeleteAccountBody": "メモ、記憶、チャット、設定、オートメーション、保存したファイルがSoraのサーバーからすぐに消去され、SoraのGoogleへのアクセスも取り消されます。元に戻せません。確認のため {word} と入力してください。",
+  "authDeleteAccountWord": "削除",
+  "authDeleteAccountMismatch": "入力が一致しません。何も削除されていません。",
+  "authDeleteAccountCancelFirst": "先にサブスクリプションを解約してから、アカウントを削除してください。"
 }

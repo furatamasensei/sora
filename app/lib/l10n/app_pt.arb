@@ -969,5 +969,12 @@
   "todoNotificationChannelDescription": "Quando uma tarefa vence",
   "todoNotificationBody": "Vence {due}",
   "listRetry": "Tentar de novo",
-  "listMore": "Mostrar mais"
+  "listMore": "Mostrar mais",
+  "authDeleteAccount": "Excluir conta",
+  "authDeleteAccountSubtitle": "Apague seus dados do servidor da Sora para sempre",
+  "authDeleteAccountTitle": "Excluir sua conta?",
+  "authDeleteAccountBody": "Suas notas, memória, conversas, configurações, automações e arquivos salvos são apagados do servidor da Sora na hora, e o acesso da Sora ao Google é revogado. Não dá para desfazer. Digite {word} para confirmar.",
+  "authDeleteAccountWord": "EXCLUIR",
+  "authDeleteAccountMismatch": "A palavra não confere; nada foi excluído.",
+  "authDeleteAccountCancelFirst": "Cancele sua assinatura primeiro e depois exclua a conta."
 }

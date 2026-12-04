@@ -969,5 +969,12 @@
   "todoNotificationChannelDescription": "Saat tugas jatuh tempo",
   "todoNotificationBody": "Jatuh tempo {due}",
   "listRetry": "Coba lagi",
-  "listMore": "Tampilkan lagi"
+  "listMore": "Tampilkan lagi",
+  "authDeleteAccount": "Hapus akun",
+  "authDeleteAccountSubtitle": "Hapus datamu dari server Sora selamanya",
+  "authDeleteAccountTitle": "Hapus akunmu?",
+  "authDeleteAccountBody": "Catatan, memori, obrolan, pengaturan, otomasi dan file tersimpanmu langsung dihapus dari server Sora, dan akses Google Sora dicabut. Ini tidak bisa dibatalkan. Ketik {word} untuk konfirmasi.",
+  "authDeleteAccountWord": "HAPUS",
+  "authDeleteAccountMismatch": "Kata tidak cocok; tidak ada yang dihapus.",
+  "authDeleteAccountCancelFirst": "Batalkan langgananmu dulu, lalu hapus akun."
 }
