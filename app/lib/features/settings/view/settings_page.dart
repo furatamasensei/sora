@@ -6,6 +6,7 @@ import '../../../core/platform.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/group_card.dart';
@@ -198,16 +199,18 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ],
                 ),
-                if (_dev && v != null && v.aiMissing.isNotEmpty)
+                // what runs behind the scenes (providers, models, env, log) only shows in a debug build
+                if (_dev && kDebugMode && v != null && v.aiMissing.isNotEmpty)
                   GroupCard(
                     children: [ListTile(leading: const Icon(TablerIcons.alertCircle), title: Text(v.aiHint))],
                   ),
-                if (_dev)
+                if (_dev && kDebugMode)
                   for (final s in engine.extraSettings)
                     GroupCard(
                       children: [Padding(padding: const EdgeInsets.all(16), child: s.build(context))],
                     ),
-                if (_dev && v != null)
+                // a release build has only the voice threshold here: no card without it
+                if (_dev && v != null && (kDebugMode || v.voice >= 0))
                   GroupCard(
                     children: [
                       ExpansionTile(
@@ -218,25 +221,27 @@ class _SettingsPageState extends State<SettingsPage> {
                         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         expandedCrossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (v.providers.isNotEmpty) Text(v.providers, style: t.textTheme.bodySmall),
+                          if (kDebugMode && v.providers.isNotEmpty) Text(v.providers, style: t.textTheme.bodySmall),
                           if (v.voice >= 0) ...[
                             const SizedBox(height: 12),
                             Text(context.l10n.settingsVoiceThreshold(v.voice), style: t.textTheme.bodySmall),
                             Slider(value: v.voice.clamp(0.2, 0.8), min: 0.2, max: 0.8, onChanged: engine.setThreshold),
                           ],
-                          const SizedBox(height: 8),
-                          Text(context.l10n.settingsLog, style: t.textTheme.labelMedium),
-                          const SizedBox(height: 6),
-                          Container(
-                            width: double.infinity,
-                            constraints: const BoxConstraints(maxHeight: 320),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(color: t.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
-                            child: SingleChildScrollView(
-                              reverse: true,
-                              child: SelectableText(v.log.join('\n'), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+                          if (kDebugMode) ...[
+                            const SizedBox(height: 8),
+                            Text(context.l10n.settingsLog, style: t.textTheme.labelMedium),
+                            const SizedBox(height: 6),
+                            Container(
+                              width: double.infinity,
+                              constraints: const BoxConstraints(maxHeight: 320),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(color: t.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
+                              child: SingleChildScrollView(
+                                reverse: true,
+                                child: SelectableText(v.log.join('\n'), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ],
