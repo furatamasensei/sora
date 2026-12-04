@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sora/core/network/api_client.dart';
@@ -57,6 +59,7 @@ void main() {
     opened = 0;
     when(() => repo.accountId()).thenAnswer((_) async => 'acc');
     when(() => repo.payments()).thenAnswer((_) async => null);
+    when(() => repo.lastPayments).thenReturn(ValueNotifier<PaymentOptions?>(null)); // nothing cached yet
   });
 
   PaymentOptions providers({bool xendit = true, bool dodo = true}) => PaymentOptions(

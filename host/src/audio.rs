@@ -86,9 +86,9 @@ fn input_stream(d: &cpal::Device, cfg: &cpal::SupportedStreamConfig, mut f: impl
     let err = |e| eprintln!("mic: {e}");
     let c: cpal::StreamConfig = cfg.config();
     let r = match cfg.sample_format() {
-        cpal::SampleFormat::F32 => d.build_input_stream(&c, move |x: &[f32], _: &_| f(x), err, None),
-        cpal::SampleFormat::I16 => d.build_input_stream(&c, move |x: &[i16], _: &_| f(&x.iter().map(|&v| v as f32 / 32768.0).collect::<Vec<_>>()), err, None),
-        cpal::SampleFormat::U16 => d.build_input_stream(&c, move |x: &[u16], _: &_| f(&x.iter().map(|&v| (v as f32 - 32768.0) / 32768.0).collect::<Vec<_>>()), err, None),
+        cpal::SampleFormat::F32 => d.build_input_stream(c, move |x: &[f32], _: &_| f(x), err, None),
+        cpal::SampleFormat::I16 => d.build_input_stream(c, move |x: &[i16], _: &_| f(&x.iter().map(|&v| v as f32 / 32768.0).collect::<Vec<_>>()), err, None),
+        cpal::SampleFormat::U16 => d.build_input_stream(c, move |x: &[u16], _: &_| f(&x.iter().map(|&v| (v as f32 - 32768.0) / 32768.0).collect::<Vec<_>>()), err, None),
         other => return Err(format!("format mikrofon {other} tidak didukung")),
     };
     r.map_err(|e| e.to_string())
@@ -108,11 +108,11 @@ pub fn mic(chunk: usize, notify: crate::Notify, name: Option<String>) -> Result<
         let open = || -> Result<(cpal::Stream, String, String), String> {
             let host = cpal::default_host();
             // listed only for a saved choice: enumerating opens every ALSA PCM on Linux (see devices.rs)
-            let named = name.as_ref().and_then(|n| host.input_devices().ok()?.find(|d| d.name().ok().as_ref() == Some(n)));
+            let named = name.as_ref().and_then(|n| host.input_devices().ok()?.find(|d| d.to_string() == *n));
             let d = named.or_else(|| host.default_input_device()).ok_or("tidak ada mikrofon")?;
             let cfg = d.default_input_config().map_err(|e| format!("mikrofon tidak bisa dipakai: {e}"))?;
-            let (rate, ch) = (cfg.sample_rate().0, cfg.channels());
-            let dev_name = d.name().unwrap_or_else(|_| "tanpa nama".into());
+            let (rate, ch) = (cfg.sample_rate(), cfg.channels());
+            let dev_name = d.to_string();
             let desc = format!("{dev_name} @ {rate} Hz {ch}ch");
             let raw = raw.clone();
             let mut rs = Resampler::new(rate, sora_core::pcm::MIC_RATE);
@@ -161,7 +161,10 @@ pub fn mic(chunk: usize, notify: crate::Notify, name: Option<String>) -> Result<
 pub fn input_peaks(skip: &str) -> Vec<(String, f32)> {
     let Ok(devs) = cpal::default_host().input_devices() else { return vec![] };
     devs.filter_map(|d| {
-        let name = d.name().ok().filter(|n| n != skip)?;
+        let name = d.to_string();
+        if name == skip {
+            return None;
+        }
         let cfg = d.default_input_config().ok()?;
         let peak = Arc::new(AtomicU32::new(0));
         let p = peak.clone();
@@ -231,7 +234,7 @@ impl Device {
             let open = || -> Result<(cpal::Stream, Arc<Device>), String> {
                 let d = cpal::default_host().default_output_device().ok_or("tidak ada speaker")?;
                 let cfg = d.default_output_config().map_err(|e| format!("speaker tidak bisa dipakai: {e}"))?;
-                let (rate, ch) = (cfg.sample_rate().0, cfg.channels() as usize);
+                let (rate, ch) = (cfg.sample_rate(), cfg.channels() as usize);
                 let failed = Arc::new(AtomicBool::new(false));
                 let dev = Arc::new(Device { outs: Mutex::new(Vec::new()), rate, failed: failed.clone() });
                 let o = dev.clone();
@@ -248,15 +251,15 @@ impl Device {
                 };
                 let c: cpal::StreamConfig = cfg.config();
                 let s = match cfg.sample_format() {
-                    cpal::SampleFormat::F32 => d.build_output_stream(&c, move |x: &mut [f32], _: &_| {
+                    cpal::SampleFormat::F32 => d.build_output_stream(c, move |x: &mut [f32], _: &_| {
                         let v = play(x.len() / ch);
                         x.chunks_mut(ch).zip(v).for_each(|(f, s)| f.fill(s))
                     }, err, None),
-                    cpal::SampleFormat::I16 => d.build_output_stream(&c, move |x: &mut [i16], _: &_| {
+                    cpal::SampleFormat::I16 => d.build_output_stream(c, move |x: &mut [i16], _: &_| {
                         let v = play(x.len() / ch);
                         x.chunks_mut(ch).zip(v).for_each(|(f, s)| f.fill((s * 32767.0) as i16))
                     }, err, None),
-                    cpal::SampleFormat::U16 => d.build_output_stream(&c, move |x: &mut [u16], _: &_| {
+                    cpal::SampleFormat::U16 => d.build_output_stream(c, move |x: &mut [u16], _: &_| {
                         let v = play(x.len() / ch);
                         x.chunks_mut(ch).zip(v).for_each(|(f, s)| f.fill((s * 32767.0 + 32768.0) as u16))
                     }, err, None),
