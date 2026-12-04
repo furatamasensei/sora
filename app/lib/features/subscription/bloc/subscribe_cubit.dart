@@ -124,13 +124,18 @@ class SubscribeCubit extends Cubit<SubscribeState> {
 
   /// Android: Play's price for the chosen plan; a computer: the providers the server offers, with the locale's
   /// default chosen and the current plan preselected.
+  /// Play's prices from the last visit, for this run of the app.
+  static Map<String, String> _lastPrices = const {};
+
   Future<void> load({String language = 'en'}) async {
     _analytics.event('subscribe_view');
     // the page draws the last read at once (prefetched when the account was found locked), then refreshes it
     final cached = _repo.lastPayments.value;
-    if (cached != null) {
+    // a phone shows the cards only with Play's prices: drawn first with the server's and swapped after, every price
+    // changed width under the reader. The last Play prices are kept, so a later visit draws the final text at once.
+    if (cached != null && (_store == null || _lastPrices.isNotEmpty)) {
       final tier = cached.defaultTier()?.id;
-      emit(SubscribeState(options: cached, provider: cached.defaultProvider(language), tier: tier));
+      emit(SubscribeState(options: cached, prices: _lastPrices, provider: cached.defaultProvider(language), tier: tier));
     }
     // the plans come from the server on a phone too: only the chosen plan's price comes from Play
     final options = await _repo.payments();
@@ -143,6 +148,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
         for (final o in shown?.tiers ?? const <TierOffer>[])
           if (!o.free) o.id: ?await store.price(_product(o.id)),
     };
+    _lastPrices = prices;
     if (isClosed) return;
     emit(SubscribeState(price: price, prices: prices, options: shown, provider: shown?.defaultProvider(language), tier: tier));
   }
