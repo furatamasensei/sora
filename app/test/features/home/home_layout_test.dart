@@ -10,6 +10,7 @@ import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/analytics.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/core/paging.dart';
 import 'package:sora/features/chat/data/sessions_repository.dart';
 import 'package:sora/features/home/view/home_page.dart';
 import 'package:sora/features/home/view/home_shell.dart';
@@ -66,7 +67,9 @@ Future<void> pumpHome(WidgetTester t) async {
   when(() => app.state).thenReturn(const AppState());
   when(() => app.stream).thenAnswer((_) => const Stream<AppState>.empty());
   final sessions = _Sessions();
-  when(() => sessions.list()).thenAnswer((_) async => const <SessionSummary>[]);
+  when(() => sessions.pageSnapshot()).thenReturn(null);
+
+  when(() => sessions.page(cursor: any(named: 'cursor'))).thenAnswer((_) async => const CursorPage<SessionSummary>([]));
   final todo = _Todo();
   when(() => todo.warm).thenAnswer((_) => Completer<void>().future); // stays offstage
   await t.pumpWidget(

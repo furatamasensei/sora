@@ -2,7 +2,7 @@
 // chat cubit; a streaming reply rebuilds the list's visible rows, never the home page around it.
 import '../../integrations/view/widgets/tool_tile.dart';
 import 'dart:io';
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +49,11 @@ class _ChatViewState extends State<ChatView> {
   final _away = ValueNotifier(false);
   String _seenSession = '';
   int _initialCount = 0;
+
+  /// How many of the conversation's turns are built: its newest page, and a page more each time the user scrolls
+  /// up (the hub sends the talk whole, so older messages cost nothing but their rows).
+  int _shown = _turns;
+  static const _turns = 40;
   final Set<String> _animatedKeys = {};
 
   @override
@@ -132,6 +137,7 @@ class _ChatViewState extends State<ChatView> {
                   if (s.session != _seenSession) {
                     _seenSession = s.session;
                     _initialCount = s.messages.length;
+                    _shown = _turns;
                     _animatedKeys.clear();
                     if (_scroll.hasClients) _scroll.jumpTo(0);
                   } else {
@@ -164,29 +170,38 @@ class _ChatViewState extends State<ChatView> {
                               ),
                             ),
                           )
-                        : ListView.builder(
+                        : NotificationListener<ScrollNotification>(
                             key: const ValueKey('list'),
-                            controller: _scroll,
-                            // newest at the bottom and kept in view while it grows, unless the user scrolled up
-                            reverse: true,
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                            itemCount: m.length,
-                            itemBuilder: (context, i) {
-                              final at = m.length - 1 - i;
-                              final msg = m[at];
-                              final rowKey = '${msg.fromUser}-${msg.id}-$at';
-                              final animate = at >= _initialCount && !_animatedKeys.contains(rowKey);
-                              return _Row(
-                                key: ValueKey(rowKey),
-                                message: msg,
-                                question: msg.fromUser ? null : _questionBefore(m, at),
-                                nextUser: msg.fromUser ? null : _nextUser(m, at),
-                                // a reply that arrived in this session: its file card opens the panel once
-                                live: !msg.fromUser && at >= _initialCount,
-                                animate: animate,
-                                onAnimated: () => _animatedKeys.add(rowKey),
-                              );
+                            // older messages arrive 600 dp before the top of what is built
+                            onNotification: (n) {
+                              if (n.metrics.extentAfter < 600 && _shown < m.length) {
+                                setState(() => _shown = min(_shown + _turns, m.length));
+                              }
+                              return false;
                             },
+                            child: ListView.builder(
+                              controller: _scroll,
+                              // newest at the bottom and kept in view while it grows, unless the user scrolled up
+                              reverse: true,
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                              itemCount: min(m.length, _shown),
+                              itemBuilder: (context, i) {
+                                final at = m.length - 1 - i;
+                                final msg = m[at];
+                                final rowKey = '${msg.fromUser}-${msg.id}-$at';
+                                final animate = at >= _initialCount && !_animatedKeys.contains(rowKey);
+                                return _Row(
+                                  key: ValueKey(rowKey),
+                                  message: msg,
+                                  question: msg.fromUser ? null : _questionBefore(m, at),
+                                  nextUser: msg.fromUser ? null : _nextUser(m, at),
+                                  // a reply that arrived in this session: its file card opens the panel once
+                                  live: !msg.fromUser && at >= _initialCount,
+                                  animate: animate,
+                                  onAnimated: () => _animatedKeys.add(rowKey),
+                                );
+                              },
+                            ),
                           ),
                   );
                 },

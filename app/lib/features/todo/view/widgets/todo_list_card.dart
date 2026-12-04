@@ -163,6 +163,11 @@ class _CardState extends State<_Card> {
   /// Tasks whose subtasks are shown (by text); folded by default, so opening a list shows only its tasks.
   final _openSubs = <String>{};
 
+  /// A done list grows without end: the card draws a page of rows and the rest on request (a card inside the page's
+  /// own scroll cannot page by scrolling).
+  int _shownRows = _rows;
+  static const _rows = 40;
+
   static String _pathKey(List<String> path) => path.join('\u0000');
 
   TodoListCubit get _cubit => context.read<TodoListCubit>();
@@ -610,6 +615,8 @@ class _CardState extends State<_Card> {
       for (final p in widget.filter.visibleItems(s.items, listMatches: widget.filter.matchesMeta(s.items, widget.meta, now), now: now))
         if (!widget.flat || s.items[p.$1].done == widget.showDone) p,
     ];
+    // the rows built now; the rest of a long (done) list waits for its button below
+    final rows = shown.length > _shownRows ? shown.sublist(0, _shownRows) : shown;
     return Column(
       children: [
         if (widget.page)
@@ -725,14 +732,14 @@ class _CardState extends State<_Card> {
                       buildDefaultDragHandles: false,
                       onReorderItem: _cubit.reorder,
                       children: [
-                        for (final (n, (i, shownItem)) in shown.indexed)
+                        for (final (n, (i, shownItem)) in rows.indexed)
                           Column(
                             key: ValueKey('$i:${s.items[i].text}'),
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _branch(
                                 first: n == 0,
-                                last: widget.showDone && n == shown.length - 1, // else the new-task row is last
+                                last: widget.showDone && n == rows.length - 1, // else the new-task row is last
                                 child: Dismissible(
                                     key: ValueKey('d$i:${s.items[i].text}'),
                                     onDismissed: (_) => _removeAt(s.items[i], [s.items[i].text], i),
@@ -787,7 +794,7 @@ class _CardState extends State<_Card> {
                               if (shownItem.children.isNotEmpty && (_openSubs.contains(s.items[i].text) || _filtering))
                                 Stack(
                                   children: [
-                                    if (!(widget.showDone && n == shown.length - 1))
+                                    if (!(widget.showDone && n == rows.length - 1))
                                       Positioned(
                                         left: 28 - 0.75,
                                         top: 0,
@@ -817,6 +824,19 @@ class _CardState extends State<_Card> {
                           ),
                       ],
                     ),
+                    // the rest of a long list, on request
+                    if (shown.length > _shownRows)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(40, 0, 16, 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () => setState(() => _shownRows += _rows),
+                            icon: const Icon(TablerIcons.chevronDown, size: 18),
+                            label: Text(context.l10n.listMore),
+                          ),
+                        ),
+                      ),
                     // a new task: the same card as a task, its text typed in place
                     if (!widget.showDone && !widget.flat)
                       TreeBranch(

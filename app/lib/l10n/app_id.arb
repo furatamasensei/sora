@@ -867,5 +867,7 @@
   "instructionsStyle": "Cara Sora menjawab",
   "instructionsStyleHint": "Contoh: jawab singkat, pakai bahasa santai, jangan pakai emoji.",
   "instructionsSaved": "Tersimpan",
-  "instructionsSaving": "Menyimpan…"
+  "instructionsSaving": "Menyimpan…",
+  "listRetry": "Coba lagi",
+  "listMore": "Tampilkan lagi"
 }
