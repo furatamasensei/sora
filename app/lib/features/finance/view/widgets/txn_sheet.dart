@@ -7,6 +7,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
+import '../../../../core/widgets/labeled_field.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
 import '../../bloc/finance_cubit.dart';
@@ -166,157 +167,173 @@ class _TxnSheetState extends State<_TxnSheet> {
     final t = Theme.of(context);
     final cats = _income ? inCats : outCats;
     return KeyboardInset(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: SegmentedButton<String>(
-                    segments: [
-                      ButtonSegment(value: 'out', label: Text(context.l10n.financeSpending), icon: const Icon(TablerIcons.arrowUpRight)),
-                      ButtonSegment(value: 'in', label: Text(context.l10n.financeIncome), icon: const Icon(TablerIcons.arrowDownLeft)),
-                    ],
-                    selected: {_type},
-                    onSelectionChanged: (s) => setState(() {
-                      _type = s.first;
-                      if (!cats.contains(_cat) || !_picked) {
-                        _picked = false;
-                        _guess();
-                      }
-                    }),
-                  ),
-                ),
-                if (widget.id != null)
-                  IconButton(
-                    tooltip: context.l10n.financeDelete,
-                    onPressed: _delete,
-                    icon: Icon(TablerIcons.trash, color: t.colorScheme.error),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _amount,
-              autofocus: widget.id == null,
-              keyboardType: TextInputType.number,
-              inputFormatters: [Thousands(context.grouped)],
-              style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
-              decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0', border: InputBorder.none),
-              onChanged: (_) => setState(() {}),
-            ),
-            TextField(
-              controller: _merchant,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: _income ? context.l10n.financeFrom : context.l10n.financeStore,
-                prefixIcon: const Icon(TablerIcons.buildingStore),
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _note,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: context.l10n.financeNote, prefixIcon: const Icon(TablerIcons.notes)),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text(context.l10n.financeCategory, style: t.textTheme.labelLarge),
-                if (!_picked && widget.id == null)
-                  Tooltip(
-                    message: context.l10n.financeGuessInfo,
-                    triggerMode: TooltipTriggerMode.tap,
-                    child: const Padding(padding: EdgeInsets.all(4), child: Icon(TablerIcons.infoCircle, size: 16)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in cats)
-                  ChoiceChip(
-                    avatar: Icon(catIcon(c), size: 16, color: catColor(c)),
-                    label: Text(catLabel(context, c)),
-                    selected: _cat == c,
-                    onSelected: (_) => setState(() {
-                      _cat = c;
-                      _picked = true;
-                    }),
-                  ),
-              ],
-            ),
-            if (!_income) ...[
-              const SizedBox(height: 16),
-              SegmentedButton<bool?>(
-                emptySelectionAllowed: true,
-                segments: [
-                  ButtonSegment(value: true, label: Text(context.l10n.financeNeed)),
-                  ButtonSegment(value: false, label: Text(context.l10n.financeWant)),
-                ],
-                selected: {?_need},
-                onSelectionChanged: (s) => setState(() => _need = s.firstOrNull),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ActionChip(
-                  avatar: const Icon(TablerIcons.calendar, size: 16),
-                  label: Text(dayLabel(context, _day)),
-                  onPressed: _pickDay,
-                ),
-                for (final e in methods.entries)
-                  ChoiceChip(
-                    label: Text(methodLabel(context, e.key)),
-                    selected: _method == e.key,
-                    onSelected: (on) => setState(() => _method = on ? e.key : null),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _tags,
-              decoration: InputDecoration(
-                labelText: context.l10n.financeTagsHint,
-                prefixIcon: const Icon(TablerIcons.tag),
-              ),
-            ),
-            if (_old?.items.isNotEmpty ?? false) ...[
-              const SizedBox(height: 16),
-              Text(context.l10n.financeReceiptItems, style: t.textTheme.labelLarge),
-              for (final i in _old!.items)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      if (i.cat != null) Icon(catIcon(i.cat!), size: 14, color: catColor(i.cat!)),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text('${i.qty == 1 ? '' : '${i.qty}× '}${i.name}', style: t.textTheme.bodySmall)),
-                      Text(context.money(i.price), style: t.textTheme.bodySmall),
+                      Expanded(
+                        child: SegmentedButton<String>(
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment(value: 'out', label: Text(context.l10n.financeSpending), icon: const Icon(TablerIcons.arrowUpRight)),
+                            ButtonSegment(value: 'in', label: Text(context.l10n.financeIncome), icon: const Icon(TablerIcons.arrowDownLeft)),
+                          ],
+                          selected: {_type},
+                          onSelectionChanged: (s) => setState(() {
+                            _type = s.first;
+                            if (!cats.contains(_cat) || !_picked) {
+                              _picked = false;
+                              _guess();
+                            }
+                          }),
+                        ),
+                      ),
+                      if (widget.id != null)
+                        IconButton(
+                          tooltip: context.l10n.financeDelete,
+                          onPressed: _delete,
+                          icon: Icon(TablerIcons.trash, color: t.colorScheme.error),
+                        ),
                     ],
                   ),
-                ),
-            ],
-            if (_old?.att != null && widget.receipt != null)
-              TextButton.icon(
-                onPressed: _showReceipt,
-                icon: const Icon(TablerIcons.receipt),
-                label: Text(context.l10n.financeViewReceipt),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _amount,
+                    autofocus: widget.id == null,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [Thousands(context.grouped)],
+                    style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
+                    decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0'),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  LabeledField(
+                    label: _income ? context.l10n.financeFrom : context.l10n.financeStore,
+                    child: TextField(
+                      controller: _merchant,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.buildingStore)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  LabeledField(
+                    label: context.l10n.financeNote,
+                    child: TextField(
+                      controller: _note,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.notes)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Text(context.l10n.financeCategory, style: t.textTheme.labelLarge),
+                      if (!_picked && widget.id == null)
+                        Tooltip(
+                          message: context.l10n.financeGuessInfo,
+                          triggerMode: TooltipTriggerMode.tap,
+                          child: const Padding(padding: EdgeInsets.all(4), child: Icon(TablerIcons.infoCircle, size: 16)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final c in cats)
+                        ChoiceChip(
+                          avatar: Icon(catIcon(c), size: 16, color: catColor(c)),
+                          label: Text(catLabel(context, c)),
+                          selected: _cat == c,
+                          onSelected: (_) => setState(() {
+                            _cat = c;
+                            _picked = true;
+                          }),
+                        ),
+                    ],
+                  ),
+                  if (!_income) ...[
+                    const SizedBox(height: 16),
+                    SegmentedButton<bool?>(
+                      showSelectedIcon: false,
+                      emptySelectionAllowed: true,
+                      segments: [
+                        ButtonSegment(value: true, label: Text(context.l10n.financeNeed)),
+                        ButtonSegment(value: false, label: Text(context.l10n.financeWant)),
+                      ],
+                      selected: {?_need},
+                      onSelectionChanged: (s) => setState(() => _need = s.firstOrNull),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        avatar: const Icon(TablerIcons.calendar, size: 16),
+                        label: Text(dayLabel(context, _day)),
+                        onPressed: _pickDay,
+                      ),
+                      for (final e in methods.entries)
+                        ChoiceChip(
+                          label: Text(methodLabel(context, e.key)),
+                          selected: _method == e.key,
+                          onSelected: (on) => setState(() => _method = on ? e.key : null),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  LabeledField(
+                    label: context.l10n.financeTagsHint,
+                    child: TextField(
+                      controller: _tags,
+                      decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.tag)),
+                    ),
+                  ),
+                  if (_old?.items.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 16),
+                    Text(context.l10n.financeReceiptItems, style: t.textTheme.labelLarge),
+                    for (final i in _old!.items)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            if (i.cat != null) Icon(catIcon(i.cat!), size: 14, color: catColor(i.cat!)),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text('${i.qty == 1 ? '' : '${i.qty}× '}${i.name}', style: t.textTheme.bodySmall)),
+                            Text(context.money(i.price), style: t.textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                  ],
+                  if (_old?.att != null && widget.receipt != null)
+                    TextButton.icon(
+                      onPressed: _showReceipt,
+                      icon: const Icon(TablerIcons.receipt),
+                      label: Text(context.l10n.financeViewReceipt),
+                    ),
+                ],
               ),
-            const SizedBox(height: 20),
-            SizedBox(
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: SizedBox(
               width: double.infinity,
               child: FilledButton(onPressed: _value > 0 ? _save : null, child: Text(context.l10n.financeSave)),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

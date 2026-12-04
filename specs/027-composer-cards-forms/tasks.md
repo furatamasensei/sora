@@ -12,13 +12,13 @@
 
 ## Phase 3: User Story 3 - Forms (P1)
 
-- [ ] T005 [P] [US3] Replace every `labelText:` with `LabeledField` across app/lib/features/** (keep hints/prefix icons)
-- [ ] T006 [P] [US3] `showSelectedIcon: false` on every `SegmentedButton` in app/lib/features/**
-- [ ] T007 [US3] Update tests that find fields by label text
+- [X] T005 [P] [US3] Replace every `labelText:` with `LabeledField` across app/lib/features/** (keep hints/prefix icons)
+- [X] T006 [P] [US3] `showSelectedIcon: false` on every `SegmentedButton` in app/lib/features/**
+- [X] T007 [US3] Update tests that find fields by label text
 
 ## Phase 4: User Story 4 - Reachable Save (P2)
 
-- [ ] T008 [US4] Pin the primary action below the scrolling body in app/lib/features/finance/view/widgets/txn_sheet.dart and other long form sheets
+- [X] T008 [US4] Pin the primary action below the scrolling body in app/lib/features/finance/view/widgets/txn_sheet.dart and other long form sheets
 
 ## Phase 5: Polish
 

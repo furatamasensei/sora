@@ -9,6 +9,7 @@ import '../../../reminders/reminder_permission.dart';
 import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
+import '../../../../core/widgets/labeled_field.dart';
 import '../../../../l10n/l10n.dart';
 import '../../bloc/agenda_cubit.dart';
 import '../../data/agenda_event.dart';
@@ -197,105 +198,106 @@ class _EventSheetState extends State<_EventSheet> {
     ];
 
     return KeyboardInset(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(isEditing ? l10n.agendaEdit : l10n.agendaNew, style: t.textTheme.titleLarge),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _title,
-              autofocus: !isEditing,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: l10n.agendaTitleLabel,
-                hintText: l10n.agendaTitleHint,
-                errorText: _titleError,
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (_) {
-                if (_titleError != null) setState(() => _titleError = null);
-              },
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.agendaAllDay),
-              value: _allDay,
-              onChanged: (v) => setState(() {
-                _allDay = v;
-                _timeError = null;
-              }),
-            ),
-            const SizedBox(height: 4),
-            OutlinedButton.icon(
-              onPressed: _pickDate,
-              icon: const Icon(TablerIcons.calendar, size: 18),
-              label: Text(l10n.agendaDateLabel(agendaShortDateLabel(context, _date))),
-              style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
-            ),
-            if (!_allDay) ...[
-              const SizedBox(height: 10),
-              Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _pickStartTime,
-                      icon: const Icon(TablerIcons.clock, size: 18),
-                      label: Text(l10n.agendaStartLabel(agendaTimeLabel(_startTime.hour, _startTime.minute))),
+                  Text(isEditing ? l10n.agendaEdit : l10n.agendaNew, style: t.textTheme.titleLarge),
+                  const SizedBox(height: 16),
+                  LabeledField(
+                    label: l10n.agendaTitleLabel,
+                    child: TextField(
+                      controller: _title,
+                      autofocus: !isEditing,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(hintText: l10n.agendaTitleHint, errorText: _titleError),
+                      onChanged: (_) {
+                        if (_titleError != null) setState(() => _titleError = null);
+                      },
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _pickEndTime,
-                      icon: const Icon(TablerIcons.clock, size: 18),
-                      label: Text(l10n.agendaEndLabel(agendaTimeLabel(_endTime.hour, _endTime.minute))),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.agendaAllDay),
+                    value: _allDay,
+                    onChanged: (v) => setState(() {
+                      _allDay = v;
+                      _timeError = null;
+                    }),
+                  ),
+                  const SizedBox(height: 4),
+                  OutlinedButton.icon(
+                    onPressed: _pickDate,
+                    icon: const Icon(TablerIcons.calendar, size: 18),
+                    label: Text(l10n.agendaDateLabel(agendaShortDateLabel(context, _date))),
+                    style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                  ),
+                  if (!_allDay) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _pickStartTime,
+                            icon: const Icon(TablerIcons.clock, size: 18),
+                            label: Text(l10n.agendaStartLabel(agendaTimeLabel(_startTime.hour, _startTime.minute))),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _pickEndTime,
+                            icon: const Icon(TablerIcons.clock, size: 18),
+                            label: Text(l10n.agendaEndLabel(agendaTimeLabel(_endTime.hour, _endTime.minute))),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_timeError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 4),
+                        child: Text(_timeError!, style: t.textTheme.bodySmall?.copyWith(color: scheme.error)),
+                      ),
+                  ],
+                  const SizedBox(height: 12),
+                  LabeledField(
+                    label: l10n.agendaLocationLabel,
+                    child: TextField(
+                      controller: _location,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.mapPin, size: 18)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  LabeledField(
+                    label: l10n.agendaDescLabel,
+                    child: TextField(controller: _desc, minLines: 1, maxLines: 3),
+                  ),
+                  const SizedBox(height: 12),
+                  LabeledField(
+                    label: l10n.agendaReminder,
+                    child: DropdownButtonFormField<int?>(
+                      initialValue: _notifyMinutesBefore,
+                      decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.bell, size: 18)),
+                      items: items,
+                      onChanged: (v) => setState(() => _notifyMinutesBefore = v),
                     ),
                   ),
                 ],
               ),
-              if (_timeError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, left: 4),
-                  child: Text(_timeError!, style: t.textTheme.bodySmall?.copyWith(color: scheme.error)),
-                ),
-            ],
-            const SizedBox(height: 12),
-            TextField(
-              controller: _location,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: l10n.agendaLocationLabel,
-                prefixIcon: const Icon(TablerIcons.mapPin, size: 18),
-                border: const OutlineInputBorder(),
-              ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _desc,
-              minLines: 1,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: l10n.agendaDescLabel,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int?>(
-              initialValue: _notifyMinutesBefore,
-              decoration: InputDecoration(
-                labelText: l10n.agendaReminder,
-                prefixIcon: const Icon(TablerIcons.bell, size: 18),
-                border: const OutlineInputBorder(),
-              ),
-              items: items,
-              onChanged: (v) => setState(() => _notifyMinutesBefore = v),
-            ),
-            const SizedBox(height: 20),
-            Row(
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Row(
               children: [
                 if (isEditing) ...[
                   TextButton.icon(
@@ -317,8 +319,8 @@ class _EventSheetState extends State<_EventSheet> {
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

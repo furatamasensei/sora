@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../core/widgets/dialogs.dart';
+import '../../../../core/widgets/keyboard_inset.dart';
+import '../../../../core/widgets/labeled_field.dart';
 import '../../../../l10n/l10n.dart';
 import '../../bloc/automations_cubit.dart';
 import '../../data/automations_repository.dart';
@@ -89,91 +91,112 @@ class _AutomationEditorSheetState extends State<AutomationEditorSheet> {
     final l10n = context.l10n;
     final t = Theme.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
       child: SafeArea(
         top: false,
-        child: SingleChildScrollView(
+        child: KeyboardInset(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                widget.automation == null ? l10n.automationsNew : l10n.automationsEdit,
-                style: t.textTheme.titleLarge,
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _name,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(labelText: l10n.automationsName, hintText: l10n.automationsNameHint),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _prompt,
-                minLines: 3,
-                maxLines: 5,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(labelText: l10n.automationsPrompt, hintText: l10n.automationsPromptHint),
-              ),
-              const SizedBox(height: 20),
-              Text(l10n.automationsSchedule, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.primary)),
-              const SizedBox(height: 8),
-              SegmentedButton<AutomationKind>(
-                segments: [
-                  ButtonSegment(value: AutomationKind.daily, label: Text(l10n.automationsDaily)),
-                  ButtonSegment(value: AutomationKind.weekly, label: Text(l10n.automationsWeekly)),
-                  ButtonSegment(value: AutomationKind.monthly, label: Text(l10n.automationsMonthly)),
-                ],
-                selected: {_kind},
-                onSelectionChanged: (s) => setState(() => _kind = s.first),
-              ),
-              if (_kind == AutomationKind.weekly) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (var i = 0; i < 7; i++)
-                      FilterChip(
-                        label: Text(automationWeekdayLabel(context, i)),
-                        selected: _weekdays.contains(i),
-                        onSelected: (on) => setState(() => on ? _weekdays.add(i) : _weekdays.remove(i)),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        widget.automation == null ? l10n.automationsNew : l10n.automationsEdit,
+                        style: t.textTheme.titleLarge,
                       ),
-                  ],
-                ),
-              ],
-              if (_kind == AutomationKind.monthly) ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  initialValue: _day,
-                  decoration: InputDecoration(labelText: l10n.automationsDayOfMonth),
-                  items: [for (var d = 1; d <= 31; d++) DropdownMenuItem(value: d, child: Text('$d'))],
-                  onChanged: (d) => setState(() => _day = d ?? 1),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(child: Text(automationTimeLabel(context, _minuteOfDay), style: t.textTheme.titleMedium)),
-                  OutlinedButton.icon(
-                    onPressed: _pickTime,
-                    icon: const Icon(TablerIcons.clock, size: 18),
-                    label: Text(l10n.automationsTime),
+                      const SizedBox(height: 16),
+                      LabeledField(
+                        label: l10n.automationsName,
+                        child: TextField(
+                          controller: _name,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(hintText: l10n.automationsNameHint),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      LabeledField(
+                        label: l10n.automationsPrompt,
+                        child: TextField(
+                          controller: _prompt,
+                          minLines: 3,
+                          maxLines: 5,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(hintText: l10n.automationsPromptHint),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(l10n.automationsSchedule, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.primary)),
+                      const SizedBox(height: 8),
+                      SegmentedButton<AutomationKind>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(value: AutomationKind.daily, label: Text(l10n.automationsDaily)),
+                          ButtonSegment(value: AutomationKind.weekly, label: Text(l10n.automationsWeekly)),
+                          ButtonSegment(value: AutomationKind.monthly, label: Text(l10n.automationsMonthly)),
+                        ],
+                        selected: {_kind},
+                        onSelectionChanged: (s) => setState(() => _kind = s.first),
+                      ),
+                      if (_kind == AutomationKind.weekly) ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (var i = 0; i < 7; i++)
+                              FilterChip(
+                                label: Text(automationWeekdayLabel(context, i)),
+                                selected: _weekdays.contains(i),
+                                onSelected: (on) => setState(() => on ? _weekdays.add(i) : _weekdays.remove(i)),
+                              ),
+                          ],
+                        ),
+                      ],
+                      if (_kind == AutomationKind.monthly) ...[
+                        const SizedBox(height: 12),
+                        LabeledField(
+                          label: l10n.automationsDayOfMonth,
+                          child: DropdownButtonFormField<int>(
+                            initialValue: _day,
+                            items: [for (var d = 1; d <= 31; d++) DropdownMenuItem(value: d, child: Text('$d'))],
+                            onChanged: (d) => setState(() => _day = d ?? 1),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(child: Text(automationTimeLabel(context, _minuteOfDay), style: t.textTheme.titleMedium)),
+                          OutlinedButton.icon(
+                            onPressed: _pickTime,
+                            icon: const Icon(TablerIcons.clock, size: 18),
+                            label: Text(l10n.automationsTime),
+                          ),
+                        ],
+                      ),
+                      SwitchListTile(
+                        value: _enabled,
+                        onChanged: (on) => setState(() => _enabled = on),
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.automationsEnabled),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-              SwitchListTile(
-                value: _enabled,
-                onChanged: (on) => setState(() => _enabled = on),
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.automationsEnabled),
-              ),
-              const SizedBox(height: 8),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: _saving
-                    ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(l10n.automationsSave),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: _saving
+                      ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Text(l10n.automationsSave),
+                ),
               ),
             ],
           ),

@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/network/api_client.dart';
+import 'package:sora/core/widgets/labeled_field.dart';
 import 'package:sora/core/storage/session_store.dart';
 import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/agenda/view/agenda_page.dart';
@@ -313,8 +314,13 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Judul wajib diisi'), findsOneWidget);
 
-    await t.enterText(find.widgetWithText(TextField, 'Judul agenda'), 'Rapat proyek');
-    await t.enterText(find.widgetWithText(TextField, 'Lokasi (opsional)'), 'Ruang A');
+    Finder field(String label) =>
+        find.descendant(of: find.widgetWithText(LabeledField, label), matching: find.byType(TextField));
+    await t.enterText(field('Judul agenda'), 'Rapat proyek');
+    await t.enterText(field('Lokasi (opsional)'), 'Ruang A');
+    // the pinned action row covers the sheet's bottom: scroll the reminder field into view first
+    await t.ensureVisible(find.text('Tidak ada'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Tidak ada'));
     await t.pumpAndSettle();
     await t.tap(find.text('15 menit sebelum').last);
@@ -332,7 +338,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Edit Agenda'), findsOneWidget);
 
-    await t.enterText(find.widgetWithText(TextField, 'Judul agenda'), 'Rapat proyek final');
+    await t.enterText(field('Judul agenda'), 'Rapat proyek final');
     await t.tap(find.text('Simpan'));
     await t.pumpAndSettle();
 

@@ -8,6 +8,7 @@ import '../../../assistant/bloc/engine_cubit.dart';
 import '../../../reminders/reminder_permission.dart';
 import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
+import '../../../../core/widgets/labeled_field.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
 import '../../bloc/finance_cubit.dart';
@@ -102,72 +103,95 @@ class _DebtFormState extends State<_DebtForm> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     return KeyboardInset(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SegmentedButton<String>(
-              segments: [
-                ButtonSegment(value: 'piutang', label: Text(context.l10n.financeDebtOwedToMe)),
-                ButtonSegment(value: 'hutang', label: Text(context.l10n.financeDebtIOwe)),
-              ],
-              selected: {_dir},
-              // a debt with payments keeps its direction (they were money in or out that way)
-              onSelectionChanged: (_old?.pays.isNotEmpty ?? false) ? null : (s) => setState(() => _dir = s.first),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(value: 'piutang', label: Text(context.l10n.financeDebtOwedToMe)),
+                      ButtonSegment(value: 'hutang', label: Text(context.l10n.financeDebtIOwe)),
+                    ],
+                    selected: {_dir},
+                    // a debt with payments keeps its direction (they were money in or out that way)
+                    onSelectionChanged: (_old?.pays.isNotEmpty ?? false) ? null : (s) => setState(() => _dir = s.first),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _amount,
+                    autofocus: widget.id == null,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [Thousands(context.grouped)],
+                    style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
+                    decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0'),
+                  ),
+                  const SizedBox(height: 12),
+                  LabeledField(
+                    label: context.l10n.financeName,
+                    child: TextField(
+                      controller: _who,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.user)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  LabeledField(
+                    label: context.l10n.financeNote,
+                    child: TextField(
+                      controller: _note,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.notes)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        avatar: const Icon(TablerIcons.calendar, size: 16),
+                        label: Text(dayLabel(context, _day)),
+                        onPressed: () async {
+                          final d = await _pick(_day);
+                          if (d != null) setState(() => _day = d);
+                        },
+                      ),
+                      InputChip(
+                        avatar: const Icon(TablerIcons.calendarDue, size: 16),
+                        label: Text(_due == null ? context.l10n.financeDue : context.l10n.financeDueOn(dayLabel(context, _due!))),
+                        onPressed: () async {
+                          final d = await _pick(_due ?? DateTime.now().add(const Duration(days: 7)));
+                          if (d != null) setState(() => _due = d);
+                        },
+                        onDeleted: _due == null ? null : () => setState(() => _due = null),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _amount,
-              autofocus: widget.id == null,
-              keyboardType: TextInputType.number,
-              inputFormatters: [Thousands(context.grouped)],
-              style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
-              decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0', border: InputBorder.none),
-            ),
-            TextField(
-              controller: _who,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(labelText: context.l10n.financeName, prefixIcon: const Icon(TablerIcons.user)),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _note,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: context.l10n.financeNote, prefixIcon: const Icon(TablerIcons.notes)),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ActionChip(
-                  avatar: const Icon(TablerIcons.calendar, size: 16),
-                  label: Text(dayLabel(context, _day)),
-                  onPressed: () async {
-                    final d = await _pick(_day);
-                    if (d != null) setState(() => _day = d);
-                  },
-                ),
-                InputChip(
-                  avatar: const Icon(TablerIcons.calendarDue, size: 16),
-                  label: Text(_due == null ? context.l10n.financeDue : context.l10n.financeDueOn(dayLabel(context, _due!))),
-                  onPressed: () async {
-                    final d = await _pick(_due ?? DateTime.now().add(const Duration(days: 7)));
-                    if (d != null) setState(() => _due = d);
-                  },
-                  onDeleted: _due == null ? null : () => setState(() => _due = null),
-                ),
+                if (_error != null) ...[
+                  Text(_error!, style: TextStyle(color: t.colorScheme.error)),
+                  const SizedBox(height: 8),
+                ],
+                FilledButton(onPressed: _save, child: Text(context.l10n.financeSave)),
               ],
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(color: t.colorScheme.error)),
-            ],
-            const SizedBox(height: 20),
-            FilledButton(onPressed: _save, child: Text(context.l10n.financeSave)),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -282,12 +306,15 @@ class _DebtDetailState extends State<_DebtDetail> {
                 spacing: 8,
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _pay,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [Thousands(context.grouped)],
-                      decoration: InputDecoration(labelText: context.l10n.financePayment, prefixText: 'Rp ', errorText: _error),
-                      onSubmitted: (_) => _record(),
+                    child: LabeledField(
+                      label: context.l10n.financePayment,
+                      child: TextField(
+                        controller: _pay,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [Thousands(context.grouped)],
+                        decoration: InputDecoration(prefixText: 'Rp ', errorText: _error),
+                        onSubmitted: (_) => _record(),
+                      ),
                     ),
                   ),
                   FilledButton.tonal(onPressed: _record, child: Text(context.l10n.financeRecord)),

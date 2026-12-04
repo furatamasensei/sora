@@ -96,7 +96,7 @@ class _Field extends StatelessWidget {
         maxLines: 10,
         maxLength: 1500,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(hintText: hint, border: const OutlineInputBorder(), alignLabelWithHint: true),
+        decoration: InputDecoration(hintText: hint, alignLabelWithHint: true),
       ),
     ],
   );

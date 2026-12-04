@@ -5,6 +5,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/load_status.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/widgets/labeled_field.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
@@ -180,14 +181,13 @@ class _Enter extends StatelessWidget {
         children: [
           Text(l.referralEnterTitle, style: t.textTheme.titleMedium),
           const SizedBox(height: 10),
-          TextField(
-            controller: controller,
-            textCapitalization: TextCapitalization.characters,
-            maxLength: 12,
-            decoration: InputDecoration(
-              labelText: l.referralEnterHint,
-              border: const OutlineInputBorder(),
-              counterText: '',
+          LabeledField(
+            label: l.referralEnterHint,
+            child: TextField(
+              controller: controller,
+              textCapitalization: TextCapitalization.characters,
+              maxLength: 12,
+              decoration: const InputDecoration(counterText: ''),
             ),
           ),
           Text(

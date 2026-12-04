@@ -5,6 +5,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/widgets/labeled_field.dart';
 import '../../../l10n/l10n.dart';
 import 'openui_lang.dart';
 
@@ -381,18 +382,23 @@ class _OpenUiViewState extends State<OpenUiView> {
       case 'Input':
         final name = _str(c, 0), label = _str(c, 1);
         if (name == null || label == null) return null;
-        return TextField(
-          decoration: InputDecoration(labelText: label, hintText: _str(c, 2), border: const OutlineInputBorder()),
-          onChanged: (s) => _vars[name] = s,
+        return LabeledField(
+          label: label,
+          child: TextField(
+            decoration: InputDecoration(hintText: _str(c, 2)),
+            onChanged: (s) => _vars[name] = s,
+          ),
         );
       case 'Select':
         final name = _str(c, 0), label = _str(c, 1), options = _strings(c, 2);
         if (name == null || label == null || options.isEmpty) return null;
-        return DropdownMenu<String>(
-          label: Text(label),
-          expandedInsets: EdgeInsets.zero,
-          dropdownMenuEntries: [for (final o in options) DropdownMenuEntry(value: o, label: o)],
-          onSelected: (o) => _vars[name] = o ?? '',
+        return LabeledField(
+          label: label,
+          child: DropdownMenu<String>(
+            expandedInsets: EdgeInsets.zero,
+            dropdownMenuEntries: [for (final o in options) DropdownMenuEntry(value: o, label: o)],
+            onSelected: (o) => _vars[name] = o ?? '',
+          ),
         );
     }
     return null;
