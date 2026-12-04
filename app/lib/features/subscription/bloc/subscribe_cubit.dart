@@ -1,3 +1,6 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
@@ -114,23 +117,48 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   bool get hasStore => _store != null;
 
   /// An action starts: buttons off, the last reason cleared; the price, plans and choices stay.
-  SubscribeState get _busy => SubscribeState(price: state.price, prices: state.prices, options: state.options, provider: state.provider, tier: state.tier, busy: true);
+  SubscribeState get _busy =>
+      SubscribeState(price: state.price, prices: state.prices, options: state.options, provider: state.provider, tier: state.tier, busy: true);
 
   /// An action ended without opening the app: buttons back, with its reason (none when the buyer just closed it).
-  SubscribeState _idle({SubscribeError? error, ApiResponse? refusal}) =>
-      SubscribeState(price: state.price, prices: state.prices, options: state.options, provider: state.provider, tier: state.tier, error: error, refusal: refusal);
+  SubscribeState _idle({SubscribeError? error, ApiResponse? refusal}) => SubscribeState(
+    price: state.price,
+    prices: state.prices,
+    options: state.options,
+    provider: state.provider,
+    tier: state.tier,
+    error: error,
+    refusal: refusal,
+  );
 
   static Future<bool> _openInBrowser(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
   /// Android: Play's price for the chosen plan; a computer: the providers the server offers, with the locale's
   /// default chosen and the current plan preselected.
-  /// Play's prices from the last visit, for this run of the app.
+  /// Play's prices from the last visit, kept on the device so the cards draw their final text at once.
   static Map<String, String> _lastPrices = const {};
+  static const _pricesKey = 'play_prices';
+
+  static Future<Map<String, String>> _readPrices() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_pricesKey);
+    if (raw == null) return const {};
+    try {
+      return (jsonDecode(raw) as Map).cast<String, String>();
+    } on Object {
+      return const {}; // an unreadable copy is only a slower first draw
+    }
+  }
+
+  static Future<void> _writePrices(Map<String, String> prices) async {
+    if (prices.isNotEmpty) await (await SharedPreferences.getInstance()).setString(_pricesKey, jsonEncode(prices));
+  }
 
   Future<void> load({String language = 'en'}) async {
     _analytics.event('subscribe_view');
     // the page draws the last read at once (prefetched when the account was found locked), then refreshes it
     final cached = _repo.lastPayments.value;
+    if (_store != null && _lastPrices.isEmpty) _lastPrices = await _readPrices();
+    if (isClosed) return;
     // a phone shows the cards only with Play's prices: drawn first with the server's and swapped after, every price
     // changed width under the reader. The last Play prices are kept, so a later visit draws the final text at once.
     if (cached != null && (_store == null || _lastPrices.isNotEmpty)) {
@@ -149,6 +177,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
           if (!o.free) o.id: ?await store.price(_product(o.id)),
     };
     _lastPrices = prices;
+    unawaited(_writePrices(prices));
     if (isClosed) return;
     emit(SubscribeState(price: price, prices: prices, options: shown, provider: shown?.defaultProvider(language), tier: tier));
   }

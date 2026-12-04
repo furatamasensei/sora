@@ -92,7 +92,7 @@ class _SubscribeView extends StatelessWidget {
                           if (cards)
                             _Plans(options: s.options!, provider: s.provider, prices: s.prices, busy: s.busy || s.waiting, cubit: cubit)
                           else if (s.options == null)
-                            SizedBox(height: _Plans.height(context) + _Plans.dots),
+                            const _PlansLoading(),
                           // a computer's checkout providers; a phone pays through Play
                           if (!cubit.hasStore && cubit.canBuy && s.options != null) ...[
                             const SizedBox(height: 16),
@@ -375,6 +375,41 @@ class _PlansState extends State<_Plans> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The carousel's shape while the plans load: the cards' surfaces, empty, at the same size and place.
+class _PlansLoading extends StatelessWidget {
+  const _PlansLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme.surfaceContainer;
+    Widget card() => DecoratedBox(
+      decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(28)),
+    );
+    return Column(
+      children: [
+        CustomSingleChildLayout(
+          delegate: _Bleed(side: 24, height: _Plans.height(context)),
+          // as the PageView lays out at 0.86 of the width: the card, and the next one peeking in
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final w = box.maxWidth * 0.86;
+              return Stack(
+                children: [
+                  // the carousel opens on a middle card, so one peeks in on each side
+                  Positioned(left: (box.maxWidth - w) / 2 - w + 6, width: w - 12, top: 0, bottom: 0, child: card()),
+                  Positioned(left: (box.maxWidth - w) / 2 + 6, width: w - 12, top: 0, bottom: 0, child: card()),
+                  Positioned(left: (box.maxWidth + w) / 2 + 6, width: w - 12, top: 0, bottom: 0, child: card()),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: _Plans.dots),
+      ],
     );
   }
 }
