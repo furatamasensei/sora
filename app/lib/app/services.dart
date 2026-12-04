@@ -24,6 +24,7 @@ import '../features/memory/data/memory_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/notes/data/notes_repository.dart';
+import '../features/referral/data/referral_repository.dart';
 import '../features/settings/data/settings_sync_repository.dart';
 import '../features/subscription/data/play_store.dart';
 import '../features/subscription/data/subscription_repository.dart';
@@ -42,6 +43,7 @@ class Services {
     required this.automations,
     required this.agenda,
     required this.notes,
+    required this.referral,
     required this.memory,
     required this.finance,
     required this.sessions,
@@ -73,6 +75,7 @@ class Services {
       agenda: AgendaRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
       notes: NotesRepository(api),
+      referral: ReferralRepository(api),
       memory: MemoryRepository(api),
       finance: FinanceRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
@@ -104,6 +107,7 @@ class Services {
   final AutomationsRepository automations;
   final AgendaRepository agenda;
   final NotesRepository notes;
+  final ReferralRepository referral;
   final MemoryRepository memory;
   final FinanceRepository finance;
   final SessionsRepository sessions;

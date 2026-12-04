@@ -23,6 +23,7 @@ import '../features/memory/view/memory_page.dart';
 import '../features/notes/view/note_editor_page.dart';
 import '../features/notes/view/notes_page.dart';
 import '../features/onboarding/view/onboarding_page.dart';
+import '../features/referral/view/referral_page.dart';
 import '../features/reminders/view/notifications_page.dart';
 import '../features/search/view/search_page.dart';
 import '../features/settings/view/permissions_page.dart';
@@ -93,6 +94,7 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/memory', builder: (_, _) => const MemoryPage()),
         GoRoute(path: '/instructions', builder: (_, _) => const InstructionsPage()),
         GoRoute(path: '/credits', builder: (_, _) => const CreditsPage()),
+        GoRoute(path: '/referral', builder: (_, _) => const ReferralPage()),
         // the plans page, opened from the menu, profile and settings (no gate: Free is a plan)
         GoRoute(path: '/plan', builder: (_, _) => SubscribePage(store: store, embedded: true)),
         GoRoute(path: '/archive', builder: (_, _) => const ArchivePage()),

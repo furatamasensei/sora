@@ -57,6 +57,14 @@ class _UsageRowState extends State<UsageRow> {
                           : context.l10n.planFreeLeft(q.dailyLeft!),
                       style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                     ),
+                    if (q.bonus > 0)
+                      Text(
+                        context.l10n.referralBonusActive(q.bonus * 50),
+                        style: t.textTheme.bodySmall?.copyWith(
+                          color: t.colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -110,6 +118,14 @@ class _UsageRowState extends State<UsageRow> {
                     context.l10n.subscribeUsageRefill(date),
                     style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
+                  if (q.bonus > 0)
+                    Text(
+                      context.l10n.referralBonusActive(q.bonus * 50),
+                      style: t.textTheme.bodySmall?.copyWith(
+                        color: t.colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                 ],
               ),
             ),
