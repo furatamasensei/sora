@@ -10,7 +10,6 @@ cpal = "0.18"
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2"
-nnnoiseless = { version = "0.5.2", default-features = false }
 nokhwa = { version = "0.10", features = ["input-native"] }
 # rustls, not the default native-tls: hakari unifies features into the Android build, where openssl does not cross-compile
 ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "tracing", "download-binaries", "tls-rustls", "copy-dylibs", "api-31"] }
@@ -19,11 +18,11 @@ tokio = { version = "1", features = ["rt", "time", "macros"] }
 tungstenite = "0.30"
 ureq = { version = "3.5.2", features = ["json"] }
 whisper-rs = "0.16.0"
-sora-core = { path = "../core", features = ["ureq", "aec"] }
+sora-core = { path = "../core", features = ["ureq", "aec", "denoise"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-sora-core = { path = "../core", features = ["ureq", "tract", "aec"] }
+sora-core = { path = "../core", features = ["ureq", "tract", "aec", "denoise"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # xdg-desktop-portal screenshot (Wayland/GNOME); no gtk4/pipewire: zbus only.

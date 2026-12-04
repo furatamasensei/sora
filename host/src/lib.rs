@@ -4,7 +4,7 @@
 pub mod assistant;
 pub mod audio;
 pub mod browser;
-pub mod denoise;
+pub use sora_core::denoise;
 pub mod devices;
 pub mod hub;
 pub mod mic;

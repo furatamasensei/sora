@@ -12,11 +12,13 @@ sha2 = "0.11"
 ureq = { version = "3.5.2", optional = true }
 tract-onnx = { version = "0.23", optional = true }
 sonora = { version = "0.3", optional = true }
+nnnoiseless = { version = "0.5.2", default-features = false, optional = true }
 
 [features]
 ureq = ["dep:ureq"]
 tract = ["dep:tract-onnx"]
 aec = ["dep:sonora"]
+denoise = ["dep:nnnoiseless"]
 
 [dev-dependencies]
 ureq = "3.5.2"

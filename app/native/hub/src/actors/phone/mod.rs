@@ -284,7 +284,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     let lan = sora_core::claim::Lan::start("hp").map_err(log).ok();
     let (mut vad, mut listen, mut ear) = (Vad::default(), Listen::Idle, None);
     // RNNoise's voice probability tells the VAD speech from music and noise; its cleaned audio is not used
-    let mut den = sora_host::denoise::Denoiser::default();
+    let mut den = sora_core::denoise::Denoiser::default();
     // Like the desktop: no voiceprint yet = the voice setup comes first.
     let mut enroll: Option<Vec<Vec<f32>>> = vp.is_none().then(Vec::new);
     let heard_seq = Arc::new(AtomicU32::new(0));
@@ -495,7 +495,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 continue;
             }
             // music, white noise: not a human voice, so it never reaches STT (it came back as "hai hai hai ...")
-            let share = sora_host::denoise::voice_share(&u.pcm);
+            let share = sora_core::denoise::voice_share(&u.pcm);
             if share < 0.35 {
                 log(format!("🔇 diabaikan: bukan suara orang ({:.0}% suara)", share * 100.0));
                 continue;
