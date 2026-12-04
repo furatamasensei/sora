@@ -90,7 +90,7 @@ fn device() -> Result<Arc<Mutex<Vec<Arc<Queue>>>>, String> {
     }
     let (outs, failed) = (Arc::new(Mutex::new(Vec::<Arc<Queue>>::new())), Arc::new(AtomicBool::new(false)));
     let (tx, rx) = channel::<Result<(), String>>();
-    let (o, f, f2) = (outs.clone(), failed.clone(), failed.clone());
+    let (o, f, f2, idle_outs) = (outs.clone(), failed.clone(), failed.clone(), outs.clone());
     std::thread::spawn(move || {
         let mut to_ref = Resampler::new(OUT_RATE, sora_core::pcm::MIC_RATE);
         let cb = move |_: &AudioStream, data: *mut c_void, frames: i32| {
@@ -122,8 +122,17 @@ fn device() -> Result<Arc<Mutex<Vec<Arc<Queue>>>>, String> {
         match open() {
             Ok(stream) => {
                 let _ = tx.send(Ok(()));
+                // An open stream plays silence all along and keeps the audio server busy (measured ~20 % CPU across
+                // audioserver and the HAL): closed after 30 s with nothing to play outside voice mode. In voice mode it
+                // stays, so the echo canceller keeps its delay between replies; the next sound reopens it.
+                let mut idle = 0u32;
                 while !f.load(Ordering::Relaxed) {
                     std::thread::sleep(std::time::Duration::from_millis(50));
+                    let quiet = idle_outs.lock().unwrap_or_else(|e| e.into_inner()).is_empty() && !super::VOICE.load(Ordering::SeqCst);
+                    idle = if quiet { idle + 1 } else { 0 };
+                    if idle >= 600 {
+                        f.store(true, Ordering::Relaxed);
+                    }
                 }
                 drop(stream);
             }
