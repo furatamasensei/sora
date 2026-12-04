@@ -11,11 +11,17 @@ import '../../../auth/view/widgets/avatar.dart';
 import '../../../chat/bloc/chat_cubit.dart';
 import '../../../chat/view/chat_view.dart' show LiveOrb;
 import '../../../chat/view/session_list.dart';
+import '../../../reminders/view/widgets/reminders_badge.dart';
 
 /// Opens a top-level page: on the expanded layout it replaces the page beside the panel (no back button, the panel is
-/// the way around); elsewhere it is pushed over home as a full page.
-void openPage(BuildContext context, String path) =>
-    WindowSize.of(context) == WindowSize.expanded ? context.go(path) : context.push(path);
+/// the way around); elsewhere it is pushed over home as a full page. Completes when that page is left again.
+Future<void> openPage(BuildContext context, String path, {Object? extra}) async {
+  if (WindowSize.of(context) == WindowSize.expanded) {
+    context.go(path, extra: extra);
+    return;
+  }
+  await context.push<void>(path, extra: extra);
+}
 
 /// The menu behind the home screen (the screen slides aside to show it): a new conversation, the pages off the home
 /// screen, the stored conversations, and the account.
@@ -31,9 +37,9 @@ class HomeDrawer extends StatelessWidget {
   /// Expanded width: the menu is a panel beside the content, so there is nothing to close.
   final bool permanent;
 
-  void _go(BuildContext context, String path) {
+  Future<void> _go(BuildContext context, String path) async {
     if (!permanent) controller.hideDrawer();
-    openPage(context, path);
+    await openPage(context, path);
   }
 
   @override
@@ -63,7 +69,17 @@ class HomeDrawer extends StatelessWidget {
                   spacing: 10,
                   children: [
                     const SizedBox.square(dimension: 32, child: LiveOrb()),
-                    Text('Sora', style: t.textTheme.titleLarge),
+                    Expanded(child: Text('Sora', style: t.textTheme.titleLarge)),
+                    IconButton(
+                      tooltip: l.shellSearch,
+                      icon: const Icon(TablerIcons.search, size: 20),
+                      onPressed: () => _go(context, '/search'),
+                    ),
+                    RemindersBadge(
+                      controller: controller,
+                      location: location,
+                      onOpen: () => _go(context, '/notifications'),
+                    ),
                   ],
                 ),
               ),

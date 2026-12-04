@@ -23,6 +23,8 @@ import '../features/memory/view/memory_page.dart';
 import '../features/notes/view/note_editor_page.dart';
 import '../features/notes/view/notes_page.dart';
 import '../features/onboarding/view/onboarding_page.dart';
+import '../features/reminders/view/notifications_page.dart';
+import '../features/search/view/search_page.dart';
 import '../features/settings/view/permissions_page.dart';
 import '../features/settings/view/settings_page.dart';
 import '../core/analytics.dart';
@@ -93,7 +95,13 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/credits', builder: (_, _) => const CreditsPage()),
         GoRoute(path: '/archive', builder: (_, _) => const ArchivePage()),
         GoRoute(path: '/link-computer', builder: (_, _) => const ScanLoginPage()),
-        GoRoute(path: '/agenda', builder: (_, _) => const AgendaPage()),
+        GoRoute(
+          path: '/agenda',
+          // from a search result or a reminder: that day, and the event itself on it
+          builder: (_, s) => AgendaPage(initialDate: s.extra is DateTime ? s.extra! as DateTime : null),
+        ),
+        GoRoute(path: '/search', builder: (_, _) => const SearchPage()),
+        GoRoute(path: '/notifications', builder: (_, _) => const NotificationsPage()),
         GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage()),
         GoRoute(
           path: '/todo/list',

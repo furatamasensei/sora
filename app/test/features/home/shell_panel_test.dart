@@ -13,10 +13,14 @@ import 'package:sora/src/bindings/bindings.dart' show ChatEvent;
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/core/paging.dart';
+import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/chat/data/sessions_repository.dart';
+import 'package:sora/features/finance/data/finance_repository.dart';
+import 'package:sora/features/notes/data/notes_repository.dart';
 import 'package:sora/features/home/view/home_page.dart';
 import 'package:sora/features/home/view/home_shell.dart';
 import 'package:sora/features/home/view/widgets/home_drawer.dart';
+import 'package:sora/features/todo/data/todo_item.dart';
 import 'package:sora/features/todo/data/todo_repository.dart';
 
 
@@ -28,6 +32,12 @@ class _App extends Mock implements AppCubit {}
 class _Sessions extends Mock implements SessionsRepository {}
 
 class _Todo extends Mock implements TodoRepository {}
+
+class _Agenda extends Mock implements AgendaRepository {}
+
+class _Finance extends Mock implements FinanceRepository {}
+
+class _Notes extends Mock implements NotesRepository {}
 
 /// Home's orb animates forever, so pumpAndSettle never returns: one frame, then a second for route and drawer motion.
 Future<void> settle(WidgetTester t) async {
@@ -46,6 +56,19 @@ Future<void> pumpApp(WidgetTester t) async {
   when(() => sessions.page(cursor: any(named: 'cursor'))).thenAnswer((_) async => const CursorPage<SessionSummary>([]));
   final todo = _Todo();
   when(() => todo.warm).thenAnswer((_) => Completer<void>().future);
+  when(() => todo.snapshot).thenReturn((
+    lists: <String, List<TodoItem>>{},
+    order: const <String>[],
+    tags: const <String, String>{},
+    meta: const <String, TodoMeta>{},
+  ));
+  final agenda = _Agenda();
+  when(() => agenda.snapshot).thenReturn(null);
+  when(() => agenda.changes).thenAnswer((_) => const Stream<void>.empty());
+  final finance = _Finance();
+  when(() => finance.snapshot).thenReturn(null);
+  final notes = _Notes();
+  when(() => notes.snapshot).thenReturn(null);
   final router = GoRouter(
     routes: [
       ShellRoute(
@@ -71,6 +94,9 @@ Future<void> pumpApp(WidgetTester t) async {
         RepositoryProvider<Analytics>.value(value: const NoAnalytics()),
         RepositoryProvider<SessionsRepository>.value(value: sessions),
         RepositoryProvider<TodoRepository>.value(value: todo),
+        RepositoryProvider<AgendaRepository>.value(value: agenda),
+        RepositoryProvider<FinanceRepository>.value(value: finance),
+        RepositoryProvider<NotesRepository>.value(value: notes),
       ],
       child: MultiBlocProvider(
         providers: [

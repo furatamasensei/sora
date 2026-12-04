@@ -13,6 +13,7 @@ class SessionSummary {
     required this.updated,
     required this.device,
     this.archived = false,
+    this.searchText = '',
   });
   final String id;
 
@@ -25,6 +26,9 @@ class SessionSummary {
 
   /// Hidden from the drawer, listed on the Archive page, still readable by Sora.
   final bool archived;
+
+  /// The untruncated title and the first thing said, for the search (what shows is cut to fit).
+  final String searchText;
 }
 
 class SessionsRepository {
@@ -64,6 +68,13 @@ class SessionsRepository {
     ];
     if (cursor == null) _pages[archived] = items;
     return CursorPage(items, next: body['next_cursor'] as String?);
+  }
+
+  /// Every conversation on one side with the first thing said, for the search (the drawer pages instead); null
+  /// offline with nothing read yet.
+  Future<List<SessionSummary>?> list({bool archived = false}) async {
+    final all = await _fresh();
+    return all == null ? null : summarize(all).where((s) => s.archived == archived).toList();
   }
 
   /// The first page last read, shown while the page's own first request is on its way.
@@ -113,5 +124,34 @@ class SessionsRepository {
       },
     );
     return r.ok;
+  }
+
+  /// The `/sessions` body as the drawer lists it.
+  static List<SessionSummary> summarize(Map<String, Object?> all) {
+    final out = <SessionSummary>[];
+    for (final MapEntry(:key, :value) in all.entries) {
+      if (value is! Map) continue;
+      final turns = (value['turns'] as List?) ?? const [];
+      final first = turns
+          .whereType<Map>()
+          .where((t) => t['role'] == 'user')
+          .map((t) => '${t['text']}'.trim())
+          .firstOrNull;
+      if (first == null || first.isEmpty) continue; // nothing said yet
+      final started = (value['started'] as num?)?.toInt() ?? 0;
+      // Sora's title once made; before that the first thing said
+      final title = (value['title'] as String?) ?? first;
+      out.add(
+        SessionSummary(
+          id: key,
+          title: title.length > 60 ? '${title.substring(0, 59).trimRight()}…' : title,
+          updated: (value['updated'] as num?)?.toInt() ?? started,
+          device: '${value['device'] ?? ''}',
+          archived: value['archived'] == true,
+          searchText: '$title $first',
+        ),
+      );
+    }
+    return out..sort((a, b) => b.updated.compareTo(a.updated));
   }
 }

@@ -4071,6 +4071,103 @@
   "@instructionsSaving": {
     "description": "Instructions page: a save is under way"
   },
+  "shellSearch": "Search",
+  "@shellSearch": {
+    "description": "Tooltip of the drawer's search button"
+  },
+  "shellNotifications": "Notifications",
+  "@shellNotifications": {
+    "description": "Tooltip of the drawer's bell button"
+  },
+  "searchHint": "Search everything",
+  "@searchHint": {
+    "description": "Search page: the field's hint"
+  },
+  "searchIdleTitle": "Search Sora",
+  "@searchIdleTitle": {
+    "description": "Search page before anything is typed"
+  },
+  "searchIdleBody": "Conversations, agenda, to-do, notes and money.",
+  "@searchIdleBody": {
+    "description": "Search page before anything is typed: what it covers"
+  },
+  "searchNoResultsTitle": "Nothing found",
+  "@searchNoResultsTitle": {
+    "description": "Search page: the query matched nothing"
+  },
+  "searchNoResults": "Nothing matches “{query}”.",
+  "@searchNoResults": {
+    "description": "Search page: nothing matched the typed words"
+  },
+  "searchGroupConversations": "Conversations",
+  "@searchGroupConversations": {
+    "description": "Search results group: stored conversations"
+  },
+  "searchGroupAgenda": "Agenda",
+  "@searchGroupAgenda": {
+    "description": "Search results group: agenda events"
+  },
+  "searchGroupTodo": "To-do",
+  "@searchGroupTodo": {
+    "description": "Search results group: to-do tasks"
+  },
+  "searchGroupNotes": "Notes",
+  "@searchGroupNotes": {
+    "description": "Search results group: notes"
+  },
+  "searchGroupFinance": "Money",
+  "@searchGroupFinance": {
+    "description": "Search results group: money records and debts"
+  },
+  "searchSeeAll": "See all ({count})",
+  "@searchSeeAll": {
+    "description": "Search results: a group shows only its first few rows until this is tapped",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchShowLess": "Show less",
+  "@searchShowLess": {
+    "description": "Search results: close an expanded group again"
+  },
+  "notificationsTitle": "Notifications",
+  "@notificationsTitle": {
+    "description": "Notifications page title"
+  },
+  "notificationsOverdue": "Overdue",
+  "@notificationsOverdue": {
+    "description": "Notifications page: the group of late items"
+  },
+  "notificationsToday": "Today",
+  "@notificationsToday": {
+    "description": "Notifications page: the group due today"
+  },
+  "notificationsUpcoming": "Upcoming",
+  "@notificationsUpcoming": {
+    "description": "Notifications page: the group due later"
+  },
+  "notificationsEmptyTitle": "All clear",
+  "@notificationsEmptyTitle": {
+    "description": "Notifications page: nothing needs attention"
+  },
+  "notificationsEmptyBody": "Nothing needs you right now.",
+  "@notificationsEmptyBody": {
+    "description": "Notifications page: nothing needs attention, the line under"
+  },
+  "todoNotificationChannel": "To-do reminders",
+  "@todoNotificationChannel": {
+    "description": "Android notification channel for a task's due time"
+  },
+  "todoNotificationChannelDescription": "When a task is due",
+  "@todoNotificationChannelDescription": {
+    "description": "Android notification channel description for a task's due time"
+  },
+  "todoNotificationBody": "Due {due}",
+  "@todoNotificationBody": {
+    "description": "A task's due notification: the date (and time) under its title"
+  },
   "listRetry": "Try again",
   "@listRetry": {
     "description": "List footer: the next page failed to load; tapping it tries again"
