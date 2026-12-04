@@ -30,6 +30,8 @@ const LISTEN_FOR: Duration = Duration::from_secs(8);
 /// The conversation stays open this long after Sora's last reply, no wake word needed (like ChatGPT's voice mode).
 /// It also closes on "udah"/"stop", on "makasih", and after an hour (`Agent`).
 const FOLLOW_UP_FOR: Duration = Duration::from_secs(300);
+/// Background level (frame RMS) over which music or noise is playing; a quiet room sits far under it.
+const LOUD_BACKGROUND: f32 = 600.0;
 const CHUNK: usize = sora_core::pcm::MIC_RATE as usize / 10; // 100 ms
 
 /// Voice mode in the app's chat (the mic button): the mic is open and Sora listens without a wake word. Off (text
@@ -518,7 +520,13 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             // a cut-in that failed the voice check while the owner is verified: measured, the owner's own words over
             // Sora's reply scored 0.14 and 0.19 (threshold 0.48) and were dropped; its transcript decides instead
             let mut echo_of: Option<String> = None;
-            let pcm = if awake && crate::actors::barge::trusted_follow_up(owner_until, Instant::now(), trusted) {
+            // with music playing a sung line passes the speech checks and came back as a command: no trusted shortcut then,
+            // every utterance takes the voice check
+            let loud_background = vad.background() > LOUD_BACKGROUND;
+            if loud_background {
+                log(format!("suara latar keras (rms {:.0}): cek suara wajib", vad.background()));
+            }
+            let pcm = if awake && !loud_background && crate::actors::barge::trusted_follow_up(owner_until, Instant::now(), trusted) {
                 log("suara: pemilik sudah diverifikasi barusan");
                 u.pcm
             } else {

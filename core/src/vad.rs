@@ -79,8 +79,8 @@ impl Vad {
         out
     }
 
-    /// The 20th percentile of the recent frame levels.
-    fn background(&self) -> f32 {
+    /// The 20th percentile of the recent frame levels: the background (music, a fan) right now.
+    pub fn background(&self) -> f32 {
         let mut v: Vec<f32> = self.recent.iter().copied().collect();
         v.sort_by(f32::total_cmp);
         v.get(v.len() / 5).copied().unwrap_or(0.0)
