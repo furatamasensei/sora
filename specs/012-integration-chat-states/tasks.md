@@ -6,7 +6,7 @@ description: "Tasks for 012 integration states, plans and results in chat"
 
 **Input**: specs/012-integration-chat-states/ (plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md)
 **Tests**: included: the constitution (II) asks new non-trivial logic to leave a test; written before the code they cover.
-**Repos**: `sora` = this repo (worktree `../sora-012`); `sorarin` = `C:\Users\donny\dev\sorarin`, branch `012-integration-chat-states`.
+**Repos**: `sora` = this repo (worktree `../sora-012`); `sorarin` = `~\dev\sorarin`, branch `012-integration-chat-states`.
 **Verification**: no build or test runs per task; one gate before the PR (quickstart.md "Automated").
 
 ## Phase 1: Setup

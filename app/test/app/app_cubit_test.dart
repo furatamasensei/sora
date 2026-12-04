@@ -79,7 +79,7 @@ void main() {
     notes = MockNotes();
     engine = MockEngine();
     started = false;
-    when(() => auth.profile()).thenAnswer((_) async => const Profile('Donny', 'd@x', null));
+    when(() => auth.profile()).thenAnswer((_) async => const Profile('Rina', 'd@x', null));
     when(() => auth.signOut()).thenAnswer((_) async {});
     when(() => todo.prefetch()).thenAnswer((_) async {});
     when(() => agenda.prefetch()).thenAnswer((_) async {});

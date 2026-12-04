@@ -3,7 +3,7 @@
 Server (Sorarin worktree), against a local Postgres and a local fake provider:
 
 ```powershell
-$env:CARGO_TARGET_DIR = "C:\Users\donny\dev\sorarin\target"
+$env:CARGO_TARGET_DIR = "$HOME\dev\sorarin\target"
 cargo test -p sorarin-server --test automations_tests --config "profile.dev.package.sorarin-server.codegen-units=255"
 ```
 
@@ -11,8 +11,8 @@ App (Sora worktree):
 
 ```powershell
 cd app
-& C:/Users/donny/dev/flutter/bin/flutter.bat gen-l10n
-& C:/Users/donny/dev/flutter/bin/flutter.bat test test/features/automations/
+flutter gen-l10n
+flutter test test/features/automations/
 ```
 
 By hand, on the phone: drawer → Otomasi → "Otomasi baru" → name "Ringkasan pagi", prompt "ringkas agenda & to-do

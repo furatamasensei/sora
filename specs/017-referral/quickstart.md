@@ -4,11 +4,11 @@
 
 - Sorarin server with a Postgres test database (`cargo test` creates it) and `SESSION_SECRET`,
   `SETTINGS_KEY`, `GOOGLE_CLIENT_IDS` set as the test harness does.
-- Flutter SDK at `C:/Users/donny/dev/flutter`.
+- Flutter SDK at `~/dev/flutter`.
 
 ## Server checks (root)
 
-1. `cd C:/Users/donny/dev/wt/sorarin-referral/server && cargo test -p sorarin-server --test referral_tests`
+1. `cd ~/dev/wt/sorarin-referral/server && cargo test -p sorarin-server --test referral_tests`
    - codes are minted once and unique;
    - a code is refused when it is unknown, one's own, already used, or past the seven-day window;
    - a verified Play purchase grants one stack to both sides, and a second event grants none;

@@ -57,7 +57,7 @@ specs/023-paged-lists/
 ### Source Code (repository root)
 
 ```text
-# server (C:/Users/donny/dev/wt/sorarin-lists)
+# server (~/dev/wt/sorarin-lists)
 server/src/actions/paging.rs            # limit clamp, cursor encode/decode, keyset slice
 server/src/actions/mod.rs               # pub mod paging
 server/src/actions/automations.rs       # runs_page / runs_json_page (keyset on at, id)
@@ -66,7 +66,7 @@ server/src/http/handlers/automations.rs # GET /automations/runs/page
 server/src/routes/mod.rs                # the three routes
 server/tests/paging_tests.rs            # order, cursor stability, archive filter, account isolation
 
-# app (C:/Users/donny/dev/wt/sora-lists)
+# app (~/dev/wt/sora-lists)
 app/lib/core/paging.dart                # Page, Paged, PagedListView
 app/lib/features/chat/data/sessions_repository.dart   # page(), pageSnapshot()
 app/lib/features/chat/view/session_list.dart          # the drawer: leading tiles + paged talks

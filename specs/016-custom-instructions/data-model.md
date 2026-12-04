@@ -12,7 +12,7 @@ Written with `PUT /settings` (merge per top-level key, session token only). No m
 ## Wire — `GET /prefs`
 
 ```json
-{"about": "Aku Donny, tinggal di Nganjuk.", "style": "Jawab singkat.", "remember": true, "facts": {}}
+{"about": "Aku Rina, tinggal di Sukamaju.", "style": "Jawab singkat.", "remember": true, "facts": {}}
 ```
 
 Missing or non-string values come back as `""`.

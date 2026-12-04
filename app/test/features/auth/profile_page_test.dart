@@ -71,11 +71,11 @@ void main() {
   testWidgets('a signed-in account: name, email, subscription and its usage', (t) async {
     await pump(
       t,
-      profile: const Profile('Donny', 'donny@contoh.id', null),
+      profile: const Profile('Rina', 'rina@contoh.id', null),
       quota: Quota(active: true, percent: 37, reset: DateTime(2026, 12, 31)),
     );
-    expect(find.text('Donny'), findsOneWidget);
-    expect(find.text('donny@contoh.id'), findsOneWidget);
+    expect(find.text('Rina'), findsOneWidget);
+    expect(find.text('rina@contoh.id'), findsOneWidget);
     expect(find.text('Aktif'), findsOneWidget);
     expect(find.text('Pemakaian'), findsOneWidget);
     expect(find.text('37%'), findsOneWidget);
@@ -88,7 +88,7 @@ void main() {
   testWidgets('desktop: an active Xendit subscription offers manage and extra quota', (t) async {
     await pump(
       t,
-      profile: const Profile('Donny', 'donny@contoh.id', null),
+      profile: const Profile('Rina', 'rina@contoh.id', null),
       quota: Quota(active: true, percent: 10, reset: DateTime(2027, 1, 3)),
       payments: const PaymentOptions(
         active: true,
@@ -118,37 +118,37 @@ void main() {
   });
 
   testWidgets('at a large text size the page scrolls instead of overflowing', (t) async {
-    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null), textScale: 2);
-    await t.drag(find.text('Donny'), const Offset(0, -400));
+    await pump(t, profile: const Profile('Rina', 'rina@contoh.id', null), textScale: 2);
+    await t.drag(find.text('Rina'), const Offset(0, -400));
     await t.pumpAndSettle();
     expect(find.text('Keluar'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
   testWidgets('a 360 dp phone at a large text size: the rows fit and scroll', (t) async {
-    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null), size: const Size(360, 740), textScale: 1.6);
-    await t.drag(find.text('Donny'), const Offset(0, -600));
+    await pump(t, profile: const Profile('Rina', 'rina@contoh.id', null), size: const Size(360, 740), textScale: 1.6);
+    await t.drag(find.text('Rina'), const Offset(0, -600));
     await t.pumpAndSettle();
     expect(find.text('Keluar'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
   testWidgets('a desktop window: the grouped list stays at a readable width', (t) async {
-    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null), size: const Size(1280, 800));
+    await pump(t, profile: const Profile('Rina', 'rina@contoh.id', null), size: const Size(1280, 800));
     expect(t.getSize(find.byType(ListView)).width, 640);
     expect(t.takeException(), isNull);
   });
 
   testWidgets('signing out asks first, then signs out and leaves the page', (t) async {
     final app = MockApp();
-    await pump(t, profile: const Profile('Donny', 'donny@contoh.id', null), app: app);
+    await pump(t, profile: const Profile('Rina', 'rina@contoh.id', null), app: app);
     await t.tap(find.text('Keluar'));
     await t.pumpAndSettle();
     expect(find.text('Keluar dari Sora?'), findsOneWidget);
     await t.tap(find.text('Batal'));
     await t.pumpAndSettle();
     verifyNever(() => app.signOut());
-    expect(find.text('Donny'), findsOneWidget);
+    expect(find.text('Rina'), findsOneWidget);
     await t.tap(find.text('Keluar'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, 'Keluar'));
@@ -161,7 +161,7 @@ void main() {
     final app = MockApp();
     await pump(
       t,
-      profile: const Profile('Donny', 'donny@contoh.id', null),
+      profile: const Profile('Rina', 'rina@contoh.id', null),
       app: app,
       size: const Size(1280, 800),
       viaGo: true,

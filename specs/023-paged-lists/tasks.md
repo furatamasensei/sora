@@ -2,7 +2,7 @@
 
 **Input**: Design documents from `/specs/023-paged-lists/`
 
-## Phase 1: Server (C:/Users/donny/dev/wt/sorarin-lists)
+## Phase 1: Server (~/dev/wt/sorarin-lists)
 
 - [x] T001 `server/src/actions/paging.rs`: limit clamp, `key|id` cursor encode/decode, keyset `slice`, unit tests
 - [x] T002 `server/src/actions/mod.rs`: `pub mod paging`
@@ -13,7 +13,7 @@
 - [x] T007 `server/tests/paging_tests.rs`: order, cursor stability under an insert, archive filter, title, turns, 404,
   account isolation for runs
 
-## Phase 2: App shared primitive (C:/Users/donny/dev/wt/sora-lists)
+## Phase 2: App shared primitive (~/dev/wt/sora-lists)
 
 - [x] T008 `app/lib/core/paging.dart`: `Page`, `Paged` (seed, refresh, more, retry, dedupe), `PagedListView`
   (600 dp trigger, loader, retry)

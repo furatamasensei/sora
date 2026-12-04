@@ -12,10 +12,10 @@
 A user anywhere in Indonesia asks Sora on the phone "cari kafe terdekat". Sora finds cafés around the user's
 current position, not around a fixed town.
 
-**Why this priority**: Today every user gets results from Nganjuk; place search is wrong for anyone else.
+**Why this priority**: Today every user gets results from Sukamaju; place search is wrong for anyone else.
 
 **Independent Test**: With location permission granted, ask for a nearby place type from a position outside
-Nganjuk; every result lies within a few kilometres of that position.
+Sukamaju; every result lies within a few kilometres of that position.
 
 **Acceptance Scenarios**:
 
@@ -68,7 +68,7 @@ When Sora mentions where the user is (time/place questions, speech recognition h
 user's actual position, or says it does not know.
 
 **Independent Test**: From a position in another town, ask "aku lagi di mana?"; Sora names that town or says it does
-not know, never Nganjuk.
+not know, never Sukamaju.
 
 ### Edge Cases
 
@@ -104,10 +104,10 @@ not know, never Nganjuk.
 ### Measurable Outcomes
 
 - **SC-001**: Over 30 minutes of idle Sora (glasses connected), the location indicator is shown 0 times.
-- **SC-002**: A nearby search from a town other than Nganjuk returns results within 5 km of the user in 100% of
+- **SC-002**: A nearby search from a town other than Sukamaju returns results within 5 km of the user in 100% of
   tested cases with a position available.
 - **SC-003**: The glasses answer a nearby search with a position-based result within 10 seconds of the question.
-- **SC-004**: No user-facing answer names Nganjuk when the user is elsewhere.
+- **SC-004**: No user-facing answer names Sukamaju when the user is elsewhere.
 
 ## Assumptions
 

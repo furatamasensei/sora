@@ -969,7 +969,7 @@ mod laptop_url_tests {
         assert_eq!(laptop_url("youtube review iphone 8"), "https://www.youtube.com/results?search_query=review+iphone+8");
         assert_eq!(laptop_url("review iPhone 18R di YouTube"), "https://www.youtube.com/results?search_query=review+iPhone+18R");
         assert_eq!(laptop_url("youtube"), "https://www.youtube.com");
-        assert_eq!(laptop_url("cuaca nganjuk"), "https://www.google.com/search?q=cuaca+nganjuk");
+        assert_eq!(laptop_url("cuaca sukamaju"), "https://www.google.com/search?q=cuaca+sukamaju");
         assert_eq!(laptop_url("https://x.y/a"), "https://x.y/a");
     }
 }

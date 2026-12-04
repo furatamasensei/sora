@@ -1,6 +1,6 @@
 # Tasks: Search and Notifications
 
-Legend: [A] Sora worktree (`C:/Users/donny/dev/wt/sora-search-notifications`). App only, no server. No task runs a
+Legend: [A] Sora worktree (`~/dev/wt/sora-search-notifications`). App only, no server. No task runs a
 build or a test (the root agent does, once, at the PR).
 
 ## Phase 1 — Pure data

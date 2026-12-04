@@ -25,7 +25,7 @@ void main() {
   });
 
   test('a plain note keeps its lines', () {
-    for (final s in ['Atomic Habits\nDeep Work\nLaskar Pelangi', 'Hadir: Donny, Sari\n\n1. Target demo\n2. Cek baterai', 'Parkir mall: lantai B2']) {
+    for (final s in ['Atomic Habits\nDeep Work\nLaskar Pelangi', 'Hadir: Rina, Sari\n\n1. Target demo\n2. Cek baterai', 'Parkir mall: lantai B2']) {
       expect(roundtrip(s), s, reason: s);
     }
   });

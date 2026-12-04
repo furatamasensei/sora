@@ -63,7 +63,7 @@
 **Goal**: town from the position, never a hardcoded one.
 **Independent test**: quickstart.md step 4.
 
-- [x] T015 [US4] Remove `LOKASI=Nganjuk` from app/native/hub/phone.env
+- [x] T015 [US4] Remove `LOKASI=Sukamaju` from app/native/hub/phone.env
 - [x] T016 [US4] STT hint in core/src/agent.rs (`hear_command`): wake word plus the configured town only (no hardcoded one)
 - [x] T017 [US4] Prompt names the cached town ("sekitar <kota>") in core/src/agent.rs; laptop keeps an optional
   configured town as fallback

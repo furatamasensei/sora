@@ -13,7 +13,7 @@ void main() {
     await repo.prefetch();
     final cubit = MemoryCubit(repo);
     expect(cubit.state.status, LoadStatus.ready);
-    expect(cubit.state.facts.map((f) => f.text), ['namanya Donny', 'suka kopi tanpa gula']);
+    expect(cubit.state.facts.map((f) => f.text), ['namanya Rina', 'suka kopi tanpa gula']);
   });
 
   test('a deleted fact goes at once; a failed save brings it back and says so', () async {
@@ -52,32 +52,32 @@ void main() {
   });
 
   test('instructions start from the account and save a moment after typing', () async {
-    final store = MemoryStore()..settings['about'] = 'Aku Donny.';
+    final store = MemoryStore()..settings['about'] = 'Aku Rina.';
     final repo = MemoryRepository(memoryApi(store));
     await repo.fetch();
     final cubit = InstructionsCubit(repo, saveDelay: const Duration(milliseconds: 1));
-    expect(cubit.state.about, 'Aku Donny.');
+    expect(cubit.state.about, 'Aku Rina.');
     cubit.setStyle('Jawab singkat.');
     expect(cubit.state.saved, false);
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(cubit.state.saved, true);
     expect(store.settings['style'], 'Jawab singkat.');
-    expect(store.settings['about'], 'Aku Donny.', reason: 'the other field is sent with it');
+    expect(store.settings['about'], 'Aku Rina.', reason: 'the other field is sent with it');
 
-    cubit.setAbout('Aku Donny, di Nganjuk.');
+    cubit.setAbout('Aku Rina, di Sukamaju.');
     await cubit.saveNow();
     expect(cubit.state.saved, true);
-    expect(store.settings['about'], 'Aku Donny, di Nganjuk.');
+    expect(store.settings['about'], 'Aku Rina, di Sukamaju.');
   });
 
   test('a failed instruction save says so and keeps the text', () async {
     final repo = MemoryRepository(memoryApi(_Offline()));
     await repo.fetch();
     final cubit = InstructionsCubit(repo, saveDelay: const Duration(milliseconds: 1));
-    cubit.setAbout('Aku Donny.');
+    cubit.setAbout('Aku Rina.');
     await cubit.saveNow();
     expect(cubit.state.message, isNotNull);
-    expect(cubit.state.about, 'Aku Donny.');
+    expect(cubit.state.about, 'Aku Rina.');
   });
 }
 

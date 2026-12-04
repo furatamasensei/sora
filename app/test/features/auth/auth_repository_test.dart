@@ -13,7 +13,7 @@ import '../../support/fake_server.dart';
 /// A computer: no Google Sign-In plugin.
 class NoGoogle implements GoogleAuth {
   @override
-  Future<GoogleIdentity> signIn() async => (idToken: 'id', profile: const Profile('Donny', 'd@x', null));
+  Future<GoogleIdentity> signIn() async => (idToken: 'id', profile: const Profile('Rina', 'd@x', null));
   @override
   Future<GoogleIdentity?> quietSignIn() async => null;
   @override
@@ -48,7 +48,7 @@ void main() {
     final auth = AuthRepository(api: apiOn(server, token: null), sessions: sessions, google: NoGoogle());
     expect(await auth.signInWithGoogle(), 'tok');
     expect((sessions.token, sessions.acc, sessions.exp), ('tok', 'acc', 2000000000));
-    expect(await auth.profile(), const Profile('Donny', 'd@x', null));
+    expect(await auth.profile(), const Profile('Rina', 'd@x', null));
   });
 
   test('a refused sign-in says why and saves nothing', () async {
@@ -66,7 +66,7 @@ void main() {
     final auth = AuthRepository(
       api: apiOn(server, token: 'old'),
       sessions: sessions,
-      google: _QuietGoogle((idToken: 'id2', profile: const Profile('Donny', 'd@x', null))),
+      google: _QuietGoogle((idToken: 'id2', profile: const Profile('Rina', 'd@x', null))),
     );
     expect(await auth.renewSession(), 'tok2');
     expect(sessions.token, 'tok2');
@@ -85,7 +85,7 @@ void main() {
     sessions: sessions,
     google: google,
   );
-  const phone = (idToken: 'id', profile: Profile('Donny', 'd@x', null));
+  const phone = (idToken: 'id', profile: Profile('Rina', 'd@x', null));
 
   test('a saved session is used until a day before the expiry the server sent', () async {
     SharedPreferences.setMockInitialValues({});

@@ -93,7 +93,7 @@ mod tests {
     #[test]
     fn provider_is_picked_by_prefix() {
         let base = "LLM_PROVIDER=openrouter\nOPENROUTER_BASE_URL=https://openrouter.ai/api/v1/\nOPENROUTER_API_KEY=k1\n\
-                    OPENROUTER_MODEL=m1\nTAVILY_API_KEY=t\nLOKASI=Nganjuk\nWAKE_WORD=sora\n";
+                    OPENROUTER_MODEL=m1\nTAVILY_API_KEY=t\nLOKASI=Sukamaju\nWAKE_WORD=sora\n";
         let c = parse_config(&format!("{base}STT_PROVIDER=GROQ\nGROQ_BASE_URL=https://g/v1\nGROQ_API_KEY=k2\nGROQ_STT_MODEL=whisper-large-v3\n")).unwrap();
         assert_eq!((c.llm.provider.as_str(), c.llm.url.as_str(), c.llm.model.as_str()), ("OPENROUTER", "https://openrouter.ai/api/v1", "m1"));
         assert!(matches!(&c.stt, Stt::Api(e) if e.model == "whisper-large-v3" && e.key == "k2"));
@@ -114,13 +114,13 @@ mod tests {
         ))
         .unwrap();
         assert_eq!((c.tavily_url.as_str(), c.tavily.as_str()), ("https://s/v1/tavily", "session"));
-        assert_eq!(c.lokasi.as_deref(), Some("Nganjuk"));
+        assert_eq!(c.lokasi.as_deref(), Some("Sukamaju"));
         // the town is optional: the phone takes it from the user's position
         let c = parse_config(&format!("{}STT_PROVIDER=GROQ
 GROQ_BASE_URL=https://g/v1
 GROQ_API_KEY=k2
 GROQ_STT_MODEL=w
-", base.replace("LOKASI=Nganjuk
+", base.replace("LOKASI=Sukamaju
 ", ""))).unwrap();
         assert_eq!(c.lokasi, None);
     }

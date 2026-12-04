@@ -126,7 +126,7 @@ mod tests {
 
     #[test]
     fn encodes_query() {
-        assert_eq!(super::encode("cafe in Nganjuk&x=é"), "cafe+in+Nganjuk%26x%3D%C3%A9");
+        assert_eq!(super::encode("cafe in Sukamaju&x=é"), "cafe+in+Sukamaju%26x%3D%C3%A9");
     }
 
     #[test]

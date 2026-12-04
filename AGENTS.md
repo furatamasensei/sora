@@ -40,7 +40,7 @@
      `FadedScroll`) so pages stay consistent; a new shared look goes there, not into one screen.
 - Release APK, only when a release build itself is needed (otherwise `flutter run`). Test phone is arm64: build
   only arm64 — all three ABIs triples the Rust build time:
-  `cd app/android && FLUTTER_ROOT='C:\Users\donny\dev\flutter' ./gradlew assembleRelease -Ptarget-platform=android-arm64
+  `cd app/android && FLUTTER_ROOT="$USERPROFILE\dev\flutter" ./gradlew assembleRelease -Ptarget-platform=android-arm64
   -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease` (`bundleRelease` for Play).
   **`FLUTTER_ROOT` is required**: cargokit runs Dart from `%FLUTTER_ROOT%`; without it the Rust build fails silently
   ("The system cannot find the path specified"), the build still succeeds, and the app ships without `libhub.so`
@@ -79,7 +79,7 @@
 - **Batch verification: do not run `cargo check/build/test` after every edit.** Finish a coherent change, then run ONE `cargo check` plus only the affected tests once, right before opening the PR — not before each commit. Commit freely without rebuilding; the PR is the single verification gate. The existing build is reused; iterate only when that gate fails. Run cargo from PowerShell (Git Bash's coreutils `/usr/bin/link` shadows MSVC `link.exe`, so build scripts fail to link) and run only the affected tests (`cargo test -p <pkg> --lib <module>::` or `--test <file>`).
   - Main tree: dependencies are already built. Measured on the former server crate: every test binary after a change in two
     workspace crates 82 s, with no change 2 s, 429 crates `Fresh`.
-  - One target dir for everything: `~/.cargo/config.toml` sets `build.target-dir = C:\Users\donny\dev\sorarin\target`
+  - One target dir for everything: `~/.cargo/config.toml` sets `build.target-dir = $HOME\dev\sorarin\target`
     for every repo (sora, sorarin), worktree, snapshot and agent, so dependencies are compiled once and reused. Never
     override it (`CARGO_TARGET_DIR`, `--target-dir`) with another folder: an empty target rebuilds every dependency
     (11+ min) and keeps a second multi-GB copy. Flutter's cargokit is the one exception (rinf patch above:

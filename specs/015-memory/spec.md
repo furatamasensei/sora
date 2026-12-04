@@ -21,7 +21,7 @@
 
 ### User Story 1 - Sora remembers what matters (Priority: P1)
 
-The owner says "namaku Donny, tapi panggil Don" or "aku nggak suka pedas". Sora saves that as a fact without being asked and answers normally, adding a short "aku ingat ya". In a later conversation, also from another device, Sora already knows it and uses it without the owner repeating it.
+The owner says "namaku Rina, tapi panggil Rin" or "aku nggak suka pedas". Sora saves that as a fact without being asked and answers normally, adding a short "aku ingat ya". In a later conversation, also from another device, Sora already knows it and uses it without the owner repeating it.
 
 **Why this priority**: This is the feature's whole point: continuity across talks and devices.
 
@@ -31,7 +31,7 @@ The owner says "namaku Donny, tapi panggil Don" or "aku nggak suka pedas". Sora 
 
 1. **Given** the owner mentions their name, **When** Sora answers, **Then** a fact is saved on the account and the reply says briefly that it is remembered.
 2. **Given** a fact exists, **When** a new talk starts on any device, **Then** the fact is in the system prompt without the owner asking.
-3. **Given** the owner corrects a fact ("bukan Don, Donny"), **When** Sora saves the correction, **Then** the old fact is updated rather than duplicated.
+3. **Given** the owner corrects a fact ("bukan Rin, Rina"), **When** Sora saves the correction, **Then** the old fact is updated rather than duplicated.
 4. **Given** the talk that produced a fact is deleted, **When** a new talk starts, **Then** the fact is still used.
 
 ---

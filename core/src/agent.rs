@@ -135,7 +135,7 @@ pub fn hear_wake(stt: Stt, host: &dyn Host, wake: &str, pcm: &[i16]) -> Result<H
 
 /// Utterance heard while listening (after the wake word or as a follow-up).
 pub fn hear_command(stt: Stt, host: &dyn Host, cfg: &Config, pcm: &[i16]) -> Result<Heard, String> {
-    // Naming the town steers Whisper to it ("Nganjuk", not "bingung jug"); only a configured one (laptop).
+    // Naming the town steers Whisper to it (its spelling, not a soundalike); only a configured one (laptop).
     // The app's words too: Indonesian speech said "to-do" came back as "tudung".
     let hint = match &cfg.lokasi {
         Some(town) => format!("{}, {town}. To-do.", cfg.wake),
@@ -1214,7 +1214,7 @@ mod tests {
 
     fn cfg() -> Config {
         crate::config::parse_config(
-            "LLM_PROVIDER=X\nX_BASE_URL=u\nX_API_KEY=k\nX_MODEL=m\nSTT_PROVIDER=X\nX_STT_MODEL=s\nTAVILY_API_KEY=t\nLOKASI=Nganjuk\nWAKE_WORD=sora\n",
+            "LLM_PROVIDER=X\nX_BASE_URL=u\nX_API_KEY=k\nX_MODEL=m\nSTT_PROVIDER=X\nX_STT_MODEL=s\nTAVILY_API_KEY=t\nLOKASI=Sukamaju\nWAKE_WORD=sora\n",
         )
         .unwrap()
     }
@@ -1237,13 +1237,13 @@ mod tests {
     fn prompt_carries_the_owners_instructions_and_facts() {
         let mut a = Agent::new(signed_in_cfg());
         a.memory = crate::memory::Context {
-            about: "Aku Donny, tinggal di Nganjuk.".into(),
+            about: "Aku Rina, tinggal di Sukamaju.".into(),
             style: "Jawab singkat dan pakai bahasa santai.".into(),
             remember: true,
             facts: vec![fact("f1", "suka kopi tanpa gula")],
         };
         let p = a.system_prompt();
-        assert!(p.contains("Tentang pengguna (katanya sendiri): Aku Donny, tinggal di Nganjuk."));
+        assert!(p.contains("Tentang pengguna (katanya sendiri): Aku Rina, tinggal di Sukamaju."));
         assert!(p.contains("Cara menjawab yang pengguna minta: Jawab singkat dan pakai bahasa santai."));
         assert!(p.contains("[f1] suka kopi tanpa gula"));
         assert!(p.contains("ingat untuk menyimpan fakta"));
@@ -1254,7 +1254,7 @@ mod tests {
     fn remembering_off_drops_the_facts_the_tool_and_its_line_but_keeps_the_instructions() {
         let mut a = Agent::new(signed_in_cfg());
         a.memory = crate::memory::Context {
-            about: "Aku Donny.".into(),
+            about: "Aku Rina.".into(),
             style: String::new(),
             remember: false,
             facts: vec![fact("f1", "suka kopi tanpa gula")],
@@ -1262,7 +1262,7 @@ mod tests {
         let p = a.system_prompt();
         assert!(!p.contains("suka kopi") && !p.contains("Hal yang kamu ingat"), "no facts");
         assert!(!p.contains("ingat untuk menyimpan fakta"), "no line about a tool that is not offered");
-        assert!(p.contains("Aku Donny."), "instructions still apply");
+        assert!(p.contains("Aku Rina."), "instructions still apply");
         assert!(!tool_names(&a).contains(&"ingat".to_string()));
     }
 
@@ -1274,7 +1274,7 @@ mod tests {
         assert!(tool_names(&a).contains(&"ingat".to_string()), "remembering is on by default");
         // own provider keys: there is no account to remember in, so no tool and no injected memory
         let mut own = Agent::new(cfg());
-        own.memory = crate::memory::Context { about: "Aku Donny.".into(), style: "Singkat.".into(), remember: true, facts: vec![fact("f1", "x")] };
+        own.memory = crate::memory::Context { about: "Aku Rina.".into(), style: "Singkat.".into(), remember: true, facts: vec![fact("f1", "x")] };
         assert!(!tool_names(&own).contains(&"ingat".to_string()));
         assert!(!own.system_prompt().contains("Tentang pengguna"));
     }
@@ -2071,9 +2071,9 @@ mod tests {
         let a = Agent::new(c);
         let here = FakeHost { at: Some((-6.9, 107.6)), ..Default::default() };
         let p = a.situation(&here, Some("Bandung"));
-        assert!(p.contains("lokasi Bandung (GPS") && !p.contains("Nganjuk"), "{p}");
+        assert!(p.contains("lokasi Bandung (GPS") && !p.contains("Sukamaju"), "{p}");
         let p = a.situation(&FakeHost::default(), None);
-        assert!(p.contains("lokasi belum diambil") && !p.contains("Nganjuk"), "{p}");
+        assert!(p.contains("lokasi belum diambil") && !p.contains("Sukamaju"), "{p}");
     }
 
     #[test]
@@ -2081,7 +2081,7 @@ mod tests {
         let a = Agent::new(cfg());
         assert!(a.system_prompt().starts_with("Kamu Sora,"));
         let p = a.situation(&FakeHost::default(), None);
-        assert!(p.contains("Selasa, 17 November 2026, pukul 03.15 WIB") && p.contains("lokasi Nganjuk; tes."), "{p}");
+        assert!(p.contains("Selasa, 17 November 2026, pukul 03.15 WIB") && p.contains("lokasi Sukamaju; tes."), "{p}");
     }
 
     /// The Sorarin server's notes plus the model's scripted turns; records every request body by URL.

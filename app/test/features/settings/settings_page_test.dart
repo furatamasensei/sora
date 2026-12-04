@@ -50,7 +50,7 @@ Future<MockEngine> pump(
   whenListen(
     app,
     const Stream<AppState>.empty(),
-    initialState: const AppState(profile: Profile('Donny', 'donny@contoh.id', null)),
+    initialState: const AppState(profile: Profile('Rina', 'rina@contoh.id', null)),
   );
   final repo = MockSubscription();
   when(() => repo.quota()).thenAnswer((_) async => null);
@@ -111,7 +111,7 @@ void main() {
   testWidgets('the grouped rows, in Indonesian', (t) async {
     await pump(t);
     expect(find.text('Pengaturan'), findsOneWidget);
-    expect(find.text('Donny'), findsOneWidget);
+    expect(find.text('Rina'), findsOneWidget);
     // no eyebrows over the groups: the rows say what they are
     for (final eyebrow in ['Asisten', 'Perangkat', 'Tampilan']) {
       expect(find.text(eyebrow), findsNothing);

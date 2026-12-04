@@ -2,7 +2,7 @@
 
 ## What to try
 
-1. Sign in and say "namaku Donny, panggil Don". Sora answers and adds a short "aku ingat ya".
+1. Sign in and say "namaku Rina, panggil Rin". Sora answers and adds a short "aku ingat ya".
 2. Start a new talk and ask "siapa namaku?"; the name is used without repeating it.
 3. Settings → Memori: the fact is in the list; delete it, start a talk, Sora no longer knows it.
 4. Turn "Sora boleh mengingat" off; mention a name; no fact is saved. Turn it on; old facts return.
@@ -20,7 +20,7 @@ cargo test -p sorarin-server --test storage_tests memories
 cargo test -p sorarin-server --test storage_tests prefs
 
 # app
-C:\Users\donny\dev\flutter\bin\flutter.bat test test/features/memory
+flutter test test/features/memory
 ```
 
 ## Expected

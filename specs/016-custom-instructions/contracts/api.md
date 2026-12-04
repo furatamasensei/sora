@@ -3,7 +3,7 @@
 ## Write — `PUT /settings` (existing)
 
 ```json
-{"about": "Aku Donny, tinggal di Nganjuk.", "style": "Jawab singkat."}
+{"about": "Aku Rina, tinggal di Sukamaju.", "style": "Jawab singkat."}
 ```
 
 - Session token only (phone/desktop). 200: the merged document. The app sends only changed keys, so other settings are

@@ -12,7 +12,7 @@ Document shape:
 
 ```json
 {
-  "f1795000000_1234": {"text": "namanya Donny, dipanggil Don", "created": 1795000000},
+  "f1795000000_1234": {"text": "namanya Rina, dipanggil Rin", "created": 1795000000},
   "f1795000100_5678": {"text": "suka kopi tanpa gula", "created": 1795000100}
 }
 ```

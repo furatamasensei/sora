@@ -7,7 +7,7 @@
 
 Replace the phone's endless GPS stream with single fixes taken when something needs the position, reuse a fix for
 ~10 minutes, let ordinary turns read only the cached fix, let the glasses ask the phone through the tool-call channel
-they already use, and derive the town name from the position instead of `LOKASI=Nganjuk`.
+they already use, and derive the town name from the position instead of `LOKASI=Sukamaju`.
 
 ## Technical Context
 
