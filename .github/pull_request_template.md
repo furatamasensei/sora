@@ -4,16 +4,14 @@
 
 ## Linked
 
-<!-- Spec Kit feature directory or issue this closes: specs/00X-name, or "Closes #123" -->
+<!-- Spec Kit feature directory or issue this closes: specs/00X-name, or "Closes #123", or "Not applicable: <why>" -->
 
 ## Test plan
 
-<!-- The exact commands you ran, and what you checked by hand. Affected tests only. -->
+<!-- One bullet per command you ran, with its result; then each check you did not run, and why. Affected tests only. -->
 
-```
-flutter test app/test/...
-cargo test -p <pkg> --lib <module>::
-```
+- `flutter test app/test/<file>` — passed: <what it showed>
+- Not run: <check> — <why>
 
 ## Screenshots
 
