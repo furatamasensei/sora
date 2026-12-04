@@ -451,7 +451,8 @@ class _DefaultAssistantRowState extends State<_DefaultAssistantRow> {
   Widget build(BuildContext context) => ListTile(
     leading: const Icon(TablerIcons.sparkles),
     title: Text(context.l10n.settingsDefaultAssistant),
-    subtitle: Text(_held == true ? context.l10n.settingsDefaultAssistantOn : context.l10n.settingsDefaultAssistantOff),
+    // the onboarding's own explanation, which no longer has a step of its own
+    subtitle: Text(_held == true ? context.l10n.settingsDefaultAssistantOn : context.l10n.onboardingAssistantBody),
     trailing: _held == true
         ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary)
         : const Icon(TablerIcons.chevronRight),

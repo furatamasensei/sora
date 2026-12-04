@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../assistant/bloc/engine_cubit.dart';
+import '../../../reminders/reminder_permission.dart';
 import '../../../../core/layout/adaptive_sheet.dart';
 import '../../../../core/widgets/dialogs.dart';
 import '../../../../l10n/l10n.dart';
@@ -73,8 +75,12 @@ class _DebtFormState extends State<_DebtForm> {
       due: () => _due == null ? null : _ymd(_due!),
       note: () => _note.text.trim().isEmpty ? null : _note.text.trim(),
     );
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final engine = context.read<EngineCubit>().engine;
     if (widget.id == null) {
       Navigator.pop(context);
+      if (d.due != null) askReminderNotification(engine, messenger, l10n);
       await widget.cubit.addDebt(d);
       return;
     }
@@ -82,6 +88,7 @@ class _DebtFormState extends State<_DebtForm> {
     if (!mounted) return;
     if (err != null) return setState(() => _error = err);
     Navigator.pop(context);
+    if (d.due != null) askReminderNotification(engine, messenger, l10n);
   }
 
   Future<DateTime?> _pick(DateTime initial) => showDatePicker(

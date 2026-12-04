@@ -25,6 +25,7 @@ import '../../../l10n/native_text.dart';
 import '../../../ui/voice/mic_waveform.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../../assistant/bloc/engine_cubit.dart';
+import '../../onboarding/view/voice_offer_page.dart';
 import '../../viewer/viewer_cubit.dart';
 import '../bloc/chat_cubit.dart';
 import '../data/chat_bridge.dart';
@@ -773,9 +774,17 @@ class _ComposerState extends State<_Composer> {
     final chat = context.read<ChatCubit>();
     final messenger = ScaffoldMessenger.of(context);
     final denied = context.l10n.engineBlockedMic;
+    final engine = context.read<EngineCubit>().engine;
     // the mic is asked for here, when voice needs it; refused, the chat stays in text mode
-    if (!await context.read<EngineCubit>().engine.ensureMic()) {
+    if (!await engine.ensureMic()) {
       messenger.showSnackBar(SnackBar(content: Text(denied)));
+      return;
+    }
+    if (!mounted) return;
+    // the first voice use on this install: offer to record the owner's voice, once ("Later" keeps voice mode)
+    final record = await offerVoiceRecording(context, engine);
+    if (record == true) {
+      engine.startEnroll(); // home's setup page takes over the recording
       return;
     }
     chat.setVoice(true);

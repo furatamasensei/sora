@@ -42,41 +42,21 @@ enum AppPhase {
 }
 
 class AppState extends Equatable {
-  const AppState({
-    this.phase = AppPhase.starting,
-    this.session,
-    this.profile,
-    this.askPermissions = false,
-    this.permissionsOnly = false,
-  });
+  const AppState({this.phase = AppPhase.starting, this.session, this.profile});
   final AppPhase phase;
 
   /// The signed-in session token (account calls go through the Sorarin server with it).
   final String? session;
   final Profile? profile;
 
-  /// A later launch with permissions still missing: home opens the permissions page once.
-  final bool askPermissions;
-
-  /// Onboarding for an account already set up (it has a voiceprint): only the missing permissions.
-  final bool permissionsOnly;
-
-  AppState copyWith({
-    AppPhase? phase,
-    String? Function()? session,
-    Profile? Function()? profile,
-    bool? askPermissions,
-    bool? permissionsOnly,
-  }) => AppState(
+  AppState copyWith({AppPhase? phase, String? Function()? session, Profile? Function()? profile}) => AppState(
     phase: phase ?? this.phase,
     session: session != null ? session() : this.session,
     profile: profile != null ? profile() : this.profile,
-    askPermissions: askPermissions ?? this.askPermissions,
-    permissionsOnly: permissionsOnly ?? this.permissionsOnly,
   );
 
   @override
-  List<Object?> get props => [phase, session, profile, askPermissions, permissionsOnly];
+  List<Object?> get props => [phase, session, profile];
 }
 
 /// The device kind analytics groups people by.
@@ -161,12 +141,10 @@ class AppCubit extends Cubit<AppState> {
   /// The login page got a session.
   Future<void> signedIn(String token) {
     _analytics.event('login');
-    return _signedIn(token, login: true);
+    return _signedIn(token);
   }
 
-  /// [login]: the login page, not a launch with a saved session. A login with permissions missing goes through
-  /// onboarding for them; a launch opens the permissions page once instead.
-  Future<void> _signedIn(String token, {bool login = false}) async {
+  Future<void> _signedIn(String token) async {
     emit(state.copyWith(session: () => token));
     unawaited(_auth.profile().then((p) => isClosed ? null : emit(state.copyWith(profile: () => p))));
     // no reply (offline) opens the app: nothing is lost, Free works and a past-due account is refused by the server
@@ -182,7 +160,7 @@ class AppCubit extends Cubit<AppState> {
     if (_engine.started) {
       // signed in again while Sora runs: just the new session for every AI call
       _engine.session(token);
-      return _ready(askPermissions: false);
+      return _ready();
     }
     await _engine.refreshPermissions();
     final first = !await _onboarding.done;
@@ -192,18 +170,19 @@ class AppCubit extends Cubit<AppState> {
     final vp = _synced?['voiceprint'];
     final inherited = vp is String && vp.isNotEmpty;
     if (inherited) _engine.setVoiceprint(vp);
-    if ((first && !inherited) || (login && _engine.setupSteps.isNotEmpty)) {
+    // first use here: the welcome and the last screen only; a permission is asked where it is used
+    if (first && !inherited) {
       _engine.holdStart = true;
-      return emit(state.copyWith(phase: AppPhase.onboarding, permissionsOnly: inherited));
+      return emit(state.copyWith(phase: AppPhase.onboarding));
     }
     if (first) await Future<void>.delayed(syncHold);
-    await _ready(askPermissions: !first && _engine.setupSteps.isNotEmpty);
+    await _ready();
   }
 
   /// The subscribe screen's purchase went through: on to the app.
   Future<void> subscribed() async {
     final t = state.session;
-    if (t != null) await _signedIn(t, login: true);
+    if (t != null) await _signedIn(t);
   }
 
   /// The server refused the account for having no active subscription.
@@ -215,16 +194,13 @@ class AppCubit extends Cubit<AppState> {
   Future<void> finishOnboarding() async {
     _analytics.event('onboarding_complete');
     _engine.holdStart = false;
-    await _ready(askPermissions: false);
+    await _ready();
   }
 
-  /// Home opened the permissions page.
-  void permissionsAsked() => emit(state.copyWith(askPermissions: false));
-
-  Future<void> _ready({required bool askPermissions}) async {
+  Future<void> _ready() async {
     await _onboarding.setDone();
     if (isClosed) return;
-    emit(state.copyWith(phase: AppPhase.ready, askPermissions: askPermissions));
+    emit(state.copyWith(phase: AppPhase.ready));
     // data ready before its page opens
     unawaited(_todo.prefetch());
     unawaited(_automations?.prefetch());

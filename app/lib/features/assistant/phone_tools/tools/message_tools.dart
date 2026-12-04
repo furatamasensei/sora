@@ -32,6 +32,8 @@ class ReadMessagesTool extends PhoneTool {
   String get description => 'Baca pesan masuk terbaru (WhatsApp, SMS, Telegram, dll) yang notifikasinya masih ada di HP.'; // l10n-ignore: tool spec or result for the model
   @override
   Map<String, dynamic> get properties => {'dari': stringParam('Opsional: nama pengirim untuk disaring.')}; // l10n-ignore: tool spec or result for the model
+  @override
+  List<String> get permissions => const ['Baca notifikasi (pesan)'];
 
   @override
   Future<String> run(ToolArgs a) async {
@@ -61,6 +63,8 @@ class ReplyMessageTool extends PhoneTool {
   Map<String, dynamic> get properties => {'kontak': stringParam('Nama pengirim, seperti tampil di notifikasi.'), 'isi': stringParam('Isi balasan.')};
   @override
   List<String> get required => const ['kontak', 'isi'];
+  @override
+  List<String> get permissions => const ['Baca notifikasi (pesan)'];
 
   @override
   Future<String> run(ToolArgs a) async {

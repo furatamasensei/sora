@@ -2849,6 +2849,43 @@
   "@onboardingContinue": {
     "description": "Leaves a step the device cannot grant"
   },
+  "permissionPageTitle": "Sora needs {names}",
+  "@permissionPageTitle": {
+    "description": "Full-screen permission page title; names are the permissions it asks for",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionPageBody": "Only for what you ask. You can change this any time in Devices & permissions.",
+  "@permissionPageBody": {
+    "description": "Reassurance under the permission's own explanation"
+  },
+  "permissionNotNow": "Not now",
+  "@permissionNotNow": {
+    "description": "Refuses a permission for now; the action that needed it stops"
+  },
+  "voiceOfferTitle": "Get to know your voice?",
+  "@voiceOfferTitle": {
+    "description": "Offered once, at the first use of voice mode"
+  },
+  "voiceOfferBody": "Record your voice so only you can command Sora and cut her off.",
+  "@voiceOfferBody": {
+    "description": "Why recording the owner's voice helps"
+  },
+  "voiceOfferRecord": "Record my voice",
+  "@voiceOfferRecord": {
+    "description": "Starts recording the owner's voice"
+  },
+  "voiceOfferLater": "Later",
+  "@voiceOfferLater": {
+    "description": "Skips the voice offer; recording stays in Settings"
+  },
+  "reminderNoNotifications": "Reminders won't ring: notifications are off for Sora. You can allow them in Devices & permissions.",
+  "@reminderNoNotifications": {
+    "description": "Snackbar after saving a reminder while the app's notifications are off"
+  },
   "subscribeNoteWithPrice": "Pick a plan — {price} a month for this one.",
   "@subscribeNoteWithPrice": {
     "description": "Subscribe page body with Play's price",

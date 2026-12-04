@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/app/theme.dart';
 import 'package:sora/core/widgets/shimmer.dart';
@@ -57,7 +58,8 @@ class _FakeEngine extends Engine {
   List<SettingsSection> get extraSettings => const [];
 }
 
-SoraView _view({String listen = 'awake', double micLevel = 0.5, double speakLevel = 0.0}) => SoraView(
+SoraView _view({String listen = 'awake', double micLevel = 0.5, double speakLevel = 0.0, double voice = 0.4}) =>
+    SoraView(
   listen: listen,
   heard: '',
   heardId: 0,
@@ -71,7 +73,7 @@ SoraView _view({String listen = 'awake', double micLevel = 0.5, double speakLeve
   aiHint: '',
   activity: '',
   reply: '',
-  voice: 0.4,
+  voice: voice,
   wake: 'sora',
   providers: '',
   hasTts: true,
@@ -171,6 +173,7 @@ void main() {
   });
 
   testWidgets('voice mode transforms composer inline and shows listening indicator above it', (t) async {
+    SharedPreferences.setMockInitialValues({'voice_offered': true}); // the first-use voice offer is its own test
     final events = StreamController<ChatEvent>();
     final bridge = FakeBridge();
     final cubit = ChatCubit(bridge: bridge, events: events.stream);
@@ -209,6 +212,7 @@ void main() {
     );
 
     await t.tap(find.byTooltip('Mode suara'));
+    await t.pump(); // the mic and the offer are checked first
     expect(bridge.calls, ['voice:true']);
 
     events.add(_ev('mode', text: 'voice'));
@@ -518,4 +522,66 @@ void main() {
     // the buttons sit under the reply's start, not centred across the chat
     expect(t.getTopLeft(copyFinder).dx, lessThanOrEqualTo(t.getTopLeft(find.text('Halo', findRichText: true)).dx));
   });
+
+  /// A chat for the composer's own buttons; the cubits sit above the app so a pushed page finds them too.
+  Future<void> pumpChat(WidgetTester t, ChatCubit cubit, EngineCubit engineCubit) => t.pumpWidget(
+    MultiBlocProvider(
+      providers: [BlocProvider.value(value: cubit), BlocProvider.value(value: engineCubit)],
+      child: MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
+        home: const Scaffold(body: ChatView()),
+      ),
+    ),
+  );
+
+  testWidgets('the first voice use offers the owner\'s voice once', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final cubit = ChatCubit(bridge: FakeBridge(), events: const Stream<ChatEvent>.empty());
+    final engine = _FakeEngine()..push(_view(listen: 'idle', micLevel: 0, voice: -1));
+    final engineCubit = EngineCubit(engine);
+    addTearDown(() async {
+      await cubit.close();
+      await engineCubit.close();
+    });
+    await pumpChat(t, cubit, engineCubit);
+
+    await t.tap(find.byTooltip('Mode suara'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Kenali suaramu?'), findsOneWidget);
+
+    await t.tap(find.text('Nanti saja'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1)); // the theme's page transition, closing
+    expect(find.text('Kenali suaramu?'), findsNothing);
+    expect((await SharedPreferences.getInstance()).getBool('voice_offered'), isTrue);
+
+    // voice mode again: it is not offered a second time
+    await t.tap(find.byTooltip('Mode suara'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Kenali suaramu?'), findsNothing);
+  });
+
+  testWidgets('a recorded voice: voice mode starts with no offer', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final bridge = FakeBridge();
+    final cubit = ChatCubit(bridge: bridge, events: const Stream<ChatEvent>.empty());
+    final engine = _FakeEngine()..push(_view(listen: 'idle', micLevel: 0, voice: 0.4));
+    final engineCubit = EngineCubit(engine);
+    addTearDown(() async {
+      await cubit.close();
+      await engineCubit.close();
+    });
+    await pumpChat(t, cubit, engineCubit);
+
+    await t.tap(find.byTooltip('Mode suara'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Kenali suaramu?'), findsNothing);
+    expect(bridge.calls, contains('voice:true'));
+  });
 }
+

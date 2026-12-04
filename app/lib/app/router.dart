@@ -24,6 +24,7 @@ import '../features/memory/view/memory_page.dart';
 import '../features/notes/view/note_editor_page.dart';
 import '../features/notes/view/notes_page.dart';
 import '../features/onboarding/view/onboarding_page.dart';
+import '../features/onboarding/view/permission_page.dart';
 import '../features/referral/view/referral_page.dart';
 import '../features/reminders/view/notifications_page.dart';
 import '../features/search/view/search_page.dart';
@@ -75,6 +76,13 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
     GoRoute(
       path: '/onboarding',
       builder: (_, _) => const PopScope(canPop: false, child: Onboarding()),
+    ),
+    // the explanation before a phone permission is asked, over whatever page the action came from (it answers yes/no)
+    GoRoute(
+      path: '/permission',
+      builder: (_, s) => PermissionPage(
+        keys: (s.uri.queryParameters['keys'] ?? '').split(',').where((k) => k.isNotEmpty).toList(),
+      ),
     ),
     GoRoute(
       path: '/login',
