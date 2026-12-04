@@ -100,3 +100,17 @@
   (`curl -s https://openrouter.ai/api/v1/models`), (2) run ONE sample with the exact request and read its real
   cost (OpenRouter: `"usage": {"include": true}` → `usage.cost`), (3) only then calculate the total
   (per-sample cost × count, rejects included). Batch jobs run that one-sample step first and stop above a budget.
+- Fixing a bug or a CI failure (the way Copilot fixed the Play versionCode collision in sora #48):
+  - Fix the cause and keep the safeguards already there (lower bounds, collision checks); change only what produced
+    the bad value.
+  - Cover every way the code runs, not only the one that failed: re-runs and attempts, manual dispatch, the first run,
+    an empty or missing input.
+  - Validate inputs at the edge and stop with the reason (`Invalid pubspec build number: x`, a platform limit such as
+    Play's versionCode cap of 2100000000) instead of passing a bad value on.
+  - Prove it on the exact changed code: extract the step or function into a small harness and run the edge cases
+    (attempt 1 vs 2, a tag that already exists); parse-check changed config (YAML/JSON) and run `git diff --check`.
+- Merge a PR only when every check on it passes (`gh pr checks <n> --watch --fail-fast`). Main has no required checks,
+  so a red PR merges silently (sorarin #128 broke main's server CI this way).
+- PR descriptions fill `.github/pull_request_template.md` the way sora #48 does: Summary is one paragraph of what
+  changes and why; Linked is a spec or issue, or `Not applicable: <why>`; Test plan is one bullet per command with its
+  result (`` `cmd` — passed: what it showed ``), then each check not run and why; tick only checklist items that hold.
