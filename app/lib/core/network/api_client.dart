@@ -2,10 +2,10 @@
 // reads. A GET is always asked of the network first; when that fails the last good copy is returned (marked
 // `fromCache`), and `cachedOnly` reads that copy without the network so a page can show data at once.
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
+import 'package:flutter/foundation.dart';
 
 import '../config.dart';
 import '../storage/session_store.dart';
@@ -160,7 +160,8 @@ class ApiClient {
         ),
       );
       return ApiResponse(r.statusCode ?? 0, r.data);
-    } on DioException {
+    } on DioException catch (e) {
+      debugPrint('$method $path gagal: ${e.type} ${e.error}'); // l10n-ignore: log line; a TLS failure otherwise reads as "offline"
       return const ApiResponse(0, null);
     }
   }

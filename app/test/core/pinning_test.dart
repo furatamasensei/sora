@@ -44,4 +44,16 @@ void main() {
     expect(pinnedContext(), isA<SecurityContext>());
     expect(pinnedHttpClient(), isA<HttpClient>());
   });
+
+  // the anchors were once loaded as DER, which BoringSSL rejects (BAD_PKCS12_DATA): every request failed as "offline"
+  test('the pinned client completes a handshake with the deployed server', () async {
+    // a raw socket: flutter_test answers every HttpClient request with a fake 400
+    final socket = await SecureSocket.connect(pinnedHost, 443, context: pinnedContext());
+    addTearDown(socket.destroy);
+    expect(socket.peerCertificate, isNotNull);
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('the pinned context refuses a server under another CA', () async {
+    await expectLater(SecureSocket.connect('www.google.com', 443, context: pinnedContext()), throwsA(isA<HandshakeException>()));
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }

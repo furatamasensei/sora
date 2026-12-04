@@ -161,11 +161,13 @@ bool isPinned(Uint8List cert) => pins.contains(spkiPin(cert));
 /// silently trusted.
 List<Uint8List> pinnedAnchors() => [intermediatePem, rootPem].map(pemDer).whereType<Uint8List>().where(isPinned).toList();
 
-/// A TLS context that trusts only the pinned CAs.
+/// A TLS context that trusts only the pinned CAs. Each is loaded as its PEM: BoringSSL reads raw bytes as PEM or
+/// PKCS12, never DER (DER fails every handshake with BAD_PKCS12_DATA).
 SecurityContext pinnedContext() {
   final context = SecurityContext(withTrustedRoots: false);
-  for (final anchor in pinnedAnchors()) {
-    context.setTrustedCertificatesBytes(anchor);
+  for (final pem in [intermediatePem, rootPem]) {
+    final der = pemDer(pem);
+    if (der != null && isPinned(der)) context.setTrustedCertificatesBytes(utf8.encode(pem));
   }
   return context;
 }
