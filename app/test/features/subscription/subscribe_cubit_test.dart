@@ -10,7 +10,14 @@ import 'package:sora/features/subscription/data/subscription_repository.dart';
 
 import '../../support/recording_analytics.dart';
 
-class MockRepo extends Mock implements SubscriptionRepository {}
+class MockRepo extends Mock implements SubscriptionRepository {
+  // Play's prices kept on the device between visits: none until a page reads them
+  @override
+  Map<String, String> playPrices = const {};
+
+  @override
+  Future<void> keepPlayPrices(Map<String, String> prices) async => playPrices = prices;
+}
 
 /// Play as the test drives it: `bought` adds a purchase to the stream.
 class FakeStore implements SubscriptionStore {

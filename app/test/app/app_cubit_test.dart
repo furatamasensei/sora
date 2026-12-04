@@ -29,6 +29,10 @@ class MockSubscription extends Mock implements SubscriptionRepository {
   // a locked account prefetches the subscribe page's options: none here
   @override
   Future<PaymentOptions?> payments() async => null;
+
+  // sign-in warms the plans page's caches; nothing to warm here
+  @override
+  Future<void> prefetch() async {}
 }
 
 class MemFlag implements OnboardingFlag {

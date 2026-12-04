@@ -26,11 +26,11 @@ void main() {
     expect(r.single.body, contains('Rp300.000'));
   });
 
-  test('due today after 08:00: still today, a minute from now; the id is stable', () {
+  test('due today after the morning time: not re-fired; a later due date keeps the same id', () {
     final now = DateTime(2026, 12, 1, 14, 30);
-    final r = planReminders({'a': due('2026-12-01', paid: 100000, dir: 'hutang')}, now);
-    expect(r.single.when, now.add(const Duration(minutes: 1)));
+    expect(planReminders({'a': due('2026-12-01', paid: 100000, dir: 'hutang')}, now), isEmpty);
+    final r = planReminders({'a': due('2026-12-09', paid: 100000, dir: 'hutang')}, now);
     expect(r.single.body, 'Sisa hutangmu ke Budi: Rp200.000.');
-    expect(planReminders({'a': due('2026-12-09')}, now).single.id, r.single.id, reason: 'same debt, same notification');
+    expect(planReminders({'a': due('2026-12-12')}, now).single.id, r.single.id, reason: 'same debt, same notification');
   });
 }
