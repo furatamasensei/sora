@@ -60,6 +60,21 @@ ThemeData _lines(ThemeData t) {
 
 /// Form fields in the composer's look: its surface colour, round corners, no line at rest; a quiet ring shows focus
 /// and errors. Labels sit above the field (`LabeledField`), never floating inside it.
+/// A field drawn on a surface of its own (the composer pill, an app-bar search, a note's title): none of the theme's
+/// fill, border or focus ring, which only a [border] of none does not remove (the theme's focused border still wins).
+InputDecoration bareField({String? hintText, bool isDense = false, EdgeInsetsGeometry? contentPadding}) => InputDecoration(
+  hintText: hintText,
+  isDense: isDense,
+  contentPadding: contentPadding,
+  filled: false,
+  border: InputBorder.none,
+  enabledBorder: InputBorder.none,
+  focusedBorder: InputBorder.none,
+  errorBorder: InputBorder.none,
+  focusedErrorBorder: InputBorder.none,
+  disabledBorder: InputBorder.none,
+);
+
 InputDecorationTheme _fields(ColorScheme c) {
   OutlineInputBorder ring(Color color, double width) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(20),
@@ -88,31 +103,21 @@ SegmentedButtonThemeData _segments(ColorScheme c) => SegmentedButtonThemeData(
   style: ButtonStyle(
     shape: const WidgetStatePropertyAll(StadiumBorder()),
     side: const WidgetStatePropertyAll(BorderSide.none),
-    backgroundColor: WidgetStateProperty.resolveWith(
-      (s) => s.contains(WidgetState.selected) ? c.secondaryContainer : c.surfaceContainerHigh,
-    ),
-    foregroundColor: WidgetStateProperty.resolveWith(
-      (s) => s.contains(WidgetState.selected) ? c.onSecondaryContainer : c.onSurfaceVariant,
-    ),
+    backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.secondaryContainer : c.surfaceContainerHigh),
+    foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.onSecondaryContainer : c.onSurfaceVariant),
   ),
 );
 
 SwitchThemeData _switches(ColorScheme c) => SwitchThemeData(
   trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-  trackColor: WidgetStateProperty.resolveWith(
-    (s) => s.contains(WidgetState.selected) ? c.primary : c.surfaceContainerHighest,
-  ),
-  thumbColor: WidgetStateProperty.resolveWith(
-    (s) => s.contains(WidgetState.selected) ? c.onPrimary : c.onSurfaceVariant,
-  ),
+  trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.primary : c.surfaceContainerHighest),
+  thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.onPrimary : c.onSurfaceVariant),
 );
 
 CheckboxThemeData _checkboxes(ColorScheme c) => CheckboxThemeData(
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
   side: BorderSide.none,
-  fillColor: WidgetStateProperty.resolveWith(
-    (s) => s.contains(WidgetState.selected) ? c.primary : c.surfaceContainerHighest,
-  ),
+  fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.primary : c.surfaceContainerHighest),
 );
 
 MenuStyle _menu(ColorScheme c) => MenuStyle(
@@ -139,13 +144,8 @@ LinearGradient pageFade(Color page, {Alignment begin = Alignment.topCenter, Alig
 
 /// Every page's top bar as the chat's: the page colour, never tinted when content scrolls under it. The fade below it
 /// shows only while content is scrolled under (`FadeAppBar` sets its opacity).
-AppBarTheme _bar(Color page) => AppBarTheme(
-  backgroundColor: page,
-  surfaceTintColor: Colors.transparent,
-  scrolledUnderElevation: 0,
-  elevation: 0,
-  shape: FadeBelow(page),
-);
+AppBarTheme _bar(Color page) =>
+    AppBarTheme(backgroundColor: page, surfaceTintColor: Colors.transparent, scrolledUnderElevation: 0, elevation: 0, shape: FadeBelow(page));
 
 /// A plain rectangle that also paints a fade from [color] to clear just under itself, at [opacity]: the bar is painted
 /// over the page's body (Scaffold paints its app bar last, and an app bar does not clip), so the body fades into it.
@@ -165,11 +165,9 @@ class FadeBelow extends ShapeBorder {
 
   // Material animates its shape: the fade eases in and out instead of popping
   @override
-  ShapeBorder? lerpFrom(ShapeBorder? a, double t) =>
-      a is FadeBelow ? FadeBelow(color, opacity: a.opacity + (opacity - a.opacity) * t) : super.lerpFrom(a, t);
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is FadeBelow ? FadeBelow(color, opacity: a.opacity + (opacity - a.opacity) * t) : super.lerpFrom(a, t);
   @override
-  ShapeBorder? lerpTo(ShapeBorder? b, double t) =>
-      b is FadeBelow ? FadeBelow(b.color, opacity: opacity + (b.opacity - opacity) * t) : super.lerpTo(b, t);
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is FadeBelow ? FadeBelow(b.color, opacity: opacity + (b.opacity - opacity) * t) : super.lerpTo(b, t);
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {

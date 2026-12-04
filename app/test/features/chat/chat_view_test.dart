@@ -58,8 +58,7 @@ class _FakeEngine extends Engine {
   List<SettingsSection> get extraSettings => const [];
 }
 
-SoraView _view({String listen = 'awake', double micLevel = 0.5, double speakLevel = 0.0, double voice = 0.4}) =>
-    SoraView(
+SoraView _view({String listen = 'awake', double micLevel = 0.5, double speakLevel = 0.0, double voice = 0.4}) => SoraView(
   listen: listen,
   heard: '',
   heardId: 0,
@@ -93,10 +92,7 @@ void main() {
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     cubit.emit(
       cubit.state.copyWith(
-        messages: [
-          for (var i = 0; i < 200; i++)
-            ChatMessage(id: i, fromUser: i.isEven, text: 'pesan $i', status: ReplyStatus.done),
-        ],
+        messages: [for (var i = 0; i < 200; i++) ChatMessage(id: i, fromUser: i.isEven, text: 'pesan $i', status: ReplyStatus.done)],
       ),
     );
     await t.pumpWidget(
@@ -110,8 +106,7 @@ void main() {
       ),
     );
     final button = find.byTooltip('Ke pesan terbaru');
-    bool shown() =>
-        t.widget<AnimatedOpacity>(find.ancestor(of: button, matching: find.byType(AnimatedOpacity))).opacity == 1;
+    bool shown() => t.widget<AnimatedOpacity>(find.ancestor(of: button, matching: find.byType(AnimatedOpacity))).opacity == 1;
     expect(shown(), isFalse, reason: 'at the newest message');
 
     await t.fling(find.text('pesan 199'), const Offset(0, 3000), 3000);
@@ -140,10 +135,7 @@ void main() {
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     cubit.emit(
       cubit.state.copyWith(
-        messages: [
-          for (var i = 0; i < 200; i++)
-            ChatMessage(id: i, fromUser: i.isEven, text: 'pesan $i', status: ReplyStatus.done),
-        ],
+        messages: [for (var i = 0; i < 200; i++) ChatMessage(id: i, fromUser: i.isEven, text: 'pesan $i', status: ReplyStatus.done)],
       ),
     );
     await t.pumpWidget(
@@ -157,8 +149,7 @@ void main() {
       ),
     );
     final button = find.byTooltip('Ke pesan terbaru');
-    bool shown() =>
-        t.widget<AnimatedOpacity>(find.ancestor(of: button, matching: find.byType(AnimatedOpacity))).opacity == 1;
+    bool shown() => t.widget<AnimatedOpacity>(find.ancestor(of: button, matching: find.byType(AnimatedOpacity))).opacity == 1;
     await t.drag(find.text('pesan 199'), const Offset(0, 300));
     await t.pumpAndSettle();
     expect(shown(), isFalse, reason: 'a little way up');
@@ -223,10 +214,7 @@ void main() {
     expect(find.text('balasan 1'), findsOneWidget);
 
     final pillFinder = find.byWidgetPredicate(
-      (w) =>
-          w is Container &&
-          w.decoration is BoxDecoration &&
-          (w.decoration! as BoxDecoration).borderRadius == BorderRadius.circular(28),
+      (w) => w is Container && w.decoration is BoxDecoration && (w.decoration! as BoxDecoration).borderRadius == BorderRadius.circular(28),
     );
     expect(pillFinder, findsOneWidget);
 
@@ -303,9 +291,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 250));
 
     expect(find.text('halo sora'), findsOneWidget);
-    final userBubble = t.widget<Container>(
-      find.ancestor(of: find.text('halo sora'), matching: find.byType(Container)).first,
-    );
+    final userBubble = t.widget<Container>(find.ancestor(of: find.text('halo sora'), matching: find.byType(Container)).first);
     expect((userBubble.decoration! as BoxDecoration).borderRadius, BorderRadius.circular(20));
     expect(find.text('Sora mendengarkan'), findsNothing, reason: 'hidden while Sora is busy answering');
 
@@ -399,10 +385,7 @@ void main() {
     );
 
     final pillFinder = find.byWidgetPredicate(
-      (w) =>
-          w is Container &&
-          w.decoration is BoxDecoration &&
-          (w.decoration! as BoxDecoration).borderRadius == BorderRadius.circular(28),
+      (w) => w is Container && w.decoration is BoxDecoration && (w.decoration! as BoxDecoration).borderRadius == BorderRadius.circular(28),
     );
 
     // Enter voice mode: check mid-transition (~110ms)
@@ -412,9 +395,7 @@ void main() {
 
     final listeningText = find.text('Sora mendengarkan');
     expect(listeningText, findsOneWidget);
-    final enterFade = t.widget<FadeTransition>(
-      find.ancestor(of: listeningText, matching: find.byType(FadeTransition)).first,
-    );
+    final enterFade = t.widget<FadeTransition>(find.ancestor(of: listeningText, matching: find.byType(FadeTransition)).first);
     expect(enterFade.opacity.value, greaterThan(0.0));
     expect(enterFade.opacity.value, lessThan(1.0), reason: 'listening indicator fades in, never pops instantly');
 
@@ -445,9 +426,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 90));
 
     expect(listeningText, findsOneWidget, reason: 'listening indicator stays visible while fading out');
-    final exitFade = t.widget<FadeTransition>(
-      find.ancestor(of: listeningText, matching: find.byType(FadeTransition)).first,
-    );
+    final exitFade = t.widget<FadeTransition>(find.ancestor(of: listeningText, matching: find.byType(FadeTransition)).first);
     expect(exitFade.opacity.value, greaterThan(0.0));
     expect(exitFade.opacity.value, lessThan(1.0));
 
@@ -494,9 +473,7 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
 
-    final msgFade = t.widget<FadeTransition>(
-      find.ancestor(of: find.text('tes'), matching: find.byType(FadeTransition)).first,
-    );
+    final msgFade = t.widget<FadeTransition>(find.ancestor(of: find.text('tes'), matching: find.byType(FadeTransition)).first);
     expect(msgFade.opacity.value, greaterThan(0.0));
     expect(msgFade.opacity.value, lessThan(1.0));
 
@@ -511,9 +488,7 @@ void main() {
 
     final copyFinder = find.byTooltip('Salin');
     expect(copyFinder, findsOneWidget);
-    final actionsFade = t.widget<FadeTransition>(
-      find.ancestor(of: copyFinder, matching: find.byType(FadeTransition)).first,
-    );
+    final actionsFade = t.widget<FadeTransition>(find.ancestor(of: copyFinder, matching: find.byType(FadeTransition)).first);
     expect(actionsFade.opacity.value, greaterThan(0.0));
     expect(actionsFade.opacity.value, lessThan(1.0));
 
@@ -526,7 +501,10 @@ void main() {
   /// A chat for the composer's own buttons; the cubits sit above the app so a pushed page finds them too.
   Future<void> pumpChat(WidgetTester t, ChatCubit cubit, EngineCubit engineCubit) => t.pumpWidget(
     MultiBlocProvider(
-      providers: [BlocProvider.value(value: cubit), BlocProvider.value(value: engineCubit)],
+      providers: [
+        BlocProvider.value(value: cubit),
+        BlocProvider.value(value: engineCubit),
+      ],
       child: MaterialApp(
         localizationsDelegates: flutterMaterialDelegates,
         supportedLocales: appLocales,
@@ -604,7 +582,7 @@ void main() {
     expect(bridge.calls, contains('voice:false'));
   });
 
-  testWidgets('slash suggestions and a picked command sit in a card above the pill, which keeps its height', (t) async {
+  testWidgets('slash suggestions sit in a card above the pill, one line each; a picked command goes into the field', (t) async {
     SharedPreferences.setMockInitialValues({});
     final cubit = ChatCubit(bridge: FakeBridge(), events: const Stream<ChatEvent>.empty());
     final engineCubit = EngineCubit(_FakeEngine()..push(_view(listen: 'idle', micLevel: 0)));
@@ -621,16 +599,24 @@ void main() {
     await t.enterText(find.byType(TextField), '/ca');
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
-    expect(find.text('/catat'), findsOneWidget);
+    // the command and its hint on one row
+    final row = find.textContaining('/catat', findRichText: true).first;
+    expect(row, findsOneWidget);
     expect(t.getSize(pill).height, height, reason: 'the list does not grow the pill');
-    expect(t.getBottomLeft(find.text('/catat')).dy, lessThan(t.getTopLeft(pill).dy), reason: 'the list is above the pill');
-    expect(t.getSize(find.ancestor(of: find.text('/catat'), matching: find.byType(ListView))).width, lessThan(t.getSize(pill).width));
+    expect(t.getBottomLeft(row).dy, lessThan(t.getTopLeft(pill).dy), reason: 'the list is above the pill');
+    expect(t.getSize(find.ancestor(of: row, matching: find.byType(ListView))).width, lessThan(t.getSize(pill).width));
 
-    await t.tap(find.text('/catat'));
+    await t.tap(row);
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
-    expect(find.byType(InputChip), findsOneWidget);
-    expect(t.getSize(pill).height, height, reason: 'the picked command does not grow the pill');
-    expect(t.getBottomLeft(find.byType(InputChip)).dy, lessThan(t.getTopLeft(pill).dy));
+    final field = t.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, '/catat ', reason: 'the command is typed into the field, ready for the rest');
+    expect(field.controller!.selection.baseOffset, '/catat '.length);
+    expect(
+      find.textContaining('/catat', findRichText: true).evaluate().where((e) => e.widget is RichText && e.findAncestorWidgetOfExactType<ListView>() != null),
+      isEmpty,
+      reason: 'the list closes once a command is chosen',
+    );
+    expect(t.getSize(pill).height, height);
   });
 }

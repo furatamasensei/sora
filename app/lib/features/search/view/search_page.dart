@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
@@ -74,7 +75,7 @@ class _SearchPageState extends State<SearchPage> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           onChanged: (v) => setState(() => _query = v),
-          decoration: InputDecoration(hintText: l10n.searchHint, border: InputBorder.none, filled: false),
+          decoration: bareField(hintText: l10n.searchHint),
         ),
       ),
       body: q.isEmpty

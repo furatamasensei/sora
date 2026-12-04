@@ -91,11 +91,7 @@ class _ChatViewState extends State<ChatView> {
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
         child: Center(
-          child: IconButton.filledTonal(
-            tooltip: context.l10n.chatJumpToNewest,
-            onPressed: _toBottom,
-            icon: const Icon(TablerIcons.arrowDown, size: 20),
-          ),
+          child: IconButton.filledTonal(tooltip: context.l10n.chatJumpToNewest, onPressed: _toBottom, icon: const Icon(TablerIcons.arrowDown, size: 20)),
         ),
       ),
     ),
@@ -160,9 +156,7 @@ class _ChatViewState extends State<ChatView> {
               BlocConsumer<ChatCubit, ChatState>(
                 // another conversation opens at its newest message, without the button left from the last one
                 // another conversation, or the user's own new message: at the newest message, no button
-                listenWhen: (a, b) =>
-                    a.session != b.session ||
-                    (b.messages.length > a.messages.length && b.messages.isNotEmpty && b.messages.last.fromUser),
+                listenWhen: (a, b) => a.session != b.session || (b.messages.length > a.messages.length && b.messages.isNotEmpty && b.messages.last.fromUser),
                 listener: (context, s) {
                   if (s.session != _seenSession) {
                     _seenSession = s.session;
@@ -302,15 +296,7 @@ class LiveOrb extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({
-    super.key,
-    required this.message,
-    this.question,
-    this.nextUser,
-    this.live = false,
-    this.animate = false,
-    this.onAnimated,
-  });
+  const _Row({super.key, required this.message, this.question, this.nextUser, this.live = false, this.animate = false, this.onAnimated});
   final ChatMessage message;
   final String? question;
 
@@ -354,10 +340,7 @@ class _Row extends StatelessWidget {
                 Container(
                   margin: const EdgeInsets.only(top: 20, bottom: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: t.colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
+                  decoration: BoxDecoration(color: t.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(20)),
                   child: SelectableText(
                     // a plan's answer is a marker with core's results after it: shown as its two words only
                     _bubbleText(context, m.text),
@@ -398,16 +381,11 @@ class _Row extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               // an integration step shows its tool, like the Integrasi page
-                              if (_integrationOf(m.activity) case final id?) ...[
-                                ToolIcon(id: id, size: 24),
-                                const SizedBox(width: 8),
-                              ],
+                              if (_integrationOf(m.activity) case final id?) ...[ToolIcon(id: id, size: 24), const SizedBox(width: 8)],
                               Flexible(
                                 child: Shimmer(
                                   child: Text(
-                                    m.activity.isEmpty
-                                        ? context.l10n.chatThinking
-                                        : nativeText(context.l10n, m.activity),
+                                    m.activity.isEmpty ? context.l10n.chatThinking : nativeText(context.l10n, m.activity),
                                     style: t.textTheme.bodyLarge,
                                   ),
                                 ),
@@ -425,13 +403,10 @@ class _Row extends StatelessWidget {
                             key: const ValueKey('reply'),
                             style: t.textTheme.bodyLarge,
                             // the UI block's taps: a message to Sora, or a link in the browser
-                            onAction: (kind, value) => kind == 'url'
-                                ? launchUrl(Uri.parse(value), mode: LaunchMode.externalApplication)
-                                : context.read<ChatCubit>().send(value),
-                            planBuilder: (json) =>
-                                PlanCard(json, nextUser: nextUser, onAnswer: context.read<ChatCubit>().send),
-                            fileBuilder: (json) =>
-                                FileCard(json, live: live, onOpen: (file) => _openFile(context, file)),
+                            onAction: (kind, value) =>
+                                kind == 'url' ? launchUrl(Uri.parse(value), mode: LaunchMode.externalApplication) : context.read<ChatCubit>().send(value),
+                            planBuilder: (json) => PlanCard(json, nextUser: nextUser, onAnswer: context.read<ChatCubit>().send),
+                            fileBuilder: (json) => FileCard(json, live: live, onOpen: (file) => _openFile(context, file)),
                           ),
                   ),
                 ),
@@ -439,10 +414,7 @@ class _Row extends StatelessWidget {
                   shown: m.status == ReplyStatus.stopped,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      context.l10n.chatStopped,
-                      style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline),
-                    ),
+                    child: Text(context.l10n.chatStopped, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.outline)),
                   ),
                 ),
                 _SmoothReveal(
@@ -516,13 +488,7 @@ class _MessageEntranceState extends State<_MessageEntrance> with SingleTickerPro
 
 /// Smoothly expands/collapses, fades, and optionally slides a child without popping or snapping.
 class _SmoothReveal extends StatefulWidget {
-  const _SmoothReveal({
-    required this.shown,
-    required this.child,
-    this.slideBegin = Offset.zero,
-    this.axisAlignment = -1.0,
-    this.centered = false,
-  });
+  const _SmoothReveal({required this.shown, required this.child, this.slideBegin = Offset.zero, this.axisAlignment = -1.0, this.centered = false});
 
   final bool shown;
   final Widget? child;
@@ -633,8 +599,7 @@ class _Actions extends StatelessWidget {
             icon: Icon(TablerIcons.copy, size: 18, color: c),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: splitReply(message.text).text)); // the words, not the UI markup
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text(l.chatCopied), duration: const Duration(seconds: 1)));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.chatCopied), duration: const Duration(seconds: 1)));
             },
           ),
           for (final (r, icon, filled, tip) in [
@@ -648,12 +613,7 @@ class _Actions extends StatelessWidget {
               onPressed: () async {
                 final messenger = ScaffoldMessenger.of(context);
                 final ok = await context.read<ChatCubit>().rate(message, r);
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(ok ? l.chatRatedThanks : l.chatRateFailed),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
+                messenger.showSnackBar(SnackBar(content: Text(ok ? l.chatRatedThanks : l.chatRateFailed), duration: const Duration(seconds: 2)));
               },
             ),
           IconButton(
@@ -680,13 +640,10 @@ class _ComposerState extends State<_Composer> {
   final _text = TextEditingController();
   Attachment? _attached;
 
-  /// The slash command picked for this message (shown as a chip at the left of the field).
-  SlashCommand? _command;
-
-  /// The commands for what is typed after "/" (none once a command is picked or a space typed).
+  /// The commands for what is typed after "/" (none once a space is typed: the command is chosen).
   List<SlashCommand> get _suggestions {
     final t = _text.text;
-    if (_command != null || !t.startsWith('/') || t.contains(' ')) return const [];
+    if (!t.startsWith('/') || t.contains(' ')) return const [];
     return matchingCommands(t.substring(1), phone: isAndroid);
   }
 
@@ -711,8 +668,12 @@ class _ComposerState extends State<_Composer> {
       _text.clear();
       return;
     }
-    setState(() => _command = c);
-    _text.clear();
+    // the command goes into the field as text, the cursor after it, ready for the rest of the message
+    final v = '/${c.name} ';
+    _text.value = TextEditingValue(
+      text: v,
+      selection: TextSelection.collapsed(offset: v.length),
+    );
   }
 
   /// The largest file sent to Sora (the model reads it whole).
@@ -729,23 +690,17 @@ class _ComposerState extends State<_Composer> {
     final a = _attached;
     final typed = _text.text.trim();
     if ((typed.isEmpty && a == null) || cubit.state.writing) return;
-    final c = _command;
     final l = context.l10n;
     cubit.send(
       typed.isNotEmpty
-          ? (c == null ? _text.text : '/${c.name} $typed')
-          : c != null
-          ? '/${c.name}'
+          ? _text.text
           : a!.isImage
           ? l.chatLookAtPhoto
           : l.chatLookAtFile,
       attachment: a,
     );
     _text.clear();
-    setState(() {
-      _attached = null;
-      _command = null;
-    });
+    setState(() => _attached = null);
   }
 
   /// A computer's keyboard: Enter sends, Shift+Enter breaks the line, Esc stops a reply (or clears what is typed).
@@ -774,12 +729,7 @@ class _ComposerState extends State<_Composer> {
       _text.clear();
       return;
     }
-    if (_command != null || _attached != null) {
-      setState(() {
-        _command = null;
-        _attached = null;
-      });
-    }
+    if (_attached != null) setState(() => _attached = null);
   }
 
   Future<void> _startVoice() async {
@@ -820,31 +770,16 @@ class _ComposerState extends State<_Composer> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(TablerIcons.photo),
-              title: Text(l.chatPhotoFromGallery),
-              onTap: () => Navigator.pop(context, 'gallery'),
-            ),
+            ListTile(leading: const Icon(TablerIcons.photo), title: Text(l.chatPhotoFromGallery), onTap: () => Navigator.pop(context, 'gallery')),
             // a computer has no camera picker
-            if (isAndroid)
-              ListTile(
-                leading: const Icon(TablerIcons.camera),
-                title: Text(l.chatTakePhoto),
-                onTap: () => Navigator.pop(context, 'camera'),
-              ),
-            ListTile(
-              leading: const Icon(TablerIcons.file),
-              title: Text(l.chatFileOrPdf),
-              onTap: () => Navigator.pop(context, 'file'),
-            ),
+            if (isAndroid) ListTile(leading: const Icon(TablerIcons.camera), title: Text(l.chatTakePhoto), onTap: () => Navigator.pop(context, 'camera')),
+            ListTile(leading: const Icon(TablerIcons.file), title: Text(l.chatFileOrPdf), onTap: () => Navigator.pop(context, 'file')),
           ],
         ),
       ),
     );
     if (source == null || !mounted) return;
-    final a = await (source == 'file'
-        ? _file()
-        : _photo(source == 'camera' ? ImageSource.camera : ImageSource.gallery));
+    final a = await (source == 'file' ? _file() : _photo(source == 'camera' ? ImageSource.camera : ImageSource.gallery));
     if (!mounted || a == null) return;
     if (a.bytes.length > _maxBytes) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.chatFileTooLarge)));
@@ -908,12 +843,28 @@ class _ComposerState extends State<_Composer> {
                       padding: const EdgeInsets.only(top: 6),
                       children: [
                         for (final c in _suggestions)
-                          ListTile(
-                            dense: true,
-                            leading: Icon(c.icon, size: 20),
-                            title: Text('/${c.name}'),
-                            subtitle: Text(c.hint(context.l10n)),
+                          InkWell(
                             onTap: () => _pickCommand(c),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: '/${c.name}',
+                                      style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                    ),
+                                    const TextSpan(text: '   '),
+                                    TextSpan(
+                                      text: c.hint(context.l10n),
+                                      style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                                    ),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -925,35 +876,31 @@ class _ComposerState extends State<_Composer> {
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (_command case final c?)
-                          InputChip(
-                            avatar: Icon(c.icon, size: 16),
-                            label: Text('/${c.name}'),
-                            onDeleted: () => setState(() => _command = null),
-                          ),
                         if (a != null)
                           a.isImage
                               ? Stack(
                                   children: [
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(12),
-                                      child: Image.memory(
-                                        a.bytes,
-                                        height: 72,
-                                        width: 72,
-                                        fit: BoxFit.cover,
-                                        cacheHeight: 216,
-                                      ),
+                                      child: Image.memory(a.bytes, height: 72, width: 72, fit: BoxFit.cover, cacheHeight: 216),
                                     ),
                                     Positioned(
-                                      top: 2,
-                                      right: 2,
-                                      child: IconButton.filledTonal(
-                                        tooltip: context.l10n.chatRemoveAttachment,
-                                        visualDensity: VisualDensity.compact,
-                                        iconSize: 14,
-                                        icon: const Icon(TablerIcons.x),
-                                        onPressed: () => setState(() => _attached = null),
+                                      top: 4,
+                                      right: 4,
+                                      child: Tooltip(
+                                        message: context.l10n.chatRemoveAttachment,
+                                        child: Material(
+                                          color: t.colorScheme.scrim.withValues(alpha: 0.6),
+                                          shape: const CircleBorder(),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () => setState(() => _attached = null),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(3),
+                                              child: Icon(TablerIcons.x, size: 12, color: Colors.white, semanticLabel: context.l10n.chatRemoveAttachment),
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -992,18 +939,11 @@ class _ComposerState extends State<_Composer> {
                     // painted [_tuck] lower (outside the reveal, which clips) so the pill drawn after it covers its bottom
                     Transform.translate(
                       offset: const Offset(0, _tuck),
-                      child: _SmoothReveal(
-                        shown: !voice && (_suggestions.isNotEmpty || _command != null || a != null),
-                        axisAlignment: 1.0,
-                        child: _tray(context, a),
-                      ),
+                      child: _SmoothReveal(shown: !voice && (_suggestions.isNotEmpty || a != null), axisAlignment: 1.0, child: _tray(context, a)),
                     ),
                     Container(
                       padding: const EdgeInsets.all(4), // the send button sits 8 dp from the edge on every side
-                      decoration: BoxDecoration(
-                        color: t.colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(28),
-                      ),
+                      decoration: BoxDecoration(color: t.colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(28)),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1017,10 +957,7 @@ class _ComposerState extends State<_Composer> {
                                 switchOutCurve: Curves.easeInCubic,
                                 transitionBuilder: (child, anim) => FadeTransition(
                                   opacity: anim,
-                                  child: ScaleTransition(
-                                    scale: Tween(begin: 0.72, end: 1.0).animate(anim),
-                                    child: child,
-                                  ),
+                                  child: ScaleTransition(scale: Tween(begin: 0.72, end: 1.0).animate(anim), child: child),
                                 ),
                                 child: voice
                                     ? const SizedBox.square(key: ValueKey('voice-orb'), dimension: 48, child: LiveOrb())
@@ -1043,23 +980,16 @@ class _ComposerState extends State<_Composer> {
                                     duration: const Duration(milliseconds: 280),
                                     switchInCurve: Curves.easeOutCubic,
                                     switchOutCurve: Curves.easeInCubic,
-                                    layoutBuilder: (cur, prev) =>
-                                        Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+                                    layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
                                     transitionBuilder: (child, anim) => FadeTransition(
                                       opacity: anim,
-                                      child: ScaleTransition(
-                                        scale: Tween(begin: 0.96, end: 1.0).animate(anim),
-                                        child: child,
-                                      ),
+                                      child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(anim), child: child),
                                     ),
                                     child: voice
                                         ? Padding(
                                             key: const ValueKey('waveform'),
                                             padding: const EdgeInsets.symmetric(horizontal: 6),
-                                            child: MicWaveform(
-                                              level: context.read<EngineCubit>().engine.liveMicLevel,
-                                              height: 48,
-                                            ),
+                                            child: MicWaveform(level: context.read<EngineCubit>().engine.liveMicLevel, height: 48),
                                           )
                                         : Focus(
                                             canRequestFocus: false,
@@ -1073,12 +1003,7 @@ class _ComposerState extends State<_Composer> {
                                               onSubmitted: (_) => _send(),
                                               // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
                                               style: t.textTheme.bodyLarge,
-                                              decoration: const InputDecoration(
-                                                border: InputBorder.none,
-                                                filled: false,
-                                                isDense: true,
-                                                contentPadding: EdgeInsets.symmetric(vertical: 12),
-                                              ),
+                                              decoration: bareField(isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12)),
                                             ),
                                           ),
                                   ),
@@ -1179,11 +1104,7 @@ class _VoiceRightActionsState extends State<_VoiceRightActions> with SingleTicke
                       offset: Offset(t * 28, 0),
                       child: IgnorePointer(
                         ignoring: widget.voice,
-                        child: IconButton(
-                          tooltip: context.l10n.chatVoiceMode,
-                          icon: const Icon(TablerIcons.microphone),
-                          onPressed: widget.onStartVoice,
-                        ),
+                        child: IconButton(tooltip: context.l10n.chatVoiceMode, icon: const Icon(TablerIcons.microphone), onPressed: widget.onStartVoice),
                       ),
                     ),
                   ),
@@ -1236,9 +1157,7 @@ class _ListeningIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final listening = voice && !writing
-        ? context.select<EngineCubit, bool>((c) => c.state.view?.listen != 'busy' && !c.state.speaking)
-        : false;
+    final listening = voice && !writing ? context.select<EngineCubit, bool>((c) => c.state.view?.listen != 'busy' && !c.state.speaking) : false;
     return _SmoothReveal(
       shown: voice && !writing && listening,
       slideBegin: const Offset(0, 0.25),

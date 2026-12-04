@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../l10n/l10n.dart';
 import '../../../core/widgets/readable.dart';
@@ -171,7 +172,7 @@ class _EditorState extends State<_Editor> {
                     TextField(
                       controller: _title,
                       style: Theme.of(context).textTheme.titleLarge,
-                      decoration: InputDecoration(hintText: context.l10n.notesEditorTitle, border: InputBorder.none, filled: false),
+                      decoration: bareField(hintText: context.l10n.notesEditorTitle),
                     ),
                     Expanded(
                       child: QuillEditor.basic(

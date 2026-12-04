@@ -4276,6 +4276,14 @@
   "@referralShareNote": {
     "description": "Referral page: what an invite is worth"
   },
+  "referralHeadline": "+50% quota, for both of you",
+  "@referralHeadline": {"description": "Invite friends page: hero headline"},
+  "referralStatJoined": "Joined",
+  "@referralStatJoined": {"description": "Invite friends page: label under a count"},
+  "referralStatPaid": "Subscribed",
+  "@referralStatPaid": {"description": "Invite friends page: label under a count"},
+  "referralStatBonus": "Bonus",
+  "@referralStatBonus": {"description": "Invite friends page: label under a count"},
   "referralCodeLabel": "Your invite code",
   "@referralCodeLabel": {
     "description": "Referral page: the label under the account's own code"

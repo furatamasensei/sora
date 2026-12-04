@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
 import '../../../l10n/l10n.dart';
@@ -257,7 +258,7 @@ class _NotesViewState extends State<_NotesView> {
                       autofocus: true,
                       onChanged: _cubit.search,
                       textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(hintText: context.l10n.notesSearchHint, border: InputBorder.none, filled: false),
+                      decoration: bareField(hintText: context.l10n.notesSearchHint),
                     )
                   : Text(path.lastOrNull?.value.title ?? context.l10n.notesTitle, key: ValueKey(s.folder)),
             ),
