@@ -19,7 +19,6 @@ import '../features/automations/data/automations_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/google_auth.dart';
 import '../features/calendar/data/calendar_repository.dart';
-import '../features/glasses/data/glasses_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
 import '../features/memory/data/memory_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
@@ -46,7 +45,6 @@ class Services {
     required this.memory,
     required this.finance,
     required this.sessions,
-    required this.glasses,
     required this.sheets,
     required this.engine,
     required this.subscription,
@@ -78,7 +76,6 @@ class Services {
       memory: MemoryRepository(api),
       finance: FinanceRepository(api)
         ..followSora(ChatEvent.rustSignalStream.map((p) => (kind: p.message.kind, text: p.message.text))),
-      glasses: GlassesRepository(api),
       sessions: SessionsRepository(api),
       sheets: SheetRepository(api),
       // the platform under the shared UI: Sora on the phone, or the hub on a computer
@@ -109,7 +106,6 @@ class Services {
   final NotesRepository notes;
   final MemoryRepository memory;
   final FinanceRepository finance;
-  final GlassesRepository glasses;
   final SessionsRepository sessions;
   final SheetRepository sheets;
   final Engine engine;

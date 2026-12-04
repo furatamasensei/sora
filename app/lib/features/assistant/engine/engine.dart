@@ -6,8 +6,6 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:sora/core/config.dart';
-import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/ui/voice/voice_ring.dart' show VoiceRingState;
 
 import 'capability.dart';
@@ -17,10 +15,6 @@ import 'sora_view.dart';
 export 'capability.dart';
 export 'device_status.dart';
 export 'sora_view.dart';
-
-/// [caps] without Bluetooth, which only the glasses link uses: nothing to ask for while they are off sale.
-List<Capability> withoutGlasses(List<Capability> caps) =>
-    glassesEnabled ? caps : [for (final c in caps) if (c.id != 'Bluetooth') c];
 
 abstract class Engine extends ChangeNotifier {
   SoraView? _view;
@@ -87,11 +81,8 @@ abstract class Engine extends ChangeNotifier {
     _ => VoiceRingState.idle,
   };
 
-  /// HP, Komputer, Kacamata, in that order.
+  /// HP, Komputer, in that order.
   List<DeviceStatus> get devices;
-
-  /// The unpaired glasses for the pairing page (null: no way to hear them, e.g. Bluetooth off).
-  PairFeed? get pairFeed;
 
   /// Every capability this device could have, checked (never assumed), in the order they are explained.
   List<Capability> get capabilities;
@@ -118,18 +109,12 @@ abstract class Engine extends ChangeNotifier {
   /// onboarding then explains and moves on instead of waiting for a recording that never comes.
   String get voiceBlocked => '';
 
-  /// The glasses hear for this device right now (its own mic is closed meanwhile).
-  bool get glassesListening;
-
-  /// Starts Sora (and the link to the glasses) with the signed-in session; once.
+  /// Starts Sora with the signed-in session; once.
   Future<void> start(String session);
   bool get started;
 
   /// Signed in again: the new session for every AI call.
   void session(String token);
-
-  /// The link to the glasses, for the settings page's "Kacamata" section.
-  String get linkText;
 
   void startEnroll();
   void forgetVoice();

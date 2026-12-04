@@ -6,7 +6,7 @@ Report it privately through GitHub Security Advisories:
 <https://github.com/furatamasensei/sora/security/advisories/new>. Do not open a public issue, and do not post details
 in a pull request, a discussion or a chat.
 
-A useful report says what the attacker gains, which component it affects (app, core, firmware, web or the release
+A useful report says what the attacker gains, which component it affects (app, core, web or the release
 tooling), the version or commit, and the steps or proof of concept to reproduce it.
 
 ## What to expect
@@ -17,10 +17,10 @@ tooling), the version or commit, and the steps or proof of concept to reproduce 
 
 ## Scope
 
-- The Flutter app, the Rust core and host, the ESP32-S3 firmware and the `web/` page in this repository.
+- The Flutter app, the Rust core and host, and the `web/` page in this repository.
 - The repository itself: workflows under `.github/`, the husky hooks and the release tooling.
 - Out of scope: `.env` files and account credentials on your own machine, third-party services (OpenRouter, Groq,
-  Tavily, Google), and vulnerabilities that need a rooted device or physical access to the board's USB port.
+  Tavily, Google), and vulnerabilities that need a rooted device or physical access to the device.
 
 ## Supported versions
 

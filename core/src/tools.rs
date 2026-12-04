@@ -24,20 +24,13 @@ pub fn specs(cfg: &Config, host: &dyn Host, installed: Option<&[String]>) -> Val
     let q = |d: &str| json!({"type": "object", "properties": {"query": {"type": "string", "description": d}}, "required": ["query"]});
     let none = json!({"type": "object", "properties": {}});
     let mut cams = host.camera_sources();
-    // the screen is not a camera: it gets its own tool, never a `sumber` choice
+    // the screen is not a camera: it gets its own tool
     let screen = cams.iter().any(|c| *c == "layar");
     cams.retain(|c| *c != "layar");
-    // which camera, only where there is a choice (a computer with the glasses linked and a webcam)
-    let cam_params = if cams.len() > 1 {
-        json!({"type": "object", "properties": {"sumber": {"type": "string", "enum": cams,
-            "description": "Kamera: 'kacamata' (default, yang dilihat pengguna) atau 'webcam' (kamera komputer, menghadap pengguna; hanya bila pengguna memintanya, mis. \"lihat aku\", \"pakai webcam\")."}}})
-    } else {
-        none.clone()
-    };
     let mut v = vec![];
     if !cams.is_empty() {
-        v.push(f("lihat_kamera", "Lihat foto kamera (1600x1200) yang diambil saat pengguna selesai bicara. Hanya untuk pertanyaan tentang benda/tulisan yang sedang ditunjukkan pengguna (\"ini apa\", \"baca/terjemahkan tulisan ini\"). Jangan dipakai untuk pertanyaan umum.", cam_params.clone()));
-        v.push(f("ambil_foto", "Ambil foto saat pengguna selesai bicara dan SIMPAN ke kartu SD perangkat; fotonya juga dilampirkan. Pakai saat pengguna minta difoto/difotokan (\"foto ini\", \"fotoin\", \"jepret\").", cam_params));
+        v.push(f("lihat_kamera", "Lihat foto kamera (1600x1200) yang diambil saat pengguna selesai bicara. Hanya untuk pertanyaan tentang benda/tulisan yang sedang ditunjukkan pengguna (\"ini apa\", \"baca/terjemahkan tulisan ini\"). Jangan dipakai untuk pertanyaan umum.", none.clone()));
+        v.push(f("ambil_foto", "Ambil foto saat pengguna selesai bicara dan SIMPAN di komputer; fotonya juga dilampirkan. Pakai saat pengguna minta difoto/difotokan (\"foto ini\", \"fotoin\", \"jepret\").", none.clone()));
     }
     if screen {
         v.push(f("lihat_layar", "Layar yang sedang dilihat pengguna: layar laptop saat tool ini dipanggil, atau layar HP saat pengguna memanggil Sora lewat gestur asisten. Untuk \"ini apa\", tulisan, error atau kode yang terlihat di layar.", none));
@@ -83,8 +76,8 @@ pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Va
 pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args: &Value, remind: bool, installed: Option<&[String]>) -> Result<ToolOut, String> {
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
     match name {
-        "lihat_kamera" | "ambil_foto" => camera(host, name == "ambil_foto", &arg("sumber")),
-        "lihat_layar" => camera(host, false, "layar"),
+        "lihat_kamera" | "ambil_foto" => camera(host, name == "ambil_foto"),
+        "lihat_layar" => screen(host),
         "baca_halaman" => {
             let (judul, teks) = crate::page::read(http, &arg("url"))?;
             Ok(ToolOut::text(json!({"judul": judul, "teks": teks}).to_string()))
@@ -170,29 +163,30 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
     }
 }
 
-/// The frame pinned when the request ended (for ambil_foto also saved to the SD card).
-/// `source` "" = the device's first camera.
-fn camera(host: &dyn Host, save: bool, source: &str) -> Result<ToolOut, String> {
+/// The frame from the moment the request ended (for ambil_foto also saved to disk).
+fn camera(host: &dyn Host, save: bool) -> Result<ToolOut, String> {
     let cams = host.camera_sources();
-    let source = if source.is_empty() { *cams.first().ok_or("perangkat ini tidak punya kamera")? } else { source };
-    if !cams.contains(&source) {
-        return Err(format!("kamera {source} tidak ada di perangkat ini (ada: {})", cams.join(", ")));
-    }
+    let source = *cams.first().ok_or("perangkat ini tidak punya kamera")?;
     let name = save.then(|| host.now().map(|(t, o, z)| crate::time::format(t, o, &z, "IMG_%Y%m%d_%H%M%S.jpg")).unwrap_or_else(|| "IMG.jpg".into()));
     let (jpeg, saved) = host.photo_from(name, source)?;
     if jpeg.is_empty() {
         return Err("foto dari saat itu tidak tersedia (kamera belum siap)".into());
     }
-    let text = if source == "layar" {
-        "Tangkapan layar dilampirkan di pesan berikutnya.".to_string()
-    } else {
-        match saved {
-            None => "Foto berhasil diambil dan dilampirkan di pesan berikutnya.".to_string(),
-            Some(Ok(path)) => format!("Foto tersimpan di kartu SD ({path}) dan dilampirkan di pesan berikutnya."),
-            Some(Err(e)) => format!("Foto berhasil diambil tapi GAGAL disimpan ke kartu SD: {e}. Foto dilampirkan di pesan berikutnya."),
-        }
+    let text = match saved {
+        None => "Foto berhasil diambil dan dilampirkan di pesan berikutnya.".to_string(),
+        Some(Ok(path)) => format!("Foto tersimpan ({path}) dan dilampirkan di pesan berikutnya."),
+        Some(Err(e)) => format!("Foto berhasil diambil tapi GAGAL disimpan: {e}. Foto dilampirkan di pesan berikutnya."),
     };
     Ok(ToolOut { text, image: Some(jpeg), searches: 0 })
+}
+
+/// The screen as it is now (the phone's while the assistant card is open, the computer's display).
+fn screen(host: &dyn Host) -> Result<ToolOut, String> {
+    let (jpeg, _) = host.photo_from(None, "layar")?;
+    if jpeg.is_empty() {
+        return Err("layar ini tidak bisa dilihat".into());
+    }
+    Ok(ToolOut { text: "Tangkapan layar dilampirkan di pesan berikutnya.".into(), image: Some(jpeg), searches: 0 })
 }
 
 /// Named lists kept on the device itself, so they work without a phone.
@@ -207,10 +201,10 @@ pub(crate) mod tests {
     pub struct FakeHost {
         pub kv: Mutex<HashMap<String, String>>,
         pub events: Mutex<Vec<Event>>,
-        /// None = the default sources (glasses only).
+        /// None = no camera.
         pub cams: Option<Vec<&'static str>>,
         pub shot_from: Mutex<Vec<String>>,
-        /// A phone or computer (reads attachments), not the glasses.
+        /// A phone or computer (reads attachments).
         pub reader: bool,
         /// The user's position, None = unknown.
         pub at: Option<(f64, f64)>,
@@ -224,10 +218,10 @@ pub(crate) mod tests {
             false
         }
         fn photo(&self, save: Option<String>) -> Result<Photo, String> {
-            Ok((vec![0xff, 0xd8], save.map(|n| Ok(format!("/sdcard/DCIM/{n}")))))
+            Ok((vec![0xff, 0xd8], save.map(|n| Ok(format!("/photos/{n}")))))
         }
         fn camera_sources(&self) -> Vec<&'static str> {
-            self.cams.clone().unwrap_or_else(|| vec!["kacamata"])
+            self.cams.clone().unwrap_or_default()
         }
         fn location(&self) -> Option<(f64, f64)> {
             self.at
@@ -267,46 +261,28 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn sumber_param_only_with_two_sources() {
-        let param = |h: &FakeHost| specs(&own_keys(), h, None)[0]["function"]["parameters"]["properties"]["sumber"].clone();
-        assert!(param(&FakeHost::default()).is_null());
-        let two = FakeHost { cams: Some(vec!["kacamata", "webcam"]), ..Default::default() };
-        assert_eq!(param(&two)["enum"], json!(["kacamata", "webcam"]));
-    }
-
-    #[test]
-    fn photo_from_routes_source() {
-        let h = FakeHost { cams: Some(vec!["kacamata", "webcam"]), ..Default::default() };
-        camera(&h, false, "webcam").unwrap();
-        camera(&h, false, "").unwrap(); // no choice made: the first (the glasses)
-        assert!(camera(&h, false, "kaca").is_err()); // a source this device does not have
-        // a webcam alone is the default
-        let w = FakeHost { cams: Some(vec!["webcam"]), ..Default::default() };
-        camera(&w, true, "").unwrap();
-        assert_eq!(*h.shot_from.lock().unwrap(), ["webcam", "kacamata"]);
-        assert_eq!(*w.shot_from.lock().unwrap(), ["webcam"]);
-    }
-
-    #[test]
     fn screen_is_its_own_tool_not_a_camera() {
-        let h = FakeHost { cams: Some(vec!["kacamata", "webcam", "layar"]), ..Default::default() };
+        let h = FakeHost { cams: Some(vec!["webcam", "layar"]), ..Default::default() };
         let s = specs(&own_keys(), &h, None);
         let names: Vec<&str> = s.as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
         assert!(names.contains(&"lihat_layar"));
         let kamera = s.as_array().unwrap().iter().find(|t| t["function"]["name"] == "lihat_kamera").unwrap();
-        assert_eq!(kamera["function"]["parameters"]["properties"]["sumber"]["enum"], json!(["kacamata", "webcam"]));
-        assert_eq!(camera(&h, false, "layar").unwrap().text, "Tangkapan layar dilampirkan di pesan berikutnya.");
-        assert_eq!(*h.shot_from.lock().unwrap(), ["layar"]);
-        // a glasses-only or webcam-only desktop has no screen tool
-        for cams in [vec!["kacamata"], vec!["webcam"], vec![]] {
+        assert!(kamera["function"]["parameters"]["properties"]["sumber"].is_null(), "one camera: no source choice");
+        camera(&h, false).unwrap();
+        assert_eq!(*h.shot_from.lock().unwrap(), ["webcam"]);
+        // a computer without a webcam has no camera tools, only the screen one
+        let s = specs(&own_keys(), &FakeHost { cams: Some(vec!["layar"]), ..Default::default() }, None);
+        let names: Vec<&str> = s.as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"lihat_layar") && !names.contains(&"lihat_kamera"));
+        for cams in [vec!["webcam"], vec![]] {
             assert!(!tool_names(&FakeHost { cams: Some(cams), ..Default::default() }).contains(&"lihat_layar".to_string()));
         }
     }
 
     #[test]
     fn photo_saves_with_local_time_name() {
-        let out = camera(&FakeHost::default(), true, "").unwrap();
-        assert!(out.text.contains("/sdcard/DCIM/IMG_20261117_031522.jpg"), "{}", out.text);
+        let out = camera(&FakeHost { cams: Some(vec!["webcam"]), ..Default::default() }, true).unwrap();
+        assert!(out.text.contains("/photos/IMG_20261117_031522.jpg"), "{}", out.text);
         assert!(out.image.is_some());
     }
 
@@ -443,16 +419,17 @@ pub(crate) mod tests {
         let names = |c: &Config| -> Vec<String> {
             specs(c, &FakeHost::default(), None).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
-        assert_eq!(names(&own_keys()), ["lihat_kamera", "ambil_foto", "cari_tempat", "cari_web", "baca_halaman", "hitung", "daftar", "akhiri_percakapan"]);
+        // the default fake host has no camera (no glasses any more): camera tools are covered by the webcam tests
+        assert_eq!(names(&own_keys()), ["cari_tempat", "cari_web", "baca_halaman", "hitung", "daftar", "akhiri_percakapan"]);
         let mut signed_in = own_keys();
         signed_in.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
-        assert_eq!(names(&signed_in)[8..], ["kalender", "catatan", "keuangan", "hutang", "sesi_lama", "ingat"], "calendar, notes, money and memory only through the Sorarin server");
+        assert_eq!(names(&signed_in)[6..], ["kalender", "catatan", "keuangan", "hutang", "sesi_lama", "ingat"], "calendar, notes, money and memory only through the Sorarin server");
         let phone = |c: &Config| -> Vec<String> {
             let h = FakeHost { reader: true, ..Default::default() };
             specs(c, &h, None).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
         assert!(phone(&signed_in).contains(&"baca_lampiran".to_string()), "a signed-in phone reads attachments");
         assert!(!phone(&own_keys()).contains(&"baca_lampiran".to_string()), "attachments live on the Sorarin server");
-        assert!(!names(&signed_in).contains(&"baca_lampiran".to_string()), "not on the glasses");
+        assert!(!names(&signed_in).contains(&"baca_lampiran".to_string()), "the fake host cannot read files");
     }
 }

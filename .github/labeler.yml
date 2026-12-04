@@ -9,13 +9,7 @@ core:
       - changed-files:
           - any-glob-to-any-file:
               - core/**
-              - protocol/**
               - host/**
-firmware:
-  - any:
-      - changed-files:
-          - any-glob-to-any-file:
-              - firmware/**
 web:
   - any:
       - changed-files:

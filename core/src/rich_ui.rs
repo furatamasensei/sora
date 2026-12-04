@@ -1,5 +1,5 @@
 //! Rich replies: the app's chat draws a ```openui block under Sora's text (OpenUI Lang, rendered by
-//! app/lib/features/chat/openui). Only the chat gets these rules; the assistant card and the glasses never do.
+//! app/lib/features/chat/openui). Only the chat gets these rules; the assistant card never does.
 
 /// The rules and the component library, added to the system prompt when the reply is shown in the app's chat.
 pub const PROMPT: &str = r#"Format teks di chat app (markdown): kalimat pendek, satu gagasan per paragraf, paragraf dipisah baris kosong. Tiga hal atau lebih ditulis sebagai daftar berpoin, bukan dijejalkan dalam satu kalimat. Tebal (**…**) paling banyak untuk 1-2 kata kunci per jawaban, bukan setiap nama. Tanpa judul (#) untuk jawaban pendek.

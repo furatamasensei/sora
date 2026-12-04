@@ -35,7 +35,7 @@ pub fn mix(outs: &mut Vec<Arc<Queue>>, frames: usize) -> Vec<i16> {
 /// of the reply must not do it) and only if it began while Sora was already talking (a sound in the room that
 /// started before the reply is not a cut-in). With nothing playing it is an ordinary turn.
 pub fn cut_in(reply_audible: bool, begun_over_reply: bool, voiced_samples: usize) -> bool {
-    reply_audible && begun_over_reply && voiced_samples >= protocol::MIC_RATE as usize * 3 / 10
+    reply_audible && begun_over_reply && voiced_samples >= sora_core::pcm::MIC_RATE as usize * 3 / 10
 }
 
 /// A follow-up in an open conversation counts when its best part sounds like the owner; then the whole utterance
@@ -104,9 +104,8 @@ pub fn trusted_follow_up(verified_until: Option<std::time::Instant>, now: std::t
     !cut_in && verified_until.is_some_and(|t| now < t)
 }
 
-/// Whether the phone's mic is open: while the app is in front (the hotword DSP can't share the mic otherwise) and the
-/// phone is the brain (not linked to the glasses) or recording the voice; an assistant session (the gesture) opens it
-/// regardless of both.
+/// Whether the phone's mic is open: while the app is in front (the hotword DSP can't share the mic otherwise) and
+/// voice mode or the voice setup wants it; an assistant session (the gesture) opens it regardless of both.
 pub fn ear_on(front: bool, ear: bool, enroll: bool, assist: bool) -> bool {
     (front || assist) && (ear || enroll || assist)
 }
@@ -129,7 +128,7 @@ mod tests {
         assert!(ear_on(true, true, false, false), "voice mode in the app");
         assert!(!ear_on(false, true, false, false), "voice mode never listens in the background");
         assert!(ear_on(true, false, true, false), "recording the voice");
-        assert!(ear_on(false, false, false, true), "an assistant session: any app in front, glasses linked or not");
+        assert!(ear_on(false, false, false, true), "an assistant session: any app in front");
     }
 
     #[test]
@@ -192,9 +191,9 @@ mod tests {
     /// of the 0.6 s; a sound in the room that began before Sora spoke cut it the moment it did.
     #[test]
     fn cut_needs_300ms_of_voice_begun_over_the_reply() {
-        let v = protocol::MIC_RATE as usize * 3 / 10;
+        let v = sora_core::pcm::MIC_RATE as usize * 3 / 10;
         assert!(cut_in(true, true, v));
-        assert!(!cut_in(true, true, protocol::MIC_RATE as usize / 10), "a 100 ms leak is not speech");
+        assert!(!cut_in(true, true, sora_core::pcm::MIC_RATE as usize / 10), "a 100 ms leak is not speech");
         assert!(!cut_in(true, false, v * 5), "speech that began before the reply is not a cut-in");
         assert!(!cut_in(false, true, v * 5), "nothing playing: an ordinary turn, not a barge-in");
     }

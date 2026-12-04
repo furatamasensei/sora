@@ -61,7 +61,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: app/build/rinf/jniLibs/release
-          key: hub-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml', 'app/native/hub/**', 'core/**', 'protocol/**', 'host/**', 'workspace-hack/**', 'vendor/**', '.github/workflows/android-release.yml') }}
+          key: hub-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml', 'app/native/hub/**', 'core/**', 'host/**', 'workspace-hack/**', 'vendor/**', '.github/workflows/android-release.yml') }}
       # the private-repo runner has a 14 GB SSD and this job writes ~15 GB (NDK, Gradle caches, two Rust ABIs:
       # measured from an empty volume with tools/ci-local); v1.0.0+6/+7 died mid-build ("lost communication").
       # Remove preinstalled software this job never uses; the free space lands in the step summary, which survives

@@ -11,7 +11,7 @@ class MockNotes extends Mock implements NotesRepository {}
 void main() {
   final clock = DateTime.fromMillisecondsSinceEpoch(1795000000000);
   const rapat = Memo(title: 'Rapat', body: 'budget Q1\nhire', updated: 1);
-  const ide = Memo(title: 'Ide', body: 'kacamata murah', updated: 2, pinned: true);
+  const ide = Memo(title: 'Ide', body: 'kursi murah', updated: 2, pinned: true);
   const parkir = Memo(body: 'nomor parkir B2', updated: 3);
 
   MockNotes repo({bool fail = false}) {

@@ -33,8 +33,7 @@ jobs:
           gh label create bug --color d73a4a --description "Something is broken" --force
           gh label create enhancement --color a2eeef --description "New behaviour or improvement" --force
           gh label create app --color 1d76db --description "Flutter app" --force
-          gh label create core --color 5319e7 --description "sora-core, protocol, sora-host" --force
-          gh label create firmware --color b60205 --description "ESP32-S3 firmware" --force
+          gh label create core --color 5319e7 --description "sora-core, sora-host" --force
           gh label create web --color 006b75 --description "web/" --force
           gh label create ci --color f9d0c4 --description "Workflows and repo tooling" --force
           gh label create docs --color 0075ca --description "Documentation and specs" --force

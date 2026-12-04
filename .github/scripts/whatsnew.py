@@ -14,7 +14,7 @@ MODEL = "google/gemini-2.5-flash"
 LIMIT = 500
 LANGS = ("en-US", "id-ID")
 TRIES = 3
-PROMPT = """You write the Google Play "What's new" notes for Sora, a smart-glasses voice assistant app.
+PROMPT = """You write the Google Play "What's new" notes for Sora, a voice assistant app for phones and computers.
 Style: like Gojek's release notes. Warm, casual, playful, speaks to the user as a friend, one short opening
 line, then 1-4 bullets ("• ") of what the user gets, benefit first. Light emoji is fine (at most 2).
 Rules:
