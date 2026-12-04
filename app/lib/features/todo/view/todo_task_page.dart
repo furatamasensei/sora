@@ -19,6 +19,7 @@ import 'widgets/tag_chip.dart';
 import 'widgets/task_header.dart';
 import 'widgets/todo_item_tile.dart';
 import 'widgets/tree_branch.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// What the list card does for a task, shared with its page so both behave the same (pickers, confirms, undo).
 class TodoTaskActions {
@@ -125,7 +126,7 @@ class _TaskState extends State<_Task> {
         return const Scaffold();
       }
       return Scaffold(
-        appBar: AppBar(
+        appBar: FadeAppBar(
           actions: [
             IconButton(tooltip: context.l10n.todoDelete, icon: const Icon(TablerIcons.trash), onPressed: () => _delete(item)),
           ],

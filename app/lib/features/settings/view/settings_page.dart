@@ -24,6 +24,7 @@ import '../../subscription/view/model_row.dart';
 import '../../subscription/view/plan_row.dart';
 import '../../subscription/view/usage_row.dart';
 import 'widgets/memory_switch_tile.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -58,7 +59,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final t = Theme.of(context);
     final profile = context.select((AppCubit c) => c.state.profile);
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.settingsTitle)),
+      appBar: FadeAppBar(title: Text(context.l10n.settingsTitle)),
       body: BlocBuilder<EngineCubit, EngineState>(
         builder: (context, st) {
           final engine = context.read<EngineCubit>().engine;

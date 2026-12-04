@@ -5,6 +5,7 @@ import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/instructions_cubit.dart';
 import '../data/memory_repository.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// What the owner wrote about themselves and how Sora should answer. Saved a moment after typing; every device,
 /// text and voice chat uses it on the next message.
@@ -42,7 +43,7 @@ class _InstructionsViewState extends State<_InstructionsView> {
     final l = context.l10n;
     final t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
+      appBar: FadeAppBar(
         title: Text(l.instructionsTitle),
         actions: [
           BlocBuilder<InstructionsCubit, InstructionsState>(

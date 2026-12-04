@@ -14,6 +14,7 @@ import '../bloc/automations_cubit.dart';
 import '../data/automations_repository.dart';
 import 'widgets/automation_editor_sheet.dart';
 import 'widgets/automation_texts.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 class AutomationsPage extends StatelessWidget {
   const AutomationsPage({super.key});
@@ -42,7 +43,7 @@ class _AutomationsView extends StatelessWidget {
     final t = Theme.of(context);
     final cubit = context.read<AutomationsCubit>();
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.automationsTitle)),
+      appBar: FadeAppBar(title: Text(l10n.automationsTitle)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _open(context, null),
         icon: const Icon(TablerIcons.plus),

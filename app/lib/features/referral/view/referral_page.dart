@@ -10,6 +10,7 @@ import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/referral_cubit.dart';
 import '../data/referral_repository.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// Profile's "Ajak teman": the code to share, the friends it brought, the bonus it pays this period, and (while the
 /// window is open) one friend's code to enter.
@@ -64,7 +65,7 @@ class _ReferralViewState extends State<_ReferralView> {
     final t = Theme.of(context);
     final l = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(l.referralTitle)),
+      appBar: FadeAppBar(title: Text(l.referralTitle)),
       body: BlocBuilder<ReferralCubit, ReferralState>(
         builder: (context, s) {
           final info = s.info;

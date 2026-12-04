@@ -10,6 +10,7 @@ import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/qr_login_cubit.dart';
 import '../data/auth_repository.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// The computer's QR page: closes with the session token once the phone has approved the code.
 class QrLoginPage extends StatelessWidget {
@@ -37,7 +38,7 @@ class _QrView extends StatelessWidget {
     final signingIn = s.token != null;
     return SecureScreen(
       child: Scaffold(
-        appBar: AppBar(
+        appBar: FadeAppBar(
           leading: IconButton(icon: const Icon(TablerIcons.arrowLeft), onPressed: () => context.pop()),
         ),
         body: SafeArea(

@@ -12,6 +12,7 @@ import '../bloc/integrations_cubit.dart';
 import '../data/integrations_repository.dart';
 import 'tool_texts.dart';
 import 'widgets/tool_tile.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// The Integrasi page: a summary of what is connected, any tool needing reconnection, then the connected and the
 /// available Google tools as cards (two columns on a wide window).
@@ -38,7 +39,7 @@ class _IntegrationsView extends StatelessWidget {
     final t = Theme.of(context);
     final cubit = context.read<IntegrationsCubit>();
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.integrationsTitle)),
+      appBar: FadeAppBar(title: Text(l10n.integrationsTitle)),
       body: BlocBuilder<IntegrationsCubit, IntegrationsState>(
         builder: (context, s) {
           if (s.status == LoadStatus.loading && s.tools.isEmpty) return const Center(child: CircularProgressIndicator());

@@ -2,6 +2,7 @@
 // chat cubit; a streaming reply rebuilds the list's visible rows, never the home page around it.
 import '../../integrations/view/widgets/tool_tile.dart';
 import '../../../core/platform.dart';
+
 import 'dart:math' show max, min;
 
 import 'package:file_picker/file_picker.dart';
@@ -16,6 +17,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/theme.dart';
 import '../../../core/config.dart';
 import '../../../core/layout/window_size.dart';
+import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/shimmer.dart';
 import '../../../l10n/l10n.dart';
@@ -47,6 +49,17 @@ class _ChatViewState extends State<ChatView> {
   /// it (shows the jump-to-bottom button).
   final _scroll = ScrollController();
   final _away = ValueNotifier(false);
+
+  /// Whether content is scrolled under the top / bottom edge: each edge's fade shows only then (at rest, none).
+  final _edges = ValueNotifier((top: false, bottom: false));
+
+  bool _edge(ScrollMetrics m) {
+    // reversed list: the leading edge is the bottom (newest), the trailing one the top (older messages)
+    final e = scrolledUnder(m);
+    _edges.value = (top: e.end, bottom: e.start);
+    return false;
+  }
+
   String _seenSession = '';
   int _initialCount = 0;
 
@@ -117,6 +130,7 @@ class _ChatViewState extends State<ChatView> {
     }
     _scroll.dispose();
     _away.dispose();
+    _edges.dispose();
     super.dispose();
   }
 
@@ -144,6 +158,7 @@ class _ChatViewState extends State<ChatView> {
                     if (_scroll.hasClients && _scroll.offset > 0) _toBottom();
                   }
                   _away.value = false;
+                  if (s.messages.isEmpty) _edges.value = (top: false, bottom: false); // no list, nothing under an edge
                 },
                 buildWhen: (a, b) => a.messages != b.messages,
                 builder: (context, s) {
@@ -170,45 +185,55 @@ class _ChatViewState extends State<ChatView> {
                               ),
                             ),
                           )
-                        : NotificationListener<ScrollNotification>(
+                        : NotificationListener<ScrollMetricsNotification>(
                             key: const ValueKey('list'),
-                            // older messages arrive 600 dp before the top of what is built
-                            onNotification: (n) {
-                              if (n.metrics.extentAfter < 600 && _shown < m.length) {
-                                setState(() => _shown = min(_shown + _turns, m.length));
-                              }
-                              return false;
-                            },
-                            child: ListView.builder(
-                              controller: _scroll,
-                              // newest at the bottom and kept in view while it grows, unless the user scrolled up
-                              reverse: true,
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                              itemCount: min(m.length, _shown),
-                              itemBuilder: (context, i) {
-                                final at = m.length - 1 - i;
-                                final msg = m[at];
-                                final rowKey = '${msg.fromUser}-${msg.id}-$at';
-                                final animate = at >= _initialCount && !_animatedKeys.contains(rowKey);
-                                return _Row(
-                                  key: ValueKey(rowKey),
-                                  message: msg,
-                                  question: msg.fromUser ? null : _questionBefore(m, at),
-                                  nextUser: msg.fromUser ? null : _nextUser(m, at),
-                                  // a reply that arrived in this session: its file card opens the panel once
-                                  live: !msg.fromUser && at >= _initialCount,
-                                  animate: animate,
-                                  onAnimated: () => _animatedKeys.add(rowKey),
-                                );
+                            // the list grew or shrank without a scroll (a new message, the keyboard)
+                            onNotification: (n) => _edge(n.metrics),
+                            child: NotificationListener<ScrollNotification>(
+                              // older messages arrive 600 dp before the top of what is built
+                              onNotification: (n) {
+                                if (n.metrics.extentAfter < 600 && _shown < m.length) {
+                                  setState(() => _shown = min(_shown + _turns, m.length));
+                                }
+                                return _edge(n.metrics);
                               },
+                              child: ListView.builder(
+                                controller: _scroll,
+                                // newest at the bottom and kept in view while it grows, unless the user scrolled up
+                                reverse: true,
+                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                                itemCount: min(m.length, _shown),
+                                itemBuilder: (context, i) {
+                                  final at = m.length - 1 - i;
+                                  final msg = m[at];
+                                  final rowKey = '${msg.fromUser}-${msg.id}-$at';
+                                  final animate = at >= _initialCount && !_animatedKeys.contains(rowKey);
+                                  return _Row(
+                                    key: ValueKey(rowKey),
+                                    message: msg,
+                                    question: msg.fromUser ? null : _questionBefore(m, at),
+                                    nextUser: msg.fromUser ? null : _nextUser(m, at),
+                                    // a reply that arrived in this session: its file card opens the panel once
+                                    live: !msg.fromUser && at >= _initialCount,
+                                    animate: animate,
+                                    onAnimated: () => _animatedKeys.add(rowKey),
+                                  );
+                                },
+                              ),
                             ),
                           ),
                   );
                 },
               ),
               // content fades out under the app bar and above the composer (painted over a solid page: no layer)
-              const _Fade(top: true),
-              const _Fade(top: false),
+              ValueListenableBuilder(
+                valueListenable: _edges,
+                builder: (context, e, _) => EdgeFade(top: true, shown: e.top),
+              ),
+              ValueListenableBuilder(
+                valueListenable: _edges,
+                builder: (context, e, _) => EdgeFade(top: false, shown: e.bottom),
+              ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -243,31 +268,6 @@ class _ChatViewState extends State<ChatView> {
       if (m[j].fromUser) return m[j].text;
     }
     return null;
-  }
-}
-
-/// A strip at the top or bottom edge of the conversation that fades the content into the page colour.
-class _Fade extends StatelessWidget {
-  const _Fade({required this.top});
-  final bool top;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: top ? 0 : null,
-      bottom: top ? null : 0,
-      height: fadeHeight,
-      child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: top ? pageFade(bg) : pageFade(bg, begin: Alignment.bottomCenter, end: Alignment.topCenter),
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -389,7 +389,9 @@ class _Row extends StatelessWidget {
                               Flexible(
                                 child: Shimmer(
                                   child: Text(
-                                    m.activity.isEmpty ? context.l10n.chatThinking : nativeText(context.l10n, m.activity),
+                                    m.activity.isEmpty
+                                        ? context.l10n.chatThinking
+                                        : nativeText(context.l10n, m.activity),
                                     style: t.textTheme.bodyLarge,
                                   ),
                                 ),
@@ -435,7 +437,7 @@ class _Row extends StatelessWidget {
                     label: Text(context.l10n.chatResend),
                   ),
                 ),
-                // while she writes, the newest line and her status sit above the bottom fade (`_Fade`) instead of
+                // while she writes, the newest line and her status sit above the bottom fade (`EdgeFade`) instead of
                 // under it; the action row takes that room once she is done
                 _SmoothReveal(
                   shown: m.status == ReplyStatus.writing,
@@ -993,10 +995,8 @@ class _ComposerState extends State<_Composer> {
                                     duration: const Duration(milliseconds: 280),
                                     switchInCurve: Curves.easeOutCubic,
                                     switchOutCurve: Curves.easeInCubic,
-                                    layoutBuilder: (cur, prev) => Stack(
-                                      alignment: Alignment.centerLeft,
-                                      children: [...prev, ?cur],
-                                    ),
+                                    layoutBuilder: (cur, prev) =>
+                                        Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
                                     transitionBuilder: (child, anim) => FadeTransition(
                                       opacity: anim,
                                       child: ScaleTransition(
@@ -1088,11 +1088,7 @@ class _VoiceRightActionsState extends State<_VoiceRightActions> with SingleTicke
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 280),
-      value: widget.voice ? 1.0 : 0.0,
-    );
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 280), value: widget.voice ? 1.0 : 0.0);
     _curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
   }
 
@@ -1166,7 +1162,13 @@ class _VoiceRightActionsState extends State<_VoiceRightActions> with SingleTicke
                 ),
                 child: Icon(
                   widget.voice || widget.writing ? TablerIcons.playerStopFilled : TablerIcons.arrowUp,
-                  key: ValueKey(widget.voice ? 'voice-stop' : widget.writing ? 'reply-stop' : 'send'),
+                  key: ValueKey(
+                    widget.voice
+                        ? 'voice-stop'
+                        : widget.writing
+                        ? 'reply-stop'
+                        : 'send',
+                  ),
                 ),
               ),
             ),
@@ -1200,9 +1202,7 @@ class _ListeningIndicator extends StatelessWidget {
                 children: [
                   const SizedBox.square(dimension: 32, child: LiveOrb()),
                   const SizedBox(width: 4),
-                  Shimmer(
-                    child: Text(context.l10n.chatListening, style: Theme.of(context).textTheme.bodyMedium),
-                  ),
+                  Shimmer(child: Text(context.l10n.chatListening, style: Theme.of(context).textTheme.bodyMedium)),
                 ],
               ),
             )

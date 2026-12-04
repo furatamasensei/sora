@@ -18,6 +18,7 @@ import '../../subscription/view/plan_row.dart';
 import '../../subscription/view/usage_row.dart';
 import '../data/profile.dart';
 import 'widgets/avatar.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// Profile: who is signed in, the subscription and its usage, the account's pages, and signing out.
 class ProfilePage extends StatelessWidget {
@@ -27,7 +28,7 @@ class ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.select((AppCubit c) => c.state.profile);
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.authProfileTitle)),
+      appBar: FadeAppBar(title: Text(context.l10n.authProfileTitle)),
       body: Readable(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

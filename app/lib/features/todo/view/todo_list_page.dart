@@ -12,6 +12,7 @@ import '../bloc/todo_lists_cubit.dart';
 import '../data/todo_item.dart';
 import 'todo_task_page.dart';
 import 'widgets/todo_list_card.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// What a list card hands its page.
 typedef TodoListPageArgs = ({
@@ -89,7 +90,7 @@ class _TodoListPageState extends State<TodoListPage> {
     final wide = WindowSize.of(context) == WindowSize.expanded;
     final sel = _selected;
     return Scaffold(
-      appBar: AppBar(
+      appBar: FadeAppBar(
         actions: [
           IconButton(tooltip: context.l10n.todoDeleteList, icon: const Icon(TablerIcons.trash), onPressed: () => _delete(context)),
         ],

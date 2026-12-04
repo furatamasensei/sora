@@ -6,6 +6,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/scan_login_cubit.dart';
 import '../data/auth_repository.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// The phone's side of signing a computer in: scan its QR.
 class ScanLoginPage extends StatelessWidget {
@@ -41,7 +42,7 @@ class _ScanViewState extends State<_ScanView> {
       if (context.mounted) context.canPop() ? context.pop() : context.go('/');
     },
     builder: (context, s) => Scaffold(
-      appBar: AppBar(title: Text(context.l10n.authScanTitle)),
+      appBar: FadeAppBar(title: Text(context.l10n.authScanTitle)),
       body: Column(
         children: [
           Expanded(

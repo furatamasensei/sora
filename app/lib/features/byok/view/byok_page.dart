@@ -11,6 +11,7 @@ import '../bloc/byok_cubit.dart';
 import '../data/byok_models.dart';
 import '../data/byok_repository.dart';
 import 'widgets/byok_sheets.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// The owner's own provider keys and where each capability runs (specs/025-byok). Shown on every tier.
 class ByokPage extends StatelessWidget {
@@ -80,7 +81,7 @@ class _ByokViewState extends State<_ByokView> {
     final l = context.l10n;
     final t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l.byokTitle)),
+      appBar: FadeAppBar(title: Text(l.byokTitle)),
       body: BlocBuilder<ByokCubit, ByokState>(
         builder: (context, s) {
           final snapshot = s.snapshot;

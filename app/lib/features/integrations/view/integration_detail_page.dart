@@ -17,6 +17,7 @@ import '../data/integrations_repository.dart';
 import 'tool_texts.dart';
 import 'widgets/sync_offer_sheet.dart';
 import 'widgets/tool_tile.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// One tool: what Sora can and never does with it, the connected Google account, and its actions.
 class IntegrationDetailPage extends StatelessWidget {
@@ -101,7 +102,7 @@ class _DetailView extends StatelessWidget {
     final t = Theme.of(context);
     final cubit = context.read<IntegrationsCubit>();
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.toolName(toolId))),
+      appBar: FadeAppBar(title: Text(l10n.toolName(toolId))),
       body: BlocBuilder<IntegrationsCubit, IntegrationsState>(
         builder: (context, s) {
           final tool = s.tool(toolId);

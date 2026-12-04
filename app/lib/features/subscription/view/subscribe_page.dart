@@ -13,6 +13,7 @@ import '../../../ui/voice/voice_ring.dart';
 import '../bloc/subscribe_cubit.dart';
 import '../data/play_store.dart';
 import '../data/subscription_repository.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// The four plans and the way to buy one (specs/024-subscription-tiers). Signed in without a paid plan it is the
 /// only screen (`store`: Google Play on Android; null on a computer, where Xendit (IDR) or Dodo (USD) opens its
@@ -157,7 +158,7 @@ class _SubscribeView extends StatelessWidget {
           ),
         );
         return embedded
-            ? Scaffold(appBar: AppBar(title: Text(context.l10n.planTitle)), body: body)
+            ? Scaffold(appBar: FadeAppBar(title: Text(context.l10n.planTitle)), body: body)
             : Scaffold(body: body);
       },
     );

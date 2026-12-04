@@ -55,21 +55,22 @@ LinearGradient pageFade(Color page, {Alignment begin = Alignment.topCenter, Alig
   );
 }
 
-/// Every page's top bar as the chat's: the page colour, never tinted when content scrolls under it, and the content
-/// fading into it below (the chat's `_Fade`).
+/// Every page's top bar as the chat's: the page colour, never tinted when content scrolls under it. The fade below it
+/// shows only while content is scrolled under (`FadeAppBar` sets its opacity).
 AppBarTheme _bar(Color page) => AppBarTheme(
   backgroundColor: page,
   surfaceTintColor: Colors.transparent,
   scrolledUnderElevation: 0,
   elevation: 0,
-  shape: _FadeBelow(page),
+  shape: FadeBelow(page),
 );
 
-/// A plain rectangle that also paints a fade from [color] to clear just under itself: the bar is painted over the
-/// page's body (Scaffold paints its app bar last, and an app bar does not clip), so the body fades into the bar.
-class _FadeBelow extends ShapeBorder {
-  const _FadeBelow(this.color);
+/// A plain rectangle that also paints a fade from [color] to clear just under itself, at [opacity]: the bar is painted
+/// over the page's body (Scaffold paints its app bar last, and an app bar does not clip), so the body fades into it.
+class FadeBelow extends ShapeBorder {
+  const FadeBelow(this.color, {this.opacity = 0});
   final Color color;
+  final double opacity;
 
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
@@ -80,16 +81,25 @@ class _FadeBelow extends ShapeBorder {
   @override
   ShapeBorder scale(double t) => this;
 
+  // Material animates its shape: the fade eases in and out instead of popping
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) =>
+      a is FadeBelow ? FadeBelow(color, opacity: a.opacity + (opacity - a.opacity) * t) : super.lerpFrom(a, t);
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) =>
+      b is FadeBelow ? FadeBelow(b.color, opacity: opacity + (b.opacity - opacity) * t) : super.lerpTo(b, t);
+
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (opacity <= 0) return;
     final below = Rect.fromLTWH(rect.left, rect.bottom, rect.width, fadeHeight);
-    canvas.drawRect(below, Paint()..shader = pageFade(color).createShader(below));
+    canvas.drawRect(below, Paint()..shader = pageFade(color.withValues(alpha: color.a * opacity)).createShader(below));
   }
 
   @override
-  bool operator ==(Object other) => other is _FadeBelow && other.color == color;
+  bool operator ==(Object other) => other is FadeBelow && other.color == color && other.opacity == opacity;
   @override
-  int get hashCode => color.hashCode;
+  int get hashCode => Object.hash(color, opacity);
 }
 
 TextTheme _tight(TextTheme x) => x.copyWith(

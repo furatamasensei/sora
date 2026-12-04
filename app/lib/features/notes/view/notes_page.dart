@@ -18,6 +18,7 @@ import 'widgets/folder_picker.dart';
 import 'widgets/note_drag.dart';
 import 'widgets/note_image.dart';
 import '../data/notes_repository.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// Free-text notes: pinned first, then newest. The editor shares this page's cubit.
 class NotesPage extends StatelessWidget {
@@ -241,7 +242,7 @@ class _NotesViewState extends State<_NotesView> {
         canPop: s.folder == null && !searching,
         onPopInvokedWithResult: (didPop, _) => didPop ? null : (searching ? _endSearch() : _up()),
         child: Scaffold(
-          appBar: AppBar(
+          appBar: FadeAppBar(
             leading: searching
                 ? IconButton(tooltip: context.l10n.notesCloseSearch, icon: const Icon(TablerIcons.arrowLeft), onPressed: _endSearch)
                 : s.folder == null

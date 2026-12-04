@@ -12,6 +12,7 @@ import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/credits_cubit.dart';
 import '../data/subscription_repository.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// Extra AI budget bought with QRIS (desktop/web only; Android stays on Play).
 class CreditsPage extends StatelessWidget {
@@ -37,7 +38,7 @@ class _CreditsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.creditsTitle)),
+      appBar: FadeAppBar(title: Text(context.l10n.creditsTitle)),
       body: BlocBuilder<CreditsCubit, CreditsState>(
         builder: (context, s) {
           final cubit = context.read<CreditsCubit>();

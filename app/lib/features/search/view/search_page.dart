@@ -15,6 +15,7 @@ import '../../todo/data/todo_repository.dart';
 import '../data/search_index.dart';
 import '../view/item_links.dart';
 import 'widgets/highlighted.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// How many rows a group shows before "see all".
 const _preview = 5;
@@ -67,7 +68,7 @@ class _SearchPageState extends State<SearchPage> {
             finance: context.read<FinanceRepository>().snapshot,
           );
     return Scaffold(
-      appBar: AppBar(
+      appBar: FadeAppBar(
         title: TextField(
           controller: _field,
           autofocus: true,

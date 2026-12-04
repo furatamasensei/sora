@@ -12,6 +12,7 @@ import '../../../l10n/l10n.dart';
 import '../bloc/chat_cubit.dart';
 import '../data/sessions_repository.dart';
 import 'session_list.dart' show groupOf;
+import 'package:sora/core/widgets/edge_fade.dart';
 
 class ArchivePage extends StatefulWidget {
   const ArchivePage({super.key});
@@ -76,7 +77,7 @@ class _ArchivePageState extends State<ArchivePage> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.chatSessionArchive)),
+      appBar: FadeAppBar(title: Text(context.l10n.chatSessionArchive)),
       body: Readable(
         child: RefreshIndicator(
           onRefresh: _paged.refresh,

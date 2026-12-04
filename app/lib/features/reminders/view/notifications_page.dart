@@ -14,6 +14,7 @@ import '../../todo/data/todo_repository.dart';
 import '../../search/view/item_links.dart';
 import '../data/reminder.dart';
 import '../data/reminder_store.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key, this.clock, this.store = const ReminderStore()});
@@ -48,7 +49,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.notificationsTitle)),
+      appBar: FadeAppBar(title: Text(l10n.notificationsTitle)),
       body: _reminders.isEmpty
           ? EmptyState(icon: TablerIcons.bellOff, title: l10n.notificationsEmptyTitle, body: l10n.notificationsEmptyBody)
           : Readable(

@@ -8,6 +8,7 @@ import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../assistant/engine/capability.dart' show capabilityHint, capabilityLabel;
 import '../../assistant/engine/engine.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 
 /// Devices & permissions, the same page everywhere: every capability this device could have, what it is for, and
 /// where it stands (not on this device / switched off / needs permission / ready). Asks only when the user taps.
@@ -28,7 +29,7 @@ class PermissionsPage extends StatelessWidget {
           if (c.state == CapState.needsPermission && !settingsScreens.contains(c.id)) c.id,
       ];
       return Scaffold(
-        appBar: AppBar(title: Text(context.l10n.permissionsTitle)),
+        appBar: FadeAppBar(title: Text(context.l10n.permissionsTitle)),
         body: Readable(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
