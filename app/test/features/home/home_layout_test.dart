@@ -12,11 +12,11 @@ import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/analytics.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/core/paging.dart';
 import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/chat/data/sessions_repository.dart';
 import 'package:sora/features/finance/data/finance_repository.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
-import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/features/home/view/home_page.dart';
 import 'package:sora/features/home/view/home_shell.dart';
 import 'package:sora/features/home/view/widgets/home_drawer.dart';
@@ -39,7 +39,6 @@ class FakeEngine extends Engine {
   @override
   List<DeviceStatus> get devices => const [];
   @override
-  PairFeed? get pairFeed => null;
   @override
   List<Capability> get capabilities => const [];
   @override
@@ -49,7 +48,6 @@ class FakeEngine extends Engine {
   @override
   String get blocked => '';
   @override
-  bool get glassesListening => false;
   @override
   Future<void> start(String session) async {}
   @override
@@ -57,7 +55,6 @@ class FakeEngine extends Engine {
   @override
   void session(String token) {}
   @override
-  String get linkText => '';
   @override
   void startEnroll() {}
   @override
@@ -84,7 +81,9 @@ Future<void> pumpHome(WidgetTester t, {TodoLists? todoLists}) async {
   when(() => app.state).thenReturn(const AppState());
   when(() => app.stream).thenAnswer((_) => const Stream<AppState>.empty());
   final sessions = _Sessions();
-  when(() => sessions.list()).thenAnswer((_) async => const <SessionSummary>[]);
+  when(() => sessions.pageSnapshot()).thenReturn(null);
+
+  when(() => sessions.page(cursor: any(named: 'cursor'))).thenAnswer((_) async => const CursorPage<SessionSummary>([]));
   final todo = _Todo();
   when(() => todo.warm).thenAnswer((_) => Completer<void>().future); // stays offstage
   when(() => todo.snapshot).thenReturn((

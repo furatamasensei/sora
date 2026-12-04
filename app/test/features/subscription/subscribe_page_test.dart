@@ -27,6 +27,12 @@ Future<void> pump(
   addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
   final repo = MockRepo();
   when(() => repo.quota()).thenAnswer((_) async => const Quota(active: false, percent: 0));
+  when(() => repo.lastPayments).thenReturn(ValueNotifier<PaymentOptions?>(null));
+  when(() => repo.payments()).thenAnswer(
+    (_) async => noProviders
+        ? const PaymentOptions(active: false, source: null, xendit: PaymentMethod(available: false), dodo: PaymentMethod(available: false), packs: [])
+        : null,
+  );
   await t.pumpWidget(
     MultiRepositoryProvider(
       providers: [
@@ -57,9 +63,9 @@ void main() {
     expect(find.text('Pulihkan pembelian'), findsOneWidget);
   });
 
-  testWidgets('computer: no purchase here, only check again', (t) async {
-    await pump(t);
-    expect(find.textContaining('lewat app Sorarin di Android'), findsOneWidget);
+  testWidgets('computer with no payment provider open: says so, only check again', (t) async {
+    await pump(t, noProviders: true);
+    expect(find.text('Langganan belum bisa dibeli sekarang. Coba lagi nanti.'), findsOneWidget);
     expect(find.text('Cek lagi'), findsOneWidget);
     expect(find.text('Berlangganan'), findsNothing);
   });

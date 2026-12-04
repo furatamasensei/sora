@@ -1,9 +1,8 @@
 # Agent notes
 
-- To test sign-in, pairing, or onboarding as a brand-new user, follow `docs/reset-state.md` exactly. It covers
-  Android app data, desktop preferences + keyring, the board's NVS partition, and deleting the account's server
-  settings (an existing voiceprint otherwise skips the onboarding voice step). Back up first; the doc includes
-  restore commands.
+- To test sign-in or onboarding as a brand-new user, follow `docs/reset-state.md` exactly. It covers Android app
+  data, desktop preferences + keyring, and deleting the account's server settings (an existing voiceprint
+  otherwise skips the onboarding voice step). Back up first; the doc includes restore commands.
 - `main` is protected: commit on a branch, open a PR, merge through it. No direct pushes.
 - After a PR merges, delete its branch locally and on origin and remove its worktree in the same step
   (`gh pr merge <n> --merge --delete-branch`, `git branch -D`, `git worktree remove`). At rest only `main` and branches
@@ -49,8 +48,7 @@
   `tools/msvc-cargo-env.ps1`, machine-local) pins the MSVC variables, and LLVM's libclang unless the shell sets its
   own, for every cargo run from any shell. Without it, build scripts that watch them (ring's `cc`, whisper-rs-sys's
   bindgen) rerun whenever a plain shell and the MSVC env alternate, rebuilding everything above them each time. Rerun
-  the script after a Visual Studio or Windows SDK update. Firmware (xtensa): run `~/export-esp.ps1` first, which sets
-  esp-clang's `LIBCLANG_PATH` for that shell (there is no user-wide `LIBCLANG_PATH` any more).
+  the script after a Visual Studio or Windows SDK update.
 - **Every cargo or `flutter build/run` command an agent runs starts with these two lines** (PowerShell), or it fails
   ~10 min in and the retry rebuilds whisper-rs-sys from scratch:
   ```powershell
@@ -81,7 +79,7 @@
       --config "profile.dev.package.workspace-hack.codegen-units=255"
     ```
     Measured: 38 s, 427 crates `Fresh`, and the main tree stayed all `Fresh` (2 s) afterwards. Add a `--config` line
-    for each other workspace crate in the run's graph (`protocol`, `sora-host`, `desktop`, `hub`).
+    for each other workspace crate in the run's graph (`sora-host`, `desktop`, `hub`).
     Without the `workspace-hack` line the main tree's next build was `Dirty` and rebuilt for 82 s.
   - Check with `-v`: dependencies print `Fresh`, and workspace crates print `Compiling` with no `Dirty` line. A `Dirty`
     line means a workspace crate still shares the main tree's hash: stop and add its `--config` line.

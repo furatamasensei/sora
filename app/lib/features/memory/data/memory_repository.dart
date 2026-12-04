@@ -1,5 +1,5 @@
 // What Sora knows about the owner and how she should behave: the facts (`/memories`), and the two custom
-// instructions plus the "boleh mengingat" switch (the account's `/settings`, read through `/prefs` so the glasses
+// instructions plus the "boleh mengingat" switch (the account's `/settings`, read through `/prefs` so every
 // get them too). Reads come from memory (prefetched at sign-in), then the disk cache, then the network.
 import '../../../core/network/api_client.dart';
 import 'memory_fact.dart';

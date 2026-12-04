@@ -48,7 +48,7 @@ Monetize → Products → Subscriptions → Create:
 
 ## 7. Server environment before deploying
 - `FREE_SUBS`: the team's account `sub`s (comma-separated), so the team is not locked out when the gate goes live.
-  A `sub` is the `sub` claim of the account's session token (or the `owner_sub` of its paired glasses in `devices`).
+  A `sub` is the `sub` claim of the account's session token.
 - `QUOTA_USD`: AI budget per account per subscription period; set to `8` (code default `10`). At USD 20: $17 after
   Play's 15%. Priced past every free tier (2026-12-02, 10 accounts): Azure always on with no free grant $23.65, Neon Launch
   0.25 CU always on $19.35, Worker Paid $5, .app domain $1.18 = $4.92 per account; ($17 / 1.3) − $4.92 = $8.16 keeps

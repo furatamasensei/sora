@@ -12,6 +12,7 @@ import 'package:sora/core/analytics.dart';
 import 'package:sora/src/bindings/bindings.dart' show ChatEvent;
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
+import 'package:sora/core/paging.dart';
 import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/chat/data/sessions_repository.dart';
 import 'package:sora/features/finance/data/finance_repository.dart';
@@ -50,7 +51,9 @@ Future<void> pumpApp(WidgetTester t) async {
   when(() => app.state).thenReturn(const AppState());
   when(() => app.stream).thenAnswer((_) => const Stream<AppState>.empty());
   final sessions = _Sessions();
-  when(() => sessions.list()).thenAnswer((_) async => const <SessionSummary>[]);
+  when(() => sessions.pageSnapshot()).thenReturn(null);
+
+  when(() => sessions.page(cursor: any(named: 'cursor'))).thenAnswer((_) async => const CursorPage<SessionSummary>([]));
   final todo = _Todo();
   when(() => todo.warm).thenAnswer((_) => Completer<void>().future);
   when(() => todo.snapshot).thenReturn((

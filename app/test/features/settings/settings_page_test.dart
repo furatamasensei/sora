@@ -14,9 +14,12 @@ import 'package:sora/app/theme_cubit.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/auth/data/profile.dart';
+import 'package:sora/features/memory/data/memory_repository.dart';
 import 'package:sora/features/settings/view/settings_page.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
 import 'package:sora/ui/voice/voice_ring.dart';
+
+import '../../support/memory_server.dart';
 
 class MockApp extends MockCubit<AppState> implements AppCubit {}
 
@@ -25,7 +28,7 @@ class MockSubscription extends Mock implements SubscriptionRepository {}
 class MockEngine extends Mock implements Engine {}
 
 SoraView _view({double voice = -1, String providers = '', List<String> log = const []}) => SoraView(
-  listen: 'idle', heard: '', heardId: 0, speakLevel: 0, micLevel: 0, userVoice: false, ear: false, enrollStep: 0,
+  listen: 'idle', heard: '', heardId: 0, speakLevel: 0, micLevel: 0, userVoice: false, enrollStep: 0,
   enrollTotal: 0, enrollLine: '', aiMissing: const [], aiHint: '', activity: '', reply: '', voice: voice, wake: '',
   providers: providers, hasTts: false, speak: false, log: log, notice: '', signedOut: false,
 );
@@ -62,14 +65,16 @@ Future<MockEngine> pump(
   when(() => engine.devices).thenReturn(const []);
   when(() => engine.capabilities).thenReturn(const []);
   when(() => engine.blocked).thenReturn('');
-  when(() => engine.glassesListening).thenReturn(false);
   when(() => engine.showHeard).thenReturn(false);
   when(() => engine.speaking).thenReturn(false);
-  when(() => engine.linkText).thenReturn('');
   when(() => engine.extraSettings).thenReturn(const []);
   await t.pumpWidget(
     MultiRepositoryProvider(
-      providers: [RepositoryProvider<SubscriptionRepository>.value(value: repo)],
+      providers: [
+        RepositoryProvider<SubscriptionRepository>.value(value: repo),
+        // the Memori switch on the page reads it
+        RepositoryProvider(create: (_) => MemoryRepository(memoryApi(MemoryStore()))),
+      ],
       child: MultiBlocProvider(
         providers: [
           BlocProvider<AppCubit>.value(value: app),
@@ -114,6 +119,8 @@ void main() {
     for (final eyebrow in ['Asisten', 'Perangkat', 'Tampilan']) {
       expect(find.text(eyebrow), findsNothing);
     }
+    // further down the list now that archive and Memori rows sit above it
+    await t.scrollUntilVisible(find.text('Bahasa'), 300);
     expect(find.text('Bahasa'), findsOneWidget);
     expect(t.takeException(), isNull);
   });

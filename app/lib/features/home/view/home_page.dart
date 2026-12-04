@@ -1,5 +1,5 @@
 // Sora's home on every device: a chat with Sora (text by default, voice from the mic button). What differs per
-// platform (permissions, the link to the glasses, the brain) comes from the `Engine`; the flow before it (sign-in,
+// platform (permissions, the brain) comes from the `Engine`; the flow before it (sign-in,
 // onboarding) is the app cubit's. Only the small parts that follow Sora's live state (the orb, notices, voice mode)
 // listen to the engine's ~10 snapshots a second; the chat has its own cubit.
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';

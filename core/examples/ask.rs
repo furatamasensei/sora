@@ -1,5 +1,5 @@
 //! Headless agent check against the real providers in `.env`: `cargo run -p sora-core --example ask -- "jam berapa sekarang?"`
-//! Runs the same code the glasses and apps use; the camera returns a test photo if one is passed with `--photo file.jpg`.
+//! Runs the same code the apps use; the camera returns a test photo if one is passed with `--photo file.jpg`.
 use std::io::BufRead;
 use std::sync::Mutex;
 use sora_core::{Agent, Event, Host, Http, Photo};

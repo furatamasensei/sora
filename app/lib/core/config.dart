@@ -22,7 +22,3 @@ const wideLayout = 720.0;
 /// The model Sora uses on the phone (`OPENROUTER_MODEL` in native/hub/phone.env), for the app's own AI calls through
 /// the server's proxy (sorting money records, reading receipts).
 const soraModel = 'anthropic/claude-haiku-5.5';
-
-/// The glasses aren't for sale yet: every glasses entry point (and Bluetooth, which only the glasses use) sits
-/// behind this until they return.
-const glassesEnabled = false;
