@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import 'package:sora/features/subscription/data/subscription_repository.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/analytics.dart';
@@ -22,6 +23,12 @@ import 'package:sora/features/home/view/home_shell.dart';
 import 'package:sora/features/home/view/widgets/home_drawer.dart';
 import 'package:sora/features/todo/data/todo_item.dart';
 import 'package:sora/features/todo/data/todo_repository.dart';
+
+/// The drawer's paid rows read the plan readout: nothing known yet.
+class _Subscription extends Mock implements SubscriptionRepository {
+  @override
+  final last = ValueNotifier<Quota?>(null);
+}
 
 class _App extends Mock implements AppCubit {}
 
@@ -103,6 +110,7 @@ Future<void> pumpHome(WidgetTester t, {TodoLists? todoLists}) async {
     MultiRepositoryProvider(
       providers: [
         RepositoryProvider<Analytics>.value(value: const NoAnalytics()),
+        RepositoryProvider<SubscriptionRepository>.value(value: _Subscription()),
         RepositoryProvider<SessionsRepository>.value(value: sessions),
         RepositoryProvider<TodoRepository>.value(value: todo),
         RepositoryProvider<AgendaRepository>.value(value: agenda),
