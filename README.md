@@ -4,8 +4,7 @@ Sora is a personal AI assistant you talk to or type to. She answers in Indonesia
 Portuguese), remembers your earlier talks, and does things for you: your agenda, to-dos, notes and money, and
 your Google Calendar, Sheets, Docs, Drive and Gmail once you connect them.
 
-It runs on Android and on computers (Windows, macOS, Linux). A web version is on the way. Your account, data and
-every AI call go through the Sorarin server, a separate repository.
+It runs on Android and on computers (Windows, macOS, Linux). A web version is on the way.
 
 ## What Sora does
 
@@ -27,12 +26,9 @@ every AI call go through the Sorarin server, a separate repository.
 | `app/native/hub/` | The Rust side of the app, bridged with rinf. It runs Sora on the device: mic, wake word, voice match, speech and playback. |
 | `core/` | **sora-core**, Sora's brain. It holds the agent loop, tools, prompts, wake word, VAD, and the STT and TTS provider adapters. Platform pieces come in through the `Http` and `Host` traits. |
 | `host/` | Desktop audio and devices for the computer app (capture, denoise, speaker). |
-| `web/` | The website: landing page and privacy policy. |
 | `specs/` | Feature specs, written with GitHub Spec Kit. |
 | `docs/` | Setup notes: Google Cloud, Play Billing, and resetting to a new-user state. |
 | `tools/` | Dev tools: wake-word scoring and a local CI runner. |
-
-`firmware/` and `protocol/` hold earlier hardware experiments. They are no longer developed.
 
 ## Getting started
 
