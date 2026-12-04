@@ -287,6 +287,8 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     let (mut vad, mut listen, mut ear) = (Vad::default(), Listen::Idle, None);
     // RNNoise's voice probability tells the VAD speech from music and noise; its cleaned audio is not used
     let mut den = sora_core::denoise::Denoiser::default();
+    // the loudest and most voice-like moment of the current listening window, logged when it ends with nothing heard
+    let (mut peak_p, mut peak_rms) = (0f32, 0f32);
     // Like the desktop: no voiceprint yet = the voice setup comes first.
     let mut enroll: Option<Vec<Vec<f32>>> = vp.is_none().then(Vec::new);
     let heard_seq = Arc::new(AtomicU32::new(0));
@@ -450,6 +452,8 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 listen = Listen::Awake(t.max(Instant::now() + LISTEN_FOR));
             } else if Instant::now() > t {
                 listen = Listen::Idle;
+                log(format!("🎙 tidak ada ucapan: suara maks {peak_p:.2}, rms maks {peak_rms:.0}, latar {:.0}", vad.background()));
+                (peak_p, peak_rms) = (0.0, 0.0);
                 end_voice(); // silence until the window ran out ends voice mode
             }
         }
@@ -458,6 +462,8 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         for slice in chunk.chunks(320) {
             den.push(slice);
             vad.set_voice(den.voice);
+            peak_p = peak_p.max(den.voice);
+            peak_rms = peak_rms.max((slice.iter().map(|&x| (x as f32).powi(2)).sum::<f32>() / slice.len().max(1) as f32).sqrt());
             done.extend(vad.push(slice));
         }
         let (lv, sp) = (level(&chunk), vad.speaking());
