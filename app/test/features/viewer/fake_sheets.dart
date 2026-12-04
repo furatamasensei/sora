@@ -78,7 +78,7 @@ Map<String, dynamic> sheetBody({
   List<Map<String, dynamic>> charts = const [],
   String tab = 'Januari',
 }) => {
-  'name': 'NGJ-TCR Mr Donny',
+  'name': 'Laporan Kas Rina',
   'url': 'https://docs.google.com/spreadsheets/d/abc',
   'tab': tab,
   'tabs': [
@@ -95,7 +95,7 @@ Map<String, dynamic> sheetBody({
 /// A two-tab spreadsheet: Januari with a header row and two rows, Desember with its own first cell.
 Map<String, Map<String, dynamic>> sheetTabs() => {
   'Januari': {
-    'name': 'NGJ-TCR Mr Donny',
+    'name': 'Laporan Kas Rina',
     'url': 'https://docs.google.com/spreadsheets/d/abc',
     'tab': 'Januari',
     'tabs': [
@@ -119,7 +119,7 @@ Map<String, Map<String, dynamic>> sheetTabs() => {
     ],
   },
   'Desember': {
-    'name': 'NGJ-TCR Mr Donny',
+    'name': 'Laporan Kas Rina',
     'url': 'https://docs.google.com/spreadsheets/d/abc',
     'tab': 'Desember',
     'tabs': [

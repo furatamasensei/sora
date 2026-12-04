@@ -1,6 +1,6 @@
 # Tasks: Sora on the web
 
-Legend: `[S]` = Sorarin worktree (`C:/Users/donny/dev/wt/sorarin-web`), everything else is the Sora worktree.
+Legend: `[S]` = Sorarin worktree (`~/dev/wt/sorarin-web`), everything else is the Sora worktree.
 
 ## Phase 1 — the server's shared turn
 
@@ -41,7 +41,7 @@ Legend: `[S]` = Sorarin worktree (`C:/Users/donny/dev/wt/sorarin-web`), everythi
 
 ```powershell
 # app
-cd C:/Users/donny/dev/wt/sora-web/app
+cd ~/dev/wt/sora-web/app
 flutter pub get
 flutter gen-l10n
 flutter analyze lib test
@@ -52,7 +52,7 @@ flutter test test/features/chat/chat_sse_test.dart test/features/chat/chat_trans
 flutter build web --release -t lib/main_web.dart -o build/web
 
 # server
-cd C:/Users/donny/dev/wt/sorarin-web
+cd ~/dev/wt/sorarin-web
 cargo test -p sorarin-server --test web_chat_tests
 cargo test -p sorarin-server --test automations_tests
 cargo test -p sorarin-server --lib services::agent::

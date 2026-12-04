@@ -4088,7 +4088,7 @@
   "@instructionsAbout": {
     "description": "Instructions page: label of the field describing the owner"
   },
-  "instructionsAboutHint": "For example: I'm Donny, I live in Nganjuk, I work as a teacher.",
+  "instructionsAboutHint": "For example: I'm Rina, I live in Sukamaju, I work as a designer.",
   "@instructionsAboutHint": {
     "description": "Instructions page: example for the About you field"
   },

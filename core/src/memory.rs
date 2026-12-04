@@ -201,12 +201,12 @@ mod tests {
     #[test]
     fn context_reads_instructions_switch_and_facts() {
         let s = Server(Mutex::new(json!({
-            "prefs": {"about": "Aku Donny.", "style": "Singkat.", "remember": false,
+            "prefs": {"about": "Aku Rina.", "style": "Singkat.", "remember": false,
                       "facts": {"f1": {"text": "suka kopi", "created": 2}}},
             "facts": {}
         })));
         let c = context(&server(), &s).unwrap();
-        assert_eq!((c.about.as_str(), c.style.as_str(), c.remember), ("Aku Donny.", "Singkat.", false));
+        assert_eq!((c.about.as_str(), c.style.as_str(), c.remember), ("Aku Rina.", "Singkat.", false));
         assert_eq!(c.facts, [Fact { id: "f1".into(), text: "suka kopi".into(), created: 2 }]);
         // defaults: remembering is on, no instructions, no facts
         let s = Server(Mutex::new(json!({"prefs": {}, "facts": {}})));
@@ -235,11 +235,11 @@ mod tests {
         let s = Server(Mutex::new(json!({"prefs": {}, "facts": {}})));
         let h = FakeHost::default();
         let cfg = server();
-        let added: Value = serde_json::from_str(&run(&cfg, &s, &h, &json!({"action": "add", "text": "namanya Donny"})).unwrap()).unwrap();
+        let added: Value = serde_json::from_str(&run(&cfg, &s, &h, &json!({"action": "add", "text": "namanya Rina"})).unwrap()).unwrap();
         let id = added["saved"].as_str().unwrap().to_string();
-        assert_eq!(s.0.lock().unwrap()["facts"][&id]["text"], "namanya Donny");
-        run(&cfg, &s, &h, &json!({"action": "update", "id": id, "text": "namanya Donny, dipanggil Don"})).unwrap();
-        assert_eq!(s.0.lock().unwrap()["facts"][&id]["text"], "namanya Donny, dipanggil Don");
+        assert_eq!(s.0.lock().unwrap()["facts"][&id]["text"], "namanya Rina");
+        run(&cfg, &s, &h, &json!({"action": "update", "id": id, "text": "namanya Rina, dipanggil Rin"})).unwrap();
+        assert_eq!(s.0.lock().unwrap()["facts"][&id]["text"], "namanya Rina, dipanggil Rin");
         run(&cfg, &s, &h, &json!({"action": "forget", "id": id})).unwrap();
         assert_eq!(s.0.lock().unwrap()["facts"], json!({}));
         assert!(run(&cfg, &s, &h, &json!({"action": "forget", "id": "nope"})).is_err());

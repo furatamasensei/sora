@@ -9,7 +9,7 @@ Auth: Bearer session token (phone/desktop) or device token (glasses).
 200: the account's facts, `{}` when none.
 
 ```json
-{"f1": {"text": "namanya Donny", "created": 1795000000}}
+{"f1": {"text": "namanya Rina", "created": 1795000000}}
 ```
 
 ## PUT /memories
@@ -17,7 +17,7 @@ Auth: Bearer session token (phone/desktop) or device token (glasses).
 Body: an object of `{id: fact | null}`; `null` forgets.
 
 ```json
-{"f1": {"text": "namanya Donny, dipanggil Don", "created": 1795000000}, "f2": null}
+{"f1": {"text": "namanya Rina, dipanggil Rin", "created": 1795000000}, "f2": null}
 ```
 
 - 200: the merged map (same shape as GET).
@@ -32,7 +32,7 @@ Auth: Bearer session token or device token.
 200:
 
 ```json
-{"about": "Aku Donny, tinggal di Nganjuk.", "style": "Jawab singkat.",
+{"about": "Aku Rina, tinggal di Sukamaju.", "style": "Jawab singkat.",
  "remember": false, "facts": {"f1": {"text": "suka kopi", "created": 1}}}
 ```
 

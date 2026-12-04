@@ -6,7 +6,7 @@ import 'fake_server.dart';
 /// forgets), settings per key.
 class MemoryStore {
   final facts = <String, Object?>{
-    'f1': {'text': 'namanya Donny', 'created': 2},
+    'f1': {'text': 'namanya Rina', 'created': 2},
     'f2': {'text': 'suka kopi tanpa gula', 'created': 1},
   };
   final settings = <String, Object?>{'about': '', 'style': '', 'remember': true};

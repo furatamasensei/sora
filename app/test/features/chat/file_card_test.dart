@@ -15,7 +15,7 @@ import '../viewer/fake_sheets.dart';
 String _block({bool withTab = true}) => jsonEncode({
   'tool': 'sheets',
   'id': 'abc',
-  'name': 'NGJ-TCR Mr Donny',
+  'name': 'Laporan Kas Rina',
   'url': 'https://docs.google.com/spreadsheets/d/abc',
   if (withTab) 'tab': 'Januari',
   'summary': ['Tab Desember 2026 dibuat dari November 2026'],
@@ -39,7 +39,7 @@ void main() {
     final opened = <ViewerFile>[];
     await t.pumpWidget(_app(ViewerCubit(), FileCard(_block(), onOpen: opened.add)));
     expect(find.text('Tab Desember 2026 dibuat dari November 2026'), findsOneWidget);
-    expect(find.text('NGJ-TCR Mr Donny'), findsOneWidget);
+    expect(find.text('Laporan Kas Rina'), findsOneWidget);
     expect(find.text('Januari'), findsOneWidget, reason: 'the tab it opens on');
   });
 
@@ -60,7 +60,7 @@ void main() {
     );
     expect(find.byType(SheetView), findsNothing);
 
-    await t.tap(find.text('NGJ-TCR Mr Donny'));
+    await t.tap(find.text('Laporan Kas Rina'));
     await t.pumpAndSettle();
     expect(find.byType(SheetView), findsOneWidget);
     expect(find.text('Ani'), findsOneWidget, reason: 'the grid of the tab it opened');

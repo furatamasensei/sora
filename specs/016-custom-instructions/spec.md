@@ -20,7 +20,7 @@
 
 ### User Story 1 - Tell Sora who you are (Priority: P1)
 
-In Settings → Instruksi the owner writes "Aku Donny, tinggal di Nganjuk, kerja sebagai guru" in "Tentang kamu". From the next message, Sora knows it in every new chat, by voice or text. The text is synced to the account and appears on the owner's other devices.
+In Settings → Instruksi the owner writes "Aku Rina, tinggal di Sukamaju, kerja sebagai desainer" in "Tentang kamu". From the next message, Sora knows it in every new chat, by voice or text. The text is synced to the account and appears on the owner's other devices.
 
 **Why this priority**: It is the feature itself: the owner's own context without repeating it every time.
 

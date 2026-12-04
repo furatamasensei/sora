@@ -543,8 +543,8 @@ mod tests {
     fn drive_list_looks_a_name_up_in_the_whole_drive() {
         let srv = Srv::default();
         let h = crate::tools::tests::FakeHost::default();
-        run(&signed_in(), &srv, &h, "drive_list", &json!({"name": "NGJ-TCR Mr Donny"})).unwrap();
-        assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{}/integrations/drive?name=NGJ-TCR+Mr+Donny", crate::pairing::SERVER));
+        run(&signed_in(), &srv, &h, "drive_list", &json!({"name": "Laporan Kas Rina"})).unwrap();
+        assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{}/integrations/drive?name=Laporan+Kas+Rina", crate::pairing::SERVER));
         run(&signed_in(), &srv, &h, "drive_list", &json!({})).unwrap();
         assert_eq!(srv.seen.lock().unwrap().last().unwrap().1, format!("{}/integrations/drive", crate::pairing::SERVER));
     }

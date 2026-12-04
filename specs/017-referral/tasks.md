@@ -1,6 +1,6 @@
 # Tasks: Referral with Extra Quota
 
-Server work is in `C:/Users/donny/dev/wt/sorarin-referral` (paths `server/...`); app work is in this worktree.
+Server work is in `~/dev/wt/sorarin-referral` (paths `server/...`); app work is in this worktree.
 
 ## Phase 1 - Server foundation
 

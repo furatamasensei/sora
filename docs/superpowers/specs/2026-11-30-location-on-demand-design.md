@@ -3,8 +3,8 @@
 ## Why
 The phone holds a high-accuracy GPS stream for as long as Sora runs (`phone_engine.dart`, `getPositionStream`), only
 to forward fixes to the glasses: the location icon never goes away. Meanwhile Sora on the phone never uses GPS at all
-(`PhoneHost` has no `location()`), so `cari_tempat` searches "… in Nganjuk" for everyone, and the prompt and the STT
-hint name Nganjuk (`LOKASI` in `phone.env`). Users anywhere should get places near where they are.
+(`PhoneHost` has no `location()`), so `cari_tempat` searches "… in Sukamaju" for everyone, and the prompt and the STT
+hint name Sukamaju (`LOKASI` in `phone.env`). Users anywhere should get places near where they are.
 
 ## Goals
 - No continuous location: a single fix is taken only when something needs it (a place search, the glasses asking).

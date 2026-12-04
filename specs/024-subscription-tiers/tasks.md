@@ -1,6 +1,6 @@
 # Tasks: Subscription Tiers
 
-Server work is in `C:/Users/donny/dev/wt/sorarin-tiers` (path `server/...`); app work is in this worktree.
+Server work is in `~/dev/wt/sorarin-tiers` (path `server/...`); app work is in this worktree.
 
 ## Phase 1 - Server foundation
 

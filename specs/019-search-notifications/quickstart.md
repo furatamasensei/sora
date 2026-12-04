@@ -3,7 +3,7 @@
 ## Run it
 
 ```powershell
-cd C:/Users/donny/dev/wt/sora-search-notifications/app
+cd ~/dev/wt/sora-search-notifications/app
 flutter pub get
 flutter gen-l10n
 flutter analyze lib/features/search lib/features/reminders

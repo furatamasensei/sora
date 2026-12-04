@@ -6,10 +6,10 @@ import '../../support/memory_server.dart';
 
 void main() {
   test('prefs bring the instructions, the switch and the facts, newest first', () async {
-    final store = MemoryStore()..settings.addAll({'about': 'Aku Donny.', 'style': 'Singkat.', 'remember': false});
+    final store = MemoryStore()..settings.addAll({'about': 'Aku Rina.', 'style': 'Singkat.', 'remember': false});
     final repo = MemoryRepository(memoryApi(store));
     await repo.prefetch();
-    expect(repo.prefs?.about, 'Aku Donny.');
+    expect(repo.prefs?.about, 'Aku Rina.');
     expect(repo.prefs?.style, 'Singkat.');
     expect(repo.prefs?.remember, false);
     expect(repo.snapshot!.map((f) => f.id), ['f1', 'f2']);
@@ -26,7 +26,7 @@ void main() {
     final store = MemoryStore();
     final repo = MemoryRepository(memoryApi(store));
     await repo.fetch();
-    final added = const MemoryFact(id: 'f3', text: 'tinggal di Nganjuk', created: 3);
+    final added = const MemoryFact(id: 'f3', text: 'tinggal di Sukamaju', created: 3);
     expect(await repo.save(added.id, added), true);
     expect(repo.snapshot!.map((f) => f.id), ['f3', 'f1', 'f2']);
     expect(await repo.save('f2', null), true);

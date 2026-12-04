@@ -1,7 +1,7 @@
 # Tasks: Automations
 
-Legend: [S] Sorarin worktree (`C:/Users/donny/dev/wt/sorarin-automations`), [A] Sora worktree
-(`C:/Users/donny/dev/wt/sora-automations`). No task runs a build or a test (the root agent does, once, at the PR).
+Legend: [S] Sorarin worktree (`~/dev/wt/sorarin-automations`), [A] Sora worktree
+(`~/dev/wt/sora-automations`). No task runs a build or a test (the root agent does, once, at the PR).
 
 ## Phase 1 — Server data and schedule math [S]
 

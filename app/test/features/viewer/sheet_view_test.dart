@@ -13,7 +13,7 @@ import 'fake_sheets.dart';
 const _file = ViewerFile(
   tool: 'sheets',
   id: 'abc',
-  name: 'NGJ-TCR Mr Donny',
+  name: 'Laporan Kas Rina',
   url: 'https://docs.google.com/spreadsheets/d/abc',
   tab: 'Januari',
 );

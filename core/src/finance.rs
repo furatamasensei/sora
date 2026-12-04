@@ -376,9 +376,9 @@ mod tests {
     fn the_same_purchase_is_not_recorded_twice() {
         let (cfg, srv, h) = setup();
         let run = |a: Value| run(&cfg, &srv, &h, &a);
-        let receipt = json!({"action": "add", "amount": 42500, "cat": "Belanja Harian", "merchant": "Laskar Buah Nganjuk 1", "at": "2026-11-25"});
+        let receipt = json!({"action": "add", "amount": 42500, "cat": "Belanja Harian", "merchant": "Laskar Buah Sukamaju 1", "at": "2026-11-25"});
         v(run(receipt.clone()));
-        let r = v(run(json!({"action": "add", "amount": 42500, "cat": "Belanja Harian", "merchant": "laskar buah nganjuk 1", "at": "2026-11-25"})));
+        let r = v(run(json!({"action": "add", "amount": 42500, "cat": "Belanja Harian", "merchant": "laskar buah sukamaju 1", "at": "2026-11-25"})));
         assert_eq!(r["sudah_ada"]["amount"], 42500, "told, not added: {r}");
         assert!(r.get("added").is_none());
         assert_eq!(srv.0.lock().unwrap().len(), 1);
@@ -387,8 +387,8 @@ mod tests {
         again["ulang"] = json!(true);
         assert!(v(run(again)).get("added").is_some());
         // another day or another amount is another purchase
-        v(run(json!({"action": "add", "amount": 42500, "cat": "Belanja Harian", "merchant": "Laskar Buah Nganjuk 1", "at": "2026-11-26"})));
-        v(run(json!({"action": "add", "amount": 12000, "cat": "Belanja Harian", "merchant": "Laskar Buah Nganjuk 1", "at": "2026-11-25"})));
+        v(run(json!({"action": "add", "amount": 42500, "cat": "Belanja Harian", "merchant": "Laskar Buah Sukamaju 1", "at": "2026-11-26"})));
+        v(run(json!({"action": "add", "amount": 12000, "cat": "Belanja Harian", "merchant": "Laskar Buah Sukamaju 1", "at": "2026-11-25"})));
         assert_eq!(srv.0.lock().unwrap().len(), 4);
     }
 

@@ -33,12 +33,12 @@ Future<MemoryRepository> pump(WidgetTester t, Widget page, {MemoryStore? store})
 void main() {
   testWidgets('memory: every fact, newest first, deleted one by one', (t) async {
     await pump(t, const MemoryPage());
-    expect(find.text('namanya Donny'), findsOneWidget);
+    expect(find.text('namanya Rina'), findsOneWidget);
     expect(find.text('suka kopi tanpa gula'), findsOneWidget);
 
     await t.tap(find.byTooltip('Lupakan').first);
     await t.pumpAndSettle();
-    expect(find.text('namanya Donny'), findsNothing);
+    expect(find.text('namanya Rina'), findsNothing);
     expect(find.text('suka kopi tanpa gula'), findsOneWidget);
   });
 
@@ -49,23 +49,23 @@ void main() {
     expect(find.text('Hapus semua ingatan?'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Hapus semua'));
     await t.pumpAndSettle();
-    expect(find.text('namanya Donny'), findsNothing);
+    expect(find.text('namanya Rina'), findsNothing);
     expect(find.textContaining('Belum ada yang diingat'), findsOneWidget);
   });
 
   testWidgets('instructions: the account\'s text, a live counter and a save after typing', (t) async {
-    final store = MemoryStore()..settings['about'] = 'Aku Donny.';
+    final store = MemoryStore()..settings['about'] = 'Aku Rina.';
     await pump(t, const InstructionsPage(), store: store);
 
     final fields = find.byType(TextField);
     expect(fields, findsNWidgets(2));
-    expect(find.text('Aku Donny.'), findsOneWidget);
+    expect(find.text('Aku Rina.'), findsOneWidget);
     expect(find.text('0/1500'), findsOneWidget, reason: 'the empty style field shows its counter');
 
-    await t.enterText(fields.first, 'Aku Donny, tinggal di Nganjuk.');
+    await t.enterText(fields.first, 'Aku Rina, tinggal di Sukamaju.');
     await t.pump(const Duration(milliseconds: 700));
     await t.pumpAndSettle();
-    expect(store.settings['about'], 'Aku Donny, tinggal di Nganjuk.');
+    expect(store.settings['about'], 'Aku Rina, tinggal di Sukamaju.');
     expect(find.text('Tersimpan'), findsOneWidget);
   });
 }

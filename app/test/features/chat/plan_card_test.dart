@@ -14,7 +14,7 @@ String _plan({String id = 'p1'}) => jsonEncode({
   'id': id,
   'tool': 'sheets',
   'kind': 'Saran pengeditan pada spreadsheet',
-  'file': {'name': 'NGJ-TCR Mr Donny', 'url': 'https://docs.google.com/spreadsheets/d/abc'},
+  'file': {'name': 'Laporan Kas Rina', 'url': 'https://docs.google.com/spreadsheets/d/abc'},
   'steps': ['Duplikasi tab November 2026 menjadi Desember 2026', 'Isi baris 1: 1 Desember | Regular Class Meeting'],
 });
 
@@ -64,7 +64,7 @@ void main() {
     await showCard(t);
     expect(find.text('Saran pengeditan pada spreadsheet'), findsOneWidget);
     expect(find.text('Google Sheets'), findsOneWidget);
-    expect(find.text('NGJ-TCR Mr Donny'), findsOneWidget);
+    expect(find.text('Laporan Kas Rina'), findsOneWidget);
     expect(find.text('1.'), findsOneWidget);
     expect(find.text('Duplikasi tab November 2026 menjadi Desember 2026'), findsOneWidget);
     expect(find.text('2.'), findsOneWidget);
