@@ -1,6 +1,4 @@
-import 'package:shared_preferences/shared_preferences.dart';
 
-import 'dart:convert';
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
@@ -89,7 +87,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     this.pollEvery = const Duration(seconds: 3),
     this.pollFor = const Duration(minutes: 5),
   }) : _openUrl = openUrl ?? _openInBrowser,
-       super(const SubscribeState()) {
+       super(_first(_repo, _store != null)) {
     _sub = _store?.purchases.listen(_purchased);
     _notBought = _store?.notBought.listen((cancelled) {
       if (!isClosed) emit(_idle(error: cancelled ? null : SubscribeError.purchaseFailed));
@@ -133,38 +131,19 @@ class SubscribeCubit extends Cubit<SubscribeState> {
 
   static Future<bool> _openInBrowser(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
-  /// Android: Play's price for the chosen plan; a computer: the providers the server offers, with the locale's
-  /// default chosen and the current plan preselected.
-  /// Play's prices from the last visit, kept on the device so the cards draw their final text at once.
-  static Map<String, String> _lastPrices = const {};
-  static const _pricesKey = 'play_prices';
-
-  static Future<Map<String, String>> _readPrices() async {
-    final raw = (await SharedPreferences.getInstance()).getString(_pricesKey);
-    if (raw == null) return const {};
-    try {
-      return (jsonDecode(raw) as Map).cast<String, String>();
-    } on Object {
-      return const {}; // an unreadable copy is only a slower first draw
-    }
-  }
-
-  static Future<void> _writePrices(Map<String, String> prices) async {
-    if (prices.isNotEmpty) await (await SharedPreferences.getInstance()).setString(_pricesKey, jsonEncode(prices));
+  /// The page's first frame: the plans and Play prices already on the device (prefetched at sign-in), so the
+  /// cards draw final text at once. A phone shows cards only with Play's prices, else every price changed width.
+  static SubscribeState _first(SubscriptionRepository repo, bool store) {
+    final cached = repo.lastPayments.value;
+    if (cached == null || (store && repo.playPrices.isEmpty)) return const SubscribeState();
+    return SubscribeState(options: cached, prices: repo.playPrices, tier: cached.defaultTier()?.id);
   }
 
   Future<void> load({String language = 'en'}) async {
     _analytics.event('subscribe_view');
-    // the page draws the last read at once (prefetched when the account was found locked), then refreshes it
+    // the first frame drew the device's copy; the provider follows the locale, known only now
     final cached = _repo.lastPayments.value;
-    if (_store != null && _lastPrices.isEmpty) _lastPrices = await _readPrices();
-    if (isClosed) return;
-    // a phone shows the cards only with Play's prices: drawn first with the server's and swapped after, every price
-    // changed width under the reader. The last Play prices are kept, so a later visit draws the final text at once.
-    if (cached != null && (_store == null || _lastPrices.isNotEmpty)) {
-      final tier = cached.defaultTier()?.id;
-      emit(SubscribeState(options: cached, prices: _lastPrices, provider: cached.defaultProvider(language), tier: tier));
-    }
+    if (state.options != null) emit(state.copyWith(provider: state.options!.defaultProvider(language)));
     // the plans come from the server on a phone too: only the chosen plan's price comes from Play
     final options = await _repo.payments();
     if (isClosed) return;
@@ -176,8 +155,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
         for (final o in shown?.tiers ?? const <TierOffer>[])
           if (!o.free) o.id: ?await store.price(_product(o.id)),
     };
-    _lastPrices = prices;
-    unawaited(_writePrices(prices));
+    unawaited(_repo.keepPlayPrices(prices));
     if (isClosed) return;
     emit(SubscribeState(price: price, prices: prices, options: shown, provider: shown?.defaultProvider(language), tier: tier));
   }

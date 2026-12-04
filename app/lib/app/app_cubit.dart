@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/analytics.dart';
 import '../core/model_choice.dart';
+import '../features/referral/data/referral_repository.dart';
 import '../features/agenda/data/agenda_repository.dart';
 import '../features/assistant/engine/engine.dart';
 import '../features/automations/data/automations_repository.dart';
@@ -104,6 +105,7 @@ class AppCubit extends Cubit<AppState> {
     this._integrations,
     this._sessions,
     this._subscription,
+    this._referral,
     this._analytics = const NoAnalytics(),
     this._onboarding = const PrefsOnboardingFlag(),
     this.syncHold = const Duration(milliseconds: 900),
@@ -122,6 +124,7 @@ class AppCubit extends Cubit<AppState> {
   final IntegrationsRepository? _integrations;
   final SessionsRepository? _sessions;
   final SubscriptionRepository? _subscription;
+  final ReferralRepository? _referral;
   final Analytics _analytics;
   final Engine _engine;
   final OnboardingFlag _onboarding;
@@ -155,7 +158,7 @@ class AppCubit extends Cubit<AppState> {
       if (quota.reset != null) _analytics.user('quota_used', quotaBand(quota.percent));
     }
     // Free is a plan: only a past-due account is sent to the plans page, and either way its prices are read first
-    unawaited(_subscription?.payments() ?? Future.value(null));
+    unawaited(_subscription?.prefetch() ?? Future.value(null));
     if (quota?.active == false) return emit(state.copyWith(phase: AppPhase.subscribe));
     if (_engine.started) {
       // signed in again while Sora runs: just the new session for every AI call
@@ -210,6 +213,7 @@ class AppCubit extends Cubit<AppState> {
     unawaited(_byok?.prefetch());
     unawaited(_finance?.prefetch());
     unawaited(_integrations?.prefetch());
+    unawaited(_referral?.prefetch());
     unawaited(_calendar?.connected());
     final t = state.session;
     if (t != null && !_engine.started) await _engine.start(t);

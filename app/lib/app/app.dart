@@ -44,6 +44,7 @@ class _SoraAppState extends State<SoraApp> {
     sessions: s.sessions,
     engine: s.engine,
     subscription: s.subscription,
+    referral: s.referral,
     analytics: s.analytics,
   );
   late final EngineCubit _engine = EngineCubit(s.engine);

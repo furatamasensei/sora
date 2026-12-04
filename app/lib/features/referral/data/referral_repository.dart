@@ -62,6 +62,15 @@ class ReferralRepository {
   ReferralInfo? _last;
   ReferralInfo? get snapshot => _last;
 
+  /// Warms the page at sign-in: the device's copy at once, then the network.
+  Future<void> prefetch() async {
+    if (_last == null) {
+      final r = await _api.get('/referral', cachedOnly: true);
+      if (r.ok && r.data is Map) _last = ReferralInfo.fromJson(r.data! as Map);
+    }
+    await fetch();
+  }
+
   /// The account's referral page; null when the server could not be reached and nothing was cached.
   Future<ReferralInfo?> fetch() async {
     final r = await _api.get('/referral');

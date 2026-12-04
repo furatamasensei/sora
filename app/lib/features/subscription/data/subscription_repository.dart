@@ -1,7 +1,10 @@
 // The account's subscription as the app sees it (specs/008-subscription-quota, specs/020-external-payments): whether
 // it is open, how much of the period's AI quota is used (a percentage only), the Play purchase handed to the server
 // to check with Google, and the desktop/web providers' checkout, credits and cancellation.
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_store.dart';
@@ -244,6 +247,35 @@ class SubscriptionRepository {
     final q = r.ok && r.data is Map ? Quota.fromJson(r.data! as Map) : null;
     if (q != null) last.value = q;
     return q;
+  }
+
+  /// Play's prices from the last read (product id's tier → price text), kept on the device so the plan cards draw
+  /// their final text at once.
+  Map<String, String> playPrices = const {};
+  static const _pricesKey = 'play_prices';
+
+  /// Warms the plans page at sign-in: the device's copy of the options and Play prices at once, then the network.
+  Future<void> prefetch() async {
+    if (lastPayments.value == null) {
+      final r = await _api.get('/payments', cachedOnly: true);
+      if (r.ok && r.data is Map) lastPayments.value = PaymentOptions.fromJson(r.data! as Map);
+    }
+    if (playPrices.isEmpty) {
+      final raw = (await SharedPreferences.getInstance()).getString(_pricesKey);
+      try {
+        if (raw != null) playPrices = (jsonDecode(raw) as Map).cast<String, String>();
+      } on Object {
+        // an unreadable copy is only a slower first draw
+      }
+    }
+    await payments();
+  }
+
+  /// Keeps Play's latest prices, in memory and on the device.
+  Future<void> keepPlayPrices(Map<String, String> prices) async {
+    if (prices.isEmpty) return;
+    playPrices = prices;
+    await (await SharedPreferences.getInstance()).setString(_pricesKey, jsonEncode(prices));
   }
 
   /// Provider availability, prices and credit packs; null when the server could not be reached.
