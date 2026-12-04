@@ -6,6 +6,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/group_card.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../agenda/data/agenda_repository.dart';
@@ -16,6 +17,7 @@ import '../../todo/data/todo_repository.dart';
 import '../data/search_index.dart';
 import '../view/item_links.dart';
 import 'widgets/highlighted.dart';
+
 import 'package:sora/core/widgets/edge_fade.dart';
 
 /// How many rows a group shows before "see all".
@@ -75,7 +77,15 @@ class _SearchPageState extends State<SearchPage> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           onChanged: (v) => setState(() => _query = v),
-          decoration: bareField(hintText: l10n.searchHint),
+          // a filled pill, as the composer: rounded, no line
+          decoration: bareField(hintText: l10n.searchHint, isDense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)).copyWith(
+            filled: true,
+            fillColor: t.colorScheme.surfaceContainer,
+            prefixIcon: const Icon(TablerIcons.search, size: 20),
+            border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(28)), borderSide: BorderSide.none),
+            enabledBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(28)), borderSide: BorderSide.none),
+            focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(28)), borderSide: BorderSide.none),
+          ),
         ),
       ),
       body: q.isEmpty
@@ -84,31 +94,23 @@ class _SearchPageState extends State<SearchPage> {
           ? EmptyState(icon: TablerIcons.searchOff, title: l10n.searchNoResultsTitle, body: l10n.searchNoResults(q))
           : Readable(
               child: ListView(
-                padding: const EdgeInsets.only(bottom: 32),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                 children: [
-                  for (final g in groups) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                      child: Text(
-                        '${_label(l10n, g.kind)} · ${g.hits.length}',
-                        style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                      ),
+                  for (final g in groups)
+                    GroupCard(
+                      label: '${_label(l10n, g.kind)} · ${g.hits.length}',
+                      children: [
+                        for (final hit in g.hits.take(_expanded.contains(g.kind) ? g.hits.length : _preview)) _HitRow(hit: hit, query: q),
+                        if (g.hits.length > _preview)
+                          ListTile(
+                            title: Text(
+                              _expanded.contains(g.kind) ? l10n.searchShowLess : l10n.searchSeeAll(g.hits.length),
+                              style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.primary),
+                            ),
+                            onTap: () => setState(() => _expanded.contains(g.kind) ? _expanded.remove(g.kind) : _expanded.add(g.kind)),
+                          ),
+                      ],
                     ),
-                    for (final hit in g.hits.take(_expanded.contains(g.kind) ? g.hits.length : _preview))
-                      _HitRow(hit: hit, query: q),
-                    if (g.hits.length > _preview)
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton(
-                          onPressed: () => setState(
-                            () => _expanded.contains(g.kind) ? _expanded.remove(g.kind) : _expanded.add(g.kind),
-                          ),
-                          child: Text(
-                            _expanded.contains(g.kind) ? l10n.searchShowLess : l10n.searchSeeAll(g.hits.length),
-                          ),
-                        ),
-                      ),
-                  ],
                 ],
               ),
             ),
