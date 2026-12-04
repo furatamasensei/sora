@@ -36,8 +36,8 @@ class _UsageRowState extends State<UsageRow> {
     builder: (context, q, _) {
       if (q == null) return const SizedBox.shrink();
       final t = Theme.of(context);
-      if (!q.paid) {
-        // the Free tier: what is left of today's messages, and nothing to pay for
+      // a server still on daily caps: what is left of today's messages; a monthly Free allowance shows as below
+      if (!q.paid && q.dailyLeft != null) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 24, 16),
           child: Row(
