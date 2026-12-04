@@ -4141,6 +4141,16 @@
   "@planUltra": {
     "description": "The Ultra plan's name"
   },
+  "planFreePerks": "30 messages a day, the basic model",
+  "@planFreePerks": {"description": "Plan page: what the plan gives, one line"},
+  "planProPerks": "Full quota, automations and Google apps",
+  "@planProPerks": {"description": "Plan page: what the plan gives, one line"},
+  "planMaxPerks": "10× Pro's quota, a stronger model",
+  "@planMaxPerks": {"description": "Plan page: what the plan gives, one line"},
+  "planUltraPerks": "20× Pro's quota, the strongest model",
+  "@planUltraPerks": {"description": "Plan page: what the plan gives, one line"},
+  "planPerMonth": "/month",
+  "@planPerMonth": {"description": "Plan page: after a monthly price"},
   "planFreePrice": "Rp0",
   "@planFreePrice": {
     "description": "Price shown on the free plan's card"

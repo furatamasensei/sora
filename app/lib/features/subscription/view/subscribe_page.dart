@@ -155,7 +155,8 @@ class _SubscribeView extends StatelessWidget {
   }
 }
 
-/// The four plans side by side (two by two on a phone), the current one marked and the chosen one filled.
+/// The four plans as a pricing list: badge, what each gives and its monthly price; the current one marked, the chosen one
+/// outlined.
 class _Plans extends StatelessWidget {
   const _Plans({required this.options, required this.selected, required this.provider, required this.price, required this.cubit});
   final PaymentOptions options;
@@ -169,6 +170,13 @@ class _Plans extends StatelessWidget {
     'max' => context.l10n.planMax,
     'ultra' => context.l10n.planUltra,
     _ => context.l10n.planPro,
+  };
+
+  String _perks(BuildContext context, TierOffer offer) => switch (offer.id) {
+    'free' => context.l10n.planFreePerks,
+    'max' => context.l10n.planMaxPerks,
+    'ultra' => context.l10n.planUltraPerks,
+    _ => context.l10n.planProPerks,
   };
 
   /// What this plan costs at the provider on screen (Play's own string for the chosen plan on a phone).
@@ -204,23 +212,40 @@ class _Plans extends StatelessWidget {
           child: InkWell(
             onTap: offer.free ? null : () => unawaited(cubit.selectTier(offer.id)),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 16, 12, 14),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
+              child: Row(
                 children: [
-                  // the badge carries the plan's name
-                  Image.asset('assets/plans/${offer.id}.png', height: 96, excludeFromSemantics: true),
-                  const SizedBox(height: 10),
-                  Text(
-                    _price(context, offer),
-                    style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Image.asset('assets/plans/${offer.id}.png', width: 64, height: 64, excludeFromSemantics: true),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_name(context, offer), style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 2),
+                        Text(_perks(context, offer), style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                        if (now) ...[
+                          const SizedBox(height: 4),
+                          Text(context.l10n.planCurrent, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary)),
+                        ],
+                      ],
+                    ),
                   ),
-                  if (now) ...[
-                    const SizedBox(height: 4),
-                    Text(context.l10n.planCurrent, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary)),
-                  ],
+                  const SizedBox(width: 8),
+                  // a long price at a large text size shrinks rather than pushing the row past the edge
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(_price(context, offer), style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                          if (!offer.free) Text(context.l10n.planPerMonth, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -229,23 +254,7 @@ class _Plans extends StatelessWidget {
       );
     }
 
-    // two per row: the page is at most 560 wide, and SliverFillRemaining measures intrinsic height, which a
-    // LayoutBuilder cannot give
-    final tiers = options.tiers;
-    return Column(
-      spacing: 8,
-      children: [
-        for (var i = 0; i < tiers.length; i += 2)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              Expanded(child: card(tiers[i])),
-              Expanded(child: i + 1 < tiers.length ? card(tiers[i + 1]) : const SizedBox()),
-            ],
-          ),
-      ],
-    );
+    return Column(spacing: 10, children: [for (final offer in options.tiers) card(offer)]);
   }
 }
 
