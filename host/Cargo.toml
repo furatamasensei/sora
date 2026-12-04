@@ -6,7 +6,7 @@ description = "Sora on a computer: link to the glasses, presence, voice pipeline
 license = "AGPL-3.0-only"
 
 [dependencies]
-btleplug = "0.11"
+btleplug = "0.13"
 cpal = "0.18"
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
