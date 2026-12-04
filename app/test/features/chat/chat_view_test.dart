@@ -583,5 +583,24 @@ void main() {
     expect(find.text('Kenali suaramu?'), findsNothing);
     expect(bridge.calls, contains('voice:true'));
   });
-}
 
+  testWidgets('back in voice mode ends voice mode instead of leaving', (t) async {
+    final events = StreamController<ChatEvent>();
+    final bridge = FakeBridge();
+    final cubit = ChatCubit(bridge: bridge, events: events.stream);
+    final engineCubit = EngineCubit(_FakeEngine()..push(_view(listen: 'awake', micLevel: 0)));
+    addTearDown(() async {
+      await cubit.close();
+      await engineCubit.close();
+      await events.close();
+    });
+    await pumpChat(t, cubit, engineCubit);
+    events.add(_ev('mode', text: 'voice'));
+    await t.pump();
+    expect(cubit.state.voice, isTrue);
+
+    expect(await t.binding.handlePopRoute(), isTrue, reason: 'the pop is taken, the app stays open');
+    await t.pump();
+    expect(bridge.calls, contains('voice:false'));
+  });
+}

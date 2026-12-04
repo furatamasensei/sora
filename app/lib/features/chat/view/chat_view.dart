@@ -136,7 +136,22 @@ class _ChatViewState extends State<ChatView> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => BlocSelector<ChatCubit, ChatState, bool>(
+    selector: (s) => s.voice,
+    // back in voice mode ends voice mode, it does not leave the app
+    builder: (context, voice) => PopScope(
+      canPop: !voice,
+      onPopInvokedWithResult: (popped, _) {
+        if (popped || !voice) return;
+        final chat = context.read<ChatCubit>();
+        chat.stop();
+        chat.setVoice(false);
+      },
+      child: _body(context),
+    ),
+  );
+
+  Widget _body(BuildContext context) => Column(
     children: [
       Expanded(
         child: IgnoreKeyboard(
