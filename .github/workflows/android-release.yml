@@ -60,9 +60,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      # 4 rustc + Gradle's 8 GB heap starved the runner ("lost communication", v1.0.0+6); 2 + 2 GB built the same
-      # bundle end to end in a clean ubuntu:24.04 with 5.8 GB (tools/ci-local/)
-      CARGO_BUILD_JOBS: 2
+      # 4 rustc + Gradle's 8 GB heap starved the runner ("lost communication", v1.0.0+6); the heap is now capped at
+      # 2 GB (Build bundle below), so all 4 vCPUs of the public-repo runner compile Rust
+      CARGO_BUILD_JOBS: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -160,12 +160,12 @@ jobs:
       # Gradle plugin reads (FlutterPlugin.kt); the version name stays the pubspec's
       - run: flutter build apk --config-only --build-number=${{ needs.version.outputs.build }}
         working-directory: app
-      # arm64 + armv7 only (no x86 phones to serve); lint skipped: its release check crashes in url_launcher
+      # arm64 only: minSdk 32 leaves almost no 32-bit-only phones, and armv7 cost a second ~11 min Rust build; lint skipped: its release check crashes in url_launcher
       - name: Build bundle
         working-directory: app/android
         # cargokit runs Dart from $FLUTTER_ROOT (AGENTS.md); flutter-action sets it, the check below proves it
         run: >-
-          ./gradlew bundleRelease -Ptarget-platform=android-arm,android-arm64
+          ./gradlew bundleRelease -Ptarget-platform=android-arm64
           -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease
           ${{ steps.hub.outputs.cache-hit == 'true' && '-x :rinf:cargokitCargoBuildHubRelease' || '' }}
           "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
