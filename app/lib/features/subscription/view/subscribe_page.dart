@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../app/app_cubit.dart';
 import '../../../core/analytics.dart';
@@ -49,6 +50,8 @@ class _SubscribeView extends StatelessWidget {
         final cubit = context.read<SubscribeCubit>();
         final note = switch ((cubit.canBuy, s.waiting, s.options)) {
           (_, true, _) => context.l10n.subscribeWaiting,
+          // the cards show every price
+          (_, _, final options?) when options.tiers.isNotEmpty && options.anyAvailable => context.l10n.subscribeNote,
           (false, _, null) => context.l10n.subscribeNote,
           (false, _, final options?) when !options.anyAvailable => context.l10n.subscribeProvidersUnavailable,
           // Play gives its own string; a computer shows the provider's price
@@ -68,6 +71,7 @@ class _SubscribeView extends StatelessWidget {
                 SubscribeError.browser => context.l10n.subscribeBrowserFailed,
                 null => '',
               };
+        final cards = s.options != null && s.options!.tiers.isNotEmpty;
         final body = SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -90,7 +94,7 @@ class _SubscribeView extends StatelessWidget {
                           Text(note, style: t.bodyLarge, textAlign: TextAlign.center),
                           if (s.options != null && s.options!.tiers.isNotEmpty) ...[
                             const SizedBox(height: 24),
-                            _Plans(options: s.options!, selected: s.tier, provider: s.provider, price: s.price, cubit: cubit),
+                            _Plans(options: s.options!, provider: s.provider, prices: s.prices, busy: s.busy || s.waiting, cubit: cubit),
                           ],
                           // a computer's checkout providers; a phone pays through Play
                           if (!cubit.hasStore && cubit.canBuy && s.options != null) ...[
@@ -117,21 +121,23 @@ class _SubscribeView extends StatelessWidget {
                                 style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
                               ),
                             ),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton(
-                              onPressed: s.busy || s.waiting ? null : () => unawaited(cubit.canBuy ? cubit.buy() : cubit.check()),
-                              child: Text(
-                                s.waiting
-                                    ? context.l10n.subscribeWaitingButton
-                                    : cubit.canBuy
-                                    ? embedded
-                                          ? context.l10n.planChangeButton
-                                          : context.l10n.subscribeButton
-                                    : context.l10n.subscribeCheckAgain,
+                          // the cards carry their own buttons; this one is for checking again or a payment in progress
+                          if (!cards || s.waiting || !cubit.canBuy)
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                onPressed: s.busy || s.waiting ? null : () => unawaited(cubit.canBuy ? cubit.buy() : cubit.check()),
+                                child: Text(
+                                  s.waiting
+                                      ? context.l10n.subscribeWaitingButton
+                                      : cubit.canBuy
+                                      ? embedded
+                                            ? context.l10n.planChangeButton
+                                            : context.l10n.subscribeButton
+                                      : context.l10n.subscribeCheckAgain,
+                                ),
                               ),
                             ),
-                          ),
                           if (cubit.hasStore)
                             TextButton(onPressed: s.busy ? null : () => unawaited(cubit.restore()), child: Text(context.l10n.subscribeRestore)),
                           if (!embedded) TextButton(onPressed: () => unawaited(context.read<AppCubit>().signOut()), child: Text(context.l10n.subscribeSignOut)),
@@ -155,106 +161,217 @@ class _SubscribeView extends StatelessWidget {
   }
 }
 
-/// The four plans as a pricing list: badge, what each gives and its monthly price; the current one marked, the chosen one
-/// outlined.
-class _Plans extends StatelessWidget {
-  const _Plans({required this.options, required this.selected, required this.provider, required this.price, required this.cubit});
+/// The plans as a carousel of cards, as on a pricing page: Free, Pro, and Max/Ultra on one card with a 10× / 20×
+/// switch. Swiping only browses; each card's own button buys its plan.
+class _Plans extends StatefulWidget {
+  const _Plans({required this.options, required this.provider, required this.prices, required this.busy, required this.cubit});
   final PaymentOptions options;
-  final String? selected;
   final String? provider;
-  final String? price;
+  final Map<String, String> prices;
+  final bool busy;
   final SubscribeCubit cubit;
 
-  String _name(BuildContext context, TierOffer offer) => switch (offer.id) {
+  @override
+  State<_Plans> createState() => _PlansState();
+}
+
+class _PlansState extends State<_Plans> {
+  /// The Max/Ultra card's switch.
+  late String _big = widget.options.tier == 'ultra' ? 'ultra' : 'max';
+  late final PageController _pages = PageController(viewportFraction: 0.86, initialPage: _start);
+  late int _page = _start;
+
+  /// Opens on the current plan's card (Pro for a Free account).
+  int get _start => switch (widget.options.tier) {
+    'max' || 'ultra' => 2,
+    'pro' => 1,
+    _ => widget.options.active ? 0 : 1,
+  };
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  String _name(BuildContext context, String id) => switch (id) {
     'free' => context.l10n.planFree,
     'max' => context.l10n.planMax,
     'ultra' => context.l10n.planUltra,
     _ => context.l10n.planPro,
   };
 
-  String _perks(BuildContext context, TierOffer offer) => switch (offer.id) {
-    'free' => context.l10n.planFreePerks,
-    'max' => context.l10n.planMaxPerks,
-    'ultra' => context.l10n.planUltraPerks,
-    _ => context.l10n.planProPerks,
-  };
-
-  /// What this plan costs at the provider on screen (Play's own string for the chosen plan on a phone).
+  /// What a plan costs here: Play's string on a phone, else the provider's currency.
   String _price(BuildContext context, TierOffer offer) {
     if (offer.free) return context.l10n.planFreePrice;
-    if (cubit.hasStore) {
-      return offer.id == selected && price != null ? price! : NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD').format(offer.usd);
-    }
-    if (provider == 'dodo') {
-      return NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD').format(offer.usd);
+    final play = widget.prices[offer.id];
+    if (play != null) return play;
+    if (widget.cubit.hasStore || widget.provider == 'dodo') {
+      return NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD', decimalDigits: 0).format(offer.usd);
     }
     return NumberFormat.currency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0).format(offer.idr);
   }
 
   @override
   Widget build(BuildContext context) {
-    final current = options.tier;
-    Widget card(TierOffer offer) {
-      final chosen = offer.id == selected;
-      final now = offer.id == current;
-      final t = Theme.of(context);
-      return Semantics(
-        selected: chosen,
-        button: !offer.free,
-        label: _name(context, offer),
-        child: Material(
-          color: chosen ? t.colorScheme.primaryContainer.withValues(alpha: 0.35) : t.colorScheme.surfaceContainer,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: chosen ? t.colorScheme.primary : Colors.transparent, width: 2),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: offer.free ? null : () => unawaited(cubit.selectTier(offer.id)),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
-              child: Row(
-                children: [
-                  Image.asset('assets/plans/${offer.id}.png', width: 64, height: 64, excludeFromSemantics: true),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_name(context, offer), style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 2),
-                        Text(_perks(context, offer), style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                        if (now) ...[
-                          const SizedBox(height: 4),
-                          Text(context.l10n.planCurrent, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary)),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // a long price at a large text size shrinks rather than pushing the row past the edge
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(_price(context, offer), style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                          if (!offer.free) Text(context.l10n.planPerMonth, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    final l = context.l10n;
+    final o = widget.options;
+    final free = o.offer('free'), pro = o.offer('pro'), big = o.offer(_big);
+    final cards = [
+      if (free != null)
+        _card(context, offer: free, title: l.planFree, tagline: l.planFreeTagline, heading: null, features: [l.planFreeF1, l.planFreeF2, l.planFreeF3]),
+      if (pro != null)
+        _card(
+          context,
+          offer: pro,
+          title: l.planPro,
+          tagline: l.planProTagline,
+          heading: l.planEverythingFree,
+          features: [l.planProF1, l.planProF2, l.planProF3],
+        ),
+      if (big != null)
+        _card(
+          context,
+          offer: big,
+          title: l.planMaxUltraTitle,
+          tagline: l.planMaxUltraTagline,
+          heading: l.planEverythingPro,
+          features: [l.planMaxF1, l.planMaxF2, l.planMaxF3],
+          // the switch between the two big plans: 10× is Max, 20× Ultra
+          toggle: SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: [
+              if (o.offer('max') != null) const ButtonSegment(value: 'max', label: Text('10×')),
+              if (o.offer('ultra') != null) const ButtonSegment(value: 'ultra', label: Text('20×')),
+            ],
+            selected: {_big},
+            onSelectionChanged: (v) => setState(() => _big = v.first),
           ),
         ),
-      );
-    }
+    ];
+    // a page has one fixed height (a carousel cannot size to its tallest card); a large text size scrolls inside
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    return Column(
+      children: [
+        SizedBox(
+          height: 300 + 260 * scale,
+          child: PageView(
+            controller: _pages,
+            onPageChanged: (i) => setState(() => _page = i),
+            children: [for (final c in cards) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: c)],
+          ),
+        ),
+        const SizedBox(height: 12),
+        // where the carousel is: one dot per card
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < cards.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == _page ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(3),
+                  color: i == _page ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 
-    return Column(spacing: 10, children: [for (final offer in options.tiers) card(offer)]);
+  Widget _card(
+    BuildContext context, {
+    required TierOffer offer,
+    required String title,
+    required String tagline,
+    required String? heading,
+    required List<String> features,
+    Widget? toggle,
+  }) {
+    final t = Theme.of(context);
+    final c = t.colorScheme;
+    final l = context.l10n;
+    final current = offer.id == widget.options.tier && (offer.free || widget.options.active);
+    final label = current
+        ? l.planCurrent
+        : offer.free
+        ? l.planFreeForever
+        : l.planChoose(_name(context, offer.id));
+    return Semantics(
+      container: true,
+      label: _name(context, offer.id),
+      child: Material(
+        color: c.surfaceContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: BorderSide(color: current ? c.primary : Colors.transparent, width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [Image.asset('assets/plans/${offer.id}.png', width: 64, height: 64, excludeFromSemantics: true), const Spacer(), ?toggle],
+              ),
+              const SizedBox(height: 12),
+              Text(title, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+              Text(tagline, style: t.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
+              const SizedBox(height: 16),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: 6,
+                children: [
+                  Text(_price(context, offer), style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  if (!offer.free)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(l.planPerMonth, style: t.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: current || offer.free || widget.busy ? null : () => unawaited(widget.cubit.choose(offer.id)),
+                  child: Text(label),
+                ),
+              ),
+              if (!offer.free) ...[
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(l.planNoCommitment, style: t.textTheme.labelSmall?.copyWith(color: c.onSurfaceVariant)),
+                ),
+              ],
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Divider(height: 1, color: t.dividerColor),
+              ),
+              if (heading != null) ...[Text(heading, style: t.textTheme.labelLarge?.copyWith(color: c.onSurfaceVariant)), const SizedBox(height: 8)],
+              for (final f in features)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(TablerIcons.check, size: 18, color: c.primary),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(f, style: t.textTheme.bodyMedium)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

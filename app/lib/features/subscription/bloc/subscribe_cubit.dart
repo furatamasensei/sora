@@ -13,10 +13,23 @@ import '../data/subscription_repository.dart';
 enum SubscribeError { play, notActive, noneActive, noConnection, noPurchase, purchaseFailed, browser }
 
 class SubscribeState extends Equatable {
-  const SubscribeState({this.price, this.busy = false, this.waiting = false, this.error, this.refusal, this.options, this.provider, this.tier});
+  const SubscribeState({
+    this.price,
+    this.prices = const {},
+    this.busy = false,
+    this.waiting = false,
+    this.error,
+    this.refusal,
+    this.options,
+    this.provider,
+    this.tier,
+  });
 
   /// Play's price in the buyer's currency for the selected plan; null until loaded (or on a computer).
   final String? price;
+
+  /// Android: Play's price of every paid plan, by tier, for the plan cards; empty on a computer.
+  final Map<String, String> prices;
   final bool busy;
 
   /// The browser is open and the page is polling for the webhook to activate the account.
@@ -37,6 +50,7 @@ class SubscribeState extends Equatable {
 
   SubscribeState copyWith({
     String? price,
+    Map<String, String>? prices,
     bool? busy,
     bool? waiting,
     SubscribeError? error,
@@ -46,6 +60,7 @@ class SubscribeState extends Equatable {
     String? tier,
   }) => SubscribeState(
     price: price ?? this.price,
+    prices: prices ?? this.prices,
     busy: busy ?? this.busy,
     waiting: waiting ?? this.waiting,
     error: error ?? this.error,
@@ -56,7 +71,7 @@ class SubscribeState extends Equatable {
   );
 
   @override
-  List<Object?> get props => [price, busy, waiting, error, refusal, options, provider, tier];
+  List<Object?> get props => [price, prices, busy, waiting, error, refusal, options, provider, tier];
 }
 
 /// The subscribe screen: buy or restore on Android (`store`), or pick Xendit/Dodo, open their hosted checkout in
@@ -99,11 +114,11 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   bool get hasStore => _store != null;
 
   /// An action starts: buttons off, the last reason cleared; the price, plans and choices stay.
-  SubscribeState get _busy => SubscribeState(price: state.price, options: state.options, provider: state.provider, tier: state.tier, busy: true);
+  SubscribeState get _busy => SubscribeState(price: state.price, prices: state.prices, options: state.options, provider: state.provider, tier: state.tier, busy: true);
 
   /// An action ended without opening the app: buttons back, with its reason (none when the buyer just closed it).
   SubscribeState _idle({SubscribeError? error, ApiResponse? refusal}) =>
-      SubscribeState(price: state.price, options: state.options, provider: state.provider, tier: state.tier, error: error, refusal: refusal);
+      SubscribeState(price: state.price, prices: state.prices, options: state.options, provider: state.provider, tier: state.tier, error: error, refusal: refusal);
 
   static Future<bool> _openInBrowser(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
@@ -123,8 +138,13 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     final shown = options ?? cached;
     final tier = shown?.defaultTier()?.id ?? 'pro';
     final price = await _store?.price(_product(tier));
+    final prices = <String, String>{
+      if (_store case final store?)
+        for (final o in shown?.tiers ?? const <TierOffer>[])
+          if (!o.free) o.id: ?await store.price(_product(o.id)),
+    };
     if (isClosed) return;
-    emit(SubscribeState(price: price, options: shown, provider: shown?.defaultProvider(language), tier: tier));
+    emit(SubscribeState(price: price, prices: prices, options: shown, provider: shown?.defaultProvider(language), tier: tier));
   }
 
   /// Desktop/web: the buyer picked the other provider.
@@ -138,6 +158,13 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     if (state.tier == tier) return;
     final price = await _store?.price(_product(tier));
     if (!isClosed) emit(state.copyWith(tier: tier, price: price));
+  }
+
+  /// A plan card's button: that plan, bought at once (Play on a phone, the chosen provider's checkout on a computer).
+  Future<void> choose(String tier) async {
+    await selectTier(tier);
+    if (isClosed) return;
+    await (canBuy ? buy() : check());
   }
 
   /// The Play product id of a plan, as the server sells it (`sora_bulanan`, `sora_max`, `sora_ultra`).
@@ -189,7 +216,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
       emit(_idle(error: SubscribeError.browser));
       return;
     }
-    emit(SubscribeState(price: state.price, options: state.options, provider: state.provider, tier: state.tier, waiting: true));
+    emit(SubscribeState(price: state.price, prices: state.prices, options: state.options, provider: state.provider, tier: state.tier, waiting: true));
     _startPolling();
   }
 
