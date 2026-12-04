@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:sora/features/assistant/engine/engine.dart';
-import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
 
 /// Sora in a browser tab: no voice, no wake word and no devices, and her brain runs on the server (the chat's
@@ -18,7 +17,6 @@ class WebEngine extends Engine {
         speakLevel: 0,
         micLevel: 0,
         userVoice: false,
-        ear: false,
         enrollStep: 0,
         enrollTotal: 0,
         enrollLine: '',
@@ -41,14 +39,11 @@ class WebEngine extends Engine {
   final SettingsSyncRepository _settings;
   bool _started = false;
 
-  /// Nothing is displayed on a page: there is no phone, no computer and no glasses behind it.
+  /// Nothing is displayed on a page: there is no phone and no computer behind it.
   @override
   List<DeviceStatus> get devices => const [];
 
-  @override
-  PairFeed? get pairFeed => null;
-
-  /// A browser asks for no permission: there is no mic, no Bluetooth and no notifications to grant.
+  /// A browser asks for no permission: there is no mic and no notifications to grant.
   @override
   List<Capability> get capabilities => const [];
 
@@ -63,9 +58,6 @@ class WebEngine extends Engine {
 
   @override
   String get voiceBlocked => '';
-
-  @override
-  bool get glassesListening => false;
 
   /// Nothing to start but the session the chat calls with.
   @override
@@ -82,10 +74,6 @@ class WebEngine extends Engine {
     // the session reaches the server through ApiClient, which reads it from the same store
     notifyListeners();
   }
-
-  /// The settings page's "Kacamata" line, which never shows (the glasses are hidden in a browser).
-  @override
-  String get linkText => '';
 
   @override
   void startEnroll() {}

@@ -23,6 +23,9 @@ typedef TodoListPageArgs = ({
   Map<String, String> tags,
   bool showDone,
   ValueChanged<List<TodoItem>> onChanged,
+
+  /// A task to open at once (a search result or a reminder pointed here).
+  List<String>? task,
 });
 
 /// One list as a page, like a task's: its header, then the very rows the card shows when open (the same widget).
@@ -73,6 +76,7 @@ class _TodoListPageState extends State<TodoListPage> {
             showDone: args.showDone,
             onToggle: () {},
             onChanged: args.onChanged,
+            initialTask: args.task,
             onDeleted: () => context.pop(),
           ),
         ),

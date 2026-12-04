@@ -7,16 +7,17 @@ import '../core/storage/session_store.dart';
 import '../features/agenda/data/agenda_repository.dart';
 import '../features/assistant/engine/engine.dart';
 import '../features/automations/data/automations_repository.dart';
+import '../features/byok/data/byok_repository.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/google_auth.dart';
 import '../features/calendar/data/calendar_repository.dart';
 import '../features/chat/data/chat_transport.dart';
 import '../features/finance/data/finance_repository.dart';
-import '../features/glasses/data/glasses_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
 import '../features/memory/data/memory_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
 import '../features/notes/data/notes_repository.dart';
+import '../features/referral/data/referral_repository.dart';
 import '../features/settings/data/settings_sync_repository.dart';
 import '../features/subscription/data/play_store.dart';
 import '../features/subscription/data/subscription_repository.dart';
@@ -39,7 +40,8 @@ class Services {
     required this.memory,
     required this.finance,
     required this.sessions,
-    required this.glasses,
+    required this.referral,
+    required this.byok,
     required this.sheets,
     required this.engine,
     required this.subscription,
@@ -65,6 +67,7 @@ class Services {
     final todo = TodoRepository(api)..followSora(chatTransport.events.map((e) => (kind: e.kind, text: e.text)));
     final agenda = AgendaRepository(api)..followSora(chatTransport.events.map((e) => (kind: e.kind, text: e.text)));
     final finance = FinanceRepository(api)..followSora(chatTransport.events.map((e) => (kind: e.kind, text: e.text)));
+    final subscription = SubscriptionRepository(api, sessions);
     return Services._(
       api: api,
       auth: AuthRepository(api: api, sessions: sessions, google: google),
@@ -77,11 +80,12 @@ class Services {
       notes: NotesRepository(api),
       memory: MemoryRepository(api),
       finance: finance,
-      glasses: GlassesRepository(api),
+      referral: ReferralRepository(api),
+      byok: ByokRepository(api, subscription: subscription),
       sessions: SessionsRepository(api),
       sheets: SheetRepository(api),
       engine: engine,
-      subscription: SubscriptionRepository(api, sessions),
+      subscription: subscription,
       store: store,
       updater: updater,
       analytics: analytics,
@@ -101,7 +105,8 @@ class Services {
   final NotesRepository notes;
   final MemoryRepository memory;
   final FinanceRepository finance;
-  final GlassesRepository glasses;
+  final ReferralRepository referral;
+  final ByokRepository byok;
   final SessionsRepository sessions;
   final SheetRepository sheets;
   final Engine engine;

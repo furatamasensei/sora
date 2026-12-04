@@ -12,7 +12,6 @@ SoraView soraViewFromPhone(PhoneView v) => SoraView(
   speakLevel: v.speakLevel,
   micLevel: v.micLevel,
   userVoice: v.micSpeaking,
-  ear: v.ear,
   enrollStep: v.enrollStep,
   enrollTotal: v.enrollTotal,
   enrollLine: v.enrollLine,
@@ -39,7 +38,6 @@ SoraView soraViewFromDesktop(UiView v) => SoraView(
   micLevel: v.micLevel,
   // RNNoise's voice probability: the laptop mic hears keyboards and fans too
   userVoice: v.micVoice > 0.5,
-  ear: true,
   enrollStep: v.enrollStep,
   enrollTotal: v.enrollTotal,
   enrollLine: v.enrollLine,

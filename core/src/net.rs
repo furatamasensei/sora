@@ -67,6 +67,8 @@ pub fn refusal_code(err: &str) -> Option<String> {
     match code.as_str() {
         "langganan" => Some("error.subscription".into()),
         "kuota" => Some(format!("error.quota|{}", body["reset"].as_str().unwrap_or_default())),
+        // a Free account's day (specs/024-subscription-tiers); the date is WIB, like the quota's
+        "harian" => Some(format!("error.daily|{}", body["reset"].as_str().unwrap_or_default())),
         _ => None,
     }
 }
@@ -86,6 +88,7 @@ pub fn blocked(err: &str) -> Option<String> {
             });
             Some(format!("Kuota Sora bulan ini sudah habis.{}", date.unwrap_or_default()))
         }
+        "harian" => Some("Batas gratis Sora hari ini sudah habis. Besok bisa lagi, atau pilih paket berbayar.".into()),
         _ => None,
     }
 }
@@ -101,6 +104,10 @@ mod tests {
         let no_date = r#"HTTP 402: {"kode":"kuota","reset":null}"#;
         assert_eq!(super::blocked(no_date).as_deref(), Some("Kuota Sora bulan ini sudah habis."));
         assert_eq!(super::blocked(r#"HTTP 402: {"kode": "kuota", "reset": "2027-01-05"}"#).as_deref(), Some("Kuota Sora bulan ini sudah habis. Terisi lagi tanggal 5 Januari."));
+        assert_eq!(
+            super::blocked(r#"HTTP 402: {"kode":"harian","jenis":"pesan","reset":"2026-12-05"}"#).as_deref(),
+            Some("Batas gratis Sora hari ini sudah habis. Besok bisa lagi, atau pilih paket berbayar.")
+        );
         // OpenRouter's own 402 (the server's credit ran out) and rate limits are not the account's fault
         assert_eq!(super::blocked(r#"HTTP 402: {"error":{"message":"Insufficient credits","code":402}}"#), None);
         assert_eq!(super::blocked("HTTP 429: rate limited"), None);
@@ -112,6 +119,7 @@ mod tests {
         assert_eq!(super::refusal_code(r#"HTTP 402: {"kode":"langganan"}"#).as_deref(), Some("error.subscription"));
         assert_eq!(super::refusal_code(r#"HTTP 402: {"kode":"kuota","reset":"2026-12-31"}"#).as_deref(), Some("error.quota|2026-12-31"));
         assert_eq!(super::refusal_code(r#"HTTP 402: {"kode":"kuota","reset":null}"#).as_deref(), Some("error.quota|"));
+        assert_eq!(super::refusal_code(r#"HTTP 402: {"kode":"harian","jenis":"pesan","reset":"2026-12-05"}"#).as_deref(), Some("error.daily|2026-12-05"));
         assert_eq!(super::refusal_code(r#"HTTP 402: {"kode":"baru"}"#), None, "an unknown refusal is not ours to guess");
         assert_eq!(super::refusal_code("HTTP 429: rate limited"), None);
     }

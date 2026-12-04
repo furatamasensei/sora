@@ -5,14 +5,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/core/analytics.dart';
-import 'package:sora/core/config.dart';
 import 'package:sora/l10n/l10n.dart';
 import 'package:sora/ui/voice/orb_size.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
@@ -23,7 +21,6 @@ import 'package:sora/ui/voice/voice_ring.dart';
 /// Per permission: Sora's clip (`assets/onboarding/<clip>.pcm`), also the shape the orb takes (`ringShapes`).
 const _permClip = {
   'Mikrofon': 'mic',
-  if (glassesEnabled) 'Bluetooth': 'bluetooth',
   'Lokasi': 'location',
   'Notifikasi app': 'notif',
   'Baca notifikasi (pesan)': 'notif_read',
@@ -33,11 +30,11 @@ const _permClip = {
 };
 
 /// A phone can't work without these, so onboarding has no "Lewati" for them. A computer asks for no permission
-/// itself (macOS asks when the mic opens) and reaches the glasses over USB/WiFi too, so none is required there.
-final _required = isAndroid ? {'Mikrofon', if (glassesEnabled) 'Bluetooth'} : const <String>{};
+/// itself (macOS asks when the mic opens), so none is required there.
+final _required = isAndroid ? {'Mikrofon'} : const <String>{};
 
 /// The onboarding's steps, in order: welcome → info (when there is something to ask) → each missing permission →
-/// the phone's assistant → voice → glasses → done. The glasses step only exists while the glasses do.
+/// the phone's assistant → voice → done.
 List<String> onboardingSteps({required List<String> missing, required bool permissionsOnly, required bool android, bool voice = true}) => [
   'welcome',
   // nothing to ask for (a computer, usually): no "a few permissions first" step
@@ -46,8 +43,6 @@ List<String> onboardingSteps({required List<String> missing, required bool permi
   if (android) 'assistant', // Sora as the phone's assistant (gesture over any app); skipped if it is
   // a browser tab has no voice to record
   if (voice && !permissionsOnly) 'voice',
-  // after voice: that step started the Bluetooth link the camera preview comes over
-  if (glassesEnabled && !permissionsOnly) 'glasses',
   'done',
 ];
 
@@ -139,7 +134,6 @@ class _OnboardingState extends State<Onboarding> {
   Future<void> _enter() async {
     final step = _step;
     final session = context.read<AppCubit>().state.session ?? '';
-    if (step == 'glasses') return; // no clip recorded for it
     if (step == 'assistant' && await isDefaultAssistant()) {
       if (mounted && _step == step) _next(); // already the phone's assistant: nothing to ask
       return;
@@ -268,19 +262,6 @@ class _OnboardingState extends State<Onboarding> {
           body: body(context.l10n.onboardingAssistantBody),
           actions: [
             primary(context.l10n.onboardingAssistantPick, openAssistantSettings),
-            TextButton(onPressed: _next, child: Text(context.l10n.onboardingSkip)),
-          ],
-        );
-      case 'glasses':
-        return _page(
-          t,
-          title: context.l10n.onboardingGlassesTitle,
-          body: body(context.l10n.onboardingGlassesBody),
-          actions: [
-            primary(context.l10n.onboardingGlassesPair, () async {
-              await context.push('/glasses/pair');
-              if (mounted) _next();
-            }),
             TextButton(onPressed: _next, child: Text(context.l10n.onboardingSkip)),
           ],
         );

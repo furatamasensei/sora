@@ -41,7 +41,7 @@ impl Mic {
         let s = AudioStreamBuilder::new()
             .map_err(|e| format!("AAudio: {e}"))?
             .direction(AudioDirection::Input)
-            .sample_rate(protocol::MIC_RATE as i32)
+            .sample_rate(sora_core::pcm::MIC_RATE as i32)
             .channel_count(1)
             .format(AudioFormat::PCM_I16)
             .data_callback(Box::new(move |s, d, n| cb(s, d as *const c_void, n)))
@@ -92,7 +92,7 @@ fn device() -> Result<Arc<Mutex<Vec<Arc<Queue>>>>, String> {
     let (tx, rx) = channel::<Result<(), String>>();
     let (o, f, f2) = (outs.clone(), failed.clone(), failed.clone());
     std::thread::spawn(move || {
-        let mut to_ref = Resampler::new(OUT_RATE, protocol::MIC_RATE);
+        let mut to_ref = Resampler::new(OUT_RATE, sora_core::pcm::MIC_RATE);
         let cb = move |_: &AudioStream, data: *mut c_void, frames: i32| {
             let m = mix(&mut o.lock().unwrap_or_else(|e| e.into_inner()), frames.max(0) as usize);
             // SAFETY: AAudio hands a buffer of `frames` mono i16 frames (the format requested below).

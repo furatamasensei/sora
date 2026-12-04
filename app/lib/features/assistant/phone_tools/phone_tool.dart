@@ -1,4 +1,4 @@
-/// One thing the phone lends Sora: an OpenAI function spec (sent to the glasses and the brain on connect) and its
+/// One thing the phone lends Sora: an OpenAI function spec (sent to the brain on connect) and its
 /// implementation. Results are short text the model turns into a spoken answer; a failure throws its reason.
 abstract class PhoneTool {
   const PhoneTool();
@@ -7,7 +7,7 @@ abstract class PhoneTool {
   Map<String, dynamic> get properties;
   List<String> get required => const [];
 
-  /// Run by name (by core or the glasses) but never offered to the model.
+  /// Run by name (by core) but never offered to the model.
   bool get hidden => false;
 
   Future<String> run(ToolArgs args);

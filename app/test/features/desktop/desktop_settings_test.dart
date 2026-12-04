@@ -8,33 +8,17 @@ import 'package:sora/src/bindings/bindings.dart';
 
 class _Engine extends Mock implements DesktopEngine {}
 
-UiView _ui({int corrupt = 0, String standalone = 'ok'}) => UiView(
+UiView _ui({String cost = ''}) => UiView(
   mics: const ['default'],
   speakers: const [],
   cameras: const [],
-  pairSeq: 0,
-  pairState: '',
-  pairText: '',
-  ports: const ['COM3'],
-  port: 'COM3',
-  connected: false,
-  linkState: 'off',
-  linkText: '',
-  phoneLinked: false,
-  presenceState: '',
-  presenceText: '',
-  presenceHint: '',
-  infoText: '',
-  infoHint: '',
-  corrupt: corrupt,
   aiMissing: const [],
   envPath: '/x/.env',
   listen: 'idle',
   listenText: '',
   wake: 'sora',
   providers: '',
-  costText: '',
-  standalone: standalone,
+  costText: cost,
   hasTts: false,
   speak: false,
   voice: -1,
@@ -42,18 +26,11 @@ UiView _ui({int corrupt = 0, String standalone = 'ok'}) => UiView(
   enrollTotal: 0,
   enrollLine: '',
   chat: const [],
-  camAwake: true,
   micSpeaking: false,
   micLevel: 0,
   micVoice: 0,
   micRms: 0,
   wave: const [],
-  aps: const [],
-  wifiScanning: false,
-  wifiText: '',
-  ble: const [],
-  bleScanning: false,
-  bleAdv: false,
   log: const [],
   notice: '',
   heard: '',
@@ -75,7 +52,7 @@ void size(WidgetTester t, double w, double h, {double text = 1}) {
 
 Future<void> pumpSections(WidgetTester t) async {
   final e = _Engine();
-  when(() => e.raw).thenReturn(_ui(corrupt: 2));
+  when(() => e.raw).thenReturn(_ui(cost: 'Biaya: \$0.01'));
   await t.pumpWidget(
     MaterialApp(
       localizationsDelegates: flutterMaterialDelegates,
@@ -84,7 +61,7 @@ Future<void> pumpSections(WidgetTester t) async {
       home: Scaffold(
         body: ListView(
           padding: const EdgeInsets.all(24),
-          children: [UsbSection(e), AssistantSection(e), WifiSection(e), BleSection(e)],
+          children: [AssistantSection(e)],
         ),
       ),
     ),
@@ -94,20 +71,16 @@ Future<void> pumpSections(WidgetTester t) async {
 
 void main() {
   for (final (w, h) in [(360.0, 740.0), (1280.0, 800.0)]) {
-    testWidgets('the computer settings sections fit ${w.toInt()} wide', (t) async {
+    testWidgets('the computer settings section fits ${w.toInt()} wide', (t) async {
       size(t, w, h);
       await pumpSections(t);
       expect(t.takeException(), isNull);
-      expect(find.text('2 paket rusak'), findsOneWidget);
-      expect(find.text('Sambungkan'), findsOneWidget);
-      expect(find.text('Kamera aktif'), findsOneWidget);
-      expect(find.text('Mode mandiri kacamata: ok'), findsOneWidget);
-      expect(find.text('Advertise'), findsOneWidget);
-      expect(find.byTooltip('Muat ulang port'), findsOneWidget);
+      expect(find.text('Biaya: \$0.01'), findsOneWidget);
+      expect(find.text('Muat ulang .env'), findsOneWidget);
     });
   }
 
-  testWidgets('the computer settings sections fit a phone at the largest text size', (t) async {
+  testWidgets('the computer settings section fits a phone at the largest text size', (t) async {
     size(t, 360, 740, text: 1.6);
     await pumpSections(t);
     expect(t.takeException(), isNull);

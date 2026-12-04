@@ -7,7 +7,16 @@ import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_store.dart';
 
 class Quota {
-  const Quota({required this.active, required this.percent, this.reset});
+  const Quota({
+    required this.active,
+    required this.percent,
+    this.reset,
+    this.tier = 'pro',
+    this.dailyLeft,
+    this.dailyReset,
+    this.models = const [],
+    this.bonus = 0,
+  });
   final bool active;
 
   /// 0–100 of the period's quota used.
@@ -16,10 +25,42 @@ class Quota {
   /// The day the quota fills again (the subscription renews); null without a paid period.
   final DateTime? reset;
 
+  /// `free`, `pro`, `max` or `ultra` (specs/024-subscription-tiers).
+  final String tier;
+
+  /// The Free tier's messages left today; null on a paid period.
+  final int? dailyLeft;
+
+  /// The Free tier's day it fills again (`2026-12-05`).
+  final String? dailyReset;
+
+  /// The models this tier may run, first is the default.
+  final List<String> models;
+
+  /// Referral +50% stacks active this period (specs/017-referral).
+  final int bonus;
+
+  bool get paid => tier != 'free';
+  bool get picksModel => tier == 'max' || tier == 'ultra';
+
   static Quota fromJson(Map<dynamic, dynamic> j) => Quota(
     active: j['aktif'] == true,
     percent: (j['persen'] as num?)?.toInt().clamp(0, 100) ?? 0,
     reset: DateTime.tryParse(j['reset'] as String? ?? ''),
+    tier: j['tingkat'] as String? ?? 'pro',
+    dailyLeft: switch (j['batas_harian']) {
+      final Map m => (m['sisa'] as num?)?.toInt(),
+      _ => null,
+    },
+    dailyReset: switch (j['batas_harian']) {
+      final Map m => m['reset'] as String?,
+      _ => null,
+    },
+    models: switch (j['model']) {
+      final List l => [for (final m in l) if (m is String) m],
+      _ => const [],
+    },
+    bonus: (j['bonus'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -48,6 +89,24 @@ class CreditPack {
   );
 }
 
+/// One plan on the upgrade page: its id, what each provider charges, and the Play product that sells it.
+class TierOffer {
+  const TierOffer({required this.id, required this.usd, required this.idr, required this.play});
+  final String id;
+  final double usd;
+  final int idr;
+  final String play;
+
+  bool get free => usd <= 0;
+
+  static TierOffer fromJson(Map<dynamic, dynamic> j) => TierOffer(
+    id: j['tingkat'] as String? ?? 'pro',
+    usd: (j['usd'] as num?)?.toDouble() ?? 0,
+    idr: (j['idr'] as num?)?.toInt() ?? 0,
+    play: j['play'] as String? ?? '',
+  );
+}
+
 /// What the subscribe and credits pages may offer, and which source is active now.
 class PaymentOptions {
   const PaymentOptions({
@@ -57,6 +116,8 @@ class PaymentOptions {
     required this.dodo,
     required this.packs,
     this.manage = false,
+    this.tier = 'free',
+    this.tiers = const [],
   });
 
   final bool active;
@@ -68,7 +129,23 @@ class PaymentOptions {
   final PaymentMethod dodo;
   final List<CreditPack> packs;
 
+  /// Which plan the account is on now.
+  final String tier;
+
+  /// The four plans, cheapest first.
+  final List<TierOffer> tiers;
+
   bool get anyAvailable => xendit.available || dodo.available;
+
+  /// The plan to preselect: the current paid one, else the first paid one (a Free account has nothing to buy for
+  /// its current plan, so the page starts at Pro).
+  TierOffer? defaultTier() {
+    final current = offer(tier);
+    if (current != null && !current.free) return current;
+    return tiers.where((o) => !o.free).firstOrNull ?? current;
+  }
+
+  TierOffer? offer(String? id) => tiers.where((o) => o.id == id).firstOrNull;
 
   /// The provider the page picks first: Xendit for an Indonesian device, Dodo otherwise.
   String? defaultProvider(String languageCode) {
@@ -81,19 +158,23 @@ class PaymentOptions {
 
   static PaymentOptions? fromJson(Map<dynamic, dynamic> j) {
     final packs = j['kredit'];
+    final tiers = j['paket'];
     return PaymentOptions(
       active: j['aktif'] == true,
       source: j['sumber'] as String?,
       manage: j['kelola'] == true,
+      tier: j['tingkat'] as String? ?? 'free',
       xendit: PaymentMethod.fromJson((j['xendit'] as Map?) ?? const {}),
       dodo: PaymentMethod.fromJson((j['dodo'] as Map?) ?? const {}),
       packs: packs is List
           ? [for (final p in packs) if (p is Map) CreditPack.fromJson(p)]
           : const [],
+      tiers: tiers is List
+          ? [for (final t in tiers) if (t is Map) TierOffer.fromJson(t)]
+          : const [],
     );
   }
 }
-
 /// A checkout the server created: a hosted page to open, or a QRIS code to show.
 class Checkout {
   const Checkout({this.url, this.id, this.qr, this.expires, this.usd});
@@ -184,12 +265,12 @@ class SubscriptionRepository {
     throw SubscriptionError(r);
   }
 
-  /// Creates a hosted subscription checkout at [provider] (`xendit` or `dodo`).
-  Future<Checkout> checkoutSubscription(String provider) async {
+  /// Creates a hosted subscription checkout for [tier] at [provider] (`xendit` or `dodo`).
+  Future<Checkout> checkoutSubscription(String provider, {String? tier}) async {
     final r = await _api.send(
       'POST',
       '/payments/checkout',
-      body: {'provider': provider, 'jenis': 'langganan'},
+      body: {'provider': provider, 'jenis': 'langganan', 'tingkat': ?tier},
     );
     if (r.ok && r.data is Map) {
       final checkout = Checkout.fromJson(r.data! as Map);

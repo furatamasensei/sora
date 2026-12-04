@@ -20,6 +20,8 @@ import '../../assistant/bloc/engine_cubit.dart';
 import '../../memory/data/memory_repository.dart';
 import '../../assistant/engine/assistant_role.dart';
 import '../../auth/view/widgets/avatar.dart';
+import '../../subscription/view/model_row.dart';
+import '../../subscription/view/plan_row.dart';
 import '../../subscription/view/usage_row.dart';
 import 'widgets/memory_switch_tile.dart';
 
@@ -74,7 +76,9 @@ class _SettingsPageState extends State<SettingsPage> {
                       trailing: const Icon(TablerIcons.chevronRight),
                       onTap: () => context.push('/profile'),
                     ),
+                    const PlanRow(),
                     const UsageRow(),
+                    const ModelRow(),
                     ListTile(
                       leading: const Icon(TablerIcons.archive),
                       title: Text(context.l10n.chatSessionArchive),
@@ -152,6 +156,17 @@ class _SettingsPageState extends State<SettingsPage> {
                       subtitle: Text(context.l10n.instructionsSubtitle),
                       trailing: const Icon(TablerIcons.chevronRight),
                       onTap: () => context.push('/instructions'),
+                    ),
+                  ],
+                ),
+                _Group(
+                  children: [
+                    ListTile(
+                      leading: const Icon(TablerIcons.key),
+                      title: Text(context.l10n.byokTitle),
+                      subtitle: Text(context.l10n.byokSettingsSubtitle),
+                      trailing: const Icon(TablerIcons.chevronRight),
+                      onTap: () => context.push('/keys'),
                     ),
                   ],
                 ),

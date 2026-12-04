@@ -1,6 +1,6 @@
 //! Energy-based voice activity detection on the always-on mic stream: cuts it into utterances that
 //! end after a pause, like a smart speaker. Noise floor adapts so a fan or room hum doesn't count as speech.
-use protocol::MIC_RATE;
+use crate::pcm::MIC_RATE;
 use std::collections::VecDeque;
 
 const FRAME: usize = MIC_RATE as usize / 50; // 20 ms

@@ -21,12 +21,12 @@ the codes above are the ones to use from now on.
 | `forbidden` | 403 | Not allowed | The account is not allowed to do this. |
 | `not_found` | 404 | Not found | The thing asked for does not exist on this server. |
 | `method_not_allowed` | 405 | Method not allowed | The app used the wrong HTTP method for this endpoint. |
-| `device_unpaired` | 410 | Device is not paired | These glasses were unpaired from the account; pair them again with a code from the phone. |
-| `device_only` | 401 | This request is for glasses only | The phone app called an endpoint that only the glasses may call. |
 | `storage_unavailable` | 503 | Storage is unavailable | The server cannot reach its database or file storage right now; try again shortly, nothing was lost. |
 | `server_error` | 5xx | Something went wrong on the server | An unexpected failure; try again, and report it if it keeps happening. |
 | `subscription_inactive` | 402 | Subscription is not active | The account has no active subscription. The app should offer to buy one. |
 | `quota_exceeded` | 402 | Monthly quota is used up | The month's AI quota is spent. The refusal carries `reset`: the date (WIB, `YYYY-MM-DD`) the quota fills again. |
+| `tier_required` | 402 | This feature needs a paid plan | The account is on the Free plan and this feature (Google integrations, automations) needs Pro or higher. The app should offer the plans page. |
+| `daily_limit` | 402 | The free daily limit is used up | A Free account used up its day: `jenis` says `pesan` (messages) or `suara` (speech), and `reset` is the date (WIB) it fills again. |
 | `upstream_unreachable` | 502 | Can't reach the service right now, try again later | The AI provider did not answer; try again in a moment. |
 | `provider_not_configured` | 503 | Provider is not configured on the server | The server is missing the provider's key; the app can do nothing, report it. |
 | `play_unreachable` | 502 | Can't reach Google Play right now, try again | The purchase could not be checked with Google Play; try again. |
@@ -59,11 +59,6 @@ the codes above are the ones to use from now on.
 | `invalid_feedback` | 400 | Feedback must be {message, rating, question, answer, model, platform} | The feedback body was missing a field or had a value out of range. |
 | `feedback_store_failed` | 500 | Failed to save the feedback | The feedback could not be queued; the tap need not be repeated. |
 | `settings_not_found` | 404 | No settings saved yet | This account has never saved settings; the app should use its defaults. |
-| `pair_code_failed` | 500 | Failed to create a pairing code | The server could not make a pairing code; try again. |
-| `invalid_device_id` | 400 | Invalid device id | The glasses' device id is not 12 uppercase hex characters. |
-| `invalid_pair_code` | 400 | That pairing code is not valid | The pairing code is wrong, used already, or expired; make a new one on the phone. |
-| `device_paired_elsewhere` | 409 | These glasses are paired to another account | These glasses belong to a different account; unpair them there first. |
-| `device_not_found` | 404 | Glasses not found | No such glasses are paired to this account. |
 | `qr_code_failed` | 500 | Failed to create a sign-in code | The computer could not start a QR sign-in; try again. |
 | `invalid_login_code` | 400 | That sign-in code is not valid | The QR code is malformed, already used, or expired; show a new one. |
 | `login_code_expired` | 410 | That sign-in code has expired | The QR code timed out (two minutes); show a new one. |
@@ -80,3 +75,7 @@ the codes above are the ones to use from now on.
 | `attachment_store_failed` | 500 | Failed to save the attachment | The file could not be stored or sealed; try uploading again. |
 | `attachment_not_found` | 404 | Attachment not found | The attachment does not exist for this account, or was deleted. |
 | `attachment_unreadable` | 404 | Attachment can't be opened | The stored attachment cannot be opened with the server's key. |
+| `invalid_referral_code` | 400 | That invite code is not valid | The referral code is mistyped, too short/long, or belongs to nobody; nothing was saved. |
+| `own_referral_code` | 400 | That is your own code | The account entered the code it shares; a friend's code is needed. |
+| `already_referred` | 409 | A friend's code was already entered | One code per account and it cannot be changed; the page keeps showing the first. |
+| `referral_expired` | 409 | A friend's code can only be entered in the first 7 days | The seven-day window from the first sign-in has closed. |

@@ -18,21 +18,18 @@ expect_used = "deny"
 wildcard_imports = "deny"
 
 [dependencies]
-protocol = { path = "../../../protocol" }
 rinf = "8.11.0"
 serde = { version = "1.0.219", features = ["derive"] }
 tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
 workspace-hack = { version = "0.1", path = "../../../workspace-hack" }
 
-# The computer side of Sora (link, presence, voice, assistant). On Android the app is the phone
-# companion and talks Bluetooth from Dart, so the hub stays empty there.
+# On a phone Sora records and plays through AAudio and runs the voice model itself.
 [target.'cfg(target_os = "android")'.dependencies]
 ndk = { version = "0.9", default-features = false, features = ["audio"] }
 serde_json = "1.0.154"
 sora-core = { path = "../../../core", features = ["ureq", "tract", "aec"] }
-base64 = "0.23"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 sora-host = { path = "../../../host" }
-# already built for sora-host; named here for the shared helpers (pairing::on_server)
+# already built for sora-host; named here for the shared helpers and types
 sora-core = { path = "../../../core", features = ["ureq", "tract", "aec"] }

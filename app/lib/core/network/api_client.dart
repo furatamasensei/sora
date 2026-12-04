@@ -68,6 +68,9 @@ class ApiClient {
   /// Called with the date the quota refills (null when unknown) when the period's AI quota is used up.
   void Function(String? reset)? onQuota;
 
+  /// Called when a Free account used up its day: the day it fills again, and whether it was messages or speech.
+  void Function(String? reset, String kind)? onDailyLimit;
+
   ApiResponse _seen(ApiResponse r) {
     if (r.status == 401) onUnauthorized?.call();
     // decided by `kode`, never the status alone: a provider's own 402 is not the account's (core's net::blocked)
@@ -75,6 +78,7 @@ class ApiClient {
     if (r.status == 402 && d is Map) {
       if (d['kode'] == 'langganan') onUnsubscribed?.call();
       if (d['kode'] == 'kuota') onQuota?.call(d['reset'] as String?);
+      if (d['kode'] == 'harian') onDailyLimit?.call(d['reset'] as String?, '${d['jenis'] ?? 'pesan'}');
     }
     return r;
   }

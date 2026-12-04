@@ -5,17 +5,30 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import 'package:sora/features/subscription/data/subscription_repository.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/analytics.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/core/paging.dart';
+import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/chat/data/sessions_repository.dart';
-import 'package:sora/features/glasses/data/pair_feed.dart';
+import 'package:sora/features/finance/data/finance_repository.dart';
+import 'package:sora/features/notes/data/notes_repository.dart';
 import 'package:sora/features/home/view/home_page.dart';
 import 'package:sora/features/home/view/home_shell.dart';
 import 'package:sora/features/home/view/widgets/home_drawer.dart';
+import 'package:sora/features/todo/data/todo_item.dart';
 import 'package:sora/features/todo/data/todo_repository.dart';
+
+/// The drawer's paid rows read the plan readout: nothing known yet.
+class _Subscription extends Mock implements SubscriptionRepository {
+  @override
+  final last = ValueNotifier<Quota?>(null);
+}
 
 class _App extends Mock implements AppCubit {}
 
@@ -23,11 +36,16 @@ class _Sessions extends Mock implements SessionsRepository {}
 
 class _Todo extends Mock implements TodoRepository {}
 
+class _Agenda extends Mock implements AgendaRepository {}
+
+class _Finance extends Mock implements FinanceRepository {}
+
+class _Notes extends Mock implements NotesRepository {}
+
 class FakeEngine extends Engine {
   @override
   List<DeviceStatus> get devices => const [];
   @override
-  PairFeed? get pairFeed => null;
   @override
   List<Capability> get capabilities => const [];
   @override
@@ -37,7 +55,6 @@ class FakeEngine extends Engine {
   @override
   String get blocked => '';
   @override
-  bool get glassesListening => false;
   @override
   Future<void> start(String session) async {}
   @override
@@ -45,7 +62,6 @@ class FakeEngine extends Engine {
   @override
   void session(String token) {}
   @override
-  String get linkText => '';
   @override
   void startEnroll() {}
   @override
@@ -64,21 +80,42 @@ class FakeEngine extends Engine {
   List<SettingsSection> get extraSettings => const [];
 }
 
-/// Home as it runs: the engine, the account, the stored conversations and the offstage to-do warmup, all faked.
-Future<void> pumpHome(WidgetTester t) async {
+/// Home as it runs: the engine, the account, the stored conversations, the stores the drawer's reminders read, and the
+/// offstage to-do warmup, all faked.
+Future<void> pumpHome(WidgetTester t, {TodoLists? todoLists}) async {
+  SharedPreferences.setMockInitialValues({});
   final app = _App();
   when(() => app.state).thenReturn(const AppState());
   when(() => app.stream).thenAnswer((_) => const Stream<AppState>.empty());
   final sessions = _Sessions();
-  when(() => sessions.list()).thenAnswer((_) async => const <SessionSummary>[]);
+  when(() => sessions.pageSnapshot()).thenReturn(null);
+
+  when(() => sessions.page(cursor: any(named: 'cursor'))).thenAnswer((_) async => const CursorPage<SessionSummary>([]));
   final todo = _Todo();
   when(() => todo.warm).thenAnswer((_) => Completer<void>().future); // stays offstage
+  when(() => todo.snapshot).thenReturn((
+    lists: todoLists ?? <String, List<TodoItem>>{},
+    order: const <String>[],
+    tags: const <String, String>{},
+    meta: const <String, TodoMeta>{},
+  ));
+  final agenda = _Agenda();
+  when(() => agenda.snapshot).thenReturn(null);
+  when(() => agenda.changes).thenAnswer((_) => const Stream<void>.empty());
+  final finance = _Finance();
+  when(() => finance.snapshot).thenReturn(null);
+  final notes = _Notes();
+  when(() => notes.snapshot).thenReturn(null);
   await t.pumpWidget(
     MultiRepositoryProvider(
       providers: [
         RepositoryProvider<Analytics>.value(value: const NoAnalytics()),
+        RepositoryProvider<SubscriptionRepository>.value(value: _Subscription()),
         RepositoryProvider<SessionsRepository>.value(value: sessions),
         RepositoryProvider<TodoRepository>.value(value: todo),
+        RepositoryProvider<AgendaRepository>.value(value: agenda),
+        RepositoryProvider<FinanceRepository>.value(value: finance),
+        RepositoryProvider<NotesRepository>.value(value: notes),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -137,4 +174,25 @@ void main() {
     await pumpHome(t);
     expect(t.takeException(), isNull);
   });
+  testWidgets('the drawer offers search and notifications beside the logo, with a count only when something waits',
+      (t) async {
+    size(t, 1280, 800);
+    await pumpHome(t);
+    await t.pump();
+
+    expect(find.byIcon(TablerIcons.search), findsOneWidget);
+    expect(find.byIcon(TablerIcons.bell), findsOneWidget);
+    expect(find.descendant(of: find.byType(Badge), matching: find.text('1')), findsNothing);
+
+    // the app opened again with one task due today, nothing read yet (a fresh tree: the badge counts on start)
+    await t.pumpWidget(const SizedBox());
+    final today = DateTime.now();
+    await pumpHome(t, todoLists: {
+      'kerja': [TodoItem('Susu', due: DateTime(today.year, today.month, today.day))],
+    });
+    await t.pump();
+    await t.pump();
+    expect(find.descendant(of: find.byType(Badge), matching: find.text('1')), findsOneWidget);
+  });
+
 }

@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:universal_ble/universal_ble.dart' show AvailabilityState;
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/assistant/engine/sora_view_native.dart';
 import 'package:sora/features/assistant/engine/engine_texts.dart';
@@ -10,7 +9,6 @@ import 'package:sora/l10n/l10n.dart';
 import 'package:sora/features/assistant/engine/desktop_engine.dart'
     show desktopCapabilities, desktopLevelsOnly, desktopVoiceBlocker;
 import 'package:sora/features/assistant/engine/phone_engine.dart' show phoneCapabilities;
-import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/src/bindings/bindings.dart';
 
 class _FakeEngine extends Engine {
@@ -18,8 +16,6 @@ class _FakeEngine extends Engine {
 
   @override
   List<DeviceStatus> get devices => const [];
-  @override
-  PairFeed? get pairFeed => null;
   @override
   List<Capability> get capabilities => const [];
   @override
@@ -29,15 +25,11 @@ class _FakeEngine extends Engine {
   @override
   String get blocked => '';
   @override
-  bool get glassesListening => false;
-  @override
   Future<void> start(String session) async {}
   @override
   bool get started => true;
   @override
   void session(String token) {}
-  @override
-  String get linkText => '';
   @override
   void startEnroll() {}
   @override
@@ -67,21 +59,6 @@ UiView _ui({
   mics: mics,
   speakers: const [],
   cameras: cameras,
-  pairSeq: 0,
-  pairState: '',
-  pairText: '',
-  ports: const [],
-  port: '',
-  connected: false,
-  linkState: 'off',
-  linkText: '',
-  phoneLinked: false,
-  presenceState: '',
-  presenceText: '',
-  presenceHint: '',
-  infoText: '',
-  infoHint: '',
-  corrupt: 0,
   aiMissing: aiMissing,
   envPath: '/x/.env',
   listen: 'idle',
@@ -89,7 +66,6 @@ UiView _ui({
   wake: 'sora',
   providers: '',
   costText: '',
-  standalone: '',
   hasTts: false,
   speak: false,
   voice: -1,
@@ -97,18 +73,11 @@ UiView _ui({
   enrollTotal: 0,
   enrollLine: '',
   chat: const [],
-  camAwake: false,
   micSpeaking: micSpeaking,
   micLevel: 0.2,
   micVoice: micVoice,
   micRms: 0,
   wave: const [],
-  aps: const [],
-  wifiScanning: false,
-  wifiText: '',
-  ble: const [],
-  bleScanning: false,
-  bleAdv: false,
   log: const [],
   notice: notice,
   heard: '',
@@ -138,7 +107,6 @@ void main() {
         enrollTotal: 3,
         enrollLine: '',
         enrollError: 'failed',
-        ear: true,
         micSpeaking: true,
         micLevel: 0.3,
         heard: 'hai',
@@ -162,34 +130,30 @@ void main() {
     final v = soraViewFromDesktop(_ui(micVoice: 0.6, aiMissing: ['A'], notice: 'n'));
     expect(v.userVoice, true); // RNNoise says voice, as the desktop home gated it
     expect(v.aiHint, 'Asisten mati: isi A di /x/.env');
-    expect(v.ear, true);
     expect(v.signedOut, false);
     expect(v.notice, 'n');
     expect(soraViewFromDesktop(_ui(micVoice: 0.4, micSpeaking: true)).userVoice, false);
   });
 
   test('desktop_capabilities_from_view', () {
-    final c = {for (final x in desktopCapabilities(_ui(), AvailabilityState.unsupported)) x.id: x.state};
+    final c = {for (final x in desktopCapabilities(_ui())) x.id: x.state};
     expect(c['Mikrofon'], CapState.absent);
     expect(c['Speaker'], CapState.absent);
     expect(c.containsKey('Kamera'), false); // the webcam is found when Sora asks for a photo, not polled
-    expect(c['Bluetooth'], CapState.absent);
-    final on = {for (final x in desktopCapabilities(_ui(mics: ['default']), AvailabilityState.poweredOff)) x.id: x.state};
+
+    final on = {for (final x in desktopCapabilities(_ui(mics: ['default']))) x.id: x.state};
     expect(on['Mikrofon'], CapState.ready);
-    expect(on['Bluetooth'], CapState.off);
-    expect(desktopCapabilities(null, AvailabilityState.unknown).map((x) => x.id), contains('Mikrofon'));
+    expect(desktopCapabilities(null).map((x) => x.id), contains('Mikrofon'));
   });
 
   test('phone_capabilities_from_permissions', () {
     final c = {
-      for (final x in phoneCapabilities({'Mikrofon': true, 'Bluetooth': false, 'Kontak': false}, AvailabilityState.poweredOff))
-        x.id: x.state,
+      for (final x in phoneCapabilities({'Mikrofon': true, 'Kontak': false})) x.id: x.state,
     };
     expect(c['Mikrofon'], CapState.ready);
-    expect(c['Bluetooth'], CapState.needsPermission); // not granted yet: the permission comes first
     expect(c['Kontak'], CapState.needsPermission);
-    final granted = {for (final x in phoneCapabilities({'Bluetooth': true}, AvailabilityState.poweredOff)) x.id: x.state};
-    expect(granted['Bluetooth'], CapState.off);
+    final granted = {for (final x in phoneCapabilities({'Kontak': true})) x.id: x.state};
+    expect(granted['Kontak'], CapState.ready);
   });
 
   test('desktop_voice_step_needs_mic_and_assistant', () {
@@ -234,7 +198,6 @@ void main() {
       speakLevel: 0,
       micLevel: mic,
       userVoice: userVoice,
-      ear: listen == 'awake',
       enrollStep: 0,
       enrollTotal: 3,
       enrollLine: '',

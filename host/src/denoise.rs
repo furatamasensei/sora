@@ -68,7 +68,7 @@ mod tests {
     fn keeps_length_and_suppresses_noise() {
         let mut d = Denoiser::default();
         let mut x = 1u32;
-        // 2 s of white noise, fed in odd-sized chunks like the serial link delivers.
+        // 2 s of white noise, fed in odd-sized chunks like a live mic delivers.
         let noise: Vec<i16> = (0..32_000)
             .map(|_| {
                 x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345);

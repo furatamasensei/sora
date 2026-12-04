@@ -1,7 +1,6 @@
-// Sora companion: keeps this phone linked to the glasses over Bluetooth and lends them the phone's abilities
-// (messages, calls, alarms, music, navigation, GPS). The glasses work without it; with it they can do more. Runs as
-// a foreground service so it keeps working with the screen off. On a computer the same app is the hub instead
-// (features/desktop, Rust in native/hub).
+// Sora companion: the assistant on this phone, with the phone's abilities (messages, calls, alarms, music,
+// navigation, GPS). Runs as a foreground service so it keeps working with the screen off. On a computer the same
+// app is the hub instead (features/desktop, Rust in native/hub).
 import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';

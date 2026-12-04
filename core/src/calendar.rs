@@ -1,5 +1,5 @@
 //! The account's built-in Agenda (`kalender`) and dated to-dos, through the Sorarin server's `/agenda` and `/notes`,
-//! so the phone, computers and glasses all see and change the same schedule—even offline or before Google Calendar is
+//! so phones and computers all see and change the same schedule—even offline or before Google Calendar is
 //! connected. When Google Calendar is connected, the server auto-syncs changes in the background.
 use crate::config::Config;
 use crate::lists::{notes_url, Item, INBOX, MAIN};

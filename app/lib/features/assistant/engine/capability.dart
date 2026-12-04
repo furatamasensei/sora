@@ -7,7 +7,7 @@ enum CapState {
   /// The hardware isn't there (a desktop without a webcam): nothing to ask for.
   absent,
 
-  /// There but switched off (Bluetooth off).
+  /// There but switched off (a radio off, a permission declined at the OS level).
   off,
   needsPermission,
   denied,
@@ -34,7 +34,6 @@ const capabilityIds = [
   'Mikrofon',
   'Speaker',
   'Kamera',
-  'Bluetooth',
   'Lokasi',
   'Notifikasi app',
   'Baca notifikasi (pesan)',
@@ -48,7 +47,6 @@ String capabilityLabel(String id) => switch (id) {
   'Mikrofon' => engineTexts.engineCapMicrophone,
   'Speaker' => engineTexts.engineCapSpeaker,
   'Kamera' => engineTexts.engineCapCamera,
-  'Bluetooth' => engineTexts.engineCapBluetooth,
   'Lokasi' => engineTexts.engineCapLocation,
   'Notifikasi app' => engineTexts.engineCapNotifications,
   'Baca notifikasi (pesan)' => engineTexts.engineCapReadNotifications,
@@ -63,7 +61,6 @@ String capabilityHint(String id) => switch (id) {
   'Mikrofon' => engineTexts.engineHintMicrophone,
   'Speaker' => engineTexts.engineHintSpeaker,
   'Kamera' => engineTexts.engineHintCamera,
-  'Bluetooth' => engineTexts.engineHintBluetooth,
   'Lokasi' => engineTexts.engineHintLocation,
   'Notifikasi app' => engineTexts.engineHintNotifications,
   'Baca notifikasi (pesan)' => engineTexts.engineHintReadNotifications,

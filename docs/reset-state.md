@@ -1,6 +1,6 @@
 # Reset every device to a new-user state
 
-Use this before testing sign-in, pairing, or onboarding from scratch. Run the steps in order: the account's
+Use this before testing sign-in or onboarding from scratch. Run the steps in order: the account's
 server settings are part of the state — an existing voiceprint makes onboarding skip the voice step, which is
 not a new user.
 
@@ -12,10 +12,7 @@ Back up first (step 0). Commands assume this repo and the usual paths on this la
 |---------|-------|-------|
 | Android | SharedPreferences (`onboarded`, `profile`, `settings_unsent`) + session token | app data of `org.atomiklabs.sora` |
 | Desktop | `onboarded`, `profile`; session token; voiceprint; theme | `~/.local/share/org.atomiklabs.sora/shared_preferences.json`, keyring item `account=org.atomiklabs.sora.secureStorage`, `~/esp32-checker/{voiceprint.json,theme}` |
-| Board   | `wifi_ssid`, `wifi_pass`, `dev_token` | NVS partition at `0x9000`, size `0x6000` |
 | Server  | voiceprint + `speak` per account | `settings` table (Postgres), one row per `sub` |
-
-The `devices` table keeps rows for paired boards; re-pairing adds a new row and is harmless.
 
 ## 0. Back up
 
@@ -72,28 +69,7 @@ EOF
 The item's `xdg:schema` attribute is `*`, so `Secret.password_lookup_sync` with the plugin's schema returns
 nothing. Enumerate items as above instead.
 
-## 3. Board
-
-Erase only NVS; the firmware stays flashed and boots into pairing mode.
-
-```sh
-cd firmware
-~/.cargo/bin/espflash erase-parts nvs -p /dev/ttyACM0 --chip esp32s3 \
-  --partition-table partitions.csv
-```
-
-Gotchas:
-
-- Without `--partition-table` it fails with `missing_partition_table` (the table is not read from flash).
-- Do not verify with "read back and expect all `0xFF`": after the reset the firmware boots and ESP-IDF
-  re-initialises NVS with PHY calibration data. Check that the pairing keys are gone instead:
-
-```sh
-~/.cargo/bin/espflash read-flash 0x9000 0x6000 /tmp/nvs.bin -p /dev/ttyACM0 --chip esp32s3
-strings -n 4 /tmp/nvs.bin | grep -E 'dev_token|wifi_ssid|wifi_pass'   # no output
-```
-
-## 4. Server settings
+## 3. Server settings
 
 There is no `DELETE /settings` route; a `PUT` with an empty voiceprint leaves a row whose `speak` value is
 then applied by the app. Delete the row so the account really looks new.
@@ -124,5 +100,4 @@ SQL
 
 - `select count(*) from settings` → `0` for the test account.
 - Both files in step 2 are gone, `adb shell run-as … ls` is empty.
-- `strings` on the NVS dump has no `dev_token`.
 - Open the app: it asks for sign-in; onboarding shows the voice step again.

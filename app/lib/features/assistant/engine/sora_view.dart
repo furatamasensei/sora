@@ -12,7 +12,6 @@ class SoraView {
     required this.speakLevel,
     required this.micLevel,
     required this.userVoice,
-    required this.ear,
     required this.enrollStep,
     required this.enrollTotal,
     required this.enrollLine,
@@ -40,8 +39,6 @@ class SoraView {
   /// The user's voice is heard right now (the glow rises with it).
   final bool userVoice;
 
-  /// This device's own mic is open.
-  final bool ear;
   final int enrollStep, enrollTotal;
   final String enrollLine;
 

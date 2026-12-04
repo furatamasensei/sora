@@ -19,7 +19,7 @@ impl Place {
         Self { fix: Mutex::new(None) }
     }
 
-    /// A fix that arrived from elsewhere (the phone pushing one to the glasses).
+    /// A fix that arrived from elsewhere (the phone pushing one).
     pub fn put(&self, lat: f64, lon: f64) {
         self.put_at(lat, lon, Instant::now());
     }

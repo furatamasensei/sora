@@ -20,7 +20,6 @@ void main() {
       expect(pts.every((p) => p.dx.abs() <= 1 && p.dy.abs() <= 1), isTrue, reason: name);
       expect(breaks.first, 0, reason: name);
     }
-    expect(sampleShape('bluetooth', 140).$2, {0}); // one stroke
     expect(sampleShape('mic', 140).$2.length, 4); // body, cradle, base, stem
   });
 }

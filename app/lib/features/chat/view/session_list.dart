@@ -1,5 +1,6 @@
-// The drawer's stored conversations, most recently active first and grouped by when ("Hari ini", "Kemarin", ...),
-// read again each time the drawer opens. Hidden when the list cannot be read (signed out with own API keys, offline).
+// The drawer's stored conversations, most recently active first and grouped by when ("Hari ini", "Kemarin", ...).
+// They come a page at a time (`/sessions/page`): the first page is read again each time the drawer opens, and the
+// next one loads as the list is scrolled. Hidden when the list cannot be read (signed out with own API keys, offline).
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/layout/window_size.dart';
+import '../../../core/paging.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../l10n/l10n.dart';
 import '../../home/view/widgets/home_drawer.dart' show DrawerTile, openPage;
@@ -15,44 +17,44 @@ import '../bloc/chat_cubit.dart';
 import '../data/sessions_repository.dart';
 
 class SessionList extends StatefulWidget {
-  const SessionList({super.key, required this.drawer});
+  const SessionList({super.key, required this.drawer, this.leading = const []});
+
   final AdvancedDrawerController drawer;
+
+  /// The drawer's own rows above the conversations (its pages), so one lazy list scrolls whole.
+  final List<Widget> leading;
 
   @override
   State<SessionList> createState() => _SessionListState();
 }
 
 class _SessionListState extends State<SessionList> {
-  late Future<List<SessionSummary>?> _list = context.read<SessionsRepository>().list();
+  late final SessionsRepository _repo = context.read<SessionsRepository>();
+  late final Paged<SessionSummary> _paged = Paged<SessionSummary>(
+    (cursor) => _repo.page(cursor: cursor),
+    keyOf: (s) => s.id,
+  )..seed(_repo.pageSnapshot() ?? const []);
 
   @override
   void initState() {
     super.initState();
+    _paged.more();
     widget.drawer.addListener(_opened);
   }
 
   @override
   void dispose() {
     widget.drawer.removeListener(_opened);
+    _paged.dispose();
     super.dispose();
   }
 
-  // the drawer stays built behind the screen: read the list again whenever it opens
+  // the drawer stays built behind the screen: the first page is read again whenever it opens
   bool _wasOpen = false;
   void _opened() {
     final open = widget.drawer.value.visible;
-    if (open && !_wasOpen) {
-      setState(() {
-        _list = context.read<SessionsRepository>().list();
-      });
-    }
+    if (open && !_wasOpen) _paged.refresh();
     _wasOpen = open;
-  }
-
-  /// Re-reads once, after an archive or delete, without a second network round.
-  Future<void> _reload() async {
-    final list = await context.read<SessionsRepository>().list();
-    if (mounted) setState(() => _list = Future.value(list));
   }
 
   /// Archive and Delete, from a long press or the wide window's trailing menu.
@@ -99,14 +101,14 @@ class _SessionListState extends State<SessionList> {
   }
 
   Future<void> _archive(SessionSummary s) async {
-    final ok = await context.read<SessionsRepository>().setArchived(s.id, true);
+    final ok = await _repo.setArchived(s.id, true);
     if (!mounted) return;
     if (!ok) {
       toast(context, context.l10n.chatSessionActionFailed);
       return;
     }
-    await _reload();
-    if (!mounted) return;
+    // the row leaves this list without a second network round
+    _paged.keepWhere((x) => x.id != s.id);
     final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     m.showSnackBar(
       SnackBar(
@@ -117,9 +119,8 @@ class _SessionListState extends State<SessionList> {
   }
 
   Future<void> _restore(String id) async {
-    final ok = await context.read<SessionsRepository>().setArchived(id, false);
-    if (!mounted || !ok) return;
-    await _reload();
+    final ok = await _repo.setArchived(id, false);
+    if (mounted && ok) await _paged.refresh();
   }
 
   Future<void> _delete(SessionSummary s) async {
@@ -133,14 +134,14 @@ class _SessionListState extends State<SessionList> {
     );
     if (!yes || !mounted) return;
     final chat = context.read<ChatCubit>();
-    final ok = await context.read<SessionsRepository>().delete(s.id);
+    final ok = await _repo.delete(s.id);
     if (!mounted) return;
     if (!ok) {
       toast(context, context.l10n.chatSessionActionFailed);
       return;
     }
     if (chat.state.session == s.id) chat.newChat();
-    await _reload();
+    _paged.keepWhere((x) => x.id != s.id);
   }
 
   void _openArchive() {
@@ -155,49 +156,50 @@ class _SessionListState extends State<SessionList> {
     final t = Theme.of(context);
     final l = context.l10n;
     final wide = WindowSize.of(context) != WindowSize.compact;
-    return FutureBuilder(
-      future: _list,
-      builder: (context, snap) {
-        final list = snap.data;
-        if (list == null) return const SizedBox.shrink();
-        String? group;
+    return PagedListView<SessionSummary>(
+      paged: _paged,
+      leading: widget.leading,
+      trailing: [
+        const SizedBox(height: 8),
+        DrawerTile(icon: TablerIcons.archive, title: l.chatSessionArchive, onTap: _openArchive),
+      ],
+      itemBuilder: (context, s, i) {
+        final rows = _paged.items;
+        final now = DateTime.now();
+        final group = groupOf(s.updated, now, l);
+        final first = i == 0 || groupOf(rows[i - 1].updated, now, l) != group;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final s in list) ...[
-              if (groupOf(s.updated, DateTime.now(), l) case final g when g != group) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
-                  child: Text(
-                    group = g,
-                    style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                  ),
+            if (first)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
+                child: Text(
+                  group,
+                  style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                 ),
-              ],
-              DrawerTile(
-                title: s.title,
-                selected: s.id == current,
-                onLongPress: () => _actions(s),
-                trailing: wide
-                    ? PopupMenuButton<String>(
-                        icon: const Icon(TablerIcons.dots, size: 18),
-                        onSelected: (v) => v == 'archive' ? _archive(s) : _delete(s),
-                        itemBuilder: (_) => [
-                          PopupMenuItem(value: 'archive', child: Text(l.chatSessionArchive)),
-                          PopupMenuItem(value: 'delete', child: Text(l.chatSessionDelete)),
-                        ],
-                      )
-                    : null,
-                onTap: () {
-                  chat.open(s.id);
-                  widget.drawer.hideDrawer();
-                  // the panel beside another page: the conversation shows on home
-                  if (WindowSize.of(context) == WindowSize.expanded) GoRouter.maybeOf(context)?.go('/');
-                },
               ),
-            ],
-            const SizedBox(height: 8),
-            DrawerTile(icon: TablerIcons.archive, title: l.chatSessionArchive, onTap: _openArchive),
+            DrawerTile(
+              title: s.title,
+              selected: s.id == current,
+              onLongPress: () => _actions(s),
+              trailing: wide
+                  ? PopupMenuButton<String>(
+                      icon: const Icon(TablerIcons.dots, size: 18),
+                      onSelected: (v) => v == 'archive' ? _archive(s) : _delete(s),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: 'archive', child: Text(l.chatSessionArchive)),
+                        PopupMenuItem(value: 'delete', child: Text(l.chatSessionDelete)),
+                      ],
+                    )
+                  : null,
+              onTap: () {
+                chat.open(s.id);
+                widget.drawer.hideDrawer();
+                // the panel beside another page: the conversation shows on home
+                if (WindowSize.of(context) == WindowSize.expanded) GoRouter.maybeOf(context)?.go('/');
+              },
+            ),
           ],
         );
       },

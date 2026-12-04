@@ -7,6 +7,7 @@ import 'package:sora/features/auth/data/auth_repository.dart';
 import 'package:sora/features/auth/data/profile.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
 
 import '../support/recording_analytics.dart';
@@ -66,6 +67,7 @@ void main() {
   }
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({}); // start() reads the saved model choice
     auth = MockAuth();
     settings = MockSettings();
     todo = MockTodo();

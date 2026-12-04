@@ -19,7 +19,7 @@ pub fn transcribe_scored(http: &dyn Http, e: &Endpoint, pcm: &[i16], prompt: Opt
     if let Some(p) = prompt {
         fields.push(("prompt", p));
     }
-    let wav = protocol::wav(&pcm.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>());
+    let wav = crate::pcm::wav(&pcm.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>());
     let (ct, body) = multipart(&fields, ("file", "audio.wav", "audio/wav", &wav));
     let auth = format!("Bearer {}", e.key);
     let v = json_reply(&url, http.send("POST", &url, &[("Authorization", &auth), ("User-Agent", UA), ("Accept", "application/json"), ("Content-Type", &ct)], &body))?;

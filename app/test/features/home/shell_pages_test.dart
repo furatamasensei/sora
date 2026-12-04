@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
-import 'package:sora/features/glasses/data/pair_feed.dart';
 import 'package:sora/features/home/view/syncing_page.dart';
 import 'package:sora/features/home/view/widgets/enroll_view.dart';
 
@@ -14,7 +13,6 @@ class _Engine extends Engine {
   @override
   List<DeviceStatus> get devices => const [];
   @override
-  PairFeed? get pairFeed => null;
   @override
   List<Capability> get capabilities => const [];
   @override
@@ -24,7 +22,6 @@ class _Engine extends Engine {
   @override
   String get blocked => '';
   @override
-  bool get glassesListening => false;
   @override
   Future<void> start(String session) async {}
   @override
@@ -32,7 +29,6 @@ class _Engine extends Engine {
   @override
   void session(String token) {}
   @override
-  String get linkText => '';
   @override
   void startEnroll() {}
   @override
@@ -58,7 +54,6 @@ SoraView view({int step = 0}) => SoraView(
   speakLevel: 0,
   micLevel: 0.3,
   userVoice: false,
-  ear: true,
   enrollStep: step,
   enrollTotal: 3,
   enrollLine: step > 0 ? 'namaku Sora' : '',
