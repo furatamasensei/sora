@@ -211,7 +211,9 @@ class _PlansState extends State<_Plans> {
     if (offer.free) return context.l10n.planFreePrice;
     final play = widget.prices[offer.id];
     if (play != null) return play;
-    if (widget.cubit.hasStore || widget.provider == 'dodo') {
+    // a plan Play has no price for yet follows the currency Play shows the others in, so the cards never mix
+    final rupiah = widget.prices.values.any((p) => p.contains('Rp'));
+    if ((widget.cubit.hasStore && !rupiah) || widget.provider == 'dodo') {
       return NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD', decimalDigits: 0).format(offer.usd);
     }
     return NumberFormat.currency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0).format(offer.idr);
