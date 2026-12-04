@@ -85,7 +85,7 @@ R=$T/rust-target
 step "bundle"
 # the laptop container has ~3.7 GB: 2 cargo jobs, not the runner's 4
 export CARGO_BUILD_JOBS=2
-(cd app/android && ./gradlew bundleRelease -Ptarget-platform=${PLATFORMS:-android-arm,android-arm64} \
+(cd app/android && ./gradlew bundleRelease -Ptarget-platform=${PLATFORMS:-android-arm64} \
   -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease $SKIP_HUB --no-daemon   "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m")
 # the repo asks for -Xmx8G (fine on the 16 GB runner); this container has ~3.7 GB, so the local run caps the heap
 
