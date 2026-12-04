@@ -120,6 +120,7 @@ flutter:
     - assets/onboarding/ja/
     - assets/onboarding/pt/
     - assets/wake/
+    - assets/integrations/
   fonts:
     - family: Inter
       fonts:

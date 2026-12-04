@@ -6,41 +6,26 @@ import '../../../todo/view/widgets/info_chip.dart';
 import '../../data/integrations_repository.dart';
 import '../tool_texts.dart';
 
-/// The tool's icon in the marketplace.
-IconData integrationIcon(String id) => switch (id) {
-  'calendar' => TablerIcons.calendarEvent,
-  'sheets' => TablerIcons.table,
-  'docs' => TablerIcons.fileText,
-  'drive' => TablerIcons.brandGoogleDrive,
-  _ => TablerIcons.mail,
+/// The product's own logo (Google's branding assets): the tool reads at a glance as the app the user knows.
+String integrationLogo(String id) => switch (id) {
+  'calendar' || 'sheets' || 'docs' || 'drive' => 'assets/integrations/$id.png',
+  _ => 'assets/integrations/gmail.png',
 };
 
-/// The product's own colour from Google's palette, so each tool reads at a glance.
-Color integrationColor(String id) => switch (id) {
-  'calendar' => const Color(0xFF1A73E8),
-  'sheets' => const Color(0xFF0F9D58),
-  'docs' => const Color(0xFF4285F4),
-  'drive' => const Color(0xFFF29900),
-  _ => const Color(0xFFEA4335),
-};
-
-/// The tool's icon on a rounded tile tinted with its colour.
+/// The tool's logo, [size] square.
 class ToolIcon extends StatelessWidget {
   const ToolIcon({super.key, required this.id, this.size = 44});
   final String id;
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final color = integrationColor(id);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: color.withValues(alpha: dark ? 0.22 : 0.12), borderRadius: BorderRadius.circular(size * 0.3)),
-      child: Icon(integrationIcon(id), size: size * 0.5, color: color),
-    );
-  }
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: Center(
+      // 192 px files: sharp up to 64 dp on a 3x screen
+      child: Image.asset(integrationLogo(id), width: size * 0.8, height: size * 0.8, filterQuality: FilterQuality.medium),
+    ),
+  );
 }
 
 /// The state: install / installed / needs reconnecting, on the app's one chip look.
