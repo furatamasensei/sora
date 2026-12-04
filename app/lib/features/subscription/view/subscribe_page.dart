@@ -74,6 +74,8 @@ class _SubscribeView extends StatelessWidget {
                       padding: EdgeInsets.fromLTRB(24, embedded ? 8 : 48, 24, 32),
                       child: Column(
                         children: [
+                          // the title and cards sit centred between the top and the buttons
+                          if (embedded) const Spacer(),
                           if (!embedded) ...[
                             VoiceRing(state: VoiceRingState.idle, level: () => 0, size: orbSize(context)),
                             const SizedBox(height: 40),
