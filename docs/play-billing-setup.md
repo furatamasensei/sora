@@ -62,7 +62,7 @@ schedules it.
 
 ## 7. Server environment before deploying
 - `FREE_SUBS`: the team's account `sub`s (comma-separated). They keep every feature and no quota is counted; a `sub`
-  is the `sub` claim of the account's session token (or the `owner_sub` of its paired glasses in `devices`).
+  is the `sub` claim of the account's session token.
 - `QUOTA_USD`: the Pro plan's AI budget per period (code default `10`); Max carries 10× it and Ultra 20×, in the same
   ratio as the prices. Set it to `8` (see the cost note below).
 - Plans and prices: `TIER_MAX_USD` (default 100), `TIER_ULTRA_USD` (default 200), `PLAY_PRODUCT_PRO`

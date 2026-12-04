@@ -11,12 +11,12 @@ use std::sync::Mutex;
 /// Reference queued at most this long (16 kHz samples). What the mic hasn't taken by then is dropped: a
 /// reference later than its echo can't be cancelled, and with no mic reading it is stale anyway.
 // shortcut: 200 ms covers this laptop's measured ~100 ms backlog (speaker prefill + mic block); raise if a device's latency exceeds it.
-pub const MAX_REF: usize = protocol::MIC_RATE as usize / 5;
+pub const MAX_REF: usize = crate::pcm::MIC_RATE as usize / 5;
 
 static REF: Mutex<VecDeque<f32>> = Mutex::new(VecDeque::new());
 
 /// 10 ms at 16 kHz: the frame the canceller works in.
-const FRAME: usize = protocol::MIC_RATE as usize / 100;
+const FRAME: usize = crate::pcm::MIC_RATE as usize / 100;
 
 /// 10 ms frames of audible reference the current canceller has had (see `warmed`).
 static HEARD: AtomicUsize = AtomicUsize::new(0);
@@ -56,7 +56,7 @@ impl Aec {
         // AEC only: WebRTC's noise suppression / gain control / high-pass changed the voice enough to fail the
         // voiceprint (measured with PipeWire's copy, 0.63 → 0.38)
         let cfg = Config { echo_canceller: Some(EchoCanceller { enforce_high_pass_filtering: false, ..Default::default() }), ..Default::default() };
-        let sc = StreamConfig::new(protocol::MIC_RATE, 1);
+        let sc = StreamConfig::new(crate::pcm::MIC_RATE, 1);
         HEARD.store(0, Ordering::Relaxed);
         Self { apm: AudioProcessing::builder().config(cfg).capture_config(sc).render_config(sc).build(), pending: Vec::with_capacity(FRAME) }
     }

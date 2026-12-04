@@ -14,7 +14,6 @@ class SoraView {
     required this.speakLevel,
     required this.micLevel,
     required this.userVoice,
-    required this.ear,
     required this.enrollStep,
     required this.enrollTotal,
     required this.enrollLine,
@@ -42,8 +41,6 @@ class SoraView {
   /// The user's voice is heard right now (the glow rises with it).
   final bool userVoice;
 
-  /// This device's own mic is open.
-  final bool ear;
   final int enrollStep, enrollTotal;
   final String enrollLine;
 
@@ -79,7 +76,6 @@ class SoraView {
     speakLevel: v.speakLevel,
     micLevel: v.micLevel,
     userVoice: v.micSpeaking,
-    ear: v.ear,
     enrollStep: v.enrollStep,
     enrollTotal: v.enrollTotal,
     enrollLine: v.enrollLine,
@@ -106,7 +102,6 @@ class SoraView {
     micLevel: v.micLevel,
     // RNNoise's voice probability: the laptop mic hears keyboards and fans too
     userVoice: v.micVoice > 0.5,
-    ear: true,
     enrollStep: v.enrollStep,
     enrollTotal: v.enrollTotal,
     enrollLine: v.enrollLine,

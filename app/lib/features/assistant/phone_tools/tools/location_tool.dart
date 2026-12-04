@@ -3,7 +3,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../phone_tool.dart';
 
-/// One position fix when something needs it (Sora's nearby search, the glasses asking): the location icon shows only
+/// One position fix when something needs it (Sora's nearby search): the location icon shows only
 /// while it is taken, never all day. Hidden from the model: core decides when a position is needed.
 /// Contract: specs/001-location-on-demand/contracts/lokasi_sekarang.md.
 class LocationTool extends PhoneTool {

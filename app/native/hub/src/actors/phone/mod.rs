@@ -1,9 +1,8 @@
 //! Sora on the phone, the same assistant the desktop runs: its own mic and speaker (AAudio), wake word,
 //! owner voice check (the WeSpeaker model through tract), mandatory voice setup, STT, the agent, spoken
-//! replies, and a `PhoneView` for the UI ~10×/s. It listens only while it is the nearest brain (`Ear`:
-//! not linked to the glasses, which — or the laptop through them — are the brain whenever in reach), and
-//! it runs the voice model for the glasses, which can't (`VerifyGlasses`).
-use crate::signals::{AssistScreen, ChatSend, PhoneCommand, PhonePlay, PhoneVerdict, PhoneView, VoiceprintSaved};
+//! replies, and a `PhoneView` for the UI ~10×/s. It listens while the app is in front (voice mode, the
+//! assistant card or the voice setup), and shares "hey sora" with the laptop over the LAN.
+use crate::signals::{AssistScreen, ChatSend, PhoneCommand, PhonePlay, PhoneView, VoiceprintSaved};
 use rinf::{DartSignal, DartSignalBinary, RustSignal};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -22,7 +21,7 @@ mod host;
 mod view;
 mod owner_voice;
 use view::{log, logcat, set_heard, snapshot, with_view};
-use owner_voice::{enroll_take, owner_audio, owner_follow_up, verify_glasses};
+use owner_voice::{enroll_take, owner_audio, owner_follow_up};
 use host::{PhoneHost};
 use audio::{chime, level, play, speak_level};
 
@@ -31,7 +30,7 @@ const LISTEN_FOR: Duration = Duration::from_secs(8);
 /// The conversation stays open this long after Sora's last reply, no wake word needed (like ChatGPT's voice mode).
 /// It also closes on "udah"/"stop", on "makasih", and after an hour (`Agent`).
 const FOLLOW_UP_FOR: Duration = Duration::from_secs(300);
-const CHUNK: usize = protocol::MIC_RATE as usize / 10; // 100 ms
+const CHUNK: usize = sora_core::pcm::MIC_RATE as usize / 10; // 100 ms
 
 /// Voice mode in the app's chat (the mic button): the mic is open and Sora listens without a wake word. Off (text
 /// mode, the chat's default) the phone never listens, not even for "hai Sora".
@@ -111,8 +110,6 @@ pub fn start() {
                 PhoneCommand::Type { text } => {
                     let _ = cmd_tx.send(Cmd::Typed(text));
                 }
-                // the chat's mic button decides when the phone listens, glasses linked or not
-                PhoneCommand::Ear { .. } => {}
                 PhoneCommand::Front { on } => {
                     FRONT.store(on, Ordering::SeqCst);
                     if !on && VOICE.load(Ordering::SeqCst) {
@@ -167,17 +164,6 @@ pub fn start() {
                 PhoneCommand::SetSpeak { on } => {
                     SPEAK.store(on, Ordering::SeqCst);
                     with_view(|v| v.speak = on);
-                }
-                PhoneCommand::VerifyGlasses { id, frames, feats, voiceprint } => {
-                    std::thread::spawn(move || {
-                        let r = verify_glasses(frames as usize, &feats, &voiceprint);
-                        let (ok, text) = match r {
-                            Ok(s) => (true, format!("{s:.3}")),
-                            Err(e) => (false, e),
-                        };
-                        log(format!("cek suara untuk kacamata: {text}"));
-                        PhoneVerdict { id, ok, text }.send_signal_to_dart();
-                    });
                 }
             }
         }
@@ -408,11 +394,9 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
             v.enroll_step = step.map_or(0, |n| n as u32 + 1);
             v.enroll_line = step.map_or(String::new(), |n| lines[n.min(ENROLL_TAKES - 1)].clone());
         });
-        // Recording the voice needs the mic even while the glasses are the brain.
         let on = crate::actors::barge::ear_on(FRONT.load(Ordering::SeqCst), VOICE.load(Ordering::SeqCst), enroll.is_some(), ASSIST.load(Ordering::SeqCst));
         if ear != Some(on) {
             ear = Some(on);
-            with_view(|v| v.ear = on);
             log(if on { "🎙 HP mendengarkan" } else { "🎙 mic HP mati (mode teks)" });
         }
         let peers = lan.as_ref().map(|l| l.devices()).unwrap_or_default();
@@ -478,7 +462,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                 vad = Vad::default();
                 continue;
             }
-            // The laptop or the glasses may have heard it too: the nearest one answers.
+            // The laptop may have heard it too: the nearest one answers.
             if let (Listen::Idle, Some(l), false) = (listen, &lan, trusted) {
                 let (score, end, at) = (sora_core::claim::clarity(&u.pcm, noise), sora_core::claim::ended_ms(u.tail_secs), Instant::now());
                 if l.claim(score, end) {
@@ -568,7 +552,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
 /// Only the owner cuts: seen in the card, a child talking over Sora cut her off, and only afterwards did the voice
 /// check say "bukan pemilik". The speech so far is checked every half second of voice until it passes.
 fn barge_watch(m: &mut audio::Mic, finished: impl Fn() -> bool, owner: impl Fn(&[i16]) -> bool) -> Option<Utterance> {
-    const STEP: usize = protocol::MIC_RATE as usize / 2;
+    const STEP: usize = sora_core::pcm::MIC_RATE as usize / 2;
     let mut v = Vad::default();
     let mut until = None;
     let mut checked = 0; // voiced samples at the last owner check of this utterance

@@ -42,7 +42,7 @@ impl Agc {
         if block.is_empty() {
             return;
         }
-        let dt = block.len() as f32 / protocol::MIC_RATE as f32;
+        let dt = block.len() as f32 / sora_core::pcm::MIC_RATE as f32;
         let block_rms = (block.iter().map(|v| v * v).sum::<f32>() / block.len() as f32).sqrt();
         self.rms = pole(self.rms, block_rms, dt / Self::RMS_TAU);
         if self.floor <= 0.0 || block_rms < self.floor {
@@ -86,9 +86,9 @@ fn input_stream(d: &cpal::Device, cfg: &cpal::SupportedStreamConfig, mut f: impl
     let err = |e| eprintln!("mic: {e}");
     let c: cpal::StreamConfig = cfg.config();
     let r = match cfg.sample_format() {
-        cpal::SampleFormat::F32 => d.build_input_stream(&c, move |x: &[f32], _: &_| f(x), err, None),
-        cpal::SampleFormat::I16 => d.build_input_stream(&c, move |x: &[i16], _: &_| f(&x.iter().map(|&v| v as f32 / 32768.0).collect::<Vec<_>>()), err, None),
-        cpal::SampleFormat::U16 => d.build_input_stream(&c, move |x: &[u16], _: &_| f(&x.iter().map(|&v| (v as f32 - 32768.0) / 32768.0).collect::<Vec<_>>()), err, None),
+        cpal::SampleFormat::F32 => d.build_input_stream(c, move |x: &[f32], _: &_| f(x), err, None),
+        cpal::SampleFormat::I16 => d.build_input_stream(c, move |x: &[i16], _: &_| f(&x.iter().map(|&v| v as f32 / 32768.0).collect::<Vec<_>>()), err, None),
+        cpal::SampleFormat::U16 => d.build_input_stream(c, move |x: &[u16], _: &_| f(&x.iter().map(|&v| (v as f32 - 32768.0) / 32768.0).collect::<Vec<_>>()), err, None),
         other => return Err(format!("format mikrofon {other} tidak didukung")),
     };
     r.map_err(|e| e.to_string())
@@ -108,14 +108,14 @@ pub fn mic(chunk: usize, notify: crate::Notify, name: Option<String>) -> Result<
         let open = || -> Result<(cpal::Stream, String, String), String> {
             let host = cpal::default_host();
             // listed only for a saved choice: enumerating opens every ALSA PCM on Linux (see devices.rs)
-            let named = name.as_ref().and_then(|n| host.input_devices().ok()?.find(|d| d.name().ok().as_ref() == Some(n)));
+            let named = name.as_ref().and_then(|n| host.input_devices().ok()?.find(|d| d.to_string() == *n));
             let d = named.or_else(|| host.default_input_device()).ok_or("tidak ada mikrofon")?;
             let cfg = d.default_input_config().map_err(|e| format!("mikrofon tidak bisa dipakai: {e}"))?;
-            let (rate, ch) = (cfg.sample_rate().0, cfg.channels());
-            let dev_name = d.name().unwrap_or_else(|_| "tanpa nama".into());
+            let (rate, ch) = (cfg.sample_rate(), cfg.channels());
+            let dev_name = d.to_string();
             let desc = format!("{dev_name} @ {rate} Hz {ch}ch");
             let raw = raw.clone();
-            let mut rs = Resampler::new(rate, protocol::MIC_RATE);
+            let mut rs = Resampler::new(rate, sora_core::pcm::MIC_RATE);
             let mut agc = Agc::new();
             let mut aec = sora_core::aec::Aec::new();
             let mut acc: Vec<i16> = Vec::with_capacity(chunk);
@@ -161,7 +161,10 @@ pub fn mic(chunk: usize, notify: crate::Notify, name: Option<String>) -> Result<
 pub fn input_peaks(skip: &str) -> Vec<(String, f32)> {
     let Ok(devs) = cpal::default_host().input_devices() else { return vec![] };
     devs.filter_map(|d| {
-        let name = d.name().ok().filter(|n| n != skip)?;
+        let name = d.to_string();
+        if name == skip {
+            return None;
+        }
         let cfg = d.default_input_config().ok()?;
         let peak = Arc::new(AtomicU32::new(0));
         let p = peak.clone();
@@ -231,12 +234,12 @@ impl Device {
             let open = || -> Result<(cpal::Stream, Arc<Device>), String> {
                 let d = cpal::default_host().default_output_device().ok_or("tidak ada speaker")?;
                 let cfg = d.default_output_config().map_err(|e| format!("speaker tidak bisa dipakai: {e}"))?;
-                let (rate, ch) = (cfg.sample_rate().0, cfg.channels() as usize);
+                let (rate, ch) = (cfg.sample_rate(), cfg.channels() as usize);
                 let failed = Arc::new(AtomicBool::new(false));
                 let dev = Arc::new(Device { outs: Mutex::new(Vec::new()), rate, failed: failed.clone() });
                 let o = dev.clone();
                 // what the device is handed is the echo reference for the mic (`sora_core::aec`)
-                let mut to_ref = Resampler::new(rate, protocol::MIC_RATE);
+                let mut to_ref = Resampler::new(rate, sora_core::pcm::MIC_RATE);
                 let mut play = move |frames: usize| -> Vec<f32> {
                     let v = mix(&mut o.outs.lock().unwrap(), frames);
                     sora_core::aec::push_render(&to_ref.process(&v));
@@ -248,15 +251,15 @@ impl Device {
                 };
                 let c: cpal::StreamConfig = cfg.config();
                 let s = match cfg.sample_format() {
-                    cpal::SampleFormat::F32 => d.build_output_stream(&c, move |x: &mut [f32], _: &_| {
+                    cpal::SampleFormat::F32 => d.build_output_stream(c, move |x: &mut [f32], _: &_| {
                         let v = play(x.len() / ch);
                         x.chunks_mut(ch).zip(v).for_each(|(f, s)| f.fill(s))
                     }, err, None),
-                    cpal::SampleFormat::I16 => d.build_output_stream(&c, move |x: &mut [i16], _: &_| {
+                    cpal::SampleFormat::I16 => d.build_output_stream(c, move |x: &mut [i16], _: &_| {
                         let v = play(x.len() / ch);
                         x.chunks_mut(ch).zip(v).for_each(|(f, s)| f.fill((s * 32767.0) as i16))
                     }, err, None),
-                    cpal::SampleFormat::U16 => d.build_output_stream(&c, move |x: &mut [u16], _: &_| {
+                    cpal::SampleFormat::U16 => d.build_output_stream(c, move |x: &mut [u16], _: &_| {
                         let v = play(x.len() / ch);
                         x.chunks_mut(ch).zip(v).for_each(|(f, s)| f.fill((s * 32767.0 + 32768.0) as u16))
                     }, err, None),
@@ -352,12 +355,12 @@ mod tests {
 
     /// Runs `secs` of a 440 Hz tone at `amp` through `agc` in 256-sample blocks.
     fn agc_tone_with(agc: &mut Agc, amp: f32, secs: f32) -> Vec<f32> {
-        let n = (protocol::MIC_RATE as f32 * secs) as usize;
+        let n = (sora_core::pcm::MIC_RATE as f32 * secs) as usize;
         (0..n)
             .step_by(256)
             .flat_map(|i| {
                 let mut b: Vec<f32> = (i..(i + 256).min(n))
-                    .map(|i| amp * (2.0 * std::f32::consts::PI * 440.0 * i as f32 / protocol::MIC_RATE as f32).sin())
+                    .map(|i| amp * (2.0 * std::f32::consts::PI * 440.0 * i as f32 / sora_core::pcm::MIC_RATE as f32).sin())
                     .collect();
                 agc.process(&mut b);
                 b
@@ -376,7 +379,7 @@ mod tests {
         agc_tone_with(&mut agc, 0.0057, 2.0); // the room: RMS ≈ 0.004
         let voice = 0.024; // RMS ≈ 0.017, ~4× the floor
         let out = agc_tone_with(&mut agc, voice, 2.0);
-        let (before, after) = (voice / 2f32.sqrt(), rms(&out[protocol::MIC_RATE as usize..])); // first second: settling
+        let (before, after) = (voice / 2f32.sqrt(), rms(&out[sora_core::pcm::MIC_RATE as usize..])); // first second: settling
         eprintln!("voice: rms {before:.4} -> {after:.4}");
         assert!(after > 2.5 * before, "voice above the floor must be amplified ({before:.4} -> {after:.4})");
         assert!((0.04..=0.07).contains(&after), "voice must land near the 0.055 target ({after:.4})");
@@ -388,7 +391,7 @@ mod tests {
         let noise = 0.0113; // RMS ≈ 0.008, a hissy room well under the target
         let out = agc_tone(noise, 3.0);
         let before = noise / 2f32.sqrt();
-        let after = rms(&out[protocol::MIC_RATE as usize..]);
+        let after = rms(&out[sora_core::pcm::MIC_RATE as usize..]);
         eprintln!("steady noise: rms {before:.4} -> {after:.4}");
         assert!(after <= 1.05 * before, "noise must not be normalized ({before:.4} -> {after:.4})");
     }
@@ -397,7 +400,7 @@ mod tests {
     fn agc_attenuates_a_hot_tone_without_clipping() {
         let hot = 0.9;
         let out = agc_tone(hot, 1.0);
-        let (before, after) = (hot / 2f32.sqrt(), rms(&out[protocol::MIC_RATE as usize / 2..]));
+        let (before, after) = (hot / 2f32.sqrt(), rms(&out[sora_core::pcm::MIC_RATE as usize / 2..]));
         eprintln!("hot tone: rms {before:.4} -> {after:.4}, peak {:.4}", out.iter().fold(0.0f32, |m, v| m.max(v.abs())));
         assert!(out.iter().all(|v| v.abs() < 1.0), "hot tone must never hit full scale");
         assert!(after < 0.5 * before, "hot tone must be attenuated ({before:.4} -> {after:.4})");

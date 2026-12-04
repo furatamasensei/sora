@@ -14,31 +14,8 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
-  # outside the workspace (ESP-IDF target, built on its own)
-  - package-ecosystem: cargo
-    directory: /firmware
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: chore(deps)
-      include: scope
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
   - package-ecosystem: pub
     directory: /app
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: chore(deps)
-      include: scope
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
-  - package-ecosystem: npm
-    directory: /web
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -75,6 +52,10 @@ updates:
     directory: /tools/ci-local
     schedule:
       interval: weekly
+    # the image must stay the runner's release (android-release.yml runs on ubuntu-24.04)
+    ignore:
+      - dependency-name: ubuntu
+        versions: [">= 24.10"]
     open-pull-requests-limit: 5
     commit-message:
       prefix: chore(deps)

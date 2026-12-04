@@ -1,6 +1,6 @@
-//! Sora's brain, shared by every place it runs: the glasses firmware (ESP32-S3, standalone over
-//! WiFi/4G) and the companion apps (laptop, phone). Everything platform-specific comes in through two
+//! Sora's brain, shared by the phone and the computer. Everything platform-specific comes in through two
 //! traits: [`Http`] (the network stack) and [`Host`] (camera, storage, clock, sound, status).
+
 #[cfg(feature = "aec")]
 pub mod aec;
 pub mod calendar;
@@ -19,6 +19,7 @@ pub mod memos;
 pub mod memory;
 pub mod net;
 pub mod page;
+pub mod pcm;
 pub mod pairing;
 pub mod pinning;
 pub mod place;
@@ -39,7 +40,7 @@ pub mod voice;
 pub use agent::Agent;
 pub use config::{parse_config, Config, Endpoint, Stt};
 
-/// Blocking HTTP client provided by the platform (`ureq` on PCs, the ESP-IDF client on the glasses).
+/// Blocking HTTP client provided by the platform (`ureq` on PCs).
 pub trait Http: Sync {
     /// Sends a request, returns (status, body). Non-2xx is not an error here.
     fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String>;
@@ -49,7 +50,7 @@ pub trait Http: Sync {
         -> Result<u16, String>;
 }
 
-/// What the assistant reports while it works (shown in an app, logged on the glasses).
+/// What the assistant reports while it works (shown in an app).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     Status(String),
@@ -76,10 +77,10 @@ pub trait Host: Sync {
     fn cancelled(&self) -> bool;
     /// The frame from the moment the current request ended; with `save`, also stored as that file name.
     fn photo(&self, save: Option<String>) -> Result<Photo, String>;
-    /// The cameras this device can take a photo with right now, in preference order ("kacamata": what the user
-    /// sees; "webcam": the computer's, facing the user). Empty = no camera: the camera tools aren't offered.
+    /// The cameras this device can take a photo with right now, in preference order ("layar": the screen,
+    /// "webcam": the computer's, facing the user). Empty = no camera: the camera tools aren't offered.
     fn camera_sources(&self) -> Vec<&'static str> {
-        vec!["kacamata"]
+        vec![]
     }
     /// `photo` from one of `camera_sources`.
     fn photo_from(&self, save: Option<String>, source: &str) -> Result<Photo, String> {
@@ -94,20 +95,18 @@ pub trait Host: Sync {
     fn load(&self, key: &str) -> Option<String>;
     fn store(&self, key: &str, value: &str) -> Result<(), String>;
     /// Tools offered by connected devices (phone: messages, calls, calendar, music…), as OpenAI function
-    /// specs. Empty when nothing is connected, so the glasses never depend on another device.
+    /// specs. Empty when nothing is connected.
     fn extra_tools(&self) -> Vec<serde_json::Value> {
         vec![]
     }
     fn run_extra(&self, name: &str, _args: &serde_json::Value) -> Result<String, String> {
         Err(format!("perangkat untuk {name} tidak terhubung"))
     }
-    /// Can read to-do attachments (`baca_lampiran`): phones and computers. The glasses (8 MB PSRAM) cannot hold a
-    /// 10 MB file plus its base64.
+    /// Can read to-do attachments (`baca_lampiran`): phones and computers.
     fn reads_attachments(&self) -> bool {
         false
     }
-    /// The user's position (lat, lon) for a nearby search: a fresh fix, taken now if needed (phone GPS; the glasses
-    /// ask the phone). None = unknown.
+    /// The user's position (lat, lon) for a nearby search: a fresh fix, taken now if needed. None = unknown.
     fn location(&self) -> Option<(f64, f64)> {
         None
     }
@@ -115,9 +114,9 @@ pub trait Host: Sync {
     fn location_cached(&self) -> Option<(f64, f64)> {
         self.location()
     }
-    /// What this device is called in saved sessions ("HP", "laptop", "kacamata").
+    /// What this device is called in saved sessions ("HP", "laptop").
     fn device(&self) -> &'static str {
-        "kacamata"
+        "perangkat"
     }
 }
 

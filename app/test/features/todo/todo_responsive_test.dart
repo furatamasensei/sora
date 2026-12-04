@@ -94,7 +94,7 @@ void main() {
     );
     await cubit.load();
     final lists = TodoListsCubit(fakeRepo({'belanja': [const TodoItem('susu')]}));
-    final page = TodoListPage(args: (cubit: cubit, lists: lists, name: 'belanja', tags: const {}, showDone: false, onChanged: (_) {}));
+    final page = TodoListPage(args: (cubit: cubit, lists: lists, name: 'belanja', tags: const {}, showDone: false, onChanged: (_) {}, task: null));
 
     await _pumpApp(t, page);
     expect(t.takeException(), isNull);

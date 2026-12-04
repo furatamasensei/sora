@@ -155,16 +155,26 @@ class AgendaCubit extends Cubit<AgendaState> {
     required this._todo,
     required this._calendar,
     DateTime Function()? clock,
+
+    /// The day to open on (a search result or a reminder); today when null.
+    DateTime? initialDate,
   }) : _clock = clock ?? DateTime.now,
-       super(_initial(_agenda, _todo, _calendar, clock ?? DateTime.now)) {
+       super(_initial(_agenda, _todo, _calendar, clock ?? DateTime.now, initialDate)) {
     _changesSub = _agenda.changes.listen((_) {
       if (!isClosed) unawaited(load());
     });
   }
 
-  static AgendaState _initial(AgendaRepository agenda, TodoRepository todo, CalendarRepository calendar, DateTime Function() clock) {
+  static AgendaState _initial(
+    AgendaRepository agenda,
+    TodoRepository todo,
+    CalendarRepository calendar,
+    DateTime Function() clock,
+    DateTime? initialDate,
+  ) {
     final now = clock();
-    final today = DateTime(now.year, now.month, now.day);
+    final picked = initialDate ?? now;
+    final start = DateTime(picked.year, picked.month, picked.day);
     final events = agenda.snapshot;
     final todos = todo.snapshot?.lists;
     final hasAny = events != null || todos != null;
@@ -172,8 +182,8 @@ class AgendaCubit extends Cubit<AgendaState> {
       status: hasAny ? LoadStatus.ready : LoadStatus.loading,
       events: events ?? const {},
       todos: todos ?? const {},
-      selectedDate: today,
-      focusedDate: today,
+      selectedDate: start,
+      focusedDate: start,
       lastSync: agenda.lastSync,
       connected: calendar.known ?? false,
     );

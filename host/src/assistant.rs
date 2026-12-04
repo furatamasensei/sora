@@ -1,6 +1,6 @@
 //! Desktop host for Sora's brain (`sora-core`): runs it on a worker thread and supplies what only the PC
-//! has — `ureq` networking, speech on the default speaker (cpal), local Whisper, the owner-voice model, and the board
-//! (camera, SD) reached through the GUI's serial link.
+//! has — `ureq` networking, speech on the default speaker (cpal), local Whisper, the owner-voice model and the
+//! webcam/screen.
 use crate::speaker;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -31,15 +31,13 @@ pub fn load_config_or(fallback: &str) -> Result<Config, Vec<String>> {
     }
 }
 
-/// `mark`: id of the full-resolution frame the board pinned when the user stopped talking (not when
-/// the model asks: by then the device may already be put down). None = camera was asleep.
 pub enum Job {
     /// Utterance heard while idle: is it the wake word (optionally followed by a command)?
-    Wake { pcm: Vec<i16>, mark: Option<u32> },
-    Command { pcm: Vec<i16>, mark: Option<u32> },
+    Wake { pcm: Vec<i16> },
+    Command { pcm: Vec<i16> },
     /// The wake ONNX detector already heard the wake word: its follow-up needs no voiceprint.
     TrustOwner,
-    Text { text: String, mark: Option<u32> },
+    Text { text: String },
     Reset,
     /// One take of the owner's voice; after `ENROLL_TAKES` the voiceprint is saved.
     Enroll(Vec<i16>),
@@ -97,18 +95,7 @@ pub enum Out {
     Barge { id: u64, owner: bool },
     /// Spend to add to the session total: provider-reported USD, and Tavily searches (1 credit each).
     Usage { usd: f64, searches: u32 },
-    /// Fetch pinned frame `mark` from the board (and save it to its SD card as `save`); answer on
-    /// `Assistant::photo`.
-    NeedPhoto { mark: u32, save: Option<String> },
-    /// Run a phone tool through the glasses; answer on `Assistant::extra` with the same id.
-    NeedExtra { id: u32, name: String, args: String },
-    /// Reply audio for the glasses' speaker (24 kHz mono PCM16), one chunk as it arrives.
-    Say(Vec<u8>),
-    /// The reply clip is over: let the glasses play out their DMA tail.
-    SayEnd,
 }
-
-pub type PhotoReply = Result<Photo, String>;
 
 /// Output side of the worker, cloneable so helper threads (voice, barge-in guard) can report too.
 #[derive(Clone)]
@@ -132,19 +119,7 @@ pub struct Assistant {
     pub cfg: Config,
     /// Speak replies to voice commands (GUI toggle; typed commands are never spoken).
     pub speak: Arc<AtomicBool>,
-    /// Play replies through the glasses' speaker instead of the laptop's (the hub routes by the winning ear).
-    pub glasses: Arc<AtomicBool>,
     guard: Sender<(u64, Vec<i16>, bool)>,
-    pub photo: Sender<PhotoReply>,
-    /// Device status line from the GUI (board, chip temperature…), given to the model with the time.
-    pub sysinfo: Arc<Mutex<String>>,
-    /// The cameras Sora may use right now (`Host::camera_sources`), kept current by the hub.
-    pub cams: Arc<Mutex<Vec<&'static str>>>,
-    /// Tools of the phone connected to the glasses (refreshed by the GUI), its GPS fix, and the
-    /// channel phone-tool results come back on.
-    pub phone_tools: Arc<Mutex<Vec<serde_json::Value>>>,
-    pub location: Arc<Mutex<Option<(f64, f64)>>>,
-    pub extra: Sender<(u32, bool, String)>,
     /// Set by `new_session`: the worker starts the next voice turn on an empty history.
     fresh: Arc<AtomicBool>,
 }
@@ -155,33 +130,17 @@ impl Assistant {
         let (jobs, job_rx) = channel();
         let (out_tx, rx) = channel();
         let speak = Arc::new(AtomicBool::new(true));
-        let glasses = Arc::new(AtomicBool::new(false));
         let emit = Emit { out: out_tx, notify };
-        let (photo, photo_rx) = channel();
-        let (extra, extra_rx) = channel();
-        let host = Arc::new(DeskHost {
-            phone_tools: Arc::default(),
-            location: Arc::default(),
-            extra_rx: Mutex::new(extra_rx),
-            next_extra: std::sync::atomic::AtomicU32::new(0),
-            emit: emit.clone(),
-            cancel: Arc::new(AtomicBool::new(false)),
-            photo_rx: Mutex::new(photo_rx),
-            mark: Mutex::new(None),
-            sysinfo: Arc::new(Mutex::new(String::new())),
-            cams: Arc::new(Mutex::new(vec![])),
-        });
+        let host = Arc::new(DeskHost { emit: emit.clone(), cancel: Arc::new(AtomicBool::new(false)) });
         let guard = spawn_guard(emit, host.cancel.clone());
         let cancel = host.cancel.clone();
         let fresh = Arc::new(AtomicBool::new(false));
-        let (shown, sysinfo, cams, speak_w) = (cfg.clone(), host.sysinfo.clone(), host.cams.clone(), speak.clone());
-        let (glasses_w, fresh_w) = (glasses.clone(), fresh.clone());
-        let (phone_tools, location) = (host.phone_tools.clone(), host.location.clone());
+        let (shown, speak_w, fresh_w) = (cfg.clone(), speak.clone(), fresh.clone());
         std::thread::spawn(move || {
             let mut agent = Agent::new(cfg);
             agent.expires = false; // the chat keeps its conversation until the user starts a new one
             agent.rich_ui = true; // the desktop chat draws UI blocks
-            let mut w = Worker { agent, host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, glasses: glasses_w, owner_ok_until: None, fresh: fresh_w };
+            let mut w = Worker { agent, host, http: UreqHttp::new(), whisper: None, speaker: None, voice: speaker::load_voiceprint(), takes: vec![], speak: speak_w, owner_ok_until: None, fresh: fresh_w };
             // Load models up front so the first "sora …" isn't lost to a multi-second model load.
             if let Stt::Local(path) = &w.agent.cfg.stt {
                 let path = path.clone();
@@ -214,7 +173,7 @@ impl Assistant {
                 }
             }
         });
-        Self { jobs, cancel, rx, cfg: shown, speak, glasses, guard, photo, sysinfo, cams, phone_tools, location, extra, fresh }
+        Self { jobs, cancel, rx, cfg: shown, speak, guard, fresh }
     }
 
     pub fn send(&self, j: Job) {
@@ -225,11 +184,6 @@ impl Assistant {
     /// (like closing ChatGPT's voice mode).
     pub fn new_session(&self) {
         self.fresh.store(true, Ordering::Relaxed);
-    }
-
-    /// Play this job's reply on the glasses' I2S speaker instead of the laptop's (Mode A with a live link).
-    pub fn speak_on_glasses(&self, on: bool) {
-        self.glasses.store(on, Ordering::Relaxed);
     }
 
     /// Speech heard while the reply is playing: if it is the owner's voice, the current reply is
@@ -285,15 +239,6 @@ struct DeskHost {
     emit: Emit,
     /// Set by the barge-in guard; the core checks it between steps and while speaking.
     cancel: Arc<AtomicBool>,
-    photo_rx: Mutex<Receiver<PhotoReply>>,
-    /// Board frame pinned when the current request finished being spoken/typed.
-    mark: Mutex<Option<u32>>,
-    sysinfo: Arc<Mutex<String>>,
-    cams: Arc<Mutex<Vec<&'static str>>>,
-    phone_tools: Arc<Mutex<Vec<serde_json::Value>>>,
-    location: Arc<Mutex<Option<(f64, f64)>>>,
-    extra_rx: Mutex<Receiver<(u32, bool, String)>>,
-    next_extra: std::sync::atomic::AtomicU32,
 }
 
 impl Host for DeskHost {
@@ -314,16 +259,12 @@ impl Host for DeskHost {
         self.cancel.load(Ordering::Relaxed)
     }
 
-    fn photo(&self, save: Option<String>) -> Result<Photo, String> {
-        let mark = self.mark.lock().unwrap().ok_or("kamera sedang tidur saat kamu bicara, jadi tidak ada foto")?;
-        let rx = self.photo_rx.lock().unwrap();
-        while rx.try_recv().is_ok() {} // drop a late answer to an earlier request
-        self.emit.send(Out::NeedPhoto { mark, save });
-        rx.recv_timeout(Duration::from_secs(10)).map_err(|_| "board tidak mengirim foto".to_string())?
+    fn photo(&self, _save: Option<String>) -> Result<Photo, String> {
+        Err("komputer ini tidak punya kamera".into())
     }
 
     fn camera_sources(&self) -> Vec<&'static str> {
-        let mut cams = self.cams.lock().unwrap().clone();
+        let mut cams = vec![];
         if !crate::devices::camera_names().is_empty() {
             cams.push("webcam"); // enumerated when Sora asks, so nothing touches the camera stack at idle
         }
@@ -334,21 +275,16 @@ impl Host for DeskHost {
     }
 
     fn photo_from(&self, save: Option<String>, source: &str) -> Result<Photo, String> {
-        let shot = match source {
-            "webcam" => Some(crate::webcam::capture()),
-            "layar" => Some(crate::screen::capture()),
-            _ => None,
-        };
-        if let Some(jpeg) = shot {
-            let jpeg = jpeg?;
-            // the computer has no SD card: a photo asked to be saved goes to ~/esp32-checker/photos
-            let saved = save.map(|name| {
-                let dir = crate::hub::out_dir().join("photos");
-                std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&name), &jpeg)).map(|_| dir.join(name).display().to_string()).map_err(|e| e.to_string())
-            });
-            return Ok((jpeg, saved));
-        }
-        self.photo(save)
+        let jpeg = match source {
+            "webcam" => crate::webcam::capture(),
+            "layar" => crate::screen::capture(),
+            _ => return Err(format!("kamera {source} tidak ada di komputer ini")),
+        }?;
+        let saved = save.map(|name| {
+            let dir = crate::hub::out_dir().join("photos");
+            std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&name), &jpeg)).map(|_| dir.join(name).display().to_string()).map_err(|e| e.to_string())
+        });
+        Ok((jpeg, saved))
     }
 
     fn device(&self) -> &'static str {
@@ -356,7 +292,7 @@ impl Host for DeskHost {
     }
 
     fn sysinfo(&self) -> String {
-        self.sysinfo.lock().map(|s| s.clone()).unwrap_or_default()
+        "perangkat: Sora berjalan di komputer pengguna; kamera webcam dan layar tersedia".into()
     }
 
     #[cfg(windows)]
@@ -397,34 +333,13 @@ impl Host for DeskHost {
         true
     }
 
-    /// The laptop's own tools, plus whatever the phone connected to the glasses offers.
+    /// The computer's own tools (the chat, the browser).
     fn extra_tools(&self) -> Vec<serde_json::Value> {
-        let mut v = laptop_tools();
-        v.extend(self.phone_tools.lock().map(|t| t.clone()).unwrap_or_default());
-        v
+        laptop_tools()
     }
 
     fn run_extra(&self, name: &str, args: &serde_json::Value) -> Result<String, String> {
-        if let Some(r) = run_laptop_tool(name, args) {
-            return r;
-        }
-        let id = self.next_extra.fetch_add(1, Ordering::Relaxed) + 1;
-        let rx = self.extra_rx.lock().unwrap();
-        while rx.try_recv().is_ok() {}
-        self.emit.send(Out::NeedExtra { id, name: name.into(), args: args.to_string() });
-        let deadline = std::time::Instant::now() + Duration::from_secs(25);
-        loop {
-            let left = deadline.saturating_duration_since(std::time::Instant::now());
-            match rx.recv_timeout(left) {
-                Ok((rid, ok, text)) if rid == id => return if ok { Ok(text) } else { Err(text) },
-                Ok(_) => continue, // a late answer to an older call
-                Err(_) => return Err("HP tidak menjawab".into()),
-            }
-        }
-    }
-
-    fn location(&self) -> Option<(f64, f64)> {
-        *self.location.lock().unwrap()
+        run_laptop_tool(name, args).unwrap_or_else(|| Err(format!("tool {name} tidak ada di komputer ini")))
     }
 }
 
@@ -498,7 +413,7 @@ fn laptop_url(a: &str) -> String {
     if words.is_empty() { "https://www.youtube.com".into() } else { format!("https://www.youtube.com/results?search_query={}", sora_core::net::encode(&words.join(" "))) }
 }
 
-/// Lists and notes on the PC (on the glasses they live on the SD card).
+/// Lists and notes on the PC, in the app's own store.
 fn store_dir() -> std::path::PathBuf {
     let d = crate::home().join("esp32-checker/store");
     let _ = std::fs::create_dir_all(&d);
@@ -657,51 +572,6 @@ impl Drop for AplaySink {
     }
 }
 
-/// Where a job's reply is played: the computer's speaker, or the glasses' I2S through the hub.
-#[derive(Clone)]
-enum ReplyOut {
-    Laptop,
-    Glasses(Emit),
-}
-
-impl sora_core::Speaker for ReplyOut {
-    fn open(&self) -> Result<Box<dyn sora_core::Sink>, String> {
-        match self {
-            Self::Laptop => sora_core::Speaker::open(&Aplay),
-            Self::Glasses(emit) => Ok(Box::new(GlassesSink {
-                emit: emit.clone(),
-                sent: Instant::now(),
-                bytes: 0,
-            })),
-        }
-    }
-}
-
-/// Streams the reply to the hub as `Out::Say`, so it goes out of the glasses' speaker as it arrives.
-struct GlassesSink {
-    emit: Emit,
-    sent: Instant,
-    bytes: usize,
-}
-
-impl sora_core::Sink for GlassesSink {
-    fn write(&mut self, pcm: &[u8]) -> bool {
-        // 1.1x real time: a burst truncates a serial frame (the port's write timeout is 50 ms), so the board
-        // answers `frame rusak (CRC)` and its 64-chunk SAY_Q drops the rest of the reply.
-        let due = self.sent + Duration::from_secs_f64(self.bytes as f64 / 52_800.0);
-        if let Some(wait) = due.checked_duration_since(Instant::now()) {
-            std::thread::sleep(wait);
-        }
-        self.emit.send(Out::Say(pcm.to_vec()));
-        self.bytes += pcm.len();
-        true
-    }
-
-    fn finish(self: Box<Self>, _cancel: &dyn Fn() -> bool) {
-        self.emit.send(Out::SayEnd);
-    }
-}
-
 struct Worker {
     agent: Agent,
     host: Arc<DeskHost>,
@@ -711,7 +581,6 @@ struct Worker {
     voice: Option<speaker::Voiceprint>,
     takes: Vec<Vec<f32>>,
     speak: Arc<AtomicBool>,
-    glasses: Arc<AtomicBool>,
     /// The owner was verified when the wake was heard: their follow-up commands skip `owner_audio`
     /// until then (outdoors the mic is too far from the enrolled voiceprint to pass again).
     owner_ok_until: Option<Instant>,
@@ -745,7 +614,7 @@ impl Worker {
             }
             self.emit(Out::Session { id: self.agent.session_id().into(), turns: None });
         }
-        let (text, mark) = match job {
+        let text = match job {
             Job::Reset => {
                 self.agent.reset();
                 self.emit(Out::Session { id: self.agent.session_id().into(), turns: Some("[]".into()) });
@@ -771,7 +640,7 @@ impl Worker {
             Job::Speak { text } => {
                 if let Some(e) = self.agent.cfg.tts.clone() {
                     self.host.cancel.store(false, Ordering::Relaxed);
-                    speech::say(&self.http, &*self.host, &ReplyOut::Laptop, &e, &self.agent.cfg.voice, &text);
+                    speech::say(&self.http, &*self.host, &Aplay, &e, &self.agent.cfg.voice, &text);
                 }
                 return Ok(Next::Idle);
             }
@@ -822,7 +691,7 @@ impl Worker {
                     v.threshold = t;
                     speaker::save_voiceprint(v)?;
                     self.emit(Out::VoiceSaved);
-                    self.emit(Out::Voice(Some(t))); // the hub passes it on to the glasses
+                    self.emit(Out::Voice(Some(t)));
                 }
                 return Ok(Next::Idle);
             }
@@ -831,8 +700,8 @@ impl Worker {
                 self.emit(Out::Log("🔓 pemilik dipercaya (wake ONNX)".into()));
                 return Ok(Next::Idle);
             }
-            Job::Text { text, mark } => (text, mark),
-            Job::Command { pcm, mark } => {
+            Job::Text { text } => text,
+            Job::Command { pcm } => {
                 let trusted = recently_verified(self.owner_ok_until, Instant::now());
                 let pcm = if trusted {
                     self.emit(Out::Log("suara: pemilik sudah diverifikasi saat wake".into()));
@@ -861,11 +730,11 @@ impl Worker {
                     }
                     Heard::Command(t) => {
                         self.emit(Out::Heard(t.clone()));
-                        (t, mark)
+                        t
                     }
                 }
             }
-            Job::Wake { pcm, mark } => {
+            Job::Wake { pcm } => {
                 let Some(pcm) = self.owner_audio(pcm) else { return Ok(Next::Idle) };
                 self.owner_ok_until = Some(Instant::now() + Duration::from_secs(20));
                 let (whisper, http, cfg) = (&self.whisper, &self.http, &self.agent.cfg);
@@ -882,14 +751,12 @@ impl Worker {
                     }
                     Heard::Command(t) => {
                         self.emit(Out::Heard(t.clone()));
-                        (t, mark)
+                        t
                     }
                 }
             }
         };
-        *self.host.mark.lock().unwrap() = mark;
         let voice = if spoken { self.voice_on() } else { None };
-        let out = if self.glasses.load(Ordering::Relaxed) { ReplyOut::Glasses(self.host.emit.clone()) } else { ReplyOut::Laptop };
         // The model's "let me check" line is spoken on its own thread while the tools run.
         let mut interim: Option<std::thread::JoinHandle<()>> = None;
         let (http, host) = (self.http.clone(), self.host.clone());
@@ -898,8 +765,7 @@ impl Worker {
         let reply = self.agent.ask(&self.http, &*self.host, text, &mut |line: &str| {
             if let (Some(e), None) = (&voice, &interim) {
                 let (http, host, e, v, line) = (http.clone(), host.clone(), e.clone(), tts_voice.clone(), line.to_string());
-                let out = out.clone();
-                interim = Some(std::thread::spawn(move || speech::say(&http, &*host, &out, &e, &v, &line)));
+                interim = Some(std::thread::spawn(move || speech::say(&http, &*host, &Aplay, &e, &v, &line)));
             }
         })?;
         if let Some(h) = interim {
@@ -911,7 +777,7 @@ impl Worker {
         if let (Some(reply), Some(e)) = (reply, &voice) {
             if !self.host.cancelled() && !MEDIA_STARTED.load(Ordering::SeqCst) {
                 self.emit(Out::Status("activity.speaking".into()));
-                speech::say(&self.http, &*self.host, &out, e, &self.agent.cfg.voice, &reply);
+                speech::say(&self.http, &*self.host, &Aplay, e, &self.agent.cfg.voice, &reply);
             }
         }
         if self.host.cancelled() {
@@ -953,7 +819,7 @@ static LAST_SCORE: Mutex<Option<(f32, f32)>> = Mutex::new(None);
 /// -0.3..-0.5, made-up text ("Terima kasih.", "kita tarahnya mau nuuh") -0.55..-1.35. no_speech_prob stayed
 /// under 0.2 for all of them, so it can't tell. Loudest 100 ms RMS: the owner's commands 3157..4643, "Terima
 /// kasih." made up on a near-silent clip 887..1595 (its logprob -0.41 passed). Doubt only adds the local voice
-/// check, so a quiet owner (or the glasses' mic, not measured) still gets through.
+/// check, so a quiet owner still gets through.
 fn unsure(score: Option<(f32, f32)>, pcm: &[i16]) -> bool {
     let loudest = pcm.chunks(1600).map(|c| (c.iter().map(|&v| (v as f32).powi(2)).sum::<f32>() / c.len() as f32).sqrt()).fold(0.0, f32::max);
     loudest < 2000.0 || score.is_some_and(|(_, logprob)| logprob < -0.5)
@@ -995,7 +861,7 @@ fn keep_utterance(pcm: &[i16], prompt: Option<&str>, heard: &str, score: Option<
     let dir = std::env::temp_dir().join("sora-utt");
     let _ = std::fs::create_dir_all(&dir);
     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
-    let wav = protocol::wav(&pcm.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>());
+    let wav = sora_core::pcm::wav(&pcm.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>());
     let _ = std::fs::write(dir.join(format!("{ms}.wav")), wav);
     let _ = std::fs::write(dir.join(format!("{ms}.txt")), heard);
     // Level of the clip (100 ms RMS: quietest 10% = noise floor, loudest = voice), to tell bad audio from bad STT.
@@ -1054,7 +920,7 @@ fn whisper_text(w: &WhisperContext, pcm: &[i16], prompt: Option<&str>) -> Result
     let audio: Vec<f32> = pcm.iter().map(|&s| s as f32 / 32768.0).collect();
     // Encoder sized to the clip (50 frames/s + margin) instead of a fixed 30 s window: ~3x faster,
     // same text on our recordings.
-    p.set_audio_ctx(((audio.len() as f32 / protocol::MIC_RATE as f32 * 50.0) as i32 + 64).min(1500));
+    p.set_audio_ctx(((audio.len() as f32 / sora_core::pcm::MIC_RATE as f32 * 50.0) as i32 + 64).min(1500));
     state.full(p, &audio).map_err(|e| format!("Whisper: {e}"))?;
     let text: String = state.as_iter().filter_map(|s| s.to_str_lossy().ok().map(|t| t.into_owned())).collect();
     Ok(text.trim().to_string())

@@ -1,5 +1,5 @@
 // Google Calendar for every device: the user lets the Sorarin server use their calendar once (it keeps the grant
-// sealed); the phone, computers and glasses then reach it through the server.
+// sealed); the phone and computers then reach it through the server.
 import '../../../core/network/api_client.dart';
 import '../../auth/data/google_auth.dart';
 import '../../integrations/data/integrations_repository.dart' show identityScopes;

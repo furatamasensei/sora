@@ -1,5 +1,5 @@
 //! The user's free-text notes (`catatan`): a title and a body of any length, kept on the Sorarin server
-//! (`/memos`, sealed there) so the phone, computers and glasses share them. To-do items with check boxes are the
+//! (`/memos`, sealed there) so phones and computers share them. To-do items with check boxes are the
 //! separate `daftar` ([`crate::lists`]).
 use crate::config::Config;
 use crate::{Host, Http};
@@ -144,7 +144,7 @@ fn resolve<'a>(all: &'a Map<String, Value>, which: &str) -> Result<&'a String, S
 }
 
 pub fn run(cfg: &Config, http: &dyn Http, host: &dyn Host, args: &Value) -> Result<String, String> {
-    // shortcut: notes need the server (no offline copy like `daftar`), add one if glasses go offline a lot
+    // shortcut: notes need the server (no offline copy like `daftar`), add one if offline notes are wanted
     let url = memos_url(cfg).ok_or("notes work only when signed in to Sora (not with own API keys)")?;
     let key = &cfg.llm.key;
     let arg = |k: &str| args[k].as_str().unwrap_or("").trim().to_string();
@@ -475,7 +475,7 @@ mod tests {
         cfg.llm.url = format!("{}/v1/openrouter", crate::pairing::SERVER);
         let (srv, h) = (Memos::default(), FakeHost::default());
         let run = |a: Value| run(&cfg, &srv, &h, &a);
-        let id = v(run(json!({"action": "add", "title": "Ide produk", "body": "kacamata untuk tunanetra"})))["added"].as_str().unwrap().to_string();
+        let id = v(run(json!({"action": "add", "title": "Ide produk", "body": "kursi roda untuk tunanetra"})))["added"].as_str().unwrap().to_string();
         srv.0.lock().unwrap().insert("old".into(), json!({"title": "Rapat", "body": "budget Q1\nhire 2 orang", "updated": 1}));
         let list = v(run(json!({"action": "list"})));
         assert_eq!(list["notes"][0]["id"], json!(id), "newest first");
@@ -483,8 +483,8 @@ mod tests {
         run(json!({"action": "pin", "id": "rapat"})).unwrap();
         assert_eq!(v(run(json!({"action": "list"})))["notes"][0]["id"], json!("old"), "pinned on top, found by title");
         run(json!({"action": "append", "id": &id, "body": "harga < 1 juta"})).unwrap();
-        assert_eq!(v(run(json!({"action": "show", "id": "Ide produk"})))["body"], json!("kacamata untuk tunanetra\nharga < 1 juta"));
-        let hits = v(run(json!({"action": "search", "query": "JUTA kacamata"})));
+        assert_eq!(v(run(json!({"action": "show", "id": "Ide produk"})))["body"], json!("kursi roda untuk tunanetra\nharga < 1 juta"));
+        let hits = v(run(json!({"action": "search", "query": "JUTA kursi"})));
         assert_eq!(hits["notes"].as_array().unwrap().len(), 1);
         assert_eq!(v(run(json!({"action": "search", "query": "hire"})))["notes"][0]["id"], json!("old"), "bodies are searched too");
         run(json!({"action": "update", "id": "old", "title": "Rapat Q1"})).unwrap();

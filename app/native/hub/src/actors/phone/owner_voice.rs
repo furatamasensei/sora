@@ -1,24 +1,10 @@
-//! The owner's voice: checks for the glasses (they can't run the model), follow-ups, enrolment takes.
+//! The owner's voice: follow-ups, enrolment takes.
 use std::sync::atomic::AtomicU32;
 use sora_core::ureq_http::UreqHttp;
-use sora_core::voice::{self, Embed, Voiceprint};
+use sora_core::voice::{Embed, Voiceprint};
 use sora_core::speech;
 use super::MODEL_READY;
 use super::view::{log, set_heard};
-
-pub(super) fn verify_glasses(frames: usize, feats: &str, vp: &str) -> Result<f32, String> {
-    use base64::Engine;
-    let vp = Voiceprint::from_json(vp).ok_or("voiceprint rusak")?;
-    let b = base64::engine::general_purpose::STANDARD.decode(feats).map_err(|e| e.to_string())?;
-    let f = voice::dequantize(&b);
-    if f.len() != frames * voice::MELS || frames < voice::MIN_FRAMES {
-        return Err("fitur suara rusak".into());
-    }
-    let m = MODEL_READY.get().ok_or("model suara belum siap")?;
-    let e = m.lock().map_err(|e| e.to_string())?.embed_features(&f, frames)?;
-    Ok(voice::cosine(&voice::normalize(e), &vp.emb))
-}
-
 
 /// A follow-up in the open conversation: all of `pcm` when its best part sounds like the owner (or there is no
 /// voiceprint / model yet), else None.
@@ -49,7 +35,7 @@ pub(super) fn enroll_take(http: &UreqHttp, stt: &sora_core::Endpoint, line: &str
     let t0 = std::time::Instant::now();
     let heard = speech::transcribe(http, stt, pcm, Some(line)).map_err(failed)?;
     // the step after each take felt slow: where the time goes
-    log(format!("⏱ rekam suara: STT {:.1} s, rekaman {:.1} s", t0.elapsed().as_secs_f32(), pcm.len() as f32 / protocol::MIC_RATE as f32));
+    log(format!("⏱ rekam suara: STT {:.1} s, rekaman {:.1} s", t0.elapsed().as_secs_f32(), pcm.len() as f32 / sora_core::pcm::MIC_RATE as f32));
     set_heard(&heard, seq);
     if !sora_core::text::said(&heard, line) {
         return Err(("mismatch", format!("rekam suara: dengar \"{heard}\", bukan \"{line}\" → ulangi")));
