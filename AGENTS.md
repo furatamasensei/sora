@@ -68,11 +68,15 @@
 - **Batch verification: do not run `cargo check/build/test` after every edit.** Finish a coherent change, then run ONE `cargo check` plus only the affected tests once, right before opening the PR — not before each commit. Commit freely without rebuilding; the PR is the single verification gate. The existing build is reused; iterate only when that gate fails. Run cargo from PowerShell (Git Bash's coreutils `/usr/bin/link` shadows MSVC `link.exe`, so build scripts fail to link) and run only the affected tests (`cargo test -p <pkg> --lib <module>::` or `--test <file>`).
   - Main tree: dependencies are already built. Measured on the former server crate: every test binary after a change in two
     workspace crates 82 s, with no change 2 s, 429 crates `Fresh`.
-  - Anywhere else (a git worktree, a `git archive` snapshot, a subagent with `isolation: worktree`): never an empty
-    target dir, which rebuilds every dependency (11+ min). Point it at the main tree's target and give each workspace
-    crate the run compiles its own unit hash, so it never overwrites the main tree's artifacts (no file edits):
+  - One target dir for everything: `~/.cargo/config.toml` sets `build.target-dir = C:\Users\donny\dev\sorarin\target`
+    for every repo (sora, sorarin), worktree, snapshot and agent, so dependencies are compiled once and reused. Never
+    override it (`CARGO_TARGET_DIR`, `--target-dir`) with another folder: an empty target rebuilds every dependency
+    (11+ min) and keeps a second multi-GB copy. Flutter's cargokit is the one exception (rinf patch above:
+    `sora\target\cargokit`, shared by every checkout).
+  - Anywhere else (a git worktree, a `git archive` snapshot, a subagent with `isolation: worktree`): workspace crates
+    hash by their path inside the workspace, so give each one the run compiles its own unit hash, or it overwrites
+    the main tree's artifacts (no file edits):
     ```powershell
-    $env:CARGO_TARGET_DIR = "C:\Users\donny\dev\sorarin\target"
     $env:CARGO_INCREMENTAL = "0"   # a worktree builds once or twice: its incremental dir (~150 MB) is only leftover
     cargo test -p sora-core --lib net:: `
       --config "profile.dev.package.sora-core.codegen-units=255" `
@@ -89,9 +93,13 @@
     `~/.cache/firebase-cpp-sdk-14.1.0/firebase_cpp_sdk_windows`). The log line `Found Firebase SDK version` means it
     is reused; a `firebase_cpp_sdk_windows_*.zip` download means the variable is missing (a shell started before it
     was set).
-  - Every worktree compiles its own copy of the workspace crates into the shared target (~100 MB each) and cargo
-    never prunes them: `CARGO_INCREMENTAL=0` in worktree runs (above) and the weekly scheduled task `dev-disk-gc`
-    (`~/.local/bin/dev-disk-gc.ps1`, `cargo sweep --time 7` on both targets) keep it bounded.
+  - Cargo never prunes its target: every worktree, feature set and `Cargo.lock` change adds new units (measured
+    2026-12-04: 171 copies of `sorarin-server` in two days). The daily scheduled task `dev-disk-gc`
+    (`~/.local/bin/dev-disk-gc.ps1` → `cargo-target-gc.ps1`) deletes only units no current build reaches (it walks
+    the fingerprint graph from the newest 3 builds of each workspace target, plus anything built in the last 24 h),
+    so the next build stays `Fresh`. Never use `cargo sweep` or `cargo clean` for space: cargo-sweep 0.8 cannot see
+    cargo 1.100's `build/<crate>/<hash>/` layout, and its `--time`/`--maxsize` go by last-access times this machine
+    does not record, so they delete dependencies in use.
   - A killed `flutter run`/`flutter test` leaves `%TEMP%\flutter_tools.*` (~260 MB each); `dev-disk-gc` removes those
     older than a day. Quit `flutter run` with `q` when you can.
   - After a PR merges, remove its worktree (above): a worktree left behind keeps its `app/build` too.
