@@ -13,6 +13,7 @@ import '../../../ui/voice/voice_ring.dart';
 import '../bloc/subscribe_cubit.dart';
 import '../data/play_store.dart';
 import '../data/subscription_repository.dart';
+
 import 'package:sora/core/widgets/edge_fade.dart';
 
 /// The four plans and the way to buy one (specs/024-subscription-tiers). Signed in without a paid plan it is the
@@ -28,12 +29,9 @@ class SubscribePage extends StatelessWidget {
     // Read here: a provider's create runs inside a child's initState, where an inherited lookup that listens throws.
     final language = Localizations.localeOf(context).languageCode;
     return BlocProvider(
-      create: (ctx) => SubscribeCubit(
-        ctx.read<SubscriptionRepository>(),
-        store,
-        onActive: ctx.read<AppCubit>().subscribed,
-        analytics: ctx.read<Analytics>(),
-      )..load(language: language),
+      create: (ctx) =>
+          SubscribeCubit(ctx.read<SubscriptionRepository>(), store, onActive: ctx.read<AppCubit>().subscribed, analytics: ctx.read<Analytics>())
+            ..load(language: language),
       child: _SubscribeView(embedded: embedded),
     );
   }
@@ -54,12 +52,9 @@ class _SubscribeView extends StatelessWidget {
           (false, _, null) => context.l10n.subscribeNote,
           (false, _, final options?) when !options.anyAvailable => context.l10n.subscribeProvidersUnavailable,
           // Play gives its own string; a computer shows the provider's price
-          (true, _, _) when cubit.hasStore =>
-            s.price == null ? context.l10n.subscribeNote : context.l10n.subscribeNoteWithPrice(s.price!),
-          (true, _, final options?) when s.price == null =>
-            context.l10n.subscribeNoteWithPrice(providerPrice(options, s.provider)),
-          (_, _, _) =>
-            s.price == null ? context.l10n.subscribeNote : context.l10n.subscribeNoteWithPrice(s.price!),
+          (true, _, _) when cubit.hasStore => s.price == null ? context.l10n.subscribeNote : context.l10n.subscribeNoteWithPrice(s.price!),
+          (true, _, final options?) when s.price == null => context.l10n.subscribeNoteWithPrice(providerPrice(options, s.provider)),
+          (_, _, _) => s.price == null ? context.l10n.subscribeNote : context.l10n.subscribeNoteWithPrice(s.price!),
         };
         final error = s.refusal != null
             ? userError(context.l10n, s.refusal!)
@@ -97,7 +92,8 @@ class _SubscribeView extends StatelessWidget {
                             const SizedBox(height: 24),
                             _Plans(options: s.options!, selected: s.tier, provider: s.provider, price: s.price, cubit: cubit),
                           ],
-                          if (cubit.canBuy && s.options != null) ...[
+                          // a computer's checkout providers; a phone pays through Play
+                          if (!cubit.hasStore && cubit.canBuy && s.options != null) ...[
                             const SizedBox(height: 16),
                             _Providers(options: s.options!, selected: s.provider, cubit: cubit),
                           ],
@@ -124,9 +120,7 @@ class _SubscribeView extends StatelessWidget {
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton(
-                              onPressed: s.busy || s.waiting
-                                  ? null
-                                  : () => unawaited(cubit.canBuy ? cubit.buy() : cubit.check()),
+                              onPressed: s.busy || s.waiting ? null : () => unawaited(cubit.canBuy ? cubit.buy() : cubit.check()),
                               child: Text(
                                 s.waiting
                                     ? context.l10n.subscribeWaitingButton
@@ -139,15 +133,8 @@ class _SubscribeView extends StatelessWidget {
                             ),
                           ),
                           if (cubit.hasStore)
-                            TextButton(
-                              onPressed: s.busy ? null : () => unawaited(cubit.restore()),
-                              child: Text(context.l10n.subscribeRestore),
-                            ),
-                          if (!embedded)
-                            TextButton(
-                              onPressed: () => unawaited(context.read<AppCubit>().signOut()),
-                              child: Text(context.l10n.subscribeSignOut),
-                            ),
+                            TextButton(onPressed: s.busy ? null : () => unawaited(cubit.restore()), child: Text(context.l10n.subscribeRestore)),
+                          if (!embedded) TextButton(onPressed: () => unawaited(context.read<AppCubit>().signOut()), child: Text(context.l10n.subscribeSignOut)),
                         ],
                       ),
                     ),
@@ -158,7 +145,10 @@ class _SubscribeView extends StatelessWidget {
           ),
         );
         return embedded
-            ? Scaffold(appBar: FadeAppBar(title: Text(context.l10n.planTitle)), body: body)
+            ? Scaffold(
+                appBar: FadeAppBar(title: Text(context.l10n.planTitle)),
+                body: body,
+              )
             : Scaffold(body: body);
       },
     );
@@ -185,9 +175,7 @@ class _Plans extends StatelessWidget {
   String _price(BuildContext context, TierOffer offer) {
     if (offer.free) return context.l10n.planFreePrice;
     if (cubit.hasStore) {
-      return offer.id == selected && price != null
-          ? price!
-          : NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD').format(offer.usd);
+      return offer.id == selected && price != null ? price! : NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD').format(offer.usd);
     }
     if (provider == 'dodo') {
       return NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD').format(offer.usd);
@@ -202,33 +190,40 @@ class _Plans extends StatelessWidget {
       final chosen = offer.id == selected;
       final now = offer.id == current;
       final t = Theme.of(context);
-      return InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: offer.free ? null : () => unawaited(cubit.selectTier(offer.id)),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: chosen ? t.colorScheme.primary : t.dividerColor, width: chosen ? 2 : 1),
-            color: chosen ? t.colorScheme.primaryContainer.withValues(alpha: 0.25) : null,
+      return Semantics(
+        selected: chosen,
+        button: !offer.free,
+        label: _name(context, offer),
+        child: Material(
+          color: chosen ? t.colorScheme.primaryContainer.withValues(alpha: 0.35) : t.colorScheme.surfaceContainer,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: chosen ? t.colorScheme.primary : Colors.transparent, width: 2),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_name(context, offer), style: t.textTheme.titleSmall),
-              const SizedBox(height: 4),
-              Text(
-                _price(context, offer),
-                style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: offer.free ? null : () => unawaited(cubit.selectTier(offer.id)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 16, 12, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // the badge carries the plan's name
+                  Image.asset('assets/plans/${offer.id}.png', height: 96, excludeFromSemantics: true),
+                  const SizedBox(height: 10),
+                  Text(
+                    _price(context, offer),
+                    style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (now) ...[
+                    const SizedBox(height: 4),
+                    Text(context.l10n.planCurrent, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary)),
+                  ],
+                ],
               ),
-              if (now) ...[
-                const SizedBox(height: 6),
-                Text(context.l10n.planCurrent, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.primary)),
-              ],
-            ],
+            ),
           ),
         ),
       );

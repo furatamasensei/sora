@@ -73,7 +73,13 @@ Future<void> pump(
 void main() {
   testWidgets('phone: the price from Play, subscribe and restore', (t) async {
     await pump(t, store: FakeStore());
-    expect(find.textContaining('Rp165.000'), findsOneWidget);
+    // Play's price in the note and on the chosen plan's card
+    expect(find.textContaining('Rp165.000'), findsWidgets);
+    expect(
+      find.byWidgetPredicate((w) => w is Image && '${(w.image as AssetImage).assetName}'.contains('plans/')),
+      findsNWidgets(4),
+      reason: 'a phone shows the plans too',
+    );
     expect(find.text('Berlangganan'), findsOneWidget);
     expect(find.text('Pulihkan pembelian'), findsOneWidget);
   });
@@ -87,12 +93,14 @@ void main() {
 
   testWidgets('the four plans, the current one marked, choosing one moves the button', (t) async {
     await pump(t, tier: 'pro', embedded: true);
+    // each card is its plan's badge, named for screen readers
+    Finder plan(String name) => find.byWidgetPredicate((w) => w is Semantics && w.properties.label == name);
     for (final name in ['Gratis', 'Pro', 'Max', 'Ultra']) {
-      expect(find.text(name), findsOneWidget, reason: name);
+      expect(plan(name), findsOneWidget, reason: name);
     }
     expect(find.text('Paket sekarang'), findsOneWidget, reason: 'only the current plan is marked');
     expect(find.text('Pilih paket ini'), findsOneWidget);
-    await t.tap(find.text('Ultra'));
+    await t.tap(plan('Ultra'));
     await t.pump();
     expect(find.text('Rp3.300.000'), findsOneWidget, reason: 'Xendit\'s price for Ultra');
   });

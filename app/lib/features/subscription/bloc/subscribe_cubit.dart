@@ -13,16 +13,7 @@ import '../data/subscription_repository.dart';
 enum SubscribeError { play, notActive, noneActive, noConnection, noPurchase, purchaseFailed, browser }
 
 class SubscribeState extends Equatable {
-  const SubscribeState({
-    this.price,
-    this.busy = false,
-    this.waiting = false,
-    this.error,
-    this.refusal,
-    this.options,
-    this.provider,
-    this.tier,
-  });
+  const SubscribeState({this.price, this.busy = false, this.waiting = false, this.error, this.refusal, this.options, this.provider, this.tier});
 
   /// Play's price in the buyer's currency for the selected plan; null until loaded (or on a computer).
   final String? price;
@@ -67,6 +58,7 @@ class SubscribeState extends Equatable {
   @override
   List<Object?> get props => [price, busy, waiting, error, refusal, options, provider, tier];
 }
+
 /// The subscribe screen: buy or restore on Android (`store`), or pick Xendit/Dodo, open their hosted checkout in
 /// the browser, and poll until the webhook activates the account on a computer.
 class SubscribeCubit extends Cubit<SubscribeState> {
@@ -107,18 +99,11 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   bool get hasStore => _store != null;
 
   /// An action starts: buttons off, the last reason cleared; the price, plans and choices stay.
-  SubscribeState get _busy =>
-      SubscribeState(price: state.price, options: state.options, provider: state.provider, tier: state.tier, busy: true);
+  SubscribeState get _busy => SubscribeState(price: state.price, options: state.options, provider: state.provider, tier: state.tier, busy: true);
 
   /// An action ended without opening the app: buttons back, with its reason (none when the buyer just closed it).
-  SubscribeState _idle({SubscribeError? error, ApiResponse? refusal}) => SubscribeState(
-    price: state.price,
-    options: state.options,
-    provider: state.provider,
-    tier: state.tier,
-    error: error,
-    refusal: refusal,
-  );
+  SubscribeState _idle({SubscribeError? error, ApiResponse? refusal}) =>
+      SubscribeState(price: state.price, options: state.options, provider: state.provider, tier: state.tier, error: error, refusal: refusal);
 
   static Future<bool> _openInBrowser(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
@@ -128,11 +113,12 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     _analytics.event('subscribe_view');
     // the page draws the last read at once (prefetched when the account was found locked), then refreshes it
     final cached = _repo.lastPayments.value;
-    if (_store == null && cached != null) {
+    if (cached != null) {
       final tier = cached.defaultTier()?.id;
       emit(SubscribeState(options: cached, provider: cached.defaultProvider(language), tier: tier));
     }
-    final options = _store == null ? await _repo.payments() : null;
+    // the plans come from the server on a phone too: only the chosen plan's price comes from Play
+    final options = await _repo.payments();
     if (isClosed) return;
     final shown = options ?? cached;
     final tier = shown?.defaultTier()?.id ?? 'pro';
@@ -206,6 +192,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     emit(SubscribeState(price: state.price, options: state.options, provider: state.provider, tier: state.tier, waiting: true));
     _startPolling();
   }
+
   void _startPolling() {
     _poll?.cancel();
     final deadline = DateTime.now().add(pollFor);

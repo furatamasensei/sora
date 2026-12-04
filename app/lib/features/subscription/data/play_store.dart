@@ -95,7 +95,9 @@ class PlayStore implements SubscriptionStore {
     await _load();
     final p = _products[productId];
     if (p == null) return false;
-    return _iap.buyNonConsumable(purchaseParam: PurchaseParam(productDetails: p, applicationUserName: accountId));
+    return _iap.buyNonConsumable(
+      purchaseParam: PurchaseParam(productDetails: p, applicationUserName: accountId),
+    );
   }
 
   @override

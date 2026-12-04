@@ -126,7 +126,13 @@ class ChatCubit extends Cubit<ChatState> {
   static String _kind(String mime) => mime == 'application/pdf' ? 'pdf' : mime.startsWith('audio/') ? 'audio' : 'file';
 
   void stop() => _bridge.stop();
-  void setVoice(bool on) => _bridge.voice(on);
+  /// Voice mode shows at once, not when the hub's `mode` event comes back (seconds while the mic starts): until then
+  /// Back would leave the app instead of ending voice mode. The hub's `mode` event still has the last word.
+  void setVoice(bool on) {
+    // the view ends voice mode when it goes away, which can be after the cubit closed
+    if (!isClosed) emit(state.copyWith(voice: on));
+    _bridge.voice(on);
+  }
   void speak(String text) => _bridge.speak(text);
   void newChat() => _bridge.newSession();
   void open(String id) => _bridge.open(id);

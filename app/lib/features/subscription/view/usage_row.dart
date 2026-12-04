@@ -52,18 +52,13 @@ class _UsageRowState extends State<UsageRow> {
                     Text(planName(context.l10n, q.tier), style: t.textTheme.bodyLarge),
                     const SizedBox(height: 4),
                     Text(
-                      q.dailyLeft == null
-                          ? context.l10n.planFreeUnlimited
-                          : context.l10n.planFreeLeft(q.dailyLeft!),
+                      q.dailyLeft == null ? context.l10n.planFreeUnlimited : context.l10n.planFreeLeft(q.dailyLeft!),
                       style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                     ),
                     if (q.bonus > 0)
                       Text(
                         context.l10n.referralBonusActive(q.bonus * 50),
-                        style: t.textTheme.bodySmall?.copyWith(
-                          color: t.colorScheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.primary, fontWeight: FontWeight.w600),
                       ),
                   ],
                 ),
@@ -92,11 +87,7 @@ class _UsageRowState extends State<UsageRow> {
                       Expanded(child: Text(context.l10n.subscribeUsage, style: t.textTheme.bodyLarge)),
                       Text(
                         '${q.percent}%',
-                        style: t.textTheme.titleMedium?.copyWith(
-                          color: tone,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                        style: t.textTheme.titleMedium?.copyWith(color: tone, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
                       ),
                     ],
                   ),
@@ -114,17 +105,11 @@ class _UsageRowState extends State<UsageRow> {
                     backgroundColor: t.colorScheme.surfaceContainerHighest,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    context.l10n.subscribeUsageRefill(date),
-                    style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                  ),
+                  Text(context.l10n.subscribeUsageRefill(date), style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
                   if (q.bonus > 0)
                     Text(
                       context.l10n.referralBonusActive(q.bonus * 50),
-                      style: t.textTheme.bodySmall?.copyWith(
-                        color: t.colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.primary, fontWeight: FontWeight.w600),
                     ),
                 ],
               ),

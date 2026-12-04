@@ -149,6 +149,26 @@ void main() {
     expect(opened, 0);
   });
 
+  test('a phone reads the four plans from the server too (the plan page was empty without them)', () async {
+    const plans = [
+      TierOffer(id: 'free', usd: 0, idr: 0, play: ''),
+      TierOffer(id: 'pro', usd: 10, idr: 165000, play: storeProductPro),
+    ];
+    final options = PaymentOptions(
+      active: false,
+      source: null,
+      xendit: const PaymentMethod(available: true, priceIdr: 165000),
+      dodo: const PaymentMethod(available: true, priceUsd: 10),
+      packs: const [],
+      tiers: plans,
+    );
+    when(() => repo.payments()).thenAnswer((_) async => options);
+    final c = cubit();
+    await c.load();
+    expect(c.state.options?.tiers, plans);
+    expect(c.state.tier, 'pro');
+  });
+
   test('desktop: a computer preselects Xendit in Indonesian and Dodo otherwise', () async {
     final options = providers();
     when(() => repo.payments()).thenAnswer((_) async => options);

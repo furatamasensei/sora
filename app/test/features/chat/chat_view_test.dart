@@ -535,6 +535,9 @@ void main() {
     await t.pump(const Duration(seconds: 1)); // the theme's page transition, closing
     expect(find.text('Kenali suaramu?'), findsNothing);
     expect((await SharedPreferences.getInstance()).getBool('voice_offered'), isTrue);
+    expect(cubit.state.voice, isTrue, reason: '"Later" still starts voice mode');
+    cubit.setVoice(false);
+    await t.pump();
 
     // voice mode again: it is not offered a second time
     await t.tap(find.byTooltip('Mode suara'));

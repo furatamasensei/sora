@@ -133,6 +133,16 @@ void main() {
     expect(cubit.state.messages.last.text, contains('Coba kirim lagi'));
   });
 
+  test('asking for voice mode shows it at once, so Back ends it even before the hub answers; a refusal turns it off', () async {
+    cubit.setVoice(true);
+    expect(cubit.state.voice, isTrue, reason: 'no wait for the mode event from the hub');
+    events.add(ev('mode', text: 'text')); // the hub could not start it
+    await flush();
+    expect(cubit.state.voice, isFalse);
+    cubit.setVoice(false);
+    expect(cubit.state.voice, isFalse);
+  });
+
   test('voice mode follows the hub, and a spoken turn joins the conversation', () async {
     cubit.setVoice(true);
     expect(bridge.calls, ['voice:true']);

@@ -23,14 +23,7 @@ class CreditsState extends Equatable {
   /// The server's refusal, shown in the app's language.
   final ApiResponse? refusal;
 
-  CreditsState copyWith({
-    PaymentOptions? options,
-    int? selected,
-    Checkout? order,
-    CreditStatus? status,
-    bool? busy,
-    ApiResponse? refusal,
-  }) => CreditsState(
+  CreditsState copyWith({PaymentOptions? options, int? selected, Checkout? order, CreditStatus? status, bool? busy, ApiResponse? refusal}) => CreditsState(
     options: options ?? this.options,
     selected: selected ?? this.selected,
     order: order ?? this.order,
@@ -44,15 +37,8 @@ class CreditsState extends Equatable {
 }
 
 class CreditsCubit extends Cubit<CreditsState> {
-  CreditsCubit(
-    this._repo, {
-    this._analytics = const NoAnalytics(),
-    this.onPaid,
-    this.pollEvery = const Duration(seconds: 3),
-  }) : super(CreditsState(
-         options: _repo.lastPayments.value,
-         selected: _repo.lastPayments.value?.packs.firstOrNull?.idr,
-       ));
+  CreditsCubit(this._repo, {this._analytics = const NoAnalytics(), this.onPaid, this.pollEvery = const Duration(seconds: 3)})
+    : super(CreditsState(options: _repo.lastPayments.value, selected: _repo.lastPayments.value?.packs.firstOrNull?.idr));
 
   final SubscriptionRepository _repo;
   final Analytics _analytics;
@@ -89,12 +75,14 @@ class CreditsCubit extends Cubit<CreditsState> {
       return;
     }
     if (isClosed) return;
-    emit(CreditsState(
-      options: state.options,
-      selected: idr,
-      order: order,
-      status: const CreditStatus(status: 'menunggu'),
-    ));
+    emit(
+      CreditsState(
+        options: state.options,
+        selected: idr,
+        order: order,
+        status: const CreditStatus(status: 'menunggu'),
+      ),
+    );
     _startPolling();
   }
 
@@ -108,7 +96,11 @@ class CreditsCubit extends Cubit<CreditsState> {
       }
       if (order!.expires != null && DateTime.now().isAfter(order.expires!)) {
         timer.cancel();
-        emit(state.copyWith(status: CreditStatus(status: 'kedaluwarsa', qr: state.order?.qr)));
+        emit(
+          state.copyWith(
+            status: CreditStatus(status: 'kedaluwarsa', qr: state.order?.qr),
+          ),
+        );
         return;
       }
       final status = await _repo.credit(order.id!);
@@ -120,7 +112,11 @@ class CreditsCubit extends Cubit<CreditsState> {
       emit(state.copyWith(status: status, busy: false));
       if (!status.paid && !status.expired && order.expires != null && DateTime.now().isAfter(order.expires!)) {
         timer.cancel();
-        emit(state.copyWith(status: CreditStatus(status: 'kedaluwarsa', qr: status.qr)));
+        emit(
+          state.copyWith(
+            status: CreditStatus(status: 'kedaluwarsa', qr: status.qr),
+          ),
+        );
         return;
       }
       if (status.paid) {

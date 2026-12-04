@@ -122,6 +122,7 @@ flutter:
     - assets/wake/
     - assets/integrations/
     - assets/referral.png
+    - assets/plans/
   fonts:
     - family: Inter
       fonts:
