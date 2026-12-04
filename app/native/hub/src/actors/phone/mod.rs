@@ -82,7 +82,13 @@ pub fn start() {
     let (cmd_tx, cmd_rx) = channel::<Cmd>();
     let send_tx = cmd_tx.clone();
     let (tool_tx, tool_rx) = channel();
-    let _ = TOOL_TX.set(Mutex::new(tool_tx));
+    // a Dart hot restart runs start() again in the same process: the new brain gets the tool results
+    match TOOL_TX.get() {
+        Some(t) => *t.lock().unwrap_or_else(|e| e.into_inner()) = tool_tx,
+        None => {
+            let _ = TOOL_TX.set(Mutex::new(tool_tx));
+        }
+    }
     std::thread::spawn(|| match Tract::load(MODEL) {
         Ok(t) => {
             let _ = MODEL_READY.set(Mutex::new(t));
@@ -285,7 +291,17 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     let mut owner_until: Option<Instant> = None;
     let mut typed: Option<String> = None;
     loop {
-        while let Ok(c) = cmd_rx.try_recv() {
+        loop {
+            let c = match cmd_rx.try_recv() {
+                Ok(c) => c,
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                // the app's side is gone (a Dart hot restart restarts the hub's tasks, not this thread): end, closing
+                // the mic, or every restart left another brain listening on its own mic beside the new one
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    log("Sora di HP: aplikasi dimulai ulang, otak lama berhenti");
+                    return Ok(());
+                }
+            };
             match c {
                 Cmd::StartEnroll => enroll = Some(vec![]),
                 Cmd::Typed(t) => typed = Some(t),
