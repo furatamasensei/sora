@@ -4143,6 +4143,8 @@
   },
   "planPerMonth": "/month",
   "@planPerMonth": {"description": "Plan page: after a monthly price"},
+  "planHeadline": "Grow with Sora",
+  "@planHeadline": {"description": "Plan page title above the plan cards"},
   "planFreeTagline": "Meet Sora",
   "@planFreeTagline": {"description": "Plan page card text"},
   "planProTagline": "Sora for every day",

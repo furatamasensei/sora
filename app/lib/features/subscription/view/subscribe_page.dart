@@ -51,7 +51,7 @@ class _SubscribeView extends StatelessWidget {
         final note = switch ((cubit.canBuy, s.waiting, s.options)) {
           (_, true, _) => context.l10n.subscribeWaiting,
           // the cards show every price
-          (_, _, final options?) when options.tiers.isNotEmpty && options.anyAvailable => context.l10n.subscribeNote,
+          (_, _, final options?) when options.tiers.isNotEmpty && options.anyAvailable => context.l10n.planHeadline,
           (false, _, null) => context.l10n.subscribeNote,
           (false, _, final options?) when !options.anyAvailable => context.l10n.subscribeProvidersUnavailable,
           // Play gives its own string; a computer shows the provider's price
@@ -91,7 +91,12 @@ class _SubscribeView extends StatelessWidget {
                             Text('Sora', style: t.headlineSmall),
                             const SizedBox(height: 12),
                           ],
-                          Text(note, style: t.bodyLarge, textAlign: TextAlign.center),
+                          // above the cards a short title; otherwise the longer note
+                          Text(
+                            note,
+                            style: cards && !s.waiting ? t.headlineSmall?.copyWith(fontWeight: FontWeight.w600) : t.bodyLarge,
+                            textAlign: TextAlign.center,
+                          ),
                           if (s.options != null && s.options!.tiers.isNotEmpty) ...[
                             const SizedBox(height: 24),
                             _Plans(options: s.options!, provider: s.provider, prices: s.prices, busy: s.busy || s.waiting, cubit: cubit),
