@@ -1008,5 +1008,12 @@
   "authDeleteAccountBody": "メモ、記憶、チャット、設定、オートメーション、保存したファイルがSoraのサーバーからすぐに消去され、SoraのGoogleへのアクセスも取り消されます。元に戻せません。確認のため {word} と入力してください。",
   "authDeleteAccountWord": "削除",
   "authDeleteAccountMismatch": "入力が一致しません。何も削除されていません。",
-  "authDeleteAccountCancelFirst": "先にサブスクリプションを解約してから、アカウントを削除してください。"
+  "authDeleteAccountCancelFirst": "先にサブスクリプションを解約してから、アカウントを削除してください。",
+  "settingsNotifyLabel": "リマインダー",
+  "settingsNotifyTodo": "タスクのリマインダー",
+  "settingsNotifyDebts": "貸し借りのリマインダー",
+  "settingsNotifyMorning": "朝のリマインド時刻",
+  "settingsNotifyMorningSubtitle": "時刻のないタスクと期日の貸し借りに使います",
+  "settingsNotifyQuiet": "控えめなリマインダー",
+  "settingsNotifyQuietSubtitle": "音やポップアップなしで通知欄に表示します"
 }

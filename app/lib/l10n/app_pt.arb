@@ -1008,5 +1008,12 @@
   "authDeleteAccountBody": "Suas notas, memória, conversas, configurações, automações e arquivos salvos são apagados do servidor da Sora na hora, e o acesso da Sora ao Google é revogado. Não dá para desfazer. Digite {word} para confirmar.",
   "authDeleteAccountWord": "EXCLUIR",
   "authDeleteAccountMismatch": "A palavra não confere; nada foi excluído.",
-  "authDeleteAccountCancelFirst": "Cancele sua assinatura primeiro e depois exclua a conta."
+  "authDeleteAccountCancelFirst": "Cancele sua assinatura primeiro e depois exclua a conta.",
+  "settingsNotifyLabel": "Lembretes",
+  "settingsNotifyTodo": "Lembretes de tarefas",
+  "settingsNotifyDebts": "Lembretes de dívidas",
+  "settingsNotifyMorning": "Horário do lembrete da manhã",
+  "settingsNotifyMorningSubtitle": "Para tarefas sem horário e dívidas que vencem",
+  "settingsNotifyQuiet": "Lembretes silenciosos",
+  "settingsNotifyQuietSubtitle": "Sem som nem pop-up; ficam na barra de notificações"
 }

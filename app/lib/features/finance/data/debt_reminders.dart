@@ -14,13 +14,14 @@ export 'debt_reminders_platform.dart' show DebtReminders;
 
 typedef Reminder = ({int id, DateTime when, String title, String body});
 
-/// What to schedule at `now` (local time): one per open debt due today or later, at 08:00 that day; a debt due today
-/// after 08:00 one minute from now (still today). Pure, so it is tested without a phone.
+/// What to schedule at `now` (local time): one per open debt due later, at [morning] on its day. A morning already
+/// past is not said again (a reload used to re-fire it every time). Pure, so it is tested without a phone.
 List<Reminder> planReminders(
   Map<String, Debt> debts,
   DateTime now, {
   AppLocalizations? l10n,
   String Function(num)? money,
+  Duration morning = const Duration(hours: 8),
 }) {
   final texts = l10n ?? lookupAppLocalizations(const Locale('id'));
   final amount = money ?? rupiah;
@@ -31,8 +32,8 @@ List<Reminder> planReminders(
     if (d.settled || due == null) continue;
     final day = DateTime(due.year, due.month, due.day);
     if (day.isBefore(today)) continue;
-    var when = day.add(const Duration(hours: 8));
-    if (!when.isAfter(now)) when = now.add(const Duration(minutes: 1));
+    final when = day.add(morning);
+    if (!when.isAfter(now)) continue;
     out.add((
       id: _id(id),
       when: when,

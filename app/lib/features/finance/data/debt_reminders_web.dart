@@ -5,4 +5,6 @@ class DebtReminders {
   DebtReminders._();
 
   static Future<void> sync(Map<String, Debt> debts) async {}
+
+  static Future<void> resync() async {}
 }

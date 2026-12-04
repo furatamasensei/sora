@@ -4605,5 +4605,33 @@
   "@authDeleteAccountBody": {"description": "Delete-account dialog body", "placeholders": {"word": {"type": "String"}}},
   "authDeleteAccountWord": "DELETE",
   "authDeleteAccountMismatch": "The word did not match; nothing was deleted.",
-  "authDeleteAccountCancelFirst": "Cancel your subscription first, then delete the account."
+  "authDeleteAccountCancelFirst": "Cancel your subscription first, then delete the account.",
+  "settingsNotifyLabel": "Reminders",
+  "@settingsNotifyLabel": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyTodo": "To-do reminders",
+  "@settingsNotifyTodo": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyDebts": "Debt reminders",
+  "@settingsNotifyDebts": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyMorning": "Morning reminder time",
+  "@settingsNotifyMorning": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyMorningSubtitle": "For to-dos without a time and debts that fall due",
+  "@settingsNotifyMorningSubtitle": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyQuiet": "Quiet reminders",
+  "@settingsNotifyQuiet": {
+    "description": "Settings: reminder notifications"
+  },
+  "settingsNotifyQuietSubtitle": "No sound or pop-up; they wait in the notification shade",
+  "@settingsNotifyQuietSubtitle": {
+    "description": "Settings: reminder notifications"
+  }
 }

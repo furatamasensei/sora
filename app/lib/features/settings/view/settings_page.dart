@@ -31,6 +31,9 @@ import '../../subscription/view/usage_row.dart';
 import 'widgets/memory_switch_tile.dart';
 
 import 'package:sora/core/widgets/edge_fade.dart';
+import '../../finance/data/debt_reminders.dart' show DebtReminders;
+import '../../reminders/data/notification_prefs.dart';
+import '../../reminders/data/todo_reminders.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -187,6 +190,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                   ],
                 ),
+                if (isAndroid) const _RemindersCard(),
                 GroupCard(children: const [_ThemeRow(), LanguageRow()]),
                 GroupCard(
                   children: [
@@ -410,4 +414,62 @@ class _DefaultAssistantRowState extends State<_DefaultAssistantRow> {
     trailing: _held == true ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary) : const Icon(TablerIcons.chevronRight),
     onTap: openAssistantSettings,
   );
+}
+
+/// The phone's reminder notifications: each kind on or off, the morning hour, and quiet or not. A change reschedules
+/// at once.
+class _RemindersCard extends StatefulWidget {
+  const _RemindersCard();
+
+  @override
+  State<_RemindersCard> createState() => _RemindersCardState();
+}
+
+class _RemindersCardState extends State<_RemindersCard> {
+  void _changed(void Function() write) {
+    setState(write);
+    unawaited(TodoReminders.resync());
+    unawaited(DebtReminders.resync());
+  }
+
+  Future<void> _pickMorning() async {
+    final t = await showTimePicker(context: context, initialTime: NotificationPrefs.morning);
+    if (t != null && mounted) _changed(() => NotificationPrefs.morning = t);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return GroupCard(
+      label: l.settingsNotifyLabel,
+      children: [
+        SwitchListTile(
+          secondary: const Icon(TablerIcons.checklist),
+          title: Text(l.settingsNotifyTodo),
+          value: NotificationPrefs.todo,
+          onChanged: (on) => _changed(() => NotificationPrefs.todo = on),
+        ),
+        SwitchListTile(
+          secondary: const Icon(TablerIcons.cash),
+          title: Text(l.settingsNotifyDebts),
+          value: NotificationPrefs.debts,
+          onChanged: (on) => _changed(() => NotificationPrefs.debts = on),
+        ),
+        ListTile(
+          leading: const Icon(TablerIcons.sunrise),
+          title: Text(l.settingsNotifyMorning),
+          subtitle: Text(l.settingsNotifyMorningSubtitle),
+          trailing: Text(NotificationPrefs.morning.format(context)),
+          onTap: _pickMorning,
+        ),
+        SwitchListTile(
+          secondary: const Icon(TablerIcons.bellOff),
+          title: Text(l.settingsNotifyQuiet),
+          subtitle: Text(l.settingsNotifyQuietSubtitle),
+          value: NotificationPrefs.quiet,
+          onChanged: (on) => _changed(() => NotificationPrefs.quiet = on),
+        ),
+      ],
+    );
+  }
 }
