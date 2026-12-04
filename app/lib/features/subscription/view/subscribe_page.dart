@@ -48,17 +48,6 @@ class _SubscribeView extends StatelessWidget {
     return BlocBuilder<SubscribeCubit, SubscribeState>(
       builder: (context, s) {
         final cubit = context.read<SubscribeCubit>();
-        final note = switch ((cubit.canBuy, s.waiting, s.options)) {
-          (_, true, _) => context.l10n.subscribeWaiting,
-          // the cards show every price
-          (_, _, final options?) when options.tiers.isNotEmpty && options.anyAvailable => context.l10n.planHeadline,
-          (false, _, null) => context.l10n.subscribeNote,
-          (false, _, final options?) when !options.anyAvailable => context.l10n.subscribeProvidersUnavailable,
-          // Play gives its own string; a computer shows the provider's price
-          (true, _, _) when cubit.hasStore => s.price == null ? context.l10n.subscribeNote : context.l10n.subscribeNoteWithPrice(s.price!),
-          (true, _, final options?) when s.price == null => context.l10n.subscribeNoteWithPrice(providerPrice(options, s.provider)),
-          (_, _, _) => s.price == null ? context.l10n.subscribeNote : context.l10n.subscribeNoteWithPrice(s.price!),
-        };
         final error = s.refusal != null
             ? userError(context.l10n, s.refusal!)
             : switch (s.error) {
@@ -91,16 +80,17 @@ class _SubscribeView extends StatelessWidget {
                             Text('Sora', style: t.headlineSmall),
                             const SizedBox(height: 12),
                           ],
-                          // above the cards a short title; otherwise the longer note
                           Text(
-                            note,
-                            style: cards && !s.waiting ? t.headlineSmall?.copyWith(fontWeight: FontWeight.w600) : t.bodyLarge,
+                            context.l10n.planHeadline,
+                            style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
                             textAlign: TextAlign.center,
                           ),
-                          if (s.options != null && s.options!.tiers.isNotEmpty) ...[
-                            const SizedBox(height: 24),
-                            _Plans(options: s.options!, provider: s.provider, prices: s.prices, busy: s.busy || s.waiting, cubit: cubit),
-                          ],
+                          const SizedBox(height: 24),
+                          // while the plans load, their room is kept: nothing below jumps when the cards arrive
+                          if (cards)
+                            _Plans(options: s.options!, provider: s.provider, prices: s.prices, busy: s.busy || s.waiting, cubit: cubit)
+                          else if (s.options == null)
+                            SizedBox(height: _Plans.height(context) + _Plans.dots),
                           // a computer's checkout providers; a phone pays through Play
                           if (!cubit.hasStore && cubit.canBuy && s.options != null) ...[
                             const SizedBox(height: 16),
@@ -175,6 +165,12 @@ class _Plans extends StatefulWidget {
   final Map<String, String> prices;
   final bool busy;
   final SubscribeCubit cubit;
+
+  /// The carousel's one fixed height (a carousel cannot size to its tallest card); a large text size scrolls inside.
+  static double height(BuildContext context) => 300 + 260 * MediaQuery.textScalerOf(context).scale(16) / 16;
+
+  /// The dots under it, with their gap.
+  static const dots = 18.0;
 
   @override
   State<_Plans> createState() => _PlansState();
@@ -256,20 +252,18 @@ class _PlansState extends State<_Plans> {
           ),
         ),
     ];
-    // a page has one fixed height (a carousel cannot size to its tallest card); a large text size scrolls inside
-    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
     return Column(
       children: [
         // the carousel runs edge to edge, past the page's 24 dp side padding, so the next card peeks in uncut
         CustomSingleChildLayout(
-          delegate: _Bleed(side: 24, height: 300 + 260 * scale),
+          delegate: _Bleed(side: 24, height: _Plans.height(context)),
           child: PageView(
             controller: _pages,
             onPageChanged: (i) => setState(() => _page = i),
             children: [for (final c in cards) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: c)],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: _Plans.dots - 6),
         // where the carousel is: one dot per card
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
