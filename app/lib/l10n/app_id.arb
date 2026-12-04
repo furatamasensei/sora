@@ -900,7 +900,7 @@
   "planProF1": "Kuota bulanan penuh",
   "planProF2": "Otomasi yang berjalan terjadwal",
   "planProF3": "Gmail, Calendar, Drive, Docs dan Sheets",
-  "planMaxF1": "10× (Max) atau 20× (Ultra) kuota Pro",
+  "planMaxF1": "{max}× (Max) atau {ultra}× (Ultra) kuota Pro",
   "planMaxF2": "Pilih model yang lebih kuat",
   "planMaxF3": "Untuk pemakaian berat setiap hari",
   "planFreePrice": "Rp0",

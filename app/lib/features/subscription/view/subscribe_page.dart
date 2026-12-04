@@ -158,7 +158,7 @@ class _SubscribeView extends StatelessWidget {
   }
 }
 
-/// The plans as a carousel of cards, as on a pricing page: Free, Pro, and Max/Ultra on one card with a 10× / 20×
+/// The plans as a carousel of cards, as on a pricing page: Free, Pro, and Max/Ultra on one card with a quota-multiple
 /// switch. Swiping only browses; each card's own button buys its plan.
 class _Plans extends StatefulWidget {
   const _Plans({required this.options, required this.provider, required this.prices, required this.busy, required this.cubit});
@@ -179,6 +179,13 @@ class _Plans extends StatefulWidget {
 }
 
 class _PlansState extends State<_Plans> {
+  /// How many times Pro's quota [tier] carries: the server sizes a quota by price, so it is the price ratio.
+  static String _times(PaymentOptions o, String tier) {
+    final pro = o.offer('pro')?.usd ?? 0;
+    final it = o.offer(tier)?.usd ?? 0;
+    return pro > 0 ? (it / pro).round().toString() : '';
+  }
+
   /// The Max/Ultra card's switch.
   late String _big = widget.options.tier == 'ultra' ? 'ultra' : 'max';
   late final PageController _pages = PageController(viewportFraction: 0.86, initialPage: _start);
@@ -241,13 +248,13 @@ class _PlansState extends State<_Plans> {
           title: l.planMaxUltraTitle,
           tagline: l.planMaxUltraTagline,
           heading: l.planEverythingPro,
-          features: [l.planMaxF1, l.planMaxF2, l.planMaxF3],
-          // the switch between the two big plans: 10× is Max, 20× Ultra
+          features: [l.planMaxF1(_times(o, 'max'), _times(o, 'ultra')), l.planMaxF2, l.planMaxF3],
+          // the switch between the two big plans, named by how many times Pro's quota each carries
           toggle: SegmentedButton<String>(
             showSelectedIcon: false,
             segments: [
-              if (o.offer('max') != null) const ButtonSegment(value: 'max', label: Text('10×')),
-              if (o.offer('ultra') != null) const ButtonSegment(value: 'ultra', label: Text('20×')),
+              if (o.offer('max') != null) ButtonSegment(value: 'max', label: Text('${_times(o, 'max')}×')),
+              if (o.offer('ultra') != null) ButtonSegment(value: 'ultra', label: Text('${_times(o, 'ultra')}×')),
             ],
             selected: {_big},
             onSelectionChanged: (v) => setState(() => _big = v.first),

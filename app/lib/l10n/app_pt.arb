@@ -900,7 +900,7 @@
   "planProF1": "Cota mensal completa",
   "planProF2": "Automações que rodam no horário",
   "planProF3": "Gmail, Agenda, Drive, Docs e Planilhas",
-  "planMaxF1": "10× (Max) ou 20× (Ultra) a cota do Pro",
+  "planMaxF1": "{max}× (Max) ou {ultra}× (Ultra) a cota do Pro",
   "planMaxF2": "Escolha um modelo mais forte",
   "planMaxF3": "Feito para uso intenso todo dia",
   "planFreePrice": "Rp0",

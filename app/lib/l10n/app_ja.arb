@@ -900,7 +900,7 @@
   "planProF1": "毎月のフル枠",
   "planProF2": "スケジュールで動く自動化",
   "planProF3": "Gmail、カレンダー、ドライブ、ドキュメント、スプレッドシート",
-  "planMaxF1": "Proの10倍(Max)または20倍(Ultra)の枠",
+  "planMaxF1": "Proの{max}倍(Max)または{ultra}倍(Ultra)の枠",
   "planMaxF2": "より強いモデルを選べる",
   "planMaxF3": "毎日たくさん使う人向け",
   "planFreePrice": "Rp0",
