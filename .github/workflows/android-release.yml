@@ -1,7 +1,6 @@
 # Builds the signed release bundle and uploads it to Play internal testing. Runs on every change under app/ that
-# lands on main: the bundle carries the pubspec's version name and the first versionCode no tag holds (Play refuses
-# one it has already seen), and the GitHub Release step tags it (v1.0.0+9). Rerun a failed release with
-# workflow_dispatch on main.
+# lands on main: the bundle carries the pubspec's version name and a unique versionCode, and the GitHub Release step
+# tags it (v1.0.0+<build>). Rerun a failed release with workflow_dispatch on main.
 # Runs on main, never on a tag: a cache saved by a tag run is visible to that tag only, so every release missed.
 name: android-release
 
@@ -33,11 +32,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v$(sed -n 's/^version: *//p' app/pubspec.yaml)"
-          case "$tag" in *+*) ;; *) tag="$tag+1" ;; esac
-          # a versionCode Play has already seen is refused: take the first free one, so a merge needs no bump
+          version="$(sed -n 's/^version: *//p' app/pubspec.yaml)"
+          case "$version" in *+*) ;; *) version="$version+1" ;; esac
+          version_name="${version%+*}"
+          build="${version##*+}"
+          [[ "$build" =~ ^[0-9]+$ ]] || { echo "Invalid pubspec build number: $build" >&2; exit 1; }
+
+          # Play can consume a code without a Git tag, so use the unique run/attempt as the versionCode baseline.
+          (( GITHUB_RUN_ATTEMPT < 1000 )) || { echo "Too many attempts for a unique Android versionCode" >&2; exit 1; }
+          run_build=$(( GITHUB_RUN_NUMBER * 1000 + GITHUB_RUN_ATTEMPT ))
+          if (( run_build > build )); then build="$run_build"; fi
+          (( build <= 2100000000 )) || { echo "Android versionCode exceeds Play's limit: $build" >&2; exit 1; }
+
+          tag="v$version_name+$build"
+          # Keep tags unique too, including when a release version was manually tagged.
           while gh api "repos/${{ github.repository }}/git/ref/tags/$tag" >/dev/null 2>&1; do
-            tag="${tag%+*}+$(( ${tag##*+} + 1 ))"
+            build=$(( build + 1 ))
+            (( build <= 2100000000 )) || { echo "Android versionCode exceeds Play's limit: $build" >&2; exit 1; }
+            tag="v$version_name+$build"
           done
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "build=${tag##*+}" >> "$GITHUB_OUTPUT"
