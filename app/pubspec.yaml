@@ -121,6 +121,7 @@ flutter:
     - assets/onboarding/pt/
     - assets/wake/
     - assets/integrations/
+    - assets/referral.png
   fonts:
     - family: Inter
       fonts:

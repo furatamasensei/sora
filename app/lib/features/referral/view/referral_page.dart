@@ -194,13 +194,7 @@ class _Hero extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(color: on.withValues(alpha: 0.12), shape: BoxShape.circle),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Icon(TablerIcons.gift, color: on, size: 28),
-              ),
-            ),
+            Image.asset('assets/referral.png', width: 88, height: 88, excludeFromSemantics: true),
             const SizedBox(height: 16),
             Text(
               l.referralHeadline,
