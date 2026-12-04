@@ -1,21 +1,19 @@
 // The account's free-text notes on the Sorarin server (`/memos`; Sora's `catatan` writes the same). Reads come from
 // memory (prefetched at sign-in), then the disk cache, then the network; each note is saved on its own.
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
-
-import 'package:path_provider/path_provider.dart';
 
 import '../../../core/network/api_client.dart';
 import 'memo.dart';
+import 'note_images.dart';
 import 'note_markdown.dart';
 
 class NotesRepository {
-  NotesRepository(this._api, {Future<Directory> Function()? pendingDir, Duration Function(int attempt)? retryAfter})
-    : _pendingDir = pendingDir ?? (() async => Directory('${(await getApplicationSupportDirectory()).path}/note_images')),
+  NotesRepository(this._api, {NoteImages? images, Duration Function(int attempt)? retryAfter})
+    : _pending = images ?? createNoteImages(),
       _retryAfter = retryAfter ?? ((n) => Duration(seconds: (2 << n.clamp(0, 5)))); // 2 s doubling, at most ~1 min
   final ApiClient _api;
-  final Future<Directory> Function() _pendingDir;
+  final NoteImages _pending;
   final Duration Function(int attempt) _retryAfter;
   Memos? _memory;
 
@@ -82,10 +80,8 @@ class NotesRepository {
     final src = 'local:$key';
     remember(src, bytes);
     unawaited(() async {
-      final f = File('${(await _pendingDir()).path}/$key.$ext');
-      await f.create(recursive: true);
-      await f.writeAsBytes(bytes);
-      await _upload(f);
+      await _pending.keep(key, ext, bytes);
+      await _upload('$key.$ext', bytes);
     }());
     return src;
   }
@@ -101,31 +97,26 @@ class NotesRepository {
   /// Best effort: no app folder (a test, a failing platform) only means nothing is waiting.
   Future<void> _resumeUploads() async {
     try {
-      final dir = await _pendingDir();
-      if (!await dir.exists()) return;
-      await for (final f in dir.list()) {
-        if (f is File) unawaited(_upload(f));
+      for (final w in await _pending.waiting()) {
+        unawaited(_upload(w.name, w.bytes));
       }
     } catch (_) {}
   }
 
-  Future<void> _upload(File f) async {
-    final file = f.uri.pathSegments.last;
+  Future<void> _upload(String file, Uint8List bytes) async {
     final key = file.split('.').first;
     if (!_uploading.add(key)) return;
-    // the bytes already shown when they are in memory: a new copy would make the image decode (and blink) again
-    final bytes = await _images['local:$key'] ?? await f.readAsBytes();
     final mime = imageMimes[file.split('.').last] ?? 'application/octet-stream';
     for (var attempt = 0; ; attempt++) {
       if (_dropped.remove(key)) {
         _uploading.remove(key);
-        await f.delete();
+        await _pending.remove(file);
         return;
       }
       final id = await uploadImage(file, mime, bytes);
       if (id != null && _dropped.remove(key)) {
         _uploading.remove(key);
-        await f.delete();
+        await _pending.remove(file);
         return _deleteImage(id);
       }
       if (id != null) {
@@ -133,7 +124,7 @@ class NotesRepository {
         remember(att, bytes);
         _done[local] = att;
         _uploading.remove(key);
-        await f.delete();
+        await _pending.remove(file);
         // notes already saved with the placeholder, then the open editor
         for (final e in {...?_memory}.entries) {
           if (e.value.body.contains(local)) await save(e.key, e.value);
@@ -192,10 +183,8 @@ class NotesRepository {
 
   /// A `local:` image after a restart: its file still waiting to upload.
   Future<Uint8List?> _pendingBytes(String key) async {
-    final dir = await _pendingDir();
-    if (!await dir.exists()) return null;
-    await for (final f in dir.list()) {
-      if (f is File && f.uri.pathSegments.last.startsWith('$key.')) return f.readAsBytes();
+    for (final w in await _pending.waiting()) {
+      if (w.name.startsWith('$key.')) return w.bytes;
     }
     return null;
   }

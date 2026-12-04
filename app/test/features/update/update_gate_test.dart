@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/update/app_updater.dart';
+import 'package:sora/features/update/play_updater_platform.dart';
 import 'package:sora/features/update/update_gate.dart';
 
 class FakeUpdater implements AppUpdater {

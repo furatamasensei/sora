@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../core/prefs.dart';
 
 /// The app's languages, each named in itself (shown as is in every language). `pt` is Brazilian Portuguese.
 const appLanguages = {
@@ -12,28 +12,23 @@ const appLanguages = {
 };
 
 /// The language the user picked, or null for the device's (Flutter then falls back to English when unsupported).
-/// Kept per device next to the theme, in ~/esp32-checker/locale.
+/// Kept per device next to the theme: a file on the phone and the computer, the page's storage in a browser.
 class LocaleCubit extends Cubit<Locale?> {
-  LocaleCubit({File? file})
-    : _file =
-          file ??
-          File('${Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '.'}/esp32-checker/locale'),
+  LocaleCubit({String? Function()? read, void Function(String)? write})
+    : _read = read ?? (() => readPref('locale')),
+      _write = write ?? ((code) => writePref('locale', code)),
       super(null) {
-    try {
-      final code = _file.readAsStringSync().trim();
-      if (appLanguages.containsKey(code)) emit(Locale(code));
-    } catch (_) {} // no file yet (or unreadable): the device's
+    final code = _read()?.trim() ?? '';
+    if (appLanguages.containsKey(code)) emit(Locale(code));
   }
 
-  final File _file;
+  final String? Function() _read;
+  final void Function(String) _write;
 
   /// [code] one of [appLanguages], or null for the device's language.
   void set(String? code) {
     if (code != null && !appLanguages.containsKey(code)) return;
     emit(code == null ? null : Locale(code));
-    try {
-      _file.parent.createSync(recursive: true);
-      _file.writeAsStringSync(code ?? '');
-    } catch (_) {}
+    _write(code ?? '');
   }
 }

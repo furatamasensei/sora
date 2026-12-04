@@ -13,6 +13,7 @@ import 'package:sora/features/desktop/view/desktop_settings.dart';
 import 'package:sora/src/bindings/bindings.dart';
 
 import 'engine_texts.dart';
+import 'sora_view_native.dart';
 
 /// A computer's capabilities from the hub's enumeration; no OS permission dialogs here (macOS asks by itself the
 /// first time the mic or camera opens).
@@ -44,7 +45,7 @@ class DesktopEngine extends Engine {
       UiView.rustSignalStream.listen((p) {
         final n = p.message, o = raw;
         raw = n;
-        publish(SoraView.fromDesktop(n), levelsOnly: desktopLevelsOnly(n, o));
+        publish(soraViewFromDesktop(n), levelsOnly: desktopLevelsOnly(n, o));
       }),
     );
     _subs.add(VoiceprintSaved.rustSignalStream.listen((p) => _settings.push({'voiceprint': p.message.json})));

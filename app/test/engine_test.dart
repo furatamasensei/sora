@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/assistant/engine/sora_view_native.dart';
 import 'package:sora/features/assistant/engine/engine_texts.dart';
 import 'package:sora/l10n/l10n.dart';
 import 'package:sora/features/assistant/engine/desktop_engine.dart'
@@ -93,7 +94,7 @@ void main() {
   setUp(() => engineTexts = lookupAppLocalizations(const Locale('id')));
 
   test('phone view maps', () {
-    final v = SoraView.fromPhone(
+    final v = soraViewFromPhone(
       const PhoneView(
         aiMissing: ['GROQ_API_KEY'],
         listen: 'awake',
@@ -126,12 +127,12 @@ void main() {
   });
 
   test('desktop view maps', () {
-    final v = SoraView.fromDesktop(_ui(micVoice: 0.6, aiMissing: ['A'], notice: 'n'));
+    final v = soraViewFromDesktop(_ui(micVoice: 0.6, aiMissing: ['A'], notice: 'n'));
     expect(v.userVoice, true); // RNNoise says voice, as the desktop home gated it
     expect(v.aiHint, 'Asisten mati: isi A di /x/.env');
     expect(v.signedOut, false);
     expect(v.notice, 'n');
-    expect(SoraView.fromDesktop(_ui(micVoice: 0.4, micSpeaking: true)).userVoice, false);
+    expect(soraViewFromDesktop(_ui(micVoice: 0.4, micSpeaking: true)).userVoice, false);
   });
 
   test('desktop_capabilities_from_view', () {
@@ -174,17 +175,17 @@ void main() {
     final e = _FakeEngine();
     var told = 0;
     e.addListener(() => told++);
-    final v = SoraView.fromDesktop(a);
+    final v = soraViewFromDesktop(a);
     e.push(v);
     expect(told, 1);
-    e.push(SoraView.fromDesktop(a.copyWith(micLevel: 0.7)), levelsOnly: true);
+    e.push(soraViewFromDesktop(a.copyWith(micLevel: 0.7)), levelsOnly: true);
     expect(told, 1);
     expect(e.liveMicLevel(), 0.0); // idle: not listening
     expect(e.view!.micLevel, closeTo(0.7, 1e-6), reason: 'the level is still pulled fresh');
     // Sora's voice starting is told once (speaking flips), its level after that isn't
-    e.push(SoraView.fromDesktop(a.copyWith(speakLevel: 0.5)), levelsOnly: true);
+    e.push(soraViewFromDesktop(a.copyWith(speakLevel: 0.5)), levelsOnly: true);
     expect(told, 2);
-    e.push(SoraView.fromDesktop(a.copyWith(speakLevel: 0.6)), levelsOnly: true);
+    e.push(soraViewFromDesktop(a.copyWith(speakLevel: 0.6)), levelsOnly: true);
     expect(told, 2);
   });
 

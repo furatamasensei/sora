@@ -11,7 +11,7 @@ import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/features/chat/view/chat_view.dart';
-import 'package:sora/src/bindings/bindings.dart';
+import 'package:sora/features/chat/data/chat_event.dart';
 import 'package:sora/ui/voice/mic_waveform.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 

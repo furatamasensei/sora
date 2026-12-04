@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import '../core/platform.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/assistant/bloc/engine_cubit.dart';
 import '../features/assistant/engine/engine_texts.dart';
-import '../features/desktop/desktop_chrome.dart';
+import '../features/desktop/chrome.dart';
 import '../features/update/update_gate.dart';
 import '../l10n/l10n.dart';
 import '../l10n/native_text.dart';
@@ -134,8 +134,10 @@ class _SoraAppState extends State<SoraApp> {
             builder: (context, child) => EngineTextsScope(
               child: withFlutterMaterial(
                 context,
-                Platform.isAndroid
+                isAndroid
                     ? UpdateGate(updater: s.updater!, child: child!)
+                    : isWeb
+                    ? child!
                     : DesktopChrome(engine: s.engine, child: child!),
               ),
             ),

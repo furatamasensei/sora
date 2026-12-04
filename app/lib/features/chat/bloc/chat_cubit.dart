@@ -5,10 +5,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:sora/src/bindings/bindings.dart';
 import '../../../core/analytics.dart';
 
 import '../data/chat_bridge.dart';
+import '../data/chat_event.dart';
+import '../data/chat_transport.dart';
 
 enum ReplyStatus { writing, done, stopped, failed }
 
@@ -85,11 +86,19 @@ class ChatState {
 }
 
 class ChatCubit extends Cubit<ChatState> {
-  ChatCubit({ChatBridge? bridge, Stream<ChatEvent>? events, Rate? rate, this._analytics = const NoAnalytics()})
-    : _bridge = bridge ?? ChatBridge(),
+  factory ChatCubit({ChatBridge? bridge, Stream<ChatEvent>? events, Rate? rate, Analytics analytics = const NoAnalytics()}) {
+    // one transport carries both the words out and the events back: the hub's signals on a device, the server's turn
+    // in a browser (see chat_transport.dart)
+    final transport = chatTransport;
+    return ChatCubit._(bridge: bridge ?? transport, events: events ?? transport.events, rate: rate, analytics: analytics);
+  }
+
+  ChatCubit._({required ChatBridge bridge, required Stream<ChatEvent> events, required Rate? rate, required Analytics analytics})
+    : _bridge = bridge,
       _rate = rate,
+      _analytics = analytics,
       super(const ChatState()) {
-    _sub = (events ?? ChatEvent.rustSignalStream.map((p) => p.message)).listen(_on);
+    _sub = events.listen(_on);
   }
 
   final ChatBridge _bridge;

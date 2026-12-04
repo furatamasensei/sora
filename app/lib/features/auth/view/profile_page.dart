@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import '../../../core/platform.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -51,7 +51,7 @@ class ProfilePage extends StatelessWidget {
                   onTap: () => context.push('/settings'),
                 ),
                 // only a phone pairs with a computer
-                if (Platform.isAndroid)
+                if (isAndroid)
                   ListTile(
                     leading: const Icon(TablerIcons.deviceDesktop),
                     title: Text(context.l10n.authLinkComputer),
@@ -156,7 +156,7 @@ class _SubscriptionState extends State<_Subscription> {
               : context.l10n.authSubscriptionInactive;
           final external = payments?.manage == true;
           final credits =
-              !Platform.isAndroid && q?.active == true && payments?.xendit.available == true && payments!.packs.isNotEmpty;
+              !isAndroid && q?.active == true && payments?.xendit.available == true && payments!.packs.isNotEmpty;
           return _Group(
             children: [
               ListTile(
@@ -177,14 +177,14 @@ class _SubscriptionState extends State<_Subscription> {
                   trailing: const Icon(TablerIcons.chevronRight),
                   onTap: () => context.push('/credits'),
                 ),
-              if (!Platform.isAndroid && q?.active == true && external)
+              if (!isAndroid && q?.active == true && external)
                 ListTile(
                   leading: const Icon(TablerIcons.settings),
                   title: Text(context.l10n.authManageSubscription),
                   trailing: const Icon(TablerIcons.chevronRight),
                   onTap: () => _cancel(context, q!),
                 ),
-              if (Platform.isAndroid && q?.active == true)
+              if (isAndroid && q?.active == true)
                 ListTile(
                   leading: const Icon(TablerIcons.settings),
                   title: Text(context.l10n.authManageSubscription),

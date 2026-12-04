@@ -1,27 +1,24 @@
-import 'dart:io';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Light, dark or the system's; kept in ~/esp32-checker/theme like the hub's files.
+import '../core/prefs.dart';
+
+/// Light, dark or the system's; kept per device like the language (a file, or the page's storage in a browser).
 class ThemeCubit extends Cubit<ThemeMode> {
-  ThemeCubit({File? file})
-    : _file =
-          file ??
-          File('${Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '.'}/esp32-checker/theme'),
+  ThemeCubit({String? Function()? read, void Function(String)? write})
+    : _read = read ?? (() => readPref('theme')),
+      _write = write ?? ((name) => writePref('theme', name)),
       super(ThemeMode.system) {
     try {
-      emit(ThemeMode.values.byName(_file.readAsStringSync().trim()));
-    } catch (_) {} // no file yet (or unreadable): the system's
+      emit(ThemeMode.values.byName(_read()?.trim() ?? ''));
+    } catch (_) {} // nothing saved (or unreadable): the system's
   }
 
-  final File _file;
+  final String? Function() _read;
+  final void Function(String) _write;
 
   void set(ThemeMode mode) {
     emit(mode);
-    try {
-      _file.parent.createSync(recursive: true);
-      _file.writeAsStringSync(mode.name);
-    } catch (_) {}
+    _write(mode.name);
   }
 }

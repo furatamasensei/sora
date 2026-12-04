@@ -1,7 +1,7 @@
 // Settings, the same page on every device: grouped rows (account, assistant, owner's voice, devices, look), then a
 // Developer tools switch that reveals the technical details for a phone or computer.
 import 'dart:async';
-import 'dart:io' show Platform;
+import '../../../core/platform.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -18,7 +18,7 @@ import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../memory/data/memory_repository.dart';
-import '../../assistant/engine/assist_bridge.dart';
+import '../../assistant/engine/assistant_role.dart';
 import '../../auth/view/widgets/avatar.dart';
 import '../../subscription/view/model_row.dart';
 import '../../subscription/view/plan_row.dart';
@@ -91,7 +91,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 _Group(
                   children: [
-                    if (Platform.isAndroid) const _DefaultAssistantRow(),
+                    if (isAndroid) const _DefaultAssistantRow(),
                     if (v != null && v.hasTts)
                       SwitchListTile(
                         secondary: const Icon(TablerIcons.volume),
@@ -180,7 +180,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       onTap: () => context.push('/permissions'),
                     ),
                     // only a phone scans a computer's QR
-                    if (Platform.isAndroid)
+                    if (isAndroid)
                       ListTile(
                         leading: const Icon(TablerIcons.deviceDesktop),
                         title: Text(context.l10n.settingsLinkComputer),
@@ -440,7 +440,7 @@ class _DefaultAssistantRowState extends State<_DefaultAssistantRow> {
   }
 
   Future<void> _check() async {
-    final held = await AssistBridge.isAssistant();
+    final held = await isDefaultAssistant();
     if (mounted) setState(() => _held = held);
   }
 
@@ -452,6 +452,6 @@ class _DefaultAssistantRowState extends State<_DefaultAssistantRow> {
     trailing: _held == true
         ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary)
         : const Icon(TablerIcons.chevronRight),
-    onTap: AssistBridge.openSettings,
+    onTap: openAssistantSettings,
   );
 }

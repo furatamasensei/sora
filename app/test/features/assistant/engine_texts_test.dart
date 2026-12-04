@@ -5,13 +5,10 @@ import 'package:sora/app/flutter_material.dart';
 import 'package:sora/app/locale_cubit.dart';
 import 'package:sora/features/assistant/engine/engine_texts.dart';
 
-import 'dart:io';
-
 void main() {
   testWidgets('the engine texts follow a language picked at runtime, on any page', (t) async {
-    final dir = Directory.systemTemp.createTempSync('engine_texts');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final cubit = LocaleCubit(file: File('${dir.path}/locale'))..set('id');
+    // nothing saved: the device's language, then whatever the test picks
+    final cubit = LocaleCubit(read: () => null, write: (_) {})..set('id');
     await t.pumpWidget(
       BlocProvider.value(
         value: cubit,

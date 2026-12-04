@@ -1,6 +1,6 @@
 // The account's stored conversations (`/sessions`, sealed per account; the Rust agent writes them after each turn)
 // for the drawer's list, and the team-readable feedback on a reply.
-import 'dart:io';
+import '../../../core/platform.dart';
 
 import '../../../core/model_choice.dart';
 import '../../../core/network/api_client.dart';
@@ -120,7 +120,7 @@ class SessionsRepository {
         'question': question,
         'answer': answer,
         'model': modelChoice.value,
-        'platform': Platform.operatingSystem,
+        'platform': platformName,
       },
     );
     return r.ok;

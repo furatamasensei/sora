@@ -1,12 +1,11 @@
 import 'dart:async';
-import 'dart:io';
+import '../../../../core/platform.dart';
+import '../../data/open_attachment.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:open_filex/open_filex.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -440,11 +439,10 @@ class _CardState extends State<_Card> {
     final bytes = await _repo.downloadAttachment(a);
     if (!mounted) return;
     if (bytes == null) return toast(context, context.l10n.todoAttachmentFetchFailed);
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/${a.id}-${a.name.replaceAll(RegExp(r'[/\\]'), '_')}');
-    await file.writeAsBytes(bytes);
-    final r = await OpenFilex.open(file.path, type: a.mime);
-    if (r.type != ResultType.done && mounted) toast(context, context.l10n.todoNoAppToOpen(a.name));
+    final path = await saveTemp('${a.id}-${a.name.replaceAll(RegExp(r'[/\\]'), '_')}', bytes);
+    if (!mounted) return;
+    if (path == null) return toast(context, context.l10n.todoNoAppToOpen(a.name));
+    if (!await openFile(path, a.mime ?? '') && mounted) toast(context, context.l10n.todoNoAppToOpen(a.name));
   }
 
   Future<void> _removeAttachment(List<String> path, TodoAttachment a) async {

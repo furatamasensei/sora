@@ -1,7 +1,7 @@
 // The chat on Sora's home: the conversation (newest at the bottom, lazy) and the composer. Only this listens to the
 // chat cubit; a streaming reply rebuilds the list's visible rows, never the home page around it.
 import '../../integrations/view/widgets/tool_tile.dart';
-import 'dart:io';
+import '../../../core/platform.dart';
 import 'dart:math' show max, min;
 
 import 'package:file_picker/file_picker.dart';
@@ -669,7 +669,7 @@ class _ComposerState extends State<_Composer> {
   List<SlashCommand> get _suggestions {
     final t = _text.text;
     if (_command != null || !t.startsWith('/') || t.contains(' ')) return const [];
-    return matchingCommands(t.substring(1), phone: Platform.isAndroid);
+    return matchingCommands(t.substring(1), phone: isAndroid);
   }
 
   @override
@@ -765,6 +765,8 @@ class _ComposerState extends State<_Composer> {
   }
 
   void _startVoice() {
+    // a browser tab has no microphone: voice mode would listen to nothing
+    if (isWeb) return;
     FocusManager.instance.primaryFocus?.unfocus();
     context.read<ChatCubit>().setVoice(true);
   }
@@ -790,7 +792,7 @@ class _ComposerState extends State<_Composer> {
               onTap: () => Navigator.pop(context, 'gallery'),
             ),
             // a computer has no camera picker
-            if (Platform.isAndroid)
+            if (isAndroid)
               ListTile(
                 leading: const Icon(TablerIcons.camera),
                 title: Text(l.chatTakePhoto),
@@ -964,6 +966,9 @@ class _ComposerState extends State<_Composer> {
                                 ),
                                 child: voice
                                     ? const SizedBox.square(key: ValueKey('voice-orb'), dimension: 48, child: LiveOrb())
+                                    : isWeb
+                                    // a file cannot be uploaded from a page yet: no paperclip to offer
+                                    ? const SizedBox.square(dimension: 8)
                                     : IconButton(
                                         key: const ValueKey('attach'),
                                         tooltip: context.l10n.chatAttach,

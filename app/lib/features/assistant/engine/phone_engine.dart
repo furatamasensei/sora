@@ -20,6 +20,7 @@ import 'package:sora/features/assistant/phone_tools/phone_tools.dart';
 
 import 'assist_bridge.dart';
 import 'engine_texts.dart';
+import 'sora_view_native.dart';
 
 /// A phone's capabilities: its permissions.
 List<Capability> phoneCapabilities(Map<String, bool> perms) => [
@@ -49,7 +50,7 @@ class PhoneEngine extends Engine {
         final n = p.message, o = _raw;
         final levelsOnly = o != null && n.copyWith(micLevel: o.micLevel, speakLevel: o.speakLevel) == o;
         _raw = n;
-        publish(SoraView.fromPhone(n), levelsOnly: levelsOnly);
+        publish(soraViewFromPhone(n), levelsOnly: levelsOnly);
       }),
     );
     _subs.add(VoiceprintSaved.rustSignalStream.listen((p) => _settings.push({'voiceprint': p.message.json})));

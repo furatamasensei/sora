@@ -1,6 +1,6 @@
 // First use, on every device: Sora's orb stays put and speaks each step (prerecorded clips, no tokens); only the
 // text and buttons below it slide. welcome → info → each missing permission (the engine's) → voice → done.
-import 'dart:io' show Platform;
+import '../../../core/platform.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -14,7 +14,7 @@ import 'package:sora/core/analytics.dart';
 import 'package:sora/l10n/l10n.dart';
 import 'package:sora/ui/voice/orb_size.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
-import 'package:sora/features/assistant/engine/assist_bridge.dart';
+import 'package:sora/features/assistant/engine/assistant_role.dart';
 import 'package:sora/ui/voice/voice_glow.dart';
 import 'package:sora/ui/voice/voice_ring.dart';
 
@@ -31,17 +31,18 @@ const _permClip = {
 
 /// A phone can't work without these, so onboarding has no "Lewati" for them. A computer asks for no permission
 /// itself (macOS asks when the mic opens), so none is required there.
-final _required = Platform.isAndroid ? const {'Mikrofon'} : const <String>{};
+final _required = isAndroid ? {'Mikrofon'} : const <String>{};
 
 /// The onboarding's steps, in order: welcome → info (when there is something to ask) → each missing permission →
 /// the phone's assistant → voice → done.
-List<String> onboardingSteps({required List<String> missing, required bool permissionsOnly, required bool android}) => [
+List<String> onboardingSteps({required List<String> missing, required bool permissionsOnly, required bool android, bool voice = true}) => [
   'welcome',
   // nothing to ask for (a computer, usually): no "a few permissions first" step
   if (missing.isNotEmpty) 'info',
   ...missing,
   if (android) 'assistant', // Sora as the phone's assistant (gesture over any app); skipped if it is
-  if (!permissionsOnly) 'voice',
+  // a browser tab has no voice to record
+  if (voice && !permissionsOnly) 'voice',
   'done',
 ];
 
@@ -64,7 +65,8 @@ class _OnboardingState extends State<Onboarding> {
   late final List<String> _steps = onboardingSteps(
     missing: _engine.setupSteps,
     permissionsOnly: _permissionsOnly,
-    android: Platform.isAndroid,
+    android: isAndroid,
+    voice: !isWeb,
   );
   int _i = 0;
   DateTime _talkingUntil = DateTime(0); // the clip playing ends then: the bottom glow follows it
@@ -83,7 +85,7 @@ class _OnboardingState extends State<Onboarding> {
     _life = AppLifecycleListener(
       onResume: () async {
         if (_step == 'assistant') {
-          if (await AssistBridge.isAssistant() && mounted && _step == 'assistant') _next();
+          if (await isDefaultAssistant() && mounted && _step == 'assistant') _next();
           return;
         }
         await _engine.refreshPermissions();
@@ -132,11 +134,11 @@ class _OnboardingState extends State<Onboarding> {
   Future<void> _enter() async {
     final step = _step;
     final session = context.read<AppCubit>().state.session ?? '';
-    if (step == 'assistant' && await AssistBridge.isAssistant()) {
+    if (step == 'assistant' && await isDefaultAssistant()) {
       if (mounted && _step == step) _next(); // already the phone's assistant: nothing to ask
       return;
     }
-    final clip = _permClip[step] ?? (step == 'welcome' && !Platform.isAndroid ? 'welcome_pc' : step);
+    final clip = _permClip[step] ?? (step == 'welcome' && !isAndroid ? 'welcome_pc' : step);
     await _say(clip);
     // Sora's own voice must not end up in the recording: the mic opens only after she has finished.
     if (step == 'voice' && mounted && _step == 'voice') {
@@ -212,7 +214,7 @@ class _OnboardingState extends State<Onboarding> {
           t,
           title: context.l10n.onboardingWelcomeTitle,
           body: body(
-            Platform.isAndroid ? context.l10n.onboardingWelcomeBodyPhone : context.l10n.onboardingWelcomeBodyComputer,
+            isAndroid ? context.l10n.onboardingWelcomeBodyPhone : context.l10n.onboardingWelcomeBodyComputer,
           ),
           actions: [primary(context.l10n.onboardingStart, _next)],
         );
@@ -259,7 +261,7 @@ class _OnboardingState extends State<Onboarding> {
           title: context.l10n.onboardingAssistantTitle,
           body: body(context.l10n.onboardingAssistantBody),
           actions: [
-            primary(context.l10n.onboardingAssistantPick, AssistBridge.openSettings),
+            primary(context.l10n.onboardingAssistantPick, openAssistantSettings),
             TextButton(onPressed: _next, child: Text(context.l10n.onboardingSkip)),
           ],
         );

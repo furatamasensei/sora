@@ -1,0 +1,11 @@
+{
+  "name": "Sora",
+  "short_name": "Sora",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "description": "Sora di web: ngobrol, agenda, to-do, catatan, dan uang.",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false
+}

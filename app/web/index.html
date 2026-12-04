@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base href="/">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Sora di web: ngobrol, agenda, to-do, catatan, dan uang.">
+  <meta name="theme-color" content="#000000">
+  <title>Sora</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    /* Black before the first frame, like every page in the app: nothing white flashes while Flutter starts. */
+    html, body { margin: 0; padding: 0; height: 100%; background: #000; }
+    #splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+    #splash span {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: radial-gradient(circle at 50% 45%, #f7f7f7 0%, #b9b9b9 45%, #6f6f6f 100%);
+      animation: breathe 2.4s ease-in-out infinite;
+    }
+    @keyframes breathe { 0%, 100% { transform: scale(0.92); opacity: 0.85; } 50% { transform: scale(1.06); opacity: 1; } }
+  </style>
+</head>
+<body>
+  <div id="splash"><span></span></div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

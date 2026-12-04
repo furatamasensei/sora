@@ -5,12 +5,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 
 import '../config.dart';
 import '../storage/session_store.dart';
-import 'pinning.dart';
+import 'pinning_platform.dart';
 
 /// A server reply: `status` 0 means it never arrived (offline, timeout).
 class ApiResponse {
@@ -42,11 +41,10 @@ class ApiClient {
           validateStatus: (_) => true,
         ),
       ) {
-    if (adapter != null) {
-      _dio.httpClientAdapter = adapter;
-    } else if (isPinnedHost(Uri.parse(baseUrl))) {
+    final pinned = adapter ?? pinnedAdapter(baseUrl);
+    if (pinned != null) {
       // the deployed server is pinned to its CA family: a proxy's root cannot read the session token
-      _dio.httpClientAdapter = IOHttpClientAdapter(createHttpClient: pinnedHttpClient);
+      _dio.httpClientAdapter = pinned;
     }
     _cache = CacheOptions(
       store: cacheStore,
@@ -108,15 +106,16 @@ class ApiClient {
   }
 
   /// A signed-in write (POST, PUT, PATCH, DELETE) with a JSON body; never cached. `receiveTimeout` is for the
-  /// routes the server itself lets run longer than 30 s (a Google Calendar sync: 2 minutes).
-  Future<ApiResponse> send(String method, String path, {Object? body, Duration? receiveTimeout}) async {
+  /// routes the server itself lets run longer than 30 s (a Google Calendar sync: 2 minutes); `plain` keeps the reply
+  /// as the text it came as (the chat's server-sent events).
+  Future<ApiResponse> send(String method, String path, {Object? body, Duration? receiveTimeout, bool plain = false}) async {
     final auth = await _auth();
     if (auth == null) return const ApiResponse(401, null);
     final headers = {
       ...auth,
       'X-Timezone-Offset': '${DateTime.now().timeZoneOffset.inSeconds}',
     };
-    return _seen(await _request(method, path, body: body, headers: headers, receiveTimeout: receiveTimeout));
+    return _seen(await _request(method, path, body: body, headers: headers, receiveTimeout: receiveTimeout, plain: plain));
   }
 
   /// A signed-in upload of raw bytes (`POST`), never cached; the name goes URL-encoded in `X-Name`.
@@ -148,7 +147,7 @@ class ApiClient {
   Future<ApiResponse> public(String method, String path, {Object? body, Map<String, String> headers = const {}}) =>
       _request(method, path, body: body, headers: headers);
 
-  Future<ApiResponse> _request(String method, String path, {Object? body, required Map<String, String> headers, Duration? receiveTimeout}) async {
+  Future<ApiResponse> _request(String method, String path, {Object? body, required Map<String, String> headers, Duration? receiveTimeout, bool plain = false}) async {
     try {
       final r = await _dio.request<Object?>(
         path,
@@ -157,6 +156,7 @@ class ApiClient {
           method: method,
           headers: headers,
           receiveTimeout: receiveTimeout,
+          responseType: plain ? ResponseType.plain : null,
         ),
       );
       return ApiResponse(r.statusCode ?? 0, r.data);

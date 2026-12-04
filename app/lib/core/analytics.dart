@@ -1,7 +1,7 @@
 // What people do in the app, for product decisions: event names and small fixed values only (a tool's name, a
 // screen, a mode). Never what they say, type or store: no message text, transcripts, notes, contacts, email or place.
 // Google Analytics for Firebase on Android; nothing on a computer (no SDK there).
-import 'dart:io' show Platform;
+import 'platform.dart';
 
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/widgets.dart';
@@ -33,7 +33,7 @@ class FirebaseAnalyticsSink implements Analytics {
   final FirebaseAnalytics _fa;
 
   /// Google Analytics on Android (Firebase is set up in main), off elsewhere.
-  static Analytics forPlatform() => Platform.isAndroid ? FirebaseAnalyticsSink() : const NoAnalytics();
+  static Analytics forPlatform() => isAndroid ? FirebaseAnalyticsSink() : const NoAnalytics();
 
   @override
   void event(String name, [Map<String, Object> params = const {}]) => _fa.logEvent(name: name, parameters: params);

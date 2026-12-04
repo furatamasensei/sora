@@ -10,7 +10,7 @@ import 'package:sora/features/subscription/data/subscription_repository.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/analytics.dart';
-import 'package:sora/src/bindings/bindings.dart' show ChatEvent;
+import 'package:sora/features/chat/data/chat_event.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/core/paging.dart';
