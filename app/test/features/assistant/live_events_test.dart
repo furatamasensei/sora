@@ -41,7 +41,8 @@ void main() {
       '{"toolCall":{"functionCalls":[{"id":"a","name":"weather","args":{"city":"Bandung"}},{"id":"b","name":"notes"}]}}',
     );
     final first = e[0] as LiveToolCall;
-    expect((first.id, first.name, first.args), ('a', 'weather', {'city': 'Bandung'}));
+    expect((first.id, first.name), ('a', 'weather'));
+    expect(first.args, {'city': 'Bandung'}); // a record compares maps by identity, so the args are checked alone
     expect((e[1] as LiveToolCall).args, isEmpty);
   });
 
