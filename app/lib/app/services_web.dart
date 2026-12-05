@@ -7,7 +7,7 @@ import 'package:sora/core/network/api_client.dart';
 import 'package:sora/core/storage/session_store.dart';
 import 'package:sora/features/assistant/engine/web_engine.dart';
 import 'package:sora/features/auth/data/google_auth.dart';
-import 'package:sora/features/chat/data/chat_transport_web.dart';
+import 'package:sora/features/chat/data/chat_transport_server.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
 
 import 'services.dart';

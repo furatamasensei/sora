@@ -7,7 +7,7 @@ import 'package:sora/features/assistant/engine/live_web.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
 
 /// Sora in a browser tab: voice only as the chat's live voice mode (`live_web.dart`), no wake word and no devices,
-/// and her brain runs on the server (the chat's transport posts the turn, see `features/chat/data/chat_transport_web.dart`).
+/// and her brain runs on the server (the chat's transport posts the turn, see `features/chat/data/chat_transport_server.dart`).
 /// The page reads the same engine as every other platform, so it draws the same screens.
 class WebEngine extends Engine {
   WebEngine({required SettingsSyncRepository settings}) : _settings = settings {

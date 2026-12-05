@@ -1,0 +1,298 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:sora/core/network/api_client.dart';
+import 'package:sora/core/platform.dart';
+import 'package:sora/features/assistant/engine/device_tools.dart';
+import 'package:sora/features/assistant/engine/live_events.dart';
+import 'package:sora/features/assistant/engine/live_web.dart';
+
+import 'chat_bridge.dart';
+import 'chat_event.dart';
+import 'chat_sse.dart';
+import 'chat_transport.dart';
+
+/// Sora on the phone, the computer and in a browser tab: her brain runs on the server (POST /chat), which answers in
+/// the same events the hub used to send, so every platform is the same chat.
+ChatTransport createChatTransport() => ServerChat(api: _api, devices: _devices);
+
+/// The app's one client, shared with `Services` (see `services_io.dart` and `services_web.dart`).
+ApiClient? _api;
+
+/// What this device can run when the server asks (the phone's tools; none in a browser or on a computer yet).
+DeviceTools _devices = DeviceTools.none;
+
+/// Called once at startup by the platform services, before anything chats.
+void useChatApi(ApiClient api, {DeviceTools devices = DeviceTools.none}) {
+  _api = api;
+  _devices = devices;
+}
+
+class ServerChat implements ChatTransport {
+  ServerChat({required ApiClient? api, DeviceTools devices = DeviceTools.none}) : _api = api, _devices = devices {
+    liveWeb.events.listen(_live);
+  }
+  final ApiClient? _api;
+  final DeviceTools _devices;
+
+  final _events = StreamController<ChatEvent>.broadcast();
+
+  /// What this device has said and heard, so the server turn knows the conversation: the server keeps no turn state.
+  final _history = <Map<String, String>>[];
+  static const _keepTurns = 20;
+
+  /// The conversation's key in `/sessions` (made here, like the hub made it) and when it started, Unix seconds.
+  String _session = _newSessionId();
+  int _started = _now();
+
+  /// Whether this talk already reached `/sessions` (the first save is also when the oldest talks are dropped).
+  bool _stored = false;
+
+  /// Stored talks kept past the newest, counting this one.
+  static const _keepTalks = 50;
+
+  /// At most this many device calls answer one user message; the model is not allowed to loop the phone forever.
+  static const _maxDeviceCalls = 4;
+
+  int _id = 0;
+  int _reply = 0;
+  bool _writing = false;
+
+  /// Longest a turn may take before the page stops waiting (the server caps it at two minutes anyway).
+  static const _limit = Duration(minutes: 2);
+
+  @override
+  Stream<ChatEvent> get events => _events.stream;
+
+  @override
+  void send(String text, {Attachment? attachment}) {
+    // The turn takes words only (the server's /chat has no file field yet): the words still go.
+    if (_writing) return;
+    _writing = true;
+    final words = text.trim();
+    final id = ++_id;
+    _emit(ChatEvent(kind: 'user', session: _session, id: id, text: words, turns: ''));
+    _reply = ++_id;
+    _emit(ChatEvent(kind: 'start', session: _session, id: _reply, text: '', turns: ''));
+    unawaited(_turn(words));
+  }
+
+  Future<void> _turn(String text) async {
+    final out = <ChatEvent>[];
+    var answered = '';
+    try {
+      final api = _api;
+      if (api == null) {
+        out.add(_failed('error.chatFailed'));
+      } else {
+        // One request per model step: a `device_call` is answered by a new request carrying its result, and the
+        // reply keeps filling the bubble this turn already opened.
+        var resume = const <String, Object?>{};
+        var calls = 0;
+        while (true) {
+          final r = await api.send('POST', '/chat', body: _body(text, resume), plain: true).timeout(_limit);
+          if (!r.ok) {
+            out.add(_failed(_refusal(r)));
+            break;
+          }
+          final body = r.data is String ? r.data as String : jsonEncode(r.data);
+          ChatEvent? call;
+          for (final e in sseEvents(body)) {
+            // the page opened the reply itself; the server's start would open a second bubble
+            if (e.kind == 'start' || e.kind == 'user') continue;
+            if (e.kind == 'device_call') {
+              call = e;
+              continue;
+            }
+            if (e.kind == 'done' || e.kind == 'part') answered = e.text;
+            out.add(ChatEvent(kind: e.kind, session: _session, id: _reply, text: e.text, turns: e.kind == 'done' ? e.text : ''));
+          }
+          final wanted = call?.call;
+          if (wanted == null) break;
+          if (++calls > _maxDeviceCalls) {
+            out.add(_failed('error.chatFailed'));
+            break;
+          }
+          final result = await _devices.run('${wanted['name']}', (wanted['args'] as Map?)?.cast<String, dynamic>() ?? const {});
+          resume = {
+            'call': wanted,
+            'result': {'text': result.text, if (result.image != null) 'image': result.image},
+          };
+        }
+        if (answered.isNotEmpty) {
+          _history
+            ..add({'role': 'user', 'content': text})
+            ..add({'role': 'assistant', 'content': answered});
+          if (_history.length > _keepTurns) _history.removeRange(0, _history.length - _keepTurns);
+          unawaited(_save());
+        }
+      }
+    } on TimeoutException {
+      out.add(_failed('error.chatFailed'));
+    } finally {
+      // ready for the next message before the page hears how this one ended
+      _writing = false;
+      out.forEach(_emit);
+    }
+  }
+
+  /// The turn's body: the same words every round, plus this device's tools and, after a device call, its answer.
+  Map<String, Object?> _body(String text, Map<String, Object?> resume) => {
+    'text': text,
+    'history': _history,
+    'tz': DateTime.now().timeZoneOffset.inMinutes,
+    if (_devices.specs.isNotEmpty) 'device_tools': _devices.specs,
+    if (resume.isNotEmpty) 'resume': resume,
+  };
+
+  /// Saves the finished talk to `/sessions` (the device's own key), so any device can open it again.
+  Future<void> _save() async {
+    final api = _api;
+    if (api == null || _history.isEmpty) return;
+    final first = !_stored;
+    final ok = (await api.send('PUT', '/sessions', body: {
+      if (first) ...await _stale(api),
+      _session: {
+        'started': _started,
+        'updated': _now(),
+        'device': platformName,
+        'turns': [for (final m in _history) {'role': m['role'], 'text': m['content']}],
+      },
+    })).ok;
+    if (ok) _stored = true;
+  }
+
+  /// The least recently active talks past the fiftieth, dropped with a new talk's first save (as the hub did).
+  Future<Map<String, Object?>> _stale(ApiClient api) async {
+    final r = await api.get('/sessions');
+    if (!r.ok || r.data is! Map) return const {};
+    final others = [
+      for (final e in (r.data as Map).entries)
+        if ('${e.key}' != _session && e.value is Map) e,
+    ]..sort((a, b) => _updated(b.value as Map).compareTo(_updated(a.value as Map)));
+    return {for (final e in others.skip(_keepTalks - 1)) '${e.key}': null};
+  }
+
+  static int _updated(Map talk) => (talk['updated'] as num?)?.toInt() ?? (talk['started'] as num?)?.toInt() ?? 0;
+
+  ChatEvent _failed(String code) => ChatEvent(kind: 'failed', session: _session, id: _reply, text: code, turns: '');
+
+  /// The server's refusal in the app's words (`nativeText` renders these codes). The reply is asked as text, so a
+  /// refusal's JSON body arrives as a string.
+  String _refusal(ApiResponse r) {
+    var body = r.data;
+    if (body is String) {
+      try {
+        body = jsonDecode(body);
+      } catch (_) {}
+    }
+    return switch (body is Map ? body['code'] : null) {
+      'subscription_inactive' => 'error.subscription',
+      'quota_exceeded' => 'error.quota',
+      _ => 'error.chatFailed',
+    };
+  }
+
+  void _emit(ChatEvent e) {
+    if (!_events.isClosed) _events.add(e);
+  }
+
+  /// A buffered request cannot be called back from a page: she finishes the answer she started.
+  @override
+  void stop() {}
+
+  /// Voice mode is a live session (`live_web.dart`); the chat shows what is said as the same events a typed turn has.
+  @override
+  void voice(bool on) {
+    if (on) {
+      unawaited(liveWeb.start(_api));
+    } else {
+      liveWeb.stop();
+    }
+  }
+
+  String _heard = '', _said = '';
+  int _voiceReply = 0;
+
+  void _live(LiveEvent e) {
+    switch (e) {
+      case LiveHeard(:final text):
+        _heard += text;
+      case LiveSaid(:final text):
+        _flushUser();
+        if (_voiceReply == 0) {
+          _voiceReply = ++_id;
+          _emit(ChatEvent(kind: 'start', session: _session, id: _voiceReply, text: '', turns: ''));
+        }
+        _said += text;
+        _emit(ChatEvent(kind: 'part', session: _session, id: _voiceReply, text: _said, turns: ''));
+      case LiveTurnDone():
+        _flushUser();
+        _endReply('done');
+      case LiveInterrupted():
+        _endReply('stopped');
+      case LiveClosed():
+        _heard = '';
+        _endReply('stopped');
+        // voice mode is over, wherever the end came from
+        _emit(ChatEvent(kind: 'mode', session: _session, id: 0, text: 'text', turns: ''));
+      default:
+    }
+  }
+
+  /// What the user said so far becomes their message, once her answer begins or the turn ends.
+  void _flushUser() {
+    final words = _heard.trim();
+    _heard = '';
+    if (words.isNotEmpty) _emit(ChatEvent(kind: 'user', session: _session, id: ++_id, text: words, turns: ''));
+  }
+
+  void _endReply(String kind) {
+    if (_voiceReply != 0) _emit(ChatEvent(kind: kind, session: _session, id: _voiceReply, text: _said, turns: kind == 'done' ? _said : ''));
+    _voiceReply = 0;
+    _said = '';
+  }
+
+  @override
+  void speak(String text) {}
+
+  @override
+  void newSession() {
+    _history.clear();
+    _session = _newSessionId();
+    _started = _now();
+    _stored = false;
+    _emit(ChatEvent(kind: 'session', session: _session, id: 0, text: '', turns: ''));
+  }
+
+  /// Opens a stored talk (`/sessions`): its turns become this chat's memory, as the hub's `open` did.
+  @override
+  void open(String id) => unawaited(_open(id));
+
+  Future<void> _open(String id) async {
+    final api = _api;
+    if (api == null) return;
+    final r = await api.get('/sessions');
+    final all = r.ok && r.data is Map ? r.data as Map : null;
+    final talk = all?[id];
+    if (talk is! Map) return;
+    final turns = (talk['turns'] as List? ?? const []).whereType<Map>().toList();
+    _session = id;
+    _started = (talk['started'] as num?)?.toInt() ?? _now();
+    _stored = true;
+    _history
+      ..clear()
+      ..addAll([
+        for (final t in turns)
+          if (t['role'] == 'user' || t['role'] == 'assistant') {'role': '${t['role']}', 'content': '${t['text'] ?? ''}'},
+      ]);
+    _emit(ChatEvent(kind: 'session', session: id, id: 0, text: '', turns: jsonEncode(turns)));
+    final title = '${talk['title'] ?? ''}';
+    if (title.isNotEmpty) _emit(ChatEvent(kind: 'title', session: id, id: 0, text: title, turns: ''));
+  }
+}
+
+int _now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+/// A talk's key in `/sessions`, the shape the hub made: unique per conversation, never reused.
+String _newSessionId() => 'sora-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}';
