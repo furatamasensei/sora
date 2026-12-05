@@ -8,6 +8,7 @@ import 'dart:math' show max, min;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_micro_interactions/flutter_micro_interactions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -282,6 +283,15 @@ class _ChatViewState extends State<ChatView> {
   }
 }
 
+/// A reply still arriving, as plain text for [StreamingText]: its blocks left out and the markdown marks dropped (they
+/// are drawn once the reply is done).
+String _streamingPlain(String t) => splitReply(t).text
+    .split('\n')
+    .map((l) => l.replaceFirst(RegExp(r'^#+\s*'), '').replaceFirstMapped(RegExp(r'^(\s*)[-*]\s+'), (m) => '${m[1]}• '))
+    .join('\n')
+    .replaceAll('**', '')
+    .replaceAll('`', '');
+
 /// The live orb (Sora's state and voice), drawn at the app's size and scaled to its box: its halo blur is fixed in
 /// pixels and was cut off square when drawn small.
 class LiveOrb extends StatelessWidget {
@@ -406,6 +416,13 @@ class _Row extends StatelessWidget {
                             nativeText(context.l10n, m.text),
                             key: const ValueKey('failed'),
                             style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error),
+                          )
+                        // while it arrives (typed or spoken), new words fade in; once done, the markdown and blocks
+                        // take over. One key for both: the switcher swaps them in place, no cross-fade
+                        : m.status == ReplyStatus.writing
+                        ? KeyedSubtree(
+                            key: const ValueKey('reply'),
+                            child: StreamingText(text: _streamingPlain(m.text), style: t.textTheme.bodyLarge),
                           )
                         : ReplyText(
                             m.text,

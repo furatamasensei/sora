@@ -90,6 +90,7 @@ dependencies:
   firebase_analytics: ^13.1.0
   sentry_flutter: ^10.7.0
   in_app_update: 5.0.0
+  flutter_micro_interactions: ^0.3.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
