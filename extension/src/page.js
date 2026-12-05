@@ -15,6 +15,7 @@
   const SECRET = /\b(password|passwd|passcode|pwd|cvv|cvc|csc|otp|pin|one[-_ ]?time[-_ ]?code|current[-_ ]?password|new[-_ ]?password|cc[-_ ]?(number|name|exp|csc|type)|card[-_ ]?number|nomor[-_ ]?kartu|kode[-_ ]?verifikasi|security[-_ ]?code|kartu[-_ ]?kredit)\b/i;
   const PAY_FIELD = /\b(cc[-_ ]?(number|name|exp|csc|type)|cvv|cvc|card[-_ ]?number|nomor[-_ ]?kartu|kartu[-_ ]?kredit|security[-_ ]?code)\b/i;
   const RECIPIENT = /\b(to|recipient|kepada|penerima|email|e-mail)\b/i;
+  const SUBJECT = /\b(subject|subjek|judul)\b/i;
 
   const norm = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
   const lower = (s) => String(s == null ? "" : s).toLowerCase();
@@ -91,6 +92,24 @@
       has_recipient_field,
       field_count: fields.length,
     };
+  }
+
+  /** The message a form already holds, for the confirmation card: recipient, subject and the text a person would send. */
+  function formText(form) {
+    let to = "";
+    let subject = "";
+    let body = "";
+    for (const f of form.querySelectorAll("input, textarea, [contenteditable=true]")) {
+      if (isSecret(f)) continue; // never read a secret field, not even its value for a card
+      const marks = fieldName(f);
+      const value = norm(f.isContentEditable ? f.innerText : f.value);
+      if (!value) continue;
+      if (!to && (lower(f.getAttribute("type")) === "email" || RECIPIENT.test(marks))) to = value;
+      else if (!subject && SUBJECT.test(marks)) subject = value;
+      if ((lower(f.tagName) === "textarea" || f.isContentEditable) && value.length > body.length) body = value;
+    }
+    if (!to && !subject && !body) return null;
+    return { to: to.slice(0, 500), subject: subject.slice(0, 500), body: body.slice(0, 500) };
   }
 
   function directText(el) {
@@ -249,7 +268,11 @@
     for (const old of document.querySelectorAll("[data-sora]")) old.removeAttribute("data-sora");
 
     const formMap = new Map();
-    for (const form of document.forms) formMap.set(form, facts(form));
+    const textMap = new Map();
+    for (const form of document.forms) {
+      formMap.set(form, facts(form));
+      textMap.set(form, formText(form));
+    }
 
     const elements = [];
     let n = 0;
@@ -283,6 +306,7 @@
         href: tag === "a" ? abs(el.getAttribute("href")) : "",
         download: el.hasAttribute("download"),
         form: el.form ? formMap.get(el.form) || null : null,
+        form_text: el.form ? textMap.get(el.form) || null : null,
         rect: [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)],
         top_layer: Boolean(el.closest("dialog[open]")),
       });

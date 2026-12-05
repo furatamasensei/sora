@@ -5,12 +5,13 @@ import { scan } from "./scan.js";
 import { decide, elementFingerprint } from "./risk.js";
 import { reasonText } from "./reasons.js";
 import { runTask } from "./task.js";
+import { isPanelSender } from "./sender.js";
 
 // One place for the browser API difference: Firefox offers browser.* (promises), Chrome only chrome.* (promises in MV3).
 const api = globalThis.browser || globalThis.chrome;
 
 const HOST = "dev.sorarin.bridge";
-const PANEL_PATH = "/panel/panel.html";
+const PANEL_PAGE = "panel/panel.html";
 const CONFIRM_MS = 120000;
 const LEVEL_WORD = { safe: "aman", caution: "waspada", suspicious: "mencurigakan" };
 const INTERNAL = /^(chrome|edge|about|moz-extension|chrome-extension|devtools|view-source|file|data|javascript):/i;
@@ -52,11 +53,7 @@ api.runtime.onMessage.addListener((msg, sender, respond) => {
 });
 
 function fromPanel(sender) {
-  try {
-    return new URL(sender && sender.url ? sender.url : "").pathname === PANEL_PATH;
-  } catch {
-    return false;
-  }
+  return isPanelSender(sender, { id: api.runtime.id, panelUrl: api.runtime.getURL(PANEL_PAGE) });
 }
 
 function answer(key, value) {
@@ -147,7 +144,17 @@ async function runAction(msg, task, depth) {
     if (!target) throw new Error("elemen " + n + " berubah sejak halaman dibaca, baca halaman lagi");
   }
   const resolved = target ? target.n : n;
-  const req = { tool: msg.cmd, n: resolved, text: msg.text, url: msg.url, origin: model.origin, actions: task.actions, task_id: task.id };
+  const req = {
+    tool: msg.cmd,
+    n: resolved,
+    text: msg.text,
+    submit: Boolean(msg.submit),
+    url: msg.url,
+    origin: model.origin,
+    actions: task.actions,
+    busy: Boolean(current && current !== task),
+    task_id: task.id,
+  };
   const decision = decide(req, model, verdict, await grants());
   if (decision.class === "free") return act({ ...msg, n: resolved }, task, model);
   if (decision.class === "forbidden" || decision.class === "refused") throw refusalOf(decision);
