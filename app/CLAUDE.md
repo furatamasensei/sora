@@ -1,10 +1,7 @@
 
 # Build rule (read first)
 
-Before ANY build (`flutter run`, APK, cargo), follow the build rules in the repo root `AGENTS.md` for that exact
-command. `flutter run` debug builds the Rust hub for 3 ABIs (cargokit adds x86 + x64) unless the local cargokit
-patch is in place; check it first: `rg -n patched ~/.pub-cache/hosted/pub.dev/rinf-8.11.0/cargokit/gradle/plugin.gradle`.
-The log must show only `Building hub for aarch64-linux-android`.
+Before ANY build (`flutter run`, APK), follow the build rules in the repo root `AGENTS.md` for that exact command.
 
 # Proactive Flutter Hot Reload Rule
 

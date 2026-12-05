@@ -7,6 +7,7 @@ class ChatEvent {
     required this.id,
     required this.text,
     required this.turns,
+    this.call,
   });
 
   /// A server frame (`data: {"kind": "part", "text": "..."}`) as the same event.
@@ -16,9 +17,12 @@ class ChatEvent {
     id: (frame['id'] as num?)?.toInt() ?? 0,
     text: '${frame['text'] ?? ''}',
     turns: '${frame['turns'] ?? ''}',
+    call: frame['call'] is Map
+        ? (frame['call'] as Map).cast<String, dynamic>()
+        : null,
   );
 
-  /// session / user / start / part / activity / tool / done / stopped / failed / mode / title.
+  /// session / user / start / part / activity / tool / done / stopped / failed / mode / title / device_call.
   final String kind;
   final String session;
   final int id;
@@ -26,4 +30,7 @@ class ChatEvent {
 
   /// A session's messages as JSON, or a finished reply's stored form.
   final String turns;
+
+  /// The tool a `device_call` asks this device to run (`{id, name, args}`); null on every other event.
+  final Map<String, dynamic>? call;
 }

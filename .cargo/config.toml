@@ -1,4 +1,0 @@
-# This laptop has 4 threads and 8 GB: an uncapped cargo build (debug especially) saturates the CPU,
-# heats the machine and OOMs the running app. Cap parallelism for every cargo invocation here.
-[build]
-jobs = 2

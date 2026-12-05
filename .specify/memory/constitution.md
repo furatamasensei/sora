@@ -25,11 +25,11 @@ Sorarin server with the session token. Per-account data on the server is sealed 
 Location, mic and screen are used only while needed, never held "just in case".
 Rationale: Sora hears and sees the owner's life; trust is the product.
 
-### IV. One Codebase, Two Devices
-Phone and laptop share the Rust core (`core`) and the server. Behavior that exists on one device
-MUST be built in the shared layer (or mirrored with a note) rather than reinvented per device. A
-change to a shared type MUST update every side that uses it (host, phone hub, app) in the same
-change.
+### IV. One Codebase, Every Device
+Logic lives once. Sora's brain (the tool loop and every tool that does not need the device) lives on the
+Sorarin server; shared device logic (voice loop, Live client, wake/VAD/voiceprint wrappers) lives in shared Dart
+(`app/lib/features/assistant/engine/`). Phone, desktop and web folders hold only device-specific code. A change to
+a shared contract (`/chat` events, device tools) MUST update the server and every app side in the same change.
 Rationale: divergent copies are where the phone-only bugs come from.
 
 ### V. Plain Indonesian for Users
@@ -40,10 +40,10 @@ Rationale: Sora is a companion for non-technical people.
 
 ## Build & Cost Constraints
 
-- The dev laptop has 8 GB RAM and 4 threads: phone builds are arm64-only with the local cargokit
-  patch checked first; Cargo parallelism stays at 2; never a full test suite from a subagent, only
-  the tests affected by the change.
-- `workspace-hack` features reach the Android build: no dependency that pulls openssl/native-tls.
+- The dev laptop has 8 GB RAM and 4 threads: phone builds are arm64-only; never a full test suite from a
+  subagent, only the tests affected by the change.
+- The app has no Rust. Signal processing uses OS features and plugins; our own native code is limited to small
+  platform channels.
 - Paid APIs (per call, token or credit): fetch live pricing, run ONE real sample and read its cost,
   only then compute totals; batch jobs stop above a budget.
 
@@ -61,4 +61,4 @@ hold the runtime detail. Amendments are made in a PR that updates this file with
 MAJOR for removing or redefining a principle, MINOR for a new principle or section, PATCH for
 wording. Every plan's Constitution Check MUST name any principle it bends and why.
 
-**Version**: 2.1.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05
+**Version**: 3.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05 (035: Rust core removed)

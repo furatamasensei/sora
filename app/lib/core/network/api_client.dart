@@ -119,6 +119,42 @@ class ApiClient {
     return _seen(await _request(method, path, body: body, headers: headers, receiveTimeout: receiveTimeout, plain: plain));
   }
 
+  /// A signed-in multipart upload (`POST`): [fields] plus one `file` part. The speech proxy takes the WAV this way.
+  Future<ApiResponse> multipart(String path, {required Map<String, String> fields, required List<int> bytes, required String filename}) async {
+    final auth = await _auth();
+    if (auth == null) return const ApiResponse(401, null);
+    final body = FormData.fromMap({
+      ...fields,
+      'file': MultipartFile.fromBytes(bytes, filename: filename),
+    });
+    return _seen(await _request('POST', path, body: body, headers: {...auth, 'X-Timezone-Offset': '${DateTime.now().timeZoneOffset.inSeconds}'}));
+  }
+
+  /// A signed-in streaming POST: the status and the reply's lines as they arrive (the speech proxy's server-sent
+  /// events). Breaking out of the lines cancels the response.
+  Future<(int, Stream<String>?)> streamLines(String path, {required Object? body}) async {
+    final auth = await _auth();
+    if (auth == null) return (401, null);
+    final headers = {
+      ...auth,
+      'X-Timezone-Offset': '${DateTime.now().timeZoneOffset.inSeconds}',
+      'Accept': 'application/json',
+    };
+    try {
+      final r = await _dio.post<ResponseBody>(
+        path,
+        data: body,
+        options: Options(responseType: ResponseType.stream, headers: headers, validateStatus: (_) => true),
+      );
+      final data = r.data;
+      if (data == null) return (r.statusCode ?? 0, null);
+      return (r.statusCode ?? 0, utf8.decoder.bind(data.stream).transform(const LineSplitter()));
+    } on DioException catch (e) {
+      debugPrint('POST $path gagal: ${e.type} ${e.error}'); // l10n-ignore: log line
+      return (0, null);
+    }
+  }
+
   /// A signed-in upload of raw bytes (`POST`), never cached; the name goes URL-encoded in `X-Name`.
   Future<ApiResponse> upload(String path, List<int> bytes, {required String mime, required String name}) async {
     final auth = await _auth();

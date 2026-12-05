@@ -19,3 +19,7 @@ extension/dist/
 /node_modules/
 # Firebase client config: per deployment, kept out of the public repo
 app/android/app/google-services.json
+
+# local build output and the Sentry SDK cache
+firmware/target/
+app/.sentry-native/

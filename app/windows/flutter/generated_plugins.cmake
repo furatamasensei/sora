@@ -3,19 +3,22 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  camera_desktop
   file_selector_windows
   firebase_core
+  flutter_onnxruntime
   flutter_secure_storage_windows
   geolocator_windows
   permission_handler_windows
+  record_windows
   sentry_flutter
   url_launcher_windows
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
   flutter_local_notifications_windows
+  flutter_soloud
   jni
-  rinf
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

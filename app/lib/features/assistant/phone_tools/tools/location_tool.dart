@@ -43,6 +43,13 @@ class LocationTool extends PhoneTool {
   @override
   List<String> get permissions => const ['Lokasi'];
 
+  /// A position at once for a chat turn: the last known one (no GPS wait), else a fresh fix; null without
+  /// permission.
+  Future<(double, double)?> quick() async {
+    if (!await _granted()) return null;
+    return await _lastKnown() ?? await _current();
+  }
+
   /// The fix, or null (no permission, no position).
   Future<(double, double)?> fix() async {
     if (!await _granted()) return null;

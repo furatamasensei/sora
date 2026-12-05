@@ -4,5 +4,10 @@
 <dict>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
+	<!-- Desktop device tools (035-drop-rust): the webcam still and the screen capture. -->
+	<key>com.apple.security.device.camera</key>
+	<true/>
+	<key>com.apple.security.device.screen-capture</key>
+	<true/>
 </dict>
 </plist>

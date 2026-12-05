@@ -1,7 +1,6 @@
-// Sora on a phone: Rust (native/hub/src/phone.rs) is the ear and brain; this engine draws from its
-// `PhoneView`, lends it the phone's tools, and owns Android's permissions and foreground service.
+// Sora on a phone: the Dart voice loop is the ear and the server's chat is the brain (035-drop-rust); this engine
+// draws the loop's view, and owns Android's permissions and foreground service.
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_contacts/flutter_contacts.dart';
@@ -11,16 +10,17 @@ import 'package:notification_listener_service/notification_listener_service.dart
 import 'package:permission_handler/permission_handler.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import 'package:sora/features/assistant/phone_tools/tools/location_tool.dart';
+import 'package:sora/features/chat/data/chat_transport_server.dart' show speakAloud, voiceMode, whereAmI;
+import 'package:sora/core/network/api_client.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
-import 'package:sora/features/auth/data/session_token.dart';
 import 'package:sora/features/calendar/data/calendar_repository.dart';
-import 'package:sora/src/bindings/bindings.dart';
-import 'package:sora/features/assistant/phone_tools/phone_tools.dart';
 
 import 'assist_bridge.dart';
 import 'engine_texts.dart';
 import 'sora_view_native.dart';
+import 'voice_loop.dart';
 
 /// A phone's capabilities: its permissions.
 List<Capability> phoneCapabilities(Map<String, bool> perms) => [
@@ -32,7 +32,10 @@ Future<T> Function(A) oneAtATime<A, T>(Future<T> Function(A) f) {
   Future<void> last = Future.value();
   return (A arg) {
     final next = last.then((_) => f(arg));
-    last = next.then((_) {}, onError: (Object _) {}); // the failure still reaches this call's caller through $next
+    last = next.then(
+      (_) {},
+      onError: (Object _) {},
+    ); // the failure still reaches this call's caller through $next
     return next;
   };
 }
@@ -46,60 +49,68 @@ Future<bool> ensureGate({
   required bool inFront,
   required Future<bool?> Function(List<String> keys)? page,
 }) async {
-  final missing = [for (final k in keys) if (granted[capabilityKey(k)] != true) capabilityKey(k)];
+  final missing = [
+    for (final k in keys)
+      if (granted[capabilityKey(k)] != true) capabilityKey(k),
+  ];
   if (missing.isEmpty) return true;
   if (!inFront || page == null) return false;
   return await page(missing) == true;
 }
 
 class PhoneEngine extends Engine {
-  PhoneEngine({required this._settings, required this._calendar, required this._tools}) {
+  PhoneEngine({
+    required this._settings,
+    required this._calendar,
+    required ApiClient api,
+  }) {
+    _loop = VoiceLoop(
+      api: api,
+      onVoiceprint: (json) => _settings.push({'voiceprint': json}),
+      language: () => engineTexts.localeName,
+    )..addListener(_changed);
     // Off screen the mic closes: held open it switches off "Ok Google" (this phone's DSP can't share it).
     _life = AppLifecycleListener(
-      onStateChange: (s) => PhoneCommandFront(on: s == AppLifecycleState.resumed).sendSignalToRust(),
+      onStateChange: (s) => _loop.front(s == AppLifecycleState.resumed),
     );
+    voiceMode = _loop.voiceMode;
+    speakAloud = _loop.speakText;
+    whereAmI = LocationTool().quick;
     // the assistant card (Android's assistant gesture) talks to this same Sora
-    AssistBridge(this);
-    _subs.add(
-      PhoneView.rustSignalStream.listen((p) {
-        final n = p.message, o = _raw;
-        final levelsOnly = o != null && n.copyWith(micLevel: o.micLevel, speakLevel: o.speakLevel) == o;
-        _raw = n;
-        publish(soraViewFromPhone(n), levelsOnly: levelsOnly);
-      }),
-    );
-    _subs.add(VoiceprintSaved.rustSignalStream.listen((p) => _settings.push({'voiceprint': p.message.json})));
-    _subs.add(
-      PhoneToolCall.rustSignalStream.listen((p) async {
-        final c = p.message;
-        try {
-          final text = await _tools.run(c.name, (jsonDecode(c.args) as Map).cast<String, dynamic>());
-          PhoneCommandToolResult(id: c.id, ok: true, text: text).sendSignalToRust();
-        } catch (e) {
-          PhoneCommandToolResult(id: c.id, ok: false, text: '$e').sendSignalToRust();
-        }
-      }),
-    );
+    AssistBridge(this, _loop);
   }
 
   final SettingsSyncRepository _settings;
   final CalendarRepository _calendar;
-  final PhoneTools _tools;
-  final _subs = <StreamSubscription>[];
+  late final VoiceLoop _loop;
   late final AppLifecycleListener _life;
-  PhoneView? _raw;
   String? _session;
   bool _started = false;
   final _perms = <String, bool>{};
 
+  void _changed() {
+    final n = _loop.view, o = _raw;
+    final levelsOnly =
+        o != null &&
+        n.copyWith(micLevel: o.micLevel, speakLevel: o.speakLevel) == o;
+    _raw = n;
+    publish(soraViewFromVoice(n), levelsOnly: levelsOnly);
+  }
+
+  VoiceView? _raw;
+
   @override
   List<DeviceStatus> get devices => [
     // This app is the phone, so it's online whenever it's drawing.
-    DeviceStatus(icon: TablerIcons.deviceMobile, label: engineTexts.shellDevicePhone, on: true),
+    DeviceStatus(
+      icon: TablerIcons.deviceMobile,
+      label: engineTexts.shellDevicePhone,
+      on: true,
+    ),
     DeviceStatus(
       icon: TablerIcons.deviceDesktop,
       label: engineTexts.shellDeviceComputer,
-      on: _raw?.lanPeers.contains('laptop') ?? false,
+      on: (_raw?.lanPeers ?? const []).contains('laptop'),
     ),
   ];
 
@@ -112,7 +123,8 @@ class PhoneEngine extends Engine {
       'Mikrofon': await Permission.microphone.isGranted,
       'Lokasi': await Permission.locationWhenInUse.isGranted,
       'Notifikasi app': await Permission.notification.isGranted,
-      'Baca notifikasi (pesan)': await NotificationListenerService.isPermissionGranted(),
+      'Baca notifikasi (pesan)':
+          await NotificationListenerService.isPermissionGranted(),
       'Kontak': await Permission.contacts.isGranted,
       'Telepon': await Permission.phone.isGranted,
       'Kalender': await _calendar.connected(),
@@ -161,7 +173,7 @@ class PhoneEngine extends Engine {
     }
   }
 
-  /// Sora's brain, with or without the mic: typed chat needs none, and the mic is asked for when voice needs it
+  /// Sora's voice loop, with or without the mic: typed chat needs none, and the mic is asked for when voice needs it
   /// ([ensureMic]). The foreground service (keeps listening with the screen off) follows once the mic is granted.
   @override
   Future<void> start(String session) async {
@@ -169,8 +181,7 @@ class PhoneEngine extends Engine {
     if (_started) return;
     _started = true;
     notifyListeners();
-    // APP_LANG: the voice-setup lines follow the app's language
-    PhoneCommandStart(env: '${sessionEnv(session)}\nAPP_LANG=${engineTexts.localeName}', tools: jsonEncode(_tools.specs)).sendSignalToRust();
+    await _loop.start();
     if (_perms.isEmpty) await refreshPermissions();
     await _startService();
   }
@@ -183,12 +194,21 @@ class PhoneEngine extends Engine {
     if (_service || _perms['Mikrofon'] != true) return;
     _service = true;
     FlutterForegroundTask.init(
-      androidNotificationOptions: AndroidNotificationOptions(channelId: 'sora', channelName: engineTexts.engineNotifyChannel),
+      androidNotificationOptions: AndroidNotificationOptions(
+        channelId: 'sora',
+        channelName: engineTexts.engineNotifyChannel,
+      ),
       iosNotificationOptions: const IOSNotificationOptions(),
-      foregroundTaskOptions: ForegroundTaskOptions(eventAction: ForegroundTaskEventAction.nothing(), allowWakeLock: true),
+      foregroundTaskOptions: ForegroundTaskOptions(
+        eventAction: ForegroundTaskEventAction.nothing(),
+        allowWakeLock: true,
+      ),
     );
     await FlutterForegroundTask.startService(
-      serviceTypes: [ForegroundServiceTypes.microphone, if (_perms['Lokasi'] == true) ForegroundServiceTypes.location],
+      serviceTypes: [
+        ForegroundServiceTypes.microphone,
+        if (_perms['Lokasi'] == true) ForegroundServiceTypes.location,
+      ],
       notificationTitle: 'Sora',
       notificationText: engineTexts.engineNotifyReady,
     );
@@ -206,54 +226,56 @@ class PhoneEngine extends Engine {
     return ensureGate(
       keys: keys,
       granted: _perms,
-      inFront: WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+      inFront:
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
       page: askPage,
     );
   }
 
   @override
-  Future<bool> deniedForGood(String name) async => switch (capabilityKey(name)) {
-    'Mikrofon' => await Permission.microphone.isPermanentlyDenied,
-    'Lokasi' => await Permission.locationWhenInUse.isPermanentlyDenied,
-    'Notifikasi app' => await Permission.notification.isPermanentlyDenied,
-    'Kontak' => await Permission.contacts.isPermanentlyDenied,
-    'Telepon' => await Permission.phone.isPermanentlyDenied,
-    'Tampil di atas app lain' => await Permission.systemAlertWindow.isPermanentlyDenied,
-    // the others open their own page or integration, not the system dialog
-    _ => false,
-  };
+  Future<bool> deniedForGood(String name) async =>
+      switch (capabilityKey(name)) {
+        'Mikrofon' => await Permission.microphone.isPermanentlyDenied,
+        'Lokasi' => await Permission.locationWhenInUse.isPermanentlyDenied,
+        'Notifikasi app' => await Permission.notification.isPermanentlyDenied,
+        'Kontak' => await Permission.contacts.isPermanentlyDenied,
+        'Telepon' => await Permission.phone.isPermanentlyDenied,
+        'Tampil di atas app lain' =>
+          await Permission.systemAlertWindow.isPermanentlyDenied,
+        // the others open their own page or integration, not the system dialog
+        _ => false,
+      };
 
   @override
   bool get started => _started;
 
+  /// Signed in again: the session token is read by [ApiClient] on every call, so only the account's view changes.
   @override
-  void session(String token) {
-    _session = token;
-    PhoneCommandSession(token: token).sendSignalToRust();
-  }
+  void session(String token) => _session = token;
 
   @override
-  String get blocked => ''; // the brain runs without the mic; voice asks for it (ensureMic)
+  String get blocked => ''; // the loop runs without the mic; voice asks for it (ensureMic)
 
   @override
-  String get voiceBlocked => _perms['Mikrofon'] == false ? engineTexts.engineBlockedMic : '';
+  String get voiceBlocked =>
+      _perms['Mikrofon'] == false ? engineTexts.engineBlockedMic : '';
 
   @override
-  void startEnroll() => PhoneCommandStartEnroll().sendSignalToRust();
+  void startEnroll() => _loop.startEnroll();
   @override
-  void forgetVoice() => PhoneCommandForgetVoice().sendSignalToRust();
+  void forgetVoice() => _loop.forgetVoice();
   @override
-  void setThreshold(double v) => PhoneCommandSetThreshold(value: v).sendSignalToRust();
+  void setThreshold(double v) => _loop.setThreshold(v);
   @override
   void setSpeak(bool on) {
-    PhoneCommandSetSpeak(on: on).sendSignalToRust();
+    _loop.setSpeak(on);
     _settings.push({'speak': on});
   }
 
   @override
-  void setVoiceprint(String json) => PhoneCommandSetVoiceprint(json: json).sendSignalToRust();
+  void setVoiceprint(String json) => _loop.setVoiceprint(json);
   @override
-  void play(Uint8List pcm) => PhonePlay().sendSignalToRust(pcm);
+  void play(Uint8List pcm) => unawaited(_loop.play(pcm));
   @override
   void clearNotice() {}
 
@@ -263,9 +285,7 @@ class PhoneEngine extends Engine {
   @override
   void dispose() {
     _life.dispose();
-    for (final s in _subs) {
-      s.cancel();
-    }
+    _loop.dispose();
     super.dispose();
   }
 }

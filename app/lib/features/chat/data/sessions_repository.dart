@@ -1,4 +1,4 @@
-// The account's stored conversations (`/sessions`, sealed per account; the Rust agent writes them after each turn)
+// The account's stored conversations (`/sessions`, sealed per account; the chat writes them after each turn)
 // for the drawer's list, and the team-readable feedback on a reply.
 import '../../../core/platform.dart';
 

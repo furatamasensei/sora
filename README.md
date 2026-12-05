@@ -22,30 +22,26 @@ It runs on Android and on computers (Windows, macOS, Linux). A web version is on
 
 | Path | What it is |
 |------|------------|
-| `app/` | The Flutter app for Android and desktop. It covers the UI, sign-in, the pages and the subscription. |
-| `app/native/hub/` | The Rust side of the app, bridged with rinf. It runs Sora on the device: mic, wake word, voice match, speech and playback. |
-| `core/` | **sora-core**, Sora's brain. It holds the agent loop, tools, prompts, wake word, VAD, and the STT and TTS provider adapters. Platform pieces come in through the `Http` and `Host` traits. |
-| `host/` | Desktop audio and devices for the computer app (capture, denoise, speaker). |
+| `app/` | The Flutter app for Android and desktop. It covers the UI, sign-in, the pages, the subscription and the device tools the server asks it to run. |
+| `app/lib/features/assistant/engine/` | Sora on the device, shared by phone and desktop: mic and playback, OS echo cancel and noise suppression, VAD, wake word and the owner's voiceprint on ONNX Runtime. |
 | `specs/` | Feature specs, written with GitHub Spec Kit. |
 | `docs/` | Setup notes: Google Cloud, Play Billing, and resetting to a new-user state. |
 | `tools/` | Dev tools: wake-word scoring and a local CI runner. |
 
+Sora's brain is on the Sorarin server: `POST /chat` runs the agent loop and every tool, the same path the web app
+uses. An answer that needs the phone itself (an alarm, a call, a message, music, location, the camera) ends the
+turn with a device request, the app runs that tool, and the answer continues. The app calls no AI provider
+directly.
+
 ## Getting started
 
-1. Install Flutter and Rust (stable, with the Android targets you build for).
+1. Install Flutter (stable, with the Android targets you build for).
 2. Run `npm install` in the repo root once. It installs the commit-message hook (Conventional Commits).
-3. Put the provider settings in `.env` at the repo root. Point a dev build at a local Sorarin server with
-   `--dart-define=SORARIN_SERVER=http://127.0.0.1:8080`.
+3. Point a dev build at a local Sorarin server with `--dart-define=SORARIN_SERVER=http://127.0.0.1:8080`.
 4. Run the app: `cd app && flutter run -d <device>`.
 
-Before any build, read [`AGENTS.md`](AGENTS.md). It holds the build rules for this repo: the cargokit patch, the
-arm64-only Android builds and the Windows environment. Skipping them costs a 25-minute rebuild.
-
-To check the brain on its own against real providers:
-
-```sh
-cargo run -p sora-core --example ask -- "jadwalku hari ini apa?"
-```
+Before any build, read [`AGENTS.md`](AGENTS.md). It holds the build rules for this repo: the arm64-only Android
+release build and the Windows build disk rules.
 
 To test sign-in or onboarding as a brand-new user, follow [`docs/reset-state.md`](docs/reset-state.md).
 

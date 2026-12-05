@@ -2,18 +2,19 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/assistant/engine/live_client.dart';
 import 'package:sora/features/assistant/engine/live_events.dart';
-import 'package:sora/features/assistant/engine/live_web.dart';
+import 'package:sora/features/assistant/engine/live_web.dart' show askMic;
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
 
 /// Sora in a browser tab: voice only as the chat's live voice mode (`live_web.dart`), no wake word and no devices,
-/// and her brain runs on the server (the chat's transport posts the turn, see `features/chat/data/chat_transport_web.dart`).
+/// and her brain runs on the server (the chat's transport posts the turn, see `features/chat/data/chat_transport_server.dart`).
 /// The page reads the same engine as every other platform, so it draws the same screens.
 class WebEngine extends Engine {
   WebEngine({required SettingsSyncRepository settings}) : _settings = settings {
     // the orb idles from the first frame: nothing loads, nothing shifts
     _show();
-    liveWeb.events.listen(_live);
+    liveClient.events.listen(_live);
   }
 
   final _ends = StreamController<String>.broadcast();

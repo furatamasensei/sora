@@ -1,3 +1,6 @@
+# ONNX Runtime (flutter_onnxruntime): its Java API reaches native classes by name.
+-keep class ai.onnxruntime.** { *; }
+
 # Flutter's embedding looks classes up by name when a plugin registers.
 -keep class io.flutter.app.** { *; }
 -keep class io.flutter.plugin.** { *; }

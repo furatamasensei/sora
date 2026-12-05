@@ -1,6 +1,6 @@
-// The app's conversation with Sora as the chat page shows it. The Rust hub is the brain and the source of truth:
-// this only mirrors its `ChatEvent`s (contract: specs/003-chat-composer/contracts/chat-signals.md), adding the user's
-// typed message at once so sending feels instant.
+// The app's conversation with Sora as the chat page shows it. The server's turn is the source of truth: this only
+// mirrors its `ChatEvent`s (contract: specs/003-chat-composer/contracts/chat-signals.md), adding the user's typed
+// message at once so sending feels instant.
 import 'dart:async';
 import 'dart:convert';
 
@@ -33,7 +33,7 @@ class ChatMessage {
     this.attachment,
   });
 
-  /// The hub's message number in this conversation; -1 = typed here and not echoed by the hub yet.
+  /// The turn's message number in this conversation; -1 = typed here and not echoed yet.
   final int id;
   final bool fromUser;
   final String text;
@@ -87,8 +87,8 @@ class ChatState {
 
 class ChatCubit extends Cubit<ChatState> {
   factory ChatCubit({ChatBridge? bridge, Stream<ChatEvent>? events, Rate? rate, Analytics analytics = const NoAnalytics()}) {
-    // one transport carries both the words out and the events back: the hub's signals on a device, the server's turn
-    // in a browser (see chat_transport.dart)
+    // one transport carries both the words out and the events back: the server's turn on every platform (see
+    // chat_transport.dart)
     final transport = chatTransport;
     return ChatCubit._(bridge: bridge ?? transport, events: events ?? transport.events, rate: rate, analytics: analytics);
   }
@@ -126,7 +126,7 @@ class ChatCubit extends Cubit<ChatState> {
   static String _kind(String mime) => mime == 'application/pdf' ? 'pdf' : mime.startsWith('audio/') ? 'audio' : 'file';
 
   void stop() => _bridge.stop();
-  /// Voice mode shows at once, not when the hub's `mode` event comes back (seconds while the mic starts): until then
+  /// Voice mode shows at once, not when the `mode` event comes back (seconds while the mic starts): until then
   /// Back would leave the app instead of ending voice mode. The hub's `mode` event still has the last word.
   void setVoice(bool on) {
     // the view ends voice mode when it goes away, which can be after the cubit closed
@@ -185,12 +185,12 @@ class ChatCubit extends Cubit<ChatState> {
       case 'title':
         emit(state.copyWith(title: e.text));
       case 'tool':
-        // the tool's name only (the hub sends no arguments)
+        // the tool's name only (no arguments)
         _analytics.event('tool_used', {'tool': e.text});
       case 'user':
         _analytics.event('turn', {'mode': state.voice ? 'voice' : 'text'});
         final m = [...state.messages];
-        // the message typed here, now echoed by the hub
+        // the message typed here, now echoed by the turn
         final i = m.lastIndexWhere((x) => x.id == -1 && x.text == e.text);
         if (i >= 0) {
           m[i] = m[i].copyWith(id: e.id);

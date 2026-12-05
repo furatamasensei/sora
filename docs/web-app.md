@@ -42,4 +42,4 @@ the security headers Pages serves (no microphone, no geolocation) and the single
 
 `lib/core/platform.dart`, `services_platform.dart`, `chat_transport_platform.dart`,
 `google_auth_platform.dart`, `pinning_platform.dart` and `notes/data/note_images.dart` pick a file per platform with
-conditional exports, so `dart:io`, rinf and the native plugins are never reached from `main_web.dart`.
+conditional exports, so `dart:io` and the native plugins are never reached from `main_web.dart`.

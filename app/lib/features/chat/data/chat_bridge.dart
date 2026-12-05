@@ -8,8 +8,8 @@ class Attachment {
   bool get isImage => mime.startsWith('image/');
 }
 
-/// The chat's commands wherever Sora runs (contract: specs/003-chat-composer/contracts/chat-signals.md): the hub on
-/// this device, or the server behind a browser tab.
+/// The chat's commands (contract: specs/003-chat-composer/contracts/chat-signals.md): the server runs the brain on
+/// every platform (POST /chat).
 abstract class ChatBridge {
   void send(String text, {Attachment? attachment});
   void stop();
