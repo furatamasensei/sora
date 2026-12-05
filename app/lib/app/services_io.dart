@@ -1,4 +1,5 @@
 // A phone's or a computer's parts: the disk cache, Rust behind the engine, Play, and the store that ships updates.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -16,6 +17,9 @@ import 'package:sora/features/assistant/phone_tools/phone_tools.dart';
 import 'package:sora/features/auth/data/google_auth.dart';
 import 'package:sora/features/calendar/data/calendar_repository.dart';
 import 'package:sora/features/chat/data/chat_transport_server.dart';
+import 'package:sora/features/desktop/browser_bridge.dart';
+import 'package:sora/features/desktop/browser_tools.dart';
+import 'package:sora/features/desktop/desktop_tools.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
 import 'package:sora/features/subscription/data/play_store.dart';
 import 'package:sora/features/update/play_updater_platform.dart';
@@ -38,7 +42,18 @@ Future<Services> createServices() async {
     // the chat's turns ask this phone for alarms, calls, messages, music; voice mode asks for its Live ticket
     useChatApi(api, devices: DeviceTools.phone(tools));
   } else {
-    useChatApi(api);
+    // the computer's own tools: webcam, screen, and the browser extension's page actions
+    final own = await desktopDeviceTools();
+    final bridge = BrowserBridge();
+    unawaited(bridge.start());
+    final browser = browserTools(bridge);
+    useChatApi(
+      api,
+      devices: DeviceTools(
+        specs: [...own.specs, ...browser.specs],
+        runner: (name, args) => name.startsWith('browser_') ? browser.run(name, args) : own.run(name, args),
+      ),
+    );
     engine = DesktopEngine(settings: settings);
   }
   return Services.withPlatform(
