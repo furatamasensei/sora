@@ -129,9 +129,10 @@ class Vad {
     _held = false;
     _silentRun = 0;
     _voicedRun = 0;
-    final pcm = Int16List.fromList(_speech);
+    // the silence past the kept tail is cut (Int16List is fixed-length: cut before copying)
+    final keep = math.max(0, _speech.length - math.max(0, tail - _keepTailFrames) * _frame);
+    final pcm = Int16List.fromList(_speech.sublist(0, keep));
     _speech.clear();
-    pcm.length = pcm.length - math.max(0, tail - _keepTailFrames) * _frame;
     return _voicedTotal >= _minVoicedFrames ? Utterance(pcm, tail * 0.02) : null;
   }
 }
