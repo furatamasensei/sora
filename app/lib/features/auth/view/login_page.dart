@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../../core/platform.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,7 +13,6 @@ import '../../../ui/voice/orb_size.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../bloc/login_cubit.dart';
 import '../data/auth_repository.dart';
-import 'login_google_button.dart';
 
 /// Sign-in page: the only way into the app.
 class LoginPage extends StatelessWidget {
@@ -69,7 +69,14 @@ class _LoginView extends StatelessWidget {
                                   style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
                                 ),
                               ),
-                            const LoginGoogleButton(),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: s.busy ? null : () => unawaited(cubit.signIn()),
+                                icon: const Icon(TablerIcons.brandGoogle, size: 20),
+                                label: Text(s.busy ? context.l10n.authSignInBusy : context.l10n.authSignInGoogle),
+                              ),
+                            ),
                             // a computer signs in in the browser: closing that tab must not leave this waiting
                             if (s.busy && cubit.cancellable)
                               TextButton(onPressed: cubit.cancel, child: Text(context.l10n.authCancel)),

@@ -26,10 +26,6 @@ class NoGoogle implements GoogleAuth {
   bool get cancellable => false;
   @override
   void cancel() {}
-  @override
-  Future<void> prepareSignIn() async {}
-  @override
-  Stream<GoogleIdentity>? get signInEvents => null;
 }
 
 /// A phone whose Google account is still there: no account picker.
@@ -53,19 +49,6 @@ void main() {
     expect(await auth.signInWithGoogle(), 'tok');
     expect((sessions.token, sessions.acc, sessions.exp), ('tok', 'acc', 2000000000));
     expect(await auth.profile(), const Profile('Rina', 'd@x', null));
-  });
-
-  test("a browser's own Google button trades its account the same way", () async {
-    SharedPreferences.setMockInitialValues({});
-    final sessions = MemSessions();
-    final server = ScriptedServer((m, p, b) => p == '/auth/google' && (b as Map)['id_token'] == 'web'
-        ? (200, {'token': 'wtok', 'account': 'acc', 'expires_at': 2000000000})
-        : (400, {'error': 'no'}));
-    final auth = AuthRepository(api: apiOn(server, token: null), sessions: sessions, google: NoGoogle());
-    const account = (idToken: 'web', profile: Profile('Rina', 'd@x', null));
-    expect(await auth.signInWithGoogleIdentity(account), 'wtok');
-    expect((sessions.token, sessions.acc), ('wtok', 'acc'));
-    expect(await auth.profile(), account.profile);
   });
 
   test('a refused sign-in says why and saves nothing', () async {

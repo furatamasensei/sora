@@ -42,10 +42,6 @@ class FakeGoogle implements GoogleAuth {
   Future<GoogleIdentity> signIn() => throw UnimplementedError();
   @override
   Future<void> signOut() async {}
-  @override
-  Future<void> prepareSignIn() async {}
-  @override
-  Stream<GoogleIdentity>? get signInEvents => null;
 }
 
 Map<String, Object?> tool(String id, {bool installed = false, String health = 'ok', String? account}) => {

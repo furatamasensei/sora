@@ -65,12 +65,6 @@ class _FakeGoogleAuth implements GoogleAuth {
 
   @override
   Future<void> signOut() async {}
-
-  @override
-  Future<void> prepareSignIn() async {}
-
-  @override
-  Stream<GoogleIdentity>? get signInEvents => null;
 }
 
 class _FakeServer implements HttpClientAdapter {
