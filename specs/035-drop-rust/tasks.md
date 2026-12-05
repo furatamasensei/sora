@@ -71,7 +71,7 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 - [ ] T034 [US4] Desktop echo cancel decision (research.md "Mic"): measure echo with `record` on Windows; if needed add a native AEC module under app/windows/runner/ and app/linux/, documented in research.md
 - [ ] T035 [P] [US4] Camera via `camera_desktop` for lihat_kamera/ambil_foto in app/lib/features/desktop/camera.dart
 - [ ] T036 [P] [US4] Screenshot platform channel (Windows CopyFromScreen, macOS ScreenCaptureKit, Linux xdg portal) in app/lib/features/desktop/screenshot.dart + app/{windows,macos,linux}/runner
-- [ ] T037 [P] [US4] Browser bridge: dart:io WebSocket server (host/src/browser.rs) in app/lib/features/desktop/browser_bridge.dart and native-messaging relay app/tool/sorarin_bridge.dart (`dart compile exe`)
+- [X] T037 [P] [US4] Browser bridge: dart:io WebSocket server (host/src/browser.rs) in app/lib/features/desktop/browser_bridge.dart and native-messaging relay app/tool/sorarin_bridge.dart (`dart compile exe`)
 - [ ] T039 [US4] Rewire app/lib/features/assistant/engine/desktop_engine.dart onto voice_loop, live_client, device_tools
 
 ## Phase 7: Polish
