@@ -17,7 +17,7 @@ tooling), the version or commit, and the steps or proof of concept to reproduce 
 
 ## Scope
 
-- The Flutter app, the Rust core and host, and the `web/` page in this repository.
+- The Flutter app and the `web/` page in this repository.
 - The repository itself: workflows under `.github/`, the husky hooks and the release tooling.
 - Out of scope: `.env` files and account credentials on your own machine, third-party services (OpenRouter, Groq,
   Tavily, Google), and vulnerabilities that need a rooted device or physical access to the device.
