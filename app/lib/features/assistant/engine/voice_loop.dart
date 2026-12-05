@@ -19,6 +19,7 @@ import 'package:sora/core/platform.dart';
 import 'audio_io.dart';
 import 'lan_claim.dart';
 import 'live_client.dart';
+import 'speech_prob.dart';
 import 'live_events.dart';
 import 'vad.dart';
 import 'voiceprint.dart';
@@ -523,6 +524,9 @@ class VoiceLoop extends ChangeNotifier {
   StreamSubscription<Int16List>? _micSub;
   Vad _vad = Vad();
   Vad _bargeVad = Vad();
+
+  /// Speech probability for both VADs (the hub's RNNoise role); without it they fall back to loudness.
+  SpeechProb? _speechProb;
   VoiceEmbedder? _model;
   Voiceprint? _vp;
   List<Float32List>? _takes;
@@ -707,6 +711,11 @@ class VoiceLoop extends ChangeNotifier {
 
   Future<void> _loadModel() async {
     try {
+      _speechProb = await SpeechProb.load();
+    } catch (e) {
+      _log('model deteksi suara tidak termuat: $e');
+    }
+    try {
       _model = await VoiceEmbedder.load();
       _publish();
     } catch (e) {
@@ -742,6 +751,7 @@ class VoiceLoop extends ChangeNotifier {
       }
       try {
         final frames = await _mic.open();
+        _speechProb?.reset();
         _micSub = frames.listen(_onFrame);
       } catch (e) {
         _log('🎙 mic tidak bisa dibuka: $e');
@@ -759,6 +769,12 @@ class VoiceLoop extends ChangeNotifier {
 
   void _onFrame(Int16List f) {
     _view = _view.copyWith(micLevel: levelOf(f));
+    unawaited(
+      _speechProb?.push(f, (p) {
+        _vad.setVoice(p);
+        _bargeVad.setVoice(p);
+      }),
+    );
     if (_busy) {
       _bargeFrame(f);
     } else {
