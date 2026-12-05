@@ -1063,5 +1063,7 @@
   "integrationsFormsCan": "アンケートやクイズを作成し、質問を変更し、リンクを渡し、回答をまとめます。",
   "integrationsFormsNever": "あなたが選んでおらずSoraも作っていないフォームを開いたり変更したりしません。",
   "integrationsPickFiles": "ドライブからファイルを選ぶ",
-  "integrationsPickFilesHint": "自分のファイルを選ぶと、Soraがコピーせずに読み取り・編集できます。"
+  "integrationsPickFilesHint": "自分のファイルを選ぶと、Soraがコピーせずに読み取り・編集できます。",
+  "voiceUnavailable": "音声モードは今は使えません。あとでもう一度お試しください。",
+  "voiceEnded": "音声モードが停止しました。"
 }

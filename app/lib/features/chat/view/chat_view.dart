@@ -3,6 +3,7 @@
 import '../../integrations/view/widgets/tool_tile.dart';
 import '../../../core/platform.dart';
 
+import 'dart:async';
 import 'dart:math' show max, min;
 
 import 'package:file_picker/file_picker.dart';
@@ -647,10 +648,18 @@ class _ComposerState extends State<_Composer> {
     return matchingCommands(t.substring(1), phone: isAndroid);
   }
 
+  StreamSubscription<String>? _voiceEnds;
+
   @override
   void initState() {
     super.initState();
     _text.addListener(_typed);
+    // a live voice session (browser) that never started, or stopped by itself: the chat is back in text mode
+    _voiceEnds = context.read<EngineCubit>().engine.voiceEnds.listen((why) {
+      if (!mounted) return;
+      final l = context.l10n;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(why == 'unavailable' ? l.voiceUnavailable : l.voiceEnded)));
+    });
   }
 
   String _lastText = '';
@@ -681,6 +690,7 @@ class _ComposerState extends State<_Composer> {
 
   @override
   void dispose() {
+    _voiceEnds?.cancel();
     _text.dispose();
     super.dispose();
   }
@@ -733,8 +743,6 @@ class _ComposerState extends State<_Composer> {
   }
 
   Future<void> _startVoice() async {
-    // a browser tab has no microphone: voice mode would listen to nothing
-    if (isWeb) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final chat = context.read<ChatCubit>();
     final messenger = ScaffoldMessenger.of(context);
@@ -747,7 +755,8 @@ class _ComposerState extends State<_Composer> {
     }
     if (!mounted) return;
     // the first voice use on this install: offer to record the owner's voice, once ("Later" keeps voice mode)
-    final record = await offerVoiceRecording(context, engine);
+    // (a browser tab keeps no voiceprint)
+    final record = isWeb ? null : await offerVoiceRecording(context, engine);
     if (record == true) {
       engine.startEnroll(); // home's setup page takes over the recording
       return;

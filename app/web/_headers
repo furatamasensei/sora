@@ -2,8 +2,8 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  # A browser tab has no voice and no location to hand out: nothing in the page may ask for them.
-  Permissions-Policy: microphone=(), geolocation=()
+  # Voice mode listens through the page's own microphone; nothing else may ask for it, and nothing may ask for location.
+  Permissions-Policy: microphone=(self), geolocation=()
 
 # Flutter keeps these entry names between builds: a cached copy shows the old app for hours.
 # Detach first, because Cloudflare joins a second Cache-Control value instead of replacing it.

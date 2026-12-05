@@ -1063,5 +1063,7 @@
   "integrationsFormsCan": "Criar questionários e quizzes, mudar as perguntas, te dar o link e resumir as respostas.",
   "integrationsFormsNever": "Abrir ou mudar um formulário que você não escolheu e a Sora não criou.",
   "integrationsPickFiles": "Escolher arquivos do Drive",
-  "integrationsPickFilesHint": "Escolha seus arquivos para a Sora ler e editar, sem cópia."
+  "integrationsPickFilesHint": "Escolha seus arquivos para a Sora ler e editar, sem cópia.",
+  "voiceUnavailable": "O modo de voz não está disponível agora, tente de novo mais tarde.",
+  "voiceEnded": "O modo de voz parou."
 }

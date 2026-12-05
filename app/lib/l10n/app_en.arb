@@ -4850,5 +4850,13 @@
   "integrationsPickFilesHint": "Choose your own files so Sora can read and edit them, without a copy.",
   "@integrationsPickFilesHint": {
     "description": "Integrations: Google Forms and the Drive file picker"
+  },
+  "voiceUnavailable": "Voice mode isn't available right now, try again later.",
+  "@voiceUnavailable": {
+    "description": "Snackbar: voice mode could not start (the server refused a live voice session)"
+  },
+  "voiceEnded": "Voice mode stopped.",
+  "@voiceEnded": {
+    "description": "Snackbar: voice mode stopped by itself (connection lost, session over)"
   }
 }
