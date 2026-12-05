@@ -33,7 +33,14 @@ Catalog entries first (catalog order), then the user's custom servers (`custom: 
 200 `{ "connected": true }` → server needs no auth; connected now.
 502 `unreachable` (remote did not answer), 422 `not_mcp`, 409 `limit` (20 connections), 404 `not_found`.
 
+## GET /connectors/oauth/begin?state  (browser, no bearer)
+`authorize_url` from `/connect` points here. Sets the HttpOnly cookie `sora_mcp_oauth` bound to this state and
+redirects (302) to the provider's sign-in page. Unknown, expired or already-begun state → HTML "Tautan kedaluwarsa…".
+This binds the sign-in to the browser that started it (login-CSRF protection).
+
 ## GET /connectors/oauth/callback?code&state  (browser, no bearer)
+Requires the `sora_mcp_oauth` cookie set by `/begin` for this state; without it → "Tautan kedaluwarsa…".
+Storage failure → "Gagal menyimpan, coba hubungkan lagi dari Sora".
 Exchanges the code, stores the connection, fetches tools, returns an HTML page "Selesai, kembali ke Sora" that
 tries `sora://connectors/done`. Bad/expired state → HTML "Tautan kedaluwarsa, coba hubungkan lagi dari Sora".
 User denied (`error=access_denied`) → HTML "Dibatalkan" and nothing stored.
