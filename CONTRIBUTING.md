@@ -4,22 +4,22 @@ Sora is licensed under the GNU Affero General Public License v3.0 only (see `LIC
 
 ## Setup
 
-Requires Rust (stable), Flutter 3.50.1 and Node.js (for the commit hooks).
+Requires Flutter 3.50.1 and Node.js (for the commit hooks).
 
 ```shell
 npm install                 # installs husky's commit-msg hook (commitlint)
 cd app && flutter pub get   # app dependencies
-cargo build                 # core, host, hub
 ```
 
-The assistant reads its configuration from `.env` at the repo root; keep that file out of every commit.
+Desktop sign-in reads its Google client ids from `app/.env` (see `docs/google-cloud-setup.md`); keep that file
+out of every commit.
 
 ## Branches and pull requests
 
 `main` is protected. Nothing lands on it without a pull request:
 
 1. Branch off `main`: `feat/<name>`, `fix/<name>`, `chore/<name>`, `ci/<name>`.
-2. Commit in logical steps; the hook enforces Conventional Commits (`feat(app): …`, `fix(core): …`, `ci: …`,
+2. Commit in logical steps; the hook enforces Conventional Commits (`feat(app): …`, `fix(app): …`, `ci: …`,
    lowercase subject, body lines at most 100 characters).
 3. Run only the tests your change affects, and put the exact commands in the pull request's test plan.
 4. Open the pull request against `main` and delete the branch once it is merged.
@@ -34,12 +34,12 @@ link the spec directory they implement. Small fixes, configuration and documenta
 ## Tests
 
 ```shell
-cargo test -p sora-core --lib <module>::         # Rust: one module, not the whole suite
-flutter test app/test/<file>_test.dart            # Flutter: one file
+flutter analyze                                    # static check
+flutter test app/test/<file>_test.dart             # Flutter: one file
 ```
 
-Builds on this project are expensive; `AGENTS.md` explains the cargokit patch, the arm64-only release build and why
-`target/` is never cleaned. Read it before running a build.
+Builds on this project are expensive; `AGENTS.md` explains the arm64-only release build and the disk rules. Read it
+before running a build.
 
 ## User-facing strings
 
