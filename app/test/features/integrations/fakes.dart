@@ -87,9 +87,10 @@ class FakeConnectorsSource implements ConnectorsSource {
   Future<void> disconnect(String id) async {
     calls.add('disconnect $id');
     _refuse(disconnectError);
+    // DELETE removes a custom server's entry; a built-in one stays listed as available.
     items = [
       for (final c in items)
-        if (c.id != id) c.custom ? c : _state(c, ConnectorState.available),
+        if (c.id != id) c else if (!c.custom) _state(c, ConnectorState.available),
     ];
   }
 
