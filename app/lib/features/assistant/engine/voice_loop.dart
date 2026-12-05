@@ -1284,12 +1284,15 @@ class VoiceLoop extends ChangeNotifier {
           _ttsCache.remove(_ttsCache.keys.first);
         }
       }
-      follow.cancel();
+      // the text follows the speaker until it has played everything, not until the audio has arrived (that came
+      // ~2 s into a 20 s reply and froze the bubble there)
       if (_cancelSpeech) {
+        follow.cancel();
         await out.close();
       } else {
         out.end();
         await _drain(out);
+        follow.cancel();
         if (_out == out) _out = null;
         await out.close();
       }
