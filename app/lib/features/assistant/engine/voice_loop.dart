@@ -1057,6 +1057,8 @@ class VoiceLoop extends ChangeNotifier {
     final marks = <(int, int)>[];
     var written = 0;
     var revealed = 0;
+    // the voice may word it differently from the text: once its whole transcript is in, that length is the end
+    var heardAll = false;
     void put(List<int> pcm) {
       out.write(Uint8List.fromList(pcm));
       written += pcm.length;
@@ -1068,7 +1070,8 @@ class VoiceLoop extends ChangeNotifier {
         if (bytes > playedBytes) break;
         said = len;
       }
-      final n = revealUpTo(reply, said / text.length);
+      final total = marks.isEmpty ? 0 : marks.last.$2;
+      final n = revealUpTo(reply, said / (heardAll ? math.max(1, total) : math.max(text.length, total)));
       if (n > revealed) {
         revealed = n;
         _spokenChat?.reveal(reply.substring(0, n));
@@ -1099,6 +1102,7 @@ class VoiceLoop extends ChangeNotifier {
         var spoken = '';
         var off = false;
         marks.clear();
+        heardAll = false;
         written = 0;
         final held = guarded ? <int>[] : null;
         await for (final line in lines) {
@@ -1144,6 +1148,7 @@ class VoiceLoop extends ChangeNotifier {
             marks.add((written, spoken.length));
           }
         }
+        heardAll = true;
         // a reply shorter than the guard: its whole transcript decides
         if (held != null && held.isNotEmpty && !off && !_cancelSpeech) {
           put(held);
