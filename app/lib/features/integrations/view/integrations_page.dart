@@ -20,8 +20,8 @@ import 'widgets/connector_tile.dart';
 import 'widgets/tool_tile.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
 
-/// The Integrasi page: a summary of what is connected, any tool needing reconnection, then the connected and the
-/// available Google tools as cards (two columns on a wide window), then the other apps and servers the user connects.
+/// The Plugin page: any tool needing reconnection, every installed plugin (Google's tools and the other apps), then
+/// the available Google tools as cards (two columns on a wide window), then the other apps and servers by group.
 class IntegrationsPage extends StatelessWidget {
   const IntegrationsPage({super.key, this.canInstall, this.connectors});
 
@@ -118,12 +118,14 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                       children: [
-                        _Summary(tools: s.tools),
                         for (final tool in s.tools.where((x) => x.needsReconnect))
                           Padding(padding: const EdgeInsets.only(top: 12), child: _ReconnectBanner(tool: tool, onTap: () => open(tool))),
-                        if (connected.isNotEmpty)
-                          ..._section(context, l10n.integrationsSectionConnected, [
+                        // what is installed first, Google's tools and the other apps together
+                        if (connected.isNotEmpty || cs.items.any((c) => c.state != ConnectorState.available))
+                          ..._section(context, l10n.integrationsStateInstalled, [
                             for (final tool in connected) ToolTile(tool: tool, onTap: () => open(tool)),
+                            for (final c in cs.items)
+                              if (c.state != ConnectorState.available) ConnectorTile(connector: c, onTap: () => openConnector(c)),
                           ], columns),
                         if (available.isNotEmpty)
                           ..._section(context, l10n.integrationsSectionAvailable, [
@@ -187,12 +189,13 @@ List<Widget> _connectors(
   }
   const order = ['productivity', 'creative', 'lifestyle', 'developer', 'custom'];
   for (final group in order) {
-    final items = [for (final c in s.items) if (c.group == group) c];
+    // an installed one is already listed at the top
+    final items = [for (final c in s.items) if (c.group == group && c.state == ConnectorState.available) c];
     if (items.isEmpty) continue;
     widgets.addAll(_section(context, connectorGroupName(l10n, group), [for (final c in items) ConnectorTile(connector: c, onTap: () => open(c))], columns));
   }
   // a group the app does not know still shows, never dropped
-  final rest = [for (final c in s.items) if (!order.contains(c.group)) c];
+  final rest = [for (final c in s.items) if (!order.contains(c.group) && c.state == ConnectorState.available) c];
   if (rest.isNotEmpty) {
     widgets.addAll(_section(context, l10n.connectorsSection, [for (final c in rest) ConnectorTile(connector: c, onTap: () => open(c))], columns));
   }
@@ -236,63 +239,6 @@ List<Widget> _section(BuildContext context, String title, List<Widget> tiles, in
         ),
       ),
   ];
-}
-
-/// How many tools are connected, their icons in a row (the unconnected ones faded), and the permission promise.
-class _Summary extends StatelessWidget {
-  const _Summary({required this.tools});
-  final List<IntegrationTool> tools;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final l10n = context.l10n;
-    final on = t.colorScheme.onPrimaryContainer;
-    const icon = 36.0, step = 26.0;
-    return Material(
-      color: t.colorScheme.primaryContainer,
-      borderRadius: BorderRadius.circular(20),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: icon,
-              width: icon + step * (tools.length - 1).clamp(0, 99),
-              child: Stack(
-                children: [
-                  for (final (i, tool) in tools.indexed)
-                    Positioned(
-                      left: step * i,
-                      child: Opacity(
-                        opacity: tool.installed ? 1 : 0.45,
-                        child: DecoratedBox(
-                          // a ring of the card's colour keeps overlapping icons apart
-                          decoration: BoxDecoration(
-                            color: t.colorScheme.surface,
-                            borderRadius: BorderRadius.circular(icon * 0.3 + 2),
-                            border: Border.all(color: t.colorScheme.primaryContainer, width: 2),
-                          ),
-                          child: ToolIcon(id: tool.id, size: icon - 4),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.integrationsSummary(tools.where((x) => x.installed).length, tools.length),
-              style: t.textTheme.titleMedium?.copyWith(color: on),
-            ),
-            const SizedBox(height: 4),
-            Text(l10n.integrationsSummaryBody, style: t.textTheme.bodySmall?.copyWith(color: on)),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// A tool whose Google grant stopped working: said at the top, a tap opens it to reconnect.

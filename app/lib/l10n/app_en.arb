@@ -3087,7 +3087,7 @@
   "@serverErrorCalendarNotConfigured": {
     "description": "Server code calendar_not_configured: the server has no Calendar credentials"
   },
-  "serverErrorCalendarCodeRejected": "Google turned down the connection. Open Integrations and try again.",
+  "serverErrorCalendarCodeRejected": "Google turned down the connection. Open Plugins and try again.",
   "@serverErrorCalendarCodeRejected": {
     "description": "Server code calendar_code_rejected: Google refused the code the phone sent"
   },
@@ -3203,15 +3203,15 @@
   "@serverErrorAttachmentUnreadable": {
     "description": "Server code attachment_unreadable: the stored attachment cannot be opened"
   },
-  "serverErrorIntegrationNotInstalled": "That integration isn't installed yet. Install it in Integrations.",
+  "serverErrorIntegrationNotInstalled": "That plugin isn't installed yet. Install it in Plugins.",
   "@serverErrorIntegrationNotInstalled": {
     "description": "Server code integration_not_installed: the marketplace integration is not installed"
   },
-  "serverErrorIntegrationNeedsReconnect": "That integration lost its connection. Reconnect it in Integrations.",
+  "serverErrorIntegrationNeedsReconnect": "That plugin lost its connection. Reconnect it in Plugins.",
   "@serverErrorIntegrationNeedsReconnect": {
     "description": "Server code integration_needs_reconnect: the integration's connection broke"
   },
-  "serverErrorIntegrationScopeMissing": "That integration needs more permissions. Reconnect it in Integrations and allow them all.",
+  "serverErrorIntegrationScopeMissing": "That plugin needs more permissions. Reconnect it in Plugins and allow them all.",
   "@serverErrorIntegrationScopeMissing": {
     "description": "Server code integration_scope_missing: the integration lacks a permission it needs"
   },
@@ -3252,7 +3252,7 @@
       }
     }
   },
-  "integrationsTitle": "Integrations",
+  "integrationsTitle": "Plugins",
   "@integrationsTitle": {
     "description": "Integrations page title and the drawer entry that opens it"
   },
@@ -3440,7 +3440,7 @@
       }
     }
   },
-  "integrationsLoadFailed": "Couldn't load your integrations.",
+  "integrationsLoadFailed": "Couldn't load your plugins.",
   "@integrationsLoadFailed": {
     "description": "Integrations page when the server could not be reached"
   },
@@ -3645,11 +3645,11 @@
       }
     }
   },
-  "serverErrorIntegrationUnknown": "That integration isn't available. Open Integrations to see what you can install.",
+  "serverErrorIntegrationUnknown": "That plugin isn't available. Open Plugins to see what you can install.",
   "@serverErrorIntegrationUnknown": {
     "description": "Server code integration_unknown: the app asked for an integration the server does not offer"
   },
-  "serverErrorIntegrationGrantMissing": "Google didn't give Sora lasting access. Remove Sora from your Google account, then install it again in Integrations.",
+  "serverErrorIntegrationGrantMissing": "Google didn't give Sora lasting access. Remove Sora from your Google account, then install it again in Plugins.",
   "@serverErrorIntegrationGrantMissing": {
     "description": "Server code integration_grant_missing: Google gave no long-lived access, the user must remove Sora in their Google account and connect again"
   },
@@ -3709,15 +3709,15 @@
   "@todoSelectTask": {
     "description": "Detail pane of the to-do list page on a wide window when no task is selected"
   },
-  "serverErrorIntegrationNotConfigured": "This integration isn't set up on our side yet. Try again later.",
+  "serverErrorIntegrationNotConfigured": "This plugin isn't set up on our side yet. Try again later.",
   "@serverErrorIntegrationNotConfigured": {
     "description": "Server code integration_not_configured: the server has no Google credentials"
   },
-  "serverErrorIntegrationCodeRejected": "Google turned down the connection. Open Integrations and try again.",
+  "serverErrorIntegrationCodeRejected": "Google turned down the connection. Open Plugins and try again.",
   "@serverErrorIntegrationCodeRejected": {
     "description": "Server code integration_code_rejected: Google refused the code the phone sent for a Sheets, Docs, Drive or Gmail integration"
   },
-  "serverErrorIntegrationAccountMismatch": "Sora is connected to another Google account. Remove your integrations in Integrations first, or pick that same account.",
+  "serverErrorIntegrationAccountMismatch": "Sora is connected to another Google account. Remove your plugins in Plugins first, or pick that same account.",
   "@serverErrorIntegrationAccountMismatch": {
     "description": "Server code integration_account_mismatch: the user picked a different Google account than the one already connected"
   },
