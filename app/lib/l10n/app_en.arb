@@ -3452,6 +3452,199 @@
   "@integrationsSyncFailed": {
     "description": "Message when the two-way agenda sync did not work"
   },
+  "connectorsSection": "Connectors",
+  "@connectorsSection": {
+    "description": "Section label above the catalog of other apps the user can connect"
+  },
+  "connectorsGroupProductivity": "Productivity",
+  "@connectorsGroupProductivity": {
+    "description": "Catalog group label: productivity apps"
+  },
+  "connectorsGroupCreative": "Creative",
+  "@connectorsGroupCreative": {
+    "description": "Catalog group label: creative apps"
+  },
+  "connectorsGroupLifestyle": "Lifestyle",
+  "@connectorsGroupLifestyle": {
+    "description": "Catalog group label: lifestyle apps"
+  },
+  "connectorsGroupDeveloper": "Developer",
+  "@connectorsGroupDeveloper": {
+    "description": "Catalog group label: developer apps"
+  },
+  "connectorsGroupCustom": "Your own server",
+  "@connectorsGroupCustom": {
+    "description": "Catalog group label: MCP servers the user added by address"
+  },
+  "connectorsStateAvailable": "Not connected",
+  "@connectorsStateAvailable": {
+    "description": "Connector chip: the app is in the catalog but not connected yet"
+  },
+  "connectorsStateConnected": "Connected",
+  "@connectorsStateConnected": {
+    "description": "Connector chip: the app is connected"
+  },
+  "connectorsStateError": "Has a problem",
+  "@connectorsStateError": {
+    "description": "Connector chip: the app is connected but its last use failed"
+  },
+  "connectorsConnect": "Connect",
+  "@connectorsConnect": {
+    "description": "Connector detail button: start connecting the app"
+  },
+  "connectorsReconnect": "Reconnect",
+  "@connectorsReconnect": {
+    "description": "Connector detail button: the access stopped working, connect again"
+  },
+  "connectorsDisconnect": "Disconnect",
+  "@connectorsDisconnect": {
+    "description": "Connector detail button and confirmation action: stop using the app and delete its access"
+  },
+  "connectorsDisconnectTitle": "Disconnect {name}?",
+  "@connectorsDisconnectTitle": {
+    "description": "Confirmation dialog title when disconnecting a connector",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorsDisconnectBody": "Sora stops using {name} right away and the stored access is deleted.",
+  "@connectorsDisconnectBody": {
+    "description": "Confirmation dialog body when disconnecting a connector",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorsDisconnected": "{name} is disconnected.",
+  "@connectorsDisconnected": {
+    "description": "Message after a connector was disconnected",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectorsActionsLabel": "What Sora can do",
+  "@connectorsActionsLabel": {
+    "description": "Connector detail section label above the app's actions"
+  },
+  "connectorsActionsEmpty": "No actions yet. Connect it first to see them.",
+  "@connectorsActionsEmpty": {
+    "description": "Connector detail: the app reports no actions yet"
+  },
+  "connectorsActionRead": "Reads",
+  "@connectorsActionRead": {
+    "description": "Chip on an action that only reads from the app"
+  },
+  "connectorsActionChange": "Changes",
+  "@connectorsActionChange": {
+    "description": "Chip on an action that changes something in the app"
+  },
+  "connectorsConnectHint": "Once connected, Sora can use this app when you ask.",
+  "@connectorsConnectHint": {
+    "description": "Connector detail: what connecting does, above the Connect button"
+  },
+  "connectorsLoadFailed": "Couldn't load the apps.",
+  "@connectorsLoadFailed": {
+    "description": "Connectors section when the server could not be reached"
+  },
+  "connectorsEmptyTitle": "No other apps yet",
+  "@connectorsEmptyTitle": {
+    "description": "Connectors section empty state title"
+  },
+  "connectorsEmptyBody": "They'll show up here when they're available.",
+  "@connectorsEmptyBody": {
+    "description": "Connectors section empty state body"
+  },
+  "connectorsAddServer": "Add MCP server",
+  "@connectorsAddServer": {
+    "description": "Tile that opens the form for adding an MCP server by address"
+  },
+  "connectorsAddServerTitle": "Add MCP server",
+  "@connectorsAddServerTitle": {
+    "description": "Title of the add-server sheet"
+  },
+  "connectorsAddServerHelp": "Paste your MCP server's address. It must start with https.",
+  "@connectorsAddServerHelp": {
+    "description": "One line under the add-server sheet title"
+  },
+  "connectorsAddServerUrl": "Server address",
+  "@connectorsAddServerUrl": {
+    "description": "Form label: the MCP server's address"
+  },
+  "connectorsAddServerName": "Name (optional)",
+  "@connectorsAddServerName": {
+    "description": "Form label: an optional name for the server"
+  },
+  "connectorsAddServerAction": "Add",
+  "@connectorsAddServerAction": {
+    "description": "Add-server sheet action: submit the form"
+  },
+  "connectorsErrorPrivateAddress": "That address is on a local or private network, so Sora can't use it.",
+  "@connectorsErrorPrivateAddress": {
+    "description": "Server code private_address: the address points at a private or local network"
+  },
+  "connectorsErrorInsecureUrl": "Write the full address, starting with https.",
+  "@connectorsErrorInsecureUrl": {
+    "description": "Server code insecure_url: the address is not https or is malformed"
+  },
+  "connectorsErrorNotMcp": "That address doesn't answer as an MCP server.",
+  "@connectorsErrorNotMcp": {
+    "description": "Server code not_mcp: the address answered but is not an MCP server"
+  },
+  "connectorsErrorUnreachable": "The server isn't answering. Try again in a moment.",
+  "@connectorsErrorUnreachable": {
+    "description": "Server code unreachable: the remote did not answer"
+  },
+  "connectorsErrorLimit": "You've reached the connection limit. Disconnect one first.",
+  "@connectorsErrorLimit": {
+    "description": "Server code limit: the account already has the maximum number of connections"
+  },
+  "connectorsErrorExists": "A server with that address is already in your list.",
+  "@connectorsErrorExists": {
+    "description": "Server code exists: that custom server address was already added"
+  },
+  "connectorsErrorNotFound": "That app wasn't found.",
+  "@connectorsErrorNotFound": {
+    "description": "Server code not_found: the connector does not exist"
+  },
+  "connectorsErrorNeedsReconnect": "The access stopped working. Reconnect it first.",
+  "@connectorsErrorNeedsReconnect": {
+    "description": "Server code needs_reconnect: the app's access expired or was revoked"
+  },
+  "connectorsErrorTimeout": "The server is taking too long. Try again.",
+  "@connectorsErrorTimeout": {
+    "description": "Server code timeout: the remote did not answer in time"
+  },
+  "connectorsErrorUnknownTool": "That app doesn't have that action.",
+  "@connectorsErrorUnknownTool": {
+    "description": "Server code unknown_tool: the app no longer offers that action"
+  },
+  "connectorsErrorGeneric": "That didn't work. Try again.",
+  "@connectorsErrorGeneric": {
+    "description": "Fallback for a connector error code the app does not know"
+  },
+  "chatActivityConnectorRead": "Reading {name}…",
+  "@chatActivityConnectorRead": {
+    "description": "Chat activity while Sora reads from a connected app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatActivityConnectorWrite": "Changing {name}…",
+  "@chatActivityConnectorWrite": {
+    "description": "Chat activity while Sora changes something in a connected app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "serverErrorIntegrationUnknown": "That integration isn't available. Open Integrations to see what you can install.",
   "@serverErrorIntegrationUnknown": {
     "description": "Server code integration_unknown: the app asked for an integration the server does not offer"

@@ -5,6 +5,14 @@
   # A browser tab has no voice and no location to hand out: nothing in the page may ask for them.
   Permissions-Policy: microphone=(), geolocation=()
 
-# The service worker decides what to update: never let the browser cache it.
+# Flutter keeps these entry names between builds: a cached copy shows the old app for hours.
+# Detach first, because Cloudflare joins a second Cache-Control value instead of replacing it.
+/main.dart.js
+  ! Cache-Control
+  Cache-Control: no-cache
+/flutter_bootstrap.js
+  ! Cache-Control
+  Cache-Control: no-cache
 /flutter_service_worker.js
+  ! Cache-Control
   Cache-Control: no-cache

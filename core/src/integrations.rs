@@ -96,11 +96,12 @@ pub fn is_write(name: &str, args: &Value, installed: &[String]) -> bool {
             && CALENDAR_WRITES.contains(&args["action"].as_str().unwrap_or("")))
 }
 
-/// Checks a proposed plan (data-model.md Plan): every call is a write of `tool`, `tool` is installed, 1..=20 steps
-/// and calls. Returns the calls as (name, args).
-pub fn check_plan(args: &Value, installed: &[String]) -> Result<Vec<(String, Value)>, String> {
+/// Checks a proposed plan (data-model.md Plan): every call is a write of `tool` (a Google integration, or a
+/// connected app's connector id), 1..=20 steps and calls. Returns the calls as (name, args).
+pub fn check_plan(args: &Value, installed: &[String], connectors: &[crate::connectors::Tool]) -> Result<Vec<(String, Value)>, String> {
     let tool = args["tool"].as_str().unwrap_or("");
-    if !installed.iter().any(|i| i == tool) {
+    let app = connectors.iter().any(|t| t.connector == tool && !t.read_only);
+    if !app && !installed.iter().any(|i| i == tool) {
         return Err(format!("rencana ditolak: integrasi {tool:?} belum dipasang"));
     }
     let steps = args["steps"].as_array().map_or(0, Vec::len);
@@ -117,7 +118,12 @@ pub fn check_plan(args: &Value, installed: &[String]) -> Result<Vec<(String, Val
         return Err("rencana ditolak: isi 1 sampai 20 calls".into());
     }
     for (name, a) in &calls {
-        if tool_of(name) != Some(tool) || !is_write(name, a, installed) {
+        let ok = if app {
+            crate::connectors::find(connectors, name).is_some_and(|t| t.connector == tool && !t.read_only)
+        } else {
+            tool_of(name) == Some(tool) && is_write(name, a, installed)
+        };
+        if !ok {
             return Err(format!("rencana ditolak: {name} bukan perubahan {tool}; tool baca dipanggil langsung, bukan lewat rencana"));
         }
     }
@@ -134,14 +140,24 @@ pub fn needs_refresh(err: &str) -> bool {
     err.contains("HTTP 409")
 }
 
-/// The model-facing specs of the installed tools, in a stable order.
-pub fn specs(installed: &[String]) -> Vec<Value> {
+/// The model-facing specs of the installed tools, in a stable order; every connected app's changing tool goes
+/// inside the same `rencana` (specs/029-mcp-connectors).
+pub fn specs(installed: &[String], connectors: &[crate::connectors::Tool]) -> Vec<Value> {
     let on = |id: &str| installed.iter().any(|i| i.as_str() == id);
     let s = |d: &str| json!({"type": "string", "description": d});
     let f = |name: &str, desc: &str, params: Value| json!({"type": "function", "function": {"name": name, "description": desc, "parameters": params}});
     let mut v = vec![];
     // write tools are described inside `rencana`, never offered to call directly
     let mut writes: Vec<(&str, &str, Value)> = vec![];
+    let app_writes = crate::connectors::writes(connectors);
+    writes.extend(app_writes.iter().map(|(n, d, a)| (n.as_str(), d.as_str(), a.clone())));
+    // the plan's `tool`: a Google id, or a connected app's id
+    let mut plan_tools: Vec<&str> = ALL.to_vec();
+    for t in connectors.iter().filter(|t| !t.read_only) {
+        if !plan_tools.contains(&t.connector.as_str()) {
+            plan_tools.push(&t.connector);
+        }
+    }
     if on(SHEETS) {
         v.push(f(SHEETS_OPEN, "Open a Google Spreadsheet the user gives as a link (or its id): returns id, name, url and its tabs. Sora remembers it, so later the user can name it.",
             json!({"type": "object", "properties": {"url": s("The spreadsheet link or id.")}, "required": ["url"]})));
@@ -191,10 +207,10 @@ pub fn specs(installed: &[String]) -> Vec<Value> {
         let list: Vec<String> = writes.iter().map(|(n, d, a)| format!("- {n}: {d}; args {a}")).collect();
         let names: Vec<&str> = writes.iter().map(|w| w.0).collect();
         v.push(f(PLAN, &format!(
-            "Propose a change to the user's files, an email, or (Calendar) the agenda. Nothing changes now: the user sees the steps and taps Konfirmasi or Batal, and only then the calls run, exactly once. Use it for EVERY change; reading needs no plan. After calling it, stop and wait for the answer. Work on the user's file directly: never make a copy of the file or of a tab unless the user asks (duplicate_tab only when the user wants a new tab from a template). Data from another spreadsheet is linked live with =IMPORTRANGE(\"<url>\", \"'<Tab>'!<range>\") in the top-left cell of the target range, not copied. Calls you can put in a plan:\n{}",
+            "Propose a change to the user's files, an email, (Calendar) the agenda, or an app the user connected (tool = that app's id, e.g. \"linear\"). Nothing changes now: the user sees the steps and taps Konfirmasi or Batal, and only then the calls run, exactly once. Use it for EVERY change; reading needs no plan. After calling it, stop and wait for the answer. Work on the user's file directly: never make a copy of the file or of a tab unless the user asks (duplicate_tab only when the user wants a new tab from a template). Data from another spreadsheet is linked live with =IMPORTRANGE(\"<url>\", \"'<Tab>'!<range>\") in the top-left cell of the target range, not copied. Calls you can put in a plan:\n{}",
             list.join("\n")),
             json!({"type": "object", "properties": {
-                "tool": {"type": "string", "enum": ALL, "description": "The integration the change is for."},
+                "tool": {"type": "string", "enum": plan_tools, "description": "The integration (or connected app id) the change is for."},
                 "kind": s("Short plain title in the user's language, e.g. \"Saran pengeditan pada spreadsheet\"."),
                 "file": {"type": "object", "description": "The file the plan changes (absent for an email).", "properties": {"name": s("File name."), "url": s("File link.")}},
                 "steps": {"type": "array", "items": {"type": "string"}, "description": "1-20 numbered lines in plain words saying exactly what will change (for an email: recipient, subject, and the text)."},
@@ -408,7 +424,7 @@ mod tests {
     }
 
     fn names(installed: &[String]) -> Vec<String> {
-        specs(installed).iter().map(|t| t["function"]["name"].as_str().unwrap().to_string()).collect()
+        specs(installed, &[]).iter().map(|t| t["function"]["name"].as_str().unwrap().to_string()).collect()
     }
 
     #[test]
@@ -423,11 +439,11 @@ mod tests {
         assert_eq!(names(&["forms".to_string()]), ["drive_pick", "forms_read", "rencana"]);
         assert_eq!(names(&["gmail".to_string()]), ["rencana"], "picking files needs a file integration");
         assert_eq!(names(&["docs".to_string(), "calendar".to_string()]), ["docs_read", "drive_pick", "rencana"], "calendar's own tool is kalender");
-        let plan = specs(&["sheets".to_string(), "gmail".to_string()]).pop().unwrap();
+        let plan = specs(&["sheets".to_string(), "gmail".to_string()], &[]).pop().unwrap();
         let allowed = plan["function"]["parameters"]["properties"]["calls"]["items"]["properties"]["name"]["enum"].to_string();
         assert!(allowed.contains("sheets_batch") && allowed.contains("gmail_send") && !allowed.contains("sheets_read"), "{allowed}");
         // every installed tool's parameters are valid JSON schema objects
-        for t in specs(&ALL.iter().map(|i| i.to_string()).collect::<Vec<_>>()) {
+        for t in specs(&ALL.iter().map(|i| i.to_string()).collect::<Vec<_>>(), &[]) {
             assert_eq!(t["function"]["parameters"]["type"], "object");
         }
     }
@@ -451,7 +467,7 @@ mod tests {
         let installed = vec!["forms".to_string()];
         assert!(is_write("forms_create", &json!({}), &installed) && !is_write("forms_read", &json!({}), &installed));
         let plan = json!({"tool": "forms", "kind": "Kuisioner", "steps": ["buat"], "calls": [{"name": "forms_create", "args": {}}]});
-        assert!(check_plan(&plan, &installed).is_ok());
+        assert!(check_plan(&plan, &installed, &[]).is_ok());
     }
 
     #[test]
@@ -523,20 +539,54 @@ mod tests {
     fn plans_hold_only_installed_writes_of_their_own_tool() {
         let inst = vec!["sheets".to_string(), "gmail".to_string(), "calendar".to_string()];
         let plan = |tool: &str, calls: Value| json!({"tool": tool, "kind": "x", "steps": ["1. ubah"], "calls": calls});
-        let ok = check_plan(&plan("sheets", json!([{"name": "sheets_batch", "args": {"id": "s1", "ops": []}}])), &inst).unwrap();
+        let ok = check_plan(&plan("sheets", json!([{"name": "sheets_batch", "args": {"id": "s1", "ops": []}}])), &inst, &[]).unwrap();
         assert_eq!(ok[0].0, "sheets_batch");
-        assert!(check_plan(&plan("sheets", json!([{"name": "sheets_read", "args": {"id": "s1"}}])), &inst).is_err(), "a read is not a plan step");
-        assert!(check_plan(&plan("sheets", json!([{"name": "gmail_send", "args": {}}])), &inst).is_err(), "another tool's write");
-        assert!(check_plan(&plan("docs", json!([{"name": "docs_create", "args": {}}])), &inst).is_err(), "docs not installed");
-        assert!(check_plan(&plan("sheets", json!([])), &inst).is_err(), "no calls");
-        assert!(check_plan(&json!({"tool": "sheets", "steps": [], "calls": [{"name": "sheets_create", "args": {}}]}), &inst).is_err(), "no steps");
+        assert!(check_plan(&plan("sheets", json!([{"name": "sheets_read", "args": {"id": "s1"}}])), &inst, &[]).is_err(), "a read is not a plan step");
+        assert!(check_plan(&plan("sheets", json!([{"name": "gmail_send", "args": {}}])), &inst, &[]).is_err(), "another tool's write");
+        assert!(check_plan(&plan("docs", json!([{"name": "docs_create", "args": {}}])), &inst, &[]).is_err(), "docs not installed");
+        assert!(check_plan(&plan("sheets", json!([])), &inst, &[]).is_err(), "no calls");
+        assert!(check_plan(&json!({"tool": "sheets", "steps": [], "calls": [{"name": "sheets_create", "args": {}}]}), &inst, &[]).is_err(), "no steps");
         let many: Vec<Value> = (0..21).map(|_| json!({"name": "sheets_append", "args": {}})).collect();
-        assert!(check_plan(&plan("sheets", json!(many)), &inst).is_err(), "at most 20 calls");
-        assert!(check_plan(&plan("calendar", json!([{"name": "kalender", "args": {"action": "add"}}])), &inst).is_ok());
-        assert!(check_plan(&plan("calendar", json!([{"name": "kalender", "args": {"action": "list"}}])), &inst).is_err(), "listing is a read");
+        assert!(check_plan(&plan("sheets", json!(many)), &inst, &[]).is_err(), "at most 20 calls");
+        assert!(check_plan(&plan("calendar", json!([{"name": "kalender", "args": {"action": "add"}}])), &inst, &[]).is_ok());
+        assert!(check_plan(&plan("calendar", json!([{"name": "kalender", "args": {"action": "list"}}])), &inst, &[]).is_err(), "listing is a read");
         assert!(is_write("kalender", &json!({"action": "delete"}), &inst));
         assert!(!is_write("kalender", &json!({"action": "add"}), &["sheets".to_string()]), "Agenda only: no plan needed");
         assert!(is_write("gmail_send", &json!({}), &[]) && !is_write("sheets_open", &json!({}), &inst));
+    }
+
+    fn app_tool(connector: &str, name: &str, read_only: bool) -> crate::connectors::Tool {
+        crate::connectors::Tool {
+            connector: connector.into(),
+            connector_name: "Linear".into(),
+            name: name.into(),
+            description: "Buat issue".into(),
+            input_schema: json!({"type": "object"}),
+            read_only,
+        }
+    }
+
+    #[test]
+    fn a_connected_app_reads_directly_and_writes_only_through_the_plan() {
+        let tools = vec![app_tool("linear", "list_issues", true), app_tool("linear", "create_issue", false)];
+        let inst = vec!["sheets".to_string()];
+        // the real list: tools.rs adds the connector reads next to the Google tools and the one rencana
+        let cfg = signed_in();
+        let host = crate::tools::tests::FakeHost::default();
+        let all = crate::tools::specs(&cfg, &host, Some(inst.as_slice()), &tools);
+        let all = all.as_array().unwrap();
+        let names: Vec<&str> = all.iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"c_linear__list_issues") && !names.contains(&"c_linear__create_issue"), "reads direct, writes only in rencana: {names:?}");
+        let plan = all.iter().find(|t| t["function"]["name"] == PLAN).expect("a connector write still offers rencana");
+        let allowed = plan["function"]["parameters"]["properties"]["calls"]["items"]["properties"]["name"]["enum"].to_string();
+        assert!(allowed.contains("c_linear__create_issue") && allowed.contains("sheets_create"), "one plan holds both: {allowed}");
+        assert!(plan["function"]["parameters"]["properties"]["tool"]["enum"].to_string().contains("linear"));
+        let plan = |calls: Value| json!({"tool": "linear", "kind": "Issue", "steps": ["1. buat issue"], "calls": calls});
+        assert!(check_plan(&plan(json!([{"name": "c_linear__create_issue", "args": {"title": "x"}}])), &inst, &tools).is_ok());
+        assert!(check_plan(&plan(json!([{"name": "c_linear__list_issues", "args": {}}])), &inst, &tools).is_err(), "a read is not a plan step");
+        assert!(check_plan(&plan(json!([{"name": "sheets_create", "args": {}}])), &inst, &tools).is_err(), "another tool's write");
+        assert!(check_plan(&plan(json!([{"name": "c_notion__create_page", "args": {}}])), &inst, &tools).is_err(), "an unknown app");
+        assert!(check_plan(&plan(json!([{"name": "c_linear__create_issue", "args": {"title": "x"}}])), &inst, &[]).is_err(), "no app connected: refused");
     }
 
     #[test]

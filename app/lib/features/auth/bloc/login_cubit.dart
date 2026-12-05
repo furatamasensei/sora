@@ -5,7 +5,6 @@ import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInException, 
 
 import '../../../core/network/api_client.dart';
 import '../data/auth_repository.dart';
-import '../data/google_auth.dart';
 
 class LoginState extends Equatable {
   const LoginState({this.busy = false, this.failed = false, this.failure, this.token});
@@ -31,31 +30,16 @@ class LoginCubit extends Cubit<LoginState> {
   bool get cancellable => _auth.signInCancellable;
   void cancel() => _auth.cancelSignIn();
 
-  Future<void> signIn() => _sessionOf(_auth.signInWithGoogle);
-
-  /// The account Google's own button signed in (a browser): the server trades it for a session the same way.
-  Future<void> signedInWith(GoogleIdentity identity) {
-    // a second press while the first account is traded is the same sign-in
-    if (state.busy) return Future.value();
-    return _sessionOf(() => _auth.signInWithGoogleIdentity(identity));
-  }
-
-  /// Google's own button refused. A closed picker is not an error; anything else is said on the page.
-  void signInFailed([Object? error]) {
-    if (error is GoogleSignInException) {
-      debugPrint('masuk Google gagal: ${error.code.name} ${error.description ?? ''}'); // l10n-ignore: log line, not shown
-      if (error.code == GoogleSignInExceptionCode.canceled || error.code == GoogleSignInExceptionCode.interrupted) return;
-    }
-    if (!isClosed) emit(const LoginState(failed: true));
-  }
-
-  Future<void> _sessionOf(Future<String> Function() signIn) async {
+  Future<void> signIn() async {
     emit(const LoginState(busy: true));
     try {
-      final token = await signIn();
+      final token = await _auth.signInWithGoogle();
       if (!isClosed) emit(LoginState(token: token));
     } on GoogleSignInException catch (e) {
-      signInFailed(e);
+      debugPrint('masuk Google gagal: ${e.code.name} ${e.description ?? ''}'); // l10n-ignore: log line, not shown
+      // closing Google's picker is not an error
+      final quiet = e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted;
+      if (!isClosed) emit(LoginState(failed: !quiet));
     } on AuthFailure catch (e) {
       if (!isClosed) emit(LoginState(failed: true, failure: e.response));
     } catch (e) {

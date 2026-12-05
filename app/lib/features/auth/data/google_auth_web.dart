@@ -1,6 +1,6 @@
 // A browser tab signs in with Google Identity Services in the page itself (google_sign_in_web): no picker plugin, no
-// loopback server. Google's SDK only allows the button it renders to start a sign-in, so the page shows that button
-// (login_google_button_web.dart) and this file reports the account it signs in.
+// loopback server. Google's web SDK has no call that returns an account to an app-owned button, so the page's own
+// button opens the browser's account card (One Tap) and the account comes back on the SDK's event stream.
 import 'dart:async';
 
 import 'package:google_sign_in/google_sign_in.dart' hide GoogleIdentity;
@@ -10,15 +10,19 @@ import 'google_auth.dart';
 import 'profile.dart';
 
 class PlatformGoogleAuth implements GoogleAuth {
+  PlatformGoogleAuth() {
+    // the SDK loads before the first click, so opening its card keeps the click's user activation
+    unawaited(_google());
+  }
+
   Future<GoogleSignIn>? _googleFuture;
-  Stream<GoogleIdentity>? _signInEvents;
 
   /// One initialization for every caller: Google's SDK refuses a second one.
   Future<GoogleSignIn> _google() => _googleFuture ??= _initialize();
 
   Future<GoogleSignIn> _initialize() async {
     final google = GoogleSignIn.instance;
-    // A browser's token audience is the page's own web client; serverClientId belongs to a native picker.
+    // a browser's token audience is the page's own web client; serverClientId belongs to a native picker
     await google.initialize(clientId: webClientId);
     return google;
   }
@@ -30,20 +34,33 @@ class PlatformGoogleAuth implements GoogleAuth {
     profile: _profileOf(a),
   );
 
+  /// The account the browser's own card (One Tap) signed in; the SDK reports it on its event stream rather than
+  /// returning it from the call that opens the card.
   @override
-  Future<void> prepareSignIn() async {
+  Future<GoogleIdentity> signIn() async {
     final google = await _google();
-    _signInEvents ??= google.authenticationEvents
-        .where((e) => e is GoogleSignInAuthenticationEventSignIn)
-        .map((e) => _identityOf((e as GoogleSignInAuthenticationEventSignIn).user));
+    final account = Completer<GoogleSignInAccount>();
+    final events = google.authenticationEvents.listen(
+      (e) {
+        if (e is GoogleSignInAuthenticationEventSignIn && !account.isCompleted) account.complete(e.user);
+      },
+      onError: (Object e, StackTrace s) {
+        if (!account.isCompleted) account.completeError(e, s);
+      },
+    );
+    try {
+      google.attemptLightweightAuthentication(); // opens the card; its answer arrives on the stream above
+      // a card that never shows (no Google session, an origin Google refuses) must not leave the page waiting
+      return _identityOf(
+        await account.future.timeout(
+          const Duration(minutes: 2),
+          onTimeout: () => throw 'Google tidak menjawab', // l10n-ignore: internal exception, the page shows authSignInFailed
+        ),
+      );
+    } finally {
+      await events.cancel();
+    }
   }
-
-  @override
-  Stream<GoogleIdentity>? get signInEvents => _signInEvents;
-
-  /// The page shows Google's own button; nothing calls this on the web.
-  @override
-  Future<GoogleIdentity> signIn() => throw UnsupportedError("a browser signs in with Google's own button");
 
   /// The account the page already knows, without any UI.
   @override
@@ -80,12 +97,9 @@ class PlatformGoogleAuth implements GoogleAuth {
   }
 
   @override
-  Future<void> signOut() async {
-    // only when the SDK was used: a QR sign-in never loaded it
-    if (_googleFuture != null) await (await _google()).signOut();
-  }
+  Future<void> signOut() async => (await _google()).signOut();
 
-  /// Google's button closes by itself: nothing to call off here.
+  /// The account card closes by itself: nothing to call off here.
   @override
   bool get cancellable => false;
 

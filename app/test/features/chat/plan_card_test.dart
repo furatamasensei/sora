@@ -10,9 +10,10 @@ import 'package:sora/features/chat/view/widgets/plan_card.dart';
 
 import 'chat_cubit_test.dart' show FakeBridge;
 
-String _plan({String id = 'p1'}) => jsonEncode({
+String _plan({String id = 'p1', String tool = 'sheets', String? app}) => jsonEncode({
   'id': id,
-  'tool': 'sheets',
+  'tool': tool,
+  'app': ?app,
   'kind': 'Saran pengeditan pada spreadsheet',
   'file': {'name': 'Laporan Kas Rina', 'url': 'https://docs.google.com/spreadsheets/d/abc'},
   'steps': ['Duplikasi tab November 2026 menjadi Desember 2026', 'Isi baris 1: 1 Desember | Regular Class Meeting'],
@@ -44,6 +45,8 @@ Future<ChatCubit> showCard(
   String? nextUser,
   Size size = const Size(400, 900),
   double scale = 1,
+  String tool = 'sheets',
+  String? app,
 }) async {
   _size(t, size, scale: scale);
   final cubit = ChatCubit(bridge: FakeBridge(), events: const Stream<Never>.empty());
@@ -51,7 +54,7 @@ Future<ChatCubit> showCard(
   await t.pumpWidget(
     _app(
       SingleChildScrollView(
-        child: PlanCard(_plan(), nextUser: nextUser, onAnswer: cubit.send),
+        child: PlanCard(_plan(tool: tool, app: app), nextUser: nextUser, onAnswer: cubit.send),
       ),
       cubit,
     ),
@@ -139,6 +142,14 @@ void main() {
     expect(find.text('Konfirmasi'), findsOneWidget, reason: 'the answer bubble reads as its word only');
     expect(find.textContaining('[[plan:'), findsNothing);
     expect(find.textContaining('baris 1: Ani'), findsNothing);
+  });
+
+  testWidgets('a connector plan shows the app name and the generic icon at phone width', (t) async {
+    await showCard(t, size: const Size(360, 800), tool: 'linear', app: 'Linear');
+    await t.pump();
+    expect(find.text('Linear'), findsOneWidget);
+    expect(find.text('linear'), findsNothing, reason: 'the raw connector id never reaches the screen');
+    expect(t.takeException(), isNull, reason: 'no missing logo asset');
   });
 
   testWidgets('at 360 dp with 1.6x text the card does not overflow', (t) async {

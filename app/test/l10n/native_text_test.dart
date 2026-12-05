@@ -90,4 +90,13 @@ void main() {
     final en = await l10n('en');
     expect(nativeText(en, 'activity.integration.sheets.reading|A|B'), 'Reading A…', reason: 'only the first argument is the file');
   });
+
+  test('connector activity names the connector', () async {
+    final id = await l10n('id');
+    expect(nativeText(id, 'activity.connector.read|Google Drive'), 'Membaca Google Drive…');
+    expect(nativeText(id, 'activity.connector.write|Google Drive'), 'Mengubah Google Drive…');
+    final en = await l10n('en');
+    expect(nativeText(en, 'activity.connector.read|Google Drive'), contains('Google Drive'));
+    expect(nativeText(en, 'activity.connector.write|Google Drive'), contains('Google Drive'));
+  });
 }

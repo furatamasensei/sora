@@ -11,6 +11,7 @@ import 'package:sora/features/integrations/view/integrations_page.dart';
 import 'package:sora/features/integrations/view/widgets/tool_tile.dart';
 
 import 'fake_marketplace.dart';
+import 'fakes.dart';
 
 Future<({FakeServer server, FakeGoogle google})> pumpMarket(
   WidgetTester t, {
@@ -31,13 +32,15 @@ Future<({FakeServer server, FakeGoogle google})> pumpMarket(
   });
   final server = FakeServer(tools)..fail = fail;
   final google = FakeGoogle('server-auth-code');
+  // the Connectors part of the page, which the app provides above the tree
+  final connectors = FakeConnectorsSource();
   final api = ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server);
   final router = GoRouter(
     initialLocation: at,
     routes: [
       GoRoute(
         path: '/integrations',
-        builder: (_, _) => IntegrationsPage(canInstall: canInstall),
+        builder: (_, _) => IntegrationsPage(canInstall: canInstall, connectors: connectors),
         routes: [GoRoute(path: ':id', builder: (_, s) => IntegrationDetailPage(toolId: s.pathParameters['id']!, canInstall: canInstall))],
       ),
     ],
