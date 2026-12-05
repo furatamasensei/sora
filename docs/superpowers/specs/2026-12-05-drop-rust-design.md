@@ -107,15 +107,12 @@ Brain: server (picked) vs. porting `core/agent.rs` to Dart (rejected: duplicates
 - Server changes are additive (new fields/endpoints only), so deployed app builds keep working.
 - Every feature in Goals is day one, including LAN claim and the browser bridge. Phone ships first; desktop may
   trail by one step if the ONNX plugin needs per-OS work. *(my call)*
-- Parity baseline *(my call)*: before deleting Rust, dump golden outputs (fbank frames, wake scores, VAD scores,
-  voiceprint embeddings for a few `app/assets/onboarding` clips) and assert the Dart ports match them.
 
 ## Left to the builder
 
 Exact plugin choices (ONNX runtime, PCM playback, desktop capture), event names/fields of the device-call
 protocol, file layout inside `features/assistant/engine/`, test split.
 
-## Server testing *(my call)*
+## Server testing (owner)
 
-Server changes are developed against a local Sorarin server (app pointed at it), then deployed to production;
-they are additive, so no staging step.
+Server changes deploy straight to production; the owner does the testing.
