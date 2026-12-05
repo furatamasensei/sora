@@ -54,7 +54,6 @@ app.*.map.json
 # Generated signals
 /lib/src/bincode
 /lib/src/serde
-/lib/src/bindings
 
 # gen-l10n output (flutter pub get / build regenerate it)
 lib/l10n/app_localizations*.dart

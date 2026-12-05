@@ -47,11 +47,13 @@ dependencies:
   geolocator: ^14.1.2
   permission_handler: ^13.0.2
   flutter_foreground_task: ^11.0.3
-  rinf: ^8.11.0
   meta: ^1.19.0
   tuple: ^2.0.2
   # Voice without Rust (035-drop-rust): PCM mic/speaker, on-device ONNX models, Gemini Live socket.
   record: ^7.2.0
+  # Desktop device tools (035-drop-rust): a webcam still, camera_desktop's CameraPlatform only (no mobile impls).
+  camera_desktop: ^2.0.0
+  camera_platform_interface: ^2.7.0
   flutter_soloud: ^5.5.1
   flutter_onnxruntime: ^1.10.0
   web_socket_channel: ^3.0.3
