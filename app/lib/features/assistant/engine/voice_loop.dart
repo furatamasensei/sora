@@ -582,7 +582,10 @@ class VoiceLoop extends ChangeNotifier {
     unawaited(_startLan());
     _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (liveClient.active) return; // the live session reports its own levels
-      _view = _view.copyWith(speakLevel: _speaker.level);
+      // only a change is published: idle, this woke every listener 10 times a second for a level that stayed 0
+      final level = _speaker.level;
+      if (level == _view.speakLevel) return;
+      _view = _view.copyWith(speakLevel: level);
       _publish();
     });
     unawaited(_listenLoop());

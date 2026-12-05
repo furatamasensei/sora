@@ -34,6 +34,23 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         warnIfUnusualDevice()
+        preferFastestRefresh()
+    }
+
+    /**
+     * The screen's fastest refresh at its current resolution: without asking, the phone ran Sora at 60 Hz on its
+     * 120 Hz panel (profiled: frames every 16.3 ms), so scrolling and the orb moved at half the screen's smoothness.
+     */
+    private fun preferFastestRefresh() {
+        @Suppress("DEPRECATION")
+        val display = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay) ?: return
+        val now = display.mode
+        val fastest = display.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        if (fastest.modeId != now.modeId) {
+            window.attributes = window.attributes.also { it.preferredDisplayModeId = fastest.modeId }
+        }
     }
 
     /** A rooted phone or an emulator only gets a log line: the owner may have a good reason, and nothing here blocks. */

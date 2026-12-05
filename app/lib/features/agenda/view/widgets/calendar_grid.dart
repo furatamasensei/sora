@@ -9,14 +9,19 @@ import '../../bloc/agenda_cubit.dart';
 /// The current language, for intl's month, weekday and date names.
 String _locale(BuildContext context) => Localizations.localeOf(context).toLanguageTag();
 
+/// One formatter per pattern and language: building a DateFormat parses its pattern, and the grid asked for one on
+/// every label of every build (profiled in the page-open frame).
+final _formats = <(String, String), DateFormat>{};
+DateFormat _format(String pattern, String locale) => _formats[(pattern, locale)] ??= DateFormat(pattern, locale);
+
 /// Month and year as the language writes them, e.g. "Desember 2026".
-String agendaMonthYearLabel(BuildContext context, DateTime d) => DateFormat.yMMMM(_locale(context)).format(d);
+String agendaMonthYearLabel(BuildContext context, DateTime d) => _format(DateFormat.YEAR_MONTH, _locale(context)).format(d);
 
 /// Weekday and short date as the language writes them, e.g. "Rabu, 2 Des 2026".
-String agendaFullDateLabel(BuildContext context, DateTime d) => DateFormat('EEEE, d MMM y', _locale(context)).format(d);
+String agendaFullDateLabel(BuildContext context, DateTime d) => _format('EEEE, d MMM y', _locale(context)).format(d);
 
 /// Short date as the language writes it, e.g. "2 Des 2026".
-String agendaShortDateLabel(BuildContext context, DateTime d) => DateFormat('d MMM y', _locale(context)).format(d);
+String agendaShortDateLabel(BuildContext context, DateTime d) => _format('d MMM y', _locale(context)).format(d);
 
 /// Hours and minutes as HH:mm.
 String agendaTimeLabel(int hour, int minute) =>
