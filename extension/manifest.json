@@ -1,21 +1,33 @@
 {
   "manifest_version": 3,
-  "name": "Sorarin",
+  "name": "__MSG_appName__",
+  "description": "Sora melihat dan memakai halaman yang sedang kamu buka kalau kamu minta, dengan pemeriksaan keamanan sebelum bertindak.",
   "version": "0.3.3",
-  "description": "Lets Sora, your Sorarin assistant, see and use the page you're on when you ask her to.",
+  "default_locale": "id",
   "permissions": [
     "tabs",
     "scripting",
-    "nativeMessaging"
+    "nativeMessaging",
+    "storage",
+    "sidePanel"
   ],
   "host_permissions": [
     "<all_urls>"
   ],
+  "incognito": "not_allowed",
   "background": {
     "service_worker": "src/background.js",
+    "type": "module",
     "scripts": [
       "src/background.js"
     ]
+  },
+  "side_panel": {
+    "default_path": "panel/panel.html"
+  },
+  "sidebar_action": {
+    "default_panel": "panel/panel.html",
+    "default_title": "__MSG_appName__"
   },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy4HX/piUxG0FHd5uIq0QgJc5C1Qb2IQkgW/X8vbLKwqiIPXNZ+g8JfdMGybrDVD4xwe21duKisqvg9hshJCZX5wbUr7JqnYU/AqZiStPX+nc5NxNrSc23vEf44EnM9WTm3eu0vFFGmWMFpdscCdy5FpJwu979rW7Kj6PjlSt4tv3MzMrUlerfllbBbjzzryNhz67xjiRMQqrAJ2FPhYvoVmjlk2GNCfZXU1jQpyYkwRxL8hEWc+Ni6BF2LV3TjQN9ceXv5YjlDquvFfm7Du80+gm+ASawhEtgj7v7/zjrFYuiGGc3Q9qcDL/TCFeuhLIkxebHLZsJZksQnugmf2kywIDAQAB",
   "browser_specific_settings": {
