@@ -23,11 +23,11 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 **Goal**: phone/desktop chat answered by `/chat`; device tools run on the phone.
 **Independent test**: quickstart.md manual steps 1–2 on the phone.
 
-- [ ] T008 [P] [US1] Move lists/memos/memory/debts tools and the finance/agenda features the server's 6 tools lack from core/src/{lists,memos,memory,debts,finance,calendar}.rs into ../sorarin/server/src/services/agent.rs (server stores already hold the data)
-- [ ] T009 [P] [US1] Move connectors (MCP) and Google integrations (gmail_send, sheets_*, docs_create, forms_create, c_* connector tools) from core/src/{connectors,integrations}.rs into ../sorarin/server/src/services/agent.rs
-- [ ] T010 [P] [US1] Move cari_web, baca_halaman, attachments, hitung (core/src/calc.rs), cari_tempat (core/src/place.rs), redact, rich UI prompt, sheet check and slash commands into ../sorarin/server/src/services/agent.rs (+ prompt text in `system_prompt_chat`)
-- [ ] T011 [US1] Activity words for every moved tool in ../sorarin/server/src/http/handlers/chat.rs `activity` and matching keys in app/lib/l10n/native_text.dart
-- [ ] T012 [US1] Port server tests for moved logic (calc, redact, slash, tool dispatch) from core/src/*.rs `#[test]`s to ../sorarin/server/tests/agent_tools_tests.rs
+- [X] T008 [P] [US1] Move lists/memos/memory/debts tools and the finance/agenda features the server's 6 tools lack from core/src/{lists,memos,memory,debts,finance,calendar}.rs into ../sorarin/server/src/services/agent.rs (server stores already hold the data)
+- [X] T009 [P] [US1] Move connectors (MCP) and Google integrations (gmail_send, sheets_*, docs_create, forms_create, c_* connector tools) from core/src/{connectors,integrations}.rs into ../sorarin/server/src/services/agent.rs
+- [X] T010 [P] [US1] Move cari_web, baca_halaman, attachments, hitung (core/src/calc.rs), cari_tempat (core/src/place.rs), redact, rich UI prompt, sheet check and slash commands into ../sorarin/server/src/services/agent.rs (+ prompt text in `system_prompt_chat`)
+- [X] T011 [US1] Activity words for every moved tool in ../sorarin/server/src/http/handlers/chat.rs `activity` and matching keys in app/lib/l10n/native_text.dart
+- [X] T012 [US1] Port server tests for moved logic (calc, redact, slash, tool dispatch) from core/src/*.rs `#[test]`s to ../sorarin/server/tests/agent_tools_tests.rs
 - [ ] T013 [US1] Open the sorarin PR, merge when green, deploy to production
 - [X] T014 [US1] Rename app/lib/features/chat/data/chat_transport_web.dart → chat_transport_server.dart; send `device_tools` (per platform list) and handle `device_call` by running the tool and re-posting with `resume`
 - [X] T015 [US1] Create app/lib/features/assistant/engine/device_tools.dart: maps a device_call to phone_tools/* runners (and later camera/screen/browser), returns `{text, image?}`
