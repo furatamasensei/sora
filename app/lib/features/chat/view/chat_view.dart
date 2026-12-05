@@ -8,6 +8,7 @@ import 'dart:math' show max, min;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_micro_interactions/flutter_micro_interactions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -282,6 +283,15 @@ class _ChatViewState extends State<ChatView> {
   }
 }
 
+/// A reply still arriving, as plain text for [StreamingText]: its blocks left out and the markdown marks dropped (they
+/// are drawn once the reply is done).
+String _streamingPlain(String t) => splitReply(t).text
+    .split('\n')
+    .map((l) => l.replaceFirst(RegExp(r'^#+\s*'), '').replaceFirstMapped(RegExp(r'^(\s*)[-*]\s+'), (m) => '${m[1]}• '))
+    .join('\n')
+    .replaceAll('**', '')
+    .replaceAll('`', '');
+
 /// The live orb (Sora's state and voice), drawn at the app's size and scaled to its box: its halo blur is fixed in
 /// pixels and was cut off square when drawn small.
 class LiveOrb extends StatelessWidget {
@@ -383,13 +393,19 @@ class _Row extends StatelessWidget {
                             children: [
                               // an integration step shows its tool, like the Integrasi page
                               if (_integrationOf(m.activity) case final id?) ...[ToolIcon(id: id, size: 24), const SizedBox(width: 8)],
-                              Flexible(
-                                child: Shimmer(
-                                  child: Text(
-                                    m.activity.isEmpty ? context.l10n.chatThinking : nativeText(context.l10n, m.activity),
-                                    style: t.textTheme.bodyLarge,
-                                  ),
+                              // the voice mode's own orb in its thinking spin
+                              SizedBox.square(
+                                dimension: 26,
+                                child: FittedBox(
+                                  child: VoiceRing(state: VoiceRingState.processing, level: () => 0.0, size: 96),
                                 ),
+                              ),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                // a tool at work is a chip with its running timer; plain thinking stays a line
+                                child: m.activity.isEmpty
+                                    ? Shimmer(child: Text(context.l10n.chatThinking, style: t.textTheme.bodyLarge))
+                                    : ToolCallChip(label: nativeText(context.l10n, m.activity), status: MicroStatus.loading),
                               ),
                             ],
                           )
@@ -398,6 +414,13 @@ class _Row extends StatelessWidget {
                             nativeText(context.l10n, m.text),
                             key: const ValueKey('failed'),
                             style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.error),
+                          )
+                        // while it arrives (typed or spoken), new words fade in; once done, the markdown and blocks
+                        // take over. One key for both: the switcher swaps them in place, no cross-fade
+                        : m.status == ReplyStatus.writing
+                        ? KeyedSubtree(
+                            key: const ValueKey('reply'),
+                            child: StreamingText(text: _streamingPlain(m.text), style: t.textTheme.bodyLarge),
                           )
                         : ReplyText(
                             m.text,

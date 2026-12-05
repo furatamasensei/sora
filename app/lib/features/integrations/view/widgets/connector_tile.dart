@@ -4,9 +4,14 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../todo/view/widgets/info_chip.dart';
 import '../../data/connectors_repository.dart';
+import 'tool_tile.dart';
 
 /// Asset keys the app ships a logo for; another catalog icon falls back to a Tabler glyph.
-const _logos = {'calendar', 'sheets', 'docs', 'drive', 'forms', 'gmail'};
+const _logos = {
+  'calendar', 'sheets', 'docs', 'drive', 'forms', 'gmail', // Google's branding assets
+  // each service's own app icon (its site's favicon; Linear's apple-touch-icon), 192 px
+  'notion', 'linear', 'monday', 'figma', 'canva', 'vercel', 'stripe', 'hex', 'amplitude',
+};
 
 /// A connector's logo asset for its catalog [icon] key, or null when the app has none.
 String? connectorLogo(String icon) => _logos.contains(icon) ? 'assets/integrations/$icon.png' : null;
@@ -28,6 +33,21 @@ String connectorGroupName(AppLocalizations l10n, String group) => switch (group)
   'developer' => l10n.connectorsGroupDeveloper,
   'custom' => l10n.connectorsGroupCustom,
   _ => l10n.connectorsGroupProductivity,
+};
+
+/// What a catalog connector lets Sora do (the section title already says its group); a server the owner added
+/// has no words of ours, so it shows its account or group.
+String? connectorAbout(AppLocalizations l10n, String id) => switch (id) {
+  'notion' => l10n.connectorAboutNotion,
+  'linear' => l10n.connectorAboutLinear,
+  'monday' => l10n.connectorAboutMonday,
+  'figma' => l10n.connectorAboutFigma,
+  'canva' => l10n.connectorAboutCanva,
+  'vercel' => l10n.connectorAboutVercel,
+  'stripe' => l10n.connectorAboutStripe,
+  'hex' => l10n.connectorAboutHex,
+  'amplitude' => l10n.connectorAboutAmplitude,
+  _ => null,
 };
 
 /// A contract error code as the user reads it; nothing technical reaches the screen.
@@ -59,7 +79,11 @@ class ConnectorIcon extends StatelessWidget {
       dimension: size,
       child: Center(
         child: logo != null
-            ? Image.asset(logo, width: size * 0.8, height: size * 0.8, filterQuality: FilterQuality.medium)
+            // app icons are squares: rounded like the phone draws them
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(size * 0.18),
+                child: Image.asset(logo, width: size * 0.8, height: size * 0.8, filterQuality: FilterQuality.medium),
+              )
             : Container(
                 width: size,
                 height: size,
@@ -111,52 +135,23 @@ class ConnectorStateChip extends StatelessWidget {
   }
 }
 
-/// One connector card: logo, name, its group and state; opens the connector's page.
+/// One connector card; opens the connector's page.
 class ConnectorTile extends StatelessWidget {
   const ConnectorTile({super.key, required this.connector, required this.onTap});
   final Connector connector;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final l10n = context.l10n;
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            spacing: 14,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ConnectorIcon(connector: connector),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(connector.name, style: t.textTheme.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      connector.account ?? connectorGroupName(l10n, connector.group),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 10),
-                    ConnectorStateChip(state: connector.state),
-                  ],
-                ),
-              ),
-              Icon(TablerIcons.chevronRight, size: 18, color: t.colorScheme.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IntegrationCard(
+    icon: ConnectorIcon(connector: connector),
+    title: connector.name,
+    subtitle:
+        connectorAbout(context.l10n, connector.id) ??
+        connector.account ??
+        connectorGroupName(context.l10n, connector.group),
+    onTap: onTap,
+    state: connector.state == ConnectorState.available ? null : ConnectorStateChip(state: connector.state),
+  );
 }
 
 /// The full-width tile under the catalog that opens the add-server sheet.

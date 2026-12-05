@@ -18,10 +18,11 @@ import 'add_server_sheet.dart';
 import 'tool_texts.dart';
 import 'widgets/connector_tile.dart';
 import 'widgets/tool_tile.dart';
+
 import 'package:sora/core/widgets/edge_fade.dart';
 
-/// The Integrasi page: a summary of what is connected, any tool needing reconnection, then the connected and the
-/// available Google tools as cards (two columns on a wide window), then the other apps and servers the user connects.
+/// The Plugin page: any tool needing reconnection, every installed plugin (Google's tools and the other apps), then
+/// the available Google tools as cards (two columns on a wide window), then the other apps and servers by group.
 class IntegrationsPage extends StatelessWidget {
   const IntegrationsPage({super.key, this.canInstall, this.connectors});
 
@@ -35,7 +36,13 @@ class IntegrationsPage extends StatelessWidget {
   Widget build(BuildContext context) => MultiBlocProvider(
     providers: [
       BlocProvider(create: (ctx) => IntegrationsCubit(ctx.read<IntegrationsRepository>())..load()),
-      BlocProvider(create: (ctx) => ConnectorsCubit(connectors ?? ctx.read<ConnectorsRepository>())..load()),
+      BlocProvider(
+        create: (ctx) {
+          final source = connectors ?? ctx.read<ConnectorsRepository>();
+          // the prefetched list draws the first frame; load() refreshes it behind
+          return ConnectorsCubit(source, initial: source is ConnectorsRepository ? source.snapshot : null)..load();
+        },
+      ),
     ],
     child: _IntegrationsView(installable: canInstall ?? isAndroid),
   );
@@ -56,6 +63,12 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
   // back from the app's sign-in page in the browser: the connector list may have changed
   late final _life = AppLifecycleListener(onResume: _cubit.resumed);
 
+  /// What the search field holds, lower case; '' shows everything.
+  String _query = '';
+
+  /// The app bar's filter: 'all', 'installed', 'google' (Google's tools) or a connector group.
+  String _filter = 'all';
+
   @override
   void initState() {
     super.initState();
@@ -75,10 +88,31 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
     final cubit = context.read<IntegrationsCubit>();
     final connectors = _cubit;
     return Scaffold(
-      appBar: FadeAppBar(title: Text(l10n.integrationsTitle)),
+      appBar: FadeAppBar(
+        title: Text(l10n.integrationsTitle),
+        actions: [
+          PopupMenuButton<String>(
+            icon: Icon(_filter == 'all' ? TablerIcons.filter : TablerIcons.filterFilled),
+            initialValue: _filter,
+            onSelected: (v) => setState(() => _filter = v),
+            itemBuilder: (_) => [
+              for (final (v, label) in [
+                ('all', l10n.pluginsFilterAll),
+                ('installed', l10n.integrationsStateInstalled),
+                ('google', l10n.pluginsFilterGoogle),
+                for (final g in ['productivity', 'creative', 'lifestyle', 'developer', 'custom'])
+                  (g, connectorGroupName(l10n, g)),
+              ])
+                CheckedPopupMenuItem(value: v, checked: _filter == v, child: Text(label)),
+            ],
+          ),
+        ],
+      ),
       body: BlocBuilder<IntegrationsCubit, IntegrationsState>(
         builder: (context, s) {
-          if (s.status == LoadStatus.loading && s.tools.isEmpty) return const Center(child: CircularProgressIndicator());
+          if (s.status == LoadStatus.loading && s.tools.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
           if (s.status == LoadStatus.failed && s.tools.isEmpty) {
             return Center(
               child: Column(
@@ -93,8 +127,23 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
               ),
             );
           }
-          final connected = [for (final x in s.tools) if (x.installed) x];
-          final available = [for (final x in s.tools) if (!x.installed) x];
+          // the search matches a plugin's name or what it does
+          bool hit(String name, String? about) =>
+              _query.isEmpty || name.toLowerCase().contains(_query) || (about ?? '').toLowerCase().contains(_query);
+          final tools = [
+            for (final x in s.tools)
+              if ((_filter == 'all' || _filter == 'google' || (_filter == 'installed' && x.installed)) &&
+                  hit(l10n.toolName(x.id), l10n.toolDescription(x.id)))
+                x,
+          ];
+          final connected = [
+            for (final x in tools)
+              if (x.installed) x,
+          ];
+          final available = [
+            for (final x in tools)
+              if (!x.installed) x,
+          ];
           Future<void> open(IntegrationTool tool) async {
             await context.push('/integrations/${tool.id}');
             // came back from the tool's page: it may have been installed or removed there
@@ -108,33 +157,79 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
           }
 
           return Readable(
-            child: RefreshIndicator(
-              onRefresh: () async => await Future.wait([cubit.load(), connectors.load()]),
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final columns = box.maxWidth >= 560 ? 2 : 1;
-                  return BlocBuilder<ConnectorsCubit, ConnectorsState>(
-                    builder: (context, cs) => ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                      children: [
-                        _Summary(tools: s.tools),
-                        for (final tool in s.tools.where((x) => x.needsReconnect))
-                          Padding(padding: const EdgeInsets.only(top: 12), child: _ReconnectBanner(tool: tool, onTap: () => open(tool))),
-                        if (connected.isNotEmpty)
-                          ..._section(context, l10n.integrationsSectionConnected, [
-                            for (final tool in connected) ToolTile(tool: tool, onTap: () => open(tool)),
-                          ], columns),
-                        if (available.isNotEmpty)
-                          ..._section(context, l10n.integrationsSectionAvailable, [
-                            for (final tool in available) ToolTile(tool: tool, onTap: () => open(tool)),
-                          ], columns),
-                        ..._connectors(context, cs, columns, openConnector, _cubit),
-                      ],
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: SearchBar(
+                    hintText: l10n.pluginsSearch,
+                    leading: const Icon(TablerIcons.search),
+                    elevation: const WidgetStatePropertyAll(0),
+                    // the card's own 16 inset, so the icon lines up with the cards' logos below
+                    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16)),
+                    onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                  ),
+                ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: () async => await Future.wait([cubit.load(), connectors.load()]),
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final columns = box.maxWidth >= 560 ? 2 : 1;
+                        return BlocBuilder<ConnectorsCubit, ConnectorsState>(
+                          builder: (context, cs) {
+                            final items = [
+                              for (final c in cs.items)
+                                if ((_filter == 'all' ||
+                                        _filter == c.group ||
+                                        (_filter == 'installed' && c.state != ConnectorState.available)) &&
+                                    hit(c.name, connectorAbout(l10n, c.id)))
+                                  c,
+                            ];
+                            return ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                              children: [
+                                for (final tool in s.tools.where((x) => x.needsReconnect))
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: _ReconnectBanner(tool: tool, onTap: () => open(tool)),
+                                  ),
+                                // what is installed first, Google's tools and the other apps together
+                                if (connected.isNotEmpty || items.any((c) => c.state != ConnectorState.available))
+                                  ..._section(context, l10n.integrationsStateInstalled, [
+                                    for (final tool in connected) ToolTile(tool: tool, onTap: () => open(tool)),
+                                    for (final c in items)
+                                      if (c.state != ConnectorState.available)
+                                        ConnectorTile(connector: c, onTap: () => openConnector(c)),
+                                  ], columns),
+                                if (available.isNotEmpty)
+                                  ..._section(context, l10n.integrationsSectionAvailable, [
+                                    for (final tool in available) ToolTile(tool: tool, onTap: () => open(tool)),
+                                  ], columns),
+                                // unfiltered: the full catalog with its empty states and the add-server tile
+                                if (_query.isEmpty && _filter == 'all')
+                                  ..._connectors(context, cs, cs.items, columns, openConnector, _cubit)
+                                else if (tools.isEmpty && items.isEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 32),
+                                    child: Text(
+                                      l10n.pluginsNoMatch,
+                                      textAlign: TextAlign.center,
+                                      style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                                    ),
+                                  )
+                                else
+                                  ..._connectors(context, cs, items, columns, openConnector, _cubit, adding: false),
+                              ],
+                            );
+                          },
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
+                  ),
+                ),
+              ],
             ),
           );
         },
@@ -148,14 +243,22 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
 List<Widget> _connectors(
   BuildContext context,
   ConnectorsState s,
+  List<Connector> shown,
   int columns,
   void Function(Connector) open,
-  ConnectorsCubit cubit,
-) {
+  ConnectorsCubit cubit, {
+  bool adding = true,
+}) {
   final l10n = context.l10n;
-  final widgets = <Widget>[_sectionTitle(context, l10n.connectorsSection)];
+  // no "Connectors" title of its own: each group (Productivity, …) titles its cards
+  final widgets = <Widget>[];
   if (s.loading && s.items.isEmpty) {
-    widgets.add(const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator())));
+    widgets.add(
+      const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
     return widgets;
   }
   if (s.items.isEmpty) {
@@ -167,7 +270,8 @@ List<Widget> _connectors(
             child: Text(
               l10n.connectorsLoadFailed,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
         ),
@@ -179,23 +283,41 @@ List<Widget> _connectors(
         ),
       ]);
     } else {
-      widgets.add(EmptyState(icon: TablerIcons.plugX, title: l10n.connectorsEmptyTitle, body: l10n.connectorsEmptyBody));
+      widgets.add(
+        EmptyState(icon: TablerIcons.plugX, title: l10n.connectorsEmptyTitle, body: l10n.connectorsEmptyBody),
+      );
     }
     widgets.add(_addServerTile(context, cubit));
     return widgets;
   }
   const order = ['productivity', 'creative', 'lifestyle', 'developer', 'custom'];
   for (final group in order) {
-    final items = [for (final c in s.items) if (c.group == group) c];
+    // an installed one is already listed at the top
+    final items = [
+      for (final c in shown)
+        if (c.group == group && c.state == ConnectorState.available) c,
+    ];
     if (items.isEmpty) continue;
-    widgets.addAll(_section(context, connectorGroupName(l10n, group), [for (final c in items) ConnectorTile(connector: c, onTap: () => open(c))], columns));
+    widgets.addAll(
+      _section(context, connectorGroupName(l10n, group), [
+        for (final c in items) ConnectorTile(connector: c, onTap: () => open(c)),
+      ], columns),
+    );
   }
   // a group the app does not know still shows, never dropped
-  final rest = [for (final c in s.items) if (!order.contains(c.group)) c];
+  final rest = [
+    for (final c in shown)
+      if (!order.contains(c.group) && c.state == ConnectorState.available) c,
+  ];
   if (rest.isNotEmpty) {
-    widgets.addAll(_section(context, l10n.connectorsSection, [for (final c in rest) ConnectorTile(connector: c, onTap: () => open(c))], columns));
+    widgets.addAll(
+      _section(context, l10n.connectorsSection, [
+        for (final c in rest) ConnectorTile(connector: c, onTap: () => open(c)),
+      ], columns),
+    );
   }
-  widgets.add(_addServerTile(context, cubit));
+  // a search shows only its matches
+  if (adding) widgets.add(_addServerTile(context, cubit));
   return widgets;
 }
 
@@ -235,63 +357,6 @@ List<Widget> _section(BuildContext context, String title, List<Widget> tiles, in
         ),
       ),
   ];
-}
-
-/// How many tools are connected, their icons in a row (the unconnected ones faded), and the permission promise.
-class _Summary extends StatelessWidget {
-  const _Summary({required this.tools});
-  final List<IntegrationTool> tools;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final l10n = context.l10n;
-    final on = t.colorScheme.onPrimaryContainer;
-    const icon = 36.0, step = 26.0;
-    return Material(
-      color: t.colorScheme.primaryContainer,
-      borderRadius: BorderRadius.circular(20),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: icon,
-              width: icon + step * (tools.length - 1).clamp(0, 99),
-              child: Stack(
-                children: [
-                  for (final (i, tool) in tools.indexed)
-                    Positioned(
-                      left: step * i,
-                      child: Opacity(
-                        opacity: tool.installed ? 1 : 0.45,
-                        child: DecoratedBox(
-                          // a ring of the card's colour keeps overlapping icons apart
-                          decoration: BoxDecoration(
-                            color: t.colorScheme.surface,
-                            borderRadius: BorderRadius.circular(icon * 0.3 + 2),
-                            border: Border.all(color: t.colorScheme.primaryContainer, width: 2),
-                          ),
-                          child: ToolIcon(id: tool.id, size: icon - 4),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.integrationsSummary(tools.where((x) => x.installed).length, tools.length),
-              style: t.textTheme.titleMedium?.copyWith(color: on),
-            ),
-            const SizedBox(height: 4),
-            Text(l10n.integrationsSummaryBody, style: t.textTheme.bodySmall?.copyWith(color: on)),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// A tool whose Google grant stopped working: said at the top, a tap opens it to reconnect.

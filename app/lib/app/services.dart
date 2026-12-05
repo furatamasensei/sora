@@ -13,6 +13,7 @@ import '../features/auth/data/google_auth.dart';
 import '../features/calendar/data/calendar_repository.dart';
 import '../features/chat/data/chat_transport.dart';
 import '../features/finance/data/finance_repository.dart';
+import '../features/integrations/data/connectors_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
 import '../features/memory/data/memory_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
@@ -32,6 +33,7 @@ class Services {
     required this.auth,
     required this.calendar,
     required this.integrations,
+    required this.connectors,
     required this.settings,
     required this.todo,
     required this.automations,
@@ -63,6 +65,7 @@ class Services {
   }) {
     final calendar = CalendarRepository(api: api, google: google);
     final integrations = IntegrationsRepository(api: api, google: google);
+    final connectors = ConnectorsRepository(api);
     final settings = SettingsSyncRepository(api);
     final todo = TodoRepository(api)..followSora(chatTransport.events.map((e) => (kind: e.kind, text: e.text)));
     final agenda = AgendaRepository(api)..followSora(chatTransport.events.map((e) => (kind: e.kind, text: e.text)));
@@ -73,6 +76,7 @@ class Services {
       auth: AuthRepository(api: api, sessions: sessions, google: google),
       calendar: calendar,
       integrations: integrations,
+      connectors: connectors,
       settings: settings,
       automations: AutomationsRepository(api),
       todo: todo,
@@ -98,6 +102,7 @@ class Services {
   final AuthRepository auth;
   final CalendarRepository calendar;
   final IntegrationsRepository integrations;
+  final ConnectorsRepository connectors;
   final SettingsSyncRepository settings;
   final TodoRepository todo;
   final AutomationsRepository automations;

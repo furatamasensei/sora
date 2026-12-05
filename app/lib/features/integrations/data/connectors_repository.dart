@@ -119,17 +119,40 @@ class ConnectorsRepository implements ConnectorsSource {
   ConnectorsRepository(this._api);
   final ApiClient _api;
 
+  List<Connector>? _memory;
+
+  /// The list known now (prefetched at sign-in, or the last load), for the page's first frame; null before any.
+  List<Connector>? get snapshot => _memory;
+
   @override
-  Future<List<Connector>> list() async {
-    final r = await _api.get('/connectors');
+  Future<List<Connector>> list({bool cachedOnly = false}) async {
+    final r = await _api.get('/connectors', cachedOnly: cachedOnly);
     _check(r);
     final rows = r.data is Map ? (r.data as Map)['connectors'] : null;
     if (rows is! List) throw const ConnectorsException('unreachable');
-    return [
+    final items = [
       for (final row in rows)
         if (row is Map<String, dynamic>) Connector.fromJson(row),
     ];
+    if (!r.fromCache || _memory == null) _memory = items;
+    return items;
   }
+
+  /// Warms memory so the page opens with the list and no spinner: the disk cache at once, then the network.
+  Future<void> prefetch() async {
+    try {
+      if (_memory == null) await list(cachedOnly: true);
+    } on ConnectorsException {
+      // no cached copy yet
+    }
+    try {
+      await list();
+    } on ConnectorsException {
+      // offline: the page loads it again when it opens
+    }
+  }
+
+  void forget() => _memory = null;
 
   @override
   Future<ConnectorDetail> detail(String id) async {

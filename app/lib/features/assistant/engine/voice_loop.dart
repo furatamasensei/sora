@@ -20,6 +20,7 @@ import 'audio_io.dart';
 import 'lan_claim.dart';
 import 'live_client.dart';
 import 'speech_prob.dart';
+import 'stt_dump.dart';
 import 'live_events.dart';
 import 'vad.dart';
 import 'voiceprint.dart';
@@ -43,7 +44,9 @@ const loudBackground = 600.0;
 const _wakeWindow = micRate * 3;
 
 /// The speech proxy's models (native/hub/phone.env).
-const _sttModel = 'openai/whisper-large-v3';
+// turbo, not large-v3: on the owner's accented English, large-v3 detected Indonesian and returned a translation;
+// turbo, qwen3-asr, gpt-4o-mini-transcribe and voxtral all wrote the English (2026-12-06). Turbo keeps the wake-word prompt.
+const _sttModel = 'openai/whisper-large-v3-turbo';
 const _ttsModel = 'openai/gpt-audio-mini';
 const _ttsVoice = 'marin';
 
@@ -986,6 +989,7 @@ class VoiceLoop extends ChangeNotifier {
   /// [language]: only when the words are known in advance (the voice setup's lines); left out, Whisper detects it
   /// (forced, it translates speech in another language).
   Future<String> _stt(Int16List pcm, {String? prompt, String? language}) async {
+    final clip = wav(pcm);
     final r = await _api.multipart(
       '/v1/openrouter/audio/transcriptions',
       fields: {
@@ -995,13 +999,16 @@ class VoiceLoop extends ChangeNotifier {
         'prompt': ?prompt,
         'language': ?language,
       },
-      bytes: wav(pcm),
+      bytes: clip,
       filename: 'audio.wav',
     );
     if (!r.ok) throw 'HTTP ${r.status}';
     final v = r.data;
     final text = v is Map ? '${v['text'] ?? ''}'.trim() : '';
-    if (v is Map) _trace('stt bahasa ${v['language']}: $text');
+    if (v is Map) {
+      _trace('stt bahasa ${v['language']}: $text');
+      dumpStt(clip, '${v['language']}: $text');
+    }
     final echo = _echoOf;
     if (echo != null && text.isNotEmpty && said(echo, text)) throw const _Echo();
     return text;
@@ -1070,9 +1077,17 @@ class VoiceLoop extends ChangeNotifier {
       return;
     }
     _lastReply = reply;
+    final ui = reply.indexOf('```openui');
+    _trace(
+      'balasan: ${reply.length} huruf, blok ui ${ui < 0 ? "tidak ada" : (reply.indexOf('```', ui + 9) < 0 ? "TIDAK DITUTUP" : "lengkap")}, '
+      '${'Place('.allMatches(reply).length} Place: ${reply.length > 1200 ? '…${reply.substring(reply.length - 1200)}' : reply}',
+    );
     _view = _view.copyWith(reply: reply);
     _publish();
     if (speak && _speakOn && reply.trim().isNotEmpty) await _speak(reply);
+    // the owner's trust counts from the end of her voice, as the hub did: counted from the text, a 20 s reply used
+    // it all up and the owner's short follow-up ("Donny desu") went to the voice check and was dropped
+    _ownerUntil = trustAfterReply(true, _awakeUntil != null, DateTime.now(), _ownerUntil);
     _spokenChat?.finishSpoken();
     if (isThanks(text)) {
       _log('👋 percakapan selesai');
@@ -1117,16 +1132,7 @@ class VoiceLoop extends ChangeNotifier {
       chatTransport.send(text);
     }
     try {
-      final reply = await done.future.timeout(const Duration(minutes: 2));
-      if (reply != null) {
-        _ownerUntil = trustAfterReply(
-          true,
-          _awakeUntil != null,
-          DateTime.now(),
-          _ownerUntil,
-        );
-      }
-      return reply;
+      return await done.future.timeout(const Duration(minutes: 2));
     } on TimeoutException {
       await sub.cancel();
       _log('⚠ jawaban terlalu lama');
@@ -1156,7 +1162,10 @@ class VoiceLoop extends ChangeNotifier {
     final marks = <(int, int)>[];
     var written = 0;
     var heardAll = false;
-    final letters = reply.split('').where(_isAlnum).length;
+    // only the words follow the voice: an openui block (cards) is never said, and counted in it held the text back
+    // until the voice ran out (the hub revealed `shown_now`, the prose); the blocks come with `finishSpoken`
+    final prose = withoutUi(reply).trimRight();
+    final letters = prose.split('').where(_isAlnum).length;
     var last = '';
     final kept = BytesBuilder(copy: false);
     void put(List<int> pcm) {
@@ -1169,10 +1178,10 @@ class VoiceLoop extends ChangeNotifier {
       if (written == 0) return; // the speaker's count is this reply's only once it has audio
       final played = out.playedBytes;
       final share = saidShare(played, written, heardAll, letters);
-      final shown = shownPart(reply, share);
+      final shown = shownPart(prose, share);
       _trace(
         'teks: diputar ${(played / 48000).toStringAsFixed(2)}s / ditulis ${(written / 48000).toStringAsFixed(2)}s '
-        '${heardAll ? "(lengkap)" : ""} bagian ${share.toStringAsFixed(2)} tampil ${shown.length}/${reply.length}',
+        '${heardAll ? "(lengkap)" : ""} bagian ${share.toStringAsFixed(2)} tampil ${shown.length}/${prose.length}',
       );
       if (shown.length > last.length) {
         last = shown;

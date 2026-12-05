@@ -58,6 +58,9 @@ class ServerChat implements ChatTransport {
   /// Whether this talk already reached `/sessions` (the first save is also when the oldest talks are dropped).
   bool _stored = false;
 
+  /// The talk's title: the server names it with its first answer, and it is saved with the talk.
+  String _title = '';
+
   /// Stored talks kept past the newest, counting this one.
   static const _keepTalks = 50;
 
@@ -143,6 +146,7 @@ class ServerChat implements ChatTransport {
               continue;
             }
             if (e.kind == 'done' || e.kind == 'part') answered = e.text;
+            if (e.kind == 'title') _title = e.text;
             final shown = ChatEvent(kind: e.kind, session: _session, id: _reply, text: e.text, turns: e.kind == 'done' ? e.text : '');
             if (_spoken && e.kind == 'done') {
               _spokenDone = shown;
@@ -188,7 +192,7 @@ class ServerChat implements ChatTransport {
   Map<String, Object?> _body(String text, Map<String, Object?> resume, (double, double)? at) => {
     'text': text,
     'history': _history,
-    'tz': DateTime.now().timeZoneOffset.inMinutes,
+    'tz': DateTime.now().timeZoneOffset.inSeconds, // seconds east of UTC, as the server's clock math takes it
     // the server picks Sora's prompt by where she runs
     'surface': isAndroid ? 'phone' : (isDesktop ? 'desktop' : 'web'),
     if (_devices.specs.isNotEmpty) 'device_tools': _devices.specs,
@@ -207,6 +211,7 @@ class ServerChat implements ChatTransport {
         'started': _started,
         'updated': _now(),
         'device': platformName,
+        if (_title.isNotEmpty) 'title': _title,
         'turns': [for (final m in _history) {'role': m['role'], 'text': m['content']}],
       },
     })).ok;
@@ -317,6 +322,7 @@ class ServerChat implements ChatTransport {
     _session = _newSessionId();
     _started = _now();
     _stored = false;
+    _title = '';
     _emit(ChatEvent(kind: 'session', session: _session, id: 0, text: '', turns: ''));
   }
 
@@ -335,6 +341,7 @@ class ServerChat implements ChatTransport {
     _session = id;
     _started = (talk['started'] as num?)?.toInt() ?? _now();
     _stored = true;
+    _title = '${talk['title'] ?? ''}';
     _history
       ..clear()
       ..addAll([

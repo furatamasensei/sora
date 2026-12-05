@@ -47,16 +47,21 @@ class IntegrationStateChip extends StatelessWidget {
   }
 }
 
-/// One tool card: icon, name, one-line description and its state; opens the tool's page.
-class ToolTile extends StatelessWidget {
-  const ToolTile({super.key, required this.tool, required this.onTap});
-  final IntegrationTool tool;
+/// One card of the Integrasi page in one row: logo, name and one line under it, then an Install button (opens the
+/// card's page, where installing happens) or, once installed, its state.
+class IntegrationCard extends StatelessWidget {
+  const IntegrationCard({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap, this.state});
+  final Widget icon;
+  final String title;
+  final String subtitle;
   final VoidCallback onTap;
+
+  /// The installed (or broken) state; null shows the Install button.
+  final Widget? state;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final l10n = context.l10n;
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -66,26 +71,53 @@ class ToolTile extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             spacing: 14,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ToolIcon(id: tool.id),
+              icon,
               Expanded(
+                flex: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l10n.toolName(tool.id), style: t.textTheme.titleSmall),
+                    Text(title, style: t.textTheme.titleSmall),
                     const SizedBox(height: 2),
-                    Text(l10n.toolDescription(tool.id), style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 10),
-                    IntegrationStateChip(tool: tool),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                    ),
                   ],
                 ),
               ),
-              Icon(TablerIcons.chevronRight, size: 18, color: t.colorScheme.onSurfaceVariant),
+              // very large text shrinks the button or state into its share instead of pushing past the card
+              Flexible(
+                flex: 2,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: state ?? FilledButton.tonal(onPressed: onTap, child: Text(context.l10n.integrationsStateInstall)),
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// One tool card; opens the tool's page.
+class ToolTile extends StatelessWidget {
+  const ToolTile({super.key, required this.tool, required this.onTap});
+  final IntegrationTool tool;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => IntegrationCard(
+    icon: ToolIcon(id: tool.id),
+    title: context.l10n.toolName(tool.id),
+    subtitle: context.l10n.toolDescription(tool.id),
+    onTap: onTap,
+    state: tool.installed || tool.needsReconnect ? IntegrationStateChip(tool: tool) : null,
+  );
 }

@@ -1,3 +1,5 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sora/features/integrations/data/connectors_repository.dart';
 
 /// A connector the test says the server has; available unless [state] says otherwise.
@@ -110,3 +112,6 @@ class FakeConnectorsSource implements ConnectorsSource {
 
 /// The name the task list uses for the same fake, so either reads right in a widget test.
 typedef FakeConnectorsRepository = FakeConnectorsSource;
+
+/// The plugins page's list (its search field has a scrollable of its own), for `scrollUntilVisible`.
+Finder get pluginsList => find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;

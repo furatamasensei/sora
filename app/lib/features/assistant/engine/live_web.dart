@@ -93,7 +93,7 @@ class _Session {
   web.AudioContext? _mic, _play;
   web.WebSocket? _ws;
 
-  int get _tz => DateTime.now().timeZoneOffset.inMinutes;
+  int get _tz => DateTime.now().timeZoneOffset.inSeconds; // seconds east of UTC (the server's local_stamp)
 
   Future<void> run() async {
     try {
