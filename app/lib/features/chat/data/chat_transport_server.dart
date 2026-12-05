@@ -188,7 +188,7 @@ class ServerChat implements ChatTransport {
   Map<String, Object?> _body(String text, Map<String, Object?> resume, (double, double)? at) => {
     'text': text,
     'history': _history,
-    'tz': DateTime.now().timeZoneOffset.inMinutes,
+    'tz': DateTime.now().timeZoneOffset.inSeconds, // seconds east of UTC, as the server's clock math takes it
     // the server picks Sora's prompt by where she runs
     'surface': isAndroid ? 'phone' : (isDesktop ? 'desktop' : 'web'),
     if (_devices.specs.isNotEmpty) 'device_tools': _devices.specs,
