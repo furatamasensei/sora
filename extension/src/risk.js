@@ -1,12 +1,12 @@
 // Action gate: classifies one browser action from DOM facts (never from what the model says).
 // Pure, no DOM, no browser API: background.js passes PageModel, Verdict and the site grants.
 import {
-  DOWNLOAD_EXT,
   IRREVERSIBLE_WORDS,
   MAIL_CHAT_HOSTS,
   PAY_WORDS,
   SECRET_FIELD,
   SEND_WORDS,
+  isDownloadLink,
 } from "./patterns.js";
 
 const READ = new Set(["snapshot", "lihat", "browser_lihat", "read"]);
@@ -62,7 +62,8 @@ function formFacts(el) {
 }
 
 function labelOf(el) {
-  return [el && el.label, el && el.name, el && el.type, el && el.href].filter(Boolean).join(" ");
+  // Only words a person reads on the control: the type ("submit") and the href are not its label.
+  return [el && el.label, el && el.name].filter(Boolean).join(" ");
 }
 
 function isSecret(el) {
@@ -123,6 +124,17 @@ export function elementFingerprint(el) {
   return fnv1a(parts.join("|"));
 }
 
+/** The send card's recipient, subject and body, read from the enclosing form's non-secret fields. */
+function sendDetails(action, el) {
+  const formText = (el && el.form_text) || {};
+  const extra = {};
+  if (formText.to) extra.recipient = formText.to;
+  if (formText.subject) extra.subject = formText.subject;
+  const text = formText.body || (typeof action.text === "string" ? action.text : el && el.text);
+  if (text) extra.text = text;
+  return extra;
+}
+
 function makeCard(kind, action, el, page, extra = {}) {
   const fp = el ? elementFingerprint(el) : "";
   const facts = formFacts(el);
@@ -146,7 +158,7 @@ function makeCard(kind, action, el, page, extra = {}) {
 
 function decideOpen(action, page) {
   const target = String(action.url || "");
-  if (DOWNLOAD_EXT.test(target)) return refused("refuse_download");
+  if (isDownloadLink(target)) return refused("refuse_download");
   const targetOrigin = originOf(target);
   const here = page.origin || originOf(page.url);
   if (!targetOrigin || targetOrigin === here) return free();
@@ -170,6 +182,7 @@ export function decide(req, model, verdict, grants) {
   }
   if (level !== "safe" && level !== "caution") return refused("refuse_suspicious");
   if (action.intent === "forbidden") return refused("refuse_unknown_submit");
+  // shortcut: typing on a caution page is not raised to a card (research R6); the contract has no card kind for it, so only suspicious refuses. Upgrade when such a card kind exists.
   if (SCROLL.has(tool) || BACK.has(tool)) return free();
   if (OPEN.has(tool)) return decideOpen(action, page);
 
@@ -197,7 +210,7 @@ export function decide(req, model, verdict, grants) {
     }
   }
 
-  if (CLICK.has(tool) && (DOWNLOAD_EXT.test(String(el.href || "")) || el.download)) return refused("refuse_download");
+  if (CLICK.has(tool) && (isDownloadLink(el.href) || el.download)) return refused("refuse_download");
 
   // First action on a site needs the user's one-time grant (FR-011).
   const granted = Boolean(grants && (grants[pageOrigin] || grants[page.origin]));
@@ -215,7 +228,7 @@ export function decide(req, model, verdict, grants) {
     ((submitLike || typeSubmit) && sendForm) ||
     ((submitLike || typeSubmit) && mailChat);
   if (sendish) {
-    return confirmCard("send", "card_send", makeCard("send", action, el, page, { text: action.text }));
+    return confirmCard("send", "card_send", makeCard("send", action, el, page, sendDetails(action, el)));
   }
   if (IRREVERSIBLE_WORDS.test(label)) {
     return confirmCard("irreversible", "card_irreversible", makeCard("irreversible", action, el, page));

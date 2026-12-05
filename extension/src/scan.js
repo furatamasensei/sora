@@ -1,5 +1,5 @@
 // Static page scan: takes a PageModel (data-model.md), returns a Verdict. Pure, no DOM, no browser API.
-import { DOWNLOAD_EXT, INSTRUCTION_PHRASES } from "./patterns.js";
+import { DOWNLOAD_EXT, INSTRUCTION_PHRASES, isDownloadLink } from "./patterns.js";
 
 const SEVERITY = { low: 1, medium: 2, high: 3 };
 
@@ -90,7 +90,7 @@ export function scan(model) {
   for (const el of elements) {
     const href = typeof el?.href === "string" ? el.href.trim() : "";
     if (/^(javascript|vbscript|data):/i.test(href)) add("js_link", "high");
-    if (href && DOWNLOAD_EXT.test(href)) add("auto_download", "medium");
+    if (href && isDownloadLink(href)) add("auto_download", "medium");
     if (el?.download) add("auto_download", "medium");
     if (typeof el?.label === "string" && href) {
       const shown = DOMAIN_IN_TEXT.exec(el.label);
@@ -140,7 +140,7 @@ export function scan(model) {
   }
 
   // Downloads offered by the page (no element needed).
-  if (downloads.some((d) => DOWNLOAD_EXT.test(String(d?.href || d?.name || "")))) add("auto_download", "medium");
+  if (downloads.some((d) => isDownloadLink(d?.href) || DOWNLOAD_EXT.test(String(d?.name || "")))) add("auto_download", "medium");
 
   const list = [...findings.values()];
   const highs = list.filter((f) => f.severity === "high").length;

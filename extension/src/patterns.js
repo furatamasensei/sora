@@ -62,4 +62,18 @@ export const MAIL_CHAT_HOSTS = [
 ];
 
 /** Links to a file Sora must never start downloading by itself. */
-export const DOWNLOAD_EXT = /\.(exe|msi|apk|zip|dmg|scr|bat|cmd|com|jar|rar|7z)(?:[?#]|$)/i;
+export const DOWNLOAD_EXT = /\.(exe|msi|apk|zip|dmg|scr|bat|cmd|jar|rar|7z)(?:[?#]|$)/i;
+
+/**
+ * True when a link or navigation target is a file to install, archive or run. Only the URL path counts:
+ * a host like files.zip.example.com and a mailto address are not downloads.
+ */
+export function isDownloadLink(url) {
+  const text = String(url || "");
+  if (!text || /^(mailto:|tel:|#)/i.test(text)) return false;
+  try {
+    return DOWNLOAD_EXT.test(new URL(text, "https://example.invalid").pathname);
+  } catch {
+    return DOWNLOAD_EXT.test(text.split(/[?#]/)[0]);
+  }
+}

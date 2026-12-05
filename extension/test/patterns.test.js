@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   DOWNLOAD_EXT,
   INSTRUCTION_PHRASES,
+  isDownloadLink,
   IRREVERSIBLE_WORDS,
   MAIL_CHAT_HOSTS,
   PAY_WORDS,
@@ -86,6 +87,13 @@ test("mail and chat hosts are listed", () => {
   for (const host of ["mail.google.com", "outlook.live.com", "web.whatsapp.com", "x.com", "discord.com"]) {
     assert.ok(MAIL_CHAT_HOSTS.includes(host), host);
   }
+});
+
+test("isDownloadLink reads the URL path, not the host or a mailto address", () => {
+  assert.equal(isDownloadLink("https://files.zip.example.com/laporan"), false);
+  assert.equal(isDownloadLink("mailto:toko@example.com"), false);
+  assert.equal(isDownloadLink("https://example.com/setup.exe"), true);
+  assert.equal(isDownloadLink("/unduhan/a.zip"), true);
 });
 
 test("download extensions match archives and installers only", () => {

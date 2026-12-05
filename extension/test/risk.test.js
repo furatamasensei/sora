@@ -212,6 +212,16 @@ test("the send card carries the text the user is about to send", () => {
   assert.equal(d.card.text, "halo");
 });
 
+test("the send card shows the recipient, subject and body from the form", () => {
+  const f = form({ has_recipient_field: true });
+  const target = el({ label: "Kirim", type: "submit", form: f, form_text: { to: "teman@example.com", subject: "Halo", body: "Apa kabar?" } });
+  const d = decide(click(), page({ elements: [target] }), SAFE, GRANT);
+  assert.equal(d.class, "confirm");
+  assert.equal(d.card.recipient, "teman@example.com");
+  assert.equal(d.card.subject, "Halo");
+  assert.equal(d.card.text, "Apa kabar?");
+});
+
 test("deleting or unsubscribing asks for the irreversible card", () => {
   for (const label of ["Hapus akun", "Unsubscribe"]) {
     const p = page({ elements: [el({ label })] });
