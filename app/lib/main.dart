@@ -11,6 +11,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app/app.dart';
+import 'core/widgets/debug_panel.dart';
 import 'app/services.dart';
 import 'core/config.dart';
 import 'features/assistant/card/assist_card.dart';
@@ -18,6 +19,7 @@ import 'features/assistant/card/assist_card.dart';
 /// Uncaught Flutter and async errors go to Sentry (project sora-app); debug runs send nothing.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  captureDebugPrint();
   // Analytics first (Android only), then Sentry wraps the rest so a failure anywhere in startup is reported too.
   if (Platform.isAndroid) await Firebase.initializeApp();
   await SentryFlutter.init(

@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import '../core/platform.dart';
+import '../core/widgets/debug_panel.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -64,7 +66,9 @@ class _SoraAppState extends State<SoraApp> {
     };
     s.api.onQuota = (reset) {
       s.analytics.event('refused', {'reason': 'quota'});
-      _messenger.currentState?.showSnackBar(SnackBar(content: Text(nativeText(engineTexts, 'error.quota|${reset ?? ''}'))));
+      _messenger.currentState?.showSnackBar(
+        SnackBar(content: Text(nativeText(engineTexts, 'error.quota|${reset ?? ''}'))),
+      );
     };
     // a Free account's day is over: said plainly, with the way to the plans
     s.api.onDailyLimit = (reset, kind) {
@@ -81,8 +85,7 @@ class _SoraAppState extends State<SoraApp> {
     };
     // the engine asks for permissions through this route and waits for the answer (the keys are capability keys,
     // which hold spaces and parentheses)
-    s.engine.askPage = (keys) =>
-        _router.push<bool>('/permission?keys=${keys.map(Uri.encodeQueryComponent).join(',')}');
+    s.engine.askPage = (keys) => _router.push<bool>('/permission?keys=${keys.map(Uri.encodeQueryComponent).join(',')}');
     _app.start();
   }
 
@@ -139,13 +142,15 @@ class _SoraAppState extends State<SoraApp> {
             // One UI everywhere; a computer wraps it in its own window frame, title bar and island.
             localizationsDelegates: flutterMaterialDelegates,
             builder: (context, child) => EngineTextsScope(
-              child: withFlutterMaterial(
-                context,
-                isAndroid
-                    ? UpdateGate(updater: s.updater!, child: child!)
-                    : isWeb
-                    ? child!
-                    : DesktopChrome(engine: s.engine, child: child!),
+              child: DebugPanel(
+                child: withFlutterMaterial(
+                  context,
+                  isAndroid
+                      ? UpdateGate(updater: s.updater!, child: child!)
+                      : isWeb
+                      ? child!
+                      : DesktopChrome(engine: s.engine, child: child!),
+                ),
               ),
             ),
           ),
