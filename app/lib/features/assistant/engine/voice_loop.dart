@@ -1080,6 +1080,9 @@ class VoiceLoop extends ChangeNotifier {
     _view = _view.copyWith(reply: reply);
     _publish();
     if (speak && _speakOn && reply.trim().isNotEmpty) await _speak(reply);
+    // the owner's trust counts from the end of her voice, as the hub did: counted from the text, a 20 s reply used
+    // it all up and the owner's short follow-up ("Donny desu") went to the voice check and was dropped
+    _ownerUntil = trustAfterReply(true, _awakeUntil != null, DateTime.now(), _ownerUntil);
     _spokenChat?.finishSpoken();
     if (isThanks(text)) {
       _log('👋 percakapan selesai');
@@ -1124,16 +1127,7 @@ class VoiceLoop extends ChangeNotifier {
       chatTransport.send(text);
     }
     try {
-      final reply = await done.future.timeout(const Duration(minutes: 2));
-      if (reply != null) {
-        _ownerUntil = trustAfterReply(
-          true,
-          _awakeUntil != null,
-          DateTime.now(),
-          _ownerUntil,
-        );
-      }
-      return reply;
+      return await done.future.timeout(const Duration(minutes: 2));
     } on TimeoutException {
       await sub.cancel();
       _log('⚠ jawaban terlalu lama');
