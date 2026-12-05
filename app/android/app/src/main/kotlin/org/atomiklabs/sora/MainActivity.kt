@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.provider.AlarmClock
 import android.os.SystemClock
@@ -82,23 +81,6 @@ class MainActivity : FlutterActivity() {
             }
         }
         // Media keys reach whatever app is playing (Spotify, YouTube Music…) without extra permissions.
-        // In-communication mode (the mic's echo canceller) plays like a call, on the earpiece: Sora talks on the
-        // loudspeaker, unless a headset or Bluetooth device already took the call route.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sora/audio").setMethodCallHandler { call, result ->
-            if (call.method != "speaker") return@setMethodCallHandler result.notImplemented()
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val now = am.communicationDevice?.type
-                if (now == null || now == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
-                    am.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-                        ?.let { am.setCommunicationDevice(it) }
-                }
-            } else {
-                @Suppress("DEPRECATION")
-                if (!am.isWiredHeadsetOn && !am.isBluetoothScoOn) am.isSpeakerphoneOn = true
-            }
-            result.success(null)
-        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sora/media").setMethodCallHandler { call, result ->
             val key = when (call.argument<String>("aksi")) {
                 "putar" -> KeyEvent.KEYCODE_MEDIA_PLAY

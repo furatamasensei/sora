@@ -5,8 +5,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
-import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:record/record.dart';
 
@@ -56,16 +54,14 @@ class Mic {
         autoGain: true,
         androidConfig: AndroidRecordConfig(
           useLegacy: false,
-          audioSource: AndroidAudioSource.voiceCommunication,
-          audioManagerMode: AudioManagerMode.modeInCommunication,
+          // no in-communication mode: it turns playback into call audio (earpiece, narrow band); replies play as
+          // media on the loudspeaker, and the echo guard in the voice loop drops Sora's own voice
+          audioSource: AndroidAudioSource.voiceRecognition,
         ),
       ),
     );
     final ctrl = StreamController<Int16List>();
     final pending = <int>[];
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      await const MethodChannel('sora/audio').invokeMethod<void>('speaker').catchError((Object _) {});
-    }
     _rec = rec;
     _frames = ctrl;
     _sub = source.listen(
