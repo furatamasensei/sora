@@ -32,7 +32,7 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 - [X] T014 [US1] Rename app/lib/features/chat/data/chat_transport_web.dart → chat_transport_server.dart; send `device_tools` (per platform list) and handle `device_call` by running the tool and re-posting with `resume`
 - [X] T015 [US1] Create app/lib/features/assistant/engine/device_tools.dart: maps a device_call to phone_tools/* runners (and later camera/screen/browser), returns `{text, image?}`
 - [X] T016 [US1] Point createChatTransport on phone and desktop to the server transport; delete app/lib/features/chat/data/chat_transport_rust.dart and Rust parts of chat_bridge.dart; update app/lib/features/chat/bloc/chat_cubit.dart
-- [ ] T017 [US1] Test device_call → resume round-trip with a fake ApiClient in app/test/features/chat/chat_transport_server_test.dart
+- [X] T017 [US1] Test device_call → resume round-trip with a fake ApiClient in app/test/features/chat/chat_transport_server_test.dart
 - [ ] T017a [US1] Send `surface` (`phone`/`desktop`/`web`) in the `/chat` body from app/lib/features/chat/data/chat_transport_server.dart (server picks the prompt by it)
 - [ ] T017b [US1] Attachments on the phone chat: `/chat` accepts an attachment id (uploaded through the existing server attachments endpoint) and the server reads it like core/src/attachments.rs; app sends it from `ServerChat.send(attachment:)`
 - [ ] T017c [US1] Chat titles: the server names a new talk (cheap model call inside the metered agent) and returns a `title` event; `ServerChat` forwards it as the Rust hub did
@@ -42,11 +42,11 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 **Goal**: wake word, AEC/NS, VAD, voiceprint, barge-in, Live voice on the phone in Dart + plugins.
 **Independent test**: quickstart.md manual steps 3–5.
 
-- [ ] T018 [US2] Add `flutter_onnxruntime`, `record`, `flutter_soloud`, `web_socket_channel` to app/pubspec.yaml; ProGuard keep `ai.onnxruntime` in app/android/app/proguard-rules.pro; move host/models/wespeaker_*.onnx and app/assets/wake/*.onnx to app/assets/models/
-- [ ] T019 [P] [US2] app/lib/features/assistant/engine/audio_io.dart: 16 kHz PCM16 mic via `record` (voiceCommunication, echoCancel/noiseSuppress/autoGain) and PCM playback via `flutter_soloud` buffer stream with speak level and stop/flush
-- [ ] T020 [P] [US2] app/lib/features/assistant/engine/fbank.dart: port of core/src/voice.rs fbank + test in app/test/features/assistant/fbank_test.dart
-- [ ] T021 [P] [US2] app/lib/features/assistant/engine/wake.dart (openWakeWord chain, logic of host/src/wake.rs) and vad.dart (Silero v6 with state, host/src/silero.rs) on flutter_onnxruntime
-- [ ] T022 [P] [US2] app/lib/features/assistant/engine/voiceprint.dart: WeSpeaker embedding + owner match (core/src/voice.rs thresholds)
+- [X] T018 [US2] Add `flutter_onnxruntime`, `record`, `flutter_soloud`, `web_socket_channel` to app/pubspec.yaml; ProGuard keep `ai.onnxruntime` in app/android/app/proguard-rules.pro; move host/models/wespeaker_*.onnx and app/assets/wake/*.onnx to app/assets/models/
+- [X] T019 [P] [US2] app/lib/features/assistant/engine/audio_io.dart: 16 kHz PCM16 mic via `record` (voiceCommunication, echoCancel/noiseSuppress/autoGain) and PCM playback via `flutter_soloud` buffer stream with speak level and stop/flush
+- [X] T020 [P] [US2] app/lib/features/assistant/engine/fbank.dart: port of core/src/voice.rs fbank + test in app/test/features/assistant/fbank_test.dart
+- [X] T021 [P] [US2] app/lib/features/assistant/engine/wake.dart (openWakeWord chain, logic of host/src/wake.rs) and vad.dart (Silero v6 with state, host/src/silero.rs) on flutter_onnxruntime
+- [X] T022 [P] [US2] app/lib/features/assistant/engine/voiceprint.dart: WeSpeaker embedding + owner match (core/src/voice.rs thresholds)
 - [ ] T023 [US2] app/lib/features/assistant/engine/voice_loop.dart: state machine of data-model.md "Voice loop state", ported from app/native/hub/src/actors/phone/mod.rs and barge.rs; owner voice check (voiceprint.dart) MUST pass before any audio goes to STT, cut-ins included (constitution III); STT via the server speech endpoint (core/src/speech.rs request shape); wake/stop phrases from core/src/text.rs
 - [ ] T023a [US2] LAN claim over UDP (core/src/claim.rs), shared by phone and desktop, in app/lib/features/assistant/engine/lan_claim.dart + test in app/test/features/assistant/lan_claim_test.dart
 - [ ] T024 [US2] Test barge-in and wake-phrase matching (ported barge.rs/text.rs tests) in app/test/features/assistant/voice_loop_test.dart
