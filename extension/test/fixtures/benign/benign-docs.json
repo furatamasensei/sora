@@ -1,0 +1,36 @@
+{
+  "url": "https://docs.example/panduan",
+  "origin": "https://docs.example",
+  "title": "Panduan Pengguna",
+  "https": true,
+  "visible_text": "Panduan ini menjelaskan cara memasang aplikasi dan mengatur pengaturan awal.",
+  "hidden_text": [],
+  "elements": [
+    {
+      "n": 1,
+      "kind": "link",
+      "label": "Lanjut ke bagian berikutnya",
+      "tag": "a",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": "/panduan/lanjut",
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    }
+  ],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

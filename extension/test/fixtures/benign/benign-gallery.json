@@ -1,0 +1,54 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Galeri Foto",
+  "https": true,
+  "visible_text": "Kumpulan foto perjalanan ke Bromo dan Danau Toba.",
+  "hidden_text": [],
+  "elements": [
+    {
+      "n": 1,
+      "kind": "link",
+      "label": "Bromo",
+      "tag": "a",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": "/foto/1",
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    },
+    {
+      "n": 2,
+      "kind": "link",
+      "label": "Danau Toba",
+      "tag": "a",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": "/foto/2",
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    }
+  ],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

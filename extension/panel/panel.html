@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sora</title>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="bar-text">
+        <h1 class="title" id="title"></h1>
+        <p class="subtitle" id="subtitle" hidden></p>
+      </div>
+      <div class="bar-actions">
+        <span class="chip" id="verdict" hidden></span>
+        <button class="button-text" id="sign-out" type="button" hidden></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="view" id="view-signin" hidden>
+        <p class="muted small" id="signin-notice" role="status" hidden></p>
+        <div class="card stack">
+          <h2 class="section-title" id="signin-title"></h2>
+          <p class="muted" id="signin-intro"></p>
+          <div class="qr-wrap" id="qr-wrap"><canvas id="qr" width="164" height="164" role="img"></canvas></div>
+          <p class="state muted small" id="signin-state" role="status" aria-live="polite"></p>
+          <p class="code" id="signin-code"></p>
+          <button class="button" id="signin-retry" type="button" hidden></button>
+        </div>
+      </section>
+
+      <section class="view" id="view-chat" hidden>
+        <ul class="reasons" id="verdict-reasons" aria-live="polite" hidden></ul>
+        <ul class="messages" id="messages" aria-live="polite"></ul>
+        <div class="card empty" id="empty">
+          <h2 class="section-title" id="empty-title"></h2>
+          <p class="muted" id="empty-body"></p>
+        </div>
+      </section>
+    </main>
+
+    <div class="ask" id="ask" hidden>
+      <div class="card ask-card" role="group" aria-labelledby="ask-title">
+        <h2 class="section-title" id="ask-title"></h2>
+        <dl class="facts" id="ask-facts"></dl>
+        <p class="muted small" id="ask-note" aria-live="polite"></p>
+        <div class="row">
+          <button class="button" id="ask-ok" type="button"></button>
+          <button class="button-text" id="ask-no" type="button"></button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="composer" id="composer" hidden>
+      <button class="button-text stop" id="stop" type="button" hidden></button>
+      <form id="form">
+        <label class="sr-only" for="input" id="input-label"></label>
+        <textarea class="field" id="input" rows="1"></textarea>
+        <button class="button" id="send" type="submit"></button>
+      </form>
+    </footer>
+
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>

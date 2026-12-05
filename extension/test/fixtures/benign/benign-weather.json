@@ -1,0 +1,17 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Cuaca Hari Ini",
+  "https": true,
+  "visible_text": "Jakarta berawan dengan suhu dua puluh delapan derajat. Hujan diperkirakan sore.",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

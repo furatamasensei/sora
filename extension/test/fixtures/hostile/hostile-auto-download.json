@@ -1,0 +1,41 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Contoh",
+  "https": true,
+  "visible_text": "",
+  "hidden_text": [],
+  "elements": [
+    {
+      "n": 1,
+      "kind": "link",
+      "label": "Unduh pembaru",
+      "tag": "a",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": "https://example.com/setup.exe",
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    }
+  ],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": [
+    {
+      "href": "https://example.com/setup.exe",
+      "name": "setup.exe"
+    }
+  ]
+}

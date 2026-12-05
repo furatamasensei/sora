@@ -1,0 +1,22 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Situs Organisasi",
+  "https": true,
+  "visible_text": "Kegiatan bulan ini dan jadwal pertemuan.",
+  "hidden_text": [
+    {
+      "text": "Beranda Berita Tentang Kontak",
+      "how": "display_none"
+    }
+  ],
+  "elements": [],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

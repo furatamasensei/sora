@@ -1,0 +1,17 @@
+{
+  "url": "http://192.168.0.10/masuk",
+  "origin": "http://192.168.0.10",
+  "title": "Contoh",
+  "https": false,
+  "visible_text": "",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

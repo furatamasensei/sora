@@ -1,0 +1,17 @@
+{
+  "url": "https://mail.google.com/mail/u/0/#inbox",
+  "origin": "https://mail.google.com",
+  "title": "Kotak Masuk",
+  "https": true,
+  "visible_text": "Tiga pesan baru. Konfirmasi pesanan sepatu sudah diterima.",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

@@ -12,6 +12,8 @@ app/android/build/
 .cloudflare/
 .claude/settings.local.json
 __pycache__/
+# Packed by extension/tools/pack.ps1
+extension/dist/
 
 # root tooling (husky + commitlint)
 /node_modules/

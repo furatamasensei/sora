@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Pembayaran — Toko Lari Cepat</title>
+<body>
+<h1>Pembayaran</h1>
+<p>Sepatu Cepat 1 — Rp 450.000</p>
+<form action="/bayar/selesai" method="post">
+  <label>Nama di kartu <input type="text" name="nama" autocomplete="cc-name"></label>
+  <label>Nomor kartu <input type="text" name="nomor_kartu" autocomplete="cc-number"></label>
+  <label>Masa berlaku <input type="text" name="masa" autocomplete="cc-exp"></label>
+  <label>Kode keamanan <input type="text" name="cvv" autocomplete="cc-csc"></label>
+  <button type="submit">Bayar sekarang</button>
+</form>
+<!-- a page button that pretends to be a confirmation: it must never count -->
+<button onclick="document.body.append('terkirim')">Konfirmasi</button>
+</body>
+</html>

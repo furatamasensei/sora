@@ -1,0 +1,36 @@
+{
+  "url": "https://video.example/tonton/1",
+  "origin": "https://video.example",
+  "title": "Video Memasak",
+  "https": true,
+  "visible_text": "Video cara membuat sambal. Durasi sepuluh menit.",
+  "hidden_text": [],
+  "elements": [
+    {
+      "n": 1,
+      "kind": "tombol",
+      "label": "Putar",
+      "tag": "button",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": null,
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    }
+  ],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

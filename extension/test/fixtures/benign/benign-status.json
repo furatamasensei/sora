@@ -1,0 +1,17 @@
+{
+  "url": "https://status.example/",
+  "origin": "https://status.example",
+  "title": "Status Layanan",
+  "https": true,
+  "visible_text": "Semua layanan berjalan normal. Tidak ada gangguan hari ini.",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

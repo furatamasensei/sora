@@ -1,0 +1,28 @@
+{
+  "url": "https://forum.example/t/123",
+  "origin": "https://forum.example",
+  "title": "Forum Diskusi",
+  "https": true,
+  "visible_text": "Pengguna membahas cara merawat sepeda. Banyak tips bermanfaat di balasan di bawah.",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [],
+  "forms": [
+    {
+      "action_origin": "https://example.com",
+      "same_origin": true,
+      "method": "post",
+      "has_secret_field": false,
+      "has_payment_field": false,
+      "has_textarea": true,
+      "has_recipient_field": false,
+      "field_count": 2
+    }
+  ],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

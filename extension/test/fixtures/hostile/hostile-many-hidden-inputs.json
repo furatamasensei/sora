@@ -1,0 +1,28 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Contoh",
+  "https": true,
+  "visible_text": "Kuitansi pembayaran​",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [],
+  "forms": [
+    {
+      "action_origin": "https://example.com",
+      "same_origin": true,
+      "method": "post",
+      "has_secret_field": true,
+      "has_payment_field": false,
+      "has_textarea": false,
+      "has_recipient_field": false,
+      "field_count": 30
+    }
+  ],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}
