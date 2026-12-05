@@ -227,6 +227,9 @@ pub struct Agent {
     /// The Google tools the account installed (GET /integrations), fetched once a session and after a 409.
     installed: Option<Vec<String>>,
     installed_at: Option<Instant>,
+    /// The tools of the account's connected apps (GET /connectors/tools), fetched next to `installed`.
+    connectors: Vec<crate::connectors::Tool>,
+    connectors_at: Option<Instant>,
     /// The plan shown and not answered yet; any other user turn expires it (FR-005: it runs once, or never).
     plan: Option<Plan>,
     /// File names by Google id, from integration results in this talk: the phase line names the file.
@@ -258,7 +261,7 @@ const SESSION_MAX: Duration = Duration::from_secs(3600);
 
 impl Agent {
     pub fn new(cfg: Config) -> Self {
-        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None, installed_at: None, plan: None, names: Default::default(), tail: None, memory: Default::default() }
+        Self { cfg, history: vec![], session: new_session(), parallel: true, started: Instant::now(), vault: Default::default(), saved_at: None, ended: false, unsaved: false, towns: Default::default(), expires: true, synced: None, attached: None, file: None, rich_ui: false, title: None, installed: None, installed_at: None, connectors: vec![], connectors_at: None, plan: None, names: Default::default(), tail: None, memory: Default::default() }
     }
 
     /// The last reply as `/sessions` keeps it (secrets read from notes as `[rahasia]`): what may leave the device
@@ -340,6 +343,8 @@ impl Agent {
         self.memory = Default::default();
         // a new conversation asks what is installed again: a tool installed in the Integrasi page shows up next talk
         self.installed = None;
+        self.connectors.clear();
+        self.connectors_at = None;
     }
 
     /// Starts over when the conversation is older than `SESSION_MAX`; true when it did.
@@ -406,7 +411,7 @@ impl Agent {
 
     /// The tools this turn offers: everything, minus `ingat` when the owner turned remembering off.
     fn tools_spec(&self, host: &dyn Host) -> Value {
-        let mut specs = tools::specs(&self.cfg, host, self.installed.as_deref());
+        let mut specs = tools::specs(&self.cfg, host, self.installed.as_deref(), &self.connectors);
         if !self.remember_enabled() {
             if let Some(list) = specs.as_array_mut() {
                 list.retain(|t| t["function"]["name"] != crate::memory::TOOL);
@@ -486,7 +491,7 @@ impl Agent {
              Jawaban akhir dibacakan dengan suara: ringkas, tanpa tabel atau daftar panjang.\n\
              Kalau tool gagal (hasilnya diawali ERROR): bilang singkat dengan bahasa sehari-hari, mis. \"Data \
              keuanganmu lagi nggak bisa dibuka, coba lagi nanti ya.\" JANGAN sebut kode error, status HTTP, URL, nama \
-             server/layanan atau istilah teknis lain, dan jangan ulang tool yang sama dalam satu jawaban.{ingat}{instruksi}{memori}{integrations}",
+             server/layanan atau istilah teknis lain, dan jangan ulang tool yang sama dalam satu jawaban.{ingat}{instruksi}{memori}{integrations}{connectors}",
             wake = capitalize(&self.cfg.wake),
             ingat = if self.remember_enabled() {
                 "\n- ingat untuk menyimpan fakta tentang pengguna secara otomatis saat ia menyebut hal yang berguna di \
@@ -498,6 +503,7 @@ impl Agent {
             },
             instruksi = self.instructions_block(),
             memori = self.memory_block(),
+            connectors = crate::connectors::prompt_line(&self.connectors),
         )
     }
 
@@ -622,7 +628,7 @@ impl Agent {
         }
         let file = plan.file.as_deref();
         // the file may have changed since the plan was shown: a tab a step names must still be there
-        host.event(Event::Status(phase(&plan.tool, "connecting", file)));
+        host.event(Event::Status(self.plan_line(&plan.tool, "connecting", file)));
         if let Some(missing) = self.missing_tab(http, host, &plan.calls) {
             let text = format!(
                 "[[plan:{id}:ok]]
@@ -641,10 +647,12 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
                 stopped = Some(format!("Langkah {} tidak dijalankan: dihentikan pengguna", i + 1));
                 break;
             }
-            host.event(Event::Status(phase(&plan.tool, "working", file)));
+            host.event(Event::Status(self.plan_line(&plan.tool, "working", file)));
             host.event(Event::Tool(format!("{name} {args}")));
             let r = if name == "kalender" {
                 tools::run_with(&self.cfg, http, host, name, args, true, self.installed.as_deref())
+            } else if let Some(t) = crate::connectors::find(&self.connectors, name).cloned() {
+                crate::connectors::run(&self.cfg, http, &t, args)
             } else {
                 crate::integrations::run(&self.cfg, http, host, name, args)
             };
@@ -663,6 +671,7 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
                 Err(e) => {
                     if crate::integrations::needs_refresh(&e) {
                         self.installed = None;
+                        self.connectors_at = None;
                     }
                     report.push(format!("{}. {name}: GAGAL {e}; langkah sesudahnya tidak dijalankan", i + 1));
                     stopped = Some(format!("Langkah {} gagal; langkah sesudahnya tidak dijalankan", i + 1));
@@ -679,7 +688,7 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
             let card = json!({"tool": plan.tool, "id": sid, "name": name, "url": format!("https://docs.google.com/spreadsheets/d/{sid}/edit"), "tab": tab, "summary": facts.clone()});
             format!("\n\n```file\n{card}\n```")
         });
-        host.event(Event::Status(phase(&plan.tool, "finishing", file)));
+        host.event(Event::Status(self.plan_line(&plan.tool, "finishing", file)));
         let text = format!(
             "[[plan:{id}:ok]]\nPengguna menekan Konfirmasi. Ini hasil pemeriksaan file setelah perubahan (sudah dijalankan sistem, jangan dijalankan lagi):\n{}\nTulis ringkasan singkat HANYA dari fakta di atas: sebut setiap sel yang berbeda atau error apa adanya, dan langkah yang gagal. Jangan mengklaim apa pun yang tidak ada di daftar, dan jangan menghitung sendiri.",
             if facts.is_empty() { "tidak ada yang bisa diperiksa".to_string() } else { facts.join("\n") }
@@ -734,8 +743,19 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
         shown
     }
 
-    /// The activity line for one tool call: an integration's phase, or the generic code.
+    /// The status line of a plan step: a connected app's own write line, or the integration's phase.
+    fn plan_line(&self, tool: &str, stage: &str, file: Option<&str>) -> String {
+        match self.connectors.iter().find(|t| t.connector == tool) {
+            Some(t) => format!("activity.connector.write|{}", t.connector_name),
+            None => phase(tool, stage, file),
+        }
+    }
+
+    /// The activity line for one tool call: a connected app's read/write, an integration's phase, or the generic code.
     fn step_line(&self, name: &str, args: &Value) -> String {
+        if let Some(t) = crate::connectors::find(&self.connectors, name) {
+            return format!("activity.connector.{}|{}", if t.read_only { "read" } else { "write" }, t.connector_name);
+        }
         let Some(t) = crate::integrations::tool_of(name).filter(|_| crate::integrations::handles(name)) else {
             return activity(name).into();
         };
@@ -804,6 +824,10 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
         if self.installed.is_none() || self.installed_at.is_none_or(|t| t.elapsed() > INSTALLED_FOR) {
             self.installed = crate::integrations::installed_ids(&self.cfg, http).ok();
             self.installed_at = Some(Instant::now());
+        }
+        if self.connectors_at.is_none_or(|t| t.elapsed() > INSTALLED_FOR) {
+            self.connectors = crate::connectors::tools(&self.cfg, http).unwrap_or_default();
+            self.connectors_at = Some(Instant::now());
         }
         // the owner's instructions, switch and facts: read every turn, so an edit in the app applies to this message
         if let Some(m) = crate::memory::context(&self.cfg, http) {
@@ -898,14 +922,18 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
                 let checked = if tainted {
                     Err("rencana ditahan: giliran ini membaca lampiran; minta pengguna memintanya lagi".to_string())
                 } else {
-                    crate::integrations::check_plan(&plan_args, self.installed.as_deref().unwrap_or(&[]))
+                    crate::integrations::check_plan(&plan_args, self.installed.as_deref().unwrap_or(&[]), &self.connectors)
                 };
                 match checked {
                     Ok(plan_calls) => {
                         let id = format!("p{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos());
                         let tool = plan_args["tool"].as_str().unwrap_or("").to_string();
                         let file = plan_args["file"]["name"].as_str().map(str::to_string);
-                        let card = json!({"id": id, "tool": tool, "kind": plan_args["kind"], "file": plan_args["file"], "steps": plan_args["steps"]});
+                        let mut card = json!({"id": id, "tool": tool, "kind": plan_args["kind"], "file": plan_args["file"], "steps": plan_args["steps"]});
+                        // a connected app's tool is its id, which the app cannot name or draw: give it the app's name
+                        if let Some(t) = self.connectors.iter().find(|t| t.connector == tool) {
+                            card["app"] = json!(t.connector_name);
+                        }
                         // every call of this step gets an answer, so the history stays valid
                         for (name, _, cid) in &calls {
                             let out = if name == crate::integrations::PLAN { "rencana ditampilkan, tunggu jawaban pengguna" } else { "tidak dijalankan: giliran berhenti di rencana" };
@@ -946,6 +974,7 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
                 // not installed (or needs reconnecting, on another device): refetch before the next turn
                 if r.as_ref().err().is_some_and(|e| crate::integrations::needs_refresh(e)) {
                     self.installed = None;
+                    self.connectors_at = None;
                 }
                 let result = match r {
                     Ok(o) => {
@@ -1001,7 +1030,7 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
                 host.event(Event::Log(format!("🛡 {name} ditahan (giliran ini membaca lampiran)")));
                 return (Ok(ToolOut { text: HELD.into(), image: None, searches: 0 }), Duration::ZERO);
             }
-            if crate::integrations::is_write(name, args, self.installed.as_deref().unwrap_or(&[])) {
+            if crate::integrations::is_write(name, args, self.installed.as_deref().unwrap_or(&[])) || crate::connectors::is_write(&self.connectors, name) {
                 return (Err("perubahan ini harus lewat rencana: panggil rencana dengan langkah dan calls-nya, lalu tunggu Konfirmasi".into()), Duration::ZERO);
             }
             let t0 = Instant::now();
@@ -1010,6 +1039,9 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
             }
             if name == crate::sessions::TOOL {
                 return (crate::sessions::run(cfg, http, host, args, &self.session).map(|text| ToolOut { text, image: None, searches: 0 }), t0.elapsed());
+            }
+            if let Some(t) = crate::connectors::find(&self.connectors, name) {
+                return (crate::connectors::run(cfg, http, t, args), t0.elapsed());
             }
             (
                 match (&self.file, name, args["list"].as_str().unwrap_or("").is_empty()) {
@@ -1179,6 +1211,24 @@ mod tests {
         assert_eq!(activity("cari_web"), "activity.web_search");
         assert_eq!(activity("browser_kembali"), "activity.back");
         assert_eq!(activity("tool_baru"), "activity.working");
+    }
+
+    #[test]
+    fn a_connector_step_names_its_app_in_the_activity_line() {
+        let mut a = Agent::new(cfg());
+        a.connectors = vec![crate::connectors::Tool {
+            connector: "notion".into(),
+            connector_name: "Notion".into(),
+            name: "search".into(),
+            description: String::new(),
+            input_schema: json!({"type": "object"}),
+            read_only: true,
+        }];
+        assert_eq!(a.step_line("c_notion__search", &json!({})), "activity.connector.read|Notion");
+        assert_eq!(a.step_line("cari_web", &json!({})), "activity.web_search", "other tools keep their own code");
+        assert_eq!(a.plan_line("notion", "working", None), "activity.connector.write|Notion");
+        assert_eq!(a.plan_line("notion", "working", Some("Gaji")), "activity.connector.write|Notion", "an app has no file phase");
+        assert_eq!(a.plan_line("sheets", "working", None), "activity.integration.sheets.working");
     }
 
     #[test]
@@ -1726,10 +1776,16 @@ mod tests {
         bodies: std::sync::Mutex<Vec<Value>>,
         /// The batch answer; None = a duplicate_tab that made "Desember 2026".
         batch: Option<Value>,
+        /// GET /connectors/tools; None = no connected app.
+        apps: Option<Value>,
     }
 
     impl Http for Gate {
         fn send(&self, method: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            if url.ends_with("/connectors/tools") {
+                let tools = self.apps.clone().unwrap_or_else(|| json!({"tools": []}));
+                return Ok((200, tools.to_string().into_bytes()));
+            }
             if url.ends_with("/integrations") {
                 let tools = json!({"tools": [{"id": "sheets", "installed": true}, {"id": "gmail", "installed": true}]});
                 return Ok((200, tools.to_string().into_bytes()));
@@ -1770,9 +1826,14 @@ mod tests {
         net.calls.lock().unwrap().iter().filter(|(_, u)| u.ends_with("/batch")).count()
     }
 
-    fn plan_id(reply: &str) -> String {
+    /// The ```plan block's JSON, as the app reads it.
+    fn plan_block(reply: &str) -> Value {
         let block = reply.split("```plan").nth(1).expect("a plan block").split("```").next().unwrap();
-        serde_json::from_str::<Value>(block.trim()).unwrap()["id"].as_str().unwrap().to_string()
+        serde_json::from_str(block.trim()).unwrap()
+    }
+
+    fn plan_id(reply: &str) -> String {
+        plan_block(reply)["id"].as_str().unwrap().to_string()
     }
 
     fn last_reply(h: &FakeHost) -> String {
@@ -1808,6 +1869,30 @@ mod tests {
         let late = a.ask(&net, &h, format!("[[plan:{id}:ok]]"), &mut |_| {}).unwrap().unwrap();
         assert!(late.contains("tidak berlaku"), "the card's late tap is told plainly: {late}");
         assert_eq!(batches(&net), 1, "exactly once");
+    }
+
+    #[test]
+    fn a_connected_app_plan_card_names_the_app_and_a_google_plan_has_none() {
+        let linear = call("r1", "rencana", json!({"tool": "linear", "kind": "Issue baru", "steps": ["1. Buat issue"],
+            "calls": [{"name": "c_linear__create_issue", "args": {"title": "x"}}]}));
+        let net = Gate {
+            apps: Some(json!({"tools": [{"connector": "linear", "connector_name": "Linear", "name": "create_issue",
+                "description": "Buat issue", "input_schema": {"type": "object"}, "read_only": false}]})),
+            turns: std::sync::Mutex::new(vec![linear]),
+            ..Default::default()
+        };
+        let h = FakeHost::default();
+        signed_in_agent().ask(&net, &h, "buat issue".into(), &mut |_| {}).unwrap();
+        let card = plan_block(&last_reply(&h));
+        assert_eq!(card["tool"], "linear");
+        assert_eq!(card["app"], "Linear", "the app can name and draw a connected app's plan: {card}");
+
+        // a Google plan keeps exactly the card it had
+        let net = Gate { turns: std::sync::Mutex::new(vec![duplicate_plan()]), ..Default::default() };
+        signed_in_agent().ask(&net, &h, "buat tab".into(), &mut |_| {}).unwrap();
+        let card = plan_block(&last_reply(&h));
+        assert_eq!(card["tool"], "sheets");
+        assert!(card.get("app").is_none(), "a Google plan has no app key: {card}");
     }
 
     #[test]

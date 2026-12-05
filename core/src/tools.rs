@@ -19,7 +19,8 @@ impl ToolOut {
 }
 
 /// The model's tools. `installed`: the Google tools the account installed (None = not known, offer none).
-pub fn specs(cfg: &Config, host: &dyn Host, installed: Option<&[String]>) -> Value {
+/// `connectors`: the tools of the apps the account connected over MCP (specs/029-mcp-connectors).
+pub fn specs(cfg: &Config, host: &dyn Host, installed: Option<&[String]>, connectors: &[crate::connectors::Tool]) -> Value {
     let f = |name: &str, desc: &str, params: Value| json!({"type": "function", "function": {"name": name, "description": desc, "parameters": params}});
     let q = |d: &str| json!({"type": "object", "properties": {"query": {"type": "string", "description": d}}, "required": ["query"]});
     let none = json!({"type": "object", "properties": {}});
@@ -56,9 +57,9 @@ pub fn specs(cfg: &Config, host: &dyn Host, installed: Option<&[String]>) -> Val
         v.push(crate::sessions::spec());
         v.push(crate::memory::spec());
     }
-    if let Some(installed) = installed {
-        v.extend(crate::integrations::specs(installed));
-    }
+    // one `rencana`, holding the installed Google writes and every connected app's changing tool
+    v.extend(crate::integrations::specs(installed.unwrap_or(&[]), connectors));
+    v.extend(crate::connectors::specs(connectors));
     v.extend(host.extra_tools());
     Value::Array(v)
 }
@@ -153,7 +154,7 @@ pub fn run_with(cfg: &Config, http: &dyn Http, host: &dyn Host, name: &str, args
         }
         name if crate::integrations::handles(name) => {
             // a made-up or uninstalled tool name never reaches the server: only what `specs` offered runs
-            let offered = installed.is_some_and(|i| crate::integrations::specs(i).iter().any(|s| s["function"]["name"] == name));
+            let offered = installed.is_some_and(|i| crate::integrations::specs(i, &[]).iter().any(|s| s["function"]["name"] == name));
             if !offered {
                 return Err(format!("tool {name} tidak tersedia: belum dipasang di akun ini; jangan dipanggil lagi"));
             }
@@ -249,7 +250,7 @@ pub(crate) mod tests {
     }
 
     fn tool_names(h: &FakeHost) -> Vec<String> {
-        specs(&own_keys(), h, None).as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap().to_string()).collect()
+        specs(&own_keys(), h, None, &[]).as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap().to_string()).collect()
     }
 
     #[test]
@@ -263,7 +264,7 @@ pub(crate) mod tests {
     #[test]
     fn screen_is_its_own_tool_not_a_camera() {
         let h = FakeHost { cams: Some(vec!["webcam", "layar"]), ..Default::default() };
-        let s = specs(&own_keys(), &h, None);
+        let s = specs(&own_keys(), &h, None, &[]);
         let names: Vec<&str> = s.as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
         assert!(names.contains(&"lihat_layar"));
         let kamera = s.as_array().unwrap().iter().find(|t| t["function"]["name"] == "lihat_kamera").unwrap();
@@ -271,7 +272,7 @@ pub(crate) mod tests {
         camera(&h, false).unwrap();
         assert_eq!(*h.shot_from.lock().unwrap(), ["webcam"]);
         // a computer without a webcam has no camera tools, only the screen one
-        let s = specs(&own_keys(), &FakeHost { cams: Some(vec!["layar"]), ..Default::default() }, None);
+        let s = specs(&own_keys(), &FakeHost { cams: Some(vec!["layar"]), ..Default::default() }, None, &[]);
         let names: Vec<&str> = s.as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
         assert!(names.contains(&"lihat_layar") && !names.contains(&"lihat_kamera"));
         for cams in [vec!["webcam"], vec![]] {
@@ -417,7 +418,7 @@ pub(crate) mod tests {
     #[test]
     fn tool_specs() {
         let names = |c: &Config| -> Vec<String> {
-            specs(c, &FakeHost::default(), None).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
+            specs(c, &FakeHost::default(), None, &[]).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
         // the default fake host has no camera (no glasses any more): camera tools are covered by the webcam tests
         assert_eq!(names(&own_keys()), ["cari_tempat", "cari_web", "baca_halaman", "hitung", "daftar", "akhiri_percakapan"]);
@@ -426,7 +427,7 @@ pub(crate) mod tests {
         assert_eq!(names(&signed_in)[6..], ["kalender", "catatan", "keuangan", "hutang", "sesi_lama", "ingat"], "calendar, notes, money and memory only through the Sorarin server");
         let phone = |c: &Config| -> Vec<String> {
             let h = FakeHost { reader: true, ..Default::default() };
-            specs(c, &h, None).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
+            specs(c, &h, None, &[]).as_array().unwrap().iter().map(|f| f["function"]["name"].as_str().unwrap().to_string()).collect()
         };
         assert!(phone(&signed_in).contains(&"baca_lampiran".to_string()), "a signed-in phone reads attachments");
         assert!(!phone(&own_keys()).contains(&"baca_lampiran".to_string()), "attachments live on the Sorarin server");
