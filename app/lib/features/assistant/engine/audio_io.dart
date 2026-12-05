@@ -56,6 +56,8 @@ class Mic {
           useLegacy: false,
           audioSource: AndroidAudioSource.voiceCommunication,
           audioManagerMode: AudioManagerMode.modeInCommunication,
+          // in-communication mode routes playback to the earpiece like a call; Sora talks out loud
+          speakerphone: true,
         ),
       ),
     );
