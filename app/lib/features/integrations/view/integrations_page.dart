@@ -135,6 +135,8 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                     hintText: l10n.pluginsSearch,
                     leading: const Icon(TablerIcons.search),
                     elevation: const WidgetStatePropertyAll(0),
+                    // the card's own 16 inset, so the icon lines up with the cards' logos below
+                    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16)),
                     onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
                   ),
                 ),
