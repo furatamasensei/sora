@@ -52,9 +52,10 @@ Brain: server (picked) vs. porting `core/agent.rs` to Dart (rejected: duplicates
   reading, calc, place, slash commands, rich UI prompt, sheet check, redaction.
 - **Device tools round-trip:** tools that must run on the device (alarm, call, message, music, navigation, location,
   camera, screenshot, browser actions) are declared by the client in the `/chat` request
-  (`device_tools: [names]`). When the model calls one, the stream emits a `device_call` event and pauses; the app
-  runs it and posts the result to `POST /chat/{turn}/tool-result`; the stream continues. The same events the hub
-  sends today (`ChatEvent`), so the chat UI does not change.
+  (`device_tools: [names]`). When the model calls one, the server ends the turn with a `device_call` event
+  (tool name, args, call id) and keeps nothing. The app runs the tool and sends a new `/chat` with the result
+  appended; the server continues from there. No open connection while the device works, no timeout, no
+  tool-result endpoint. Other events stay the hub's `ChatEvent`s, so the chat UI does not change.
 - STT/TTS for non-Live voice turns: server endpoints (already proxied by `core/speech.rs` through the server).
 
 ### App (`app/`, Dart + native)
@@ -102,8 +103,8 @@ Brain: server (picked) vs. porting `core/agent.rs` to Dart (rejected: duplicates
   *(my call)*
 - Data: the stores (lists, memos, memory, debts, finance, connectors, integrations) are already server-synced;
   `core` only caches. No data migration. Moving tools to the server reads the same server data.
-- Device-call protocol *(my call)*: the server waits up to 30 s for a tool result, then feeds the model
-  `"device did not answer"` and continues. A dropped stream ends the turn; no resume.
+- Device calls are stateless (owner: holding 10k connections open is waste): the server ends the turn at a
+  device call; the app answers with a new `/chat`.
 - Server changes are additive (new fields/endpoints only), so deployed app builds keep working.
 - Every feature in Goals is day one, including LAN claim and the browser bridge. Phone ships first; desktop may
   trail by one step if the ONNX plugin needs per-OS work. *(my call)*
