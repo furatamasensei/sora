@@ -77,7 +77,8 @@ function isFileInput(el) {
 
 function isButtonLike(el) {
   const tag = String((el && el.tag) || "").toLowerCase();
-  return tag === "button" || el.kind === "tombol" || (tag === "input" && String(el.type || "submit").toLowerCase() !== "text");
+  const type = String((el && el.type) || "").toLowerCase();
+  return tag === "button" || el.kind === "tombol" || (tag === "input" && (type === "submit" || type === "button" || type === "image" || type === "reset"));
 }
 
 function isSubmitLike(el, facts, host) {
@@ -206,11 +207,13 @@ export function decide(req, model, verdict, grants) {
   const submitLike = isSubmitLike(el, facts, host);
   const mailto = String(el.href || "").toLowerCase().startsWith("mailto:");
   const mailChat = MAIL_CHAT_HOSTS.some((h) => host === h || host.endsWith("." + h));
+  const typeSubmit = TYPE.has(tool) && Boolean(action.submit);
+  const sendForm = Boolean(facts && (facts.has_textarea || facts.has_recipient_field));
   const sendish =
     SEND_WORDS.test(label) ||
     mailto ||
-    (submitLike && Boolean(facts && (facts.has_textarea || facts.has_recipient_field))) ||
-    (submitLike && mailChat);
+    ((submitLike || typeSubmit) && sendForm) ||
+    ((submitLike || typeSubmit) && mailChat);
   if (sendish) {
     return confirmCard("send", "card_send", makeCard("send", action, el, page, { text: action.text }));
   }
