@@ -295,30 +295,8 @@ impl Host for DeskHost {
         "perangkat: Sora berjalan di komputer pengguna; kamera webcam dan layar tersedia".into()
     }
 
-    #[cfg(windows)]
     fn now(&self) -> Option<(i64, i32, String)> {
-        // MSVC's tm has no gmtoff/zone: the offset is the local wall clock read as UTC minus now.
-        // SAFETY: localtime_s only writes into `tm`.
-        let (t, tm) = unsafe {
-            let t = libc::time(std::ptr::null_mut());
-            let mut tm: libc::tm = std::mem::zeroed();
-            (libc::localtime_s(&mut tm, &t) == 0).then_some((t, tm))?
-        };
-        let wall = format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
-        let (local, _) = sora_core::time::parse_local(&wall)?;
-        Some((t, (local - t) as i32, String::new()))
-    }
-
-    #[cfg(not(windows))]
-    fn now(&self) -> Option<(i64, i32, String)> {
-        // SAFETY: localtime_r only writes into `tm`; tm_zone points at libc's static zone names.
-        unsafe {
-            let t = libc::time(std::ptr::null_mut());
-            let mut tm: libc::tm = std::mem::zeroed();
-            libc::localtime_r(&t, &mut tm);
-            let zone = if tm.tm_zone.is_null() { String::new() } else { std::ffi::CStr::from_ptr(tm.tm_zone).to_string_lossy().into_owned() };
-            Some((t, tm.tm_gmtoff as i32, zone))
-        }
+        local_now()
     }
 
     fn load(&self, key: &str) -> Option<String> {
@@ -461,6 +439,33 @@ impl sora_core::Sink for FileSink {
     }
 }
 
+/// (unix now, UTC offset in seconds, zone name) of this computer.
+#[cfg(windows)]
+pub(crate) fn local_now() -> Option<(i64, i32, String)> {
+    // MSVC's tm has no gmtoff/zone: the offset is the local wall clock read as UTC minus now.
+    // SAFETY: localtime_s only writes into `tm`.
+    let (t, tm) = unsafe {
+        let t = libc::time(std::ptr::null_mut());
+        let mut tm: libc::tm = std::mem::zeroed();
+        (libc::localtime_s(&mut tm, &t) == 0).then_some((t, tm))?
+    };
+    let wall = format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
+    let (local, _) = sora_core::time::parse_local(&wall)?;
+    Some((t, (local - t) as i32, String::new()))
+}
+
+#[cfg(not(windows))]
+pub(crate) fn local_now() -> Option<(i64, i32, String)> {
+    // SAFETY: localtime_r only writes into `tm`; tm_zone points at libc's static zone names.
+    unsafe {
+        let t = libc::time(std::ptr::null_mut());
+        let mut tm: libc::tm = std::mem::zeroed();
+        libc::localtime_r(&t, &mut tm);
+        let zone = if tm.tm_zone.is_null() { String::new() } else { std::ffi::CStr::from_ptr(tm.tm_zone).to_string_lossy().into_owned() };
+        Some((t, tm.tm_gmtoff as i32, zone))
+    }
+}
+
 /// Spoken replies on the computer's default speaker (24 kHz mono PCM from the audio model; any OS, see audio.rs).
 struct Aplay;
 
@@ -488,7 +493,7 @@ pub fn speak_level() -> f32 {
 }
 
 /// Queues the loudness of `pcm` (24 kHz mono i16) on the play clock, for `speak_level`.
-fn queue_levels(pcm: &[u8]) {
+pub(crate) fn queue_levels(pcm: &[u8]) {
     let mut g = SPOKEN.lock().unwrap();
     let now = Instant::now();
     let mut at = g.0.filter(|&c| c > now).unwrap_or(now);
@@ -536,7 +541,7 @@ pub fn play_clip(pcm: Vec<u8>) {
     });
 }
 
-fn spoken_reset() {
+pub(crate) fn spoken_reset() {
     *SPOKEN.lock().unwrap() = (None, std::collections::VecDeque::new());
 }
 

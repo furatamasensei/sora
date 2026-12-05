@@ -117,7 +117,7 @@ fn apply(hub: &mut Hub, c: UiCommand) {
         UiCommand::UseMic { name } => hub.use_mic(name),
         UiCommand::KeepMic => hub.keep_mic(),
         UiCommand::OpenSession { id } => hub.open_session(id),
-        UiCommand::Voice { on, .. } => hub.voice(on),
+        UiCommand::Voice { on, live_token, live_model } => hub.voice_live(on, live_token, live_model),
         UiCommand::Speak { text } => hub.speak(text),
         UiCommand::Stop => hub.stop(),
         UiCommand::Session { keys } => hub.set_session_env(format!("{}

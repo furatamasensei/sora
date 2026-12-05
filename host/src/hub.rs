@@ -3,6 +3,7 @@
 use crate::assistant::{self, Job, Next, Out};
 use crate::{speaker, Notify};
 use sora_core::claim::clarity;
+use sora_core::live::{LiveEvent, LiveTicket};
 use sora_core::pcm::MIC_RATE;
 use sora_core::vad::{Utterance, Vad};
 use std::collections::VecDeque;
@@ -155,6 +156,10 @@ pub struct MicView {
 pub struct Hub {
     /// Voice mode (the chat's mic button): listening without a wake word. Off, the computer ignores speech.
     voice_mode: bool,
+    /// Voice mode runs through a Gemini Live session (`voice_live`); None = the pipeline below.
+    live_voice: Option<crate::live_voice::LiveVoice>,
+    /// What the user said this turn so far (Live sends it in pieces, before the reply).
+    live_heard: String,
     chat_state: ChatState,
     chat_out: Vec<ChatEv>,
     notify: Notify,
@@ -234,6 +239,8 @@ impl Hub {
     pub fn new(notify: Notify) -> Self {
         let mut hub = Self {
             voice_mode: false,
+            live_voice: None,
+            live_heard: String::new(),
             chat_state: ChatState::default(),
             chat_out: vec![],
             devices: crate::devices::watch(notify.clone()),
@@ -359,8 +366,27 @@ impl Hub {
         self.chat_ev("mode", 0, if on { "voice" } else { "text" }, "");
     }
 
+    /// Voice mode through a Live session when `token` is set; any failure before `Ready` leaves the pipeline running.
+    pub fn voice_live(&mut self, on: bool, token: String, model: String) {
+        self.live_stop();
+        self.voice(on);
+        if let (true, false, Ok(a)) = (on, token.is_empty(), &self.ai) {
+            self.live_voice = Some(crate::live_voice::LiveVoice::start(LiveTicket { token, model }, a.cfg.clone(), self.notify.clone()));
+        }
+    }
+
+    /// Closes the Live session; the reply being written ends where it stands.
+    fn live_stop(&mut self) {
+        if self.live_voice.take().is_some() {
+            self.live_finish(false);
+            self.live_heard.clear();
+            self.ai_status = None;
+        }
+    }
+
     /// Voice mode ends with the talk (silence, "makasih", Sora closing it).
     fn end_voice(&mut self) {
+        self.live_stop();
         if std::mem::take(&mut self.voice_mode) {
             self.chat_ev("mode", 0, "text", "");
         }
@@ -503,6 +529,7 @@ impl Hub {
     }
 
     pub fn poll(&mut self) {
+        self.poll_live();
         let mut ai_events = vec![];
         if let Ok(a) = &self.ai {
             while let Ok(e) = a.rx.try_recv() {
@@ -558,6 +585,116 @@ impl Hub {
                 self.kws_woke = false;
                 self.end_voice(); // silence until the window ran out ends voice mode
             }
+        }
+    }
+
+    fn poll_live(&mut self) {
+        let Some(lv) = &mut self.live_voice else { return };
+        let (events, tools) = lv.poll();
+        for t in tools {
+            self.tool_changed(&t);
+        }
+        for e in events {
+            if self.live_voice.is_none() {
+                break;
+            }
+            self.live_event(e);
+        }
+        // the talk stays open while the session runs: silence is the model's business
+        if self.live_voice.as_ref().is_some_and(|l| l.ready) {
+            self.listen = Listen::Awake(Instant::now() + LISTEN_FOR);
+        }
+    }
+
+    fn live_event(&mut self, e: LiveEvent) {
+        let Some(lv) = &mut self.live_voice else { return };
+        match e {
+            LiveEvent::Ready => {
+                lv.ready = true;
+                self.log("🎙 Gemini Live siap");
+            }
+            LiveEvent::Audio(pcm) => lv.play(&pcm),
+            LiveEvent::Interrupted => {
+                lv.cut();
+                self.live_finish(false);
+                self.ai_status = None;
+            }
+            LiveEvent::Heard(t) => self.live_heard.push_str(&t),
+            LiveEvent::Said(t) => {
+                self.live_turn();
+                self.chat_state.shown.push_str(&t);
+                let (r, shown) = (self.chat_state.reply, self.chat_state.shown.clone());
+                self.chat_ev("part", r, &shown, "");
+            }
+            LiveEvent::ToolCall { id, name, args } => {
+                lv.tool(id, name.clone(), args);
+                self.live_turn();
+                let (r, code) = (self.chat_state.reply, sora_core::agent::activity(&name));
+                self.chat_ev("activity", r, code, "");
+                self.ai_status = Some(code.into());
+                self.chat.push(ChatItem { kind: ChatKind::Tool, text: name, photo: None });
+            }
+            LiveEvent::TurnDone => {
+                if !self.live_heard.trim().is_empty() {
+                    self.live_turn();
+                }
+                self.live_finish(true);
+                self.ai_status = None;
+            }
+            LiveEvent::Closed(reason) => {
+                let ready = lv.ready;
+                self.live_stop();
+                self.log(format!("Gemini Live berhenti{}: {}", if ready { "" } else { " sebelum siap, pipeline lama dipakai" }, reason.as_deref().unwrap_or("ditutup")));
+                if ready {
+                    self.end_voice();
+                } else if self.listen != Listen::Busy {
+                    (self.wake_at, self.listen) = (Some(Instant::now()), Listen::Awake(Instant::now() + LISTEN_FOR));
+                }
+            }
+        }
+    }
+
+    /// The chat shows the user's words and Sora starting to reply, once per turn, at the model's first output.
+    fn live_turn(&mut self) {
+        if self.chat_state.replying {
+            return;
+        }
+        let heard = std::mem::take(&mut self.live_heard);
+        let heard = heard.trim();
+        if heard.is_empty() {
+            let c = &mut self.chat_state;
+            let r = c.next;
+            (c.next, c.reply, c.replying, c.stopped, c.failed) = (r + 1, r, true, false, false);
+            c.shown.clear();
+            self.chat_ev("start", r, "", "");
+        } else {
+            self.chat_user(heard);
+            self.chat.push(ChatItem { kind: ChatKind::User, text: format!("🎤 {heard}"), photo: None });
+        }
+    }
+
+    /// Ends the reply on screen: finished (`done`) or cut off (`stopped`).
+    fn live_finish(&mut self, done: bool) {
+        if !std::mem::take(&mut self.chat_state.replying) {
+            return;
+        }
+        let (r, t) = (self.chat_state.reply, std::mem::take(&mut self.chat_state.shown));
+        if !t.is_empty() {
+            self.chat.push(ChatItem { kind: ChatKind::Bot, text: t.clone(), photo: None });
+        }
+        self.chat_ev(if done { "done" } else { "stopped" }, r, &t, if done { t.as_str() } else { "" });
+    }
+
+    /// A tool changed data the app shows: the pages reload it.
+    fn tool_changed(&mut self, tool: &str) {
+        match tool {
+            "hutang" => self.chat_ev("changed", 0, "finance", ""),
+            "kalender" => self.chat_ev("changed", 0, "agenda", ""),
+            "daftar" => {
+                self.chat_ev("changed", 0, "todo", "");
+                self.chat_ev("changed", 0, "agenda", "");
+            }
+            _ => {}
         }
     }
 
@@ -689,6 +826,11 @@ impl Hub {
         self.live.extend(self.nr.push(&s));
         while self.live.len() > MIC_RATE as usize * 3 {
             self.live.pop_front();
+        }
+        // Live hears the mic itself: no wake word, VAD or transcription here
+        if let Some(lv) = &self.live_voice {
+            lv.send_audio(&s);
+            return;
         }
         if self.ai.is_err() {
             return;
@@ -923,15 +1065,7 @@ impl Hub {
             }
             Out::Tool(t) => {
                 let tool = t.split_whitespace().next().unwrap_or_default();
-                match tool {
-                    "hutang" => self.chat_ev("changed", 0, "finance", ""),
-                    "kalender" => self.chat_ev("changed", 0, "agenda", ""),
-                    "daftar" => {
-                        self.chat_ev("changed", 0, "todo", "");
-                        self.chat_ev("changed", 0, "agenda", "");
-                    }
-                    _ => {}
-                }
+                self.tool_changed(tool);
                 self.chat.push(chat(ChatKind::Tool, t));
             }
             Out::Reply(t) => {
