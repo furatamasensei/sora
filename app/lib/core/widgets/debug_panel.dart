@@ -85,17 +85,14 @@ class _DebugPanelState extends State<DebugPanel> {
                 child: Text(_traceOnly ? '🔎 saja' : 'semua', style: const TextStyle(fontSize: 12)),
               ),
               IconButton(
-                tooltip: 'Salin',
                 icon: const Icon(Icons.copy, size: 16, color: Colors.white70),
                 onPressed: () => Clipboard.setData(ClipboardData(text: debugLines.value.join('\n'))),
               ),
               IconButton(
-                tooltip: 'Hapus',
                 icon: const Icon(Icons.delete_outline, size: 16, color: Colors.white70),
                 onPressed: () => debugLines.value = const [],
               ),
               IconButton(
-                tooltip: 'Tutup',
                 icon: const Icon(Icons.close, size: 16, color: Colors.white70),
                 onPressed: () => setState(() => _open = false),
               ),
