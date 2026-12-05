@@ -123,15 +123,15 @@ class Speaker {
   /// How loud the reply is right now (0..1), 0 when nothing has played for 250 ms.
   double get level => DateTime.now().difference(_levelAt) < const Duration(milliseconds: 250) ? _level : 0.0;
 
-  /// Starts the engine on the phone's speaker path: 24 kHz, and the attributes Android's echo
-  /// canceller takes as the far end of the call (lowLatency must be off for them to apply).
+  /// Starts the engine on the phone's loudspeaker: 24 kHz, played as media (call attributes put it on the
+  /// earpiece in narrow band).
   Future<void> start() async {
     if (_soloud.isInitialized) return;
     await _soloud.init(
       sampleRate: speakerRate,
       channels: Channels.mono,
       lowLatency: false,
-      androidAAudioAttributes: AndroidAAudioAttributes.voiceCommunication,
+      androidAAudioAttributes: AndroidAAudioAttributes.mediaMusic,
     );
     _soloud.setVisualizationEnabled(true, windowSize: 256, kind: VisualizationKind.wave);
     _wave = _soloud.audioVisualizationEvents.listen((d) {
