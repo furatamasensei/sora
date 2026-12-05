@@ -3,7 +3,7 @@
 use ort::{session::Session, value::TensorRef};
 pub use sora_core::voice::{cosine, Embed, Voiceprint, PART};
 
-const MODEL: &[u8] = include_bytes!("../models/wespeaker_en_voxceleb_resnet34.onnx");
+const MODEL: &[u8] = include_bytes!("../../app/assets/models/wespeaker_en_voxceleb_resnet34.onnx");
 
 pub struct Speaker {
     session: Session,

@@ -50,6 +50,11 @@ dependencies:
   rinf: ^8.11.0
   meta: ^1.19.0
   tuple: ^2.0.2
+  # Voice without Rust (035-drop-rust): PCM mic/speaker, on-device ONNX models, Gemini Live socket.
+  record: ^7.2.0
+  flutter_soloud: ^5.5.1
+  flutter_onnxruntime: ^1.10.0
+  web_socket_channel: ^3.0.3
   window_manager: ^0.7.0
   tabler_icons_plus: ^3.52.0
   nativeapi: ^0.6.0
@@ -120,7 +125,7 @@ flutter:
     - assets/onboarding/en/
     - assets/onboarding/ja/
     - assets/onboarding/pt/
-    - assets/wake/
+    - assets/models/
     - assets/integrations/
     - assets/referral.png
     - assets/plans/

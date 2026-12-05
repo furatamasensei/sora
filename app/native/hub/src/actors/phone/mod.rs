@@ -26,7 +26,7 @@ use owner_voice::{enroll_take, owner_audio, owner_follow_up};
 use host::{PhoneHost};
 use audio::{chime, level, play, speak_level};
 
-const MODEL: &[u8] = include_bytes!("../../../../../../host/models/wespeaker_en_voxceleb_resnet34.onnx");
+const MODEL: &[u8] = include_bytes!("../../../../../../app/assets/models/wespeaker_en_voxceleb_resnet34.onnx");
 const LISTEN_FOR: Duration = Duration::from_secs(8);
 /// The conversation stays open this long after Sora's last reply, no wake word needed (like ChatGPT's voice mode).
 /// It also closes on "udah"/"stop", on "makasih", and after an hour (`Agent`).
