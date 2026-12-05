@@ -1,11 +1,12 @@
-// The phone's assistant card (Android's assistant gesture, `SoraSession.kt`) and Sora's brain: the card hands over the
-// screen it opened on, Sora listens at once, and the card shows what Sora hears and says. One brain: this is the same
-// running Sora as the app's (contracts: specs/002-default-assistant/contracts/assist-channel.md).
+// The phone's assistant card (Android's assistant gesture, `SoraSession.kt`) and Sora's brain: the card opens the
+// voice loop at once, and the card shows what Sora hears and says. One brain: this is the same running Sora as the
+// app's (contracts: specs/002-default-assistant/contracts/assist-channel.md).
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
-import 'package:sora/src/bindings/bindings.dart';
 
 import 'engine.dart';
 import 'engine_texts.dart';
+import 'voice_loop.dart';
 
 /// What the view held when a card opened: only words after that are the card's (seen: a reopened card showed the
 /// last session's question and answer).
@@ -31,13 +32,14 @@ Map<String, String> cardView(SoraView? v, {required bool speaking, AssistBase ba
 }
 
 class AssistBridge {
-  AssistBridge(this._engine) {
+  AssistBridge(this._engine, this._loop) {
     _channel.setMethodCallHandler(_onCall);
     _engine.addListener(_relay);
   }
 
   static const _channel = MethodChannel('sora/assist');
   final Engine _engine;
+  final VoiceLoop _loop;
   bool _open = false;
   bool _wasBusy = false;
   bool _typed = false;
@@ -53,24 +55,22 @@ class AssistBridge {
   Future<Object?> _onCall(MethodCall c) async {
     switch (c.method) {
       case 'start':
-        final a = (c.arguments as Map).cast<String, Object?>();
         _open = true;
         _wasBusy = false;
         _typed = false;
         _last = null;
         _base = AssistBase.of(_engine.view);
-        PhoneCommandAssist(on: true).sendSignalToRust();
-        AssistScreen(text: '${a['text'] ?? ''}', url: '${a['url'] ?? ''}').sendSignalToRust((a['jpeg'] as Uint8List?) ?? Uint8List(0));
+        _loop.assist(true);
         _relay();
         return _engine.view != null && !_engine.view!.signedOut;
       case 'type':
         // the owner types (in public): the card stays until they close it, the reply is not spoken
         _typed = true;
-        PhoneCommandType(text: '${c.arguments}').sendSignalToRust();
+        _loop.type('${c.arguments}');
         return null;
       case 'stop':
         _open = false;
-        PhoneCommandAssist(on: false).sendSignalToRust();
+        _loop.assist(false);
         return null;
     }
     return null;
@@ -82,7 +82,7 @@ class AssistBridge {
     // the conversation ended ("makasih", "udah"): the card goes away by itself
     if (_wasBusy && !_typed && v != null && v.listen == 'idle') {
       _open = false;
-      PhoneCommandAssist(on: false).sendSignalToRust();
+      _loop.assist(false);
       _channel.invokeMethod('close');
       return;
     }

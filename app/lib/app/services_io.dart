@@ -33,7 +33,7 @@ Future<Services> createServices() async {
   if (Platform.isAndroid) {
     // late-bound: the tools ask the engine that holds them for permissions
     final tools = PhoneTools.all(dio: Dio(), gate: (keys) => phone.ensure(keys));
-    phone = PhoneEngine(settings: settings, calendar: CalendarRepository(api: api, google: google), tools: tools);
+    phone = PhoneEngine(settings: settings, calendar: CalendarRepository(api: api, google: google), api: api);
     engine = phone;
     // the chat's turns ask this phone for alarms, calls, messages, music; voice mode asks for its Live ticket
     useChatApi(api, devices: DeviceTools.phone(tools));

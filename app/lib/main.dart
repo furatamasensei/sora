@@ -7,7 +7,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:rinf/rinf.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -15,7 +14,6 @@ import 'app/app.dart';
 import 'app/services.dart';
 import 'core/config.dart';
 import 'features/assistant/card/assist_card.dart';
-import 'src/bindings/bindings.dart';
 
 /// Uncaught Flutter and async errors go to Sentry (project sora-app); debug runs send nothing.
 Future<void> main() async {
@@ -29,7 +27,6 @@ Future<void> main() async {
       options.sendDefaultPii = false;
     },
     appRunner: () async {
-      await initializeRust(assignRustSignal);
       if (Platform.isAndroid) FlutterForegroundTask.initCommunicationPort();
       // Our own title bar (features/desktop) replaces the OS one.
       if (!Platform.isAndroid) WindowManager.instance.getCurrent()?.titleBarStyle = TitleBarStyle.hidden;

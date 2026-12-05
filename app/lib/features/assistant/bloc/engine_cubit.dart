@@ -1,6 +1,5 @@
-// The UI's view of Sora. The state lives in Rust (rinf: Rust owns the business logic and sends snapshots); the
-// platform `Engine` turns those signals into Dart values, and this cubit hands widgets an immutable snapshot each
-// time it changes. Commands (start, grant a permission, settings) go to `engine` directly.
+// The UI's view of Sora. The platform `Engine` owns the state and publishes a snapshot; this cubit hands widgets an
+// immutable copy each time it changes. Commands (start, grant a permission, settings) go to `engine` directly.
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 

@@ -1,6 +1,6 @@
-// The one seam between the shared UI and the platform: an `Engine` turns its platform's Rust signals (PhoneView on
-// Android, UiView on a computer) into one `SoraView` and takes the UI's commands. Every page draws from an Engine;
-// nothing above it asks which platform it is on.
+// The one seam between the shared UI and the platform: an `Engine` turns its platform's own view (the voice loop's
+// on a phone) into one `SoraView` and takes the UI's commands. Every page draws from an Engine; nothing above it asks
+// which platform it is on.
 import 'dart:async';
 import 'dart:typed_data';
 
