@@ -527,6 +527,9 @@ class VoiceLoop extends ChangeNotifier {
 
   /// Speech probability for both VADs (the hub's RNNoise role); without it they fall back to loudness.
   SpeechProb? _speechProb;
+  double _lastProb = -1;
+  int _frames = 0;
+  bool _probFailed = false;
   VoiceEmbedder? _model;
   Voiceprint? _vp;
   List<Float32List>? _takes;
@@ -712,6 +715,7 @@ class VoiceLoop extends ChangeNotifier {
   Future<void> _loadModel() async {
     try {
       _speechProb = await SpeechProb.load();
+      _trace('silero termuat');
     } catch (e) {
       _log('model deteksi suara tidak termuat: $e');
     }
@@ -736,6 +740,7 @@ class VoiceLoop extends ChangeNotifier {
           earOn(_front, _voiceOn, _takes != null, _assist) &&
           !liveClient.active;
       if (!on) {
+        if (_micSub != null) _trace('mic ditutup');
         await _closeMic();
         _vad = Vad();
         _bargeVad = Vad();
@@ -751,6 +756,7 @@ class VoiceLoop extends ChangeNotifier {
       }
       try {
         final frames = await _mic.open();
+        _trace('mic dibuka (front $_front, voice $_voiceOn, assist $_assist, setup ${_takes != null})');
         _speechProb?.reset();
         _micSub = frames.listen(_onFrame);
       } catch (e) {
@@ -769,12 +775,27 @@ class VoiceLoop extends ChangeNotifier {
 
   void _onFrame(Int16List f) {
     _view = _view.copyWith(micLevel: levelOf(f));
-    unawaited(
-      _speechProb?.push(f, (p) {
-        _vad.setVoice(p);
-        _bargeVad.setVoice(p);
-      }),
-    );
+    final prob = _speechProb;
+    if (prob != null && !_probFailed) {
+      prob
+          .push(f, (p) {
+            _lastProb = p;
+            _vad.setVoice(p);
+            _bargeVad.setVoice(p);
+          })
+          .catchError((Object e) {
+            _probFailed = true; // loudness alone from here on
+            _log('silero gagal, pakai keras suara: $e');
+          });
+    }
+    if (++_frames % 10 == 0) {
+      final v = _busy ? _bargeVad : _vad;
+      _trace(
+        'vad ${_busy ? "barge" : "main"} lvl ${levelOf(f).toStringAsFixed(2)} p ${_lastProb.toStringAsFixed(2)} '
+        'bicara ${v.speaking} voiced ${(v.voiced / micRate).toStringAsFixed(1)}s '
+        'bg ${v.background.toStringAsFixed(0)} floor ${v.noiseFloor.toStringAsFixed(0)}',
+      );
+    }
     if (_busy) {
       _bargeFrame(f);
     } else {
@@ -787,6 +808,7 @@ class VoiceLoop extends ChangeNotifier {
     _lan?.tick();
     final done = _vad.push(f);
     if (done.isEmpty) return;
+    _trace('ucapan selesai: ${(done.first.pcm.length / micRate).toStringAsFixed(1)}s');
     _lastBackground = _vad.background;
     _lastNoise = _vad.noiseFloor;
     _vad = Vad();
@@ -1407,6 +1429,11 @@ class VoiceLoop extends ChangeNotifier {
   }
 
   /// A line for the UI's log (kept to the last 200), like the hub's.
+  /// Debug trace for logcat only (`🔎`), never shown in the app's log view.
+  void _trace(String s) {
+    if (kDebugMode) debugPrint('🔎 $s');
+  }
+
   void _log(String s) {
     final t = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
