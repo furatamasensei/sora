@@ -7,6 +7,7 @@ pub mod browser;
 pub use sora_core::denoise;
 pub mod devices;
 pub mod hub;
+pub mod live_voice;
 pub mod mic;
 pub mod screen;
 pub mod silero;

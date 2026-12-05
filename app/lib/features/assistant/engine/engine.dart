@@ -123,6 +123,10 @@ abstract class Engine extends ChangeNotifier {
   /// Asks for the mic at the moment voice needs it (not before); whether Sora can listen now.
   Future<bool> ensureMic() => ensure(const ['Mikrofon']);
 
+  /// A live voice session ended without the user asking: 'unavailable' (it never started) or 'ended' (it stopped
+  /// mid-talk). The chat says so; only the browser has such a session.
+  Stream<String> get voiceEnds => const Stream.empty();
+
   /// Starts Sora with the signed-in session; once.
   Future<void> start(String session);
   bool get started;

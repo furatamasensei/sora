@@ -13,12 +13,15 @@ ureq = { version = "3.5.2", optional = true }
 tract-onnx = { version = "0.23", optional = true }
 sonora = { version = "0.3", optional = true }
 nnnoiseless = { version = "0.5.2", default-features = false, optional = true }
+# Gemini Live voice (specs/034): rustls, never native-tls (openssl does not cross-compile to Android)
+tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"], optional = true }
 
 [features]
 ureq = ["dep:ureq"]
 tract = ["dep:tract-onnx"]
 aec = ["dep:sonora"]
 denoise = ["dep:nnnoiseless"]
+live = ["dep:tungstenite"]
 
 [dev-dependencies]
 ureq = "3.5.2"

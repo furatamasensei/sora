@@ -14,6 +14,7 @@ import 'package:sora/features/assistant/engine/phone_engine.dart';
 import 'package:sora/features/assistant/phone_tools/phone_tools.dart';
 import 'package:sora/features/auth/data/google_auth.dart';
 import 'package:sora/features/calendar/data/calendar_repository.dart';
+import 'package:sora/features/chat/data/chat_transport_rust.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
 import 'package:sora/features/subscription/data/play_store.dart';
 import 'package:sora/features/update/play_updater_platform.dart';
@@ -24,6 +25,8 @@ Future<Services> createServices() async {
   final cacheDir = '${(await getApplicationSupportDirectory()).path}/http_cache';
   const sessions = SecureSessionStore();
   final api = ApiClient(sessions: sessions, cacheStore: FileCacheStore(cacheDir));
+  // voice mode asks the server for its Gemini Live ticket with this client
+  useChatApi(api);
   final google = PlatformGoogleAuth();
   final settings = SettingsSyncRepository(api);
   late final PhoneEngine phone;

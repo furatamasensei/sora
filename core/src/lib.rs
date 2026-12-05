@@ -17,6 +17,8 @@ pub mod debts;
 pub mod finance;
 pub mod integrations;
 pub mod lists;
+#[cfg(feature = "live")]
+pub mod live;
 pub mod llm_stream;
 pub mod memos;
 pub mod memory;

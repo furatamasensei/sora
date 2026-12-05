@@ -1063,5 +1063,7 @@
   "integrationsFormsCan": "Membuat kuisioner dan kuis, mengubah pertanyaannya, memberimu link-nya, dan merangkum jawaban.",
   "integrationsFormsNever": "Membuka atau mengubah formulir yang tidak kamu pilih dan bukan dibuat Sora.",
   "integrationsPickFiles": "Pilih file dari Drive",
-  "integrationsPickFilesHint": "Pilih file milikmu supaya Sora bisa membaca dan mengeditnya, tanpa disalin."
+  "integrationsPickFilesHint": "Pilih file milikmu supaya Sora bisa membaca dan mengeditnya, tanpa disalin.",
+  "voiceUnavailable": "Mode suara lagi nggak bisa dipakai, coba lagi nanti.",
+  "voiceEnded": "Mode suara berhenti."
 }

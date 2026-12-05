@@ -27,9 +27,9 @@ workspace-hack = { version = "0.1", path = "../../../workspace-hack" }
 [target.'cfg(target_os = "android")'.dependencies]
 ndk = { version = "0.9", default-features = false, features = ["audio"] }
 serde_json = "1.0.154"
-sora-core = { path = "../../../core", features = ["ureq", "tract", "aec", "denoise"] }
+sora-core = { path = "../../../core", features = ["ureq", "tract", "aec", "denoise", "live"] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 sora-host = { path = "../../../host" }
 # already built for sora-host; named here for the shared helpers and types
-sora-core = { path = "../../../core", features = ["ureq", "tract", "aec", "denoise"] }
+sora-core = { path = "../../../core", features = ["ureq", "tract", "aec", "denoise", "live"] }
