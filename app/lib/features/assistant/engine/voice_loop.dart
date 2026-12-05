@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/features/chat/data/chat_event.dart';
 import 'package:sora/features/chat/data/chat_transport.dart';
+import 'package:sora/features/chat/data/chat_transport_server.dart' show ServerChat;
 
 import 'package:sora/core/platform.dart';
 
@@ -244,6 +245,15 @@ List<String> enrollLines(String wake, String lang) => switch (lang) {
     '$wake, how is the weather today?',
   ],
 };
+
+/// How much of [reply] to show once [said] (0..1) of its speech has played: whole words only.
+int revealUpTo(String reply, double said) {
+  if (said <= 0) return 0;
+  if (said >= 1) return reply.length;
+  final n = (reply.length * said).round();
+  final space = reply.indexOf(' ', n);
+  return space < 0 ? reply.length : space;
+}
 
 /// The text without its openui UI blocks (shown in the chat, never spoken); an unclosed one runs to the end.
 String withoutUi(String t) {
@@ -959,6 +969,7 @@ class VoiceLoop extends ChangeNotifier {
     _publish();
     final reply = await _turn(text);
     if (reply == null) {
+      _spokenChat?.finishSpoken();
       _awakeUntil = null;
       _view = _view.copyWith(activity: '');
       _publish();
@@ -968,6 +979,7 @@ class VoiceLoop extends ChangeNotifier {
     _view = _view.copyWith(reply: reply);
     _publish();
     if (speak && _speakOn && reply.trim().isNotEmpty) await _speak(reply);
+    _spokenChat?.finishSpoken();
     if (isThanks(text)) {
       _log('👋 percakapan selesai');
       _awakeUntil = null;
@@ -988,11 +1000,11 @@ class VoiceLoop extends ChangeNotifier {
         case 'activity':
           _view = _view.copyWith(activity: e.text);
           _publish();
-        case 'part':
+        case 'part' || 'spoken_part':
           shown = e.text;
           _view = _view.copyWith(reply: e.text);
           _publish();
-        case 'done':
+        case 'done' || 'spoken_done':
           sub.cancel();
           if (!done.isCompleted) done.complete(e.text.isEmpty ? shown : e.text);
         case 'stopped':
@@ -1004,7 +1016,12 @@ class VoiceLoop extends ChangeNotifier {
           if (!done.isCompleted) done.complete(null);
       }
     });
-    chatTransport.send(text);
+    final spoken = _spokenChat;
+    if (spoken != null) {
+      spoken.sendSpoken(text);
+    } else {
+      chatTransport.send(text);
+    }
     try {
       final reply = await done.future.timeout(const Duration(minutes: 2));
       if (reply != null) {
@@ -1023,12 +1040,39 @@ class VoiceLoop extends ChangeNotifier {
     }
   }
 
+  /// The chat a spoken turn goes through, when it can show the reply as it is said.
+  ServerChat? get _spokenChat {
+    final t = chatTransport;
+    return t is ServerChat ? t : null;
+  }
+
   Future<void> _speak(String reply) async {
     final text = plainForSpeech(reply);
     if (text.isEmpty) return;
     _cancelSpeech = false;
     final out = await _speaker.openStream();
     _out = out;
+    // the bubble follows the voice: (bytes written, transcript length) marks, read against what has played
+    final marks = <(int, int)>[];
+    var written = 0;
+    var revealed = 0;
+    void put(List<int> pcm) {
+      out.write(Uint8List.fromList(pcm));
+      written += pcm.length;
+    }
+    final follow = Timer.periodic(const Duration(milliseconds: 80), (_) {
+      final playedBytes = out.played.inMicroseconds * speakerRate * 2 ~/ 1000000;
+      var said = 0;
+      for (final (bytes, len) in marks) {
+        if (bytes > playedBytes) break;
+        said = len;
+      }
+      final n = revealUpTo(reply, said / text.length);
+      if (n > revealed) {
+        revealed = n;
+        _spokenChat?.reveal(reply.substring(0, n));
+      }
+    });
     try {
       final body = {
         'model': _ttsModel,
@@ -1053,6 +1097,8 @@ class VoiceLoop extends ChangeNotifier {
         }
         var spoken = '';
         var off = false;
+        marks.clear();
+        written = 0;
         final held = guarded ? <int>[] : null;
         await for (final line in lines) {
           if (_cancelSpeech) break;
@@ -1089,15 +1135,18 @@ class VoiceLoop extends ChangeNotifier {
               off = true;
               break;
             }
-            out.write(Uint8List.fromList(held));
+            put(held);
             held.clear();
+            marks.add((written, spoken.length));
           } else if (bytes.isNotEmpty) {
-            out.write(Uint8List.fromList(bytes));
+            put(bytes);
+            marks.add((written, spoken.length));
           }
         }
         // a reply shorter than the guard: its whole transcript decides
         if (held != null && held.isNotEmpty && !off && !_cancelSpeech) {
-          out.write(Uint8List.fromList(held));
+          put(held);
+          marks.add((written, spoken.length));
         }
         if (off) {
           _log('⚠ suara membuka dengan kata sendiri, diulang');
@@ -1108,6 +1157,7 @@ class VoiceLoop extends ChangeNotifier {
     } catch (e) {
       _log('⚠ suara gagal: $e');
     } finally {
+      follow.cancel();
       if (_cancelSpeech) {
         await out.close();
       } else {

@@ -62,6 +62,28 @@ class ServerChat implements ChatTransport {
   int _reply = 0;
   bool _writing = false;
 
+  /// A spoken turn: the reply reaches the voice loop as `spoken_part`/`spoken_done`, and the bubble fills as the
+  /// words are said ([reveal]), the full reply landing with [finishSpoken].
+  bool _spoken = false;
+  ChatEvent? _spokenDone;
+
+  void sendSpoken(String text) {
+    _spoken = true;
+    _spokenDone = null;
+    send(text);
+  }
+
+  /// The part of the reply said so far, shown in the bubble.
+  void reveal(String text) => _emit(ChatEvent(kind: 'part', session: _session, id: _reply, text: text, turns: ''));
+
+  /// The spoken reply is over: the bubble gets the whole reply.
+  void finishSpoken() {
+    final done = _spokenDone;
+    _spoken = false;
+    _spokenDone = null;
+    if (done != null) _emit(done);
+  }
+
   /// Longest a turn may take before the page stops waiting (the server caps it at two minutes anyway).
   static const _limit = Duration(minutes: 2);
 
@@ -112,7 +134,12 @@ class ServerChat implements ChatTransport {
             }
             if (e.kind == 'done' || e.kind == 'part') answered = e.text;
             final shown = ChatEvent(kind: e.kind, session: _session, id: _reply, text: e.text, turns: e.kind == 'done' ? e.text : '');
-            if (const {'done', 'failed', 'stopped'}.contains(e.kind)) {
+            if (_spoken && e.kind == 'done') {
+              _spokenDone = shown;
+              out.add(ChatEvent(kind: 'spoken_done', session: _session, id: _reply, text: e.text, turns: ''));
+            } else if (_spoken && e.kind == 'part') {
+              _emit(ChatEvent(kind: 'spoken_part', session: _session, id: _reply, text: e.text, turns: ''));
+            } else if (const {'done', 'failed', 'stopped'}.contains(e.kind)) {
               out.add(shown);
             } else {
               _emit(shown);

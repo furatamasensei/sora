@@ -278,4 +278,11 @@ void main() {
     expect(enrollLines('sora', 'en').first, 'hey sora');
     expect(enrollLines('sora', 'ja').first, 'hey sora');
   });
+
+  test('the bubble shows whole words as far as the speech has played', () {
+    expect(revealUpTo('halo apa kabar', 0), 0);
+    expect(revealUpTo('halo apa kabar', 0.3), 4);
+    expect(revealUpTo('halo apa kabar', 0.9), 14);
+    expect(revealUpTo('halo apa kabar', 1.2), 14);
+  });
 }
