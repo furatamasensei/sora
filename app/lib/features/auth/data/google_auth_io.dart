@@ -81,6 +81,12 @@ class PlatformGoogleAuth implements GoogleAuth {
   @override
   void cancel() => _loopback?.close(force: true);
 
+  @override
+  Future<void> prepareSignIn() async {}
+
+  @override
+  Stream<GoogleIdentity>? get signInEvents => null;
+
   /// The browser, back to a one-shot server on 127.0.0.1 (loopback + PKCE), the code traded for an ID token.
   Future<GoogleIdentity> _desktop() async {
     if (desktopClientId.isEmpty) throw 'login desktop belum disiapkan (OAuth client Desktop belum ada)'; // l10n-ignore: internal exception, the page shows authSignInFailed
