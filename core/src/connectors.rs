@@ -235,9 +235,10 @@ mod tests {
     fn names_follow_r5_and_a_collision_gets_a_suffix() {
         let t = tool("notion", "search pages", true);
         assert_eq!(model_names(std::slice::from_ref(&t)), ["c_notion__search_pages"]);
-        assert_eq!(parse("c_notion__search_pages"), Some(("notion", "search_pages")));
-        assert_eq!(parse("sheets_read"), None, "a Google tool is not a connector tool");
-        assert_eq!(parse("c___x"), None, "empty connector id");
+        let one = std::slice::from_ref(&t);
+        assert_eq!(find(one, "c_notion__search_pages").map(|t| (t.connector.as_str(), t.name.as_str())), Some(("notion", "search pages")));
+        assert!(find(one, "sheets_read").is_none(), "a Google tool is not a connector tool");
+        assert!(find(&[tool("", "x", true)], "c___x").is_none(), "empty connector id");
 
         let many_a = "a".repeat(90);
         let long = tool("notion", &many_a, true);
