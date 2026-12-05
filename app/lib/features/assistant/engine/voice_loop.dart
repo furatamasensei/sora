@@ -1,0 +1,1248 @@
+// Sora's voice on a phone or a computer, one Dart loop: wake word (heard through STT and matched here), listening,
+// the owner check BEFORE any audio leaves the device (constitution III), the turn through the server chat transport,
+// spoken replies, and the owner's voice cutting a reply off (barge-in). A port of
+// app/native/hub/src/actors/phone/mod.rs, barge.rs, owner_voice.rs, view.rs and the text rules in core/src/text.rs.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+
+import 'package:sora/core/network/api_client.dart';
+import 'package:sora/features/chat/data/chat_event.dart';
+import 'package:sora/features/chat/data/chat_transport.dart';
+
+import 'audio_io.dart';
+import 'live_client.dart';
+import 'live_events.dart';
+import 'vad.dart';
+import 'voiceprint.dart';
+
+/// The phone's wake word (`WAKE_WORD` in native/hub/phone.env).
+const wakeWord = 'sora';
+
+/// How long a wake or the assistant card keeps the ear open without speech.
+const listenFor = Duration(seconds: 8);
+
+/// The conversation stays open this long after Sora's last reply (like ChatGPT's voice mode).
+const followUpFor = Duration(minutes: 5);
+
+/// The owner's verified voice stands this long for what they say next.
+const ownerTrust = Duration(seconds: 20);
+
+/// Frame RMS over which music or noise plays; a quiet room sits far under it.
+const loudBackground = 600.0;
+
+/// The first 3 s of an utterance only have to carry the wake word.
+const _wakeWindow = micRate * 3;
+
+/// The speech proxy's models (native/hub/phone.env).
+const _sttModel = 'openai/whisper-large-v3';
+const _ttsModel = 'openai/gpt-audio-mini';
+const _ttsVoice = 'marin';
+
+final _alnum = RegExp(r'^[\p{L}\p{N}]$', unicode: true);
+
+bool _isAlnum(String c) => _alnum.hasMatch(c);
+
+/// Letters and digits only, lower-cased: Whisper's marks and case do not matter for a match.
+String _speechNorm(String s) =>
+    s.toLowerCase().split('').map((c) => _isAlnum(c) ? c : '').join();
+
+List<String> _cleanWords(String s) => s
+    .toLowerCase()
+    .split('')
+    .map((c) => _isAlnum(c) ? c : ' ')
+    .join()
+    .split(RegExp(r'\s+'))
+    .where((w) => w.isNotEmpty)
+    .toList();
+
+/// Levenshtein distance over runes (core/src/text.rs `edit_distance`).
+int editDistance(String a, String b) {
+  final bs = b.runes.toList();
+  final row = List<int>.generate(bs.length + 1, (i) => i);
+  for (final (i, ca) in a.runes.indexed) {
+    var prev = row[0];
+    row[0] = i + 1;
+    for (var j = 0; j < bs.length; j++) {
+      final cur = row[j + 1];
+      row[j + 1] = math.min(
+        math.min(prev + (ca != bs[j] ? 1 : 0), row[j] + 1),
+        cur + 1,
+      );
+      prev = cur;
+    }
+  }
+  return row[bs.length];
+}
+
+/// If [text] starts (within its first few words) with the wake phrase, what follows it (core/src/text.rs
+/// `wake_match`). Tolerates one typo per word of 4+ letters and ~1 per 3 letters when glued.
+String? wakeMatch(String text, String wake) {
+  List<String> norm(String s) => [
+    for (final w in _cleanWords(s))
+      const {'hai', 'hay', 'hei', 'hey', 'hi'}.contains(w) ? 'hai' : w,
+  ];
+  final (t, w) = (norm(text), norm(wake));
+  if (w.isEmpty) return null;
+  // Words of 3 letters or less must match exactly; a trailing "h" Whisper adds is ignored unless the wake word has one.
+  String trim(String a, String b) => b.endsWith('h')
+      ? a
+      : (a.endsWith('h') ? a.substring(0, a.length - 1) : a);
+  bool close(String a, String b) =>
+      editDistance(trim(a, b), b) <= (b.runes.length > 3 ? 1 : 0);
+  final glued = w.join();
+  final n = glued.runes.length;
+  bool closeGlued(String a) =>
+      editDistance(trim(a, glued), glued) <= (n > 3 ? n ~/ 3 : 0);
+  for (var i = 0; i < math.min(t.length, 4); i++) {
+    if (i + w.length <= t.length) {
+      var all = true;
+      for (var j = 0; j < w.length; j++) {
+        if (!close(t[i + j], w[j])) {
+          all = false;
+          break;
+        }
+      }
+      if (all) return t.sublist(i + w.length).join(' ');
+    }
+    if (closeGlued(t[i])) return t.sublist(math.min(i + 1, t.length)).join(' ');
+  }
+  return null;
+}
+
+/// Did [heard] say the [expected] sentence? At least 60 % of its words appear, each allowing the same typos.
+bool said(String heard, String expected) {
+  final h = _cleanWords(heard), e = _cleanWords(expected);
+  bool close(String a, String b) =>
+      editDistance(a, b) <= (b.runes.length > 3 ? 1 : 0);
+  final hits = e.where((w) => h.any((x) => close(x, w))).length;
+  return e.isNotEmpty && hits * 10 >= e.length * 6;
+}
+
+/// "stop", "udah", "gak jadi"…: a short utterance whose only point is to stop the assistant.
+bool isStop(String text) {
+  final words = _cleanWords(text);
+  const stop = [
+    'stop',
+    'berhenti',
+    'udah',
+    'sudah',
+    'cukup',
+    'batal',
+    'diam',
+    'stopp',
+  ];
+  final pairs = [
+    for (var i = 0; i + 1 < words.length; i++) (words[i], words[i + 1]),
+  ];
+  return words.length <= 4 &&
+      (words.any(stop.contains) ||
+          pairs.any(
+            (p) =>
+                p.$2 == 'jadi' &&
+                const [
+                  'gak',
+                  'ga',
+                  'nggak',
+                  'enggak',
+                  'tidak',
+                  'ngga',
+                  'gk',
+                ].contains(p.$1),
+          ));
+}
+
+/// "umm…", "hmm": a hesitation, not a command. Every word must be one, so "ya" or "apa itu" is not filler.
+bool isFiller(String text) {
+  final words = _cleanWords(text);
+  const filler = [
+    'um',
+    'umm',
+    'uhm',
+    'uh',
+    'uhh',
+    'er',
+    'erm',
+    'hmm',
+    'hm',
+    'ehm',
+    'eh',
+    'ehh',
+    'anu',
+    'em',
+    'emm',
+    'mm',
+    'mmm',
+    'eee',
+    'hmmm',
+  ];
+  return words.isNotEmpty && words.every(filler.contains);
+}
+
+/// "makasih", "terima kasih Sora": the owner is done; after the reply the conversation closes.
+bool isThanks(String text) {
+  final w = _cleanWords(text);
+  final pairs = [for (var i = 0; i + 1 < w.length; i++) (w[i], w[i + 1])];
+  return w.length <= 4 &&
+      (w.any(
+            const ['makasih', 'makasi', 'thanks', 'thank', 'trims'].contains,
+          ) ||
+          pairs.any((p) => p.$1 == 'terima' && p.$2 == 'kasih'));
+}
+
+/// Whether the mic is open: while the app is in front, or the assistant card holds its own talk, or the voice setup.
+bool earOn(bool front, bool ear, bool enroll, bool assist) =>
+    (front || assist) && (ear || enroll || assist);
+
+/// Speech over Sora's reply cuts it once it has 0.3 s of voice and only if it began while she was talking.
+bool cutIn(bool replyAudible, bool begunOverReply, int voicedSamples) =>
+    replyAudible && begunOverReply && voicedSamples >= micRate * 3 ~/ 10;
+
+/// A follow-up in the open conversation counts when its best part sounds like the owner.
+bool ownerFollowUpPass(List<double> scores, double threshold) =>
+    scores.any((s) => s >= threshold);
+
+/// A follow-up skips the voice check while the owner was verified within [ownerTrust]. Never a cut-in.
+bool trustedFollowUp(DateTime? verifiedUntil, DateTime now, bool cutIn) =>
+    !cutIn && verifiedUntil != null && now.isBefore(verifiedUntil);
+
+/// The trust once Sora's reply has ended: an owner's turn counts [ownerTrust] from the reply's end.
+DateTime? trustAfterReply(
+  bool ownerTurn,
+  bool stillTalking,
+  DateTime now,
+  DateTime? was,
+) => ownerTurn && stillTalking ? now.add(ownerTrust) : was;
+
+/// What the owner reads aloud for each enrollment take, in the app's language (core/src/voice.rs `enroll_lines`).
+List<String> enrollLines(String wake, String lang) => switch (lang) {
+  'id' => [
+    'hai $wake',
+    '$wake, ini apa?',
+    '$wake, cari kafe terdekat',
+    '$wake, terjemahkan tulisan ini',
+    '$wake, gimana cuaca hari ini?',
+  ],
+  'pt' => [
+    'oi $wake',
+    '$wake, o que é isso?',
+    '$wake, encontre o café mais próximo',
+    '$wake, traduza este texto',
+    '$wake, como está o tempo hoje?',
+  ],
+  _ => [
+    'hey $wake',
+    '$wake, what is this?',
+    '$wake, find the nearest cafe',
+    '$wake, translate this text',
+    '$wake, how is the weather today?',
+  ],
+};
+
+/// The text without its openui UI blocks (shown in the chat, never spoken); an unclosed one runs to the end.
+String withoutUi(String t) {
+  final out = StringBuffer();
+  var rest = t;
+  const tag = '```openui';
+  while (true) {
+    final i = rest.indexOf(tag);
+    if (i < 0) {
+      out.write(rest);
+      return out.toString();
+    }
+    out.write(rest.substring(0, i));
+    final after = rest.substring(i + tag.length);
+    final j = after.indexOf('```');
+    rest = j < 0 ? '' : after.substring(j + 3);
+  }
+}
+
+/// Replies are written for the screen (markdown, links); read aloud only the words.
+String plainForSpeech(String t) =>
+    withoutUi(t)
+        .split('\n')
+        .map((l) => l.replaceFirst(RegExp(r'^[#>\-\s]+'), ''))
+        .where((l) => l.isNotEmpty && !l.startsWith('http'))
+        .map((l) => l.replaceAll(RegExp(r'[*`_]'), ''))
+        .join('. ')
+        .replaceAll('..', '.');
+
+/// Mono i16 LE PCM at [micRate] with a 44-byte WAV header (core/src/pcm.rs `wav`).
+Uint8List wav(Int16List pcm) {
+  final data = pcm.buffer.asUint8List(pcm.offsetInBytes, pcm.lengthInBytes);
+  final h = ByteData(44)
+    ..setUint32(0, 0x46464952, Endian.little) // RIFF
+    ..setUint32(4, 36 + data.length, Endian.little)
+    ..setUint32(8, 0x45564157, Endian.little) // WAVE
+    ..setUint32(12, 0x20746d66, Endian.little) // "fmt "
+    ..setUint32(16, 16, Endian.little)
+    ..setUint16(20, 1, Endian.little)
+    ..setUint16(22, 1, Endian.little)
+    ..setUint32(24, micRate, Endian.little)
+    ..setUint32(28, micRate * 2, Endian.little)
+    ..setUint16(32, 2, Endian.little)
+    ..setUint16(34, 16, Endian.little)
+    ..setUint32(36, 0x61746164, Endian.little) // "data"
+    ..setUint32(40, data.length, Endian.little);
+  final out = Uint8List(44 + data.length);
+  out.setAll(0, h.buffer.asUint8List());
+  out.setAll(44, data);
+  return out;
+}
+
+/// The hub's `PhoneView`, field for field, so every page that read it keeps working.
+@immutable
+class VoiceView {
+  const VoiceView({
+    this.listen = 'idle',
+    this.heard = '',
+    this.heardId = 0,
+    this.speakLevel = 0,
+    this.micLevel = 0,
+    this.micSpeaking = false,
+    this.enrollStep = 0,
+    this.enrollTotal = enrollTakes,
+    this.enrollLine = '',
+    this.enrollError = '',
+    this.activity = '',
+    this.reply = '',
+    this.voice = -1,
+    this.wake = wakeWord,
+    this.providers = '',
+    this.hasTts = true,
+    this.speak = true,
+    this.log = const [],
+    this.lanPeers = const [],
+    this.signedOut = false,
+  });
+
+  /// idle / awake / busy.
+  final String listen;
+  final String heard;
+  final int heardId;
+  final double speakLevel, micLevel;
+  final bool micSpeaking;
+  final int enrollStep, enrollTotal;
+  final String enrollLine, enrollError;
+  final String activity, reply;
+
+  /// The owner voiceprint's threshold, negative = not recorded.
+  final double voice;
+  final String wake, providers;
+  final bool hasTts, speak;
+  final List<String> log;
+  final List<String> lanPeers;
+  final bool signedOut;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VoiceView &&
+          listen == other.listen &&
+          heard == other.heard &&
+          heardId == other.heardId &&
+          speakLevel == other.speakLevel &&
+          micLevel == other.micLevel &&
+          micSpeaking == other.micSpeaking &&
+          enrollStep == other.enrollStep &&
+          enrollTotal == other.enrollTotal &&
+          enrollLine == other.enrollLine &&
+          enrollError == other.enrollError &&
+          activity == other.activity &&
+          reply == other.reply &&
+          voice == other.voice &&
+          wake == other.wake &&
+          providers == other.providers &&
+          hasTts == other.hasTts &&
+          speak == other.speak &&
+          signedOut == other.signedOut &&
+          listEquals(log, other.log) &&
+          listEquals(lanPeers, other.lanPeers);
+
+  @override
+  int get hashCode => Object.hash(
+    listen,
+    heard,
+    heardId,
+    speakLevel,
+    micLevel,
+    micSpeaking,
+    enrollStep,
+    enrollTotal,
+    enrollLine,
+    enrollError,
+    activity,
+    reply,
+    voice,
+    wake,
+    providers,
+    hasTts,
+    speak,
+    signedOut,
+    Object.hashAll(log),
+    Object.hashAll(lanPeers),
+  );
+
+  VoiceView copyWith({
+    String? listen,
+    String? heard,
+    int? heardId,
+    double? speakLevel,
+    double? micLevel,
+    bool? micSpeaking,
+    int? enrollStep,
+    int? enrollTotal,
+    String? enrollLine,
+    String? enrollError,
+    String? activity,
+    String? reply,
+    double? voice,
+    String? wake,
+    String? providers,
+    bool? hasTts,
+    bool? speak,
+    List<String>? log,
+    List<String>? lanPeers,
+    bool? signedOut,
+  }) => VoiceView(
+    listen: listen ?? this.listen,
+    heard: heard ?? this.heard,
+    heardId: heardId ?? this.heardId,
+    speakLevel: speakLevel ?? this.speakLevel,
+    micLevel: micLevel ?? this.micLevel,
+    micSpeaking: micSpeaking ?? this.micSpeaking,
+    enrollStep: enrollStep ?? this.enrollStep,
+    enrollTotal: enrollTotal ?? this.enrollTotal,
+    enrollLine: enrollLine ?? this.enrollLine,
+    enrollError: enrollError ?? this.enrollError,
+    activity: activity ?? this.activity,
+    reply: reply ?? this.reply,
+    voice: voice ?? this.voice,
+    wake: wake ?? this.wake,
+    providers: providers ?? this.providers,
+    hasTts: hasTts ?? this.hasTts,
+    speak: speak ?? this.speak,
+    log: log ?? this.log,
+    lanPeers: lanPeers ?? this.lanPeers,
+    signedOut: signedOut ?? this.signedOut,
+  );
+}
+
+sealed class _Heard {
+  const _Heard();
+}
+
+class _NotWake extends _Heard {
+  const _NotWake();
+}
+
+class _WakeOnly extends _Heard {
+  const _WakeOnly();
+}
+
+class _Stop extends _Heard {
+  const _Stop();
+}
+
+class _Command extends _Heard {
+  const _Command(this.text);
+  final String text;
+}
+
+/// The transcript is Sora's own last reply (her voice leaking past the echo canceller).
+class _Echo implements Exception {
+  const _Echo();
+}
+
+/// The phone's (and later the computer's) voice loop. [start] opens the mic; commands and the view go through the
+/// public methods and [view]. The turn itself is the app's one chat transport, so a spoken turn lands in the chat
+/// exactly like a typed one.
+class VoiceLoop extends ChangeNotifier {
+  VoiceLoop({
+    required ApiClient api,
+    void Function(String json)? onVoiceprint,
+    String Function()? language,
+  }) : _api = api,
+       _onVoiceprint = onVoiceprint,
+       _language = language ?? (() => 'en') {
+    liveClient.events.listen(_live);
+  }
+
+  final ApiClient _api;
+  final void Function(String json)? _onVoiceprint;
+  final String Function() _language;
+
+  VoiceView _view = const VoiceView();
+  VoiceView get view => _view;
+
+  final Mic _mic = Mic();
+  final Speaker _speaker = Speaker();
+  StreamSubscription<Int16List>? _micSub;
+  Vad _vad = Vad();
+  Vad _bargeVad = Vad();
+  VoiceEmbedder? _model;
+  Voiceprint? _vp;
+  List<Float32List>? _takes;
+
+  bool _front = true, _voiceOn = true, _assist = false, _speakOn = true;
+  bool _closed = false, _running = false;
+  bool _busy = false, _checkingOwner = false, _cancelSpeech = false;
+  bool _replyBegan = false, _begunOverReply = false;
+  DateTime? _awakeUntil, _ownerUntil, _bargeUntil;
+  String _lastReply = '';
+  String? _echoOf;
+  Utterance? _pendingCut;
+  double _lastBackground = 0;
+  int _heardId = 0, _bargeChecked = 0;
+  SpeakerStream? _out;
+  Timer? _ticker;
+  String? _liveListen;
+
+  bool get started => _running;
+
+  Future<void> start() async {
+    if (_running) return;
+    _running = true;
+    _log('🎙 Sora siap');
+    unawaited(_loadModel());
+    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (liveClient.active) return; // the live session reports its own levels
+      _view = _view.copyWith(speakLevel: _speaker.level);
+      _publish();
+    });
+    unawaited(_listenLoop());
+  }
+
+  /// The app left or came back to the front: the mic is held only while it is in front.
+  void front(bool on) {
+    _front = on;
+    _voiceOn =
+        on; // text mode still hears "hai Sora" while the app is on screen
+    if (!on) _awakeUntil = null;
+    _publish();
+  }
+
+  /// Voice mode on (the loop listens while in front, which it does by default).
+  void voice(bool on) {
+    _voiceOn = on;
+    if (!on) _awakeUntil = null;
+    _vad = Vad();
+    _publish();
+  }
+
+  /// The assistant card opened (listen at once, the gesture is the owner's own act) or closed.
+  void assist(bool on) {
+    _assist = on;
+    if (on) {
+      _awakeUntil = DateTime.now().add(listenFor);
+      _ownerUntil = DateTime.now().add(ownerTrust);
+    } else {
+      _awakeUntil = null;
+      _cancelSpeech = true;
+    }
+    _publish();
+  }
+
+  /// Typed in the assistant card: the owner's own words, answered silently (no STT, no voice check).
+  void type(String text) {
+    final t = text.trim();
+    if (t.isEmpty || _closed) return;
+    unawaited(_typed(t));
+  }
+
+  Future<void> _typed(String text) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await _answer(text, speak: false);
+    } finally {
+      _busy = false;
+      _publish();
+    }
+  }
+
+  /// A reply read aloud on request (the chat's "read this").
+  void speakText(String text) {
+    if (_speakOn && text.trim().isNotEmpty) unawaited(_speak(text));
+  }
+
+  void startEnroll() {
+    _takes = <Float32List>[];
+    _awakeUntil = DateTime.now().add(listenFor);
+    _publish();
+  }
+
+  void forgetVoice() {
+    _vp = null;
+    _takes = <Float32List>[];
+    _onVoiceprint?.call('');
+    _publish();
+  }
+
+  void setThreshold(double v) {
+    final vp = _vp;
+    if (vp == null) return;
+    _vp = Voiceprint(vp.emb, v);
+    _onVoiceprint?.call(_vp!.toJson());
+    _publish();
+  }
+
+  /// The owner's voiceprint from the account, used instead of recording it here.
+  void setVoiceprint(String json) {
+    final vp = Voiceprint.fromJson(json);
+    if (vp == null) {
+      _log('voiceprint dari akun rusak');
+      return;
+    }
+    _vp = vp;
+    _takes = null;
+    _publish();
+  }
+
+  void setSpeak(bool on) {
+    _speakOn = on;
+    _view = _view.copyWith(speak: on);
+    _publish();
+  }
+
+  /// An onboarding clip in Sora's voice (24 kHz mono PCM16); empty = stop.
+  Future<void> play(Uint8List pcm) async {
+    if (pcm.isEmpty) {
+      await _speaker.stop();
+      return;
+    }
+    final samples = Int16List.view(
+      pcm.buffer,
+      pcm.offsetInBytes,
+      pcm.lengthInBytes ~/ 2,
+    );
+    await _speaker.play(samples, speakerRate);
+    _view = _view.copyWith(speakLevel: _speaker.level);
+    _publish();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _ticker?.cancel();
+    unawaited(_closeMic());
+    unawaited(_speaker.close());
+    super.dispose();
+  }
+
+  Future<void> _loadModel() async {
+    try {
+      _model = await VoiceEmbedder.load();
+      _publish();
+    } catch (e) {
+      _log('model suara tidak termuat: $e');
+    }
+  }
+
+  Future<void> _listenLoop() async {
+    while (!_closed) {
+      final on =
+          earOn(_front, _voiceOn, _takes != null, _assist) &&
+          !liveClient.active;
+      if (!on) {
+        await _closeMic();
+        _vad = Vad();
+        _bargeVad = Vad();
+        _view = _view.copyWith(micSpeaking: false, micLevel: 0);
+        if (!_busy) _awakeUntil = null;
+        _publish();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        continue;
+      }
+      if (_micSub != null) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        continue;
+      }
+      try {
+        final frames = await _mic.open();
+        _micSub = frames.listen(_onFrame);
+      } catch (e) {
+        _log('🎙 mic tidak bisa dibuka: $e');
+        _voiceOn = false;
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    }
+  }
+
+  Future<void> _closeMic() async {
+    await _micSub?.cancel();
+    _micSub = null;
+    await _mic.close();
+  }
+
+  void _onFrame(Int16List f) {
+    _view = _view.copyWith(micLevel: levelOf(f));
+    if (_busy) {
+      _bargeFrame(f);
+    } else {
+      _mainFrame(f);
+    }
+    _publish();
+  }
+
+  void _mainFrame(Int16List f) {
+    final done = _vad.push(f);
+    if (done.isEmpty) return;
+    _lastBackground = _vad.background;
+    _vad = Vad();
+    unawaited(_handleUtterance(done.first, cutIn: false));
+  }
+
+  Future<void> _handleUtterance(Utterance u, {required bool cutIn}) async {
+    if (_busy || _closed) return;
+    _busy = true;
+    _bargeVad = Vad();
+    Utterance? next;
+    try {
+      next = await _process(u, cutIn: cutIn);
+    } finally {
+      _busy = false;
+      _vad = Vad();
+      _bargeVad = Vad();
+      _echoOf = null;
+      final pending = _pendingCut;
+      _pendingCut = null;
+      _publish();
+      next = pending ?? next;
+    }
+    if (next != null) unawaited(_handleUtterance(next, cutIn: true));
+  }
+
+  Future<Utterance?> _process(Utterance u, {required bool cutIn}) async {
+    if (_takes != null) {
+      await _enrollTake(u);
+      return null;
+    }
+    final now = DateTime.now();
+    final awake = _awakeUntil != null && now.isBefore(_awakeUntil!);
+    final verified = _ownerUntil != null && now.isBefore(_ownerUntil!);
+    final trusted = cutIn;
+    var pcm = u.pcm;
+    _echoOf = null;
+    final loud = _lastBackground > loudBackground;
+    if (loud) {
+      _log('suara latar keras (rms ${_lastBackground.toStringAsFixed(0)}): cek suara wajib');
+    }
+    if (!(awake && !loud && trustedFollowUp(_ownerUntil, now, trusted))) {
+      final keep = await _ownerAudio(pcm, followUp: trusted || awake);
+      if (keep == null) {
+        if (trusted && verified) {
+          _echoOf = _lastReply;
+        } else {
+          _log('🔇 bukan suara pemilik, diabaikan');
+          return null;
+        }
+      } else {
+        _ownerUntil = DateTime.now().add(ownerTrust);
+        pcm = keep;
+      }
+    } else {
+      _log('suara: pemilik sudah diverifikasi barusan');
+    }
+    try {
+      final heard = awake ? await _hearCommand(pcm) : await _hearWake(pcm);
+      switch (heard) {
+        case _NotWake():
+          return null;
+        case _WakeOnly():
+          await _chime();
+          _awakeUntil = DateTime.now().add(listenFor);
+          _publish();
+          return null;
+        case _Stop():
+          _log('👋 percakapan selesai');
+          _awakeUntil = null;
+          return null;
+        case _Command(:final text):
+          if (!awake) {
+            chatTransport.newSession();
+            _log('🆕 percakapan baru');
+          }
+          await _answer(text);
+          return null;
+      }
+    } on _Echo {
+      _log('suara: gema balasan Sora sendiri, diabaikan');
+      return null;
+    } catch (e) {
+      if ('$e'.contains('HTTP 401')) _view = _view.copyWith(signedOut: true);
+      _log('⚠ $e');
+      _awakeUntil = null;
+      return null;
+    }
+  }
+
+  /// The owner's parts of [pcm] (or all of it while trusted); null when it is not the owner.
+  Future<Int16List?> _ownerAudio(
+    Int16List pcm, {
+    required bool followUp,
+  }) async {
+    final vp = _vp;
+    final model = _model;
+    if (vp == null || model == null) {
+      _log('suara: belum ada voiceprint, semua suara diterima');
+      return pcm;
+    }
+    final r = await model.ownerParts(pcm, vp);
+    final scores = r.scores.map((s) => s.toStringAsFixed(2)).join(' ');
+    if (followUp) {
+      final ok = ownerFollowUpPass(r.scores, vp.threshold);
+      _log(
+        'suara lanjutan: skor [$scores] (ambang ${vp.threshold.toStringAsFixed(2)}) → ${ok ? 'pemilik' : 'bukan pemilik'}',
+      );
+      return ok ? pcm : null;
+    }
+    final kept = r.scores.where((s) => s >= vp.threshold).length;
+    _log(
+      'suara: skor [$scores] (ambang ${vp.threshold.toStringAsFixed(2)}) → $kept/${r.scores.length} bagian pemilik',
+    );
+    return r.keep.isEmpty ? null : r.keep;
+  }
+
+  Future<_Heard> _hearWake(Int16List pcm) async {
+    final head = await _stt(
+      Int16List.sublistView(pcm, 0, math.min(pcm.length, _wakeWindow)),
+      prompt: wakeWord,
+    );
+    _log('⏱ dengar: ${head.length > 120 ? head.substring(0, 120) : head}');
+    if (wakeMatch(head, wakeWord) == null) return const _NotWake();
+    final full = pcm.length > _wakeWindow
+        ? await _stt(pcm, prompt: wakeWord)
+        : head;
+    final rest = wakeMatch(full, wakeWord) ?? wakeMatch(head, wakeWord) ?? '';
+    if (rest.isEmpty) return const _WakeOnly();
+    return _Command(
+      rest.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length < 2
+          ? full
+          : rest,
+    );
+  }
+
+  Future<_Heard> _hearCommand(Int16List pcm) async {
+    var t = await _stt(pcm, prompt: '$wakeWord. To-do.');
+    final dengar = t.length > 120 ? t.substring(0, 120) : t;
+    _log('⏱ dengar: $dengar');
+    if (!t.split('').any(_isAlnum)) throw 'tidak ada suara yang dikenali';
+    final rest = wakeMatch(t, wakeWord);
+    if (rest != null) {
+      if (rest.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length < 2) {
+        return const _WakeOnly();
+      }
+      t = rest;
+    }
+    return isStop(t) ? const _Stop() : _Command(t);
+  }
+
+  /// The speech proxy's transcription (`POST /v1/openrouter/audio/transcriptions`); [prompt] biases spelling.
+  Future<String> _stt(Int16List pcm, {String? prompt}) async {
+    final r = await _api.multipart(
+      '/v1/openrouter/audio/transcriptions',
+      fields: {
+        'model': _sttModel,
+        'response_format': 'verbose_json',
+        'temperature': '0',
+        'prompt': ?prompt,
+      },
+      bytes: wav(pcm),
+      filename: 'audio.wav',
+    );
+    if (!r.ok) throw 'HTTP ${r.status}';
+    final v = r.data;
+    final text = v is Map ? '${v['text'] ?? ''}'.trim() : '';
+    final echo = _echoOf;
+    if (echo != null && text.isNotEmpty && said(echo, text)) throw const _Echo();
+    return text;
+  }
+
+  Future<void> _enrollTake(Utterance u) async {
+    final lines = enrollLines(wakeWord, _language());
+    final i = math.min(_takes!.length, enrollTakes - 1);
+    try {
+      final heard = await _stt(u.pcm, prompt: lines[i]);
+      _setHeard(heard);
+      if (!said(heard, lines[i])) {
+        _view = _view.copyWith(enrollError: 'mismatch');
+        _log('rekam suara: dengar "$heard", bukan "${lines[i]}" → ulangi');
+        _publish();
+        return;
+      }
+      final model = _model;
+      if (model == null) {
+        _view = _view.copyWith(enrollError: 'failed');
+        _log('rekam suara gagal: model suara belum siap');
+        _publish();
+        return;
+      }
+      _takes!.add(await model.embed(u.pcm));
+      _view = _view.copyWith(enrollError: '');
+      if (_takes!.length >= enrollTakes) {
+        final p = Voiceprint.enroll(_takes!);
+        _vp = p;
+        _takes = null;
+        _onVoiceprint?.call(p.toJson());
+        _log(
+          'suara pemilik tersimpan, ambang ${p.threshold.toStringAsFixed(2)}',
+        );
+        _awakeUntil = DateTime.now().add(followUpFor);
+      }
+    } catch (e) {
+      _view = _view.copyWith(enrollError: 'failed');
+      _log('rekam suara gagal: $e');
+    }
+    _publish();
+  }
+
+  Future<void> _answer(String text, {bool speak = true}) async {
+    _setHeard(text);
+    _log('perintah: $text');
+    _view = _view.copyWith(
+      listen: 'busy',
+      activity: 'activity.thinking',
+      reply: '',
+    );
+    _publish();
+    final reply = await _turn(text);
+    if (reply == null) {
+      _awakeUntil = null;
+      _view = _view.copyWith(activity: '');
+      _publish();
+      return;
+    }
+    _lastReply = reply;
+    _view = _view.copyWith(reply: reply);
+    _publish();
+    if (speak && _speakOn && reply.trim().isNotEmpty) await _speak(reply);
+    if (isThanks(text)) {
+      _log('👋 percakapan selesai');
+      _awakeUntil = null;
+    } else {
+      _awakeUntil = DateTime.now().add(followUpFor);
+    }
+    _view = _view.copyWith(activity: '');
+    _publish();
+  }
+
+  /// Sends the words through the app's one chat transport and waits for the reply's last event.
+  Future<String?> _turn(String text) async {
+    final done = Completer<String?>();
+    var shown = '';
+    late StreamSubscription<ChatEvent> sub;
+    sub = chatTransport.events.listen((e) {
+      switch (e.kind) {
+        case 'activity':
+          _view = _view.copyWith(activity: e.text);
+          _publish();
+        case 'part':
+          shown = e.text;
+          _view = _view.copyWith(reply: e.text);
+          _publish();
+        case 'done':
+          sub.cancel();
+          if (!done.isCompleted) done.complete(e.text.isEmpty ? shown : e.text);
+        case 'stopped':
+          sub.cancel();
+          if (!done.isCompleted) done.complete(shown.isEmpty ? null : shown);
+        case 'failed':
+          sub.cancel();
+          _log('⚠ ${e.text}');
+          if (!done.isCompleted) done.complete(null);
+      }
+    });
+    chatTransport.send(text);
+    try {
+      final reply = await done.future.timeout(const Duration(minutes: 2));
+      if (reply != null) {
+        _ownerUntil = trustAfterReply(
+          true,
+          _awakeUntil != null,
+          DateTime.now(),
+          _ownerUntil,
+        );
+      }
+      return reply;
+    } on TimeoutException {
+      await sub.cancel();
+      _log('⚠ jawaban terlalu lama');
+      return null;
+    }
+  }
+
+  Future<void> _speak(String reply) async {
+    final text = plainForSpeech(reply);
+    if (text.isEmpty) return;
+    _cancelSpeech = false;
+    final out = await _speaker.openStream();
+    _out = out;
+    try {
+      final body = {
+        'model': _ttsModel,
+        'modalities': ['text', 'audio'],
+        'audio': {'voice': _ttsVoice, 'format': 'pcm16'},
+        'stream': true,
+        'usage': {'include': true},
+        'messages': (_ttsMessages(text))['messages'],
+      };
+      for (final guarded in [true, false]) {
+        final (status, lines) = await _api.streamLines(
+          '/v1/openrouter/chat/completions',
+          body: body,
+        );
+        if (lines == null) {
+          _log('⚠ suara: tidak ada koneksi');
+          break;
+        }
+        if (status < 200 || status >= 300) {
+          _log('⚠ suara: HTTP $status');
+          break;
+        }
+        var spoken = '';
+        var off = false;
+        final held = guarded ? <int>[] : null;
+        await for (final line in lines) {
+          if (_cancelSpeech) break;
+          if (!line.startsWith('data:')) continue;
+          final raw = line.substring(5).trim();
+          if (raw.isEmpty || raw == '[DONE]') continue;
+          final Object? m;
+          try {
+            m = jsonDecode(raw);
+          } catch (_) {
+            continue;
+          }
+          if (m is! Map) continue;
+          final usage = m['usage'];
+          if (usage is Map && usage['cost'] is num) {
+            final c = (usage['cost'] as num).toDouble();
+            if (c > 0) _log('💰 \$${c.toStringAsFixed(5)}');
+          }
+          final choices = m['choices'];
+          final delta =
+              choices is List && choices.isNotEmpty && choices.first is Map
+              ? (choices.first as Map)['delta']
+              : null;
+          final audio = delta is Map ? delta['audio'] : null;
+          if (audio is! Map) continue;
+          spoken += '${audio['transcript'] ?? ''}';
+          final b64 = audio['data'];
+          final bytes = b64 is String ? base64Decode(b64) : const <int>[];
+          if (held != null) {
+            held.addAll(bytes);
+            final heard = _speechNorm(spoken);
+            if (heard.length < 12) continue;
+            if (!_startsAlike(_speechNorm(text), heard)) {
+              off = true;
+              break;
+            }
+            out.write(Uint8List.fromList(held));
+            held.clear();
+          } else if (bytes.isNotEmpty) {
+            out.write(Uint8List.fromList(bytes));
+          }
+        }
+        // a reply shorter than the guard: its whole transcript decides
+        if (held != null && held.isNotEmpty && !off && !_cancelSpeech) {
+          out.write(Uint8List.fromList(held));
+        }
+        if (off) {
+          _log('⚠ suara membuka dengan kata sendiri, diulang');
+          continue;
+        }
+        break;
+      }
+    } catch (e) {
+      _log('⚠ suara gagal: $e');
+    } finally {
+      if (_cancelSpeech) {
+        await out.close();
+      } else {
+        out.end();
+        await _drain(out);
+        if (_out == out) _out = null;
+        await out.close();
+      }
+    }
+  }
+
+  /// Waits until the speaker has played what was handed over (or a cut-in ends it).
+  Future<void> _drain(SpeakerStream out) async {
+    final end = DateTime.now().add(const Duration(minutes: 2));
+    while (out.isPlaying && !_cancelSpeech && DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// While Sora thinks and speaks, keeps reading the echo-cancelled mic: the owner's voice over the reply cuts it,
+  /// and that utterance comes back as the next command.
+  void _bargeFrame(Int16List f) {
+    final was = _bargeVad.speaking;
+    final done = _bargeVad.push(f);
+    _replyBegan |= _speaker.level > 0;
+    if (_bargeVad.speaking && !was) {
+      _begunOverReply = _replyBegan;
+      _bargeChecked = 0;
+    }
+    if (_bargeUntil != null &&
+        !_bargeVad.speaking &&
+        DateTime.now().isAfter(_bargeUntil!)) {
+      _bargeUntil = null;
+      _awakeUntil = null;
+    }
+    if (_bargeUntil == null &&
+        !_checkingOwner &&
+        cutIn(_speaker.level > 0, _begunOverReply, _bargeVad.voiced) &&
+        _bargeVad.voiced >= _bargeChecked + micRate ~/ 2) {
+      _bargeChecked = _bargeVad.voiced;
+      _checkingOwner = true;
+      final pcm = _bargeVad.current;
+      unawaited(
+        _ownerAudio(pcm, followUp: true).then((keep) {
+          _checkingOwner = false;
+          if (keep == null || _bargeUntil != null || _cancelSpeech) return;
+          _ownerUntil = DateTime.now().add(ownerTrust);
+          _cancelSpeech = true;
+          final out = _out;
+          _out = null;
+          if (out != null) unawaited(out.close());
+          _bargeUntil = DateTime.now().add(listenFor);
+          _awakeUntil = _bargeUntil;
+          _bargeVad.hold();
+          _log(
+            '⏹ dipotong oleh suara pengguna (level balasan ${_speaker.level.toStringAsFixed(2)})',
+          );
+        }),
+      );
+    }
+    if (_bargeUntil != null && done.isNotEmpty) {
+      _pendingCut = done.first;
+      _bargeUntil = null;
+      _bargeVad = Vad();
+    }
+  }
+
+  void _live(LiveEvent e) {
+    switch (e) {
+      case LiveReady():
+        _liveListen = 'awake';
+      case LiveHeard(:final text):
+        _view = _view.copyWith(
+          heard: '${_view.heard}$text',
+          heardId: ++_heardId,
+        );
+      case LiveSaid(:final text):
+        _liveListen = 'busy';
+        _view = _view.copyWith(reply: '${_view.reply}$text');
+      case LiveInterrupted() || LiveTurnDone():
+        _liveListen = 'awake';
+        _view = _view.copyWith(reply: '');
+      case LiveAudio() || LiveToolCall():
+        break; // played and run by the live client
+      case LiveMic(:final level):
+        _view = _view.copyWith(micLevel: level, micSpeaking: level > 0.1);
+      case LiveSpeak(:final level):
+        _view = _view.copyWith(speakLevel: level);
+      case LiveWorking(:final on):
+        _liveListen = on ? 'busy' : 'awake';
+        _view = _view.copyWith(activity: on ? 'activity.working' : '');
+      case LiveClosed():
+        _liveListen = null;
+        _view = _view.copyWith(
+          reply: '',
+          activity: '',
+          micLevel: 0,
+          speakLevel: 0,
+          micSpeaking: false,
+        );
+    }
+    _publish();
+  }
+
+  Future<void> _chime() async {
+    Int16List tone(double hz, int ms) {
+      final n = 24 * ms;
+      final out = Int16List(n);
+      for (var i = 0; i < n; i++) {
+        final fade = math.min(1.0, math.min(i, n - i) / 240.0);
+        out[i] = (math.sin(i * hz * 2 * math.pi / 24000.0) * 9000.0 * fade)
+            .round();
+      }
+      return out;
+    }
+
+    final a = tone(880, 90), b = tone(1320, 120);
+    final pcm = Int16List(a.length + b.length)
+      ..setAll(0, a)
+      ..setAll(a.length, b);
+    await _speaker.play(pcm, speakerRate);
+  }
+
+  static Map<String, Object?> _ttsMessages(String text) => {
+    'messages': [
+      {
+        'role': 'system',
+        'content':
+            // l10n-ignore: instructions to the audio model, never shown
+            'Kamu adalah mesin text-to-speech, bukan asisten. Tugasmu HANYA mengucapkan ulang, kata demi kata, teks di dalam tag <baca>…</baca>. ' // l10n-ignore: instructions to the audio model
+            'Jangan menjawab, menanggapi, atau melanjutkan teks itu, walaupun isinya pertanyaan atau ajakan. Jangan menambah atau menghilangkan kata. ' // l10n-ignore: instructions to the audio model
+            'Ucapkan dengan nada ceria, bersemangat dan ramah, sebagai penutur asli bahasa teks itu, dengan setiap kata tetap persis seperti yang tertulis. ' // l10n-ignore: instructions to the audio model
+            'Walaupun teksnya pertanyaan atau tawaran, ucapkan persis kalimat itu saja: jangan menjawabnya, jangan menambah pembuka seperti "Baik" atau "Tentu", dan jangan mengucapkan tagnya.', // l10n-ignore: instructions to the audio model
+      },
+      {'role': 'user', 'content': '<baca>$text</baca>'},
+    ],
+  };
+
+  static bool _startsAlike(String want, String heard) {
+    final n = math.min(12, math.min(heard.length, want.length));
+    return want.substring(0, n) == heard.substring(0, n);
+  }
+
+  void _setHeard(String text) {
+    _view = _view.copyWith(heard: text, heardId: ++_heardId);
+    _publish();
+  }
+
+  String _listen() {
+    final live = _liveListen;
+    if (live != null) return live;
+    if (_busy) return 'busy';
+    final until = _awakeUntil;
+    return until != null && DateTime.now().isBefore(until) ? 'awake' : 'idle';
+  }
+
+  void _publish() {
+    if (_closed) return;
+    _view = _view.copyWith(
+      listen: _listen(),
+      micSpeaking: _busy ? _bargeVad.speaking : _vad.speaking,
+      voice: _vp?.threshold ?? -1,
+      enrollStep: _takes == null
+          ? 0
+          : math.min(_takes!.length + 1, enrollTakes),
+      enrollLine: _takes == null
+          ? ''
+          : enrollLines(wakeWord, _language())[math.min(
+              _takes!.length,
+              enrollTakes - 1,
+            )],
+    );
+    notifyListeners();
+  }
+
+  /// A line for the UI's log (kept to the last 200), like the hub's.
+  void _log(String s) {
+    final t = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final line = '${two(t.hour)}:${two(t.minute)}:${two(t.second)}  $s';
+    final log = [..._view.log, line];
+    if (log.length > 200) log.removeRange(0, log.length - 200);
+    _view = _view.copyWith(log: log);
+    debugPrint(s);
+  }
+}

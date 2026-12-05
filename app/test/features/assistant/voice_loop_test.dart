@@ -1,0 +1,281 @@
+// The voice loop's pure rules: wake/stop phrases, the owner's trust window, barge-in and spoken text. Ported from
+// app/native/hub/src/actors/barge.rs and core/src/{text,pcm,voice}.rs. No audio plugin is touched here.
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sora/features/assistant/engine/voice_loop.dart';
+
+void main() {
+  group('wake phrase matching', () {
+    test('the phrase is found near the start, what follows is the command', () {
+      const w = 'halo kawan';
+      expect(wakeMatch('Halo, Kawan.', w), '');
+      expect(wakeMatch('Hallo kawan, ini apa?', w), 'ini apa');
+      expect(wakeMatch('eh halo kawin cari kafe', w), 'cari kafe');
+      expect(wakeMatch('Halokawan terjemahkan ini', w), 'terjemahkan ini');
+      expect(wakeMatch('terima kasih', w), isNull);
+      expect(
+        wakeMatch('aku bilang ke dia nanti halo kawan', w),
+        isNull,
+        reason: 'not near the start',
+      );
+    });
+
+    test('Whisper spelling slips still match', () {
+      const b = 'halo bro';
+      expect(wakeMatch('Alobru', b), '');
+      expect(wakeMatch('Halo bro, ini apa?', b), 'ini apa');
+      expect(wakeMatch('Anu Bru.', b), isNull);
+      const j = 'jarvis';
+      expect(wakeMatch('Jervis.', j), '');
+      expect(wakeMatch('jadi gitu', j), isNull);
+      // three letters or fewer must match exactly: one typo turns "ayu" into "ayo", said all the time
+      const y = 'ayu';
+      expect(wakeMatch('Ayu, ini apa?', y), 'ini apa');
+      expect(wakeMatch('Ayu.', y), '');
+      expect(wakeMatch('ayo makan', y), isNull);
+      expect(wakeMatch('ay ini apa', y), isNull);
+    });
+
+    test('a trailing h Whisper adds is ignored', () {
+      const s = 'sora';
+      expect(wakeMatch('eh surah', s), '');
+      expect(wakeMatch('Oke, Sarah. Apa agenda gua?', s), 'apa agenda gua');
+      expect(wakeMatch('suara ini apa', s), isNull);
+    });
+
+    test('one greeting in any language', () {
+      const h = 'hai sora';
+      for (final t in [
+        'Hey Sora, what\'s on my agenda?',
+        'Hi Sora, what\'s on my agenda?',
+        'Hai Sora, what\'s on my agenda?',
+      ]) {
+        expect(wakeMatch(t, h), 'what s on my agenda', reason: t);
+      }
+      expect(wakeMatch('hello sora', h), isNull);
+    });
+  });
+
+  group('what was heard', () {
+    test('a phrase counts at 60 % of its words, typos allowed', () {
+      expect(
+        said('Bro, cari kafe terdekat.', 'bro, cari kafe terdekat'),
+        isTrue,
+      );
+      expect(said('bro cari kafe terdekat', 'bro, cari kafe terdekat'), isTrue);
+      expect(
+        said('Brok, cari kafe terdekad', 'bro, cari kafe terdekat'),
+        isTrue,
+        reason: 'spelling slips',
+      );
+      expect(said('Bro.', 'bro'), isTrue);
+      expect(said('', 'bro'), isFalse);
+      expect(
+        said('Terima kasih.', 'bro, cari kafe terdekat'),
+        isFalse,
+        reason: "Whisper's noise hallucination",
+      );
+      expect(said('ibu', 'bro'), isFalse);
+      expect(said('bro', 'bro, gimana cuaca hari ini?'), isFalse);
+    });
+
+    test('stop phrases', () {
+      for (final t in [
+        'Stop.',
+        'udah udah',
+        'Gak jadi deh',
+        'nggak jadi',
+        'cukup, Sora',
+        'berhenti',
+      ]) {
+        expect(isStop(t), isTrue, reason: t);
+      }
+      for (final t in [
+        'cari kafe yang sudah buka',
+        'jadi gimana cuacanya',
+        'ini apa?',
+        'stop kontak di dekat sini ada di mana ya',
+      ]) {
+        expect(isStop(t), isFalse, reason: t);
+      }
+    });
+
+    test('filler words', () {
+      for (final t in ['umm', 'Hmm...', 'umm, uhm']) {
+        expect(isFiller(t), isTrue, reason: t);
+      }
+      for (final t in ['stop', 'ya', 'apa itu', '']) {
+        expect(isFiller(t), isFalse, reason: t);
+      }
+    });
+
+    test('thanks closes, but a question with it does not', () {
+      for (final t in [
+        'Makasih.',
+        'Oke, terima kasih.',
+        'makasih Sora',
+        'Thanks!',
+      ]) {
+        expect(isThanks(t), isTrue, reason: t);
+      }
+      for (final t in [
+        'Makasih, terus kalau mobil gimana caranya?',
+        'Kalau mobil gimana?',
+        'Terima',
+      ]) {
+        expect(isThanks(t), isFalse, reason: t);
+      }
+    });
+  });
+
+  group('barge-in and trust', () {
+    test('the mic opens only for voice mode, the card or the voice setup', () {
+      expect(
+        earOn(true, false, false, false),
+        isFalse,
+        reason: 'text mode: no listening',
+      );
+      expect(
+        earOn(true, true, false, false),
+        isTrue,
+        reason: 'voice mode in the app',
+      );
+      expect(
+        earOn(false, true, false, false),
+        isFalse,
+        reason: 'voice mode never listens in the background',
+      );
+      expect(
+        earOn(true, false, true, false),
+        isTrue,
+        reason: 'recording the voice',
+      );
+      expect(
+        earOn(false, false, false, true),
+        isTrue,
+        reason: 'the assistant card: any app in front',
+      );
+    });
+
+    test('a cut needs 300 ms of voice that began over the reply', () {
+      final v = 4800;
+      expect(cutIn(true, true, v), isTrue);
+      expect(
+        cutIn(true, true, 1600),
+        isFalse,
+        reason: 'a 100 ms leak is not speech',
+      );
+      expect(
+        cutIn(true, false, v * 5),
+        isFalse,
+        reason: 'speech that began before the reply is not a cut-in',
+      );
+      expect(
+        cutIn(false, true, v * 5),
+        isFalse,
+        reason: 'nothing playing: an ordinary turn',
+      );
+    });
+
+    test('a verified owner is trusted for a while, but never over Sora', () {
+      final now = DateTime(2026, 12, 5, 10);
+      final until = now.add(ownerTrust);
+      expect(
+        trustedFollowUp(until, now, false),
+        isTrue,
+        reason: 'right after the wake',
+      );
+      expect(
+        trustedFollowUp(until, now.add(ownerTrust), false),
+        isFalse,
+        reason: 'the window ran out',
+      );
+      expect(
+        trustedFollowUp(null, now, false),
+        isFalse,
+        reason: 'never verified',
+      );
+      expect(
+        trustedFollowUp(until, now, true),
+        isFalse,
+        reason: 'a cut-in over Sora is always checked',
+      );
+    });
+
+    test('the owner stays trusted after a long reply, but not after an echo or a closed talk', () {
+      final verified = DateTime(2026, 12, 5, 10);
+      final end = verified.add(const Duration(seconds: 34));
+      final was = verified.add(ownerTrust);
+      final after = trustAfterReply(true, true, end, was);
+      expect(
+        trustedFollowUp(after, end.add(const Duration(seconds: 5)), false),
+        isTrue,
+      );
+      expect(
+        trustAfterReply(false, true, end, was),
+        was,
+        reason: 'an echo of Sora earns nothing',
+      );
+      expect(
+        trustAfterReply(true, false, end, was),
+        was,
+        reason: 'the talk closed ("makasih")',
+      );
+    });
+
+    test('a follow-up passes on its best part', () {
+      expect(
+        ownerFollowUpPass([0.30, 0.63], 0.44),
+        isTrue,
+        reason: "the owner's sentence with a weak first part",
+      );
+      expect(
+        ownerFollowUpPass([0.20, 0.15, 0.20, 0.15, 0.26], 0.44),
+        isFalse,
+        reason: "Sora's clip from the laptop speaker",
+      );
+      expect(ownerFollowUpPass([], 0.44), isFalse);
+    });
+  });
+
+  group('spoken text', () {
+    test('markdown and links are not read out', () {
+      const t =
+          '## Hasil\nItu **Djarum Black**.\n- rasa *matcha*\nhttps://x.y\n';
+      expect(plainForSpeech(t), 'Hasil. Itu Djarum Black. rasa matcha');
+    });
+
+    test('the UI block under a reply is never spoken', () {
+      const t =
+          'Bulan ini kamu habis Rp1,2 juta.\n\n```openui\nroot = Card("Pengeluaran", [s])\ns = Stat("Total", "Rp1,2 jt")\n```\nMau dirinci?';
+      expect(
+        plainForSpeech(t),
+        'Bulan ini kamu habis Rp1,2 juta. Mau dirinci?',
+      );
+      const open = 'Ini ringkasannya.\n```openui\nroot = Card("x"';
+      expect(
+        plainForSpeech(open),
+        'Ini ringkasannya.',
+        reason: 'a block still being written',
+      );
+    });
+
+    test('the WAV header is the speech proxy shape', () {
+      final w = wav(Int16List.fromList([1, 0, 2, 0]));
+      expect(w.length, 48);
+      expect(String.fromCharCodes(w.sublist(0, 4)), 'RIFF');
+      expect(ByteData.sublistView(w).getUint32(4, Endian.little), 40);
+      expect(ByteData.sublistView(w).getUint32(24, Endian.little), 16000);
+      expect(w.sublist(44), [1, 0, 2, 0]);
+    });
+  });
+
+  test('the voice setup lines follow the app language', () {
+    expect(enrollLines('sora', 'id'), hasLength(5));
+    expect(enrollLines('sora', 'id').first, 'hai sora');
+    expect(enrollLines('sora', 'pt').first, 'oi sora');
+    expect(enrollLines('sora', 'en').first, 'hey sora');
+    expect(enrollLines('sora', 'ja').first, 'hey sora');
+  });
+}
