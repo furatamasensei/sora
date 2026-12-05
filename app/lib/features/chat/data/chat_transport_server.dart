@@ -90,22 +90,29 @@ class ServerChat implements ChatTransport {
         var resume = const <String, Object?>{};
         var calls = 0;
         while (true) {
-          final r = await api.send('POST', '/chat', body: _body(text, resume), plain: true).timeout(_limit);
-          if (!r.ok) {
-            out.add(_failed(_refusal(r)));
+          // streamed: each part fills the bubble as it arrives; the turn's end waits for `finally`
+          final (status, lines) = await api.streamLines('/chat', body: _body(text, resume));
+          if (lines == null || status < 200 || status >= 300) {
+            out.add(_failed(_refusal(lines == null ? '' : (await lines.toList()).join())));
             break;
           }
-          final body = r.data is String ? r.data as String : jsonEncode(r.data);
           ChatEvent? call;
-          for (final e in sseEvents(body)) {
+          await for (final line in lines.timeout(_limit)) {
+            if (!line.startsWith('data: ')) continue;
+            final e = sseFrame(line.substring(6).trim());
             // the page opened the reply itself; the server's start would open a second bubble
-            if (e.kind == 'start' || e.kind == 'user') continue;
+            if (e == null || e.kind == 'start' || e.kind == 'user') continue;
             if (e.kind == 'device_call') {
               call = e;
               continue;
             }
             if (e.kind == 'done' || e.kind == 'part') answered = e.text;
-            out.add(ChatEvent(kind: e.kind, session: _session, id: _reply, text: e.text, turns: e.kind == 'done' ? e.text : ''));
+            final shown = ChatEvent(kind: e.kind, session: _session, id: _reply, text: e.text, turns: e.kind == 'done' ? e.text : '');
+            if (const {'done', 'failed', 'stopped'}.contains(e.kind)) {
+              out.add(shown);
+            } else {
+              _emit(shown);
+            }
           }
           final wanted = call?.call;
           if (wanted == null) break;
@@ -180,14 +187,12 @@ class ServerChat implements ChatTransport {
   ChatEvent _failed(String code) => ChatEvent(kind: 'failed', session: _session, id: _reply, text: code, turns: '');
 
   /// The server's refusal in the app's words (`nativeText` renders these codes). The reply is asked as text, so a
-  /// refusal's JSON body arrives as a string.
-  String _refusal(ApiResponse r) {
-    var body = r.data;
-    if (body is String) {
-      try {
-        body = jsonDecode(body);
-      } catch (_) {}
-    }
+  /// refusal's JSON body arrives as streamed text.
+  String _refusal(String raw) {
+    Object? body;
+    try {
+      body = jsonDecode(raw);
+    } catch (_) {}
     return switch (body is Map ? body['code'] : null) {
       'subscription_inactive' => 'error.subscription',
       'quota_exceeded' => 'error.quota',

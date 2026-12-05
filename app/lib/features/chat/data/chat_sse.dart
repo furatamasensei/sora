@@ -8,13 +8,14 @@ List<ChatEvent> sseEvents(String body) {
   final events = <ChatEvent>[];
   for (final line in body.split('\n')) {
     if (!line.startsWith('data: ')) continue;
-    final frame = _frame(line.substring(6).trim());
+    final frame = sseFrame(line.substring(6).trim());
     if (frame != null) events.add(frame);
   }
   return events;
 }
 
-ChatEvent? _frame(String data) {
+/// One `data:` line's JSON frame, or null when it is not one.
+ChatEvent? sseFrame(String data) {
   if (data.isEmpty) return null;
   try {
     final decoded = jsonDecode(data);
