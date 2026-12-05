@@ -44,7 +44,7 @@ class LiveToolCall extends LiveEvent {
   final Map<String, dynamic> args;
 }
 
-/// The session ended without the user asking: [reason] is Google's goAway, a socket error or 'unavailable' (no ticket).
+/// The session is over: [reason] is Google's goAway, a socket error or 'unavailable' (no ticket); '' = the user ended it.
 class LiveClosed extends LiveEvent {
   const LiveClosed(this.reason);
   final String reason;
@@ -84,7 +84,8 @@ List<LiveEvent> parseLiveMessage(String raw) {
     final parts = (content['modelTurn'] as Map?)?['parts'];
     if (parts is List) {
       for (final p in parts) {
-        final data = p is Map ? (p['inlineData'] as Map?)?['data'] : null;
+        final inline = p is Map ? p['inlineData'] : null;
+        final data = inline is Map ? inline['data'] : null;
         if (data is String && data.isNotEmpty) {
           final bytes = base64Decode(data);
           // an odd trailing byte is half a sample
