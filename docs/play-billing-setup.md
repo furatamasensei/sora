@@ -40,7 +40,7 @@ schedules it.
 ## 4. Testing
 1. Setup → License testing: add the testers' Google accounts.
 2. Upload a release build to the Internal testing track (Play Billing only works on a Play-installed build):
-   `cd app/android && FLUTTER_ROOT="$USERPROFILE\dev\flutter" ./gradlew bundleRelease -Ptarget-platform=android-arm64 -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease`.
+   `cd app/android && ./gradlew bundleRelease -Ptarget-platform=android-arm64 -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease`.
 3. Testers install from the internal track link and buy with the test card (test renewals happen every few minutes).
 
 ## 5. Service account for the Play Developer API (server: `PLAY_SERVICE_ACCOUNT`)
