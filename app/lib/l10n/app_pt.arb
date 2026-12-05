@@ -1076,5 +1076,7 @@
   "connectorAboutHex": "Executa seus projetos de dados e responde perguntas sobre eles",
   "connectorAboutAmplitude": "Lê gráficos, eventos e o comportamento dos seus usuários",
   "pluginsSearch": "Pesquisar plugins",
-  "pluginsNoMatch": "Nenhum plugin corresponde à pesquisa."
+  "pluginsNoMatch": "Nenhum plugin corresponde à pesquisa.",
+  "pluginsFilterAll": "Todos",
+  "pluginsFilterGoogle": "Google"
 }

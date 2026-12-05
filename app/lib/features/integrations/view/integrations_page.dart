@@ -60,6 +60,9 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
   /// What the search field holds, lower case; '' shows everything.
   String _query = '';
 
+  /// The app bar's filter: 'all', 'installed', 'google' (Google's tools) or a connector group.
+  String _filter = 'all';
+
   @override
   void initState() {
     super.initState();
@@ -79,7 +82,26 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
     final cubit = context.read<IntegrationsCubit>();
     final connectors = _cubit;
     return Scaffold(
-      appBar: FadeAppBar(title: Text(l10n.integrationsTitle)),
+      appBar: FadeAppBar(
+        title: Text(l10n.integrationsTitle),
+        actions: [
+          PopupMenuButton<String>(
+            icon: Icon(_filter == 'all' ? TablerIcons.filter : TablerIcons.filterFilled),
+            initialValue: _filter,
+            onSelected: (v) => setState(() => _filter = v),
+            itemBuilder: (_) => [
+              for (final (v, label) in [
+                ('all', l10n.pluginsFilterAll),
+                ('installed', l10n.integrationsStateInstalled),
+                ('google', l10n.pluginsFilterGoogle),
+                for (final g in ['productivity', 'creative', 'lifestyle', 'developer', 'custom'])
+                  (g, connectorGroupName(l10n, g)),
+              ])
+                CheckedPopupMenuItem(value: v, checked: _filter == v, child: Text(label)),
+            ],
+          ),
+        ],
+      ),
       body: BlocBuilder<IntegrationsCubit, IntegrationsState>(
         builder: (context, s) {
           if (s.status == LoadStatus.loading && s.tools.isEmpty) {
@@ -104,7 +126,9 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
               _query.isEmpty || name.toLowerCase().contains(_query) || (about ?? '').toLowerCase().contains(_query);
           final tools = [
             for (final x in s.tools)
-              if (hit(l10n.toolName(x.id), l10n.toolDescription(x.id))) x,
+              if ((_filter == 'all' || _filter == 'google' || (_filter == 'installed' && x.installed)) &&
+                  hit(l10n.toolName(x.id), l10n.toolDescription(x.id)))
+                x,
           ];
           final connected = [
             for (final x in tools)
@@ -150,7 +174,11 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                           builder: (context, cs) {
                             final items = [
                               for (final c in cs.items)
-                                if (hit(c.name, connectorAbout(l10n, c.id))) c,
+                                if ((_filter == 'all' ||
+                                        _filter == c.group ||
+                                        (_filter == 'installed' && c.state != ConnectorState.available)) &&
+                                    hit(c.name, connectorAbout(l10n, c.id)))
+                                  c,
                             ];
                             return ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
@@ -173,7 +201,8 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                                   ..._section(context, l10n.integrationsSectionAvailable, [
                                     for (final tool in available) ToolTile(tool: tool, onTap: () => open(tool)),
                                   ], columns),
-                                if (_query.isEmpty)
+                                // unfiltered: the full catalog with its empty states and the add-server tile
+                                if (_query.isEmpty && _filter == 'all')
                                   ..._connectors(context, cs, cs.items, columns, openConnector, _cubit)
                                 else if (tools.isEmpty && items.isEmpty)
                                   Padding(

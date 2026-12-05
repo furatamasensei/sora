@@ -1076,5 +1076,7 @@
   "connectorAboutHex": "データプロジェクトを実行し、データに質問します",
   "connectorAboutAmplitude": "チャート、イベント、ユーザーの行動を読み取ります",
   "pluginsSearch": "プラグインを検索",
-  "pluginsNoMatch": "一致するプラグインはありません。"
+  "pluginsNoMatch": "一致するプラグインはありません。",
+  "pluginsFilterAll": "すべて",
+  "pluginsFilterGoogle": "Google"
 }

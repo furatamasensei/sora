@@ -4880,5 +4880,9 @@
   "pluginsSearch": "Search plugins",
   "@pluginsSearch": {"description": "Hint of the search field at the top of the Plugins page"},
   "pluginsNoMatch": "No plugins match your search.",
-  "@pluginsNoMatch": {"description": "Shown on the Plugins page when the search matches nothing"}
+  "@pluginsNoMatch": {"description": "Shown on the Plugins page when the search matches nothing"},
+  "pluginsFilterAll": "All",
+  "@pluginsFilterAll": {"description": "Plugins page filter menu: show every plugin"},
+  "pluginsFilterGoogle": "Google",
+  "@pluginsFilterGoogle": {"description": "Plugins page filter menu: only Google's tools (Calendar, Sheets, ...)"}
 }

@@ -1076,5 +1076,7 @@
   "connectorAboutHex": "Jalankan proyek data dan tanya jawab tentang datamu",
   "connectorAboutAmplitude": "Baca chart, event, dan perilaku penggunamu",
   "pluginsSearch": "Cari plugin",
-  "pluginsNoMatch": "Tidak ada plugin yang cocok."
+  "pluginsNoMatch": "Tidak ada plugin yang cocok.",
+  "pluginsFilterAll": "Semua",
+  "pluginsFilterGoogle": "Google"
 }
