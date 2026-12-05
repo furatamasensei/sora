@@ -129,7 +129,8 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
     }
   }
 
-  /// Asks the list until [id] is no longer available (the server stored the connection), or [pollFor] runs out.
+  /// Asks the list until [id] is connected (the server stored the connection) or gone, or [pollFor] runs out.
+  /// A connector that was [ConnectorState.reconnect] also stops only on connected: the owner still has to sign in.
   Future<void> _waitConnected(String id) async {
     final deadline = DateTime.now().add(pollFor);
     while (!isClosed && DateTime.now().isBefore(deadline)) {
@@ -140,7 +141,7 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
         if (isClosed) return;
         emit(state.copyWith(items: items));
         final c = state.item(id);
-        if (c == null || c.state != ConnectorState.available) break;
+        if (c == null || c.state == ConnectorState.connected) break;
       } on ConnectorsException {
         // offline while waiting: keep asking until the deadline
       }

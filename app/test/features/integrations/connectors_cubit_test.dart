@@ -195,6 +195,32 @@ void main() {
       expect(c.state.item('notion')!.tools, 7);
     });
 
+    test('a reconnect keeps polling while the owner signs in, then clears pending', () async {
+      final source = FakeConnectorsSource()
+        ..items = [connector('notion', state: ConnectorState.reconnect)]
+        ..connectResult = const ConnectAuthorize('https://auth.example/notion')
+        ..script.addAll([
+          [connector('notion', state: ConnectorState.reconnect)],
+          [connector('notion', state: ConnectorState.reconnect)],
+          [connector('notion', state: ConnectorState.connected)],
+        ]);
+      final c = ConnectorsCubit(
+        source,
+        pollEvery: const Duration(milliseconds: 20),
+        pollFor: const Duration(seconds: 2),
+        open: (_) async => true,
+      );
+      addTearDown(c.close);
+      final done = c.connect('notion');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(c.state.pendingId, 'notion', reason: 'still waiting after a poll that only said reconnect');
+      expect(c.state.item('notion')!.state, ConnectorState.reconnect);
+      await done;
+      expect(source.listCalls, 3, reason: 'two polls said reconnect, the third said connected');
+      expect(c.state.pendingId, isNull);
+      expect(c.state.item('notion')!.state, ConnectorState.connected);
+    });
+
     test('a connect that never lands stops at the deadline with nothing pending', () async {
       final source = FakeConnectorsSource()
         ..items = [connector('notion')]
