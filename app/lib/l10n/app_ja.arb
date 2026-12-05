@@ -692,7 +692,7 @@
   "integrationsSummary": "{total}個中{connected}個のツールと連携中",
   "integrationsSummaryBody": "各ツールはGoogleに自分の権限だけを求めます。いつでも解除できます。",
   "integrationsSectionConnected": "連携中",
-  "integrationsSectionAvailable": "利用可能",
+  "integrationsSectionAvailable": "おすすめ",
   "integrationsReconnectBanner": "Soraが再び使えるように{name}を再接続してください。",
   "integrationsTitle": "プラグイン",
   "integrationsToolCalendar": "Googleカレンダー",
@@ -1074,5 +1074,7 @@
   "connectorAboutVercel": "プロジェクト、デプロイ、ビルドログを確認します",
   "connectorAboutStripe": "支払い、顧客、請求書、サブスクリプションを調べます",
   "connectorAboutHex": "データプロジェクトを実行し、データに質問します",
-  "connectorAboutAmplitude": "チャート、イベント、ユーザーの行動を読み取ります"
+  "connectorAboutAmplitude": "チャート、イベント、ユーザーの行動を読み取ります",
+  "pluginsSearch": "プラグインを検索",
+  "pluginsNoMatch": "一致するプラグインはありません。"
 }

@@ -692,7 +692,7 @@
   "integrationsSummary": "{connected} de {total} ferramentas conectadas",
   "integrationsSummaryBody": "Cada ferramenta pede ao Google só a própria permissão. Remova quando quiser.",
   "integrationsSectionConnected": "Conectadas",
-  "integrationsSectionAvailable": "Disponíveis",
+  "integrationsSectionAvailable": "Recomendados",
   "integrationsReconnectBanner": "Reconecte {name} para a Sora poder usá-lo de novo.",
   "integrationsTitle": "Plugins",
   "integrationsToolCalendar": "Google Agenda",
@@ -1074,5 +1074,7 @@
   "connectorAboutVercel": "Consulta projetos, deploys e seus logs de build",
   "connectorAboutStripe": "Consulta pagamentos, clientes, faturas e assinaturas",
   "connectorAboutHex": "Executa seus projetos de dados e responde perguntas sobre eles",
-  "connectorAboutAmplitude": "Lê gráficos, eventos e o comportamento dos seus usuários"
+  "connectorAboutAmplitude": "Lê gráficos, eventos e o comportamento dos seus usuários",
+  "pluginsSearch": "Pesquisar plugins",
+  "pluginsNoMatch": "Nenhum plugin corresponde à pesquisa."
 }

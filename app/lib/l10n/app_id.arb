@@ -692,7 +692,7 @@
   "integrationsSummary": "{connected} dari {total} alat terhubung",
   "integrationsSummaryBody": "Tiap alat hanya meminta izinnya sendiri ke Google. Copot kapan saja.",
   "integrationsSectionConnected": "Terhubung",
-  "integrationsSectionAvailable": "Tersedia",
+  "integrationsSectionAvailable": "Rekomendasi",
   "integrationsReconnectBanner": "{name} perlu disambungkan ulang agar Sora bisa memakainya lagi.",
   "integrationsTitle": "Plugin",
   "integrationsToolCalendar": "Google Calendar",
@@ -1074,5 +1074,7 @@
   "connectorAboutVercel": "Cek proyek, deployment, dan log build-nya",
   "connectorAboutStripe": "Cek pembayaran, pelanggan, invoice, dan langganan",
   "connectorAboutHex": "Jalankan proyek data dan tanya jawab tentang datamu",
-  "connectorAboutAmplitude": "Baca chart, event, dan perilaku penggunamu"
+  "connectorAboutAmplitude": "Baca chart, event, dan perilaku penggunamu",
+  "pluginsSearch": "Cari plugin",
+  "pluginsNoMatch": "Tidak ada plugin yang cocok."
 }

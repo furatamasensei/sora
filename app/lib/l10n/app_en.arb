@@ -3239,7 +3239,7 @@
   "@integrationsSectionConnected": {
     "description": "Integrations page section heading: the installed tools"
   },
-  "integrationsSectionAvailable": "Available",
+  "integrationsSectionAvailable": "Recommended",
   "@integrationsSectionAvailable": {
     "description": "Integrations page section heading: the tools not installed yet"
   },
@@ -4876,5 +4876,9 @@
   "connectorAboutHex": "Run your data projects and ask questions of your data",
   "@connectorAboutHex": {"description": "What the hex connector lets Sora do, under its name on the Integrasi page."},
   "connectorAboutAmplitude": "Read charts, events and how your users behave",
-  "@connectorAboutAmplitude": {"description": "What the amplitude connector lets Sora do, under its name on the Integrasi page."}
+  "@connectorAboutAmplitude": {"description": "What the amplitude connector lets Sora do, under its name on the Integrasi page."},
+  "pluginsSearch": "Search plugins",
+  "@pluginsSearch": {"description": "Hint of the search field at the top of the Plugins page"},
+  "pluginsNoMatch": "No plugins match your search.",
+  "@pluginsNoMatch": {"description": "Shown on the Plugins page when the search matches nothing"}
 }
