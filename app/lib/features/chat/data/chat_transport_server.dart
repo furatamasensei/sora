@@ -26,6 +26,9 @@ DeviceTools _devices = DeviceTools.none;
 /// voice mode is a live session.
 void Function(bool on, void Function() ended)? voiceMode;
 
+/// Where the device is (lat, lon) for nearby searches, set by the phone engine; null when not allowed or unknown.
+Future<(double, double)?> Function()? whereAmI;
+
 /// Reads a reply aloud (the bubble's speaker button), set by the phone engine.
 void Function(String text)? speakAloud;
 
@@ -123,7 +126,8 @@ class ServerChat implements ChatTransport {
         var calls = 0;
         while (true) {
           // streamed: each part fills the bubble as it arrives; the turn's end waits for `finally`
-          final (status, lines) = await api.streamLines('/chat', body: _body(text, resume));
+          final at = await whereAmI?.call();
+          final (status, lines) = await api.streamLines('/chat', body: _body(text, resume, at));
           if (lines == null || status < 200 || status >= 300) {
             out.add(_failed(_refusal(lines == null ? '' : (await lines.toList()).join())));
             break;
@@ -181,7 +185,7 @@ class ServerChat implements ChatTransport {
   }
 
   /// The turn's body: the same words every round, plus this device's tools and, after a device call, its answer.
-  Map<String, Object?> _body(String text, Map<String, Object?> resume) => {
+  Map<String, Object?> _body(String text, Map<String, Object?> resume, (double, double)? at) => {
     'text': text,
     'history': _history,
     'tz': DateTime.now().timeZoneOffset.inMinutes,
@@ -189,6 +193,7 @@ class ServerChat implements ChatTransport {
     'surface': isAndroid ? 'phone' : (isDesktop ? 'desktop' : 'web'),
     if (_devices.specs.isNotEmpty) 'device_tools': _devices.specs,
     if (resume.isNotEmpty) 'resume': resume,
+    if (at != null) 'location': {'lat': at.$1, 'lon': at.$2},
   };
 
   /// Saves the finished talk to `/sessions` (the device's own key), so any device can open it again.

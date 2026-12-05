@@ -500,7 +500,8 @@ class VoiceLoop extends ChangeNotifier {
   Voiceprint? _vp;
   List<Float32List>? _takes;
 
-  bool _front = true, _voiceOn = true, _assist = false, _speakOn = true;
+  // the mic opens only for voice mode, the assistant card or the voice setup (Android shows its dot while open)
+  bool _front = true, _voiceOn = false, _assist = false, _speakOn = true;
   bool _closed = false, _running = false;
   bool _busy = false, _checkingOwner = false, _cancelSpeech = false;
   bool _replyBegan = false, _begunOverReply = false;
@@ -537,8 +538,6 @@ class VoiceLoop extends ChangeNotifier {
   /// The app left or came back to the front: the mic is held only while it is in front.
   void front(bool on) {
     _front = on;
-    _voiceOn =
-        on; // text mode still hears "hai Sora" while the app is on screen
     if (!on) _awakeUntil = null;
     _publish();
   }
@@ -555,6 +554,7 @@ class VoiceLoop extends ChangeNotifier {
   /// word, their voice trusted for a while; [ended] runs once when the talk ends (silence, "makasih", a stop).
   void voiceMode(bool on, void Function() ended) {
     _voiceEnded = on ? ended : null;
+    _voiceOn = on;
     if (on) {
       _awakeUntil = DateTime.now().add(listenFor);
       _ownerUntil = DateTime.now().add(ownerTrust);
@@ -693,6 +693,7 @@ class VoiceLoop extends ChangeNotifier {
       final awake = _awakeUntil != null && DateTime.now().isBefore(_awakeUntil!);
       if (ended != null && !_busy && !awake) {
         _voiceEnded = null;
+        _voiceOn = false;
         ended();
       }
       final on =
