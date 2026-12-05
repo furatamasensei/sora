@@ -7,16 +7,16 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 ## Phase 1: Setup
 
 - [X] T001 Record baselines before any deletion: arm64 release APK size and an incremental `flutter run` time after a Dart-only edit, written to specs/035-drop-rust/baseline.md
-- [ ] T002 Create branch `035-device-tools` in ../sorarin from its main
+- [X] T002 Create branch `035-device-tools` in ../sorarin from its main
 - [X] T002a Amend .specify/memory/constitution.md to 3.0.0 before any code: Principle IV shared layer = server + shared Dart (`features/assistant/engine/`); drop cargokit/workspace-hack build constraints
 
 ## Phase 2: Foundational (server contract — blocks US1, US2, US4)
 
-- [ ] T003 Add `device_tools: Vec<String>` and `resume: Option<Resume>` (`call{id,name,args}`, `result{text,image?}`) to `Ask` with the limits of data-model.md `Resume.result.text`, `Resume.result.image`, `Resume.call.name` in ../sorarin/server/src/http/handlers/chat.rs
-- [ ] T004 Validate data-model.md `DeviceTools.device_tools` (count, size, name pattern, no clash with `agent::tools()` names) and append them to the tools offered to the model in ../sorarin/server/src/services/agent.rs; the app sends the specs (`PhoneTools.specs`)
-- [ ] T005 Make `agent::run` return `Outcome::Device(call)` when the model calls a declared device tool, and rebuild messages from `resume` (assistant tool_call + tool result, image as image_url content) in ../sorarin/server/src/services/agent.rs
-- [ ] T006 Emit the `device_call` event (data-model.md `DeviceCall.call`) as the turn's last frame and map device activity words in ../sorarin/server/src/http/handlers/chat.rs
-- [ ] T007 Tests: device_call ends a turn; resume continues to `done`; undeclared resume name → 400; old body unchanged, in ../sorarin/server/tests/web_chat_tests.rs
+- [X] T003 Add `device_tools: Vec<String>` and `resume: Option<Resume>` (`call{id,name,args}`, `result{text,image?}`) to `Ask` with the limits of data-model.md `Resume.result.text`, `Resume.result.image`, `Resume.call.name` in ../sorarin/server/src/http/handlers/chat.rs
+- [X] T004 Validate data-model.md `DeviceTools.device_tools` (count, size, name pattern, no clash with `agent::tools()` names) and append them to the tools offered to the model in ../sorarin/server/src/services/agent.rs; the app sends the specs (`PhoneTools.specs`)
+- [X] T005 Make `agent::run` return `Outcome::Device(call)` when the model calls a declared device tool, and rebuild messages from `resume` (assistant tool_call + tool result, image as image_url content) in ../sorarin/server/src/services/agent.rs
+- [X] T006 Emit the `device_call` event (data-model.md `DeviceCall.call`) as the turn's last frame and map device activity words in ../sorarin/server/src/http/handlers/chat.rs
+- [X] T007 Tests: device_call ends a turn; resume continues to `done`; undeclared resume name → 400; old body unchanged, in ../sorarin/server/tests/web_chat_tests.rs
 
 ## Phase 3: User Story 1 — phone chat and tools via the server brain (P1) 🎯 MVP
 
