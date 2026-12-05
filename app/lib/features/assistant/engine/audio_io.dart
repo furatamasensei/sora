@@ -180,9 +180,56 @@ class Speaker {
     _level = 0;
   }
 
+  /// One open buffer stream to append to as audio arrives (a spoken reply, a live session);
+  /// a sound already playing is cut first.
+  Future<SpeakerStream> openStream({int rate = speakerRate, int maxBytes = 32 << 20}) async {
+    await start();
+    await stop();
+    final source = _soloud.setBufferStream(
+      maxBufferSizeBytes: maxBytes,
+      sampleRate: rate,
+      channels: Channels.mono,
+      format: BufferType.s16le,
+      bufferingTimeNeeds: 0,
+    );
+    _source = source;
+    _handle = _soloud.play(source);
+    return SpeakerStream._(this, _soloud, source, _handle!);
+  }
+
   Future<void> close() async {
     await stop();
     await _wave?.cancel();
     _wave = null;
+  }
+}
+
+/// A sound still being written: [write] appends PCM16 at the stream's rate, [end] marks the last
+/// chunk, [close] cuts it now. Its level is the speaker's own (the orb reads the same meter).
+class SpeakerStream {
+  SpeakerStream._(this._speaker, this._soloud, this._source, this._handle);
+  final Speaker _speaker;
+  final SoLoud _soloud;
+  final AudioSource _source;
+  final SoundHandle _handle;
+  bool _closed = false;
+
+  bool get isPlaying => !_closed && _soloud.getIsValidVoiceHandle(_handle);
+
+  void write(Uint8List pcm) {
+    if (_closed || pcm.isEmpty) return;
+    _soloud.addAudioDataStream(_source, pcm);
+  }
+
+  /// No more audio is coming: what is buffered still plays.
+  void end() {
+    if (_closed) return;
+    _soloud.setDataIsEnded(_source);
+  }
+
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    await _speaker.stop();
   }
 }

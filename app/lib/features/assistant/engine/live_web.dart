@@ -45,6 +45,9 @@ class LiveWeb {
 
   _Session? _s;
 
+  /// The session hears the mic itself: the ordinary voice loop pauses while this is true.
+  bool get active => _s != null;
+
   Future<void> start(ApiClient? api) async {
     if (_s != null) return;
     if (api == null) {
