@@ -188,7 +188,7 @@ fn wrap(source: &str, text: &str) -> String {
     if text.chars().count() > MAX_DATA_CHARS {
         clean.push_str("…[dipotong]");
     }
-    format!("{OPEN}{source}\"\n{clean}\n{CLOSE}")
+    format!("{OPEN}{source}\">\n{clean}\n{CLOSE}")
 }
 
 fn auth(cfg: &Config) -> String {
