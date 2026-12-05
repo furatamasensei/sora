@@ -600,7 +600,8 @@ class VoiceLoop extends ChangeNotifier {
 
   /// A reply read aloud on request (the chat's "read this").
   void speakText(String text) {
-    if (_speakOn && text.trim().isNotEmpty) unawaited(_speak(text));
+    // asked for: read even when replies are not read on their own
+    if (text.trim().isNotEmpty) unawaited(_speak(text));
   }
 
   void startEnroll() {

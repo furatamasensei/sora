@@ -10,7 +10,7 @@ import 'package:notification_listener_service/notification_listener_service.dart
 import 'package:permission_handler/permission_handler.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
-import 'package:sora/features/chat/data/chat_transport_server.dart' show voiceMode;
+import 'package:sora/features/chat/data/chat_transport_server.dart' show speakAloud, voiceMode;
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
@@ -73,6 +73,7 @@ class PhoneEngine extends Engine {
       onStateChange: (s) => _loop.front(s == AppLifecycleState.resumed),
     );
     voiceMode = _loop.voiceMode;
+    speakAloud = _loop.speakText;
     // the assistant card (Android's assistant gesture) talks to this same Sora
     AssistBridge(this, _loop);
   }

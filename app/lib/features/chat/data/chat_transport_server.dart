@@ -26,6 +26,9 @@ DeviceTools _devices = DeviceTools.none;
 /// voice mode is a live session.
 void Function(bool on, void Function() ended)? voiceMode;
 
+/// Reads a reply aloud (the bubble's speaker button), set by the phone engine.
+void Function(String text)? speakAloud;
+
 /// Called once at startup by the platform services, before anything chats.
 void useChatApi(ApiClient api, {DeviceTools devices = DeviceTools.none}) {
   _api = api;
@@ -74,7 +77,10 @@ class ServerChat implements ChatTransport {
   }
 
   /// The part of the reply said so far, shown in the bubble.
-  void reveal(String text) => _emit(ChatEvent(kind: 'part', session: _session, id: _reply, text: text, turns: ''));
+  void reveal(String text) {
+    // only a spoken turn's own bubble; a reply read again on request stays as it is
+    if (_spoken) _emit(ChatEvent(kind: 'part', session: _session, id: _reply, text: text, turns: ''));
+  }
 
   /// The spoken reply is over: the bubble gets the whole reply.
   void finishSpoken() {
@@ -298,7 +304,7 @@ class ServerChat implements ChatTransport {
   }
 
   @override
-  void speak(String text) {}
+  void speak(String text) => speakAloud?.call(text);
 
   @override
   void newSession() {
