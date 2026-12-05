@@ -6,7 +6,11 @@ import '../../../todo/view/widgets/info_chip.dart';
 import '../../data/connectors_repository.dart';
 
 /// Asset keys the app ships a logo for; another catalog icon falls back to a Tabler glyph.
-const _logos = {'calendar', 'sheets', 'docs', 'drive', 'forms', 'gmail'};
+const _logos = {
+  'calendar', 'sheets', 'docs', 'drive', 'forms', 'gmail', // Google's branding assets
+  // each service's own app icon (its site's favicon; Linear's apple-touch-icon), 192 px
+  'notion', 'linear', 'monday', 'figma', 'canva', 'vercel', 'stripe', 'hex', 'amplitude',
+};
 
 /// A connector's logo asset for its catalog [icon] key, or null when the app has none.
 String? connectorLogo(String icon) => _logos.contains(icon) ? 'assets/integrations/$icon.png' : null;
@@ -59,7 +63,11 @@ class ConnectorIcon extends StatelessWidget {
       dimension: size,
       child: Center(
         child: logo != null
-            ? Image.asset(logo, width: size * 0.8, height: size * 0.8, filterQuality: FilterQuality.medium)
+            // app icons are squares: rounded like the phone draws them
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(size * 0.18),
+                child: Image.asset(logo, width: size * 0.8, height: size * 0.8, filterQuality: FilterQuality.medium),
+              )
             : Container(
                 width: size,
                 height: size,
