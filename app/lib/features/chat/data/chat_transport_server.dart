@@ -4,8 +4,8 @@ import 'dart:convert';
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/core/platform.dart';
 import 'package:sora/features/assistant/engine/device_tools.dart';
+import 'package:sora/features/assistant/engine/live_client.dart';
 import 'package:sora/features/assistant/engine/live_events.dart';
-import 'package:sora/features/assistant/engine/live_web.dart';
 
 import 'chat_bridge.dart';
 import 'chat_event.dart';
@@ -30,7 +30,7 @@ void useChatApi(ApiClient api, {DeviceTools devices = DeviceTools.none}) {
 
 class ServerChat implements ChatTransport {
   ServerChat({required ApiClient? api, DeviceTools devices = DeviceTools.none}) : _api = api, _devices = devices {
-    liveWeb.events.listen(_live);
+    liveClient.events.listen(_live);
   }
   final ApiClient? _api;
   final DeviceTools _devices;
@@ -141,6 +141,8 @@ class ServerChat implements ChatTransport {
     'text': text,
     'history': _history,
     'tz': DateTime.now().timeZoneOffset.inMinutes,
+    // the server picks Sora's prompt by where she runs
+    'surface': isAndroid ? 'phone' : (isDesktop ? 'desktop' : 'web'),
     if (_devices.specs.isNotEmpty) 'device_tools': _devices.specs,
     if (resume.isNotEmpty) 'resume': resume,
   };
@@ -205,9 +207,9 @@ class ServerChat implements ChatTransport {
   @override
   void voice(bool on) {
     if (on) {
-      unawaited(liveWeb.start(_api));
+      unawaited(liveClient.start(_api));
     } else {
-      liveWeb.stop();
+      liveClient.stop();
     }
   }
 
