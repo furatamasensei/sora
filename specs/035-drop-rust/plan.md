@@ -12,7 +12,7 @@ Gemini Live client shared by phone and desktop. Phone ships first; desktop follo
 
 ## Technical Context
 
-**Language/Version**: Dart (app's current SDK, Flutter stable), Kotlin (Android), Rust stays only in `../sorarin`
+**Language/Version**: Dart (app's current SDK, Flutter stable), Rust stays only in `../sorarin`
 **Primary Dependencies**: see research.md (ONNX runtime plugin, PCM playback, `web_socket_channel`, desktop camera/screenshot)
 **Storage**: none new; server stores unchanged
 **Testing**: `flutter test` (affected files), server `cargo test --test web_chat_tests`

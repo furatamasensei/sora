@@ -8,6 +8,7 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 
 - [ ] T001 Record baselines before any deletion: arm64 release APK size and an incremental `flutter run` time after a Dart-only edit, written to specs/035-drop-rust/baseline.md
 - [ ] T002 Create branch `035-device-tools` in ../sorarin from its main
+- [ ] T002a Amend .specify/memory/constitution.md to 3.0.0 before any code: Principle IV shared layer = server + shared Dart (`features/assistant/engine/`); drop cargokit/workspace-hack build constraints
 
 ## Phase 2: Foundational (server contract — blocks US1, US2, US4)
 
@@ -22,7 +23,7 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 **Goal**: phone/desktop chat answered by `/chat`; device tools run on the phone.
 **Independent test**: quickstart.md manual steps 1–2 on the phone.
 
-- [ ] T008 [P] [US1] Move lists/memos/memory/debts/finance/agenda tools from core/src/{lists,memos,memory,debts,finance,calendar}.rs into ../sorarin/server/src/services/agent.rs (server stores already hold the data)
+- [ ] T008 [P] [US1] Move lists/memos/memory/debts tools and the finance/agenda features the server's 6 tools lack from core/src/{lists,memos,memory,debts,finance,calendar}.rs into ../sorarin/server/src/services/agent.rs (server stores already hold the data)
 - [ ] T009 [P] [US1] Move connectors (MCP) and Google integrations (gmail_send, sheets_*, docs_create, forms_create, c_* connector tools) from core/src/{connectors,integrations}.rs into ../sorarin/server/src/services/agent.rs
 - [ ] T010 [P] [US1] Move cari_web, baca_halaman, attachments, hitung (core/src/calc.rs), cari_tempat (core/src/place.rs), redact, rich UI prompt, sheet check and slash commands into ../sorarin/server/src/services/agent.rs (+ prompt text in `system_prompt_chat`)
 - [ ] T011 [US1] Activity words for every moved tool in ../sorarin/server/src/http/handlers/chat.rs `activity` and matching keys in app/lib/l10n/native_text.dart
@@ -43,7 +44,8 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 - [ ] T020 [P] [US2] app/lib/features/assistant/engine/fbank.dart: port of core/src/voice.rs fbank + test in app/test/features/assistant/fbank_test.dart
 - [ ] T021 [P] [US2] app/lib/features/assistant/engine/wake.dart (openWakeWord chain, logic of host/src/wake.rs) and vad.dart (Silero v6 with state, host/src/silero.rs) on flutter_onnxruntime
 - [ ] T022 [P] [US2] app/lib/features/assistant/engine/voiceprint.dart: WeSpeaker embedding + owner match (core/src/voice.rs thresholds)
-- [ ] T023 [US2] app/lib/features/assistant/engine/voice_loop.dart: state machine of data-model.md "Voice loop state", ported from app/native/hub/src/actors/phone/mod.rs and barge.rs; STT via the server speech endpoint (core/src/speech.rs request shape); wake/stop phrases from core/src/text.rs
+- [ ] T023 [US2] app/lib/features/assistant/engine/voice_loop.dart: state machine of data-model.md "Voice loop state", ported from app/native/hub/src/actors/phone/mod.rs and barge.rs; owner voice check (voiceprint.dart) MUST pass before any audio goes to STT, cut-ins included (constitution III); STT via the server speech endpoint (core/src/speech.rs request shape); wake/stop phrases from core/src/text.rs
+- [ ] T023a [US2] LAN claim over UDP (core/src/claim.rs), shared by phone and desktop, in app/lib/features/assistant/engine/lan_claim.dart + test in app/test/features/assistant/lan_claim_test.dart
 - [ ] T024 [US2] Test barge-in and wake-phrase matching (ported barge.rs/text.rs tests) in app/test/features/assistant/voice_loop_test.dart
 - [ ] T025 [US2] app/lib/features/assistant/engine/live_client.dart: generalise live_web.dart onto web_socket_channel + audio_io; web_engine.dart uses it too
 - [ ] T026 [US2] Rewire app/lib/features/assistant/engine/phone_engine.dart, assist_bridge.dart, app/lib/features/assistant/bloc/engine_cubit.dart and app/lib/main.dart off rinf signals onto voice_loop/live_client
@@ -56,7 +58,6 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 - [ ] T028 [US3] Remove rinf from app/pubspec.yaml; delete app/native/, app/lib/src/bindings/, cargokit references in app/android Gradle files
 - [ ] T029 [US3] Delete core/, host/, code/, workspace-hack/, vendor/ort-sys/, Cargo.toml, Cargo.lock, .cargo/, .config/hakari.toml
 - [ ] T030 [US3] Remove Rust/cargokit/rinf steps from .github/workflows/android-release.yml; run it with tools/ci-local/ until `CI-LOCAL: PASS`
-- [ ] T031 [US3] Amend .specify/memory/constitution.md to 3.0.0 (Principle IV: shared layer = server + shared Dart; drop cargokit/workspace-hack build constraints)
 - [ ] T032 [US3] Remove Rust build rules from AGENTS.md and README.md; keep the Flutter rules
 - [ ] T033 [US3] Measure APK size and incremental build time vs specs/035-drop-rust/baseline.md (SC-001, SC-002)
 
@@ -68,11 +69,11 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 - [ ] T035 [P] [US4] Camera via `camera_desktop` for lihat_kamera/ambil_foto in app/lib/features/desktop/camera.dart
 - [ ] T036 [P] [US4] Screenshot platform channel (Windows CopyFromScreen, macOS ScreenCaptureKit, Linux xdg portal) in app/lib/features/desktop/screenshot.dart + app/{windows,macos,linux}/runner
 - [ ] T037 [P] [US4] Browser bridge: dart:io WebSocket server (host/src/browser.rs) in app/lib/features/desktop/browser_bridge.dart and native-messaging relay app/tool/sorarin_bridge.dart (`dart compile exe`)
-- [ ] T038 [P] [US4] LAN claim over UDP (core/src/claim.rs) in app/lib/features/desktop/lan_claim.dart + test
 - [ ] T039 [US4] Rewire app/lib/features/assistant/engine/desktop_engine.dart onto voice_loop, live_client, device_tools
 
 ## Phase 7: Polish
 
+- [ ] T039a With no wake model on the device, voice still starts from the orb tap and the wake word is reported missing (voice_loop.dart)
 - [ ] T040 `flutter analyze`; run only the tests touched above; `git diff --check`
 - [ ] T041 Update docs/reset-state.md and docs mentioning Rust/hub
 
@@ -80,14 +81,14 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 
 - Phase 2 → US1 server tasks (T008–T013) → app US1 (T014–T017).
 - US2 needs T014–T016 (voice turns post through the server transport).
-- US3 needs US1 + US2 (phone off rinf). US4 needs US3 for the hub deletion but its tasks T035–T038 can start after T015.
+- US3 needs US1 + US2 (phone off rinf). US4 needs US3 for the hub deletion but its tasks T035–T037 can start after T015.
 - Phone release after US3; desktop release after US4.
 
 ## Parallel examples
 
 - US1: T008, T009, T010 (separate core sources, one server file: merge in order T008 → T009 → T010 if conflicts).
 - US2: T019, T020, T021, T022 (separate Dart files).
-- US4: T035, T036, T037, T038.
+- US4: T035, T036, T037.
 
 ## Implementation strategy
 
