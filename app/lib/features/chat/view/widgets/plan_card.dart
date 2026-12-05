@@ -71,6 +71,8 @@ class _PlanCardState extends State<PlanCard> {
     final scheme = t.colorScheme;
     final id = '${p['id'] ?? ''}';
     final tool = '${p['tool'] ?? ''}';
+    // A connected app (specs/029): the server also sends its display name, e.g. "Linear"; Google plans send none.
+    final app = p['app'] is String && (p['app'] as String).isNotEmpty ? p['app'] as String : null;
     final kind = '${p['kind'] ?? ''}';
     final file = p['file'];
     final fileName = file is Map ? file['name'] as String? : null;
@@ -90,7 +92,7 @@ class _PlanCardState extends State<PlanCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ToolIcon(id: tool, size: 36),
+                app == null ? ToolIcon(id: tool, size: 36) : const _ConnectorIcon(size: 36),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -98,7 +100,7 @@ class _PlanCardState extends State<PlanCard> {
                     spacing: 2,
                     children: [
                       Text(kind, style: t.textTheme.titleSmall),
-                      Text(l.toolName(tool), style: muted),
+                      Text(app ?? l.toolName(tool), style: muted),
                     ],
                   ),
                 ),
@@ -170,6 +172,25 @@ class _PlanCardState extends State<PlanCard> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The look a connector without a logo gets in the connectors list (connector_tile.dart): a soft tile and a plug.
+/// The plan only knows the connector's id and name, so it draws that generic look rather than [ToolIcon]'s Google asset.
+class _ConnectorIcon extends StatelessWidget {
+  const _ConnectorIcon({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox.square(
+      dimension: size,
+      child: Container(
+        decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(12)),
+        child: Icon(TablerIcons.plug, size: size * 0.5, color: scheme.onSurfaceVariant),
       ),
     );
   }
