@@ -1065,5 +1065,14 @@
   "integrationsPickFiles": "ドライブからファイルを選ぶ",
   "integrationsPickFilesHint": "自分のファイルを選ぶと、Soraがコピーせずに読み取り・編集できます。",
   "voiceUnavailable": "音声モードは今は使えません。あとでもう一度お試しください。",
-  "voiceEnded": "音声モードが停止しました。"
+  "voiceEnded": "音声モードが停止しました。",
+  "connectorAboutNotion": "ワークスペースのページやデータベースを読み、検索し、書き込みます",
+  "connectorAboutLinear": "課題・プロジェクト・サイクルを検索、作成、更新します",
+  "connectorAboutMonday": "ボードやアイテムを確認し、タスクと状態を更新します",
+  "connectorAboutFigma": "デザインのフレーム、コンポーネント、スタイル、コメントを読みます",
+  "connectorAboutCanva": "デザインを探し、指示から新しいデザインを作ります",
+  "connectorAboutVercel": "プロジェクト、デプロイ、ビルドログを確認します",
+  "connectorAboutStripe": "支払い、顧客、請求書、サブスクリプションを調べます",
+  "connectorAboutHex": "データプロジェクトを実行し、データに質問します",
+  "connectorAboutAmplitude": "チャート、イベント、ユーザーの行動を読み取ります"
 }

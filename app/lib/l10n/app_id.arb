@@ -1065,5 +1065,14 @@
   "integrationsPickFiles": "Pilih file dari Drive",
   "integrationsPickFilesHint": "Pilih file milikmu supaya Sora bisa membaca dan mengeditnya, tanpa disalin.",
   "voiceUnavailable": "Mode suara lagi nggak bisa dipakai, coba lagi nanti.",
-  "voiceEnded": "Mode suara berhenti."
+  "voiceEnded": "Mode suara berhenti.",
+  "connectorAboutNotion": "Baca, cari, dan tulis halaman serta database di workspace-mu",
+  "connectorAboutLinear": "Cari, buat, dan perbarui issue, proyek, dan cycle",
+  "connectorAboutMonday": "Cek board dan item, serta perbarui tugas dan statusnya",
+  "connectorAboutFigma": "Baca desainmu: frame, komponen, style, dan komentar",
+  "connectorAboutCanva": "Cari desainmu dan buat desain baru dari perintah",
+  "connectorAboutVercel": "Cek proyek, deployment, dan log build-nya",
+  "connectorAboutStripe": "Cek pembayaran, pelanggan, invoice, dan langganan",
+  "connectorAboutHex": "Jalankan proyek data dan tanya jawab tentang datamu",
+  "connectorAboutAmplitude": "Baca chart, event, dan perilaku penggunamu"
 }

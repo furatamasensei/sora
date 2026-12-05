@@ -1065,5 +1065,14 @@
   "integrationsPickFiles": "Escolher arquivos do Drive",
   "integrationsPickFilesHint": "Escolha seus arquivos para a Sora ler e editar, sem cópia.",
   "voiceUnavailable": "O modo de voz não está disponível agora, tente de novo mais tarde.",
-  "voiceEnded": "O modo de voz parou."
+  "voiceEnded": "O modo de voz parou.",
+  "connectorAboutNotion": "Lê, pesquisa e escreve páginas e bancos de dados do seu workspace",
+  "connectorAboutLinear": "Encontra, cria e atualiza issues, projetos e ciclos",
+  "connectorAboutMonday": "Consulta quadros e itens e atualiza tarefas e seus status",
+  "connectorAboutFigma": "Lê seus designs: frames, componentes, estilos e comentários",
+  "connectorAboutCanva": "Encontra seus designs e cria novos a partir de um pedido",
+  "connectorAboutVercel": "Consulta projetos, deploys e seus logs de build",
+  "connectorAboutStripe": "Consulta pagamentos, clientes, faturas e assinaturas",
+  "connectorAboutHex": "Executa seus projetos de dados e responde perguntas sobre eles",
+  "connectorAboutAmplitude": "Lê gráficos, eventos e o comportamento dos seus usuários"
 }

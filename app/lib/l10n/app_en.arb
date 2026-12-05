@@ -4858,5 +4858,23 @@
   "voiceEnded": "Voice mode stopped.",
   "@voiceEnded": {
     "description": "Snackbar: voice mode stopped by itself (connection lost, session over)"
-  }
+  },
+  "connectorAboutNotion": "Read, search and write pages and databases in your workspace",
+  "@connectorAboutNotion": {"description": "What the notion connector lets Sora do, under its name on the Integrasi page."},
+  "connectorAboutLinear": "Find, create and update issues, projects and cycles",
+  "@connectorAboutLinear": {"description": "What the linear connector lets Sora do, under its name on the Integrasi page."},
+  "connectorAboutMonday": "Check boards and items, and update tasks and their status",
+  "@connectorAboutMonday": {"description": "What the monday connector lets Sora do, under its name on the Integrasi page."},
+  "connectorAboutFigma": "Read your designs: frames, components, styles and comments",
+  "@connectorAboutFigma": {"description": "What the figma connector lets Sora do, under its name on the Integrasi page."},
+  "connectorAboutCanva": "Find your designs and create new ones from a prompt",
+  "@connectorAboutCanva": {"description": "What the canva connector lets Sora do, under its name on the Integrasi page."},
+  "connectorAboutVercel": "Check projects, deployments and their build logs",
+  "@connectorAboutVercel": {"description": "What the vercel connector lets Sora do, under its name on the Integrasi page."},
+  "connectorAboutStripe": "Look up payments, customers, invoices and subscriptions",
+  "@connectorAboutStripe": {"description": "What the stripe connector lets Sora do, under its name on the Integrasi page."},
+  "connectorAboutHex": "Run your data projects and ask questions of your data",
+  "@connectorAboutHex": {"description": "What the hex connector lets Sora do, under its name on the Integrasi page."},
+  "connectorAboutAmplitude": "Read charts, events and how your users behave",
+  "@connectorAboutAmplitude": {"description": "What the amplitude connector lets Sora do, under its name on the Integrasi page."}
 }

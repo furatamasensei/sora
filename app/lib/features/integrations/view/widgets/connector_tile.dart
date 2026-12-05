@@ -35,6 +35,21 @@ String connectorGroupName(AppLocalizations l10n, String group) => switch (group)
   _ => l10n.connectorsGroupProductivity,
 };
 
+/// What a catalog connector lets Sora do (the section title already says its group); a server the owner added
+/// has no words of ours, so it shows its account or group.
+String? connectorAbout(AppLocalizations l10n, String id) => switch (id) {
+  'notion' => l10n.connectorAboutNotion,
+  'linear' => l10n.connectorAboutLinear,
+  'monday' => l10n.connectorAboutMonday,
+  'figma' => l10n.connectorAboutFigma,
+  'canva' => l10n.connectorAboutCanva,
+  'vercel' => l10n.connectorAboutVercel,
+  'stripe' => l10n.connectorAboutStripe,
+  'hex' => l10n.connectorAboutHex,
+  'amplitude' => l10n.connectorAboutAmplitude,
+  _ => null,
+};
+
 /// A contract error code as the user reads it; nothing technical reaches the screen.
 String connectorsErrorText(AppLocalizations l10n, String code) => switch (code) {
   'private_address' => l10n.connectorsErrorPrivateAddress,
@@ -130,7 +145,10 @@ class ConnectorTile extends StatelessWidget {
   Widget build(BuildContext context) => IntegrationCard(
     icon: ConnectorIcon(connector: connector),
     title: connector.name,
-    subtitle: connector.account ?? connectorGroupName(context.l10n, connector.group),
+    subtitle:
+        connectorAbout(context.l10n, connector.id) ??
+        connector.account ??
+        connectorGroupName(context.l10n, connector.group),
     onTap: onTap,
     state: connector.state == ConnectorState.available ? null : ConnectorStateChip(state: connector.state),
   );
