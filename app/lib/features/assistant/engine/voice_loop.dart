@@ -1041,6 +1041,11 @@ class VoiceLoop extends ChangeNotifier {
     }
   }
 
+  /// Replies already voiced (audio, transcript length), newest last: saying one again costs nothing.
+  /// shortcut: memory only (~1.4 MB per 30 s), lost on restart; persist to disk if replays across restarts matter.
+  final _ttsCache = <String, (Uint8List, int)>{};
+  static const _ttsKeep = 12;
+
   /// The chat a spoken turn goes through, when it can show the reply as it is said.
   ServerChat? get _spokenChat {
     final t = chatTransport;
@@ -1059,9 +1064,12 @@ class VoiceLoop extends ChangeNotifier {
     var revealed = 0;
     // the voice may word it differently from the text: once its whole transcript is in, that length is the end
     var heardAll = false;
+    final kept = BytesBuilder(copy: false);
     void put(List<int> pcm) {
-      out.write(Uint8List.fromList(pcm));
-      written += pcm.length;
+      final b = Uint8List.fromList(pcm);
+      out.write(b);
+      kept.add(b);
+      written += b.length;
     }
     final follow = Timer.periodic(const Duration(milliseconds: 80), (_) {
       final playedBytes = out.played.inMicroseconds * speakerRate * 2 ~/ 1000000;
@@ -1077,7 +1085,18 @@ class VoiceLoop extends ChangeNotifier {
         _spokenChat?.reveal(reply.substring(0, n));
       }
     });
+    final key = '$_ttsModel|$_ttsVoice|$text';
+    final cached = _ttsCache.remove(key);
+    var whole = false;
     try {
+      if (cached != null) {
+        // said before (the speaker button again): the same audio, no new paid call
+        _ttsCache[key] = cached;
+        put(cached.$1);
+        marks.add((written, cached.$2));
+        heardAll = true;
+        return;
+      }
       final body = {
         'model': _ttsModel,
         'modalities': ['text', 'audio'],
@@ -1103,6 +1122,7 @@ class VoiceLoop extends ChangeNotifier {
         var off = false;
         marks.clear();
         heardAll = false;
+        kept.clear();
         written = 0;
         final held = guarded ? <int>[] : null;
         await for (final line in lines) {
@@ -1158,11 +1178,18 @@ class VoiceLoop extends ChangeNotifier {
           _log('⚠ suara membuka dengan kata sendiri, diulang');
           continue;
         }
+        whole = !_cancelSpeech && written > 0;
         break;
       }
     } catch (e) {
       _log('⚠ suara gagal: $e');
     } finally {
+      if (whole) {
+        _ttsCache[key] = (kept.takeBytes(), marks.last.$2);
+        while (_ttsCache.length > _ttsKeep) {
+          _ttsCache.remove(_ttsCache.keys.first);
+        }
+      }
       follow.cancel();
       if (_cancelSpeech) {
         await out.close();
