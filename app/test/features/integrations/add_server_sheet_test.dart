@@ -8,8 +8,12 @@ import 'fakes.dart';
 Future<FakeConnectorsSource> openSheet(WidgetTester t, {double scale = 1}) async {
   final source = FakeConnectorsSource();
   await pumpConnectors(t, source: source, scale: scale);
-  await t.scrollUntilVisible(find.text('Tambah server MCP'), 300);
-  await t.tap(find.text('Tambah server MCP'));
+  // the tile can be built in the list's cache while still below the screen; bring it fully into view before tapping
+  final tile = find.text('Tambah server MCP');
+  await t.scrollUntilVisible(tile, 300);
+  await t.ensureVisible(tile);
+  await t.pumpAndSettle();
+  await t.tap(tile);
   await t.pumpAndSettle();
   return source;
 }

@@ -93,7 +93,8 @@ void main() {
 
     expect(find.text('Aplikasi lain'), findsOneWidget);
     for (final group in ['Produktivitas', 'Kreatif', 'Gaya hidup', 'Pengembang', 'Server sendiri']) {
-      expect(find.text(group), findsOneWidget, reason: group);
+      // the section label, and the same name as a tile's subtitle when it has no account
+      expect(find.text(group), findsWidgets, reason: group);
     }
     for (final name in ['Notion', 'Figma', 'Spotify', 'GitHub', 'Linear', 'Serverku']) {
       expect(find.text(name), findsOneWidget, reason: name);
@@ -109,7 +110,8 @@ void main() {
 
   testWidgets('groups follow the contract order', (t) async {
     await pumpConnectors(t, source: everyGroup(), size: const Size(360, 2600));
-    double y(String label) => t.getTopLeft(find.text(label)).dy;
+    // the section label comes before its tiles, which may repeat the group name
+    double y(String label) => t.getTopLeft(find.text(label).first).dy;
     expect(y('Produktivitas'), lessThan(y('Kreatif')));
     expect(y('Kreatif'), lessThan(y('Gaya hidup')));
     expect(y('Gaya hidup'), lessThan(y('Pengembang')));
@@ -120,6 +122,9 @@ void main() {
     final source = FakeConnectorsSource()
       ..items = [connector('notion', name: 'Notion'), connector('slack', name: 'Slack')];
     await pumpConnectors(t, source: source, size: const Size(1280, 800));
+    // the list is lazy: bring the Connectors section into view before its cards exist
+    await t.scrollUntilVisible(find.text('Notion'), 300);
+    await t.pumpAndSettle();
 
     final tiles = find.byType(ConnectorTile);
     expect(tiles, findsNWidgets(2));

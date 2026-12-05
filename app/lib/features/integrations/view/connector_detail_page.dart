@@ -46,11 +46,14 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
   ConnectorDetail? _detail;
   bool _loading = true, _failed = false;
 
+  // read once, so nothing looks up an ancestor after the page is unmounted
+  late final ConnectorsCubit _cubit = context.read<ConnectorsCubit>();
+
   // back from the browser, or after the app's access changed elsewhere: read the list and the actions again
   late final _life = AppLifecycleListener(
     onResume: () {
       if (!mounted) return;
-      context.read<ConnectorsCubit>().resumed();
+      _cubit.resumed();
       _load();
     },
   );
@@ -95,7 +98,7 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
   }
 
   Future<void> _connect(Connector connector) async {
-    await context.read<ConnectorsCubit>().connect(connector.id);
+    await _cubit.connect(connector.id);
     if (mounted) await _load();
   }
 
@@ -109,11 +112,15 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
       destructive: true,
     );
     if (!go || !mounted) return;
-    final cubit = context.read<ConnectorsCubit>();
-    await cubit.disconnect(connector.id);
-    if (!mounted || cubit.state.error != null) return; // the reason shows under the buttons
+    await _cubit.disconnect(connector.id);
+    if (!mounted || _cubit.state.error != null) return; // the reason shows under the buttons
     toast(context, l10n.connectorsDisconnected(connector.name));
-    if (context.canPop()) context.pop();
+    // a catalog app stays to be connected again; a custom server is gone from the list, so its page goes back
+    if (_cubit.state.item(connector.id) == null) {
+      if (context.canPop()) context.pop();
+      return;
+    }
+    await _load();
   }
 
   @override

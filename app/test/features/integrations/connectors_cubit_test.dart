@@ -265,7 +265,15 @@ void main() {
     test('addCustom adds the server and starts connecting it once the sheet can close', () async {
       final source = FakeConnectorsSource()
         ..connectResult = const ConnectAuthorize('https://auth.example/custom')
-        ..script.add([connector('custom_ab12', group: 'custom', state: ConnectorState.connected)]);
+        ..script.add([
+          connector(
+            'custom_ab12',
+            group: 'custom',
+            custom: true,
+            url: 'https://mcp.example/mcp',
+            state: ConnectorState.connected,
+          ),
+        ]);
       final c = cubit(source);
       expect(await c.addCustom('https://mcp.example/mcp', name: 'Tim'), isNull);
       await Future<void>.delayed(const Duration(milliseconds: 50));
