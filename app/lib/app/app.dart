@@ -11,7 +11,6 @@ import '../features/assistant/bloc/engine_cubit.dart';
 import '../features/assistant/engine/engine_texts.dart';
 import '../features/desktop/chrome.dart';
 import '../features/update/update_gate.dart';
-import '../features/integrations/data/connectors_repository.dart';
 import '../l10n/l10n.dart';
 import '../l10n/native_text.dart';
 import 'app_cubit.dart';
@@ -44,6 +43,7 @@ class _SoraAppState extends State<SoraApp> {
     finance: s.finance,
     calendar: s.calendar,
     integrations: s.integrations,
+    connectors: s.connectors,
     sessions: s.sessions,
     engine: s.engine,
     subscription: s.subscription,
@@ -103,7 +103,7 @@ class _SoraAppState extends State<SoraApp> {
       RepositoryProvider.value(value: s.auth),
       RepositoryProvider.value(value: s.calendar),
       RepositoryProvider.value(value: s.integrations),
-      RepositoryProvider(create: (_) => ConnectorsRepository(s.api)),
+      RepositoryProvider.value(value: s.connectors),
       RepositoryProvider.value(value: s.todo),
       RepositoryProvider.value(value: s.automations),
       RepositoryProvider.value(value: s.agenda),

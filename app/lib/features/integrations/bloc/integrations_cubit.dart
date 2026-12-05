@@ -53,14 +53,27 @@ class IntegrationsCubit extends Cubit<IntegrationsState> {
     } finally {
       if (!isClosed) emit(state.copyWith(clearBusy: true));
     }
-    if (r != null && r.ok) await load();
+    if (r != null && r.ok) {
+      // Google said yes and the server stored it: installed now, the reload only fills in the account
+      if (!isClosed) {
+        emit(state.copyWith(tools: [for (final t in state.tools) t.id == id ? IntegrationTool(id: id, installed: true) : t]));
+      }
+      await load();
+    }
     return r;
   }
 
+  /// Optimistic: the tool shows uninstalled at once, and comes back if the server refuses.
   Future<ApiResponse> uninstall(String id) async {
-    emit(state.copyWith(busy: id));
+    final before = state.tools;
+    emit(
+      state.copyWith(
+        busy: id,
+        tools: [for (final t in before) t.id == id ? IntegrationTool(id: t.id, installed: false) : t],
+      ),
+    );
     final r = await _repo.uninstall(id);
-    if (!isClosed) emit(state.copyWith(clearBusy: true));
+    if (!isClosed) emit(state.copyWith(clearBusy: true, tools: r.ok ? null : before));
     if (r.ok) await load();
     return r;
   }

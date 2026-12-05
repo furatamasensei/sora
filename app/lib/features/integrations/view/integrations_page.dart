@@ -36,7 +36,13 @@ class IntegrationsPage extends StatelessWidget {
   Widget build(BuildContext context) => MultiBlocProvider(
     providers: [
       BlocProvider(create: (ctx) => IntegrationsCubit(ctx.read<IntegrationsRepository>())..load()),
-      BlocProvider(create: (ctx) => ConnectorsCubit(connectors ?? ctx.read<ConnectorsRepository>())..load()),
+      BlocProvider(
+        create: (ctx) {
+          final source = connectors ?? ctx.read<ConnectorsRepository>();
+          // the prefetched list draws the first frame; load() refreshes it behind
+          return ConnectorsCubit(source, initial: source is ConnectorsRepository ? source.snapshot : null)..load();
+        },
+      ),
     ],
     child: _IntegrationsView(installable: canInstall ?? isAndroid),
   );

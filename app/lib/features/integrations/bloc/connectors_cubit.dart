@@ -50,7 +50,8 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
     this.open = defaultOpen,
     this.pollEvery = const Duration(seconds: 2),
     this.pollFor = const Duration(minutes: 2),
-  }) : super(const ConnectorsState());
+    List<Connector>? initial,
+  }) : super(initial == null ? const ConnectorsState() : ConnectorsState(loading: false, items: initial));
 
   final ConnectorsSource _source;
 
@@ -61,8 +62,9 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
   final Duration pollEvery;
   final Duration pollFor;
 
+  /// Refreshes the list; what is already shown stays meanwhile (only an empty page shows the spinner).
   Future<void> load() async {
-    emit(state.copyWith(loading: true, clearError: true));
+    emit(state.copyWith(loading: state.items.isEmpty, clearError: true));
     try {
       final items = await _source.list();
       if (!isClosed) emit(ConnectorsState(loading: false, items: items));
@@ -88,13 +90,35 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
     }
   }
 
+  /// Optimistic: the card shows it disconnected (an own server gone) at once, and comes back if the server refuses.
   Future<void> disconnect(String id) async {
-    emit(state.copyWith(clearError: true));
+    final before = state.items;
+    emit(
+      state.copyWith(
+        clearError: true,
+        items: [
+          for (final c in before)
+            if (c.id != id)
+              c
+            else if (!c.custom)
+              Connector(
+                id: c.id,
+                name: c.name,
+                group: c.group,
+                icon: c.icon,
+                custom: c.custom,
+                url: c.url,
+                state: ConnectorState.available,
+                tools: c.tools,
+              ),
+        ],
+      ),
+    );
     try {
       await _source.disconnect(id);
       await load();
     } on ConnectorsException catch (e) {
-      if (!isClosed) emit(state.copyWith(error: e.code));
+      if (!isClosed) emit(state.copyWith(items: before, error: e.code));
     }
   }
 
