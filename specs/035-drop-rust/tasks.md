@@ -8,7 +8,7 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 
 - [X] T001 Record baselines before any deletion: arm64 release APK size and an incremental `flutter run` time after a Dart-only edit, written to specs/035-drop-rust/baseline.md
 - [ ] T002 Create branch `035-device-tools` in ../sorarin from its main
-- [ ] T002a Amend .specify/memory/constitution.md to 3.0.0 before any code: Principle IV shared layer = server + shared Dart (`features/assistant/engine/`); drop cargokit/workspace-hack build constraints
+- [X] T002a Amend .specify/memory/constitution.md to 3.0.0 before any code: Principle IV shared layer = server + shared Dart (`features/assistant/engine/`); drop cargokit/workspace-hack build constraints
 
 ## Phase 2: Foundational (server contract — blocks US1, US2, US4)
 
