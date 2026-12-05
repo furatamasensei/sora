@@ -570,7 +570,11 @@ mod tests {
     fn a_connected_app_reads_directly_and_writes_only_through_the_plan() {
         let tools = vec![app_tool("linear", "list_issues", true), app_tool("linear", "create_issue", false)];
         let inst = vec!["sheets".to_string()];
-        let all = specs(&inst, &tools);
+        // the real list: tools.rs adds the connector reads next to the Google tools and the one rencana
+        let cfg = signed_in();
+        let host = crate::tools::tests::FakeHost::default();
+        let all = crate::tools::specs(&cfg, &host, Some(inst.as_slice()), &tools);
+        let all = all.as_array().unwrap();
         let names: Vec<&str> = all.iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
         assert!(names.contains(&"c_linear__list_issues") && !names.contains(&"c_linear__create_issue"), "reads direct, writes only in rencana: {names:?}");
         let plan = all.iter().find(|t| t["function"]["name"] == PLAN).expect("a connector write still offers rencana");
