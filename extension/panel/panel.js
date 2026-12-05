@@ -50,6 +50,7 @@ const el = {
   signinRetry: $("signin-retry"),
   chat: $("view-chat"),
   messages: $("messages"),
+  reasons: $("verdict-reasons"),
   empty: $("empty"),
   emptyTitle: $("empty-title"),
   emptyBody: $("empty-body"),
@@ -215,6 +216,8 @@ async function restartSignIn(notice) {
   el.ask.hidden = true;
   el.stop.hidden = true;
   el.verdict.hidden = true;
+  el.reasons.hidden = true;
+  el.reasons.replaceChildren();
   el.subtitle.hidden = true;
   el.signOut.hidden = true;
   el.messages.replaceChildren();
@@ -301,6 +304,25 @@ function setVerdict(verdict, title, url) {
   el.verdict.append(holder, word);
   el.verdict.setAttribute("aria-label", t("verdictLabel") + ": " + t(key));
   el.verdict.hidden = false;
+
+  // the plain reasons, at most three, so a cautious verdict says why
+  const findings = Array.isArray(verdict && verdict.findings) ? verdict.findings : [];
+  const seen = new Set();
+  const lines = [];
+  for (const finding of findings) {
+    const reason = finding && finding.reason_id;
+    if (!reason || seen.has(reason)) continue;
+    seen.add(reason);
+    lines.push(reasonText(reason));
+  }
+  el.reasons.replaceChildren();
+  for (const line of lines.slice(0, 3)) {
+    const item = document.createElement("li");
+    item.className = "step";
+    item.textContent = line;
+    el.reasons.append(item);
+  }
+  el.reasons.hidden = level === "safe" || lines.length === 0;
   if (title || url) {
     el.subtitle.textContent = title || url;
     el.subtitle.title = url || title || "";
