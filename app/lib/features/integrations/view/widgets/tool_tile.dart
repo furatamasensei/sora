@@ -47,7 +47,7 @@ class IntegrationStateChip extends StatelessWidget {
   }
 }
 
-/// One card of the Integrasi page, centred: logo, name, one line under it, then an Install button (opens the
+/// One card of the Integrasi page in one row: logo, name and one line under it, then an Install button (opens the
 /// card's page, where installing happens) or, once installed, its state.
 class IntegrationCard extends StatelessWidget {
   const IntegrationCard({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap, this.state});
@@ -69,21 +69,25 @@ class IntegrationCard extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Row(
+            spacing: 14,
             children: [
               icon,
-              const SizedBox(height: 10),
-              Text(title, style: t.textTheme.titleSmall, textAlign: TextAlign.center),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: t.textTheme.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
               state ?? FilledButton.tonal(onPressed: onTap, child: Text(context.l10n.integrationsStateInstall)),
             ],
           ),

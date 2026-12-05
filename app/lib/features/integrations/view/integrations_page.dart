@@ -153,7 +153,8 @@ List<Widget> _connectors(
   ConnectorsCubit cubit,
 ) {
   final l10n = context.l10n;
-  final widgets = <Widget>[_sectionTitle(context, l10n.connectorsSection)];
+  // no "Connectors" title of its own: each group (Productivity, …) titles its cards
+  final widgets = <Widget>[];
   if (s.loading && s.items.isEmpty) {
     widgets.add(const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator())));
     return widgets;
