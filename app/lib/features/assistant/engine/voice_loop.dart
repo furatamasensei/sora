@@ -1071,15 +1071,26 @@ class VoiceLoop extends ChangeNotifier {
       kept.add(b);
       written += b.length;
     }
+    // played time by the clock from the first sound, never past what was written (the engine's own position
+    // stalled on this phone); the voice streams faster than it plays, so the clock rarely outruns it
+    Stopwatch? clock;
     final follow = Timer.periodic(const Duration(milliseconds: 80), (_) {
-      final playedBytes = out.played.inMicroseconds * speakerRate * 2 ~/ 1000000;
-      var said = 0;
-      for (final (bytes, len) in marks) {
-        if (bytes > playedBytes) break;
-        said = len;
+      if (written == 0) return;
+      clock ??= Stopwatch()..start();
+      final playedBytes = math.min(written, clock!.elapsedMicroseconds * speakerRate * 2 ~/ 1000000);
+      final double frac;
+      if (heardAll) {
+        frac = playedBytes / written;
+      } else {
+        var said = 0;
+        for (final (bytes, len) in marks) {
+          if (bytes > playedBytes) break;
+          said = len;
+        }
+        final total = marks.isEmpty ? 0 : marks.last.$2;
+        frac = said / math.max(text.length, total);
       }
-      final total = marks.isEmpty ? 0 : marks.last.$2;
-      final n = revealUpTo(reply, said / (heardAll ? math.max(1, total) : math.max(text.length, total)));
+      final n = revealUpTo(reply, frac);
       if (n > revealed) {
         revealed = n;
         _spokenChat?.reveal(reply.substring(0, n));

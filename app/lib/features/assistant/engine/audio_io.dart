@@ -217,16 +217,6 @@ class SpeakerStream {
 
   bool get isPlaying => !_closed && _soloud.getIsValidVoiceHandle(_handle);
 
-  /// How much of the written audio has played.
-  Duration get played {
-    if (!isPlaying) return Duration.zero;
-    try {
-      return _soloud.getPosition(_handle);
-    } catch (_) {
-      return Duration.zero;
-    }
-  }
-
   void write(Uint8List pcm) {
     if (_closed || pcm.isEmpty) return;
     _soloud.addAudioDataStream(_source, pcm);
