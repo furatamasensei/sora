@@ -1,5 +1,8 @@
 // A browser tab signs in with Google Identity Services in the page itself (google_sign_in_web): no picker plugin, no
-// loopback server.
+// loopback server. Google's SDK only allows the button it renders to start a sign-in, so the page shows that button
+// (login_google_button_web.dart) and this file reports the account it signs in.
+import 'dart:async';
+
 import 'package:google_sign_in/google_sign_in.dart' hide GoogleIdentity;
 
 import '../../../core/config.dart';
@@ -7,27 +10,40 @@ import 'google_auth.dart';
 import 'profile.dart';
 
 class PlatformGoogleAuth implements GoogleAuth {
-  bool _ready = false;
+  Future<GoogleSignIn>? _googleFuture;
+  Stream<GoogleIdentity>? _signInEvents;
 
-  Future<GoogleSignIn> _google() async {
-    if (!_ready) {
-      await GoogleSignIn.instance.initialize(clientId: webClientId, serverClientId: webClientId);
-      _ready = true;
-    }
-    return GoogleSignIn.instance;
+  /// One initialization for every caller: Google's SDK refuses a second one.
+  Future<GoogleSignIn> _google() => _googleFuture ??= _initialize();
+
+  Future<GoogleSignIn> _initialize() async {
+    final google = GoogleSignIn.instance;
+    // A browser's token audience is the page's own web client; serverClientId belongs to a native picker.
+    await google.initialize(clientId: webClientId);
+    return google;
   }
 
   Profile _profileOf(GoogleSignInAccount a) => Profile(a.displayName ?? a.email, a.email, a.photoUrl);
 
-  /// The browser's account chooser (a popup, so no page can call it back).
+  GoogleIdentity _identityOf(GoogleSignInAccount a) => (
+    idToken: a.authentication.idToken ?? (throw 'Google tidak memberi token'), // l10n-ignore: internal exception, the page shows authSignInFailed
+    profile: _profileOf(a),
+  );
+
   @override
-  Future<GoogleIdentity> signIn() async {
-    final a = await (await _google()).authenticate();
-    return (
-      idToken: a.authentication.idToken ?? (throw 'Google tidak memberi token'), // l10n-ignore: internal exception, the page shows authSignInFailed
-      profile: _profileOf(a),
-    );
+  Future<void> prepareSignIn() async {
+    final google = await _google();
+    _signInEvents ??= google.authenticationEvents
+        .where((e) => e is GoogleSignInAuthenticationEventSignIn)
+        .map((e) => _identityOf((e as GoogleSignInAuthenticationEventSignIn).user));
   }
+
+  @override
+  Stream<GoogleIdentity>? get signInEvents => _signInEvents;
+
+  /// The page shows Google's own button; nothing calls this on the web.
+  @override
+  Future<GoogleIdentity> signIn() => throw UnsupportedError("a browser signs in with Google's own button");
 
   /// The account the page already knows, without any UI.
   @override
@@ -64,9 +80,12 @@ class PlatformGoogleAuth implements GoogleAuth {
   }
 
   @override
-  Future<void> signOut() => GoogleSignIn.instance.signOut();
+  Future<void> signOut() async {
+    // only when the SDK was used: a QR sign-in never loaded it
+    if (_googleFuture != null) await (await _google()).signOut();
+  }
 
-  /// A popup closes by itself: nothing to call off here.
+  /// Google's button closes by itself: nothing to call off here.
   @override
   bool get cancellable => false;
 

@@ -54,13 +54,21 @@ class AuthRepository {
   }
 
   /// Google's account picker, then the server's session token (saved). Throws [AuthFailure] when the server refuses.
-  Future<String> signInWithGoogle() async {
-    final id = await _google.signIn();
+  Future<String> signInWithGoogle() async => signInWithGoogleIdentity(await _google.signIn());
+
+  /// The account Google's own button signed in (a browser), traded for the server's session token (saved).
+  Future<String> signInWithGoogleIdentity(GoogleIdentity id) async {
     await _profiles.write(id.profile);
     final r = await _api.public('POST', '/auth/google', body: {'id_token': id.idToken});
     if (!r.ok) throw AuthFailure(r);
     return _save(r.data as Map);
   }
+
+  /// Prepares Google's own sign-in UI where the platform has one (a browser).
+  Future<void> prepareSignIn() => _google.prepareSignIn();
+
+  /// The accounts a platform-owned sign-in button reports (a browser); null elsewhere.
+  Stream<GoogleIdentity>? get signInEvents => _google.signInEvents;
 
   /// The session the server refused is traded for a new one from the Google account already on the phone, with no
   /// UI; null when there is none to reuse (a computer) or Google refuses, and the app signs in by hand.
