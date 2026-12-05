@@ -541,6 +541,22 @@ class VoiceLoop extends ChangeNotifier {
     _publish();
   }
 
+  /// Voice mode from the chat (the tap is the owner's own act, as the hub had it): listen now without the wake
+  /// word, their voice trusted for a while; [ended] runs once when the talk ends (silence, "makasih", a stop).
+  void voiceMode(bool on, void Function() ended) {
+    _voiceEnded = on ? ended : null;
+    if (on) {
+      _awakeUntil = DateTime.now().add(listenFor);
+      _ownerUntil = DateTime.now().add(ownerTrust);
+    } else {
+      _awakeUntil = null;
+      _cancelSpeech = true;
+    }
+    _publish();
+  }
+
+  void Function()? _voiceEnded;
+
   /// The assistant card opened (listen at once, the gesture is the owner's own act) or closed.
   void assist(bool on) {
     _assist = on;
@@ -662,6 +678,12 @@ class VoiceLoop extends ChangeNotifier {
 
   Future<void> _listenLoop() async {
     while (!_closed) {
+      final ended = _voiceEnded;
+      final awake = _awakeUntil != null && DateTime.now().isBefore(_awakeUntil!);
+      if (ended != null && !_busy && !awake) {
+        _voiceEnded = null;
+        ended();
+      }
       final on =
           earOn(_front, _voiceOn, _takes != null, _assist) &&
           !liveClient.active;

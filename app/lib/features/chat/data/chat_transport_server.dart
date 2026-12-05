@@ -22,6 +22,10 @@ ApiClient? _api;
 /// What this device can run when the server asks (the phone's tools; none in a browser or on a computer yet).
 DeviceTools _devices = DeviceTools.none;
 
+/// The phone's own voice pipeline (wake-free listening, STT, this chat, TTS), set by the phone engine; elsewhere
+/// voice mode is a live session.
+void Function(bool on, void Function() ended)? voiceMode;
+
 /// Called once at startup by the platform services, before anything chats.
 void useChatApi(ApiClient api, {DeviceTools devices = DeviceTools.none}) {
   _api = api;
@@ -211,6 +215,12 @@ class ServerChat implements ChatTransport {
   /// Voice mode is a live session (`live_web.dart`); the chat shows what is said as the same events a typed turn has.
   @override
   void voice(bool on) {
+    final own = voiceMode;
+    if (own != null) {
+      own(on, () => _emit(ChatEvent(kind: 'mode', session: _session, id: 0, text: 'text', turns: '')));
+      _emit(ChatEvent(kind: 'mode', session: _session, id: 0, text: on ? 'voice' : 'text', turns: ''));
+      return;
+    }
     if (on) {
       unawaited(liveClient.start(_api));
     } else {
