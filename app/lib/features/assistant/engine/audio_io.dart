@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
+import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:record/record.dart';
 
@@ -56,13 +58,14 @@ class Mic {
           useLegacy: false,
           audioSource: AndroidAudioSource.voiceCommunication,
           audioManagerMode: AudioManagerMode.modeInCommunication,
-          // in-communication mode routes playback to the earpiece like a call; Sora talks out loud
-          speakerphone: true,
         ),
       ),
     );
     final ctrl = StreamController<Int16List>();
     final pending = <int>[];
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      await const MethodChannel('sora/audio').invokeMethod<void>('speaker').catchError((Object _) {});
+    }
     _rec = rec;
     _frames = ctrl;
     _sub = source.listen(
