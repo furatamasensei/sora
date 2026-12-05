@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:sora/core/network/api_client.dart';
+import 'package:sora/features/assistant/engine/live_events.dart';
+import 'package:sora/features/assistant/engine/live_web.dart';
 
 import 'chat_bridge.dart';
 import 'chat_event.dart';
@@ -19,7 +21,9 @@ ApiClient? _api;
 void useChatApi(ApiClient api) => _api = api;
 
 class WebChat implements ChatTransport {
-  WebChat({required ApiClient? api}) : _api = api;
+  WebChat({required ApiClient? api}) : _api = api {
+    liveWeb.events.listen(_live);
+  }
   final ApiClient? _api;
 
   final _events = StreamController<ChatEvent>.broadcast();
@@ -116,9 +120,57 @@ class WebChat implements ChatTransport {
   @override
   void stop() {}
 
-  /// No voice in a browser tab (the composer offers text only).
+  /// Voice mode is a live session (`live_web.dart`); the chat shows what is said as the same events a typed turn has.
   @override
-  void voice(bool on) {}
+  void voice(bool on) {
+    if (on) {
+      unawaited(liveWeb.start(_api));
+    } else {
+      liveWeb.stop();
+    }
+  }
+
+  String _heard = '', _said = '';
+  int _voiceReply = 0;
+
+  void _live(LiveEvent e) {
+    switch (e) {
+      case LiveHeard(:final text):
+        _heard += text;
+      case LiveSaid(:final text):
+        _flushUser();
+        if (_voiceReply == 0) {
+          _voiceReply = ++_id;
+          _emit(ChatEvent(kind: 'start', session: 'web', id: _voiceReply, text: '', turns: ''));
+        }
+        _said += text;
+        _emit(ChatEvent(kind: 'part', session: 'web', id: _voiceReply, text: _said, turns: ''));
+      case LiveTurnDone():
+        _flushUser();
+        _endReply('done');
+      case LiveInterrupted():
+        _endReply('stopped');
+      case LiveClosed():
+        _heard = '';
+        _endReply('stopped');
+        // voice mode is over, wherever the end came from
+        _emit(ChatEvent(kind: 'mode', session: 'web', id: 0, text: 'text', turns: ''));
+      default:
+    }
+  }
+
+  /// What the user said so far becomes their message, once her answer begins or the turn ends.
+  void _flushUser() {
+    final words = _heard.trim();
+    _heard = '';
+    if (words.isNotEmpty) _emit(ChatEvent(kind: 'user', session: 'web', id: ++_id, text: words, turns: ''));
+  }
+
+  void _endReply(String kind) {
+    if (_voiceReply != 0) _emit(ChatEvent(kind: kind, session: 'web', id: _voiceReply, text: _said, turns: kind == 'done' ? _said : ''));
+    _voiceReply = 0;
+    _said = '';
+  }
   @override
   void speak(String text) {}
 
