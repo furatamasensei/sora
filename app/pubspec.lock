@@ -648,14 +648,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_micro_interactions:
-    dependency: "direct main"
-    description:
-      name: flutter_micro_interactions
-      sha256: "40ee692e564ca44d91453c5c66159be1b54b46f2dcc224f1a869a213332759b9"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.3.2"
   flutter_onnxruntime:
     dependency: "direct main"
     description:
