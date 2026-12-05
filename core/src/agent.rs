@@ -929,7 +929,11 @@ Pengguna menekan Konfirmasi, tapi tidak ada yang dijalankan: {missing}. Jelaskan
                         let id = format!("p{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos());
                         let tool = plan_args["tool"].as_str().unwrap_or("").to_string();
                         let file = plan_args["file"]["name"].as_str().map(str::to_string);
-                        let card = json!({"id": id, "tool": tool, "kind": plan_args["kind"], "file": plan_args["file"], "steps": plan_args["steps"]});
+                        let mut card = json!({"id": id, "tool": tool, "kind": plan_args["kind"], "file": plan_args["file"], "steps": plan_args["steps"]});
+                        // a connected app's tool is its id, which the app cannot name or draw: give it the app's name
+                        if let Some(t) = self.connectors.iter().find(|t| t.connector == tool) {
+                            card["app"] = json!(t.connector_name);
+                        }
                         // every call of this step gets an answer, so the history stays valid
                         for (name, _, cid) in &calls {
                             let out = if name == crate::integrations::PLAN { "rencana ditampilkan, tunggu jawaban pengguna" } else { "tidak dijalankan: giliran berhenti di rencana" };
@@ -1772,10 +1776,16 @@ mod tests {
         bodies: std::sync::Mutex<Vec<Value>>,
         /// The batch answer; None = a duplicate_tab that made "Desember 2026".
         batch: Option<Value>,
+        /// GET /connectors/tools; None = no connected app.
+        apps: Option<Value>,
     }
 
     impl Http for Gate {
         fn send(&self, method: &str, url: &str, _: &[(&str, &str)], body: &[u8]) -> Result<(u16, Vec<u8>), String> {
+            if url.ends_with("/connectors/tools") {
+                let tools = self.apps.clone().unwrap_or_else(|| json!({"tools": []}));
+                return Ok((200, tools.to_string().into_bytes()));
+            }
             if url.ends_with("/integrations") {
                 let tools = json!({"tools": [{"id": "sheets", "installed": true}, {"id": "gmail", "installed": true}]});
                 return Ok((200, tools.to_string().into_bytes()));
@@ -1816,9 +1826,14 @@ mod tests {
         net.calls.lock().unwrap().iter().filter(|(_, u)| u.ends_with("/batch")).count()
     }
 
-    fn plan_id(reply: &str) -> String {
+    /// The ```plan block's JSON, as the app reads it.
+    fn plan_block(reply: &str) -> Value {
         let block = reply.split("```plan").nth(1).expect("a plan block").split("```").next().unwrap();
-        serde_json::from_str::<Value>(block.trim()).unwrap()["id"].as_str().unwrap().to_string()
+        serde_json::from_str(block.trim()).unwrap()
+    }
+
+    fn plan_id(reply: &str) -> String {
+        plan_block(reply)["id"].as_str().unwrap().to_string()
     }
 
     fn last_reply(h: &FakeHost) -> String {
@@ -1854,6 +1869,30 @@ mod tests {
         let late = a.ask(&net, &h, format!("[[plan:{id}:ok]]"), &mut |_| {}).unwrap().unwrap();
         assert!(late.contains("tidak berlaku"), "the card's late tap is told plainly: {late}");
         assert_eq!(batches(&net), 1, "exactly once");
+    }
+
+    #[test]
+    fn a_connected_app_plan_card_names_the_app_and_a_google_plan_has_none() {
+        let linear = call("r1", "rencana", json!({"tool": "linear", "kind": "Issue baru", "steps": ["1. Buat issue"],
+            "calls": [{"name": "c_linear__create_issue", "args": {"title": "x"}}]}));
+        let net = Gate {
+            apps: Some(json!({"tools": [{"connector": "linear", "connector_name": "Linear", "name": "create_issue",
+                "description": "Buat issue", "input_schema": {"type": "object"}, "read_only": false}]})),
+            turns: std::sync::Mutex::new(vec![linear]),
+            ..Default::default()
+        };
+        let h = FakeHost::default();
+        signed_in_agent().ask(&net, &h, "buat issue".into(), &mut |_| {}).unwrap();
+        let card = plan_block(&last_reply(&h));
+        assert_eq!(card["tool"], "linear");
+        assert_eq!(card["app"], "Linear", "the app can name and draw a connected app's plan: {card}");
+
+        // a Google plan keeps exactly the card it had
+        let net = Gate { turns: std::sync::Mutex::new(vec![duplicate_plan()]), ..Default::default() };
+        signed_in_agent().ask(&net, &h, "buat tab".into(), &mut |_| {}).unwrap();
+        let card = plan_block(&last_reply(&h));
+        assert_eq!(card["tool"], "sheets");
+        assert!(card.get("app").is_none(), "a Google plan has no app key: {card}");
     }
 
     #[test]
