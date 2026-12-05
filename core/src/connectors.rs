@@ -188,7 +188,7 @@ fn wrap(source: &str, text: &str) -> String {
     if text.chars().count() > MAX_DATA_CHARS {
         clean.push_str("…[dipotong]");
     }
-    format!("{OPEN}{source}>\n{clean}\n{CLOSE}")
+    format!("{OPEN}{source}\"\n{clean}\n{CLOSE}")
 }
 
 fn auth(cfg: &Config) -> String {
@@ -244,7 +244,7 @@ mod tests {
         let long = tool("notion", &many_a, true);
         assert!(model_names(std::slice::from_ref(&long))[0].len() <= MAX_MODEL_NAME);
         let slugged = tool("UPPER/longer-than-sixteen", "x", true);
-        assert_eq!(model_names(std::slice::from_ref(&slugged)), ["c_upperlongerthansi__x"], "slug is [a-z0-9_], at most 16");
+        assert_eq!(model_names(std::slice::from_ref(&slugged)), ["c_upperlongerthans__x"], "slug is [a-z0-9_], at most 16 chars");
 
         // two tools of one app that sanitize to the same name: the second is reachable on its own name
         let (a, b) = (tool("notion", "a.b", true), tool("notion", "a b", true));
