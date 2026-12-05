@@ -78,6 +78,10 @@ String nativeText(AppLocalizations l10n, String codeOrText) {
       return l10n.nativeActivitySpeaking;
     case 'activity.loading_whisper':
       return l10n.nativeActivityLoadingWhisper;
+    case 'activity.connector.read':
+      return l10n.chatActivityConnectorRead(arg(1));
+    case 'activity.connector.write':
+      return l10n.chatActivityConnectorWrite(arg(1));
   }
   return codeOrText;
 }

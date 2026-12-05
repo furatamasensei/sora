@@ -5,39 +5,72 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/load_status.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
+import '../bloc/connectors_cubit.dart';
 import '../bloc/integrations_cubit.dart';
+import '../data/connectors_repository.dart';
 import '../data/integrations_repository.dart';
+import 'add_server_sheet.dart';
 import 'tool_texts.dart';
+import 'widgets/connector_tile.dart';
 import 'widgets/tool_tile.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
 
 /// The Integrasi page: a summary of what is connected, any tool needing reconnection, then the connected and the
-/// available Google tools as cards (two columns on a wide window).
+/// available Google tools as cards (two columns on a wide window), then the other apps and servers the user connects.
 class IntegrationsPage extends StatelessWidget {
-  const IntegrationsPage({super.key, this.canInstall});
+  const IntegrationsPage({super.key, this.canInstall, this.connectors});
 
   /// Installing needs the phone's Google Sign-In; a computer only reads the state (test override).
   final bool? canInstall;
 
+  /// The connector source; the app reads the repository above the tree (test override).
+  final ConnectorsSource? connectors;
+
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (ctx) => IntegrationsCubit(ctx.read<IntegrationsRepository>())..load(),
+  Widget build(BuildContext context) => MultiBlocProvider(
+    providers: [
+      BlocProvider(create: (ctx) => IntegrationsCubit(ctx.read<IntegrationsRepository>())..load()),
+      BlocProvider(create: (ctx) => ConnectorsCubit(connectors ?? ctx.read<ConnectorsRepository>())..load()),
+    ],
     child: _IntegrationsView(installable: canInstall ?? isAndroid),
   );
 }
 
-class _IntegrationsView extends StatelessWidget {
+class _IntegrationsView extends StatefulWidget {
   const _IntegrationsView({required this.installable});
   final bool installable;
+
+  @override
+  State<_IntegrationsView> createState() => _IntegrationsViewState();
+}
+
+class _IntegrationsViewState extends State<_IntegrationsView> {
+  // back from the app's sign-in page in the browser: the connector list may have changed
+  late final _life = AppLifecycleListener(onResume: () => context.read<ConnectorsCubit>().resumed());
+
+  @override
+  void initState() {
+    super.initState();
+    _life;
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final t = Theme.of(context);
     final cubit = context.read<IntegrationsCubit>();
+    final connectors = context.read<ConnectorsCubit>();
     return Scaffold(
       appBar: FadeAppBar(title: Text(l10n.integrationsTitle)),
       body: BlocBuilder<IntegrationsCubit, IntegrationsState>(
@@ -65,22 +98,37 @@ class _IntegrationsView extends StatelessWidget {
             if (context.mounted) await cubit.load();
           }
 
+          Future<void> openConnector(Connector connector) async {
+            await context.push('/integrations/connectors/${connector.id}');
+            // came back from the connector's page: it may have been connected or disconnected there
+            if (context.mounted) await connectors.load();
+          }
+
           return Readable(
             child: RefreshIndicator(
-              onRefresh: cubit.load,
+              onRefresh: () async => await Future.wait([cubit.load(), connectors.load()]),
               child: LayoutBuilder(
                 builder: (context, box) {
                   final columns = box.maxWidth >= 560 ? 2 : 1;
-                  return ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    children: [
-                      _Summary(tools: s.tools),
-                      for (final tool in s.tools.where((x) => x.needsReconnect))
-                        Padding(padding: const EdgeInsets.only(top: 12), child: _ReconnectBanner(tool: tool, onTap: () => open(tool))),
-                      if (connected.isNotEmpty) ..._section(context, l10n.integrationsSectionConnected, connected, columns, open),
-                      if (available.isNotEmpty) ..._section(context, l10n.integrationsSectionAvailable, available, columns, open),
-                    ],
+                  return BlocBuilder<ConnectorsCubit, ConnectorsState>(
+                    builder: (context, cs) => ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      children: [
+                        _Summary(tools: s.tools),
+                        for (final tool in s.tools.where((x) => x.needsReconnect))
+                          Padding(padding: const EdgeInsets.only(top: 12), child: _ReconnectBanner(tool: tool, onTap: () => open(tool))),
+                        if (connected.isNotEmpty)
+                          ..._section(context, l10n.integrationsSectionConnected, [
+                            for (final tool in connected) ToolTile(tool: tool, onTap: () => open(tool)),
+                          ], columns),
+                        if (available.isNotEmpty)
+                          ..._section(context, l10n.integrationsSectionAvailable, [
+                            for (final tool in available) ToolTile(tool: tool, onTap: () => open(tool)),
+                          ], columns),
+                        ..._connectors(context, cs, columns, openConnector),
+                      ],
+                    ),
                   );
                 },
               ),
@@ -92,21 +140,78 @@ class _IntegrationsView extends StatelessWidget {
   }
 }
 
-/// A titled group of tool cards, [columns] to a row (two on a wide window).
-List<Widget> _section(
-  BuildContext context,
-  String title,
-  List<IntegrationTool> tools,
-  int columns,
-  void Function(IntegrationTool) open,
-) {
+/// The other apps and servers: each catalog group's cards, then the add-server tile; loading, failed and empty states
+/// follow the page.
+List<Widget> _connectors(BuildContext context, ConnectorsState s, int columns, void Function(Connector) open) {
+  final l10n = context.l10n;
+  final widgets = <Widget>[_sectionTitle(context, l10n.connectorsSection)];
+  if (s.loading && s.items.isEmpty) {
+    widgets.add(const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator())));
+    return widgets;
+  }
+  if (s.items.isEmpty) {
+    if (s.error != null) {
+      widgets.addAll([
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              l10n.connectorsLoadFailed,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+          ),
+        ),
+        Center(
+          child: TextButton(
+            onPressed: () => context.read<ConnectorsCubit>().load(),
+            child: Text(l10n.integrationsRetry),
+          ),
+        ),
+      ]);
+    } else {
+      widgets.add(EmptyState(icon: TablerIcons.plugX, title: l10n.connectorsEmptyTitle, body: l10n.connectorsEmptyBody));
+    }
+    widgets.add(_addServerTile(context));
+    return widgets;
+  }
+  const order = ['productivity', 'creative', 'lifestyle', 'developer', 'custom'];
+  for (final group in order) {
+    final items = [for (final c in s.items) if (c.group == group) c];
+    if (items.isEmpty) continue;
+    widgets.addAll(_section(context, connectorGroupName(l10n, group), [for (final c in items) ConnectorTile(connector: c, onTap: () => open(c))], columns));
+  }
+  // a group the app does not know still shows, never dropped
+  final rest = [for (final c in s.items) if (!order.contains(c.group)) c];
+  if (rest.isNotEmpty) {
+    widgets.addAll(_section(context, l10n.connectorsSection, [for (final c in rest) ConnectorTile(connector: c, onTap: () => open(c))], columns));
+  }
+  widgets.add(_addServerTile(context));
+  return widgets;
+}
+
+/// The full-width tile that opens the add-server sheet (which needs the page's cubit: a sheet route is not under it).
+Widget _addServerTile(BuildContext context) => AddConnectorTile(
+  onTap: () => showAdaptiveSheet<void>(
+    context,
+    builder: (_) => BlocProvider.value(value: context.read<ConnectorsCubit>(), child: const AddServerSheet()),
+  ),
+);
+
+/// A section's small label above its cards.
+Widget _sectionTitle(BuildContext context, String title) {
   final t = Theme.of(context);
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+    child: Text(title, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.primary)),
+  );
+}
+
+/// A titled group of cards, [columns] to a row (two on a wide window).
+List<Widget> _section(BuildContext context, String title, List<Widget> tiles, int columns) {
   return [
-    Padding(
-      padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
-      child: Text(title, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.primary)),
-    ),
-    for (var i = 0; i < tools.length; i += columns)
+    _sectionTitle(context, title),
+    for (var i = 0; i < tiles.length; i += columns)
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         // the cards of one row share its height
@@ -115,8 +220,7 @@ List<Widget> _section(
             spacing: 12,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var j = i; j < i + columns; j++)
-                Expanded(child: j < tools.length ? ToolTile(tool: tools[j], onTap: () => open(tools[j])) : const SizedBox()),
+              for (var j = i; j < i + columns; j++) Expanded(child: j < tiles.length ? tiles[j] : const SizedBox()),
             ],
           ),
         ),

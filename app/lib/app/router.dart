@@ -17,6 +17,7 @@ import '../features/finance/view/finance_page.dart';
 import '../features/home/view/home_page.dart';
 import '../features/home/view/home_shell.dart';
 import '../features/home/view/syncing_page.dart';
+import '../features/integrations/view/connector_detail_page.dart';
 import '../features/integrations/view/integration_detail_page.dart';
 import '../features/integrations/view/integrations_page.dart';
 import '../features/memory/view/instructions_page.dart';
@@ -133,6 +134,11 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/finance', builder: (_, _) => const FinancePage()),
         GoRoute(path: '/automations', builder: (_, _) => const AutomationsPage()),
         GoRoute(path: '/integrations', builder: (_, _) => const IntegrationsPage()),
+        // the other apps and servers the user connects (before /integrations/:id so "connectors" is not read as a tool)
+        GoRoute(
+          path: '/integrations/connectors/:id',
+          builder: (_, s) => ConnectorDetailPage(id: s.pathParameters['id']!),
+        ),
         GoRoute(path: '/integrations/:id', builder: (_, s) => IntegrationDetailPage(toolId: s.pathParameters['id']!)),
         // a file card on a phone: the viewer as a page of its own (wide windows keep it beside the chat)
         GoRoute(
