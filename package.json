@@ -3,8 +3,10 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Repo tooling only: Conventional Commits enforced by a commit-msg hook (husky + commitlint).",
+  "type": "module",
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:extension": "node --test extension/test/"
   },
   "devDependencies": {
     "@commitlint/cli": "^21",
