@@ -32,7 +32,7 @@ the server; mic only while voice mode is on
 |-----------|--------|
 | I. Evidence | SC-003 comparison is measured (20 sentences, both pipelines) before any conclusion. |
 | II. Smallest change | Reuses `agent::system_prompt_chat` (plus a voice line), `agent::tools()`, `agent::tool`, the hub's mic/speaker queues, `ChatEvent`/`SoraView`. One shared Live module for phone + desktop. |
-| III. Privacy | **Bent.** Live streams the owner's audio to Google without the on-device owner voice check, which cannot gate a continuous stream without breaking turn-taking. Justification: the owner chose this trial explicitly; it runs only in voice mode the owner opens, the mic closes with it, and the old pipeline (with the check) stays the fallback. The key stays on the server. Free-tier data may be used by Google (stated in spec). |
+| III. Privacy | **Exception added (constitution 2.1.0, owner-approved 2026-12-05).** Live streams the owner's audio to Google without the on-device owner voice check, which cannot gate a continuous stream without breaking turn-taking. Justification: the owner chose this trial explicitly; it runs only in voice mode the owner opens, the mic closes with it, and the old pipeline (with the check) stays the fallback. The key stays on the server. Free-tier data may be used by Google (stated in spec). |
 | IV. One codebase | Live protocol lives once in `core/src/live.rs` for phone and desktop; the web mirrors it in Dart with a note pointing at the Rust module. |
 | V. Plain Indonesian | New messages (voice unavailable, session ended, limit reached) go through l10n in everyday words. |
 

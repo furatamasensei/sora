@@ -18,7 +18,9 @@ Rationale: one maintainer, three devices; less code is less to keep consistent.
 
 ### III. The Owner's Privacy
 Speech MUST pass the owner's voice check before it leaves the device for STT (a cut-in over
-Sora's own voice included). Provider keys MUST NOT ship in the app: AI calls go through the
+Sora's own voice included). One exception: Live voice mode, which the owner opens themselves,
+streams the mic to the live provider without the check while that mode is on; the mic closes with
+it, and the checked pipeline stays the fallback (specs/034-gemini-live-voice). Provider keys MUST NOT ship in the app: AI calls go through the
 Sorarin server with the session token. Per-account data on the server is sealed (AES-256-GCM).
 Location, mic and screen are used only while needed, never held "just in case".
 Rationale: Sora hears and sees the owner's life; trust is the product.
@@ -59,4 +61,4 @@ hold the runtime detail. Amendments are made in a PR that updates this file with
 MAJOR for removing or redefining a principle, MINOR for a new principle or section, PATCH for
 wording. Every plan's Constitution Check MUST name any principle it bends and why.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-04
+**Version**: 2.1.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05

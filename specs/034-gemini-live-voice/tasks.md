@@ -46,6 +46,7 @@
 - [ ] T021 [US3] Phone: app/native/hub/src/actors/phone/live.rs drives `sora_core::live::Session`: mic chunks after AEC → send_audio; Audio → speaker `Sink` 24 kHz; interrupted → clear queue; transcripts → chat::user/part/done; ToolCall → `/voice/tool` via net::post_json with the session token; levels into the view; wire into phone/mod.rs so VAD/STT/answer are skipped while a Live session runs
 - [ ] T022 [US3] Desktop: host/src/live_voice.rs same as T021 with host audio (mic 16 kHz chunks, `Aplay` 24 kHz, stop on interrupted) and chat_ev; wire into host/src/hub.rs voice on/off
 - [ ] T023 [US3] Fallback: Live `Closed` with an error before Ready → start the existing pipeline (phone/mod.rs, hub.rs) and log the reason
+- [ ] T023a [US3] Mid-session end (goAway, quota/rate refusal, network drop, max length) on every platform: stop audio, release the mic, leave voice mode, keep the chat, show l10n `voiceEnded` (live_web.dart, phone/live.rs, host/src/live_voice.rs)
 
 ## Phase 6: Polish
 
