@@ -263,11 +263,11 @@ void main() {
 
     test('the WAV header is the speech proxy shape', () {
       final w = wav(Int16List.fromList([1, 0, 2, 0]));
-      expect(w.length, 48);
+      expect(w.length, 52); // 44-byte header + 4 samples of 2 bytes
       expect(String.fromCharCodes(w.sublist(0, 4)), 'RIFF');
-      expect(ByteData.sublistView(w).getUint32(4, Endian.little), 40);
+      expect(ByteData.sublistView(w).getUint32(4, Endian.little), 44);
       expect(ByteData.sublistView(w).getUint32(24, Endian.little), 16000);
-      expect(w.sublist(44), [1, 0, 2, 0]);
+      expect(w.sublist(44), [1, 0, 0, 0, 2, 0, 0, 0]);
     });
   });
 
