@@ -8,6 +8,7 @@ import 'dart:math' show max, min;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_micro_interactions/flutter_micro_interactions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -383,6 +384,8 @@ class _Row extends StatelessWidget {
                             children: [
                               // an integration step shows its tool, like the Integrasi page
                               if (_integrationOf(m.activity) case final id?) ...[ToolIcon(id: id, size: 24), const SizedBox(width: 8)],
+                              ThinkingOrb(size: 26, color: t.colorScheme.primary),
+                              const SizedBox(width: 10),
                               Flexible(
                                 child: Shimmer(
                                   child: Text(
