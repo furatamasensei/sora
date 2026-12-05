@@ -4,6 +4,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../todo/view/widgets/info_chip.dart';
 import '../../data/connectors_repository.dart';
+import 'tool_tile.dart';
 
 /// Asset keys the app ships a logo for; another catalog icon falls back to a Tabler glyph.
 const _logos = {
@@ -119,52 +120,20 @@ class ConnectorStateChip extends StatelessWidget {
   }
 }
 
-/// One connector card: logo, name, its group and state; opens the connector's page.
+/// One connector card; opens the connector's page.
 class ConnectorTile extends StatelessWidget {
   const ConnectorTile({super.key, required this.connector, required this.onTap});
   final Connector connector;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final l10n = context.l10n;
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            spacing: 14,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ConnectorIcon(connector: connector),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(connector.name, style: t.textTheme.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      connector.account ?? connectorGroupName(l10n, connector.group),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 10),
-                    ConnectorStateChip(state: connector.state),
-                  ],
-                ),
-              ),
-              Icon(TablerIcons.chevronRight, size: 18, color: t.colorScheme.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IntegrationCard(
+    icon: ConnectorIcon(connector: connector),
+    title: connector.name,
+    subtitle: connector.account ?? connectorGroupName(context.l10n, connector.group),
+    onTap: onTap,
+    state: connector.state == ConnectorState.available ? null : ConnectorStateChip(state: connector.state),
+  );
 }
 
 /// The full-width tile under the catalog that opens the add-server sheet.
