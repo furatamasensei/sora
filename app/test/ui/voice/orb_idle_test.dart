@@ -7,7 +7,7 @@ import 'package:sora/ui/voice/voice_ring.dart';
 IdleMotion motionOf(WidgetTester tester) =>
     (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter as dynamic).idle as IdleMotion;
 
-Widget orb({bool still = false}) => MediaQuery(
+Widget orb({bool still = false, VoiceRingState state = VoiceRingState.idle, double Function()? level}) => MediaQuery(
   data: MediaQueryData(disableAnimations: still),
   child: Localizations(
     locale: const Locale('id'),
@@ -15,7 +15,7 @@ Widget orb({bool still = false}) => MediaQuery(
     child: Directionality(
       textDirection: TextDirection.ltr,
       child: Center(
-        child: VoiceRing(state: VoiceRingState.idle, level: () => 0, size: 200),
+        child: VoiceRing(state: state, level: level ?? () => 0, size: 200),
       ),
     ),
   ),
@@ -68,20 +68,48 @@ void main() {
     expect(m.amount, greaterThan(0.9));
   });
 
-  testWidgets('the idle orb breathes over several seconds, within its bounds', (tester) async {
-    final seen = await sample(tester);
+  testWidgets('the idle orb breathes until it settles, within its bounds', (tester) async {
+    final seen = await sample(tester, seconds: 3);
     final radii = [for (final m in seen) m.radius];
     final turns = [for (final m in seen) m.turn];
     expect(radii.every((r) => r.abs() <= IdleMotion.radiusSwing + 1e-9), true);
     expect(turns.every((t) => t.abs() <= IdleMotion.turnSwing + 1e-9), true);
-    // it really moves: a breath is 5.2 s, so six seconds cross most of the swing
+    // it really moves: a breath is 5.2 s, so the 3 s before it settles cross most of the swing
     double spread(List<double> v) => v.reduce((a, b) => a > b ? a : b) - v.reduce((a, b) => a < b ? a : b);
     expect(spread(radii), greaterThan(IdleMotion.radiusSwing));
-    expect(turns.any((t) => t.abs() > IdleMotion.turnSwing * 0.5), true);
+    expect(turns.any((t) => t.abs() > IdleMotion.turnSwing * 0.3), true);
     // and never jumps: even across a 100 ms frame the swing moves by a fraction of itself
     for (var i = 1; i < seen.length; i++) {
       expect((radii[i] - radii[i - 1]).abs(), lessThan(IdleMotion.radiusSwing * 0.2));
     }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('an idle, silent orb stops drawing; a state change or a voice wakes it', (tester) async {
+    var level = 0.0;
+    await tester.pumpWidget(orb(level: () => level));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.binding.hasScheduledFrame, true);
+    for (var i = 0; i < 35; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.binding.hasScheduledFrame, false);
+    // a voice (the level read while asleep) wakes it within a quarter second
+    level = 0.5;
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.binding.hasScheduledFrame, true);
+    // the voice stops: asleep again once it settles
+    level = 0;
+    for (var i = 0; i < 45; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.binding.hasScheduledFrame, false);
+    // listening is never idle: it wakes and keeps drawing
+    await tester.pumpWidget(orb(state: VoiceRingState.listening, level: () => level));
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.binding.hasScheduledFrame, true);
     await tester.pumpWidget(const SizedBox());
   });
 

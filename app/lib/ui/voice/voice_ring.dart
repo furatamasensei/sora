@@ -11,6 +11,7 @@
 // whom the Software is furnished to do so, subject to the following conditions: The above copyright
 // notice and this permission notice shall be included in all copies or substantial portions of the
 // Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+import 'dart:async';
 import 'dart:math' as m;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -268,6 +269,27 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
   (List<Offset>, Set<int>)? _shapePts, _fromPts; // _fromPts: what a change of shape starts from
   double _morph = 0, _blend = 1;
   ui.FragmentShader? _shader;
+  // Idle and silent this long (s), the ring holds its last frame and its ticker stops: drawn on forever it cost
+  // 1.3 cores and 70 % of the GPU on a laptop (profiled). The voice envelopes (0.9 s release) are gone by then.
+  static const _settle = 3.0;
+  double _quiet = 0;
+  Timer? _listen; // asleep: a 4 Hz look at the level, so a voice wakes the ring without a frame per vsync
+
+  void _wake() {
+    _listen?.cancel();
+    _listen = null;
+    _quiet = 0;
+    if (_ticker.isActive) return;
+    _prev = Duration.zero; // a restarted ticker counts from zero again
+    _ticker.start();
+  }
+
+  void _sleep() {
+    _ticker.stop();
+    _listen = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (widget.level() >= 0.01) _wake();
+    });
+  }
 
   /// The outline on screen right now: mid-change, part the old shape and part the new.
   (List<Offset>, Set<int>)? _outlineNow() {
@@ -281,7 +303,9 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
   void initState() {
     super.initState();
     ringProgram.then((p) {
-      if (mounted) _shader = p.fragmentShader();
+      if (!mounted) return;
+      _shader = p.fragmentShader();
+      _wake(); // redraw with the shader, even if the ring already went to sleep
     });
     _ticker = createTicker((e) {
       final dt = ((e - _prev).inMicroseconds / 1e6).clamp(0.0, 0.1);
@@ -289,7 +313,8 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
       final s = widget.state;
       // Unlike the library, every state hears: a voice (the user's, or the reply playing) pulses the ring
       // even while it waits or thinks.
-      _follower.readLevel(widget.level());
+      final level = widget.level();
+      _follower.readLevel(level);
       final v = _follower.step(dt, processing: s == VoiceRingState.processing, waiting: s == VoiceRingState.idle);
       _idle.step(dt, idle: s == VoiceRingState.idle, still: _still);
       final want = widget.shape;
@@ -316,12 +341,22 @@ class _VoiceRingState extends State<VoiceRing> with SingleTickerProviderStateMix
         points: _shader == null || _shapePts != null,
       );
       _frame.value++;
+      final silent = s == VoiceRingState.idle && want == null && _shape == null && level < 0.01;
+      _quiet = silent ? _quiet + dt : 0;
+      if (_quiet > _settle) _sleep();
     })..start();
+  }
+
+  @override
+  void didUpdateWidget(VoiceRing old) {
+    super.didUpdateWidget(old);
+    if (widget.state != old.state || widget.shape != old.shape || widget.size != old.size) _wake();
   }
 
   @override
   void dispose() {
     _shader?.dispose();
+    _listen?.cancel();
     _ticker.dispose();
     _frame.dispose();
     super.dispose();
