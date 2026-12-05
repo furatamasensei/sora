@@ -21,7 +21,7 @@ globalThis.chrome = {
 };
 
 const { browserTurn, ApiError } = await import("../../src/api.js");
-const { SERVER, SESSION_KEY } = await import("../../src/auth.js");
+const { SERVER, SESSION_KEY, server } = await import("../../src/auth.js");
 
 const page = { url: "https://shop.example/", origin: "https://shop.example", title: "Toko", verdict: "safe", findings: [] };
 const messages = [{ role: "user", content: "cari sepatu" }];
@@ -98,6 +98,39 @@ test("a network failure is unreachable, not a refusal", async () => {
     () => browserTurn(messages, page, 420),
     (error) => error.kind === "unreachable",
   );
+});
+
+test("a dev server in storage.local is used, a trailing slash dropped", async () => {
+  store.server = "http://localhost:8080/";
+  assert.equal(await server(), "http://localhost:8080");
+  store.server = "https://sorarin.test/";
+  assert.equal(await server(), "https://sorarin.test");
+  store[SESSION_KEY] = { token: "sesi-1", signed_in_at: 1 };
+  respond(200, { kind: "reply", text: "halo" });
+  await browserTurn(messages, page, 420);
+  assert.equal(calls[0].url, "https://sorarin.test/browser/turn");
+});
+
+test("plain http is only believed for this computer, anything else is ignored", async () => {
+  for (const value of [
+    "http://127.0.0.1:8080",
+    "https://dev.sorarin.test",
+  ]) {
+    store.server = value;
+    assert.equal(await server(), value.replace(/\/$/, ""));
+  }
+  for (const value of [
+    "http://example.com",
+    "http://127.0.0.1.example.com",
+    "ftp://sorarin.test",
+    "javascript:alert(1)",
+    "not a url",
+    "",
+    42,
+  ]) {
+    store.server = value;
+    assert.equal(await server(), SERVER, String(value));
+  }
 });
 
 test("a server error and a malformed body are failed", async () => {

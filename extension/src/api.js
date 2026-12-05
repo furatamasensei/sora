@@ -2,7 +2,7 @@
 // the page; this module owns the wire: the bearer token, the request shape, and the answers the panel
 // words for the user. Throws ApiError for everything that is not a normal reply.
 
-import { SERVER, token, signOut } from "./auth.js";
+import { server, token, signOut } from "./auth.js";
 
 /**
  * kind: "signed_out" (no session, or the server refused it), "quota", "subscription",
@@ -39,7 +39,7 @@ export async function browserTurn(messages, page, tz) {
 
   let response;
   try {
-    response = await fetch(SERVER + "/browser/turn", {
+    response = await fetch((await server()) + "/browser/turn", {
       method: "POST",
       headers: {
         Authorization: "Bearer " + session,

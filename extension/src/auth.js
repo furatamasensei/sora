@@ -10,6 +10,27 @@ export const QR_PREFIX = "sorarin-login:";
 
 export const SESSION_KEY = "session";
 
+// A dev server is opt-in from storage.local alone (a local build against sorarin on this computer):
+// https anywhere, plain http only for localhost / 127.0.0.1. Anything else is ignored, not used.
+const LOCAL_HTTP = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+function cleanServer(value) {
+  if (typeof value !== "string") return null;
+  const candidate = value.trim().replace(/\/+$/, "");
+  if (LOCAL_HTTP.test(candidate)) return candidate;
+  try {
+    return new URL(candidate).protocol === "https:" ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The server every request goes to: the storage.local override when it is safe, else production. */
+export async function server() {
+  const stored = await chrome.storage.local.get("server");
+  return cleanServer(stored && stored.server) || SERVER;
+}
+
 const read = async (response) => {
   try {
     return await response.json();
@@ -20,7 +41,7 @@ const read = async (response) => {
 
 /** A fresh one-time code: `{ code, secret, expires_at }` (unix seconds). */
 export async function startSignIn() {
-  const response = await fetch(SERVER + "/auth/qr", {
+  const response = await fetch((await server()) + "/auth/qr", {
     method: "POST",
     headers: { Accept: "application/json" },
   });
@@ -40,7 +61,7 @@ export async function startSignIn() {
  * Saves the session before answering.
  */
 export async function pollSignIn({ code, secret }) {
-  const response = await fetch(SERVER + "/auth/qr/" + encodeURIComponent(code), {
+  const response = await fetch((await server()) + "/auth/qr/" + encodeURIComponent(code), {
     headers: { "x-qr-secret": secret, Accept: "application/json" },
   });
   if (response.status === 202) return null;
