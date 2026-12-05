@@ -279,10 +279,22 @@ void main() {
     expect(enrollLines('sora', 'ja').first, 'hey sora');
   });
 
-  test('the bubble shows whole words as far as the speech has played', () {
-    expect(revealUpTo('halo apa kabar', 0), 0);
-    expect(revealUpTo('halo apa kabar', 0.3), 4);
-    expect(revealUpTo('halo apa kabar', 0.9), 14);
-    expect(revealUpTo('halo apa kabar', 1.2), 14);
+  test('the text keeps up with the voice by whole words', () {
+    const t = 'Oke, **kita** bahas.\n\n- Satu';
+    expect(upto(t, 0), 0);
+    expect(t.substring(0, upto(t, 0.1)), 'Oke,');
+    expect(t.substring(0, upto(t, 0.4)), 'Oke, **kita**');
+    expect(upto(t, 1), t.length);
+    expect(upto('', 0.5), 0);
+    expect(shownPart('**Cari user:** mulai `dari` dekat', 0.15), '**Cari**');
+    expect(shownPart('pakai `git push` dulu', 0.4), 'pakai `git`');
+  });
+
+  test('the text follows the audio played, not the transcript', () {
+    expect(saidShare(0, 0, false, 100), 0.0);
+    const est = 100 * bytesPerLetter;
+    expect(saidShare(est ~/ 4, est ~/ 2, false, 100), 0.25);
+    expect(saidShare(1000, 4000, true, 100), 0.25);
+    expect(saidShare(5000, 4000, true, 100), 1.0);
   });
 }

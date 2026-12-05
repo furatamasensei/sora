@@ -246,13 +246,40 @@ List<String> enrollLines(String wake, String lang) => switch (lang) {
   ],
 };
 
-/// How much of [reply] to show once [said] (0..1) of its speech has played: whole words only.
-int revealUpTo(String reply, double said) {
-  if (said <= 0) return 0;
-  if (said >= 1) return reply.length;
-  final n = (reply.length * said).round();
-  final space = reply.indexOf(' ', n);
-  return space < 0 ? reply.length : space;
+/// How many characters of [text] she has said at [part] (0..1) of its letters and digits (what the voice says;
+/// markdown marks are not said), to the end of the word. The hub's `upto`.
+int upto(String text, double part) {
+  final total = text.split('').where(_isAlnum).length;
+  final want = (total * part.clamp(0.0, 1.0)).ceil();
+  if (want == 0) return 0;
+  var n = 0;
+  for (var i = 0; i < text.length; i++) {
+    if (n >= want) {
+      final j = text.indexOf(RegExp(r'\s'), i);
+      return j < 0 ? text.length : j;
+    }
+    if (_isAlnum(text[i])) n++;
+  }
+  return text.length;
+}
+
+/// Audio bytes per letter or digit of a spoken reply (24 kHz PCM16): measured 11.25 s for 154 of them.
+const bytesPerLetter = 3506;
+
+/// How much (0..1) of a reply with [letters] letters and digits she has said once the speaker played [played]
+/// bytes, [written] handed over so far ([all]: the stream ended, so that is its length; before, the usual pace
+/// estimates it). The hub's `said_share`.
+double saidShare(int played, int written, bool all, int letters) {
+  final total = all ? written : math.max(written, letters * bytesPerLetter);
+  return total == 0 ? 0 : math.min(1.0, played / total);
+}
+
+/// The reply as far as [part] of it is said, by whole words, an open bold or code closed. The hub's `shown_part`.
+String shownPart(String text, double part) {
+  var s = text.substring(0, upto(text, part));
+  if ('**'.allMatches(s).length.isOdd) s += '**';
+  if ('`'.allMatches(s).length.isOdd) s += '`';
+  return s;
 }
 
 /// The text without its openui UI blocks (shown in the chat, never spoken); an unclosed one runs to the end.
@@ -1059,12 +1086,13 @@ class VoiceLoop extends ChangeNotifier {
     _cancelSpeech = false;
     final out = await _speaker.openStream();
     _out = out;
-    // the bubble follows the voice: (bytes written, transcript length) marks, read against what has played
+    // the bubble follows the voice as the hub did: the bytes the speaker has played against the audio's length
+    // (the usual pace until the stream ends), shown by letters and digits, whole words
     final marks = <(int, int)>[];
     var written = 0;
-    var revealed = 0;
-    // the voice may word it differently from the text: once its whole transcript is in, that length is the end
     var heardAll = false;
+    final letters = reply.split('').where(_isAlnum).length;
+    var last = '';
     final kept = BytesBuilder(copy: false);
     void put(List<int> pcm) {
       final b = Uint8List.fromList(pcm);
@@ -1072,29 +1100,12 @@ class VoiceLoop extends ChangeNotifier {
       kept.add(b);
       written += b.length;
     }
-    // played time by the clock from the first sound, never past what was written (the engine's own position
-    // stalled on this phone); the voice streams faster than it plays, so the clock rarely outruns it
-    Stopwatch? clock;
     final follow = Timer.periodic(const Duration(milliseconds: 80), (_) {
-      if (written == 0) return;
-      clock ??= Stopwatch()..start();
-      final playedBytes = math.min(written, clock!.elapsedMicroseconds * speakerRate * 2 ~/ 1000000);
-      final double frac;
-      if (heardAll) {
-        frac = playedBytes / written;
-      } else {
-        var said = 0;
-        for (final (bytes, len) in marks) {
-          if (bytes > playedBytes) break;
-          said = len;
-        }
-        final total = marks.isEmpty ? 0 : marks.last.$2;
-        frac = said / math.max(text.length, total);
-      }
-      final n = revealUpTo(reply, frac);
-      if (n > revealed) {
-        revealed = n;
-        _spokenChat?.reveal(reply.substring(0, n));
+      if (written == 0) return; // the speaker's count is this reply's only once it has audio
+      final shown = shownPart(reply, saidShare(out.playedBytes, written, heardAll, letters));
+      if (shown.length > last.length) {
+        last = shown;
+        _spokenChat?.reveal(shown);
       }
     });
     final key = '$_ttsModel|$_ttsVoice|$text';

@@ -192,10 +192,12 @@ class Speaker {
       channels: Channels.mono,
       format: BufferType.s16le,
       bufferingTimeNeeds: 0,
+      // released: what has played is dropped, and the engine counts it (getStreamTimeConsumed)
+      bufferingType: BufferingType.released,
     );
     _source = source;
     _handle = _soloud.play(source);
-    return SpeakerStream._(this, _soloud, source, _handle!);
+    return SpeakerStream._(this, _soloud, source, _handle!, rate);
   }
 
   Future<void> close() async {
@@ -208,12 +210,23 @@ class Speaker {
 /// A sound still being written: [write] appends PCM16 at the stream's rate, [end] marks the last
 /// chunk, [close] cuts it now. Its level is the speaker's own (the orb reads the same meter).
 class SpeakerStream {
-  SpeakerStream._(this._speaker, this._soloud, this._source, this._handle);
+  SpeakerStream._(this._speaker, this._soloud, this._source, this._handle, this._rate);
   final Speaker _speaker;
   final SoLoud _soloud;
   final AudioSource _source;
   final SoundHandle _handle;
+  final int _rate;
   bool _closed = false;
+
+  /// The bytes the speaker has actually played (what the bubble's text follows).
+  int get playedBytes {
+    if (_closed) return 0;
+    try {
+      return _soloud.getStreamTimeConsumed(_source).inMicroseconds * _rate * 2 ~/ 1000000;
+    } catch (_) {
+      return 0;
+    }
+  }
 
   bool get isPlaying => !_closed && _soloud.getIsValidVoiceHandle(_handle);
 
