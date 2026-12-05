@@ -18,6 +18,7 @@ use sora_core::{speech, Agent, Stt};
 mod audio;
 mod chat;
 mod host;
+mod live;
 mod view;
 mod owner_voice;
 use view::{log, logcat, set_heard, snapshot, with_view};
@@ -74,7 +75,8 @@ enum Cmd {
     /// Chat: a new empty conversation / continue a stored one / voice mode / read a reply aloud.
     NewSession,
     OpenSession(String),
-    Voice(bool),
+    /// (on, Live token, Live model); an empty token = the existing pipeline.
+    Voice(bool, String, String),
     Speak(String),
 }
 
@@ -121,7 +123,7 @@ pub fn start() {
                 PhoneCommand::Front { on } => {
                     FRONT.store(on, Ordering::SeqCst);
                     if !on && VOICE.load(Ordering::SeqCst) {
-                        let _ = cmd_tx.send(Cmd::Voice(false)); // leaving the app ends voice mode
+                        let _ = cmd_tx.send(Cmd::Voice(false, String::new(), String::new())); // leaving the app ends voice mode
                     }
                 }
                 PhoneCommand::NewSession => {
@@ -130,8 +132,8 @@ pub fn start() {
                 PhoneCommand::OpenSession { id } => {
                     let _ = cmd_tx.send(Cmd::OpenSession(id));
                 }
-                PhoneCommand::Voice { on } => {
-                    let _ = cmd_tx.send(Cmd::Voice(on));
+                PhoneCommand::Voice { on, live_token, live_model } => {
+                    let _ = cmd_tx.send(Cmd::Voice(on, live_token, live_model));
                 }
                 PhoneCommand::Speak { text } => {
                     let _ = cmd_tx.send(Cmd::Speak(text));
@@ -296,6 +298,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
     // the owner's voice was verified (wake or follow-up) until then: see barge::trusted_follow_up
     let mut owner_until: Option<Instant> = None;
     let mut typed: Option<String> = None;
+    let mut live: Option<live::Live> = None;
     loop {
         loop {
             let c = match cmd_rx.try_recv() {
@@ -345,7 +348,8 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                     }
                     Err(e) => log(format!("⚠ buka percakapan: {e}")),
                 },
-                Cmd::Voice(on) => {
+                Cmd::Voice(on, token, model) => {
+                    live = None; // closes the previous session
                     VOICE.store(on, Ordering::SeqCst);
                     // the tap is the owner's own act, like the card: listen now, their voice trusted for a while
                     listen = if on { Listen::Awake(Instant::now() + LISTEN_FOR) } else { Listen::Idle };
@@ -353,6 +357,12 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
                         owner_until = Some(Instant::now() + crate::actors::barge::OWNER_TRUST);
                     }
                     chat::mode(on);
+                    if on && !token.is_empty() {
+                        match live::Live::start(&token, &model) {
+                            Ok(l) => live = Some(l),
+                            Err(e) => log(format!("⚠ Gemini Live: {e}, pakai suara biasa")),
+                        }
+                    }
                 }
                 Cmd::Speak(text) => {
                     if let Some(e) = agent.cfg.tts.clone() {
@@ -399,7 +409,7 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         // spoken too while voice mode is on (seen: a plan confirmed in voice mode was answered silently)
         if let Some(text) = typed.take().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) {
             CANCEL.store(false, Ordering::SeqCst);
-            listen = answer(&mut agent, &host, &http, &out, text, &heard_seq, VOICE.load(Ordering::SeqCst)).unwrap_or_else(|e| {
+            listen = answer(&mut agent, &host, &http, &out, text, &heard_seq, VOICE.load(Ordering::SeqCst) && live.is_none()).unwrap_or_else(|e| {
                 log(format!("⚠ {e}"));
                 Listen::Idle
             });
@@ -446,6 +456,23 @@ fn run(env: String, tools: &str, tool_rx: Receiver<(u32, bool, String)>, cmd_rx:
         let chunk = m.read(CHUNK)?;
         if let Some(l) = &lan {
             l.tick();
+        }
+        // a Live session hears the mic itself: no VAD, owner check, STT or answer while it runs
+        if let Some(l) = live.as_mut() {
+            match l.step(&chunk, &agent.cfg, agent.session_id(), host.tz.0 / 60) {
+                live::Step::Open => continue,
+                live::Step::Fallback(e) => {
+                    log(format!("⚠ Gemini Live gagal dibuka: {e}, pakai suara biasa"));
+                    live = None;
+                }
+                live::Step::Ended(e) => {
+                    log(format!("Gemini Live berakhir: {e}"));
+                    live = None;
+                    listen = Listen::Idle;
+                    end_voice(); // the same way voice-off leaves: mode event to the app, mic closed next round
+                    continue;
+                }
+            }
         }
         if let Listen::Awake(t) = listen {
             if vad.speaking() {

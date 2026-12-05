@@ -24,8 +24,9 @@ pub enum UiCommand {
     KeepMic,
     /// Chat: continue the stored conversation `id` (its turns become Sora's memory).
     OpenSession { id: String },
-    /// Chat: voice mode on (listen now, replies spoken) or off (text mode, the mic closed).
-    Voice { on: bool },
+    /// Chat: voice mode on (listen now, replies spoken) or off (text mode, the mic closed). A non-empty `live_token` runs
+    /// it as a Gemini Live session (`live_model`); empty = the STT/LLM/TTS pipeline.
+    Voice { on: bool, live_token: String, live_model: String },
     /// Chat: read this reply aloud once.
     Speak { text: String },
     /// Chat: stop the reply being written, or the reading aloud.
@@ -134,8 +135,9 @@ pub enum PhoneCommand {
     NewSession,
     /// Chat: continue the stored conversation `id`.
     OpenSession { id: String },
-    /// Chat: voice mode on (listen now, replies spoken) or off (text mode, the mic closed).
-    Voice { on: bool },
+    /// Chat: voice mode on (listen now, replies spoken) or off (text mode, the mic closed). A non-empty `live_token` runs
+    /// it as a Gemini Live session (`live_model`); empty = the STT/LLM/TTS pipeline.
+    Voice { on: bool, live_token: String, live_model: String },
     /// Chat: read this reply aloud once.
     Speak { text: String },
     /// Chat: stop the reply being written, or the reading aloud.
