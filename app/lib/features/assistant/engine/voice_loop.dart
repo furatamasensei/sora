@@ -223,7 +223,7 @@ DateTime? trustAfterReply(
 ) => ownerTurn && stillTalking ? now.add(ownerTrust) : was;
 
 /// What the owner reads aloud for each enrollment take, in the app's language (core/src/voice.rs `enroll_lines`).
-List<String> enrollLines(String wake, String lang) => switch (lang) {
+List<String> enrollLines(String wake, String lang) => switch (lang.split(RegExp('[_-]')).first) {
   'id' => [
     'hai $wake',
     '$wake, ini apa?',
@@ -967,7 +967,9 @@ class VoiceLoop extends ChangeNotifier {
   }
 
   /// The speech proxy's transcription (`POST /v1/openrouter/audio/transcriptions`); [prompt] biases spelling.
-  Future<String> _stt(Int16List pcm, {String? prompt}) async {
+  /// [language]: only when the words are known in advance (the voice setup's lines); left out, Whisper detects it
+  /// (forced, it translates speech in another language).
+  Future<String> _stt(Int16List pcm, {String? prompt, String? language}) async {
     final r = await _api.multipart(
       '/v1/openrouter/audio/transcriptions',
       fields: {
@@ -975,6 +977,7 @@ class VoiceLoop extends ChangeNotifier {
         'response_format': 'verbose_json',
         'temperature': '0',
         'prompt': ?prompt,
+        'language': ?language,
       },
       bytes: wav(pcm),
       filename: 'audio.wav',
@@ -982,16 +985,23 @@ class VoiceLoop extends ChangeNotifier {
     if (!r.ok) throw 'HTTP ${r.status}';
     final v = r.data;
     final text = v is Map ? '${v['text'] ?? ''}'.trim() : '';
+    if (v is Map) _trace('stt bahasa ${v['language']}: $text');
     final echo = _echoOf;
     if (echo != null && text.isNotEmpty && said(echo, text)) throw const _Echo();
     return text;
   }
 
   Future<void> _enrollTake(Utterance u) async {
-    final lines = enrollLines(wakeWord, _language());
+    final lang = switch (_language()) {
+      final l when l.startsWith('id') => 'id',
+      final l when l.startsWith('pt') => 'pt',
+      _ => 'en',
+    };
+    final lines = enrollLines(wakeWord, lang);
     final i = math.min(_takes!.length, enrollTakes - 1);
     try {
-      final heard = await _stt(u.pcm, prompt: lines[i]);
+      // the line is known, so is its language: detected, Whisper heard English lines as Indonesian and translated
+      final heard = await _stt(u.pcm, prompt: lines[i], language: lang);
       _setHeard(heard);
       if (!said(heard, lines[i])) {
         _view = _view.copyWith(enrollError: 'mismatch');
@@ -1140,7 +1150,13 @@ class VoiceLoop extends ChangeNotifier {
     }
     final follow = Timer.periodic(const Duration(milliseconds: 80), (_) {
       if (written == 0) return; // the speaker's count is this reply's only once it has audio
-      final shown = shownPart(reply, saidShare(out.playedBytes, written, heardAll, letters));
+      final played = out.playedBytes;
+      final share = saidShare(played, written, heardAll, letters);
+      final shown = shownPart(reply, share);
+      _trace(
+        'teks: diputar ${(played / 48000).toStringAsFixed(2)}s / ditulis ${(written / 48000).toStringAsFixed(2)}s '
+        '${heardAll ? "(lengkap)" : ""} bagian ${share.toStringAsFixed(2)} tampil ${shown.length}/${reply.length}',
+      );
       if (shown.length > last.length) {
         last = shown;
         _spokenChat?.reveal(shown);
