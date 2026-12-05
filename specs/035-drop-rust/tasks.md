@@ -61,7 +61,7 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 - [X] T028 [US3] Remove rinf from app/pubspec.yaml; delete app/native/, app/lib/src/bindings/, cargokit references in app/android Gradle files
 - [ ] T029 [US3] Delete core/, host/, code/, workspace-hack/, vendor/ort-sys/, Cargo.toml, Cargo.lock, .cargo/, .config/hakari.toml
 - [ ] T030 [US3] Remove Rust/cargokit/rinf steps from .github/workflows/android-release.yml; run it with tools/ci-local/ until `CI-LOCAL: PASS`
-- [ ] T032 [US3] Remove Rust build rules from AGENTS.md and README.md; keep the Flutter rules
+- [X] T032 [US3] Remove Rust build rules from AGENTS.md and README.md; keep the Flutter rules
 - [ ] T033 [US3] Measure APK size and incremental build time vs specs/035-drop-rust/baseline.md (SC-001, SC-002)
 
 ## Phase 6: User Story 4 — desktop parity (P3)
@@ -78,7 +78,7 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 
 - [ ] T039a With no wake model on the device, voice still starts from the orb tap and the wake word is reported missing (voice_loop.dart)
 - [ ] T040 `flutter analyze`; run only the tests touched above; `git diff --check`
-- [ ] T041 Update docs/reset-state.md and docs mentioning Rust/hub
+- [X] T041 Update docs/reset-state.md and docs mentioning Rust/hub
 
 ## Dependencies
 
