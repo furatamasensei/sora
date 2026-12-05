@@ -50,8 +50,11 @@ class _IntegrationsView extends StatefulWidget {
 }
 
 class _IntegrationsViewState extends State<_IntegrationsView> {
+  // read once, so the lifecycle callback and the sheet never look up an ancestor after the page is gone
+  late final ConnectorsCubit _cubit = context.read<ConnectorsCubit>();
+
   // back from the app's sign-in page in the browser: the connector list may have changed
-  late final _life = AppLifecycleListener(onResume: () => context.read<ConnectorsCubit>().resumed());
+  late final _life = AppLifecycleListener(onResume: _cubit.resumed);
 
   @override
   void initState() {
@@ -70,7 +73,7 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
     final l10n = context.l10n;
     final t = Theme.of(context);
     final cubit = context.read<IntegrationsCubit>();
-    final connectors = context.read<ConnectorsCubit>();
+    final connectors = _cubit;
     return Scaffold(
       appBar: FadeAppBar(title: Text(l10n.integrationsTitle)),
       body: BlocBuilder<IntegrationsCubit, IntegrationsState>(
@@ -126,7 +129,7 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                           ..._section(context, l10n.integrationsSectionAvailable, [
                             for (final tool in available) ToolTile(tool: tool, onTap: () => open(tool)),
                           ], columns),
-                        ..._connectors(context, cs, columns, openConnector),
+                        ..._connectors(context, cs, columns, openConnector, _cubit),
                       ],
                     ),
                   );
@@ -142,7 +145,13 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
 
 /// The other apps and servers: each catalog group's cards, then the add-server tile; loading, failed and empty states
 /// follow the page.
-List<Widget> _connectors(BuildContext context, ConnectorsState s, int columns, void Function(Connector) open) {
+List<Widget> _connectors(
+  BuildContext context,
+  ConnectorsState s,
+  int columns,
+  void Function(Connector) open,
+  ConnectorsCubit cubit,
+) {
   final l10n = context.l10n;
   final widgets = <Widget>[_sectionTitle(context, l10n.connectorsSection)];
   if (s.loading && s.items.isEmpty) {
@@ -172,7 +181,7 @@ List<Widget> _connectors(BuildContext context, ConnectorsState s, int columns, v
     } else {
       widgets.add(EmptyState(icon: TablerIcons.plugX, title: l10n.connectorsEmptyTitle, body: l10n.connectorsEmptyBody));
     }
-    widgets.add(_addServerTile(context));
+    widgets.add(_addServerTile(context, cubit));
     return widgets;
   }
   const order = ['productivity', 'creative', 'lifestyle', 'developer', 'custom'];
@@ -186,15 +195,15 @@ List<Widget> _connectors(BuildContext context, ConnectorsState s, int columns, v
   if (rest.isNotEmpty) {
     widgets.addAll(_section(context, l10n.connectorsSection, [for (final c in rest) ConnectorTile(connector: c, onTap: () => open(c))], columns));
   }
-  widgets.add(_addServerTile(context));
+  widgets.add(_addServerTile(context, cubit));
   return widgets;
 }
 
 /// The full-width tile that opens the add-server sheet (which needs the page's cubit: a sheet route is not under it).
-Widget _addServerTile(BuildContext context) => AddConnectorTile(
+Widget _addServerTile(BuildContext context, ConnectorsCubit cubit) => AddConnectorTile(
   onTap: () => showAdaptiveSheet<void>(
     context,
-    builder: (_) => BlocProvider.value(value: context.read<ConnectorsCubit>(), child: const AddServerSheet()),
+    builder: (_) => BlocProvider.value(value: cubit, child: const AddServerSheet()),
   ),
 );
 
