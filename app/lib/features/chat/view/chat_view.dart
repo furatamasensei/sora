@@ -402,12 +402,10 @@ class _Row extends StatelessWidget {
                               ),
                               const SizedBox(width: 10),
                               Flexible(
-                                child: Shimmer(
-                                  child: Text(
-                                    m.activity.isEmpty ? context.l10n.chatThinking : nativeText(context.l10n, m.activity),
-                                    style: t.textTheme.bodyLarge,
-                                  ),
-                                ),
+                                // a tool at work is a chip with its running timer; plain thinking stays a line
+                                child: m.activity.isEmpty
+                                    ? Shimmer(child: Text(context.l10n.chatThinking, style: t.textTheme.bodyLarge))
+                                    : ToolCallChip(label: nativeText(context.l10n, m.activity), status: MicroStatus.loading),
                               ),
                             ],
                           )
