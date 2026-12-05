@@ -112,6 +112,20 @@ pub fn parse(text: &str) -> Vec<LiveEvent> {
     out
 }
 
+/// Runs one Live tool call on the server (`POST /voice/tool`) with the signed-in session; the text goes back to the model
+/// (an `ERROR: ...` line when the call itself fails, like the server's own tool errors).
+pub fn run_tool(http: &dyn crate::Http, cfg: &crate::config::Config, name: &str, args: &Value, tz_minutes: i32) -> String {
+    if crate::finance::finance_url(cfg).is_none() {
+        return "ERROR: belum masuk ke akun".into();
+    }
+    let url = format!("{}/voice/tool", crate::pairing::SERVER);
+    let body = json!({ "name": name, "args": args, "tz": tz_minutes });
+    match crate::net::post_json(http, &url, &cfg.llm.key, &[], &body) {
+        Ok(v) => v["result"].as_str().unwrap_or("ERROR: jawaban server kosong").to_string(),
+        Err(e) => format!("ERROR: {e}"),
+    }
+}
+
 enum Out {
     Text(String),
     Close,
