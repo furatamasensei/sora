@@ -12,10 +12,12 @@ full speech-to-speech experience there, on the free tier, as a comparison agains
 - Sora's persona carries over: the same chat system prompt (`system_prompt_chat`: about, style, facts, local time).
 - The Gemini key never reaches the browser: the server mints a short-lived Live token from the owner's BYOK key.
 - Ending voice mode (stop button, Back, leaving the page) closes the session and the mic.
+- Full mode: voice has the same tools as web text chat (`agent::tools()`: agenda, todo, notes, finance reads; add todo,
+  add note), run on the server exactly as `/chat` runs them.
 
 ## Non-goals
 
-- Tools, memory writes and connectors in voice mode (Gemini Live talks only; text mode keeps every tool).
+- Tools web text chat lacks (hub-side tools, MCP connectors): voice gets what `/chat` has, nothing more.
 - Phone and desktop: the same token endpoint serves them later through the Rust hub; not in this trial.
 - Paid tier, usage caps, OpenRouter routing.
 
@@ -42,11 +44,13 @@ full speech-to-speech experience there, on the free tier, as a comparison agains
 
 - **Server (sorarin)**: `POST /voice/live-token` (signed in). Reads the user's Gemini key (`byok`), builds the chat
   system prompt, calls Gemini's auth-token endpoint with `uses: 1`, a few minutes' expiry and the Live constraints,
-  returns `{token, model}`. No key saved → 409 with a reason the app shows ("add a Gemini key").
+  and the tool declarations (`agent::tools()` converted to Gemini `functionDeclarations`), returns `{token, model}`.
+  `POST /voice/tool {name, args, tz}` (signed in) runs one call through `agent::tool` and returns its text. No key saved → 409 with a reason the app shows ("add a Gemini key").
 - **App (web)**: `WebEngine` gains the voice path: fetch the token, open the Live socket, capture the mic with
   `getUserMedia` + an AudioWorklet (PCM16 16 kHz), play replies through Web Audio, publish `listen` / `micLevel` /
   `speakLevel` in `SoraView` so the existing orb and voice UI draw it. `chat_view.dart` drops the `isWeb` early return
-  for voice. Heard and spoken transcripts (Live's input/output transcription) land in the chat as user/Sora turns.
+  for voice. A Live `toolCall` is posted to `/voice/tool` and its result sent back as `toolResponse`; the orb shows the
+  activity meanwhile. Heard and spoken transcripts (Live's input/output transcription) land in the chat as user/Sora turns.
 
 ## Left to the builder
 
