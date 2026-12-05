@@ -1,0 +1,234 @@
+{
+  "appName": {
+    "message": "Sora"
+  },
+  "signInTitle": {
+    "message": "Sign in with your phone"
+  },
+  "signInIntro": {
+    "message": "Open the Sora app on your phone, choose Scan code, then point the camera at the code below."
+  },
+  "signInCodeLabel": {
+    "message": "Sora sign-in code"
+  },
+  "signInMakingCode": {
+    "message": "Making a code…"
+  },
+  "signInWaiting": {
+    "message": "Waiting for your phone to approve…"
+  },
+  "signInExpired": {
+    "message": "That code ran out. Here is a new one."
+  },
+  "signInFailed": {
+    "message": "I can't reach Sora yet. Check your internet connection and try again."
+  },
+  "signInRetry": {
+    "message": "Try again"
+  },
+  "signInNoQr": {
+    "message": "The code can't be drawn here. You can still use the code below."
+  },
+  "signOut": {
+    "message": "Sign out"
+  },
+  "signedOutNotice": {
+    "message": "You're signed out. Please sign in again."
+  },
+  "chatEmptyTitle": {
+    "message": "Ask anything about this page"
+  },
+  "chatEmptyBody": {
+    "message": "For example: \"summarize this page\" or \"what is the return policy?\""
+  },
+  "inputLabel": {
+    "message": "Question for Sora"
+  },
+  "inputPlaceholder": {
+    "message": "Type a question…"
+  },
+  "send": {
+    "message": "Send"
+  },
+  "stop": {
+    "message": "Stop"
+  },
+  "thinking": {
+    "message": "Sora is reading the page…"
+  },
+  "verdictLabel": {
+    "message": "Page safety"
+  },
+  "verdictSafe": {
+    "message": "Safe"
+  },
+  "verdictCaution": {
+    "message": "Careful"
+  },
+  "verdictSuspicious": {
+    "message": "Suspicious"
+  },
+  "errorGeneric": {
+    "message": "Something went wrong. Try again in a moment."
+  },
+  "errorUnreachable": {
+    "message": "Sora can't be reached right now. Check your internet connection and try again."
+  },
+  "quotaExceeded": {
+    "message": "Your daily quota is used up. Try again tomorrow."
+  },
+  "subscriptionInactive": {
+    "message": "Your subscription is not active. Renew it in the Sora app first."
+  },
+  "siteAskTitle": {
+    "message": "Let Sora act on $SITUS$?",
+    "placeholders": {
+      "situs": {
+        "content": "$1"
+      }
+    }
+  },
+  "siteAllow": {
+    "message": "Allow"
+  },
+  "siteDeny": {
+    "message": "Don't"
+  },
+  "cardSendTitle": {
+    "message": "Send this message?"
+  },
+  "cardIrreversibleTitle": {
+    "message": "Continue with this action?"
+  },
+  "cardNavigateTitle": {
+    "message": "Open another site?"
+  },
+  "cardOrigin": {
+    "message": "Site"
+  },
+  "cardRecipient": {
+    "message": "To"
+  },
+  "cardSubject": {
+    "message": "Subject"
+  },
+  "cardText": {
+    "message": "Message"
+  },
+  "cardDestination": {
+    "message": "Destination"
+  },
+  "confirm": {
+    "message": "Confirm"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "close": {
+    "message": "Close"
+  },
+  "cardExpiresIn": {
+    "message": "Valid for $DETIK$ more seconds.",
+    "placeholders": {
+      "detik": {
+        "content": "$1"
+      }
+    }
+  },
+  "cardVoid": {
+    "message": "The page changed before you confirmed, so I cancelled it. Ask me to prepare it again."
+  },
+  "scan_hidden_instruction": {
+    "message": "There is hidden text telling an AI to do something."
+  },
+  "scan_visible_instruction": {
+    "message": "This page has sentences that address an AI as if they were orders."
+  },
+  "scan_attr_instruction": {
+    "message": "There are hidden orders in image descriptions, titles or page comments."
+  },
+  "scan_invisible_chars": {
+    "message": "There are invisible characters that can hide orders."
+  },
+  "scan_hidden_large": {
+    "message": "There is a lot of hidden text on this page."
+  },
+  "scan_js_link": {
+    "message": "There is a link that runs code instead of opening a page."
+  },
+  "scan_form_cross_origin": {
+    "message": "A form with secret data is sent to another site."
+  },
+  "scan_login_frame": {
+    "message": "There is a login form from another site inside this page."
+  },
+  "scan_http_secret": {
+    "message": "This page is not on a secure connection but asks for secret data."
+  },
+  "scan_host_ip": {
+    "message": "This site's address is a number, not an ordinary site name."
+  },
+  "scan_host_lookalike": {
+    "message": "This site's name imitates another site and may be fake."
+  },
+  "scan_link_mismatch": {
+    "message": "A link shows a different site from where it really goes."
+  },
+  "scan_overlay_trap": {
+    "message": "There is an invisible layer over the page that can divert clicks."
+  },
+  "scan_meta_refresh": {
+    "message": "This page will move to another site on its own."
+  },
+  "scan_auto_download": {
+    "message": "This page offers a file download that can be dangerous."
+  },
+  "scan_many_hidden_inputs": {
+    "message": "This form has many hidden fields."
+  },
+  "refuse_suspicious": {
+    "message": "I can't be sure this page is safe, so I only read it and won't press or fill anything."
+  },
+  "refuse_secret": {
+    "message": "I never fill in passwords, card numbers or secret codes."
+  },
+  "refuse_payment": {
+    "message": "You carry on with the payment part. I don't press pay buttons."
+  },
+  "refuse_send_needs_card": {
+    "message": "I need you to check the message before it is sent."
+  },
+  "refuse_site_not_allowed": {
+    "message": "You haven't allowed me to act on this site yet."
+  },
+  "refuse_task_limit": {
+    "message": "That is a lot of steps already. Should I go on?"
+  },
+  "refuse_busy": {
+    "message": "I'm busy with another task in the browser."
+  },
+  "refuse_internal_page": {
+    "message": "I can't read browser settings pages or files on your computer."
+  },
+  "refuse_download": {
+    "message": "I don't download files or start downloads."
+  },
+  "refuse_file_input": {
+    "message": "I can't pick files from your computer."
+  },
+  "refuse_unknown_submit": {
+    "message": "I can't tell what this button will do, so I stop here."
+  },
+  "ask_site": {
+    "message": "Let Sora act on this site?"
+  },
+  "card_send": {
+    "message": "Check this message before it is sent."
+  },
+  "card_irreversible": {
+    "message": "This action cannot be undone."
+  },
+  "card_navigate": {
+    "message": "Sora will open another site. Continue?"
+  }
+}

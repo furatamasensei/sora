@@ -1,0 +1,96 @@
+/*
+ * The panel's design tokens, mirroring app/lib/app/theme.dart: seed #8E7CC3 (Material 3), Inter,
+ * radius 20 cards and stadium chips, a 4-pt spacing scale, and the same AMOLED black dark page.
+ * Every colour, radius, space and font size in panel.css is one of these variables; the literal
+ * values live here and nowhere else.
+ */
+:root {
+  color-scheme: light dark;
+
+  --font-ui: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-code: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --radius-card: 20px;
+  --radius-dialog: 28px;
+  --radius-field: 20px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.625rem;
+
+  --target: 48px;
+
+  /* Light scheme, Material 3 roles of the lavender seed. */
+  --bg: #FEF7FF;
+  --surface-high: #ECE6F0;
+  --surface-highest: #E6E0E9;
+  --on-surface: #1D1B20;
+  --on-surface-variant: #49454F;
+  --outline: #79747E;
+  --outline-variant: #CAC4D0;
+  --divider: #E3DCE8;
+  --primary: #66538B;
+  --on-primary: #FFFFFF;
+  --primary-container: #E9DDFF;
+  --on-primary-container: #21005D;
+  --secondary-container: #E8DEF8;
+  --on-secondary-container: #1D192B;
+  --error: #B3261E;
+  --on-error: #FFFFFF;
+  --error-container: #F9DEDC;
+  --on-error-container: #410E0B;
+
+  /* Verdict colours: always paired with an icon and a word, never the only signal. */
+  --ok-bg: #DFF0D6;
+  --ok-fg: #1E3B12;
+  --caution-bg: #FCEFD3;
+  --caution-fg: #46340A;
+  --danger-bg: #F9DEDC;
+  --danger-fg: #410E0B;
+
+  /* A QR is always dark on white, whatever the theme, so the phone's camera reads it. */
+  --qr-dark: #000000;
+  --qr-light: #FFFFFF;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface-high: #2B2930;
+    --surface-highest: #36343B;
+    --on-surface: #E6E0E9;
+    --on-surface-variant: #CAC4D0;
+    --outline: #938F99;
+    --outline-variant: #49454F;
+    --divider: #2B2930;
+    --primary: #D0BCFF;
+    --on-primary: #381E72;
+    --primary-container: #4F378B;
+    --on-primary-container: #EADDFF;
+    --secondary-container: #4A4458;
+    --on-secondary-container: #E8DEF8;
+    --error: #F2B8B5;
+    --on-error: #601410;
+    --error-container: #8C1D18;
+    --on-error-container: #F9DEDC;
+
+    --ok-bg: #263B21;
+    --ok-fg: #CFEBC2;
+    --caution-bg: #3E331B;
+    --caution-fg: #F3E1B4;
+    --danger-bg: #48201D;
+    --danger-fg: #F9DEDC;
+  }
+}

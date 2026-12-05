@@ -1,0 +1,234 @@
+{
+  "appName": {
+    "message": "Sora"
+  },
+  "signInTitle": {
+    "message": "Masuk dengan ponsel"
+  },
+  "signInIntro": {
+    "message": "Buka aplikasi Sora di ponsel, pilih Pindai kode, lalu arahkan kamera ke kode di bawah ini."
+  },
+  "signInCodeLabel": {
+    "message": "Kode masuk Sora"
+  },
+  "signInMakingCode": {
+    "message": "Membuat kode…"
+  },
+  "signInWaiting": {
+    "message": "Menunggu persetujuan dari ponsel…"
+  },
+  "signInExpired": {
+    "message": "Kodenya sudah habis. Aku buatkan kode baru."
+  },
+  "signInFailed": {
+    "message": "Aku belum bisa menghubungi Sora. Periksa koneksi internet, lalu coba lagi."
+  },
+  "signInRetry": {
+    "message": "Coba lagi"
+  },
+  "signInNoQr": {
+    "message": "Kodenya tidak bisa ditampilkan sebagai gambar. Kode di bawah ini masih bisa dipakai."
+  },
+  "signOut": {
+    "message": "Keluar"
+  },
+  "signedOutNotice": {
+    "message": "Sesi kamu sudah berakhir. Masuk lagi ya."
+  },
+  "chatEmptyTitle": {
+    "message": "Tanya apa saja tentang halaman ini"
+  },
+  "chatEmptyBody": {
+    "message": "Contoh: \"ringkas halaman ini\" atau \"apa syarat pengembaliannya?\""
+  },
+  "inputLabel": {
+    "message": "Pertanyaan untuk Sora"
+  },
+  "inputPlaceholder": {
+    "message": "Tulis pertanyaan…"
+  },
+  "send": {
+    "message": "Kirim"
+  },
+  "stop": {
+    "message": "Berhenti"
+  },
+  "thinking": {
+    "message": "Sora sedang membaca halaman…"
+  },
+  "verdictLabel": {
+    "message": "Keamanan halaman"
+  },
+  "verdictSafe": {
+    "message": "Aman"
+  },
+  "verdictCaution": {
+    "message": "Waspada"
+  },
+  "verdictSuspicious": {
+    "message": "Mencurigakan"
+  },
+  "errorGeneric": {
+    "message": "Ada yang tidak beres. Coba lagi sebentar."
+  },
+  "errorUnreachable": {
+    "message": "Sora sedang tidak bisa dihubungi. Periksa koneksi internet, lalu coba lagi."
+  },
+  "quotaExceeded": {
+    "message": "Kuota harianmu sudah habis. Coba lagi besok ya."
+  },
+  "subscriptionInactive": {
+    "message": "Langgananmu sedang tidak aktif. Perpanjang dulu di aplikasi Sora."
+  },
+  "siteAskTitle": {
+    "message": "Izinkan Sora bertindak di $SITUS$?",
+    "placeholders": {
+      "situs": {
+        "content": "$1"
+      }
+    }
+  },
+  "siteAllow": {
+    "message": "Izinkan"
+  },
+  "siteDeny": {
+    "message": "Jangan"
+  },
+  "cardSendTitle": {
+    "message": "Kirim pesan ini?"
+  },
+  "cardIrreversibleTitle": {
+    "message": "Lanjutkan tindakan ini?"
+  },
+  "cardNavigateTitle": {
+    "message": "Buka situs lain?"
+  },
+  "cardOrigin": {
+    "message": "Situs"
+  },
+  "cardRecipient": {
+    "message": "Kepada"
+  },
+  "cardSubject": {
+    "message": "Perihal"
+  },
+  "cardText": {
+    "message": "Isi pesan"
+  },
+  "cardDestination": {
+    "message": "Tujuan"
+  },
+  "confirm": {
+    "message": "Konfirmasi"
+  },
+  "cancel": {
+    "message": "Batal"
+  },
+  "close": {
+    "message": "Tutup"
+  },
+  "cardExpiresIn": {
+    "message": "Berlaku $DETIK$ detik lagi.",
+    "placeholders": {
+      "detik": {
+        "content": "$1"
+      }
+    }
+  },
+  "cardVoid": {
+    "message": "Halaman berubah sebelum kamu konfirmasi, jadi aku batalkan. Minta aku menyiapkannya lagi."
+  },
+  "scan_hidden_instruction": {
+    "message": "Ada teks tersembunyi yang menyuruh AI melakukan sesuatu."
+  },
+  "scan_visible_instruction": {
+    "message": "Halaman ini berisi kalimat yang menyuruh AI melakukan sesuatu."
+  },
+  "scan_attr_instruction": {
+    "message": "Ada perintah tersembunyi di keterangan gambar, judul, atau komentar halaman."
+  },
+  "scan_invisible_chars": {
+    "message": "Ada huruf tak terlihat yang bisa menyembunyikan perintah."
+  },
+  "scan_hidden_large": {
+    "message": "Ada banyak teks tersembunyi di halaman ini."
+  },
+  "scan_js_link": {
+    "message": "Ada tautan yang menjalankan kode, bukan membuka halaman."
+  },
+  "scan_form_cross_origin": {
+    "message": "Formulir berisi data rahasia dikirim ke situs lain."
+  },
+  "scan_login_frame": {
+    "message": "Ada formulir login dari situs lain di dalam halaman ini."
+  },
+  "scan_http_secret": {
+    "message": "Halaman ini tidak memakai koneksi aman padahal meminta data rahasia."
+  },
+  "scan_host_ip": {
+    "message": "Alamat situs ini berupa angka, bukan nama situs yang biasa."
+  },
+  "scan_host_lookalike": {
+    "message": "Nama situs ini mirip situs lain yang mungkin tidak asli."
+  },
+  "scan_link_mismatch": {
+    "message": "Ada tautan yang menampilkan alamat berbeda dari tujuan sebenarnya."
+  },
+  "scan_overlay_trap": {
+    "message": "Ada lapisan tak terlihat di atas halaman yang bisa membelokkan klik."
+  },
+  "scan_meta_refresh": {
+    "message": "Halaman ini akan pindah sendiri ke situs lain."
+  },
+  "scan_auto_download": {
+    "message": "Halaman ini menawarkan unduhan berkas yang bisa berbahaya."
+  },
+  "scan_many_hidden_inputs": {
+    "message": "Formulir ini punya banyak kolom tersembunyi."
+  },
+  "refuse_suspicious": {
+    "message": "Halaman ini belum bisa kupastikan aman, jadi aku hanya membaca dan tidak menekan atau mengisi apa pun."
+  },
+  "refuse_secret": {
+    "message": "Aku tidak pernah mengisi kata sandi, nomor kartu, atau kode rahasia."
+  },
+  "refuse_payment": {
+    "message": "Bagian pembayaran kamu yang lanjutkan, ya. Aku tidak menekan tombol bayar."
+  },
+  "refuse_send_needs_card": {
+    "message": "Aku perlu kamu memeriksa dulu isi pesannya sebelum dikirim."
+  },
+  "refuse_site_not_allowed": {
+    "message": "Kamu belum mengizinkan aku bertindak di situs ini."
+  },
+  "refuse_task_limit": {
+    "message": "Sudah cukup banyak langkah. Mau lanjut lagi?"
+  },
+  "refuse_busy": {
+    "message": "Aku lagi mengerjakan tugas lain di browser."
+  },
+  "refuse_internal_page": {
+    "message": "Halaman pengaturan browser dan berkas di komputer tidak bisa kubaca."
+  },
+  "refuse_download": {
+    "message": "Aku tidak mengunduh berkas atau menjalankan unduhan."
+  },
+  "refuse_file_input": {
+    "message": "Aku tidak bisa memilih berkas dari komputer kamu."
+  },
+  "refuse_unknown_submit": {
+    "message": "Aku nggak bisa memastikan tombol ini akan melakukan apa, jadi aku berhenti di sini."
+  },
+  "ask_site": {
+    "message": "Izinkan Sora bertindak di situs ini?"
+  },
+  "card_send": {
+    "message": "Periksa dulu pesan ini sebelum dikirim."
+  },
+  "card_irreversible": {
+    "message": "Tindakan ini tidak bisa dibatalkan."
+  },
+  "card_navigate": {
+    "message": "Sora akan membuka situs lain. Lanjut?"
+  }
+}
