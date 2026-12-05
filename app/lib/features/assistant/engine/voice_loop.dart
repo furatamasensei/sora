@@ -13,7 +13,10 @@ import 'package:sora/core/network/api_client.dart';
 import 'package:sora/features/chat/data/chat_event.dart';
 import 'package:sora/features/chat/data/chat_transport.dart';
 
+import 'package:sora/core/platform.dart';
+
 import 'audio_io.dart';
+import 'lan_claim.dart';
 import 'live_client.dart';
 import 'live_events.dart';
 import 'vad.dart';
@@ -496,8 +499,12 @@ class VoiceLoop extends ChangeNotifier {
   String? _echoOf;
   Utterance? _pendingCut;
   double _lastBackground = 0;
+  /// The mic's adapted noise floor when the last utterance ended (the LAN claim's clarity baseline).
+  double _lastNoise = 0;
   int _heardId = 0, _bargeChecked = 0;
   SpeakerStream? _out;
+  /// The owner's other brains on the LAN: only the nearest answers one "hai sora" (core/src/claim.rs).
+  LanClaim? _lan;
   Timer? _ticker;
   String? _liveListen;
 
@@ -508,6 +515,7 @@ class VoiceLoop extends ChangeNotifier {
     _running = true;
     _log('🎙 Sora siap');
     unawaited(_loadModel());
+    unawaited(_startLan());
     _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (liveClient.active) return; // the live session reports its own levels
       _view = _view.copyWith(speakLevel: _speaker.level);
@@ -628,9 +636,19 @@ class VoiceLoop extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _ticker?.cancel();
+    _lan?.close();
     unawaited(_closeMic());
     unawaited(_speaker.close());
     super.dispose();
+  }
+
+  Future<void> _startLan() async {
+    try {
+      _lan = await LanClaim.start(isAndroid ? 'hp' : 'laptop');
+    } catch (e) {
+      // the port is taken (another Sora on this machine): this one answers alone
+      _log('klaim LAN tidak jalan: $e');
+    }
   }
 
   Future<void> _loadModel() async {
@@ -689,9 +707,11 @@ class VoiceLoop extends ChangeNotifier {
   }
 
   void _mainFrame(Int16List f) {
+    _lan?.tick();
     final done = _vad.push(f);
     if (done.isEmpty) return;
     _lastBackground = _vad.background;
+    _lastNoise = _vad.noiseFloor;
     _vad = Vad();
     unawaited(_handleUtterance(done.first, cutIn: false));
   }
@@ -730,6 +750,12 @@ class VoiceLoop extends ChangeNotifier {
     final loud = _lastBackground > loudBackground;
     if (loud) {
       _log('suara latar keras (rms ${_lastBackground.toStringAsFixed(0)}): cek suara wajib');
+    }
+    // another of the owner's devices nearer to them takes this sentence (before the owner check, as the hub did)
+    final lan = _lan;
+    if (!trusted && lan != null && await lan.claim(clarity(pcm, _lastNoise), endedMs(u.tailSecs))) {
+      _log('📡 perangkat lain menjawab');
+      return null;
     }
     if (!(awake && !loud && trustedFollowUp(_ownerUntil, now, trusted))) {
       final keep = await _ownerAudio(pcm, followUp: trusted || awake);
@@ -1219,6 +1245,7 @@ class VoiceLoop extends ChangeNotifier {
   void _publish() {
     if (_closed) return;
     _view = _view.copyWith(
+      lanPeers: _lan?.devices() ?? const [],
       listen: _listen(),
       micSpeaking: _busy ? _bargeVad.speaking : _vad.speaking,
       voice: _vp?.threshold ?? -1,

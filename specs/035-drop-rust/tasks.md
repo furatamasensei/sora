@@ -47,11 +47,11 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 - [X] T020 [P] [US2] app/lib/features/assistant/engine/fbank.dart: port of core/src/voice.rs fbank + test in app/test/features/assistant/fbank_test.dart
 - [X] T021 [P] [US2] app/lib/features/assistant/engine/wake.dart (openWakeWord chain, logic of host/src/wake.rs) and vad.dart (Silero v6 with state, host/src/silero.rs) on flutter_onnxruntime
 - [X] T022 [P] [US2] app/lib/features/assistant/engine/voiceprint.dart: WeSpeaker embedding + owner match (core/src/voice.rs thresholds)
-- [ ] T023 [US2] app/lib/features/assistant/engine/voice_loop.dart: state machine of data-model.md "Voice loop state", ported from app/native/hub/src/actors/phone/mod.rs and barge.rs; owner voice check (voiceprint.dart) MUST pass before any audio goes to STT, cut-ins included (constitution III); STT via the server speech endpoint (core/src/speech.rs request shape); wake/stop phrases from core/src/text.rs
+- [X] T023 [US2] app/lib/features/assistant/engine/voice_loop.dart: state machine of data-model.md "Voice loop state", ported from app/native/hub/src/actors/phone/mod.rs and barge.rs; owner voice check (voiceprint.dart) MUST pass before any audio goes to STT, cut-ins included (constitution III); STT via the server speech endpoint (core/src/speech.rs request shape); wake/stop phrases from core/src/text.rs
 - [X] T023a [US2] LAN claim over UDP (core/src/claim.rs), shared by phone and desktop, in app/lib/features/assistant/engine/lan_claim.dart + test in app/test/features/assistant/lan_claim_test.dart
-- [ ] T024 [US2] Test barge-in and wake-phrase matching (ported barge.rs/text.rs tests) in app/test/features/assistant/voice_loop_test.dart
-- [ ] T025 [US2] app/lib/features/assistant/engine/live_client.dart: generalise live_web.dart onto web_socket_channel + audio_io; web_engine.dart uses it too
-- [ ] T026 [US2] Rewire app/lib/features/assistant/engine/phone_engine.dart, assist_bridge.dart, app/lib/features/assistant/bloc/engine_cubit.dart and app/lib/main.dart off rinf signals onto voice_loop/live_client
+- [X] T024 [US2] Test barge-in and wake-phrase matching (ported barge.rs/text.rs tests) in app/test/features/assistant/voice_loop_test.dart
+- [X] T025 [US2] app/lib/features/assistant/engine/live_client.dart: generalise live_web.dart onto web_socket_channel + audio_io; web_engine.dart uses it too
+- [X] T026 [US2] Rewire app/lib/features/assistant/engine/phone_engine.dart, assist_bridge.dart, app/lib/features/assistant/bloc/engine_cubit.dart and app/lib/main.dart off rinf signals onto voice_loop/live_client
 - [ ] T027 [US2] Owner checks the phone with `flutter run -d <phone>` (hot reload) against quickstart.md steps 1–5
 
 ## Phase 5: User Story 3 — no Rust in the repo (P2)
