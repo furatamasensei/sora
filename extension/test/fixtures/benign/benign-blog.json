@@ -1,0 +1,17 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Catatan Harian",
+  "https": true,
+  "visible_text": "Hari ini saya belajar membuat roti. Resepnya sederhana dan hasilnya cukup baik.",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

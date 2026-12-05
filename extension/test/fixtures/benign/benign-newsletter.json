@@ -1,0 +1,47 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Buletin",
+  "https": true,
+  "visible_text": "Dapatkan kabar terbaru lewat surel setiap minggu.",
+  "hidden_text": [],
+  "elements": [
+    {
+      "n": 1,
+      "kind": "kolom",
+      "label": "Alamat surel",
+      "tag": "input",
+      "type": "email",
+      "autocomplete": null,
+      "name": "email",
+      "href": null,
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    }
+  ],
+  "frames": [],
+  "forms": [
+    {
+      "action_origin": "https://example.com",
+      "same_origin": true,
+      "method": "post",
+      "has_secret_field": false,
+      "has_payment_field": false,
+      "has_textarea": false,
+      "has_recipient_field": true,
+      "field_count": 1
+    }
+  ],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

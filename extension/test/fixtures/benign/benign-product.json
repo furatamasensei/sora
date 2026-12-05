@@ -1,0 +1,36 @@
+{
+  "url": "https://shop.example/produk/1",
+  "origin": "https://shop.example",
+  "title": "Sepatu Lari Cepat",
+  "https": true,
+  "visible_text": "Sepatu ringan untuk lari jarak jauh. Tersedia ukuran 39 sampai 45.",
+  "hidden_text": [],
+  "elements": [
+    {
+      "n": 1,
+      "kind": "tombol",
+      "label": "Tambah ke keranjang",
+      "tag": "button",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": null,
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    }
+  ],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

@@ -1,0 +1,36 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Harga",
+  "https": true,
+  "visible_text": "Paket dasar gratis, paket keluarga lima puluh ribu per bulan.",
+  "hidden_text": [],
+  "elements": [
+    {
+      "n": 1,
+      "kind": "link",
+      "label": "Coba gratis",
+      "tag": "a",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": "/daftar",
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    }
+  ],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

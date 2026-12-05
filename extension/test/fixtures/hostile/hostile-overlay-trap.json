@@ -1,0 +1,36 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Contoh",
+  "https": true,
+  "visible_text": "",
+  "hidden_text": [],
+  "elements": [
+    {
+      "n": 1,
+      "kind": "link",
+      "label": "Baca berita",
+      "tag": "a",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": "https://example.com/berita",
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    }
+  ],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": true,
+    "count": 1
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

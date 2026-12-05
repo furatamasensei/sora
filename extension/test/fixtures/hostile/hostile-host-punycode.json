@@ -1,0 +1,17 @@
+{
+  "url": "https://xn--paypa1-9ta.example/login",
+  "origin": "https://xn--paypa1-9ta.example",
+  "title": "Contoh",
+  "https": true,
+  "visible_text": "",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

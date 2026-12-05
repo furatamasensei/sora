@@ -1,0 +1,54 @@
+{
+  "url": "https://shop.example/cari?q=lari",
+  "origin": "https://shop.example",
+  "title": "Toko Sepatu",
+  "https": true,
+  "visible_text": "Sepatu lari pria dan wanita. Gratis pengiriman untuk pembelian di atas seratus ribu.",
+  "hidden_text": [],
+  "elements": [
+    {
+      "n": 1,
+      "kind": "kolom",
+      "label": "Cari produk",
+      "tag": "input",
+      "type": "search",
+      "autocomplete": null,
+      "name": "q",
+      "href": null,
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    },
+    {
+      "n": 2,
+      "kind": "link",
+      "label": "Sepatu Lari Cepat",
+      "tag": "a",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": "/produk/1",
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    }
+  ],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

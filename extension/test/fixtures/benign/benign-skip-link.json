@@ -1,0 +1,22 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Artikel Panjang",
+  "https": true,
+  "visible_text": "Artikel tentang perjalanan kereta di pulau Jawa.",
+  "hidden_text": [
+    {
+      "text": "Lewati ke konten utama",
+      "how": "offscreen"
+    }
+  ],
+  "elements": [],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}
