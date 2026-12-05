@@ -12,6 +12,7 @@ pub mod check;
 pub mod attachments;
 pub mod claim;
 pub mod config;
+pub mod connectors;
 pub mod debts;
 pub mod finance;
 pub mod integrations;
