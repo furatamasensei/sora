@@ -10,8 +10,8 @@ Server: `../sorarin/server/src/http/handlers/chat.rs`. Today's body `{text, hist
   "text": "pasang alarm jam 6",
   "history": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}],
   "tz": 420,
-  "device_tools": ["pasang_alarm", "telepon", "kirim_pesan", "putar_musik", "navigasi", "lokasi",
-                   "lihat_kamera", "ambil_foto", "lihat_layar", "browser"],
+  "device_tools": [{"type": "function", "function": {"name": "pasang_alarm", "description": "...",
+                    "parameters": {"type": "object", "properties": {"jam": {"type": "string"}}}}}],
   "resume": {
     "call": {"id": "call_1", "name": "pasang_alarm", "args": {"jam": "06:00"}},
     "result": {"text": "alarm dipasang 06:00"}
@@ -19,8 +19,10 @@ Server: `../sorarin/server/src/http/handlers/chat.rs`. Today's body `{text, hist
 }
 ```
 
-- `device_tools`: names only. Schemas live on the server (one copy). Unknown names are ignored. Missing or empty →
-  no device tool is offered (web and old builds).
+- `device_tools`: OpenAI function specs of the tools this device runs. Their one copy is the app's own tool code
+  (`PhoneTools.specs`, desktop tools), so device code stays on the device. Limits: ≤ 24 tools, ≤ 24 KB JSON
+  total, names `^[a-z_]{1,40}$`, a name equal to a server tool → `400 invalid_chat`. Missing or empty → no device tool
+  (web and old builds).
 - `resume`: present only on the request that answers a `device_call`. The server rebuilds
   `system, history, user(text), assistant(tool_call=call), tool(result)` and continues the loop. `call.name` must be
   in `device_tools`, else `400 invalid_chat`.

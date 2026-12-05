@@ -6,7 +6,7 @@ No stored data changes. All stores are already on the server; the app's caches a
 
 | Entity | Fields | Rules |
 |-|-|-|
-| DeviceTools | `device_tools: [name]` | names only; server owns schemas; unknown ignored |
+| DeviceTools | `device_tools: [function spec]` | ≤ 24 specs, ≤ 24 KB, name `^[a-z_]{1,40}$`, no clash with server tools |
 | DeviceCall (event) | `call.id`, `call.name`, `call.args` | last event of a turn; server keeps nothing |
 | Resume (request) | `call` (echoed), `result.text`, `result.image?` | `call.name` ∈ `device_tools`; text ≤ 6000; image ≤ 1.5 MB |
 
