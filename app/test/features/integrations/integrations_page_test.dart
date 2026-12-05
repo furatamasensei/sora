@@ -69,11 +69,11 @@ void main() {
       size: const Size(360, 1600),
     );
 
-    expect(find.widgetWithText(AppBar, 'Integrasi'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Plugin'), findsOneWidget);
     for (final name in ['Google Calendar', 'Google Sheets', 'Google Docs', 'Google Drive', 'Gmail']) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
-    expect(find.text('Terpasang'), findsOneWidget);
+    expect(find.text('Terpasang'), findsNWidgets(2), reason: 'the Installed heading and the state of Calendar');
     expect(find.text('Perlu disambungkan ulang'), findsOneWidget);
     expect(find.text('Pasang'), findsNWidgets(3));
     expect(find.text('Sora bisa mengirim email atas namamu. Tidak bisa membaca emailmu.'), findsOneWidget);
@@ -81,21 +81,19 @@ void main() {
     expect(t.takeException(), isNull, reason: 'no overflow at 360 dp');
   });
 
-  testWidgets('a summary counts the connected tools, then splits connected from available', (t) async {
+  testWidgets('the installed tools come first, then the recommended ones', (t) async {
     await pumpMarket(t, tools: allTools(installed: {'calendar': true, 'gmail': true}), size: const Size(360, 1600));
 
-    expect(find.text('2 dari 5 alat terhubung'), findsOneWidget);
-    final connected = t.getTopLeft(find.text('Terhubung')).dy;
-    final available = t.getTopLeft(find.text('Tersedia')).dy;
+    final connected = t.getTopLeft(find.text('Terpasang').first).dy;
+    final available = t.getTopLeft(find.text('Rekomendasi')).dy;
     expect(t.getTopLeft(find.text('Google Calendar')).dy, inExclusiveRange(connected, available));
     expect(t.getTopLeft(find.text('Google Sheets')).dy, greaterThan(available));
   });
 
-  testWidgets('with nothing installed there is no empty Connected section', (t) async {
+  testWidgets('with nothing installed there is no empty Installed section', (t) async {
     await pumpMarket(t, tools: allTools());
-    expect(find.text('0 dari 5 alat terhubung'), findsOneWidget);
-    expect(find.text('Terhubung'), findsNothing);
-    expect(find.text('Tersedia'), findsOneWidget);
+    expect(find.text('Terpasang'), findsNothing);
+    expect(find.text('Rekomendasi'), findsOneWidget);
   });
 
   testWidgets('a tool needing reconnection gets a banner at the top that opens it', (t) async {
@@ -125,13 +123,18 @@ void main() {
     m.server.tools['drive'] = {...m.server.tools['drive']!, 'installed': true};
     await t.fling(find.byType(ToolTile).first, const Offset(0, 400), 1000);
     await t.pumpAndSettle();
-    expect(find.text('1 dari 5 alat terhubung'), findsOneWidget);
+    expect(find.text('Terpasang'), findsNWidgets(2), reason: 'Drive is listed as installed now');
   });
 
   testWidgets('large text at 360 dp does not overflow', (t) async {
     await pumpMarket(t, tools: allTools(installed: {'sheets': true}), scale: 1.6);
     expect(find.byType(ToolTile), findsWidgets);
-    await t.scrollUntilVisible(find.text('Gmail'), 200);
+    // the list, not the search field's own scrollable
+    await t.scrollUntilVisible(
+      find.text('Gmail'),
+      200,
+      scrollable: pluginsList,
+    );
     expect(find.text('Gmail'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
@@ -146,7 +149,7 @@ void main() {
 
   testWidgets('when the server is unreachable the page says so and can try again', (t) async {
     await pumpMarket(t, tools: allTools(), fail: true);
-    expect(find.text('Integrasinya belum bisa dimuat.'), findsOneWidget);
+    expect(find.text('Plugin-nya belum bisa dimuat.'), findsOneWidget);
     expect(find.text('Coba lagi'), findsOneWidget);
     expect(find.byType(ToolTile), findsNothing);
   });

@@ -74,6 +74,7 @@ class IntegrationCard extends StatelessWidget {
             children: [
               icon,
               Expanded(
+                flex: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -88,7 +89,15 @@ class IntegrationCard extends StatelessWidget {
                   ],
                 ),
               ),
-              state ?? FilledButton.tonal(onPressed: onTap, child: Text(context.l10n.integrationsStateInstall)),
+              // very large text shrinks the button or state into its share instead of pushing past the card
+              Flexible(
+                flex: 2,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: state ?? FilledButton.tonal(onPressed: onTap, child: Text(context.l10n.integrationsStateInstall)),
+                ),
+              ),
             ],
           ),
         ),

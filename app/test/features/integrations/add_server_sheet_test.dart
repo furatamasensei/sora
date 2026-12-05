@@ -1,3 +1,4 @@
+import 'package:sora/features/integrations/view/add_server_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +11,7 @@ Future<FakeConnectorsSource> openSheet(WidgetTester t, {double scale = 1}) async
   await pumpConnectors(t, source: source, scale: scale);
   // the tile can be built in the list's cache while still below the screen; bring it fully into view before tapping
   final tile = find.text('Tambah server MCP');
-  await t.scrollUntilVisible(tile, 300);
+  await t.scrollUntilVisible(tile, 300, scrollable: pluginsList);
   await t.ensureVisible(tile);
   await t.pumpAndSettle();
   await t.tap(tile);
@@ -30,7 +31,7 @@ void main() {
       );
     // tall enough that the custom group is built once the sheet closes (the list is lazy)
     await pumpConnectors(t, source: source, size: const Size(360, 2400));
-    await t.scrollUntilVisible(find.text('Tambah server MCP'), 300);
+    await t.scrollUntilVisible(find.text('Tambah server MCP'), 300, scrollable: pluginsList);
     await t.tap(find.text('Tambah server MCP'));
     await t.pumpAndSettle();
 
@@ -38,8 +39,8 @@ void main() {
     expect(find.text('Nama (opsional)'), findsOneWidget);
     expect(find.text('Tempel alamat server MCP milikmu. Alamatnya harus diawali https.'), findsOneWidget);
 
-    await t.enterText(find.byType(TextField).at(0), 'https://mcp.contoh.dev');
-    await t.enterText(find.byType(TextField).at(1), 'Serverku');
+    await t.enterText(_field(0), 'https://mcp.contoh.dev');
+    await t.enterText(_field(1), 'Serverku');
     await t.tap(find.widgetWithText(FilledButton, 'Tambah'));
     await t.pumpAndSettle();
 
@@ -54,7 +55,7 @@ void main() {
     final source = await openSheet(t);
     source.addError = 'private_address';
 
-    await t.enterText(find.byType(TextField).at(0), 'https://127.0.0.1:3000/mcp');
+    await t.enterText(_field(0), 'https://127.0.0.1:3000/mcp');
     await t.tap(find.widgetWithText(FilledButton, 'Tambah'));
     await t.pumpAndSettle();
 
@@ -83,7 +84,7 @@ void main() {
 
   testWidgets('cancelling closes the sheet without adding anything', (t) async {
     final source = await openSheet(t);
-    await t.enterText(find.byType(TextField).at(0), 'https://mcp.contoh.dev');
+    await t.enterText(_field(0), 'https://mcp.contoh.dev');
 
     await t.tap(find.widgetWithText(TextButton, 'Batal'));
     await t.pumpAndSettle();
@@ -98,3 +99,6 @@ void main() {
     expect(t.takeException(), isNull);
   });
 }
+
+/// The sheet's own fields ([i]: 0 address, 1 name), not the page's search field behind it.
+Finder _field(int i) => find.descendant(of: find.byType(AddServerSheet), matching: find.byType(TextField)).at(i);
