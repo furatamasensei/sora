@@ -29,10 +29,13 @@ Server paths are in the sibling repo `../sorarin` (its own branch `035-device-to
 - [ ] T011 [US1] Activity words for every moved tool in ../sorarin/server/src/http/handlers/chat.rs `activity` and matching keys in app/lib/l10n/native_text.dart
 - [ ] T012 [US1] Port server tests for moved logic (calc, redact, slash, tool dispatch) from core/src/*.rs `#[test]`s to ../sorarin/server/tests/agent_tools_tests.rs
 - [ ] T013 [US1] Open the sorarin PR, merge when green, deploy to production
-- [ ] T014 [US1] Rename app/lib/features/chat/data/chat_transport_web.dart → chat_transport_server.dart; send `device_tools` (per platform list) and handle `device_call` by running the tool and re-posting with `resume`
-- [ ] T015 [US1] Create app/lib/features/assistant/engine/device_tools.dart: maps a device_call to phone_tools/* runners (and later camera/screen/browser), returns `{text, image?}`
-- [ ] T016 [US1] Point createChatTransport on phone and desktop to the server transport; delete app/lib/features/chat/data/chat_transport_rust.dart and Rust parts of chat_bridge.dart; update app/lib/features/chat/bloc/chat_cubit.dart
+- [X] T014 [US1] Rename app/lib/features/chat/data/chat_transport_web.dart → chat_transport_server.dart; send `device_tools` (per platform list) and handle `device_call` by running the tool and re-posting with `resume`
+- [X] T015 [US1] Create app/lib/features/assistant/engine/device_tools.dart: maps a device_call to phone_tools/* runners (and later camera/screen/browser), returns `{text, image?}`
+- [X] T016 [US1] Point createChatTransport on phone and desktop to the server transport; delete app/lib/features/chat/data/chat_transport_rust.dart and Rust parts of chat_bridge.dart; update app/lib/features/chat/bloc/chat_cubit.dart
 - [ ] T017 [US1] Test device_call → resume round-trip with a fake ApiClient in app/test/features/chat/chat_transport_server_test.dart
+- [ ] T017a [US1] Send `surface` (`phone`/`desktop`/`web`) in the `/chat` body from app/lib/features/chat/data/chat_transport_server.dart (server picks the prompt by it)
+- [ ] T017b [US1] Attachments on the phone chat: `/chat` accepts an attachment id (uploaded through the existing server attachments endpoint) and the server reads it like core/src/attachments.rs; app sends it from `ServerChat.send(attachment:)`
+- [ ] T017c [US1] Chat titles: the server names a new talk (cheap model call inside the metered agent) and returns a `title` event; `ServerChat` forwards it as the Rust hub did
 
 ## Phase 4: User Story 2 — phone voice without Rust (P1)
 
