@@ -337,7 +337,7 @@ mod tests {
 
         let big = Srv { reply: json!({"text": "x".repeat(MAX_DATA_CHARS + 5), "is_error": false}), ..Default::default() };
         let out = run(&signed_in(), &big, &t, &json!({})).unwrap();
-        assert!(out.text.ends_with("…[dipotong]") && out.text.chars().count() < MAX_DATA_CHARS + 100);
+        assert!(out.text.ends_with(&format!("…[dipotong]\n{CLOSE}")) && out.text.chars().count() < MAX_DATA_CHARS + 100);
 
         let broken = Srv { status: 409, reply: json!({"error": "needs_reconnect"}), ..Default::default() };
         let err = run(&signed_in(), &broken, &t, &json!({})).unwrap_err();
