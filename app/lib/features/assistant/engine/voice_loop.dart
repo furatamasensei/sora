@@ -20,6 +20,7 @@ import 'audio_io.dart';
 import 'lan_claim.dart';
 import 'live_client.dart';
 import 'speech_prob.dart';
+import 'stt_dump.dart';
 import 'live_events.dart';
 import 'vad.dart';
 import 'voiceprint.dart';
@@ -43,7 +44,9 @@ const loudBackground = 600.0;
 const _wakeWindow = micRate * 3;
 
 /// The speech proxy's models (native/hub/phone.env).
-const _sttModel = 'openai/whisper-large-v3';
+// turbo, not large-v3: on the owner's accented English, large-v3 detected Indonesian and returned a translation;
+// turbo, qwen3-asr, gpt-4o-mini-transcribe and voxtral all wrote the English (2026-12-06). Turbo keeps the wake-word prompt.
+const _sttModel = 'openai/whisper-large-v3-turbo';
 const _ttsModel = 'openai/gpt-audio-mini';
 const _ttsVoice = 'marin';
 
@@ -986,6 +989,7 @@ class VoiceLoop extends ChangeNotifier {
   /// [language]: only when the words are known in advance (the voice setup's lines); left out, Whisper detects it
   /// (forced, it translates speech in another language).
   Future<String> _stt(Int16List pcm, {String? prompt, String? language}) async {
+    final clip = wav(pcm);
     final r = await _api.multipart(
       '/v1/openrouter/audio/transcriptions',
       fields: {
@@ -995,13 +999,16 @@ class VoiceLoop extends ChangeNotifier {
         'prompt': ?prompt,
         'language': ?language,
       },
-      bytes: wav(pcm),
+      bytes: clip,
       filename: 'audio.wav',
     );
     if (!r.ok) throw 'HTTP ${r.status}';
     final v = r.data;
     final text = v is Map ? '${v['text'] ?? ''}'.trim() : '';
-    if (v is Map) _trace('stt bahasa ${v['language']}: $text');
+    if (v is Map) {
+      _trace('stt bahasa ${v['language']}: $text');
+      dumpStt(clip, '${v['language']}: $text');
+    }
     final echo = _echoOf;
     if (echo != null && text.isNotEmpty && said(echo, text)) throw const _Echo();
     return text;
