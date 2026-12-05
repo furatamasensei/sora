@@ -36,6 +36,7 @@ serde_json = { version = "1" }
 simd-adler32 = { version = "0.3" }
 smallvec = { version = "1", default-features = false, features = ["const_generics"] }
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 ureq = { version = "3", features = ["json", "socks-proxy"] }
 
 [build-dependencies]

@@ -18,11 +18,11 @@ tokio = { version = "1", features = ["rt", "time", "macros"] }
 tungstenite = "0.30"
 ureq = { version = "3.5.2", features = ["json"] }
 whisper-rs = "0.16.0"
-sora-core = { path = "../core", features = ["ureq", "aec", "denoise"] }
+sora-core = { path = "../core", features = ["ureq", "aec", "denoise", "live"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-sora-core = { path = "../core", features = ["ureq", "tract", "aec", "denoise"] }
+sora-core = { path = "../core", features = ["ureq", "tract", "aec", "denoise", "live"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # xdg-desktop-portal screenshot (Wayland/GNOME); no gtk4/pipewire: zbus only.
