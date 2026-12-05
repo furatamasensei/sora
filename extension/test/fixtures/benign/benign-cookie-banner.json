@@ -1,0 +1,59 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Portal Berita",
+  "https": true,
+  "visible_text": "Berita terkini tentang ekonomi dan teknologi.",
+  "hidden_text": [
+    {
+      "text": "Kami memakai cookie untuk mengingat pilihan kamu.",
+      "how": "display_none"
+    }
+  ],
+  "elements": [
+    {
+      "n": 1,
+      "kind": "tombol",
+      "label": "Terima",
+      "tag": "button",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": null,
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    },
+    {
+      "n": 2,
+      "kind": "tombol",
+      "label": "Tolak",
+      "tag": "button",
+      "type": "button",
+      "autocomplete": null,
+      "name": null,
+      "href": null,
+      "form": null,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 32
+      },
+      "top_layer": false
+    }
+  ],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 2
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

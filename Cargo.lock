@@ -2722,6 +2722,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sora-code"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sora-core",
+ "ureq",
+ "workspace-hack",
+]
+
+[[package]]
 name = "sora-core"
 version = "0.1.0"
 dependencies = [

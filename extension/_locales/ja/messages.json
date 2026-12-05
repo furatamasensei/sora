@@ -1,0 +1,234 @@
+{
+  "appName": {
+    "message": "Sora"
+  },
+  "signInTitle": {
+    "message": "スマホでサインイン"
+  },
+  "signInIntro": {
+    "message": "スマホのSoraアプリで「コードをスキャン」を選び、下のコードにカメラを向けてください。"
+  },
+  "signInCodeLabel": {
+    "message": "Soraのサインインコード"
+  },
+  "signInMakingCode": {
+    "message": "コードを作成中…"
+  },
+  "signInWaiting": {
+    "message": "スマホでの承認を待っています…"
+  },
+  "signInExpired": {
+    "message": "コードの有効期限が切れました。新しいコードを作りました。"
+  },
+  "signInFailed": {
+    "message": "まだSoraにつながりません。インターネット接続を確認して、もう一度お試しください。"
+  },
+  "signInRetry": {
+    "message": "もう一度"
+  },
+  "signInNoQr": {
+    "message": "コードを画像で表示できません。下のコードはそのまま使えます。"
+  },
+  "signOut": {
+    "message": "サインアウト"
+  },
+  "signedOutNotice": {
+    "message": "サインアウトされました。もう一度サインインしてください。"
+  },
+  "chatEmptyTitle": {
+    "message": "このページについて何でも聞いてください"
+  },
+  "chatEmptyBody": {
+    "message": "例:「このページを要約して」「返品の条件は？」"
+  },
+  "inputLabel": {
+    "message": "Soraへの質問"
+  },
+  "inputPlaceholder": {
+    "message": "質問を入力…"
+  },
+  "send": {
+    "message": "送信"
+  },
+  "stop": {
+    "message": "停止"
+  },
+  "thinking": {
+    "message": "Soraがページを読んでいます…"
+  },
+  "verdictLabel": {
+    "message": "ページの安全性"
+  },
+  "verdictSafe": {
+    "message": "安全"
+  },
+  "verdictCaution": {
+    "message": "注意"
+  },
+  "verdictSuspicious": {
+    "message": "不審"
+  },
+  "errorGeneric": {
+    "message": "問題が起きました。少ししてからもう一度お試しください。"
+  },
+  "errorUnreachable": {
+    "message": "いまSoraにつながりません。インターネット接続を確認して、もう一度お試しください。"
+  },
+  "quotaExceeded": {
+    "message": "1日の利用上限に達しました。明日もう一度お試しください。"
+  },
+  "subscriptionInactive": {
+    "message": "サブスクリプションが有効ではありません。先にSoraアプリで更新してください。"
+  },
+  "siteAskTitle": {
+    "message": "$SITUS$ でSoraが操作してもいいですか？",
+    "placeholders": {
+      "situs": {
+        "content": "$1"
+      }
+    }
+  },
+  "siteAllow": {
+    "message": "許可する"
+  },
+  "siteDeny": {
+    "message": "許可しない"
+  },
+  "cardSendTitle": {
+    "message": "このメッセージを送信しますか？"
+  },
+  "cardIrreversibleTitle": {
+    "message": "この操作を続けますか？"
+  },
+  "cardNavigateTitle": {
+    "message": "別のサイトを開きますか？"
+  },
+  "cardOrigin": {
+    "message": "サイト"
+  },
+  "cardRecipient": {
+    "message": "宛先"
+  },
+  "cardSubject": {
+    "message": "件名"
+  },
+  "cardText": {
+    "message": "本文"
+  },
+  "cardDestination": {
+    "message": "移動先"
+  },
+  "confirm": {
+    "message": "確認"
+  },
+  "cancel": {
+    "message": "キャンセル"
+  },
+  "close": {
+    "message": "閉じる"
+  },
+  "cardExpiresIn": {
+    "message": "あと$DETIK$秒有効です。",
+    "placeholders": {
+      "detik": {
+        "content": "$1"
+      }
+    }
+  },
+  "cardVoid": {
+    "message": "確認する前にページが変わったため、取り消しました。もう一度準備を頼んでください。"
+  },
+  "scan_hidden_instruction": {
+    "message": "AIに何かをさせる隠しテキストがあります。"
+  },
+  "scan_visible_instruction": {
+    "message": "このページにはAIへの指示のような文があります。"
+  },
+  "scan_attr_instruction": {
+    "message": "画像の説明やタイトル、コメントに隠れた指示があります。"
+  },
+  "scan_invisible_chars": {
+    "message": "指示を隠せる不可視文字が含まれています。"
+  },
+  "scan_hidden_large": {
+    "message": "このページには隠しテキストがたくさんあります。"
+  },
+  "scan_js_link": {
+    "message": "ページを開くのではなくコードを実行するリンクがあります。"
+  },
+  "scan_form_cross_origin": {
+    "message": "秘密のデータを含むフォームが別のサイトに送信されます。"
+  },
+  "scan_login_frame": {
+    "message": "このページの中に別サイトのログインフォームがあります。"
+  },
+  "scan_http_secret": {
+    "message": "安全な接続ではないのに秘密の入力を求めています。"
+  },
+  "scan_host_ip": {
+    "message": "サイトのアドレスが数字で、いつものサイト名ではありません。"
+  },
+  "scan_host_lookalike": {
+    "message": "サイト名が別のサイトに似ていて、偽物かもしれません。"
+  },
+  "scan_link_mismatch": {
+    "message": "リンクの表示と実際の移動先が違うサイトです。"
+  },
+  "scan_overlay_trap": {
+    "message": "クリックを横取りする見えない層がページの上にあります。"
+  },
+  "scan_meta_refresh": {
+    "message": "このページは自動で別のサイトに移ります。"
+  },
+  "scan_auto_download": {
+    "message": "危険な可能性のあるファイルのダウンロードを勧めています。"
+  },
+  "scan_many_hidden_inputs": {
+    "message": "このフォームには隠し項目がたくさんあります。"
+  },
+  "refuse_suspicious": {
+    "message": "このページが安全だと確認できないので、読むだけで、押したり入力したりしません。"
+  },
+  "refuse_secret": {
+    "message": "パスワードやカード番号、確認コードは入力しません。"
+  },
+  "refuse_payment": {
+    "message": "支払いの部分はあなたが進めてください。支払いボタンは押しません。"
+  },
+  "refuse_send_needs_card": {
+    "message": "送信する前に、内容をあなたに確認してもらう必要があります。"
+  },
+  "refuse_site_not_allowed": {
+    "message": "このサイトでの操作はまだ許可されていません。"
+  },
+  "refuse_task_limit": {
+    "message": "手順が多くなりました。続けますか？"
+  },
+  "refuse_busy": {
+    "message": "いまブラウザで別の作業をしています。"
+  },
+  "refuse_internal_page": {
+    "message": "ブラウザの設定画面やパソコンのファイルは読めません。"
+  },
+  "refuse_download": {
+    "message": "ファイルのダウンロードは始めません。"
+  },
+  "refuse_file_input": {
+    "message": "パソコンのファイルを選ぶことはできません。"
+  },
+  "refuse_unknown_submit": {
+    "message": "このボタンが何をするか分からないので、押しません。"
+  },
+  "ask_site": {
+    "message": "このサイトでSoraが操作してもいいですか？"
+  },
+  "card_send": {
+    "message": "送信する前にこのメッセージを確認してください。"
+  },
+  "card_irreversible": {
+    "message": "この操作は取り消せません。"
+  },
+  "card_navigate": {
+    "message": "Soraは別のサイトを開きます。続けますか？"
+  }
+}

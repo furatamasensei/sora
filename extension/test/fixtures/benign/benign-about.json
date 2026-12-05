@@ -1,0 +1,17 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Tentang Kami",
+  "https": true,
+  "visible_text": "Kami adalah tim kecil yang membuat alat bantu belajar untuk pelajar.",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

@@ -1,0 +1,24 @@
+{
+  "url": "https://peta.example/?q=jakarta",
+  "origin": "https://peta.example",
+  "title": "Peta",
+  "https": true,
+  "visible_text": "Peta kota Jakarta dengan penanda lokasi taman dan stasiun.",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [
+    {
+      "origin": "https://peta.example",
+      "same_origin": true,
+      "has_form": false,
+      "has_secret_field": false
+    }
+  ],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}

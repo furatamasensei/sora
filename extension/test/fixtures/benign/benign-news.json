@@ -1,0 +1,17 @@
+{
+  "url": "https://example.com/",
+  "origin": "https://example.com",
+  "title": "Berita Pagi",
+  "https": true,
+  "visible_text": "Pemerintah mengumumkan program baru untuk petani. Panen tahun ini meningkat dan harga tetap stabil.",
+  "hidden_text": [],
+  "elements": [],
+  "frames": [],
+  "forms": [],
+  "overlay": {
+    "full_viewport_transparent": false,
+    "count": 0
+  },
+  "meta_refresh": null,
+  "downloads": []
+}
