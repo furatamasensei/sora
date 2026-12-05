@@ -1077,6 +1077,11 @@ class VoiceLoop extends ChangeNotifier {
       return;
     }
     _lastReply = reply;
+    final ui = reply.indexOf('```openui');
+    _trace(
+      'balasan: ${reply.length} huruf, blok ui ${ui < 0 ? "tidak ada" : (reply.indexOf('```', ui + 9) < 0 ? "TIDAK DITUTUP" : "lengkap")}, '
+      '${'Place('.allMatches(reply).length} Place: ${reply.length > 1200 ? '…${reply.substring(reply.length - 1200)}' : reply}',
+    );
     _view = _view.copyWith(reply: reply);
     _publish();
     if (speak && _speakOn && reply.trim().isNotEmpty) await _speak(reply);
@@ -1157,7 +1162,10 @@ class VoiceLoop extends ChangeNotifier {
     final marks = <(int, int)>[];
     var written = 0;
     var heardAll = false;
-    final letters = reply.split('').where(_isAlnum).length;
+    // only the words follow the voice: an openui block (cards) is never said, and counted in it held the text back
+    // until the voice ran out (the hub revealed `shown_now`, the prose); the blocks come with `finishSpoken`
+    final prose = withoutUi(reply).trimRight();
+    final letters = prose.split('').where(_isAlnum).length;
     var last = '';
     final kept = BytesBuilder(copy: false);
     void put(List<int> pcm) {
@@ -1170,10 +1178,10 @@ class VoiceLoop extends ChangeNotifier {
       if (written == 0) return; // the speaker's count is this reply's only once it has audio
       final played = out.playedBytes;
       final share = saidShare(played, written, heardAll, letters);
-      final shown = shownPart(reply, share);
+      final shown = shownPart(prose, share);
       _trace(
         'teks: diputar ${(played / 48000).toStringAsFixed(2)}s / ditulis ${(written / 48000).toStringAsFixed(2)}s '
-        '${heardAll ? "(lengkap)" : ""} bagian ${share.toStringAsFixed(2)} tampil ${shown.length}/${reply.length}',
+        '${heardAll ? "(lengkap)" : ""} bagian ${share.toStringAsFixed(2)} tampil ${shown.length}/${prose.length}',
       );
       if (shown.length > last.length) {
         last = shown;
