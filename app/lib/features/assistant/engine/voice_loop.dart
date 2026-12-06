@@ -229,9 +229,10 @@ bool cutIn(bool replyAudible, bool begunOverReply, int voicedSamples) =>
 bool ownerFollowUpPass(List<double> scores, double threshold) =>
     scores.any((s) => s >= threshold);
 
-/// A follow-up skips the voice check while the owner was verified within [ownerTrust]. Never a cut-in.
-bool trustedFollowUp(DateTime? verifiedUntil, DateTime now, bool cutIn) =>
-    !cutIn && verifiedUntil != null && now.isBefore(verifiedUntil);
+/// A follow-up skips the voice check when it began while the owner was verified (within [ownerTrust]): [began] is
+/// the turn's start, so a long answer is not judged by when it ended. Never a cut-in.
+bool trustedFollowUp(DateTime? verifiedUntil, DateTime began, bool cutIn) =>
+    !cutIn && verifiedUntil != null && began.isBefore(verifiedUntil);
 
 /// The trust once Sora's reply has ended: an owner's turn counts [ownerTrust] from the reply's end.
 DateTime? trustAfterReply(
@@ -844,9 +845,18 @@ class VoiceLoop extends ChangeNotifier {
   /// The parts of the turn in progress already sent to STT (a long talk, cut at breaths), in order.
   final _parts = <Future<String>>[];
 
+  /// When the owner began the turn in progress, and when the one being handled began: trust is judged at a turn's
+  /// start (a 15 s answer begun inside the 20 s trust ended outside it and was checked by voice and dropped).
+  DateTime? _turnStart, _handledBegan;
+
   void _mainFrame(Int16List f) {
     _lan?.tick();
     final pushed = _vad.push(f);
+    if (_vad.speaking) {
+      _turnStart ??= DateTime.now();
+    } else if (pushed.every((u) => u.partial)) {
+      _turnStart = null; // nothing in progress (or a click the VAD dropped): no start to carry to a later turn
+    }
     // the talk lasts as long as the owner speaks: the listen window counts from their last word, not the tap
     final awakeNow = _awakeUntil;
     if (_vad.speaking && awakeNow != null) {
@@ -862,6 +872,8 @@ class VoiceLoop extends ChangeNotifier {
     }
     final done = pushed.where((u) => !u.partial).toList();
     if (done.isEmpty) return;
+    _handledBegan = _turnStart;
+    _turnStart = null;
     _trace('ucapan selesai: ${(done.first.pcm.length / micRate).toStringAsFixed(1)}s');
     _lastBackground = _vad.background;
     _lastNoise = _vad.noiseFloor;
@@ -896,8 +908,10 @@ class VoiceLoop extends ChangeNotifier {
       return null;
     }
     final now = DateTime.now();
+    final began = cutIn ? now : (_handledBegan ?? now);
+    _handledBegan = null;
     final awake = _awakeUntil != null && now.isBefore(_awakeUntil!);
-    final verified = _ownerUntil != null && now.isBefore(_ownerUntil!);
+    final verified = _ownerUntil != null && began.isBefore(_ownerUntil!);
     final trusted = cutIn;
     var pcm = u.pcm;
     _echoOf = null;
@@ -911,7 +925,7 @@ class VoiceLoop extends ChangeNotifier {
       _log('📡 perangkat lain menjawab');
       return null;
     }
-    if (!(awake && !loud && trustedFollowUp(_ownerUntil, now, trusted))) {
+    if (!(awake && !loud && trustedFollowUp(_ownerUntil, began, trusted))) {
       final keep = await _ownerAudio(pcm, followUp: trusted || awake);
       if (keep == null) {
         if (trusted && verified) {

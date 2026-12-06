@@ -203,6 +203,13 @@ void main() {
       );
     });
 
+    test('a long answer begun inside the trust is trusted though it ends after it', () {
+      final until = DateTime(2026, 12, 6, 10);
+      final began = until.subtract(const Duration(seconds: 5));
+      expect(trustedFollowUp(until, began, false), isTrue, reason: 'judged when it began, 15 s before it ended');
+      expect(trustedFollowUp(until, until.add(const Duration(seconds: 1)), false), isFalse);
+    });
+
     test('the owner stays trusted after a long reply, but not after an echo or a closed talk', () {
       final verified = DateTime(2026, 12, 5, 10);
       final end = verified.add(const Duration(seconds: 34));
