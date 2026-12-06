@@ -15,6 +15,7 @@ import '../../../l10n/l10n.dart';
 import '../bloc/integrations_cubit.dart';
 import '../data/integrations_repository.dart';
 import 'tool_texts.dart';
+import 'widgets/plugin_about.dart';
 import 'widgets/sync_offer_sheet.dart';
 import 'widgets/tool_tile.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
@@ -217,6 +218,9 @@ class _DetailView extends StatelessWidget {
                   const SizedBox(height: 20),
                   _CanNever(title: l10n.integrationsNeverTitle, text: l10n.toolNever(tool.id), never: true),
                 ],
+                // what it is for and what to ask, below the promises of what Sora can and never does
+                const SizedBox(height: 24),
+                PluginAbout(id: tool.id),
               ],
             ),
           );

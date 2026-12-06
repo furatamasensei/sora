@@ -43,7 +43,10 @@ void main() {
 
     expect(find.text('Belum terhubung'), findsOneWidget);
     expect(find.text('Setelah dihubungkan, Sora bisa memakai aplikasi ini saat kamu memintanya.'), findsOneWidget);
-    expect(find.text('Belum ada tindakan yang bisa dipakai. Hubungkan dulu untuk melihatnya.'), findsOneWidget);
+    // a catalog app explains itself and what to ask instead of an empty actions note
+    expect(find.text('Belum ada tindakan yang bisa dipakai. Hubungkan dulu untuk melihatnya.'), findsNothing);
+    expect(find.textContaining('Workspace Notion-mu'), findsOneWidget);
+    expect(find.text('Coba tanya Sora'), findsOneWidget);
 
     await t.tap(find.widgetWithText(FilledButton, 'Hubungkan'));
     await t.pumpAndSettle();

@@ -41,4 +41,27 @@ extension IntegrationTexts on AppLocalizations {
     'forms' => integrationsFormsNever,
     _ => '',
   };
+
+  /// A plugin's paragraph and three example requests (Google tools and catalog apps); null for a custom server.
+  (String, List<String>)? pluginAbout(String id) {
+    final (story, asks) = switch (id) {
+      'calendar' => (pluginStoryCalendar, pluginAskCalendar),
+      'sheets' => (pluginStorySheets, pluginAskSheets),
+      'docs' => (pluginStoryDocs, pluginAskDocs),
+      'drive' => (pluginStoryDrive, pluginAskDrive),
+      'gmail' => (pluginStoryGmail, pluginAskGmail),
+      'forms' => (pluginStoryForms, pluginAskForms),
+      'notion' => (pluginStoryNotion, pluginAskNotion),
+      'linear' => (pluginStoryLinear, pluginAskLinear),
+      'monday' => (pluginStoryMonday, pluginAskMonday),
+      'figma' => (pluginStoryFigma, pluginAskFigma),
+      'canva' => (pluginStoryCanva, pluginAskCanva),
+      'vercel' => (pluginStoryVercel, pluginAskVercel),
+      'stripe' => (pluginStoryStripe, pluginAskStripe),
+      'hex' => (pluginStoryHex, pluginAskHex),
+      'amplitude' => (pluginStoryAmplitude, pluginAskAmplitude),
+      _ => ('', ''),
+    };
+    return story.isEmpty ? null : (story, asks.split('\n'));
+  }
 }
