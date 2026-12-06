@@ -150,11 +150,7 @@ class ConnectorsRepository implements ConnectorsSource {
       // no cached copy yet
     }
     try {
-      final items = await list();
-      // the connected ones' actions too, so their pages open whole (the others have none to show)
-      for (final c in items) {
-        if (c.state == ConnectorState.connected) await detail(c.id);
-      }
+      await list();
     } on ConnectorsException {
       // offline: the page loads it again when it opens
     }

@@ -4,13 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/widgets/dialogs.dart';
-import '../../../core/widgets/group_card.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
-import '../../todo/view/widgets/info_chip.dart';
 import '../bloc/connectors_cubit.dart';
 import '../data/connectors_repository.dart';
-import 'tool_texts.dart';
 import 'widgets/connector_tile.dart';
 import 'widgets/plugin_about.dart';
 
@@ -177,7 +174,6 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
             return Center(child: Text(l10n.errorNotFound));
           }
           final busy = s.pendingId == connector.id;
-          final actions = _detail?.actions ?? const <ConnectorAction>[];
           final canConnect = connector.state != ConnectorState.connected;
           final connected = connector.state != ConnectorState.available;
           return Readable(
@@ -243,16 +239,6 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
                     ),
                   ),
                 ],
-                if (connected) ...[
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton(
-                      onPressed: busy ? null : () => _disconnect(connector),
-                      child: Text(l10n.connectorsDisconnect),
-                    ),
-                  ),
-                ],
                 if (s.error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -261,48 +247,23 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
                       style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.error),
                     ),
                   ),
-                const Divider(height: 32),
-                // a catalog app explains itself above; only a custom server with no actions yet says so
-                if (actions.isEmpty && l10n.pluginAbout(connector.id) == null)
-                  Text(
-                    l10n.connectorsActionsEmpty,
-                    style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                  )
-                else if (actions.isNotEmpty)
-                  GroupCard(
-                    label: l10n.connectorsActionsLabel,
-                    children: [for (final action in actions) _ActionRow(action: action)],
-                  ),
-                // what it is for and what to ask: first on an app not connected yet, under its actions once it is
+                const SizedBox(height: 8),
+                // what it is for and what to ask; the server's tool list stays out of sight (nothing a user needs)
                 PluginAbout(id: connector.id),
+                // leaving is quiet, at the end
+                if (connected)
+                  Center(
+                    child: TextButton(
+                      onPressed: busy ? null : () => _disconnect(connector),
+                      style: TextButton.styleFrom(foregroundColor: t.colorScheme.error),
+                      child: Text(l10n.connectorsDisconnect),
+                    ),
+                  ),
               ],
             ),
           );
         },
       ),
-    );
-  }
-}
-
-/// One action: what it does, and whether it only reads or changes something.
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({required this.action});
-  final ConnectorAction action;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final l10n = context.l10n;
-    final chip = action.readOnly
-        ? InfoChip(icon: TablerIcons.eye, text: l10n.connectorsActionRead)
-        : InfoChip(icon: TablerIcons.pencil, text: l10n.connectorsActionChange, color: t.colorScheme.onSurfaceVariant);
-    final description = action.description;
-    return ListTile(
-      title: Text(action.title ?? action.name),
-      subtitle: description.isEmpty
-          ? null
-          : Text(description, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-      trailing: FittedBox(fit: BoxFit.scaleDown, child: chip),
     );
   }
 }
