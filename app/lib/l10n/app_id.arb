@@ -1117,5 +1117,17 @@
   "libraryShare": "Bagikan",
   "librarySaved": "Tersimpan di galeri",
   "librarySaveFailed": "Gambar gagal disimpan",
-  "libraryImageFailed": "Gambar tidak bisa dimuat"
+  "libraryImageFailed": "Gambar tidak bisa dimuat",
+  "libraryTabPresentasi": "Presentasi",
+  "libraryTabPictures": "Gambar",
+  "libraryDeckSlideCount": "{count, plural, =1{1 slide} other{{count} slide}}",
+  "libraryDecksEmptyTitle": "Belum ada presentasi",
+  "libraryDecksEmptyBody": "Minta Sora membuatnya, misalnya “buatkan deck soal rencana Q1”.",
+  "libraryOpenInSlides": "Buka di Google Slides",
+  "integrationsToolSlides": "Google Slides",
+  "integrationsSlidesDesc": "Sora bisa menyusun deck dari deskripsimu dan membacanya kembali.",
+  "integrationsSlidesCan": "Membuat presentasi dengan isi dan tata letak yang kamu deskripsikan, memberi tautannya, dan membacanya kembali.",
+  "integrationsSlidesNever": "Membuka atau mengubah presentasi yang tidak kamu pilih dan bukan buatan Sora.",
+  "pluginStorySlides": "Ubah deskripsi jadi deck yang selesai. Sora menulis slide, menata letaknya, dan membuat file Google Slides, lalu membaca teksnya lagi saat kamu bertanya isinya.",
+  "pluginAskSlides": "Buatkan deck 8 slide soal rencana Q1\nPitch 5 slide untuk kedai kopi\nApa isi slide 3 deck-ku?"
 }

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/analytics.dart';
 
@@ -132,9 +133,16 @@ class ChatCubit extends Cubit<ChatState> {
       ),
     );
     if (attachment != null) _analytics.event('attachment', {'type': attachment.isImage ? 'image' : _kind(attachment.mime)});
+    _log('kamu', t);
     _bridge.send(t, attachment: attachment);
   }
 
+  /// Debug builds only: the conversation on the floating log panel, one line per turn (never in a release build).
+  static void _log(String who, String text) {
+    if (!kDebugMode) return;
+    final flat = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    debugPrint('chat ▸ $who: ${flat.length > 400 ? '${flat.substring(0, 400)}…' : flat}');
+  }
   /// A file's kind for analytics, never its name.
   static String _kind(String mime) => mime == 'application/pdf' ? 'pdf' : mime.startsWith('audio/') ? 'audio' : 'file';
 
@@ -193,13 +201,19 @@ class ChatCubit extends Cubit<ChatState> {
             ],
           ),
         );
-      case 'mode':
+        if (kDebugMode) {
+          debugPrint('chat ▸ sesi ${e.session}: ${turns.length} pesan tersimpan');
+          for (final t in turns.cast<Map>().toList().reversed.take(6).toList().reversed) {
+            _log(t['role'] == 'user' ? 'kamu' : 'sora', '${t['text'] ?? ''}');
+          }
+        }      case 'mode':
         emit(state.copyWith(voice: e.text == 'voice'));
       case 'title':
         emit(state.copyWith(title: e.text));
       case 'tool':
         // the tool's name only (no arguments)
         _analytics.event('tool_used', {'tool': e.text});
+        if (kDebugMode) debugPrint('chat ▸ tool: ${e.text}');
       case 'user':
         _analytics.event('turn', {'mode': state.voice ? 'voice' : 'text'});
         final m = [...state.messages];
@@ -211,6 +225,8 @@ class ChatCubit extends Cubit<ChatState> {
           m.add(ChatMessage(id: e.id, fromUser: true, text: e.text));
         }
         emit(state.copyWith(session: e.session, messages: m));
+        // a typed message was logged when it was sent; only a voice (or another device's) turn logs here
+        if (i < 0) _log('kamu', e.text);
       case 'start':
         emit(
           state.copyWith(
@@ -228,6 +244,7 @@ class ChatCubit extends Cubit<ChatState> {
         _reply(e.id, (m) => m.copyWith(memories: [...m.memories, e.text]));
       case 'done':
         _analytics.event('reply_done');
+        _log('sora', e.text);
         _reply(
           e.id,
           (m) => m.copyWith(text: e.text.isEmpty ? m.text : e.text, status: ReplyStatus.done, saved: e.turns),
@@ -242,6 +259,7 @@ class ChatCubit extends Cubit<ChatState> {
             ? 'subscription'
             : 'other';
         _analytics.event('reply_failed', {'reason': reason});
+        _log('gagal', e.text);
         _reply(e.id, (m) => m.copyWith(text: e.text, status: ReplyStatus.failed));
     }
   }

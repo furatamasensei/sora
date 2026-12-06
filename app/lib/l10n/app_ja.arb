@@ -1117,5 +1117,17 @@
   "libraryShare": "共有",
   "librarySaved": "ギャラリーに保存しました",
   "librarySaveFailed": "画像を保存できませんでした",
-  "libraryImageFailed": "画像を読み込めませんでした"
+  "libraryImageFailed": "画像を読み込めませんでした",
+  "libraryTabPresentasi": "プレゼン",
+  "libraryTabPictures": "画像",
+  "libraryDeckSlideCount": "{count, plural, =1{1枚のスライド} other{{count}枚のスライド}}",
+  "libraryDecksEmptyTitle": "プレゼンはまだありません",
+  "libraryDecksEmptyBody": "Soraに頼んでみましょう。例:「Q1の計画について8枚のスライドを作って」。",
+  "libraryOpenInSlides": "Google スライドで開く",
+  "integrationsToolSlides": "Google スライド",
+  "integrationsSlidesDesc": "説明からスライドを組み立て、内容を読み返せます。",
+  "integrationsSlidesCan": "説明した内容とレイアウトでプレゼンを作り、リンクを渡し、内容を読み返します。",
+  "integrationsSlidesNever": "あなたが選んだわけでも、Soraが作ったわけでもないプレゼンを開いたり変更したりしません。",
+  "pluginStorySlides": "説明を完成したスライドに。Soraがスライドを書き、レイアウトし、Google スライドのファイルを作ります。あとで内容を聞けば、テキストを読み返して答えます。",
+  "pluginAskSlides": "Q1の計画について8枚のスライドを作って\nカフェの5枚のピッチ資料\nデッキの3枚目には何が書いてある？"
 }

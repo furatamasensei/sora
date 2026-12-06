@@ -387,9 +387,12 @@ class _Row extends StatelessWidget {
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
                     layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
-                    child: waiting && m.activity == 'activity.picture'
-                        // a picture being drawn: the square it will fill, shimmering, no text
-                        ? const KeyedSubtree(key: ValueKey('wait-image'), child: PictureComing())
+                    child: waiting && (m.activity == 'activity.picture' || m.activity == 'activity.slides')
+                        // a picture or a deck being made: the place it will fill, shimmering, no text
+                        ? KeyedSubtree(
+                            key: ValueKey('wait-${m.activity}'),
+                            child: m.activity == 'activity.slides' ? const DeckComing() : const PictureComing(),
+                          )
                         : waiting
                         ? Row(
                             key: ValueKey('wait-${m.activity}'),
@@ -1291,5 +1294,5 @@ String? _integrationOf(String activity) {
   const prefix = 'activity.integration.';
   if (!activity.startsWith(prefix)) return null;
   final id = activity.substring(prefix.length).split('.').first;
-  return const {'calendar', 'sheets', 'docs', 'drive', 'gmail', 'forms'}.contains(id) ? id : null;
+  return const {'calendar', 'sheets', 'docs', 'drive', 'gmail', 'forms', 'slides'}.contains(id) ? id : null;
 }

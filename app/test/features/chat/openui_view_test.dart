@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/chat/openui/openui_view.dart';
 import 'package:sora/features/chat/view/reply_text.dart';
+import 'package:sora/features/library/view/deck_viewer.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
 
 import '../../support/fake_server.dart';
@@ -154,6 +155,61 @@ a = Place("Candi Borobudur", "Magelang", "★ 4,8", null, "https://maps.google.c
     expect(t.getSize(card).width, t.getSize(find.byType(OpenUiView)).width);
   });
 
+  testWidgets('a deck card shows its cover, title and slide count, and opens the slides', (t) async {
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+    final repo = NotesRepository(apiOn(ScriptedServer((_, _, _) => (404, {}))))
+      ..remember('att:1', png)
+      ..remember('att:2', png);
+    await t.pumpWidget(
+      RepositoryProvider<NotesRepository>.value(
+        value: repo,
+        child: MaterialApp(
+          localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
+          home: Scaffold(
+            body: OpenUiView(
+              'root = Deck("Rencana Q1", ["att:1", "att:2"], "https://docs.google.com/presentation/d/abc/edit")',
+              onAction: (_, _) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Rencana Q1'), findsOneWidget);
+    expect(find.text('2 slide'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget, reason: 'the cover');
+    await t.tap(find.text('Rencana Q1'));
+    await t.pumpAndSettle();
+    expect(find.byType(DeckViewer), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget, reason: 'the viewer starts at the first page');
+  });
+
+  testWidgets('a file card shows its name, first lines and opens the file', (t) async {
+    final acts = <(String, String)>[];
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
+        home: Scaffold(
+          body: OpenUiView(
+            'root = File("docs", "Catatan Rapat", "https://docs.google.com/document/d/x/edit", ["Agenda rapat", "1. Anggaran"])',
+            onAction: (k, v) => acts.add((k, v)),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Catatan Rapat'), findsOneWidget);
+    expect(find.text('Agenda rapat'), findsOneWidget);
+    await t.tap(find.text('Catatan Rapat'));
+    expect(acts.single.$1, 'url');
+    expect(acts.single.$2, 'https://docs.google.com/document/d/x/edit');
+  });
   testWidgets('a picture the account stores (att:) draws and opens whole on tap', (t) async {
     final repo = NotesRepository(apiOn(ScriptedServer((_, _, _) => (404, {}))));
     repo.remember(
@@ -167,7 +223,7 @@ a = Place("Candi Borobudur", "Magelang", "★ 4,8", null, "https://maps.google.c
           localizationsDelegates: flutterMaterialDelegates,
           supportedLocales: appLocales,
           locale: const Locale('id'),
-          home: Scaffold(body: OpenUiView('root = Image("att:abc", "Poster ulang tahun")', onAction: (_, _) {})),
+          home: Scaffold(body: SingleChildScrollView(child: OpenUiView('root = Image("att:abc", "Poster ulang tahun")', onAction: (_, _) {}))),
         ),
       ),
     );

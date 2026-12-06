@@ -8,7 +8,7 @@ import 'tool_tile.dart';
 
 /// Asset keys the app ships a logo for; another catalog icon falls back to a Tabler glyph.
 const _logos = {
-  'calendar', 'sheets', 'docs', 'drive', 'forms', 'gmail', // Google's branding assets
+  'calendar', 'sheets', 'docs', 'drive', 'forms', 'slides', 'gmail', // Google's branding assets
   // each service's own app icon (its site's favicon; Linear's apple-touch-icon), 192 px
   'notion', 'linear', 'monday', 'figma', 'canva', 'vercel', 'stripe', 'hex', 'amplitude',
 };

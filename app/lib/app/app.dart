@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import '../core/debug_log.dart';
 import '../core/platform.dart';
 import '../core/widgets/debug_panel.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,6 +54,8 @@ class _SoraAppState extends State<SoraApp> {
     analytics: s.analytics,
   );
   late final EngineCubit _engine = EngineCubit(s.engine);
+  /// Debug builds: every foreground/background change on the floating log.
+  late final _life = kDebugMode ? AppLifecycleListener(onStateChange: (state) => debugLog('app', 'lifecycle: ${state.name}')) : null;
   late final GoRouter _router = appRouter(_app, store: s.store, analytics: s.analytics);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
@@ -92,6 +96,7 @@ class _SoraAppState extends State<SoraApp> {
 
   @override
   void dispose() {
+    _life?.dispose();
     _router.dispose();
     _engine.close();
     _app.close();
@@ -130,7 +135,10 @@ class _SoraAppState extends State<SoraApp> {
       child: BlocListener<EngineCubit, EngineState>(
         listenWhen: (a, b) => (b.view?.signedOut ?? false) && !(a.view?.signedOut ?? false),
         listener: (context, _) => unawaited(_app.sessionRefused()),
-        child: Builder(
+        child: BlocListener<AppCubit, AppState>(
+          listenWhen: (a, b) => a.phase != b.phase || a.profile?.email != b.profile?.email,
+          listener: (context, b) => debugLog('app', 'fase: ${b.phase.name}${b.profile == null ? '' : ' ${b.profile!.email}'}'),
+          child: Builder(
           builder: (context) => MaterialApp.router(
             title: 'Sora',
             debugShowCheckedModeBanner: false,
@@ -156,6 +164,7 @@ class _SoraAppState extends State<SoraApp> {
               ),
             ),
           ),
+        ),
         ),
       ),
     ),

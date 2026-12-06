@@ -33,6 +33,7 @@ import '../features/search/view/search_page.dart';
 import '../features/settings/view/permissions_page.dart';
 import '../features/settings/view/settings_page.dart';
 import '../core/analytics.dart';
+import '../core/debug_log.dart';
 import '../features/subscription/data/play_store.dart';
 import '../features/subscription/view/credits_page.dart';
 import '../features/subscription/view/subscribe_page.dart';
@@ -57,7 +58,7 @@ String? _home(AppPhase p) => switch (p) {
 GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics = const NoAnalytics()}) => GoRouter(
   initialLocation: '/starting',
   // a screen_view per page (Google Analytics on Android)
-  observers: [?analytics.screens],
+  observers: [?analytics.screens, DebugNavObserver()],
   refreshListenable: _StreamListenable(app.stream),
   redirect: (context, state) {
     final at = state.matchedLocation;
