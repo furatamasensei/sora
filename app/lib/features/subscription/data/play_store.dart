@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 /// Play Console product ids, per plan; the server sells the same ids (`PLAY_PRODUCT_*`).
-const storeProductPro = 'sora_bulanan';
+const storeProductPro = 'sora_pro';
 const storeProductMax = 'sora_max';
 const storeProductUltra = 'sora_ultra';
 const storeProducts = {storeProductPro, storeProductMax, storeProductUltra};
