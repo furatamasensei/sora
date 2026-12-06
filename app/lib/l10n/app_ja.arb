@@ -960,8 +960,7 @@
   "serverErrorDailyLimit": "無料の1日の上限に達しました。明日また使えます。",
   "nativeErrorDaily": "無料の1日の上限に達しました。明日また使えます。有料プランならもっと使えます。",
   "nativeErrorDailyRefill": "無料の1日の上限に達しました。{date}にまた使えます。有料プランならもっと使えます。",
-  "planModelApplies": "次にSoraを起動したときから有効です"
-,
+  "planModelApplies": "次にSoraを起動したときから有効です",
   "byokTitle": "自分のAPIキー",
   "byokSettingsSubtitle": "プロバイダーのキーを使い、クォータを消費しません",
   "byokAddKey": "キーを追加",
@@ -991,7 +990,6 @@
   "byokProviderUnknown": "Soraはこのプロバイダーを使いません。",
   "byokCapabilityUnsupported": "このプロバイダーではできません。",
   "byokKeyNeeded": "先にこのプロバイダーのキーを保存してください。",
-  "planModelApplies": "次にSoraを起動したときから有効です",
   "referralTitle": "友達を招待",
   "referralRowSubtitle": "コードをシェアすると、二人とも追加クォータ",
   "referralShareNote": "友達が有料プランを始めるたびに、二人ともこの期間のクォータが+50%になります。1期間につき3人までです。",
@@ -1111,5 +1109,13 @@
   "pluginStoryHex": "データについて普段の言葉で質問できます。SoraがHexのプロジェクトを実行して結果を読み、分析やダッシュボードを、すぐ行動に移せる短い答えにまとめます。",
   "pluginAskHex": "週次売上のプロジェクトを実行して\n今月の解約分析の結果は?\n前四半期にいちばん伸びた地域は?",
   "pluginStoryAmplitude": "プロダクトがどう使われているかがわかります。SoraがAmplitudeのチャート、イベント、コホートを読み、傾向や落ち込み、急増をわかりやすく説明します。",
-  "pluginAskAmplitude": "昨日のDAUは何人?\n前回のリリース後に登録数は減った?\n今月いちばん使われている機能は?"
+  "pluginAskAmplitude": "昨日のDAUは何人?\n前回のリリース後に登録数は減った?\n今月いちばん使われている機能は?",
+  "shellPageLibrary": "ライブラリ",
+  "libraryEmptyTitle": "まだ画像がありません",
+  "libraryEmptyBody": "Soraに頼んでみましょう。例：「誕生日のポスターを作って」。",
+  "libraryDownload": "ギャラリーに保存",
+  "libraryShare": "共有",
+  "librarySaved": "ギャラリーに保存しました",
+  "librarySaveFailed": "画像を保存できませんでした",
+  "libraryImageFailed": "画像を読み込めませんでした"
 }

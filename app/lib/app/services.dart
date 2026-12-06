@@ -15,6 +15,7 @@ import '../features/chat/data/chat_transport.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/integrations/data/connectors_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
+import '../features/library/data/library_repository.dart';
 import '../features/memory/data/memory_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
 import '../features/notes/data/notes_repository.dart';
@@ -39,6 +40,7 @@ class Services {
     required this.automations,
     required this.agenda,
     required this.notes,
+    required this.library,
     required this.memory,
     required this.finance,
     required this.sessions,
@@ -82,6 +84,7 @@ class Services {
       todo: todo,
       agenda: agenda,
       notes: NotesRepository(api),
+      library: LibraryRepository(api),
       memory: MemoryRepository(api),
       finance: finance,
       referral: ReferralRepository(api),
@@ -108,6 +111,7 @@ class Services {
   final AutomationsRepository automations;
   final AgendaRepository agenda;
   final NotesRepository notes;
+  final LibraryRepository library;
   final MemoryRepository memory;
   final FinanceRepository finance;
   final ReferralRepository referral;
