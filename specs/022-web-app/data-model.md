@@ -16,8 +16,9 @@
 | Field | Rule |
 | --- | --- |
 | `text` | trimmed, 1–4000 characters |
-| `history` | at most the last 20 turns are read; every `role` is `user` or `assistant`, every `content` ≤ 4000 characters |
-| `tz` | minutes east of UTC, as the browser knows them (default 0) |
+| `history` | read whole until the talk passes 400k tokens (the app then summarizes the older turns and sends `summary`); every `role` is `user` or `assistant`, every `content` ≤ 4000 characters |
+| `summary` | the older turns as one summary (`/chat/compact`), ≤ 20000 characters, placed where they were |
+| `tz` | seconds east of UTC, as the browser knows them (default 0) |
 
 ## `POST /chat` response (SSE, one body)
 

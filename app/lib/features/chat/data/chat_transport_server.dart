@@ -49,7 +49,15 @@ class ServerChat implements ChatTransport {
 
   /// What this device has said and heard, so the server turn knows the conversation: the server keeps no turn state.
   final _history = <Map<String, String>>[];
-  static const _keepTurns = 20;
+
+  /// A long talk's compaction: the summary of its first [_summarized] turns, sent in their place (the full
+  /// transcript stays in [_history] for the owner and `/sessions`).
+  String _summary = '';
+  int _summarized = 0;
+  bool _compacting = false;
+
+  /// The newest turns a compaction leaves as they are.
+  static const _keepRecent = 6;
 
   /// The conversation's key in `/sessions` (made here, like the hub made it) and when it started, Unix seconds.
   String _session = _newSessionId();
@@ -175,8 +183,8 @@ class ServerChat implements ChatTransport {
           _history
             ..add({'role': 'user', 'content': text})
             ..add({'role': 'assistant', 'content': answered});
-          if (_history.length > _keepTurns) _history.removeRange(0, _history.length - _keepTurns);
           unawaited(_save());
+          if (!_compacting && needsCompact(_summary, _history.skip(_summarized))) unawaited(_compact());
         }
       }
     } on TimeoutException {
@@ -191,7 +199,8 @@ class ServerChat implements ChatTransport {
   /// The turn's body: the same words every round, plus this device's tools and, after a device call, its answer.
   Map<String, Object?> _body(String text, Map<String, Object?> resume, (double, double)? at) => {
     'text': text,
-    'history': _history,
+    'history': _history.sublist(_summarized),
+    if (_summary.isNotEmpty) 'summary': _summary,
     'tz': DateTime.now().timeZoneOffset.inSeconds, // seconds east of UTC, as the server's clock math takes it
     // the server picks Sora's prompt by where she runs
     'surface': isAndroid ? 'phone' : (isDesktop ? 'desktop' : 'web'),
@@ -213,9 +222,35 @@ class ServerChat implements ChatTransport {
         'device': platformName,
         if (_title.isNotEmpty) 'title': _title,
         'turns': [for (final m in _history) {'role': m['role'], 'text': m['content']}],
+        if (_summary.isNotEmpty) ...{'summary': _summary, 'summarized': _summarized},
       },
     })).ok;
     if (ok) _stored = true;
+  }
+
+  /// Background compaction (`/chat/compact`): the summary so far plus the turns before the newest few become one
+  /// summary. The chat goes on meanwhile; a failure leaves the talk as it was and the next turn tries again.
+  Future<void> _compact() async {
+    final api = _api;
+    final upto = _history.length - _keepRecent;
+    if (api == null || upto <= _summarized) return;
+    _compacting = true;
+    final session = _session;
+    try {
+      final r = await api.send(
+        'POST',
+        '/chat/compact',
+        body: {'summary': _summary, 'history': _history.sublist(_summarized, upto), 'tz': DateTime.now().timeZoneOffset.inSeconds},
+        receiveTimeout: const Duration(minutes: 3), // up to 400k tokens read before the first word
+      );
+      final summary = r.ok && r.data is Map ? '${(r.data as Map)['summary'] ?? ''}'.trim() : '';
+      if (summary.isEmpty || session != _session) return; // another talk opened meanwhile
+      _summary = summary;
+      _summarized = upto;
+      unawaited(_save());
+    } finally {
+      _compacting = false;
+    }
   }
 
   /// The least recently active talks past the fiftieth, dropped with a new talk's first save (as the hub did).
@@ -319,6 +354,8 @@ class ServerChat implements ChatTransport {
   @override
   void newSession() {
     _history.clear();
+    _summary = '';
+    _summarized = 0;
     _session = _newSessionId();
     _started = _now();
     _stored = false;
@@ -348,11 +385,20 @@ class ServerChat implements ChatTransport {
         for (final t in turns)
           if (t['role'] == 'user' || t['role'] == 'assistant') {'role': '${t['role']}', 'content': '${t['text'] ?? ''}'},
       ]);
+    _summary = '${talk['summary'] ?? ''}';
+    _summarized = _summary.isEmpty ? 0 : ((talk['summarized'] as num?)?.toInt() ?? 0).clamp(0, _history.length);
     _emit(ChatEvent(kind: 'session', session: id, id: 0, text: '', turns: jsonEncode(turns)));
     final title = '${talk['title'] ?? ''}';
     if (title.isNotEmpty) _emit(ChatEvent(kind: 'title', session: id, id: 0, text: title, turns: ''));
   }
 }
+
+/// Past this many tokens a talk is summarized in the background (the server's `COMPACT_AT`).
+const compactAt = 400000;
+
+/// Whether the talk as sent (summary plus turns since it) passes [compactAt], at ~4 characters a token.
+bool needsCompact(String summary, Iterable<Map<String, String>> turns) =>
+    (summary.length + turns.fold(0, (n, t) => n + (t['content']?.length ?? 0))) ~/ 4 > compactAt;
 
 int _now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
