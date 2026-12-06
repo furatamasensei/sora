@@ -18,3 +18,20 @@ class PictureComing extends StatelessWidget {
     ),
   );
 }
+
+/// The 16:9 place a deck will fill, shimmering while Sora composes it, so the wait looks like the card that follows.
+class DeckComing extends StatelessWidget {
+  const DeckComing({super.key});
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+    aspectRatio: 16 / 9,
+    child: LayoutBuilder(
+      builder: (context, box) => LoadingSkeleton(
+        width: double.infinity,
+        height: box.maxHeight,
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+      ),
+    ),
+  );
+}
