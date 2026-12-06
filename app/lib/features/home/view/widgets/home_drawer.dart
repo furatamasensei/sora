@@ -123,6 +123,13 @@ class HomeDrawer extends StatelessWidget {
                   ],
                 ),
               ),
+              // the archive stays put above the account, not at the end of a history that may be long
+              DrawerTile(
+                icon: TablerIcons.archive,
+                title: context.l10n.chatSessionArchive,
+                selected: _at('/archive'),
+                onTap: () => _go(context, '/archive'),
+              ),
               Divider(height: 16, color: t.dividerColor),
               // the account: the profile page; settings beside it
               Row(

@@ -12,7 +12,7 @@ import '../../../core/layout/window_size.dart';
 import '../../../core/paging.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../l10n/l10n.dart';
-import '../../home/view/widgets/home_drawer.dart' show DrawerTile, openPage;
+import '../../home/view/widgets/home_drawer.dart' show DrawerTile;
 import '../bloc/chat_cubit.dart';
 import '../data/sessions_repository.dart';
 
@@ -144,11 +144,6 @@ class _SessionListState extends State<SessionList> {
     _paged.keepWhere((x) => x.id != s.id);
   }
 
-  void _openArchive() {
-    widget.drawer.hideDrawer();
-    openPage(context, '/archive');
-  }
-
   @override
   Widget build(BuildContext context) {
     final chat = context.read<ChatCubit>();
@@ -159,10 +154,6 @@ class _SessionListState extends State<SessionList> {
     return PagedListView<SessionSummary>(
       paged: _paged,
       leading: widget.leading,
-      trailing: [
-        const SizedBox(height: 8),
-        DrawerTile(icon: TablerIcons.archive, title: l.chatSessionArchive, onTap: _openArchive),
-      ],
       itemBuilder: (context, s, i) {
         final rows = _paged.items;
         final now = DateTime.now();
