@@ -59,43 +59,10 @@ jobs:
     needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    env:
-      # 4 rustc + Gradle's 8 GB heap starved the runner ("lost communication", v1.0.0+6); the heap is now capped at
-      # 2 GB (Build bundle below), so all 4 vCPUs of the public-repo runner compile Rust
-      CARGO_BUILD_JOBS: 4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the previous tag, for the changelog
-      # The Rust hub (libhub.so per ABI, ~60 MB each) only changes with the Rust sources: on a hit, cargo and the disk
-      # clean-up are skipped (~18 of the 35 minutes). The key lists every crate the hub builds from.
-      - id: hub
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: app/build/rinf/jniLibs/release
-          key: hub-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml', 'app/native/hub/**', 'core/**', 'host/**', 'workspace-hack/**', 'vendor/**', '.github/workflows/android-release.yml') }}
-      # the private-repo runner has a 14 GB SSD and this job writes ~15 GB (NDK, Gradle caches, two Rust ABIs:
-      # measured from an empty volume with tools/ci-local); v1.0.0+6/+7 died mid-build ("lost communication").
-      # Remove preinstalled software this job never uses; the free space lands in the step summary, which survives
-      # a dying runner.
-      - name: Free disk
-        if: steps.hub.outputs.cache-hit != 'true'
-        run: |
-          before=$(df -h / | tail -1)
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost \
-            /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/ndk /usr/local/share/powershell /usr/local/julia* \
-            /opt/az /usr/share/miniconda /usr/local/aws-cli /usr/local/lib/node_modules
-          sudo docker image prune --all --force >/dev/null 2>&1 || true
-          echo "### Disk: before \`$before\` / after \`$(df -h / | tail -1)\`" >> "$GITHUB_STEP_SUMMARY"
-          df -h /
-      # On a hub miss (both measured runs, 46858869916 and 46995946798), cargo rebuilt all 183 of the hub's crates
-      # for both ABIs: 20 of the 35 minutes. This restores the dependency crates the last run compiled into
-      # cargokit's --target-dir, so cargo rebuilds only what changed (the workspace crates)
-      - if: steps.hub.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: ". -> app/build/rinf/build"
-          cache-bin: false # ~/.cargo/bin (rinf) has its own cache below
       # Play's "what's new" (en-US, id-ID): the commits since the previous version tag, rewritten for users by an
       # LLM (~USD 0.0006 a release), its opening line unlike every earlier release's (kept in GitHub Releases);
       # a generic note naming the version if it fails
@@ -124,10 +91,6 @@ jobs:
         with:
           path: ${{ env.PUB_CACHE }}
           key: pub-${{ hashFiles('app/pubspec.lock') }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cargo/bin/rinf
-          key: rinf-cli-8.11.0
       - name: Upload key
         working-directory: app/android
         run: |
@@ -141,37 +104,20 @@ jobs:
         run: printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
       - run: flutter pub get
         working-directory: app
-      # the Rust<->Dart signal classes (lib/src/bindings) are generated, not committed: same rinf CLI as the laptop
-      - name: Rinf bindings
-        working-directory: app
-        run: |
-          command -v rinf >/dev/null || cargo install rinf_cli --version 8.11.0 --locked
-          rinf gen
-          test -f lib/src/bindings/bindings.dart
-      # cargokit reads compileSdk "android-37.0" as an int and fails ('For input string: "37.0"'); the laptop's pub
-      # cache carries the same one-line fix (AGENTS.md)
-      - name: Patch cargokit for compileSdk 37.0
-        run: |
-          f=$(ls "$PUB_CACHE"/hosted/pub.dev/rinf-*/cargokit/gradle/plugin.gradle)
-          sed -i 's/compileSdkVersion.substring(8) as int/compileSdkVersion.substring(8).tokenize(".")[0] as int/' $f
-          grep -q 'substring(8).tokenize(".")\[0\] as int' $f
       # gradlew is gitignored (Flutter writes it): configure only, so the wrapper exists before the Gradle build.
       # The versionCode is the tag's build number: `--config-only` writes it to android/local.properties, which the
       # Gradle plugin reads (FlutterPlugin.kt); the version name stays the pubspec's
       - run: flutter build apk --config-only --build-number=${{ needs.version.outputs.build }}
         working-directory: app
-      # arm64 only: minSdk 32 leaves almost no 32-bit-only phones, and armv7 cost a second ~11 min Rust build; lint skipped: its release check crashes in url_launcher
+      # arm64 only; lint skipped because its release check crashes in url_launcher
       - name: Build bundle
         working-directory: app/android
-        # cargokit runs Dart from $FLUTTER_ROOT (AGENTS.md); flutter-action sets it, the check below proves it
         run: >-
           ./gradlew bundleRelease -Ptarget-platform=android-arm64
           -x lintVitalAnalyzeRelease -x lintVitalRelease -x lintVitalReportRelease
-          ${{ steps.hub.outputs.cache-hit == 'true' && '-x :rinf:cargokitCargoBuildHubRelease' || '' }}
           "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
-      # a bundle without the Rust hub opens to a black screen (dlopen "libhub.so" not found): never upload one
-      - name: Rust hub in the bundle
-        run: unzip -l app/build/app/outputs/bundle/release/app-release.aab | grep -q 'lib/arm64-v8a/libhub.so'
+      - name: Verify bundle
+        run: test -s app/build/app/outputs/bundle/release/app-release.aab
       # readable native frames in Sentry: the bundle's debug files, keyed by debug id, not by release
       - name: Upload debug files to Sentry
         working-directory: app
