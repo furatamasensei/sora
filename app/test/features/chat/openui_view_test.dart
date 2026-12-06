@@ -201,7 +201,7 @@ a = Place("Candi Borobudur", "Magelang", "★ 4,8", null, "https://maps.google.c
           localizationsDelegates: flutterMaterialDelegates,
           supportedLocales: appLocales,
           locale: const Locale('id'),
-          home: Scaffold(body: OpenUiView('root = Image("att:abc", "Poster ulang tahun")', onAction: (_, _) {})),
+          home: Scaffold(body: SingleChildScrollView(child: OpenUiView('root = Image("att:abc", "Poster ulang tahun")', onAction: (_, _) {}))),
         ),
       ),
     );

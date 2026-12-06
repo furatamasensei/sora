@@ -279,8 +279,12 @@ class _OpenUiViewState extends State<OpenUiView> {
       case 'Image':
         final url = _str(c, 0), caption = _str(c, 1);
         if (url == null) return null;
-        // a picture Sora drew fills a square and says nothing under it
-        if (url.startsWith('att:')) return _photo(url, height: null);
+        // a picture Sora drew fills a square and says nothing under it unless the reply names it
+        if (url.startsWith('att:')) {
+          final photo = _photo(url, height: null);
+          if (caption == null) return photo;
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [photo, Text(caption, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant))]);
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 4,
