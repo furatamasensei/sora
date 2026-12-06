@@ -526,7 +526,8 @@ class _OpenUiViewState extends State<OpenUiView> {
   /// A deck Sora made: its cover with the title over it, how many slides under it, and the file in Google Slides.
   Widget _deck(String title, List<String> images, String? url) {
     final t = Theme.of(context);
-    void open() => _openDeck(title, images, url);
+    final link = url != null && url.startsWith('https://') ? url : null;
+    void open() => _openDeck(title, images, link);
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -575,10 +576,10 @@ class _OpenUiViewState extends State<OpenUiView> {
                       style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                     ),
                   ),
-                  if (url != null && url.startsWith('https://'))
+                  if (link != null)
                     IconButton(
                       tooltip: context.l10n.libraryOpenInSlides,
-                      onPressed: () => widget.onAction('url', url),
+                      onPressed: () => widget.onAction('url', link),
                       icon: const Icon(TablerIcons.externalLink, size: 18),
                     ),
                 ],
