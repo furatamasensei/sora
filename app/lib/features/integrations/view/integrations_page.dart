@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
-import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/load_status.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/readable.dart';
@@ -15,7 +14,6 @@ import '../bloc/integrations_cubit.dart';
 import '../data/connectors_repository.dart';
 import '../data/integrations_repository.dart';
 import '../../../core/widgets/dialogs.dart';
-import 'add_server_sheet.dart';
 import 'integration_detail_page.dart' show installTool;
 import 'tool_texts.dart';
 import 'widgets/connector_tile.dart';
@@ -232,7 +230,7 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                                     ),
                                   )
                                 else
-                                  ..._connectors(context, cs, items, columns, openConnector, _cubit, adding: false),
+                                  ..._connectors(context, cs, items, columns, openConnector, _cubit),
                             ];
                             // lazy: only the rows on screen are built and laid out (the whole list cost 15 ms of
                             // layout on open and on every letter typed in search, profiled)
@@ -265,9 +263,8 @@ List<Widget> _connectors(
   List<Connector> shown,
   int columns,
   void Function(Connector) open,
-  ConnectorsCubit cubit, {
-  bool adding = true,
-}) {
+  ConnectorsCubit cubit,
+) {
   final l10n = context.l10n;
   // no "Connectors" title of its own: each group (Productivity, …) titles its cards
   final widgets = <Widget>[];
@@ -306,7 +303,6 @@ List<Widget> _connectors(
         EmptyState(icon: TablerIcons.plugX, title: l10n.connectorsEmptyTitle, body: l10n.connectorsEmptyBody),
       );
     }
-    widgets.add(_addServerTile(context, cubit));
     return widgets;
   }
   const order = ['productivity', 'creative', 'lifestyle', 'developer', 'custom'];
@@ -345,18 +341,8 @@ List<Widget> _connectors(
       ], columns),
     );
   }
-  // a search shows only its matches
-  if (adding) widgets.add(_addServerTile(context, cubit));
   return widgets;
 }
-
-/// The full-width tile that opens the add-server sheet (which needs the page's cubit: a sheet route is not under it).
-Widget _addServerTile(BuildContext context, ConnectorsCubit cubit) => AddConnectorTile(
-  onTap: () => showAdaptiveSheet<void>(
-    context,
-    builder: (_) => BlocProvider.value(value: cubit, child: const AddServerSheet()),
-  ),
-);
 
 /// A section's small label above its cards.
 Widget _sectionTitle(BuildContext context, String title) {

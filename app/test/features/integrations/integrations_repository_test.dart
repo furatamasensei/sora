@@ -58,6 +58,15 @@ void main() {
     }
   });
 
+  test('installing another tool asks again for the ones installed, so the new token keeps their access', () async {
+    final google = FakeGoogle('server-auth-code');
+    final server = FakeServer(allTools(installed: {'calendar': true, 'docs': true}));
+    final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: google);
+    await repo.load();
+    await repo.install('gmail');
+    expect(google.asked.single, [gmailSendScope, calendarScope, driveFileScope, 'openid', 'email']);
+  });
+
   test('closing Google\'s screen installs nothing and is not an error', () async {
     final server = FakeServer(allTools());
     final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: FakeGoogle(null));

@@ -25,7 +25,7 @@ void main() {
     await pumpConnectors(t, source: source, at: '/integrations/connectors/notion', size: const Size(360, 1200));
 
     expect(find.widgetWithText(AppBar, 'Notion'), findsOneWidget);
-    expect(find.text('Terhubung'), findsOneWidget);
+    expect(find.text('Terpasang'), findsOneWidget);
     expect(find.text('Terhubung dengan Tim Sora'), findsOneWidget);
     // the server's tool list is kept out of sight: what it does and what to ask instead
     expect(find.text('Cari halaman'), findsNothing);
@@ -51,7 +51,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(source.calls, contains('connect notion'));
-    expect(find.text('Terhubung'), findsOneWidget);
+    expect(find.text('Terpasang'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Putuskan'), findsOneWidget);
   });
 
@@ -94,7 +94,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(source.calls, isNot(contains('disconnect notion')));
-    expect(find.text('Terhubung'), findsOneWidget);
+    expect(find.text('Terpasang'), findsOneWidget);
   });
 
   testWidgets('a refused connect says the reason in plain words under the buttons', (t) async {
