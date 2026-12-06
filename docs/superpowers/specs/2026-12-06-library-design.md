@@ -23,6 +23,9 @@ inside the reply that made it; the owner has no place to find it again.
   full-screen `PageView` with `InteractiveViewer` per picture, an app bar with Save (`gal`) and Share
   (`share_plus`).
 - Drawer row "Library" after Finance; route `/library`; label in the four app languages.
+- The page opens from a prefetched first page (sign-in warms it), so there is no spinner; empty and failed states only.
+- The chat's picture preview carries the same save and share (`core/image_actions.dart`), and a reply that draws a
+  picture has no read-aloud button.
 
 ## Decisions
 

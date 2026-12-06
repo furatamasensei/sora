@@ -13,4 +13,5 @@
 - [x] T009 App: labels in the four languages + `gen-l10n`
 - [x] T010 App: Android gallery permission for API 29 and older
 - [x] T011 Test: repository pages and failures (`library_repository_test.dart`)
-- [ ] T012 Manual on the phone: grid, tap, pinch, swipe, save to gallery, share
+- [x] T012 Manual on the phone: grid, tap, pinch, swipe, save to gallery, share
+- [x] T013 The chat's picture preview saves and shares through the same `core/image_actions.dart`, and no read-aloud button sits under a reply that draws a picture
