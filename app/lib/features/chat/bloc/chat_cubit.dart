@@ -225,7 +225,8 @@ class ChatCubit extends Cubit<ChatState> {
           m.add(ChatMessage(id: e.id, fromUser: true, text: e.text));
         }
         emit(state.copyWith(session: e.session, messages: m));
-        _log('kamu', e.text);
+        // a typed message was logged when it was sent; only a voice (or another device's) turn logs here
+        if (i < 0) _log('kamu', e.text);
       case 'start':
         emit(
           state.copyWith(
