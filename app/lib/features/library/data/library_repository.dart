@@ -30,7 +30,7 @@ class LibraryDeck {
   final int created;
 
   /// Its first page, as the grid draws it: `att:<id>`, the same shape a reply uses.
-  String get cover => 'att:${slides.first}';
+  String get cover => slides.isEmpty ? '' : 'att:${slides.first}';
   int get count => slides.length;
 }
 
