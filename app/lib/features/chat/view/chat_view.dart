@@ -657,6 +657,9 @@ class _Remembered extends StatelessWidget {
   }
 }
 
+/// True when the reply's UI block draws a picture Sora made (`Image("att:…")`).
+bool _drawsPicture(String text) => text.contains('Image("att:');
+
 /// Copy, rate and read aloud under a finished reply.
 class _Actions extends StatelessWidget {
   const _Actions({required this.message});
@@ -694,12 +697,14 @@ class _Actions extends StatelessWidget {
                 messenger.showSnackBar(SnackBar(content: Text(ok ? l.chatRatedThanks : l.chatRateFailed), duration: const Duration(seconds: 2)));
               },
             ),
-          IconButton(
-            tooltip: l.chatSpeak,
-            visualDensity: VisualDensity.compact,
-            icon: Icon(TablerIcons.volume, size: 18, color: c),
-            onPressed: () => context.read<ChatCubit>().speak(message.text),
-          ),
+          // a reply that draws a picture is read with the eyes; no read-aloud button under it
+          if (!_drawsPicture(message.text))
+            IconButton(
+              tooltip: l.chatSpeak,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(TablerIcons.volume, size: 18, color: c),
+              onPressed: () => context.read<ChatCubit>().speak(message.text),
+            ),
         ],
       ),
     );
