@@ -115,6 +115,7 @@
   "chatSessionDelete": "Hapus",
   "chatSessionActionFailed": "Gagal, coba lagi.",
   "chatSessionArchiveEmpty": "Belum ada percakapan diarsipkan.",
+  "chatSessionArchiveEmptyBody": "Percakapan yang diarsipkan menunggu di sini. Sora tetap mengingatnya.",
   "chatCmdRecord": "Catat pemasukan atau pengeluaran",
   "chatCmdTodo": "Tambah ke To-do",
   "chatCmdNote": "Simpan ke Catatan",

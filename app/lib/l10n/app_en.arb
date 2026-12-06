@@ -515,6 +515,10 @@
   "@chatSessionArchiveEmpty": {
     "description": "Archive page with no archived conversations"
   },
+  "chatSessionArchiveEmptyBody": "Archived conversations wait here. Sora still remembers them.",
+  "@chatSessionArchiveEmptyBody": {
+    "description": "Archive page with no archived conversations: what the page is for"
+  },
   "chatCmdRecord": "Log money in or out",
   "@chatCmdRecord": {
     "description": "Slash command hint: /catat adds a finance record"

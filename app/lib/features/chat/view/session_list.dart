@@ -113,6 +113,8 @@ class _SessionListState extends State<SessionList> {
     m.showSnackBar(
       SnackBar(
         content: Text(context.l10n.chatSessionArchived),
+        // a snackbar with an action stays until dismissed unless told otherwise
+        persist: false,
         action: SnackBarAction(label: context.l10n.chatSessionUndo, onPressed: () => _restore(s.id)),
       ),
     );

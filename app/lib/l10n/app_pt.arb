@@ -115,6 +115,7 @@
   "chatSessionDelete": "Excluir",
   "chatSessionActionFailed": "Não foi possível. Tente de novo.",
   "chatSessionArchiveEmpty": "Nada arquivado ainda.",
+  "chatSessionArchiveEmptyBody": "Conversas arquivadas ficam aqui. A Sora ainda se lembra delas.",
   "chatCmdRecord": "Anotar uma entrada ou saída de dinheiro",
   "chatCmdTodo": "Adicionar à sua lista",
   "chatCmdNote": "Salvar nas notas",

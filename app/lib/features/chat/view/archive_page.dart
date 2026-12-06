@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/paging.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/chat_cubit.dart';
@@ -73,55 +75,131 @@ class _ArchivePageState extends State<ArchivePage> {
     context.go('/');
   }
 
+  /// Restore and Delete, the drawer's sheet look.
+  Future<void> _actions(SessionSummary s) async {
+    final l = context.l10n;
+    final choice = await showAdaptiveSheet<String>(
+      context,
+      builder: (sheet) {
+        final error = Theme.of(sheet).colorScheme.error;
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                child: Text(s.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(sheet).textTheme.titleSmall),
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                leading: const Icon(TablerIcons.restore),
+                title: Text(l.chatSessionRestore),
+                onTap: () => Navigator.pop(sheet, 'restore'),
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                leading: Icon(TablerIcons.trash, color: error),
+                title: Text(l.chatSessionDelete, style: TextStyle(color: error)),
+                onTap: () => Navigator.pop(sheet, 'delete'),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || choice == null) return;
+    choice == 'restore' ? await _restore(s) : await _delete(s);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
+    final l = context.l10n;
     return Scaffold(
-      appBar: FadeAppBar(title: Text(context.l10n.chatSessionArchive)),
+      appBar: FadeAppBar(title: Text(l.chatSessionArchive)),
       body: Readable(
         child: RefreshIndicator(
           onRefresh: _paged.refresh,
           child: ListenableBuilder(
             listenable: _paged,
-            builder: (context, _) => _paged.items.isEmpty && !_paged.loading
-                ? ListView(
-                    children: [
-                      const SizedBox(height: 80),
-                      Center(
-                        child: Text(
-                          context.l10n.chatSessionArchiveEmpty,
-                          style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ],
-                  )
-                : PagedListView<SessionSummary>(
-                    paged: _paged,
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                    itemBuilder: (context, s, _) => ListTile(
-                      leading: const Icon(TablerIcons.archive),
-                      title: Text(s.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(groupOf(s.updated, DateTime.now(), context.l10n)),
-                      onTap: () => _open(s),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: context.l10n.chatSessionRestore,
-                            icon: const Icon(TablerIcons.restore),
-                            onPressed: () => _restore(s),
-                          ),
-                          IconButton(
-                            tooltip: context.l10n.chatSessionDelete,
-                            icon: Icon(TablerIcons.trash, color: t.colorScheme.error),
-                            onPressed: () => _delete(s),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+            builder: (context, _) {
+              if (_paged.items.isEmpty && !_paged.loading) {
+                return ListView(
+                  children: [
+                    EmptyState(icon: TablerIcons.archive, title: l.chatSessionArchiveEmpty, body: l.chatSessionArchiveEmptyBody),
+                  ],
+                );
+              }
+              final now = DateTime.now();
+              final rows = _paged.items;
+              String group(int i) => groupOf(rows[i].updated, now, l);
+              return PagedListView<SessionSummary>(
+                paged: _paged,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                // GroupCard's look a row at a time, so the list stays lazy: a label and rounded top where a date
+                // group starts, a rounded bottom where it ends
+                itemBuilder: (context, s, i) => _Row(
+                  session: s,
+                  label: i == 0 || group(i - 1) != group(i) ? group(i) : null,
+                  last: i == rows.length - 1 || group(i + 1) != group(i),
+                  onTap: () => _open(s),
+                  onMore: () => _actions(s),
+                ),
+              );
+            },
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// One archived conversation on its date group's surface.
+class _Row extends StatelessWidget {
+  const _Row({required this.session, required this.label, required this.last, required this.onTap, required this.onMore});
+  final SessionSummary session;
+  final String? label;
+  final bool last;
+  final VoidCallback onTap, onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final muted = t.colorScheme.onSurfaceVariant;
+    const r = Radius.circular(20);
+    final first = label != null;
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 20 : 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (first)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(label!, style: t.textTheme.labelMedium?.copyWith(color: muted)),
+            ),
+          Material(
+            color: t.colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.vertical(top: first ? r : Radius.zero, bottom: last ? r : Radius.zero),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                if (!first) Divider(height: 1, indent: 56, color: t.dividerColor),
+                ListTile(
+                  leading: Icon(TablerIcons.message, size: 20, color: muted),
+                  title: Text(session.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: IconButton(
+                    tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                    icon: Icon(TablerIcons.dotsVertical, size: 20, color: muted),
+                    onPressed: onMore,
+                  ),
+                  onTap: onTap,
+                  onLongPress: onMore,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

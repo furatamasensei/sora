@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/paging.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
@@ -46,17 +47,24 @@ void main() {
     return repo;
   }
 
-  testWidgets('lists archived conversations with restore and delete', (t) async {
+  Future<void> menu(WidgetTester t) async {
+    await t.tap(find.byIcon(TablerIcons.dotsVertical));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('lists archived conversations by date, restore and delete in each row menu', (t) async {
     await pump(t);
     expect(find.text('Arsip'), findsOneWidget);
     expect(find.text('Cari Kafe'), findsOneWidget);
-    expect(find.byTooltip('Pulihkan'), findsOneWidget);
-    expect(find.byTooltip('Hapus'), findsOneWidget);
+    await menu(t);
+    expect(find.text('Pulihkan'), findsOneWidget);
+    expect(find.text('Hapus'), findsOneWidget);
   });
 
   testWidgets('deleting asks first; cancelling changes nothing', (t) async {
     final repo = await pump(t);
-    await t.tap(find.byTooltip('Hapus'));
+    await menu(t);
+    await t.tap(find.text('Hapus'));
     await t.pumpAndSettle();
     expect(find.text('Hapus percakapan?'), findsOneWidget);
     await t.tap(find.text('Batal'));
@@ -68,7 +76,8 @@ void main() {
   testWidgets('restoring unarchives the row', (t) async {
     final repo = await pump(t);
     when(() => repo.setArchived('a', false)).thenAnswer((_) async => true);
-    await t.tap(find.byTooltip('Pulihkan'));
+    await menu(t);
+    await t.tap(find.text('Pulihkan'));
     await t.pumpAndSettle();
     verify(() => repo.setArchived('a', false)).called(1);
   });

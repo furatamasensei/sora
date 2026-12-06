@@ -115,6 +115,7 @@
   "chatSessionDelete": "削除",
   "chatSessionActionFailed": "できませんでした。もう一度お試しください。",
   "chatSessionArchiveEmpty": "アーカイブされた会話はまだありません。",
+  "chatSessionArchiveEmptyBody": "アーカイブした会話はここに残ります。Soraは内容を覚えています。",
   "chatCmdRecord": "収入や支出を記録します",
   "chatCmdTodo": "リストに追加します",
   "chatCmdNote": "メモに保存します",
