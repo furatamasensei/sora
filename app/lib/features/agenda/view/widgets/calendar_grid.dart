@@ -82,6 +82,9 @@ class _CalendarGridState extends State<CalendarGrid> {
   /// A week's first day: 2000-01-02 was a Sunday, moved to the first day the language uses.
   DateTime get _weekZero => DateTime.utc(2000, 1, 2 + _firstDay);
 
+  // keepPage off: the page to show is always the focused date's, never one PageStorage kept from an earlier visit
+  PageController _pager() => PageController(initialPage: _pageOf(widget.focusedDate), keepPage: false);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -90,7 +93,7 @@ class _CalendarGridState extends State<CalendarGrid> {
     if (_pages == null || first != _firstDay) {
       _firstDay = first;
       _pages?.dispose();
-      _pages = PageController(initialPage: _pageOf(widget.focusedDate));
+      _pages = _pager();
     }
   }
 
@@ -100,7 +103,7 @@ class _CalendarGridState extends State<CalendarGrid> {
     final pages = _pages!;
     if (old.view != widget.view) {
       pages.dispose();
-      _pages = PageController(initialPage: _pageOf(widget.focusedDate));
+      _pages = _pager();
       return;
     }
     // moved from outside (Today, the picker): the pager follows
@@ -221,6 +224,9 @@ class _CalendarGridState extends State<CalendarGrid> {
             curve: Curves.easeOutCubic,
             height: rows * _rowHeight,
             child: PageView.builder(
+              // a new pager per view: one kept across the switch absorbs the old position, so a month's page index
+              // (~24 000) was read as weeks from 2000, i.e. the year 2466
+              key: ValueKey(widget.view),
               controller: _pages,
               onPageChanged: _turned,
               itemBuilder: (context, page) {
