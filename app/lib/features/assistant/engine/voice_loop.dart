@@ -618,6 +618,7 @@ class VoiceLoop extends ChangeNotifier {
     } else {
       _awakeUntil = null;
       _cancelSpeech = true;
+      _parts.clear();
     }
     _publish();
   }
@@ -772,7 +773,7 @@ class VoiceLoop extends ChangeNotifier {
         // screen still); now only a change does that, and the loop sleeps until something publishes
         final wasOpen = _micSub != null || _mic.isOpen;
         if (wasOpen) {
-          _trace('mic ditutup');
+          _trace('mic ditutup (front $_front, voice $_voiceOn, assist $_assist, live ${liveClient.active}, vad ${_vad.speaking})');
           await _closeMic();
           _vad = Vad();
           _bargeVad = Vad();
@@ -840,9 +841,26 @@ class VoiceLoop extends ChangeNotifier {
     _publish();
   }
 
+  /// The parts of the turn in progress already sent to STT (a long talk, cut at breaths), in order.
+  final _parts = <Future<String>>[];
+
   void _mainFrame(Int16List f) {
     _lan?.tick();
-    final done = _vad.push(f);
+    final pushed = _vad.push(f);
+    // the talk lasts as long as the owner speaks: the listen window counts from their last word, not the tap
+    final awakeNow = _awakeUntil;
+    if (_vad.speaking && awakeNow != null) {
+      final until = DateTime.now().add(listenFor);
+      if (until.isAfter(awakeNow)) _awakeUntil = until;
+    }
+    for (final part in pushed.where((u) => u.partial)) {
+      _trace('bagian ucapan: ${(part.pcm.length / micRate).toStringAsFixed(1)}s');
+      _parts.add(_stt(part.pcm, prompt: '$wakeWord. To-do.').catchError((Object e) {
+        _log('⚠ bagian ucapan tidak terbaca: $e');
+        return '';
+      }));
+    }
+    final done = pushed.where((u) => !u.partial).toList();
     if (done.isEmpty) return;
     _trace('ucapan selesai: ${(done.first.pcm.length / micRate).toStringAsFixed(1)}s');
     _lastBackground = _vad.background;
@@ -860,6 +878,7 @@ class VoiceLoop extends ChangeNotifier {
       next = await _process(u, cutIn: cutIn);
     } finally {
       _busy = false;
+      _parts.clear(); // a turn that ended without its words used (not the owner, a failure) leaves none behind
       _vad = Vad();
       _bargeVad = Vad();
       _echoOf = null;
@@ -988,7 +1007,11 @@ class VoiceLoop extends ChangeNotifier {
   }
 
   Future<_Heard> _hearCommand(Int16List pcm) async {
-    var t = await _stt(pcm, prompt: '$wakeWord. To-do.');
+    // a long talk: the parts already transcribed come first, joined into one message
+    final parts = List.of(_parts);
+    _parts.clear();
+    final before = (await Future.wait(parts)).where((p) => p.isNotEmpty);
+    var t = [...before, await _stt(pcm, prompt: '$wakeWord. To-do.')].join(' ').trim();
     final dengar = t.length > 120 ? t.substring(0, 120) : t;
     _log('⏱ dengar: $dengar');
     if (!t.split('').any(_isAlnum)) throw 'tidak ada suara yang dikenali';
@@ -1337,7 +1360,8 @@ class VoiceLoop extends ChangeNotifier {
   /// and that utterance comes back as the next command.
   void _bargeFrame(Int16List f) {
     final was = _bargeVad.speaking;
-    final done = _bargeVad.push(f);
+    // shortcut: a cut-in past a minute keeps only its last part, fine while cut-ins are a sentence or two
+    final done = _bargeVad.push(f).where((u) => !u.partial).toList();
     _replyBegan |= _speaker.level > 0;
     if (_bargeVad.speaking && !was) {
       _begunOverReply = _replyBegan;

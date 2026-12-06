@@ -15,6 +15,10 @@ Int16List _tone(int n) => _toneAt(n, 8000.0);
 Int16List _toneAt(int n, double amp) =>
     Int16List.fromList([for (var i = 0; i < n; i++) (math.sin(i * 0.2) * amp).toInt()]);
 
+extension on List<int> {
+  Int16List toInt16() => Int16List.fromList(this);
+}
+
 void main() {
   test('voice gate ignores loud non-voice', () {
     final v = Vad();
@@ -59,12 +63,31 @@ void main() {
     expect(v.push(_noise(_s * 2)), isEmpty);
   });
 
-  test('long speech is cut at max', () {
+  test('a long talk has no length limit: parts go out at breaths and the turn ends only on its pause', () {
     final v = Vad();
     v.push(_noise(_s));
-    final u = v.push(_tone(_s * 16));
-    expect(u, hasLength(1));
-    expect(u.single.pcm.length, lessThanOrEqualTo(_s * 15 + micRate ~/ 50));
+    expect(v.push(_tone(_s * 59)), isEmpty, reason: 'under a minute nothing goes out');
+    expect(v.speaking, isTrue);
+    final part = v.push([..._tone(_s * 2), ..._noise(_s * 4 ~/ 10)].toInt16());
+    expect(part, hasLength(1), reason: 'past a minute the next breath sends a part');
+    expect(part.single.partial, isTrue);
+    expect(v.speaking, isTrue, reason: 'and the turn goes on');
+    // no breath at all for two minutes: a part goes out anyway, memory stays bounded
+    final unbroken = v.push(_tone(_s * 121));
+    expect(unbroken.where((u) => u.partial), hasLength(1));
+    final end = v.push(_noise(_s * 2));
+    expect(end, hasLength(1));
+    expect(end.single.partial, isFalse);
+    expect(v.speaking, isFalse);
+  });
+
+  test('with the speech detector a quiet voice far from the mic counts, white noise does not', () {
+    final v = Vad();
+    v.setVoice(0.02);
+    expect(v.push(_noise(_s * 2)), isEmpty, reason: 'hiss: the detector hears no voice');
+    v.setVoice(0.95);
+    v.push(_toneAt(_s, 600.0)); // about a fifth of the old 1200 bar
+    expect(v.speaking, isTrue);
   });
 
   /// After cutting Sora off the owner keeps talking: a 1.7 s pause must not end that turn (seen on the
