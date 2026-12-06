@@ -8,6 +8,7 @@ import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:flutter/foundation.dart';
 
 import '../config.dart';
+import '../debug_log.dart';
 import '../storage/session_store.dart';
 import 'pinning_platform.dart';
 
@@ -54,6 +55,27 @@ class ApiClient {
       maxStale: const Duration(days: 30),
     );
     _dio.interceptors.add(DioCacheInterceptor(options: _cache));
+    // debug builds only: every call and the answer it got, so the floating log tells the whole story of a page
+    if (kDebugMode) {
+      _dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (o, h) {
+            o.extra['_dbg'] = DateTime.now();
+            h.next(o);
+          },
+          onResponse: (r, h) {
+            final ms = DateTime.now().difference((r.requestOptions.extra['_dbg'] as DateTime?) ?? DateTime.now()).inMilliseconds;
+            final cached = r.extra[extraFromNetworkKey] == false ? ' (cache)' : '';
+            debugLog('api', '${r.requestOptions.method} ${r.requestOptions.path} → ${r.statusCode} ${ms}ms$cached');
+            h.next(r);
+          },
+          onError: (e, h) {
+            debugLog('api', '${e.requestOptions.method} ${e.requestOptions.path} ✗ ${e.type.name} ${debugShort(e.error)}');
+            h.next(e);
+          },
+        ),
+      );
+    }
   }
 
   final SessionStore _sessions;
