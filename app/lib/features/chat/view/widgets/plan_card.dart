@@ -179,7 +179,7 @@ class _PlanCardState extends State<PlanCard> {
 }
 
 /// The Google tools a plan can name; any other id is a connected app (specs/029).
-const googleTools = {'calendar', 'sheets', 'docs', 'drive', 'gmail', 'forms'};
+const googleTools = {'calendar', 'sheets', 'docs', 'drive', 'gmail', 'forms', 'slides'};
 
 /// A connected app's name when the plan carries none: its id, capitalised ("notion" → "Notion").
 String _named(String id) => id.isEmpty ? id : id[0].toUpperCase() + id.substring(1);

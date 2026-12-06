@@ -5170,5 +5170,29 @@
   "libraryOpenInSlides": "Open in Google Slides",
   "@libraryOpenInSlides": {
     "description": "Deck viewer and card: open the file in Google Slides"
+  },
+  "integrationsToolSlides": "Google Slides",
+  "@integrationsToolSlides": {
+    "description": "Integrations: Google Slides and the Drive file picker"
+  },
+  "integrationsSlidesDesc": "Sora can compose a deck from your description and read it back to you.",
+  "@integrationsSlidesDesc": {
+    "description": "Integrations: Google Slides and the Drive file picker"
+  },
+  "integrationsSlidesCan": "Create a presentation with the content and layout you describe, give you the link, and read it back.",
+  "@integrationsSlidesCan": {
+    "description": "Integrations: Google Slides and the Drive file picker"
+  },
+  "integrationsSlidesNever": "Open or change a presentation you did not pick and Sora did not create.",
+  "@integrationsSlidesNever": {
+    "description": "Integrations: Google Slides and the Drive file picker"
+  },
+  "pluginStorySlides": "Turn a description into a finished deck. Sora writes the slides, lays them out and creates the Google Slides file, then reads its text back when you ask what is in it.",
+  "@pluginStorySlides": {
+    "description": "Plugin detail (Slides): a short paragraph on what Sora does with it"
+  },
+  "pluginAskSlides": "Make an 8-slide deck about our Q1 plan\nA 5-slide pitch for a coffee shop\nWhat did slide 3 of my deck say?",
+  "@pluginAskSlides": {
+    "description": "Plugin detail (Slides): three example requests, one per line"
   }
 }

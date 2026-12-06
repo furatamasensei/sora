@@ -21,6 +21,7 @@ const integrationScopes = {
   'drive': [driveFileScope],
   'gmail': [gmailSendScope],
   'forms': [driveFileScope],
+  'slides': [driveFileScope],
 };
 
 enum IntegrationHealth { ok, reconnect }

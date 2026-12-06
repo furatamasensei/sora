@@ -9,6 +9,7 @@ extension IntegrationTexts on AppLocalizations {
     'drive' => integrationsToolDrive,
     'gmail' => integrationsToolGmail,
     'forms' => integrationsToolForms,
+    'slides' => integrationsToolSlides,
     _ => id,
   };
 
@@ -19,6 +20,7 @@ extension IntegrationTexts on AppLocalizations {
     'drive' => integrationsDriveDesc,
     'gmail' => integrationsGmailDesc,
     'forms' => integrationsFormsDesc,
+    'slides' => integrationsSlidesDesc,
     _ => '',
   };
 
@@ -29,6 +31,7 @@ extension IntegrationTexts on AppLocalizations {
     'drive' => integrationsDriveCan,
     'gmail' => integrationsGmailCan,
     'forms' => integrationsFormsCan,
+    'slides' => integrationsSlidesCan,
     _ => '',
   };
 
@@ -39,6 +42,7 @@ extension IntegrationTexts on AppLocalizations {
     'drive' => integrationsDriveNever,
     'gmail' => integrationsGmailNever,
     'forms' => integrationsFormsNever,
+    'slides' => integrationsSlidesNever,
     _ => '',
   };
 
@@ -51,6 +55,7 @@ extension IntegrationTexts on AppLocalizations {
       'drive' => (pluginStoryDrive, pluginAskDrive),
       'gmail' => (pluginStoryGmail, pluginAskGmail),
       'forms' => (pluginStoryForms, pluginAskForms),
+      'slides' => (pluginStorySlides, pluginAskSlides),
       'notion' => (pluginStoryNotion, pluginAskNotion),
       'linear' => (pluginStoryLinear, pluginAskLinear),
       'monday' => (pluginStoryMonday, pluginAskMonday),

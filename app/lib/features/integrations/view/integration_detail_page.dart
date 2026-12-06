@@ -187,7 +187,7 @@ class _DetailView extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (tool.installed && !tool.needsReconnect && const {'drive', 'docs', 'sheets', 'forms'}.contains(tool.id))
+                if (tool.installed && !tool.needsReconnect && const {'drive', 'docs', 'sheets', 'forms', 'slides'}.contains(tool.id))
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(TablerIcons.folderOpen),

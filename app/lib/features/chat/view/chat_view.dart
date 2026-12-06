@@ -1291,5 +1291,5 @@ String? _integrationOf(String activity) {
   const prefix = 'activity.integration.';
   if (!activity.startsWith(prefix)) return null;
   final id = activity.substring(prefix.length).split('.').first;
-  return const {'calendar', 'sheets', 'docs', 'drive', 'gmail', 'forms'}.contains(id) ? id : null;
+  return const {'calendar', 'sheets', 'docs', 'drive', 'gmail', 'forms', 'slides'}.contains(id) ? id : null;
 }
