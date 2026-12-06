@@ -1117,5 +1117,11 @@
   "libraryShare": "Compartilhar",
   "librarySaved": "Salvo na galeria",
   "librarySaveFailed": "Não foi possível salvar a imagem",
-  "libraryImageFailed": "Não foi possível carregar a imagem"
+  "libraryImageFailed": "Não foi possível carregar a imagem",
+  "libraryTabPresentasi": "Apresentações",
+  "libraryTabPictures": "Imagens",
+  "libraryDeckSlideCount": "{count, plural, =1{1 slide} other{{count} slides}}",
+  "libraryDecksEmptyTitle": "Nenhuma apresentação ainda",
+  "libraryDecksEmptyBody": "Peça uma à Sora, como “faça um deck sobre o plano do Q1”.",
+  "libraryOpenInSlides": "Abrir no Google Apresentações"
 }

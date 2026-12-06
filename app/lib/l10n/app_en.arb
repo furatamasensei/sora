@@ -5141,5 +5141,34 @@
   "libraryShare": "Share",
   "librarySaved": "Saved to your gallery",
   "librarySaveFailed": "The picture could not be saved",
-  "libraryImageFailed": "The picture could not be loaded"
+  "libraryImageFailed": "The picture could not be loaded",
+  "libraryTabPresentasi": "Presentations",
+  "@libraryTabPresentasi": {
+    "description": "Library: the tab of decks Sora composed"
+  },
+  "libraryTabPictures": "Pictures",
+  "@libraryTabPictures": {
+    "description": "Library: the tab of pictures Sora drew"
+  },
+  "libraryDeckSlideCount": "{count, plural, =1{1 slide} other{{count} slides}}",
+  "@libraryDeckSlideCount": {
+    "description": "Deck card and viewer: how many pages the presentation has",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryDecksEmptyTitle": "No presentations yet",
+  "@libraryDecksEmptyTitle": {
+    "description": "Presentasi tab: what is missing"
+  },
+  "libraryDecksEmptyBody": "Ask Sora for one, like “make me a deck about our Q1 plan”.",
+  "@libraryDecksEmptyBody": {
+    "description": "Presentasi tab: how to make one"
+  },
+  "libraryOpenInSlides": "Open in Google Slides",
+  "@libraryOpenInSlides": {
+    "description": "Deck viewer and card: open the file in Google Slides"
+  }
 }

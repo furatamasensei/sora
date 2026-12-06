@@ -1,5 +1,5 @@
-// The Library: the pictures Sora drew for the account, a two-column grid, newest first. A tap opens one whole;
-// older pictures load as the grid is scrolled. No captions: the picture is the content.
+// The Library, in two tabs: the decks Sora composed (Presentasi, first) and the pictures it drew (Gambar), each a
+// two-column grid, newest first and paged as it scrolls. A tap opens the deck's viewer or the picture whole.
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,6 +11,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../l10n/l10n.dart';
 import '../../notes/data/notes_repository.dart';
 import '../data/library_repository.dart';
+import 'deck_viewer.dart';
 import 'library_viewer.dart';
 
 class LibraryPage extends StatefulWidget {
@@ -27,16 +28,22 @@ class _LibraryPageState extends State<LibraryPage> {
     (cursor) => _repo.page(cursor: cursor),
     keyOf: (image) => image.id,
   )..seed(_repo.snapshot ?? const []);
+  late final Paged<LibraryDeck> _decks = Paged<LibraryDeck>(
+    (cursor) => _repo.decks(cursor: cursor),
+    keyOf: (deck) => deck.id,
+  )..seed(_repo.deckSnapshot ?? const []);
 
   @override
   void initState() {
     super.initState();
     _paged.more();
+    _decks.more();
   }
 
   @override
   void dispose() {
     _paged.dispose();
+    _decks.dispose();
     super.dispose();
   }
 
@@ -44,50 +51,149 @@ class _LibraryPageState extends State<LibraryPage> {
     MaterialPageRoute<void>(builder: (_) => LibraryViewer(images: images, index: index)),
   );
 
+  void _openDeck(LibraryDeck deck) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => DeckViewer(
+        title: deck.title,
+        slides: deck.slides,
+        url: deck.url.isEmpty ? null : deck.url,
+      ),
+    ),
+  );
+
+  /// A page that could not be read: one retry line, as every list has.
+  Widget _retry(VoidCallback retry) => Center(
+    child: TextButton.icon(
+      onPressed: retry,
+      icon: const Icon(TablerIcons.refresh, size: 18),
+      label: Text(context.l10n.listRetry),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return Scaffold(
-      appBar: AppBar(title: Text(l.shellPageLibrary)),
-      body: ListenableBuilder(
-        listenable: _paged,
-        builder: (context, _) {
-          final images = _paged.items;
-          if (images.isEmpty) {
-            // like every page: what was prefetched shows at once; a first load shows nothing, no spinner
-            if (_paged.loading) return const SizedBox.shrink();
-            if (_paged.failed) {
-              return Center(
-                child: TextButton.icon(
-                  onPressed: _paged.retry,
-                  icon: const Icon(TablerIcons.refresh, size: 18),
-                  label: Text(l.listRetry),
-                ),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l.shellPageLibrary),
+          bottom: TabBar(
+            tabs: [
+              Tab(text: l.libraryTabPresentasi),
+              Tab(text: l.libraryTabPictures),
+            ],
+          ),
+        ),
+        body: TabBarView(children: [_decksTab(), _picturesTab()]),
+      ),
+    );
+  }
+
+  Widget _decksTab() => ListenableBuilder(
+    listenable: _decks,
+    builder: (context, _) {
+      final decks = _decks.items;
+      if (decks.isEmpty) {
+        // like every page: what was prefetched shows at once; a first load shows nothing, no spinner
+        if (_decks.loading) return const SizedBox.shrink();
+        if (_decks.failed) return _retry(_decks.retry);
+        return EmptyState(
+          icon: TablerIcons.presentation,
+          title: context.l10n.libraryDecksEmptyTitle,
+          body: context.l10n.libraryDecksEmptyBody,
+        );
+      }
+      return NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.metrics.extentAfter < pagedReach) _decks.more();
+          return false;
+        },
+        child: GridView.builder(
+          key: const PageStorageKey('library-decks'),
+          padding: const EdgeInsets.all(8),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 16 / 9,
+          ),
+          itemCount: decks.length,
+          itemBuilder: (context, i) => _DeckTile(
+            deck: decks[i],
+            notes: _notes,
+            onTap: () => _openDeck(decks[i]),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _picturesTab() => ListenableBuilder(
+    listenable: _paged,
+    builder: (context, _) {
+      final images = _paged.items;
+      if (images.isEmpty) {
+        // like every page: what was prefetched shows at once; a first load shows nothing, no spinner
+        if (_paged.loading) return const SizedBox.shrink();
+        if (_paged.failed) return _retry(_paged.retry);
+        return EmptyState(icon: TablerIcons.photo, title: context.l10n.libraryEmptyTitle, body: context.l10n.libraryEmptyBody);
+      }
+      return NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.metrics.extentAfter < pagedReach) _paged.more();
+          return false;
+        },
+        child: GridView.builder(
+          key: const PageStorageKey('library-pictures'),
+          padding: const EdgeInsets.all(8),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+          ),
+          itemCount: images.length,
+          itemBuilder: (context, i) => _Tile(
+            image: images[i],
+            notes: _notes,
+            onTap: () => _open(images, i),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// One deck: its first page as the cover (16:9, cropped to fill its cell), no caption. A tap opens the slides.
+class _DeckTile extends StatelessWidget {
+  const _DeckTile({required this.deck, required this.notes, required this.onTap});
+  final LibraryDeck deck;
+  final NotesRepository notes;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return GestureDetector(
+      key: ValueKey('deck-${deck.id}'),
+      onTap: onTap,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: FutureBuilder<Uint8List?>(
+          future: notes.image(deck.cover),
+          builder: (context, s) {
+            final bytes = s.data;
+            if (bytes == null) {
+              return ColoredBox(
+                color: c.surfaceContainerHighest,
+                child: s.connectionState == ConnectionState.done
+                    ? Icon(TablerIcons.photoOff, color: c.onSurfaceVariant)
+                    : null,
               );
             }
-            return EmptyState(icon: TablerIcons.photo, title: l.libraryEmptyTitle, body: l.libraryEmptyBody);
-          }
-          return NotificationListener<ScrollNotification>(
-            onNotification: (n) {
-              if (n.metrics.extentAfter < pagedReach) _paged.more();
-              return false;
-            },
-            child: GridView.builder(
-              padding: const EdgeInsets.all(8),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-              ),
-              itemCount: images.length,
-              itemBuilder: (context, i) => _Tile(
-                image: images[i],
-                notes: _notes,
-                onTap: () => _open(images, i),
-              ),
-            ),
-          );
-        },
+            return Image.memory(bytes, fit: BoxFit.cover, cacheWidth: 700);
+          },
+        ),
       ),
     );
   }
@@ -104,6 +210,7 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     return GestureDetector(
+      key: ValueKey('picture-${image.id}'),
       onTap: onTap,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),

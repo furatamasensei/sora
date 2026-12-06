@@ -1117,5 +1117,11 @@
   "libraryShare": "共有",
   "librarySaved": "ギャラリーに保存しました",
   "librarySaveFailed": "画像を保存できませんでした",
-  "libraryImageFailed": "画像を読み込めませんでした"
+  "libraryImageFailed": "画像を読み込めませんでした",
+  "libraryTabPresentasi": "プレゼン",
+  "libraryTabPictures": "画像",
+  "libraryDeckSlideCount": "{count, plural, =1{1枚のスライド} other{{count}枚のスライド}}",
+  "libraryDecksEmptyTitle": "プレゼンはまだありません",
+  "libraryDecksEmptyBody": "Soraに頼んでみましょう。例:「Q1の計画について8枚のスライドを作って」。",
+  "libraryOpenInSlides": "Google スライドで開く"
 }

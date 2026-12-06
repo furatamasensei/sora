@@ -1117,5 +1117,11 @@
   "libraryShare": "Bagikan",
   "librarySaved": "Tersimpan di galeri",
   "librarySaveFailed": "Gambar gagal disimpan",
-  "libraryImageFailed": "Gambar tidak bisa dimuat"
+  "libraryImageFailed": "Gambar tidak bisa dimuat",
+  "libraryTabPresentasi": "Presentasi",
+  "libraryTabPictures": "Gambar",
+  "libraryDeckSlideCount": "{count, plural, =1{1 slide} other{{count} slide}}",
+  "libraryDecksEmptyTitle": "Belum ada presentasi",
+  "libraryDecksEmptyBody": "Minta Sora membuatnya, misalnya “buatkan deck soal rencana Q1”.",
+  "libraryOpenInSlides": "Buka di Google Slides"
 }
