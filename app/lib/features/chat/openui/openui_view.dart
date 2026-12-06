@@ -474,6 +474,8 @@ class _OpenUiViewState extends State<OpenUiView> {
   /// `height` null keeps the picture's own [aspect] (1:1 for what Sora draws, 16:9 for a deck's cover), in the same
   /// place the shimmering placeholder was. `onTap` overrides opening the picture whole (a deck's cover opens the deck).
   Widget _storedPhoto(String src, {required double? height, required double radius, double aspect = 1, VoidCallback? onTap}) {
+    // a bare attachment id (a deck's pages) means the same as 'att:<id>'
+    final at = src.startsWith('att:') ? src : 'att:$src';
     final t = Theme.of(context);
     final square = height == null;
     final hold = square
@@ -483,7 +485,7 @@ class _OpenUiViewState extends State<OpenUiView> {
           )
         : Container(height: height, color: t.colorScheme.surfaceContainerHighest);
     return FutureBuilder<Uint8List?>(
-      future: context.read<NotesRepository>().image(src),
+      future: context.read<NotesRepository>().image(at),
       builder: (context, s) {
         final bytes = s.data;
         if (bytes == null) {
