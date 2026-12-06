@@ -82,6 +82,7 @@
   "chatJumpToNewest": "最新のメッセージへ",
   "chatThinking": "考えています…",
   "chatStopped": "停止しました",
+  "chatMemoryUpdated": "メモリーを更新しました",
   "chatResend": "もう一度送信",
   "chatCopy": "コピー",
   "chatCopied": "コピーしました",

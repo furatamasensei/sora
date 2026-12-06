@@ -378,6 +378,10 @@
   "@chatStopped": {
     "description": "Small note under a reply the user stopped"
   },
+  "chatMemoryUpdated": "Memory updated",
+  "@chatMemoryUpdated": {
+    "description": "Line under a reply when Sora saved or changed a fact about the user"
+  },
   "chatResend": "Send again",
   "@chatResend": {
     "description": "Button under a failed reply that sends the question again"

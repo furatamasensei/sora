@@ -31,6 +31,7 @@ class ChatMessage {
     this.saved = '',
     this.rating = '',
     this.attachment,
+    this.memories = const [],
   });
 
   /// The turn's message number in this conversation; -1 = typed here and not echoed yet.
@@ -51,7 +52,18 @@ class ChatMessage {
   /// The photo or file the user sent with this message (shown in the bubble; not kept in stored conversations).
   final Attachment? attachment;
 
-  ChatMessage copyWith({int? id, String? text, ReplyStatus? status, String? activity, String? saved, String? rating}) =>
+  /// Facts Sora kept about the owner during this reply (the server's `memory` events), shown beside it.
+  final List<String> memories;
+
+  ChatMessage copyWith({
+    int? id,
+    String? text,
+    ReplyStatus? status,
+    String? activity,
+    String? saved,
+    String? rating,
+    List<String>? memories,
+  }) =>
       ChatMessage(
         id: id ?? this.id,
         fromUser: fromUser,
@@ -61,6 +73,7 @@ class ChatMessage {
         saved: saved ?? this.saved,
         rating: rating ?? this.rating,
         attachment: attachment,
+        memories: memories ?? this.memories,
       );
 }
 
@@ -211,6 +224,8 @@ class ChatCubit extends Cubit<ChatState> {
         _reply(e.id, (m) => m.copyWith(text: e.text));
       case 'activity':
         _reply(e.id, (m) => m.copyWith(activity: e.text));
+      case 'memory':
+        _reply(e.id, (m) => m.copyWith(memories: [...m.memories, e.text]));
       case 'done':
         _analytics.event('reply_done');
         _reply(
