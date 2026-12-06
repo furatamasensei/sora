@@ -81,12 +81,17 @@ class IntegrationsRepository {
     return [for (final t in tools) if (t is Map<String, dynamic>) IntegrationTool.fromJson(t)];
   }
 
-  /// Asks Google for [id]'s permission only, then installs it on the account. Null when the owner closed Google's
-  /// screen (no error to show).
+  /// Asks Google for [id]'s permission, then installs it on the account. Null when the owner closed Google's
+  /// screen (no error to show). The tools already installed are asked again with it: the new refresh token
+  /// replaces the old one and holds only what this consent grants, so leaving them out cut their access.
   Future<ApiResponse?> install(String id) async {
     final scopes = integrationScopes[id];
     if (scopes == null) return const ApiResponse(400, null);
-    final code = await _google.serverAuthCode([...scopes, ...identityScopes]);
+    final kept = [
+      for (final t in _memory ?? const <IntegrationTool>[])
+        if (t.installed && t.id != id) ...?integrationScopes[t.id],
+    ];
+    final code = await _google.serverAuthCode({...scopes, ...kept, ...identityScopes}.toList());
     if (code == null) return null;
     return _api.send('POST', '/integrations/$id/install', body: {'code': code});
   }

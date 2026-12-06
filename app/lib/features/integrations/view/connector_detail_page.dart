@@ -4,13 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/widgets/dialogs.dart';
-import '../../../core/widgets/group_card.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
-import '../../todo/view/widgets/info_chip.dart';
 import '../bloc/connectors_cubit.dart';
 import '../data/connectors_repository.dart';
 import 'widgets/connector_tile.dart';
+import 'widgets/plugin_about.dart';
 
 import 'package:sora/core/widgets/edge_fade.dart';
 
@@ -27,7 +26,8 @@ class ConnectorDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final src = source ?? context.read<ConnectorsRepository>();
     return BlocProvider(
-      create: (_) => ConnectorsCubit(src)..load(),
+      // opens with what the prefetch already knows: the list for the header, the actions below
+      create: (_) => ConnectorsCubit(src, initial: src is ConnectorsRepository ? src.snapshot : null)..load(),
       child: _ConnectorDetailView(id: id, source: src),
     );
   }
@@ -43,8 +43,11 @@ class _ConnectorDetailView extends StatefulWidget {
 }
 
 class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
-  ConnectorDetail? _detail;
-  bool _loading = true, _failed = false;
+  late ConnectorDetail? _detail = _repo?.detailSnapshot(widget.id);
+  late bool _loading = _detail == null;
+  bool _failed = false;
+
+  ConnectorsRepository? get _repo => widget.source is ConnectorsRepository ? widget.source as ConnectorsRepository : null;
 
   // read once, so nothing looks up an ancestor after the page is unmounted
   late final ConnectorsCubit _cubit = context.read<ConnectorsCubit>();
@@ -73,6 +76,16 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
 
   /// The connector's actions; called again after a connection so the list is the new one.
   Future<void> _load() async {
+    // nothing known yet: the disk copy first, so the page fills before the network answers
+    final repo = _repo;
+    if (_detail == null && repo != null) {
+      try {
+        final cached = await repo.detail(widget.id, cachedOnly: true);
+        if (mounted) setState(() => _detail = cached);
+      } catch (_) {
+        // no copy on disk yet
+      }
+    }
     try {
       final detail = await widget.source.detail(widget.id);
       if (!mounted) return;
@@ -85,7 +98,7 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _failed = true;
+        _failed = _detail == null; // a known copy stays on screen
       });
     }
   }
@@ -112,8 +125,15 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
       destructive: true,
     );
     if (!go || !mounted) return;
+    // optimistic: its actions go at once (the cubit already shows it disconnected); a refusal reloads them
+    final before = _detail;
+    if (before != null) setState(() => _detail = ConnectorDetail(connector: before.connector, actions: const []));
     await _cubit.disconnect(connector.id);
-    if (!mounted || _cubit.state.error != null) return; // the reason shows under the buttons
+    if (!mounted) return;
+    if (_cubit.state.error != null) {
+      setState(() => _detail = before); // the reason shows under the buttons
+      return;
+    }
     toast(context, l10n.connectorsDisconnected(connector.name));
     // a catalog app stays to be connected again; a custom server is gone from the list, so its page goes back
     if (_cubit.state.item(connector.id) == null) {
@@ -154,7 +174,6 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
             return Center(child: Text(l10n.errorNotFound));
           }
           final busy = s.pendingId == connector.id;
-          final actions = _detail?.actions ?? const <ConnectorAction>[];
           final canConnect = connector.state != ConnectorState.connected;
           final connected = connector.state != ConnectorState.available;
           return Readable(
@@ -173,7 +192,7 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
                           Text(connector.name, style: t.textTheme.titleMedium),
                           const SizedBox(height: 2),
                           Text(
-                            connectorGroupName(l10n, connector.group),
+                            connectorAbout(l10n, connector.id) ?? connectorGroupName(l10n, connector.group),
                             style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                           ),
                         ],
@@ -220,16 +239,6 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
                     ),
                   ),
                 ],
-                if (connected) ...[
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton(
-                      onPressed: busy ? null : () => _disconnect(connector),
-                      child: Text(l10n.connectorsDisconnect),
-                    ),
-                  ),
-                ],
                 if (s.error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -238,45 +247,23 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
                       style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.error),
                     ),
                   ),
-                const Divider(height: 32),
-                if (actions.isEmpty)
-                  Text(
-                    l10n.connectorsActionsEmpty,
-                    style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                  )
-                else
-                  GroupCard(
-                    label: l10n.connectorsActionsLabel,
-                    children: [for (final action in actions) _ActionRow(action: action)],
+                const SizedBox(height: 8),
+                // what it is for and what to ask; the server's tool list stays out of sight (nothing a user needs)
+                PluginAbout(id: connector.id),
+                // leaving is quiet, at the end
+                if (connected)
+                  Center(
+                    child: TextButton(
+                      onPressed: busy ? null : () => _disconnect(connector),
+                      style: TextButton.styleFrom(foregroundColor: t.colorScheme.error),
+                      child: Text(l10n.connectorsDisconnect),
+                    ),
                   ),
               ],
             ),
           );
         },
       ),
-    );
-  }
-}
-
-/// One action: what it does, and whether it only reads or changes something.
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({required this.action});
-  final ConnectorAction action;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final l10n = context.l10n;
-    final chip = action.readOnly
-        ? InfoChip(icon: TablerIcons.eye, text: l10n.connectorsActionRead)
-        : InfoChip(icon: TablerIcons.pencil, text: l10n.connectorsActionChange, color: t.colorScheme.onSurfaceVariant);
-    final description = action.description;
-    return ListTile(
-      title: Text(action.title ?? action.name),
-      subtitle: description.isEmpty
-          ? null
-          : Text(description, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-      trailing: FittedBox(fit: BoxFit.scaleDown, child: chip),
     );
   }
 }

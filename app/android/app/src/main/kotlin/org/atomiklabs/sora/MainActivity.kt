@@ -13,6 +13,10 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterSurfaceView
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.View
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -34,6 +38,44 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         warnIfUnusualDevice()
+        preferFastestRefresh()
+    }
+
+    /**
+     * Flutter draws into one SurfaceView, and Android 15+ runs a SurfaceView at its "normal" frame rate category (60 Hz
+     * here) whatever the panel does: profiled at 16.3 ms frames on a 120 Hz screen in every feature. The view asks for
+     * the high category and its surface votes for the panel's fastest rate; an idle Flutter draws nothing, so the vote
+     * costs only while something moves.
+     */
+    override fun onFlutterSurfaceViewCreated(flutterSurfaceView: FlutterSurfaceView) {
+        super.onFlutterSurfaceViewCreated(flutterSurfaceView)
+        if (Build.VERSION.SDK_INT >= 35) flutterSurfaceView.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        flutterSurfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) = vote(holder)
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = vote(holder)
+            override fun surfaceDestroyed(holder: SurfaceHolder) {}
+            private fun vote(holder: SurfaceHolder) {
+                val fastest = display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: return
+                if (holder.surface.isValid) holder.surface.setFrameRate(fastest, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+            }
+        })
+    }
+
+    /**
+     * The screen's fastest refresh at its current resolution: without asking, the phone ran Sora at 60 Hz on its
+     * 120 Hz panel (profiled: frames every 16.3 ms), so scrolling and the orb moved at half the screen's smoothness.
+     */
+    private fun preferFastestRefresh() {
+        @Suppress("DEPRECATION")
+        val display = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay) ?: return
+        val now = display.mode
+        val fastest = display.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        if (fastest.modeId != now.modeId) {
+            window.attributes = window.attributes.also { it.preferredDisplayModeId = fastest.modeId }
+        }
     }
 
     /** A rooted phone or an emulator only gets a log line: the owner may have a good reason, and nothing here blocks. */

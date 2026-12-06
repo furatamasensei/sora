@@ -456,6 +456,10 @@ class _Row extends StatelessWidget {
                   child: const SizedBox(height: fadeHeight),
                 ),
                 _SmoothReveal(
+                  shown: m.memories.isNotEmpty,
+                  child: _Remembered(facts: m.memories),
+                ),
+                _SmoothReveal(
                   shown: (m.status == ReplyStatus.done || m.status == ReplyStatus.stopped) && m.text.isNotEmpty,
                   child: _Actions(message: m),
                 ),
@@ -601,6 +605,52 @@ class _FileChip extends StatelessWidget {
     ),
     onDeleted: onRemove,
   );
+}
+
+/// What Sora kept about the owner during this reply: its own line under the reply, never inside her words; a tap
+/// opens Memory, where it can be changed or forgotten.
+class _Remembered extends StatelessWidget {
+  const _Remembered({required this.facts});
+  final List<String> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final muted = t.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: t.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/memory'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                Icon(TablerIcons.bulb, size: 18, color: t.colorScheme.primary),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(context.l10n.chatMemoryUpdated, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.primary)),
+                      for (final f in facts)
+                        Text(f, style: t.textTheme.bodySmall?.copyWith(color: muted), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
+                ),
+                Icon(TablerIcons.chevronRight, size: 16, color: muted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Copy, rate and read aloud under a finished reply.

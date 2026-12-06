@@ -585,6 +585,7 @@ class _CardState extends State<_Card> {
     final closed = m.showSnackBar(
       SnackBar(
         content: Text(context.l10n.todoTaskDeleted(item.text)),
+        persist: false,
         action: SnackBarAction(label: context.l10n.todoUndo, onPressed: () => _cubit.restoreAt(parent, item, index)),
       ),
     ).closed;

@@ -15,6 +15,7 @@ import '../../../l10n/l10n.dart';
 import '../bloc/integrations_cubit.dart';
 import '../data/integrations_repository.dart';
 import 'tool_texts.dart';
+import 'widgets/plugin_about.dart';
 import 'widgets/sync_offer_sheet.dart';
 import 'widgets/tool_tile.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
@@ -34,44 +35,47 @@ class IntegrationDetailPage extends StatelessWidget {
   );
 }
 
+/// Installs tool [id] (Google's permission screen); a refusal shows as a toast, and a new Calendar offers the sync.
+/// The plugins page's Install button and the tool's page both run this.
+Future<void> installTool(BuildContext context, IntegrationsCubit cubit, String id) async {
+  final l10n = context.l10n;
+  final r = await cubit.install(id);
+  if (!context.mounted || r == null) return; // null: the owner closed Google's screen
+  if (!r.ok) {
+    toast(context, userError(l10n, r));
+    return;
+  }
+  if (id == 'calendar') await _offerSync(context, cubit);
+}
+
+/// Just installed Calendar: offer the two-way sync when the agenda holds events Google never got.
+Future<void> _offerSync(BuildContext context, IntegrationsCubit cubit) async {
+  final count = await cubit.localOnly();
+  if (!context.mounted || count <= 0) return;
+  final go = await showAdaptiveSheet<bool>(
+    context,
+    builder: (ctx) => SyncOfferSheet(
+      count: count,
+      onSync: () => Navigator.pop(ctx, true),
+      onLater: () => Navigator.pop(ctx, false),
+    ),
+  );
+  if (go == true && context.mounted) await _sync(context, cubit);
+}
+
+Future<void> _sync(BuildContext context, IntegrationsCubit cubit) async {
+  final l10n = context.l10n;
+  final result = await cubit.syncAgenda();
+  if (!context.mounted) return;
+  toast(context, result == null ? l10n.integrationsSyncFailed : l10n.integrationsSyncDone(result.$1, result.$2));
+}
+
 class _DetailView extends StatelessWidget {
   const _DetailView({required this.toolId, required this.installable});
   final String toolId;
   final bool installable;
 
-  Future<void> _install(BuildContext context) async {
-    final l10n = context.l10n;
-    final cubit = context.read<IntegrationsCubit>();
-    final r = await cubit.install(toolId);
-    if (!context.mounted || r == null) return; // null: the owner closed Google's screen
-    if (!r.ok) {
-      toast(context, userError(l10n, r));
-      return;
-    }
-    if (toolId == 'calendar') await _offerSync(context, cubit);
-  }
-
-  /// Just installed Calendar: offer the two-way sync when the agenda holds events Google never got.
-  Future<void> _offerSync(BuildContext context, IntegrationsCubit cubit) async {
-    final count = await cubit.localOnly();
-    if (!context.mounted || count <= 0) return;
-    final go = await showAdaptiveSheet<bool>(
-      context,
-      builder: (ctx) => SyncOfferSheet(
-        count: count,
-        onSync: () => Navigator.pop(ctx, true),
-        onLater: () => Navigator.pop(ctx, false),
-      ),
-    );
-    if (go == true && context.mounted) await _sync(context, cubit);
-  }
-
-  Future<void> _sync(BuildContext context, IntegrationsCubit cubit) async {
-    final l10n = context.l10n;
-    final result = await cubit.syncAgenda();
-    if (!context.mounted) return;
-    toast(context, result == null ? l10n.integrationsSyncFailed : l10n.integrationsSyncDone(result.$1, result.$2));
-  }
+  Future<void> _install(BuildContext context) => installTool(context, context.read<IntegrationsCubit>(), toolId);
 
   /// Google's own picker, in the browser: the files picked there become Sora's to read and edit.
   Future<void> _pick(BuildContext context, IntegrationsCubit cubit) async {
@@ -217,6 +221,9 @@ class _DetailView extends StatelessWidget {
                   const SizedBox(height: 20),
                   _CanNever(title: l10n.integrationsNeverTitle, text: l10n.toolNever(tool.id), never: true),
                 ],
+                // what it is for and what to ask, below the promises of what Sora can and never does
+                const SizedBox(height: 24),
+                PluginAbout(id: tool.id),
               ],
             ),
           );

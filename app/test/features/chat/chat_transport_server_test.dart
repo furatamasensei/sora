@@ -28,6 +28,9 @@ class SseServer implements HttpClientAdapter {
   final Map<String, Object?>? sessions;
   final seen = <Object?>[];
 
+  /// Every request's path, so a test can wait for the background compaction.
+  final paths = <String>[];
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions o,
@@ -35,7 +38,17 @@ class SseServer implements HttpClientAdapter {
     Future<void>? cancel,
   ) async {
     final text = input == null ? '' : await utf8.decodeStream(input);
+    paths.add(o.path);
     if (text.isNotEmpty) seen.add(jsonDecode(text));
+    if (o.method == 'POST' && o.path == '/chat/compact') {
+      return ResponseBody.fromString(
+        jsonEncode({'summary': 'Ringkasan awal.'}),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
     if (sessions != null && o.method == 'GET' && o.path == '/sessions') {
       return ResponseBody.fromString(
         jsonEncode(sessions),
@@ -55,7 +68,8 @@ class SseServer implements HttpClientAdapter {
       );
     }
     return ResponseBody.fromString(
-      frames.isEmpty ? '' : frames.removeAt(0),
+      // only a turn is a text/event-stream body; a save answers with nothing
+      o.path == '/chat' && frames.isNotEmpty ? frames.removeAt(0) : '',
       status,
       headers: {
         Headers.contentTypeHeader: ['text/event-stream'],
@@ -124,7 +138,7 @@ void main() {
     'the next turn carries the exchange before it, and the browser offset',
     () async {
       final server = SseServer(
-        'data: {"kind":"done","id":1,"text":"Hai!"}\n\n',
+        List.filled(2, 'data: {"kind":"done","id":1,"text":"Hai!"}\n\n'),
       );
       final chat = ServerChat(api: clientFor(server));
       final firstDone = chat.events.firstWhere((e) => e.kind == 'done');
@@ -149,7 +163,7 @@ void main() {
         {'role': 'user', 'content': 'halo'},
         {'role': 'assistant', 'content': 'Hai!'},
       ]);
-      expect(secondTurn['tz'], DateTime.now().timeZoneOffset.inMinutes);
+      expect(secondTurn['tz'], DateTime.now().timeZoneOffset.inSeconds);
     },
   );
 
@@ -244,7 +258,7 @@ void main() {
         'done',
       ]);
       expect(
-        events.every((e) => e.id == events[1].id),
+        events.skip(1).every((e) => e.id == events[1].id),
         isTrue,
         reason: 'one reply bubble, filled by both requests',
       );
@@ -303,13 +317,114 @@ void main() {
       isNull,
       reason: 'the least recently active talk is dropped',
     );
-    expect(save['sora-old49'], isNotNull);
+    expect(
+      save.keys,
+      unorderedEquals(['sora-old0', id]),
+      reason: 'only the dropped talk and this one are sent; the rest stay as saved',
+    );
 
     stored[id] = save[id]! as Map<String, Object?>;
     final opened = ServerChat(api: clientFor(server));
     final session = opened.events.firstWhere((e) => e.kind == 'session');
     opened.open(id);
     expect((await session).turns, contains('halo'));
+  });
+
+  test('a talk is compacted past the point, the summary counted as sent', () {
+    final turn = [
+      {'role': 'user', 'content': 'x' * 100},
+    ];
+    expect(needsCompact('', turn), isFalse);
+    expect(
+      needsCompact('x' * (compactAt * 4 + 1), turn),
+      isTrue,
+      reason: 'the summary stands for the turns it replaced',
+    );
+  });
+
+  test('a long talk is summarized in the background, and the next turn carries it', () async {
+    const id = 'sora-long';
+    final server = SseServer(
+      List.filled(2, 'data: {"kind":"done","id":1,"text":"Hai!"}\n\n'),
+      sessions: {
+        id: {
+          'started': 1,
+          'updated': 2,
+          'device': 'HP',
+          'turns': [
+            for (var i = 0; i < 8; i++)
+              {'role': i.isEven ? 'user' : 'assistant', 'text': 'x' * 250000},
+          ],
+        },
+      },
+    );
+    final chat = ServerChat(api: clientFor(server));
+    final opened = chat.events.firstWhere((e) => e.kind == 'session');
+    chat.open(id);
+    await opened;
+
+    final first = chat.events.firstWhere((e) => e.kind == 'done');
+    chat.send('lanjut');
+    await first;
+    // the compaction saves the summary with the talk once it is back
+    await _until(
+      () => server.seen
+          .whereType<Map>()
+          .any((b) => ((b[id] as Map?)?['summary']) == 'Ringkasan awal.'),
+    );
+
+    final asked = server.seen.whereType<Map>().firstWhere(
+      (b) => b['summary'] == '',
+    );
+    expect(
+      (asked['history'] as List).length,
+      4,
+      reason: 'the turns before the newest six, and not the newest six',
+    );
+
+    final second = chat.events.firstWhere((e) => e.kind == 'done');
+    chat.send('lagi');
+    await second;
+    final body = server.seen.whereType<Map>().lastWhere(
+      (b) => b['text'] == 'lagi',
+    );
+    expect(body['summary'], 'Ringkasan awal.');
+    expect((body['history'] as List).length, 6);
+  });
+
+  test('an opened talk brings its summary back with the turns it left', () async {
+    final server = SseServer(
+      'data: {"kind":"done","id":1,"text":"Hai!"}\n\n',
+      sessions: {
+        'sora-c': {
+          'started': 1,
+          'updated': 2,
+          'device': 'HP',
+          'summary': 'Suka kopi.',
+          'summarized': 2,
+          'turns': [
+            {'role': 'user', 'text': 'halo'},
+            {'role': 'assistant', 'text': 'Hai!'},
+            {'role': 'user', 'text': 'lagi'},
+          ],
+        },
+      },
+    );
+    final chat = ServerChat(api: clientFor(server));
+    final opened = chat.events.firstWhere((e) => e.kind == 'session');
+    chat.open('sora-c');
+    await opened;
+
+    final done = chat.events.firstWhere((e) => e.kind == 'done');
+    chat.send('masih?');
+    await done;
+    final body = server.seen.whereType<Map>().lastWhere(
+      (b) => b['text'] == 'masih?',
+    );
+    expect(body['summary'], 'Suka kopi.');
+    expect(body['history'], [
+      {'role': 'user', 'content': 'lagi'},
+    ]);
   });
 }
 
@@ -326,4 +441,13 @@ Future<String> _savedId(SseServer server) async {
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
   fail('the turn was never stored');
+}
+
+/// Waits for something the chat does in the background.
+Future<void> _until(bool Function() done) async {
+  for (var i = 0; i < 300; i++) {
+    if (done()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  fail('gave up waiting');
 }

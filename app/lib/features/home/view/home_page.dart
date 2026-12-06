@@ -145,11 +145,12 @@ class _SlidingDrawerState extends State<SlidingDrawer> with SingleTickerProvider
       animationDuration: _settle,
       backdropColor: Theme.of(context).colorScheme.surfaceContainer,
       openRatio: _ratio,
-      openScale: 0.88,
-      childDecoration: BoxDecoration(
-        borderRadius: const BorderRadius.all(Radius.circular(28)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24)],
-      ),
+      // no scaling: a scaled page re-rasterized every glyph each frame (CreateGlyphAtlas 11-20 ms, profiled)
+      openScale: 1,
+      initialDrawerScale: 1,
+      // no shadow: a 24 px blur under the whole sliding page cost 19-26 ms of raster a frame (profiled), past the
+      // 16.7 ms budget; the rounded page on the darker backdrop still reads as lifted
+      childDecoration: const BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(28))),
       // AdvancedDrawer keeps the menu built while closed: its live orb ticked and repainted 120 times a second off
       // screen (measured: raster 50 % + UI 44 % of a core on an idle chat), so it only ticks while the menu shows
       drawer: AnimatedBuilder(

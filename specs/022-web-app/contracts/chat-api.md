@@ -4,7 +4,7 @@ One turn of Sora on the server for a browser tab.
 
 - **Auth**: `Authorization: Bearer <session>`, a phone or computer session (a device token is refused).
 - **Middleware**: `app_caller`, `app_subscription`, `Throttle::per_minute(20).bucket("chat")`,
-  `LimitBody::bytes(256 * 1024)`, `Timeout::none()`.
+  `LimitBody::bytes(8 * 1024 * 1024)`, `Timeout::none()`.
 - **Request**: JSON, see `data-model.md`.
 - **Response**: `200 text/event-stream` with one body of `data:` frames; `cache-control: no-store`.
 - **Refusals**: JSON as listed in `data-model.md`, never a partial stream.

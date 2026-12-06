@@ -120,6 +120,10 @@ class ConnectorsRepository implements ConnectorsSource {
   final ApiClient _api;
 
   List<Connector>? _memory;
+  final _details = <String, ConnectorDetail>{};
+
+  /// One connector's page as known now (prefetched, or its last load), for the page's first frame; null before any.
+  ConnectorDetail? detailSnapshot(String id) => _details[id];
 
   /// The list known now (prefetched at sign-in, or the last load), for the page's first frame; null before any.
   List<Connector>? get snapshot => _memory;
@@ -152,22 +156,27 @@ class ConnectorsRepository implements ConnectorsSource {
     }
   }
 
-  void forget() => _memory = null;
+  void forget() {
+    _memory = null;
+    _details.clear();
+  }
 
   @override
-  Future<ConnectorDetail> detail(String id) async {
-    final r = await _api.get('/connectors/${Uri.encodeComponent(id)}');
+  Future<ConnectorDetail> detail(String id, {bool cachedOnly = false}) async {
+    final r = await _api.get('/connectors/${Uri.encodeComponent(id)}', cachedOnly: cachedOnly);
     _check(r);
     final data = r.data;
     if (data is! Map<String, dynamic>) throw const ConnectorsException('unreachable');
     final actions = data['actions'];
-    return ConnectorDetail(
+    final detail = ConnectorDetail(
       connector: Connector.fromJson(data),
       actions: [
         for (final a in actions is List ? actions : const [])
           if (a is Map<String, dynamic>) ConnectorAction.fromJson(a),
       ],
     );
+    if (!r.fromCache || !_details.containsKey(id)) _details[id] = detail;
+    return detail;
   }
 
   @override

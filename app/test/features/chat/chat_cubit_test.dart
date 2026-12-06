@@ -112,6 +112,18 @@ void main() {
     expect(cubit.state.writing, isFalse);
   });
 
+  test('what Sora remembered stays beside the reply, not in its text', () async {
+    events
+      ..add(ev('user', id: 0, text: 'aku alergi udang'))
+      ..add(ev('start', id: 1))
+      ..add(ev('part', id: 1, text: 'Siap, aku catat.'))
+      ..add(ev('memory', id: 1, text: 'Alergi udang'))
+      ..add(ev('done', id: 1, text: 'Siap, aku catat.'));
+    await flush();
+    expect(cubit.state.messages.last.memories, ['Alergi udang']);
+    expect(cubit.state.messages.last.text, 'Siap, aku catat.');
+  });
+
   test('activity before text, stop, and a plain failure note', () async {
     events
       ..add(ev('user', id: 0, text: 'kurs?'))

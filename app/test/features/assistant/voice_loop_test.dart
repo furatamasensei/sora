@@ -110,23 +110,6 @@ void main() {
       }
     });
 
-    test('thanks closes, but a question with it does not', () {
-      for (final t in [
-        'Makasih.',
-        'Oke, terima kasih.',
-        'makasih Sora',
-        'Thanks!',
-      ]) {
-        expect(isThanks(t), isTrue, reason: t);
-      }
-      for (final t in [
-        'Makasih, terus kalau mobil gimana caranya?',
-        'Kalau mobil gimana?',
-        'Terima',
-      ]) {
-        expect(isThanks(t), isFalse, reason: t);
-      }
-    });
   });
 
   group('barge-in and trust', () {
@@ -203,6 +186,13 @@ void main() {
       );
     });
 
+    test('a long answer begun inside the trust is trusted though it ends after it', () {
+      final until = DateTime(2026, 12, 6, 10);
+      final began = until.subtract(const Duration(seconds: 5));
+      expect(trustedFollowUp(until, began, false), isTrue, reason: 'judged when it began, 15 s before it ended');
+      expect(trustedFollowUp(until, until.add(const Duration(seconds: 1)), false), isFalse);
+    });
+
     test('the owner stays trusted after a long reply, but not after an echo or a closed talk', () {
       final verified = DateTime(2026, 12, 5, 10);
       final end = verified.add(const Duration(seconds: 34));
@@ -240,6 +230,13 @@ void main() {
   });
 
   group('spoken text', () {
+    test('a plan or file card is never read aloud, only the words around it', () {
+      const reply = 'Ini rencananya. Cek dulu.\n\n```plan\n{"id":"p1","steps":["Buat halaman"]}\n```\nLalu tekan Konfirmasi.';
+      expect(withoutUi(reply), 'Ini rencananya. Cek dulu.\n\n\nLalu tekan Konfirmasi.');
+      expect(withoutUi('Ini filenya:\n```file\n{"name":"a.pdf"}\n```'), 'Ini filenya:\n');
+      expect(withoutUi('Cek ini ```plan {"id":'), 'Cek ini ');
+    });
+
     test('markdown and links are not read out', () {
       const t =
           '## Hasil\nItu **Djarum Black**.\n- rasa *matcha*\nhttps://x.y\n';

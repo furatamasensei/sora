@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../l10n/l10n.dart';
 import '../../../integrations/view/tool_texts.dart';
+import '../../../integrations/view/widgets/connector_tile.dart' show connectorLogo;
 import '../../../integrations/view/widgets/tool_tile.dart';
 import '../../../todo/view/widgets/info_chip.dart';
 
@@ -92,7 +93,7 @@ class _PlanCardState extends State<PlanCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                app == null ? ToolIcon(id: tool, size: 36) : const _ConnectorIcon(size: 36),
+                googleTools.contains(tool) ? ToolIcon(id: tool, size: 36) : _ConnectorIcon(size: 36, logo: connectorLogo(tool)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -100,7 +101,7 @@ class _PlanCardState extends State<PlanCard> {
                     spacing: 2,
                     children: [
                       Text(kind, style: t.textTheme.titleSmall),
-                      Text(app ?? l.toolName(tool), style: muted),
+                      Text(app ?? (googleTools.contains(tool) ? l.toolName(tool) : _named(tool)), style: muted),
                     ],
                   ),
                 ),
@@ -177,15 +178,33 @@ class _PlanCardState extends State<PlanCard> {
   }
 }
 
-/// The look a connector without a logo gets in the connectors list (connector_tile.dart): a soft tile and a plug.
-/// The plan only knows the connector's id and name, so it draws that generic look rather than [ToolIcon]'s Google asset.
+/// The Google tools a plan can name; any other id is a connected app (specs/029).
+const googleTools = {'calendar', 'sheets', 'docs', 'drive', 'gmail', 'forms'};
+
+/// A connected app's name when the plan carries none: its id, capitalised ("notion" → "Notion").
+String _named(String id) => id.isEmpty ? id : id[0].toUpperCase() + id.substring(1);
+
+/// A connected app's logo as the plugins page draws it (rounded app icon), else that page's soft tile and a plug.
 class _ConnectorIcon extends StatelessWidget {
-  const _ConnectorIcon({required this.size});
+  const _ConnectorIcon({required this.size, this.logo});
   final double size;
+  final String? logo;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final logo = this.logo;
+    if (logo != null) {
+      return SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(size * 0.18),
+            child: Image.asset(logo, width: size * 0.8, height: size * 0.8, filterQuality: FilterQuality.medium),
+          ),
+        ),
+      );
+    }
     return SizedBox.square(
       dimension: size,
       child: Container(

@@ -206,17 +206,6 @@ bool isFiller(String text) {
   return words.isNotEmpty && words.every(filler.contains);
 }
 
-/// "makasih", "terima kasih Sora": the owner is done; after the reply the conversation closes.
-bool isThanks(String text) {
-  final w = _cleanWords(text);
-  final pairs = [for (var i = 0; i + 1 < w.length; i++) (w[i], w[i + 1])];
-  return w.length <= 4 &&
-      (w.any(
-            const ['makasih', 'makasi', 'thanks', 'thank', 'trims'].contains,
-          ) ||
-          pairs.any((p) => p.$1 == 'terima' && p.$2 == 'kasih'));
-}
-
 /// Whether the mic is open: while the app is in front, or the assistant card holds its own talk, or the voice setup.
 bool earOn(bool front, bool ear, bool enroll, bool assist) =>
     (front || assist) && (ear || enroll || assist);
@@ -229,9 +218,11 @@ bool cutIn(bool replyAudible, bool begunOverReply, int voicedSamples) =>
 bool ownerFollowUpPass(List<double> scores, double threshold) =>
     scores.any((s) => s >= threshold);
 
-/// A follow-up skips the voice check while the owner was verified within [ownerTrust]. Never a cut-in.
-bool trustedFollowUp(DateTime? verifiedUntil, DateTime now, bool cutIn) =>
-    !cutIn && verifiedUntil != null && now.isBefore(verifiedUntil);
+/// A follow-up skips the voice check when it began while the owner was verified (within [ownerTrust]): [began] is
+/// the turn's start, so a long answer is not judged by when it ended. Never a cut-in.
+/// DO NOT CHANGE (owner's order, 2026-12-06): callers pass the turn's start here, never `DateTime.now()`.
+bool trustedFollowUp(DateTime? verifiedUntil, DateTime began, bool cutIn) =>
+    !cutIn && verifiedUntil != null && began.isBefore(verifiedUntil);
 
 /// The trust once Sora's reply has ended: an owner's turn counts [ownerTrust] from the reply's end.
 DateTime? trustAfterReply(
@@ -302,19 +293,20 @@ String shownPart(String text, double part) {
   return s;
 }
 
-/// The text without its openui UI blocks (shown in the chat, never spoken); an unclosed one runs to the end.
+/// The text without its card blocks (openui, a plan, a file: drawn in the chat, never spoken: a plan read aloud was
+/// 45 s of steps and JSON); an unclosed one runs to the end.
 String withoutUi(String t) {
   final out = StringBuffer();
   var rest = t;
-  const tag = '```openui';
+  final tag = RegExp('```(openui|plan|file)');
   while (true) {
-    final i = rest.indexOf(tag);
-    if (i < 0) {
+    final m = tag.firstMatch(rest);
+    if (m == null) {
       out.write(rest);
       return out.toString();
     }
-    out.write(rest.substring(0, i));
-    final after = rest.substring(i + tag.length);
+    out.write(rest.substring(0, m.start));
+    final after = rest.substring(m.end);
     final j = after.indexOf('```');
     rest = j < 0 ? '' : after.substring(j + 3);
   }
@@ -582,7 +574,10 @@ class VoiceLoop extends ChangeNotifier {
     unawaited(_startLan());
     _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (liveClient.active) return; // the live session reports its own levels
-      _view = _view.copyWith(speakLevel: _speaker.level);
+      // only a change is published: idle, this woke every listener 10 times a second for a level that stayed 0
+      final level = _speaker.level;
+      if (level == _view.speakLevel) return;
+      _view = _view.copyWith(speakLevel: level);
       _publish();
     });
     unawaited(_listenLoop());
@@ -614,6 +609,7 @@ class VoiceLoop extends ChangeNotifier {
     } else {
       _awakeUntil = null;
       _cancelSpeech = true;
+      _parts.clear();
     }
     _publish();
   }
@@ -746,11 +742,17 @@ class VoiceLoop extends ChangeNotifier {
     }
   }
 
+  /// Completed by [_publish]: the idle listen loop waits on it instead of polling.
+  Completer<void> _kick = Completer<void>();
+
   Future<void> _listenLoop() async {
     while (!_closed) {
+      _kick = Completer<void>();
       final ended = _voiceEnded;
       final awake = _awakeUntil != null && DateTime.now().isBefore(_awakeUntil!);
-      if (ended != null && !_busy && !awake) {
+      // DO NOT CHANGE (owner's order, 2026-12-06): the owner still speaking holds the talk open. Without
+      // `!_vad.speaking` the window ran out mid-sentence and voice mode dropped what they said.
+      if (ended != null && !_busy && !awake && !_vad.speaking) {
         _voiceEnded = null;
         _voiceOn = false;
         ended();
@@ -759,14 +761,22 @@ class VoiceLoop extends ChangeNotifier {
           earOn(_front, _voiceOn, _takes != null, _assist) &&
           !liveClient.active;
       if (!on) {
-        if (_micSub != null) _trace('mic ditutup');
-        await _closeMic();
-        _vad = Vad();
-        _bargeVad = Vad();
-        _view = _view.copyWith(micSpeaking: false, micLevel: 0);
+        // idle, this closed, reset and published every 100 ms (profiled: ~10 isolate wakeups a second with the
+        // screen still); now only a change does that, and the loop sleeps until something publishes
+        final wasOpen = _micSub != null || _mic.isOpen;
+        if (wasOpen) {
+          _trace('mic ditutup (front $_front, voice $_voiceOn, assist $_assist, live ${liveClient.active}, vad ${_vad.speaking})');
+          await _closeMic();
+          _vad = Vad();
+          _bargeVad = Vad();
+        }
         if (!_busy) _awakeUntil = null;
-        _publish();
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (wasOpen || _view.micSpeaking || _view.micLevel != 0) {
+          _view = _view.copyWith(micSpeaking: false, micLevel: 0);
+          _publish();
+        }
+        // shortcut: a state change that skips _publish is picked up within 500 ms
+        await Future.any([_kick.future, Future<void>.delayed(const Duration(milliseconds: 500))]);
         continue;
       }
       if (_micSub != null) {
@@ -823,10 +833,41 @@ class VoiceLoop extends ChangeNotifier {
     _publish();
   }
 
+  /// The parts of the turn in progress already sent to STT (a long talk, cut at breaths), in order.
+  final _parts = <Future<String>>[];
+
+  /// When the owner began the turn in progress, and when the one being handled began: trust is judged at a turn's
+  /// start (a 15 s answer begun inside the 20 s trust ended outside it and was checked by voice and dropped).
+  /// DO NOT CHANGE (owner's order, 2026-12-06): keep judging trust at the turn's start, never at its
+  /// end or "now": a long answer would be voice-checked again and, from across a desk, thrown away.
+  DateTime? _turnStart, _handledBegan;
+
   void _mainFrame(Int16List f) {
     _lan?.tick();
-    final done = _vad.push(f);
+    final pushed = _vad.push(f);
+    if (_vad.speaking) {
+      _turnStart ??= DateTime.now();
+    } else if (pushed.every((u) => u.partial)) {
+      _turnStart = null; // nothing in progress (or a click the VAD dropped): no start to carry to a later turn
+    }
+    // DO NOT CHANGE (owner's order, 2026-12-06): the talk lasts as long as the owner speaks: the listen
+    // window counts from their last word, never from the tap. A window fixed from the tap closed long talks.
+    final awakeNow = _awakeUntil;
+    if (_vad.speaking && awakeNow != null) {
+      final until = DateTime.now().add(listenFor);
+      if (until.isAfter(awakeNow)) _awakeUntil = until;
+    }
+    for (final part in pushed.where((u) => u.partial)) {
+      _trace('bagian ucapan: ${(part.pcm.length / micRate).toStringAsFixed(1)}s');
+      _parts.add(_stt(part.pcm, prompt: '$wakeWord. To-do.').catchError((Object e) {
+        _log('⚠ bagian ucapan tidak terbaca: $e');
+        return '';
+      }));
+    }
+    final done = pushed.where((u) => !u.partial).toList();
     if (done.isEmpty) return;
+    _handledBegan = _turnStart;
+    _turnStart = null;
     _trace('ucapan selesai: ${(done.first.pcm.length / micRate).toStringAsFixed(1)}s');
     _lastBackground = _vad.background;
     _lastNoise = _vad.noiseFloor;
@@ -843,6 +884,7 @@ class VoiceLoop extends ChangeNotifier {
       next = await _process(u, cutIn: cutIn);
     } finally {
       _busy = false;
+      _parts.clear(); // a turn that ended without its words used (not the owner, a failure) leaves none behind
       _vad = Vad();
       _bargeVad = Vad();
       _echoOf = null;
@@ -860,8 +902,11 @@ class VoiceLoop extends ChangeNotifier {
       return null;
     }
     final now = DateTime.now();
+    // DO NOT CHANGE (owner's order, 2026-12-06): trust is judged at `began`, the turn's start (see [_turnStart]).
+    final began = cutIn ? now : (_handledBegan ?? now);
+    _handledBegan = null;
     final awake = _awakeUntil != null && now.isBefore(_awakeUntil!);
-    final verified = _ownerUntil != null && now.isBefore(_ownerUntil!);
+    final verified = _ownerUntil != null && began.isBefore(_ownerUntil!);
     final trusted = cutIn;
     var pcm = u.pcm;
     _echoOf = null;
@@ -875,7 +920,7 @@ class VoiceLoop extends ChangeNotifier {
       _log('📡 perangkat lain menjawab');
       return null;
     }
-    if (!(awake && !loud && trustedFollowUp(_ownerUntil, now, trusted))) {
+    if (!(awake && !loud && trustedFollowUp(_ownerUntil, began, trusted))) {
       final keep = await _ownerAudio(pcm, followUp: trusted || awake);
       if (keep == null) {
         if (trusted && verified) {
@@ -971,7 +1016,11 @@ class VoiceLoop extends ChangeNotifier {
   }
 
   Future<_Heard> _hearCommand(Int16List pcm) async {
-    var t = await _stt(pcm, prompt: '$wakeWord. To-do.');
+    // a long talk: the parts already transcribed come first, joined into one message
+    final parts = List.of(_parts);
+    _parts.clear();
+    final before = (await Future.wait(parts)).where((p) => p.isNotEmpty);
+    var t = [...before, await _stt(pcm, prompt: '$wakeWord. To-do.')].join(' ').trim();
     final dengar = t.length > 120 ? t.substring(0, 120) : t;
     _log('⏱ dengar: $dengar');
     if (!t.split('').any(_isAlnum)) throw 'tidak ada suara yang dikenali';
@@ -1059,7 +1108,11 @@ class VoiceLoop extends ChangeNotifier {
     _publish();
   }
 
+  /// The model judged, from the whole talk, that the owner is closing it (the server's `end`, its `akhiri_obrolan`).
+  bool _closing = false;
+
   Future<void> _answer(String text, {bool speak = true}) async {
+    _closing = false;
     _setHeard(text);
     _log('perintah: $text');
     _view = _view.copyWith(
@@ -1089,7 +1142,8 @@ class VoiceLoop extends ChangeNotifier {
     // it all up and the owner's short follow-up ("Donny desu") went to the voice check and was dropped
     _ownerUntil = trustAfterReply(true, _awakeUntil != null, DateTime.now(), _ownerUntil);
     _spokenChat?.finishSpoken();
-    if (isThanks(text)) {
+    // the model's judgement, not a phrase list: "udah dulu, makasih" closes, "makasih, terus gimana?" does not
+    if (_closing) {
       _log('👋 percakapan selesai');
       _awakeUntil = null;
     } else {
@@ -1109,6 +1163,8 @@ class VoiceLoop extends ChangeNotifier {
         case 'activity':
           _view = _view.copyWith(activity: e.text);
           _publish();
+        case 'end':
+          _closing = true;
         case 'part' || 'spoken_part':
           shown = e.text;
           _view = _view.copyWith(reply: e.text);
@@ -1320,7 +1376,8 @@ class VoiceLoop extends ChangeNotifier {
   /// and that utterance comes back as the next command.
   void _bargeFrame(Int16List f) {
     final was = _bargeVad.speaking;
-    final done = _bargeVad.push(f);
+    // shortcut: a cut-in past a minute keeps only its last part, fine while cut-ins are a sentence or two
+    final done = _bargeVad.push(f).where((u) => !u.partial).toList();
     _replyBegan |= _speaker.level > 0;
     if (_bargeVad.speaking && !was) {
       _begunOverReply = _replyBegan;
@@ -1458,6 +1515,7 @@ class VoiceLoop extends ChangeNotifier {
 
   void _publish() {
     if (_closed) return;
+    if (!_kick.isCompleted) _kick.complete();
     _view = _view.copyWith(
       lanPeers: _lan?.devices() ?? const [],
       listen: _listen(),

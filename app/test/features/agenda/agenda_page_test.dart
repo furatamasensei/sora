@@ -429,6 +429,24 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('after a swipe, switching between month and week keeps the date (never the year 2466)', (t) async {
+    await _pumpAgenda(t, size: const Size(360, 740));
+    await t.fling(find.text('15'), const Offset(-300, 0), 1000);
+    await t.pumpAndSettle();
+    expect(find.text('Januari 2027'), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.byTooltip('Tampilan minggu'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('2466'), findsNothing);
+      expect(find.textContaining('2027'), findsWidgets);
+      await t.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Tampilan bulan'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('2027'), findsWidgets, reason: 'back in months, still 2027');
+    }
+  });
+
   testWidgets('a computer window puts the month beside the day, with no overflow', (t) async {
     await _pumpAgenda(t, size: const Size(1280, 800));
 

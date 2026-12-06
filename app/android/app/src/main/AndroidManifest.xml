@@ -47,6 +47,15 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- an app's sign-in page ends on sora://connectors/done: the browser hands the owner back to Sora -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="sora" android:host="connectors"/>
+            </intent-filter>
+            <!-- that link only brings Sora to the front; the router must not take it as a page to open -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
         <!-- Message notifications for baca_pesan / balas_pesan (notification_listener_service plugin). -->
         <service

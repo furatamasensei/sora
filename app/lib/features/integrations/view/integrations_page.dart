@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
-import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/load_status.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/readable.dart';
@@ -14,7 +13,8 @@ import '../bloc/connectors_cubit.dart';
 import '../bloc/integrations_cubit.dart';
 import '../data/connectors_repository.dart';
 import '../data/integrations_repository.dart';
-import 'add_server_sheet.dart';
+import '../../../core/widgets/dialogs.dart';
+import 'integration_detail_page.dart' show installTool;
 import 'tool_texts.dart';
 import 'widgets/connector_tile.dart';
 import 'widgets/tool_tile.dart';
@@ -150,6 +150,14 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
             if (context.mounted) await cubit.load();
           }
 
+          // the button installs right here (Google's screen); a computer can't, so there it opens the page
+          Widget tile(IntegrationTool tool) => ToolTile(
+            tool: tool,
+            onTap: () => open(tool),
+            onInstall: isAndroid ? () => installTool(context, cubit, tool.id) : null,
+            installing: s.busy == tool.id,
+          );
+
           Future<void> openConnector(Connector connector) async {
             await context.push('/integrations/connectors/${connector.id}');
             // came back from the connector's page: it may have been connected or disconnected there
@@ -186,10 +194,7 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                                     hit(c.name, connectorAbout(l10n, c.id)))
                                   c,
                             ];
-                            return ListView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                              children: [
+                            final rows = <Widget>[
                                 for (final tool in s.tools.where((x) => x.needsReconnect))
                                   Padding(
                                     padding: const EdgeInsets.only(top: 12),
@@ -198,14 +203,19 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                                 // what is installed first, Google's tools and the other apps together
                                 if (connected.isNotEmpty || items.any((c) => c.state != ConnectorState.available))
                                   ..._section(context, l10n.integrationsStateInstalled, [
-                                    for (final tool in connected) ToolTile(tool: tool, onTap: () => open(tool)),
+                                    for (final tool in connected) tile(tool),
                                     for (final c in items)
                                       if (c.state != ConnectorState.available)
-                                        ConnectorTile(connector: c, onTap: () => openConnector(c)),
+                                        ConnectorTile(
+                                          connector: c,
+                                          onTap: () => openConnector(c),
+                                          onInstall: () => connectNow(context, _cubit, c),
+                                          installing: cs.pendingId == c.id,
+                                        ),
                                   ], columns),
                                 if (available.isNotEmpty)
                                   ..._section(context, l10n.integrationsSectionAvailable, [
-                                    for (final tool in available) ToolTile(tool: tool, onTap: () => open(tool)),
+                                    for (final tool in available) tile(tool),
                                   ], columns),
                                 // unfiltered: the full catalog with its empty states and the add-server tile
                                 if (_query.isEmpty && _filter == 'all')
@@ -220,8 +230,15 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                                     ),
                                   )
                                 else
-                                  ..._connectors(context, cs, items, columns, openConnector, _cubit, adding: false),
-                              ],
+                                  ..._connectors(context, cs, items, columns, openConnector, _cubit),
+                            ];
+                            // lazy: only the rows on screen are built and laid out (the whole list cost 15 ms of
+                            // layout on open and on every letter typed in search, profiled)
+                            return ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                              itemCount: rows.length,
+                              itemBuilder: (_, i) => rows[i],
                             );
                           },
                         );
@@ -246,9 +263,8 @@ List<Widget> _connectors(
   List<Connector> shown,
   int columns,
   void Function(Connector) open,
-  ConnectorsCubit cubit, {
-  bool adding = true,
-}) {
+  ConnectorsCubit cubit,
+) {
   final l10n = context.l10n;
   // no "Connectors" title of its own: each group (Productivity, …) titles its cards
   final widgets = <Widget>[];
@@ -287,7 +303,6 @@ List<Widget> _connectors(
         EmptyState(icon: TablerIcons.plugX, title: l10n.connectorsEmptyTitle, body: l10n.connectorsEmptyBody),
       );
     }
-    widgets.add(_addServerTile(context, cubit));
     return widgets;
   }
   const order = ['productivity', 'creative', 'lifestyle', 'developer', 'custom'];
@@ -300,7 +315,12 @@ List<Widget> _connectors(
     if (items.isEmpty) continue;
     widgets.addAll(
       _section(context, connectorGroupName(l10n, group), [
-        for (final c in items) ConnectorTile(connector: c, onTap: () => open(c)),
+        for (final c in items) ConnectorTile(
+          connector: c,
+          onTap: () => open(c),
+          onInstall: () => connectNow(context, cubit, c),
+          installing: s.pendingId == c.id,
+        ),
       ], columns),
     );
   }
@@ -312,22 +332,17 @@ List<Widget> _connectors(
   if (rest.isNotEmpty) {
     widgets.addAll(
       _section(context, l10n.connectorsSection, [
-        for (final c in rest) ConnectorTile(connector: c, onTap: () => open(c)),
+        for (final c in rest) ConnectorTile(
+          connector: c,
+          onTap: () => open(c),
+          onInstall: () => connectNow(context, cubit, c),
+          installing: s.pendingId == c.id,
+        ),
       ], columns),
     );
   }
-  // a search shows only its matches
-  if (adding) widgets.add(_addServerTile(context, cubit));
   return widgets;
 }
-
-/// The full-width tile that opens the add-server sheet (which needs the page's cubit: a sheet route is not under it).
-Widget _addServerTile(BuildContext context, ConnectorsCubit cubit) => AddConnectorTile(
-  onTap: () => showAdaptiveSheet<void>(
-    context,
-    builder: (_) => BlocProvider.value(value: cubit, child: const AddServerSheet()),
-  ),
-);
 
 /// A section's small label above its cards.
 Widget _sectionTitle(BuildContext context, String title) {
@@ -345,8 +360,8 @@ List<Widget> _section(BuildContext context, String title, List<Widget> tiles, in
     for (var i = 0; i < tiles.length; i += columns)
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        // the cards of one row share its height
-        child: IntrinsicHeight(
+        // the cards of one row share its height; one column needs no intrinsic pass (it cost layout on every open)
+        child: columns == 1 ? tiles[i] : IntrinsicHeight(
           child: Row(
             spacing: 12,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -394,4 +409,10 @@ class _ReconnectBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The card's Install: connects at once (the app's sign-in in the browser); a refusal shows as a toast.
+Future<void> connectNow(BuildContext context, ConnectorsCubit cubit, Connector c) async {
+  final code = await cubit.connect(c.id);
+  if (code != null && context.mounted) toast(context, connectorsErrorText(context.l10n, code));
 }

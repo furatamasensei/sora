@@ -20,8 +20,9 @@ import 'features/assistant/card/assist_card.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   captureDebugPrint();
-  // Analytics first (Android only), then Sentry wraps the rest so a failure anywhere in startup is reported too.
-  if (Platform.isAndroid) await Firebase.initializeApp();
+  // Analytics starts now and Sentry alongside it (they were awaited one after the other before the first frame, 1.7 s
+  // cold start); the services wait for analytics inside Sentry's runner, so a failure there is reported too.
+  final analytics = Platform.isAndroid ? Firebase.initializeApp() : Future<void>.value();
   await SentryFlutter.init(
     (options) {
       options.dsn = kDebugMode ? '' : sentryDsn;
@@ -32,6 +33,7 @@ Future<void> main() async {
       if (Platform.isAndroid) FlutterForegroundTask.initCommunicationPort();
       // Our own title bar (features/desktop) replaces the OS one.
       if (!Platform.isAndroid) WindowManager.instance.getCurrent()?.titleBarStyle = TitleBarStyle.hidden;
+      await analytics;
       runApp(SoraApp(services: await Services.create()));
     },
   );

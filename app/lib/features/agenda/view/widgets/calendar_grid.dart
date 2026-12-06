@@ -9,14 +9,19 @@ import '../../bloc/agenda_cubit.dart';
 /// The current language, for intl's month, weekday and date names.
 String _locale(BuildContext context) => Localizations.localeOf(context).toLanguageTag();
 
+/// One formatter per pattern and language: building a DateFormat parses its pattern, and the grid asked for one on
+/// every label of every build (profiled in the page-open frame).
+final _formats = <(String, String), DateFormat>{};
+DateFormat _format(String pattern, String locale) => _formats[(pattern, locale)] ??= DateFormat(pattern, locale);
+
 /// Month and year as the language writes them, e.g. "Desember 2026".
-String agendaMonthYearLabel(BuildContext context, DateTime d) => DateFormat.yMMMM(_locale(context)).format(d);
+String agendaMonthYearLabel(BuildContext context, DateTime d) => _format(DateFormat.YEAR_MONTH, _locale(context)).format(d);
 
 /// Weekday and short date as the language writes them, e.g. "Rabu, 2 Des 2026".
-String agendaFullDateLabel(BuildContext context, DateTime d) => DateFormat('EEEE, d MMM y', _locale(context)).format(d);
+String agendaFullDateLabel(BuildContext context, DateTime d) => _format('EEEE, d MMM y', _locale(context)).format(d);
 
 /// Short date as the language writes it, e.g. "2 Des 2026".
-String agendaShortDateLabel(BuildContext context, DateTime d) => DateFormat('d MMM y', _locale(context)).format(d);
+String agendaShortDateLabel(BuildContext context, DateTime d) => _format('d MMM y', _locale(context)).format(d);
 
 /// Hours and minutes as HH:mm.
 String agendaTimeLabel(int hour, int minute) =>
@@ -77,6 +82,9 @@ class _CalendarGridState extends State<CalendarGrid> {
   /// A week's first day: 2000-01-02 was a Sunday, moved to the first day the language uses.
   DateTime get _weekZero => DateTime.utc(2000, 1, 2 + _firstDay);
 
+  // keepPage off: the page to show is always the focused date's, never one PageStorage kept from an earlier visit
+  PageController _pager() => PageController(initialPage: _pageOf(widget.focusedDate), keepPage: false);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -85,7 +93,7 @@ class _CalendarGridState extends State<CalendarGrid> {
     if (_pages == null || first != _firstDay) {
       _firstDay = first;
       _pages?.dispose();
-      _pages = PageController(initialPage: _pageOf(widget.focusedDate));
+      _pages = _pager();
     }
   }
 
@@ -95,7 +103,7 @@ class _CalendarGridState extends State<CalendarGrid> {
     final pages = _pages!;
     if (old.view != widget.view) {
       pages.dispose();
-      _pages = PageController(initialPage: _pageOf(widget.focusedDate));
+      _pages = _pager();
       return;
     }
     // moved from outside (Today, the picker): the pager follows
@@ -216,6 +224,9 @@ class _CalendarGridState extends State<CalendarGrid> {
             curve: Curves.easeOutCubic,
             height: rows * _rowHeight,
             child: PageView.builder(
+              // a new pager per view: one kept across the switch absorbs the old position, so a month's page index
+              // (~24 000) was read as weeks from 2000, i.e. the year 2466
+              key: ValueKey(widget.view),
               controller: _pages,
               onPageChanged: _turned,
               itemBuilder: (context, page) {

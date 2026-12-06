@@ -115,7 +115,7 @@ class ConnectorStateChip extends StatelessWidget {
     final chip = switch (state) {
       ConnectorState.connected => InfoChip(
         icon: TablerIcons.circleCheck,
-        text: l10n.connectorsStateConnected,
+        text: l10n.integrationsStateInstalled,
         color: scheme.primary,
       ),
       ConnectorState.reconnect => InfoChip(
@@ -135,11 +135,13 @@ class ConnectorStateChip extends StatelessWidget {
   }
 }
 
-/// One connector card; opens the connector's page.
+/// One connector card; opens the connector's page, its button connects it.
 class ConnectorTile extends StatelessWidget {
-  const ConnectorTile({super.key, required this.connector, required this.onTap});
+  const ConnectorTile({super.key, required this.connector, required this.onTap, this.onInstall, this.installing = false});
   final Connector connector;
   final VoidCallback onTap;
+  final VoidCallback? onInstall;
+  final bool installing;
 
   @override
   Widget build(BuildContext context) => IntegrationCard(
@@ -150,43 +152,9 @@ class ConnectorTile extends StatelessWidget {
         connector.account ??
         connectorGroupName(context.l10n, connector.group),
     onTap: onTap,
+    onInstall: onInstall,
+    installing: installing,
     state: connector.state == ConnectorState.available ? null : ConnectorStateChip(state: connector.state),
   );
 }
 
-/// The full-width tile under the catalog that opens the add-server sheet.
-class AddConnectorTile extends StatelessWidget {
-  const AddConnectorTile({super.key, required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            spacing: 14,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: t.colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(TablerIcons.server, size: 22, color: t.colorScheme.onSurfaceVariant),
-              ),
-              Expanded(child: Text(context.l10n.connectorsAddServer, style: t.textTheme.titleSmall)),
-              Icon(TablerIcons.chevronRight, size: 18, color: t.colorScheme.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
