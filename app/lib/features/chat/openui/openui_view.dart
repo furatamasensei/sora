@@ -11,6 +11,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../core/image_actions.dart';
 import '../../../core/widgets/labeled_field.dart';
 import '../../../l10n/l10n.dart';
+import '../../library/view/deck_viewer.dart';
 import '../../notes/data/notes_repository.dart';
 import 'openui_lang.dart';
 
@@ -271,6 +272,10 @@ class _OpenUiViewState extends State<OpenUiView> {
             ],
           ),
         );
+      case 'Deck':
+        final title = _str(c, 0), images = _strings(c, 1), url = _str(c, 2);
+        if (title == null || images.isEmpty) return null;
+        return _deck(title, images, url);
       case 'Image':
         final url = _str(c, 0), caption = _str(c, 1);
         if (url == null) return null;
@@ -462,13 +467,14 @@ class _OpenUiViewState extends State<OpenUiView> {
   }
 
   /// A picture the account stores (`att:<id>`): its bytes come through the account API, cached once per run.
-  /// `height` null keeps the picture square (the 1:1 Sora draws), in the same place the shimmering placeholder was.
-  Widget _storedPhoto(String src, {required double? height, required double radius}) {
+  /// `height` null keeps the picture's own [aspect] (1:1 for what Sora draws, 16:9 for a deck's cover), in the same
+  /// place the shimmering placeholder was. `onTap` overrides opening the picture whole (a deck's cover opens the deck).
+  Widget _storedPhoto(String src, {required double? height, required double radius, double aspect = 1, VoidCallback? onTap}) {
     final t = Theme.of(context);
     final square = height == null;
     final hold = square
         ? AspectRatio(
-            aspectRatio: 1,
+            aspectRatio: aspect,
             child: ColoredBox(color: t.colorScheme.surfaceContainerHighest),
           )
         : Container(height: height, color: t.colorScheme.surfaceContainerHighest);
@@ -478,7 +484,7 @@ class _OpenUiViewState extends State<OpenUiView> {
         final bytes = s.data;
         if (bytes == null) {
           if (s.connectionState != ConnectionState.done) return hold;
-          return square ? AspectRatio(aspectRatio: 1, child: _noPhoto(double.infinity)) : _noPhoto(height);
+          return square ? AspectRatio(aspectRatio: aspect, child: _noPhoto(double.infinity)) : _noPhoto(height);
         }
         final picture = Image.memory(
           bytes,
@@ -489,14 +495,14 @@ class _OpenUiViewState extends State<OpenUiView> {
         );
         final id = src.startsWith('att:') ? src.substring(4) : src;
         return GestureDetector(
-          onTap: () => _openWhole(MemoryImage(bytes)),
+          onTap: onTap ?? () => _openWhole(MemoryImage(bytes)),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(radius),
             child: Stack(
               children: [
-                square ? AspectRatio(aspectRatio: 1, child: picture) : picture,
+                square ? AspectRatio(aspectRatio: aspect, child: picture) : picture,
                 // a drawn picture can leave the chat at once: save it, or send it on
-                if (square)
+                if (square && aspect == 1)
                   Positioned(
                     right: 8,
                     bottom: 8,
@@ -516,6 +522,78 @@ class _OpenUiViewState extends State<OpenUiView> {
       },
     );
   }
+
+  /// A deck Sora made: its cover with the title over it, how many slides under it, and the file in Google Slides.
+  Widget _deck(String title, List<String> images, String? url) {
+    final t = Theme.of(context);
+    void open() => _openDeck(title, images, url);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: open,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Stack(
+              children: [
+                _storedPhoto(images.first, height: null, radius: 0, aspect: 16 / 9, onTap: open),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Colors.black87],
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 28, 14, 10),
+                        child: Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.textTheme.titleMedium?.copyWith(color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.l10n.libraryDeckSlideCount(images.length),
+                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                  if (url != null && url.startsWith('https://'))
+                    IconButton(
+                      tooltip: context.l10n.libraryOpenInSlides,
+                      onPressed: () => widget.onAction('url', url),
+                      icon: const Icon(TablerIcons.externalLink, size: 18),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The deck whole, over the chat: every page, swipeable, shareable, openable in Google Slides.
+  void _openDeck(String title, List<String> images, String? url) => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => DeckViewer(title: title, slides: images, url: url)),
+  );
 
   /// A round translucent button on the picture (save, share).
   Widget _pictureAction(IconData icon, String tooltip, VoidCallback onTap) => Material(

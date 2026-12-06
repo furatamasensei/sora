@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/chat/openui/openui_view.dart';
 import 'package:sora/features/chat/view/reply_text.dart';
+import 'package:sora/features/library/view/deck_viewer.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
 
 import '../../support/fake_server.dart';
@@ -152,6 +153,39 @@ a = Place("Candi Borobudur", "Magelang", "★ 4,8", null, "https://maps.google.c
     final card = find.ancestor(of: find.text('Candi Borobudur'), matching: find.byType(Card));
     expect(find.ancestor(of: card, matching: find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal)), findsNothing);
     expect(t.getSize(card).width, t.getSize(find.byType(OpenUiView)).width);
+  });
+
+  testWidgets('a deck card shows its cover, title and slide count, and opens the slides', (t) async {
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+    final repo = NotesRepository(apiOn(ScriptedServer((_, _, _) => (404, {}))))
+      ..remember('att:1', png)
+      ..remember('att:2', png);
+    await t.pumpWidget(
+      RepositoryProvider<NotesRepository>.value(
+        value: repo,
+        child: MaterialApp(
+          localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
+          home: Scaffold(
+            body: OpenUiView(
+              'root = Deck("Rencana Q1", ["att:1", "att:2"], "https://docs.google.com/presentation/d/abc/edit")',
+              onAction: (_, _) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Rencana Q1'), findsOneWidget);
+    expect(find.text('2 slide'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget, reason: 'the cover');
+    await t.tap(find.text('Rencana Q1'));
+    await t.pumpAndSettle();
+    expect(find.byType(DeckViewer), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget, reason: 'the viewer starts at the first page');
   });
 
   testWidgets('a picture the account stores (att:) draws and opens whole on tap', (t) async {
