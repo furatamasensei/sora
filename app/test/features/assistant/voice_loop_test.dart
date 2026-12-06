@@ -110,23 +110,6 @@ void main() {
       }
     });
 
-    test('thanks closes, but a question with it does not', () {
-      for (final t in [
-        'Makasih.',
-        'Oke, terima kasih.',
-        'makasih Sora',
-        'Thanks!',
-      ]) {
-        expect(isThanks(t), isTrue, reason: t);
-      }
-      for (final t in [
-        'Makasih, terus kalau mobil gimana caranya?',
-        'Kalau mobil gimana?',
-        'Terima',
-      ]) {
-        expect(isThanks(t), isFalse, reason: t);
-      }
-    });
   });
 
   group('barge-in and trust', () {

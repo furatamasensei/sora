@@ -206,17 +206,6 @@ bool isFiller(String text) {
   return words.isNotEmpty && words.every(filler.contains);
 }
 
-/// "makasih", "terima kasih Sora": the owner is done; after the reply the conversation closes.
-bool isThanks(String text) {
-  final w = _cleanWords(text);
-  final pairs = [for (var i = 0; i + 1 < w.length; i++) (w[i], w[i + 1])];
-  return w.length <= 4 &&
-      (w.any(
-            const ['makasih', 'makasi', 'thanks', 'thank', 'trims'].contains,
-          ) ||
-          pairs.any((p) => p.$1 == 'terima' && p.$2 == 'kasih'));
-}
-
 /// Whether the mic is open: while the app is in front, or the assistant card holds its own talk, or the voice setup.
 bool earOn(bool front, bool ear, bool enroll, bool assist) =>
     (front || assist) && (ear || enroll || assist);
@@ -1119,7 +1108,11 @@ class VoiceLoop extends ChangeNotifier {
     _publish();
   }
 
+  /// The model judged, from the whole talk, that the owner is closing it (the server's `end`, its `akhiri_obrolan`).
+  bool _closing = false;
+
   Future<void> _answer(String text, {bool speak = true}) async {
+    _closing = false;
     _setHeard(text);
     _log('perintah: $text');
     _view = _view.copyWith(
@@ -1149,7 +1142,8 @@ class VoiceLoop extends ChangeNotifier {
     // it all up and the owner's short follow-up ("Donny desu") went to the voice check and was dropped
     _ownerUntil = trustAfterReply(true, _awakeUntil != null, DateTime.now(), _ownerUntil);
     _spokenChat?.finishSpoken();
-    if (isThanks(text)) {
+    // the model's judgement, not a phrase list: "udah dulu, makasih" closes, "makasih, terus gimana?" does not
+    if (_closing) {
       _log('👋 percakapan selesai');
       _awakeUntil = null;
     } else {
@@ -1169,6 +1163,8 @@ class VoiceLoop extends ChangeNotifier {
         case 'activity':
           _view = _view.copyWith(activity: e.text);
           _publish();
+        case 'end':
+          _closing = true;
         case 'part' || 'spoken_part':
           shown = e.text;
           _view = _view.copyWith(reply: e.text);
