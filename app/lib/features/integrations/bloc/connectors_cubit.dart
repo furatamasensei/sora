@@ -74,7 +74,8 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
   }
 
   /// Connects [id]: opens the OAuth page and waits for the server to report it connected.
-  Future<void> connect(String id) => _connect(id);
+  /// Connects [id] (the browser sign-in when it asks for one); the refusal code, or null.
+  Future<String?> connect(String id) => _connect(id);
 
   /// Adds the owner's own server and starts connecting it, so the sheet can close; the add's refusal code, or null.
   Future<String?> addCustom(String url, {String? name}) async {

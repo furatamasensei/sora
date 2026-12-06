@@ -47,14 +47,29 @@ class IntegrationStateChip extends StatelessWidget {
   }
 }
 
-/// One card of the Integrasi page in one row: logo, name and one line under it, then an Install button (opens the
-/// card's page, where installing happens) or, once installed, its state.
+/// One card of the Integrasi page in one row: logo, name and one line under it, then an Install button (installs
+/// right there; the card itself opens its page) or, once installed, its state.
 class IntegrationCard extends StatelessWidget {
-  const IntegrationCard({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap, this.state});
+  const IntegrationCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.onInstall,
+    this.installing = false,
+    this.state,
+  });
   final Widget icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+
+  /// Installs without opening the page; null opens the page instead (where installing can't happen here).
+  final VoidCallback? onInstall;
+
+  /// The install is under way: the button waits with a spinner.
+  final bool installing;
 
   /// The installed (or broken) state; null shows the Install button.
   final Widget? state;
@@ -94,7 +109,14 @@ class IntegrationCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerEnd,
-                  child: state ?? FilledButton.tonal(onPressed: onTap, child: Text(context.l10n.integrationsStateInstall)),
+                  child:
+                      state ??
+                      FilledButton.tonal(
+                        onPressed: installing ? null : onInstall ?? onTap,
+                        child: installing
+                            ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : Text(context.l10n.integrationsStateInstall),
+                      ),
                 ),
               ),
             ],
@@ -105,11 +127,13 @@ class IntegrationCard extends StatelessWidget {
   }
 }
 
-/// One tool card; opens the tool's page.
+/// One tool card; opens the tool's page, its button installs it.
 class ToolTile extends StatelessWidget {
-  const ToolTile({super.key, required this.tool, required this.onTap});
+  const ToolTile({super.key, required this.tool, required this.onTap, this.onInstall, this.installing = false});
   final IntegrationTool tool;
   final VoidCallback onTap;
+  final VoidCallback? onInstall;
+  final bool installing;
 
   @override
   Widget build(BuildContext context) => IntegrationCard(
@@ -117,6 +141,8 @@ class ToolTile extends StatelessWidget {
     title: context.l10n.toolName(tool.id),
     subtitle: context.l10n.toolDescription(tool.id),
     onTap: onTap,
+    onInstall: onInstall,
+    installing: installing,
     state: tool.installed || tool.needsReconnect ? IntegrationStateChip(tool: tool) : null,
   );
 }

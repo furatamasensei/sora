@@ -14,7 +14,9 @@ import '../bloc/connectors_cubit.dart';
 import '../bloc/integrations_cubit.dart';
 import '../data/connectors_repository.dart';
 import '../data/integrations_repository.dart';
+import '../../../core/widgets/dialogs.dart';
 import 'add_server_sheet.dart';
+import 'integration_detail_page.dart' show installTool;
 import 'tool_texts.dart';
 import 'widgets/connector_tile.dart';
 import 'widgets/tool_tile.dart';
@@ -150,6 +152,14 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
             if (context.mounted) await cubit.load();
           }
 
+          // the button installs right here (Google's screen); a computer can't, so there it opens the page
+          Widget tile(IntegrationTool tool) => ToolTile(
+            tool: tool,
+            onTap: () => open(tool),
+            onInstall: isAndroid ? () => installTool(context, cubit, tool.id) : null,
+            installing: s.busy == tool.id,
+          );
+
           Future<void> openConnector(Connector connector) async {
             await context.push('/integrations/connectors/${connector.id}');
             // came back from the connector's page: it may have been connected or disconnected there
@@ -195,14 +205,19 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                                 // what is installed first, Google's tools and the other apps together
                                 if (connected.isNotEmpty || items.any((c) => c.state != ConnectorState.available))
                                   ..._section(context, l10n.integrationsStateInstalled, [
-                                    for (final tool in connected) ToolTile(tool: tool, onTap: () => open(tool)),
+                                    for (final tool in connected) tile(tool),
                                     for (final c in items)
                                       if (c.state != ConnectorState.available)
-                                        ConnectorTile(connector: c, onTap: () => openConnector(c)),
+                                        ConnectorTile(
+                                          connector: c,
+                                          onTap: () => openConnector(c),
+                                          onInstall: () => connectNow(context, _cubit, c),
+                                          installing: cs.pendingId == c.id,
+                                        ),
                                   ], columns),
                                 if (available.isNotEmpty)
                                   ..._section(context, l10n.integrationsSectionAvailable, [
-                                    for (final tool in available) ToolTile(tool: tool, onTap: () => open(tool)),
+                                    for (final tool in available) tile(tool),
                                   ], columns),
                                 // unfiltered: the full catalog with its empty states and the add-server tile
                                 if (_query.isEmpty && _filter == 'all')
@@ -304,7 +319,12 @@ List<Widget> _connectors(
     if (items.isEmpty) continue;
     widgets.addAll(
       _section(context, connectorGroupName(l10n, group), [
-        for (final c in items) ConnectorTile(connector: c, onTap: () => open(c)),
+        for (final c in items) ConnectorTile(
+          connector: c,
+          onTap: () => open(c),
+          onInstall: () => connectNow(context, cubit, c),
+          installing: s.pendingId == c.id,
+        ),
       ], columns),
     );
   }
@@ -316,7 +336,12 @@ List<Widget> _connectors(
   if (rest.isNotEmpty) {
     widgets.addAll(
       _section(context, l10n.connectorsSection, [
-        for (final c in rest) ConnectorTile(connector: c, onTap: () => open(c)),
+        for (final c in rest) ConnectorTile(
+          connector: c,
+          onTap: () => open(c),
+          onInstall: () => connectNow(context, cubit, c),
+          installing: s.pendingId == c.id,
+        ),
       ], columns),
     );
   }
@@ -398,4 +423,10 @@ class _ReconnectBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The card's Install: connects at once (the app's sign-in in the browser); a refusal shows as a toast.
+Future<void> connectNow(BuildContext context, ConnectorsCubit cubit, Connector c) async {
+  final code = await cubit.connect(c.id);
+  if (code != null && context.mounted) toast(context, connectorsErrorText(context.l10n, code));
 }
