@@ -188,6 +188,28 @@ a = Place("Candi Borobudur", "Magelang", "★ 4,8", null, "https://maps.google.c
     expect(find.text('1 / 2'), findsOneWidget, reason: 'the viewer starts at the first page');
   });
 
+  testWidgets('a file card shows its name, first lines and opens the file', (t) async {
+    final acts = <(String, String)>[];
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: flutterMaterialDelegates,
+        supportedLocales: appLocales,
+        locale: const Locale('id'),
+        home: Scaffold(
+          body: OpenUiView(
+            'root = File("docs", "Catatan Rapat", "https://docs.google.com/document/d/x/edit", ["Agenda rapat", "1. Anggaran"])',
+            onAction: (k, v) => acts.add((k, v)),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Catatan Rapat'), findsOneWidget);
+    expect(find.text('Agenda rapat'), findsOneWidget);
+    await t.tap(find.text('Catatan Rapat'));
+    expect(acts.single.$1, 'url');
+    expect(acts.single.$2, 'https://docs.google.com/document/d/x/edit');
+  });
   testWidgets('a picture the account stores (att:) draws and opens whole on tap', (t) async {
     final repo = NotesRepository(apiOn(ScriptedServer((_, _, _) => (404, {}))));
     repo.remember(

@@ -11,6 +11,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../core/image_actions.dart';
 import '../../../core/widgets/labeled_field.dart';
 import '../../../l10n/l10n.dart';
+import '../../integrations/view/widgets/tool_tile.dart';
 import '../../library/view/deck_viewer.dart';
 import '../../notes/data/notes_repository.dart';
 import 'openui_lang.dart';
@@ -276,7 +277,10 @@ class _OpenUiViewState extends State<OpenUiView> {
         final title = _str(c, 0), images = _strings(c, 1), url = _str(c, 2);
         if (title == null || images.isEmpty) return null;
         return _deck(title, images, url);
-      case 'Image':
+      case 'File':
+        final kind = _str(c, 0), title = _str(c, 1), url = _str(c, 2), lines = _strings(c, 3);
+        if (kind == null || title == null || url == null) return null;
+        return _file(kind, title, url, lines);      case 'Image':
         final url = _str(c, 0), caption = _str(c, 1);
         if (url == null) return null;
         // a picture Sora drew fills a square and says nothing under it unless the reply names it
@@ -529,6 +533,40 @@ class _OpenUiViewState extends State<OpenUiView> {
     );
   }
 
+  /// A document, sheet or form Sora made: its product logo, its name, the first lines it wrote and the way to open it.
+  Widget _file(String kind, String title, String url, List<String> lines) {
+    final t = Theme.of(context);
+    final link = url.startsWith('https://') ? url : null;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: link == null ? null : () => widget.onAction('url', link),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ToolIcon(id: kind, size: 36),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
+                  children: [
+                    Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.textTheme.titleSmall),
+                    for (final line in lines.take(3))
+                      Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              if (link != null) Padding(padding: const EdgeInsets.only(top: 2), child: Icon(TablerIcons.externalLink, size: 18, color: t.colorScheme.onSurfaceVariant)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
   /// A deck Sora made: its cover with the title over it, how many slides under it, and the file in Google Slides.
   Widget _deck(String title, List<String> images, String? url) {
     final t = Theme.of(context);
