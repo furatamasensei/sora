@@ -186,10 +186,7 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                                     hit(c.name, connectorAbout(l10n, c.id)))
                                   c,
                             ];
-                            return ListView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                              children: [
+                            final rows = <Widget>[
                                 for (final tool in s.tools.where((x) => x.needsReconnect))
                                   Padding(
                                     padding: const EdgeInsets.only(top: 12),
@@ -221,7 +218,14 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                                   )
                                 else
                                   ..._connectors(context, cs, items, columns, openConnector, _cubit, adding: false),
-                              ],
+                            ];
+                            // lazy: only the rows on screen are built and laid out (the whole list cost 15 ms of
+                            // layout on open and on every letter typed in search, profiled)
+                            return ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                              itemCount: rows.length,
+                              itemBuilder: (_, i) => rows[i],
                             );
                           },
                         );
@@ -345,8 +349,8 @@ List<Widget> _section(BuildContext context, String title, List<Widget> tiles, in
     for (var i = 0; i < tiles.length; i += columns)
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        // the cards of one row share its height
-        child: IntrinsicHeight(
+        // the cards of one row share its height; one column needs no intrinsic pass (it cost layout on every open)
+        child: columns == 1 ? tiles[i] : IntrinsicHeight(
           child: Row(
             spacing: 12,
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -749,8 +749,12 @@ class VoiceLoop extends ChangeNotifier {
     }
   }
 
+  /// Completed by [_publish]: the idle listen loop waits on it instead of polling.
+  Completer<void> _kick = Completer<void>();
+
   Future<void> _listenLoop() async {
     while (!_closed) {
+      _kick = Completer<void>();
       final ended = _voiceEnded;
       final awake = _awakeUntil != null && DateTime.now().isBefore(_awakeUntil!);
       if (ended != null && !_busy && !awake) {
@@ -762,14 +766,22 @@ class VoiceLoop extends ChangeNotifier {
           earOn(_front, _voiceOn, _takes != null, _assist) &&
           !liveClient.active;
       if (!on) {
-        if (_micSub != null) _trace('mic ditutup');
-        await _closeMic();
-        _vad = Vad();
-        _bargeVad = Vad();
-        _view = _view.copyWith(micSpeaking: false, micLevel: 0);
+        // idle, this closed, reset and published every 100 ms (profiled: ~10 isolate wakeups a second with the
+        // screen still); now only a change does that, and the loop sleeps until something publishes
+        final wasOpen = _micSub != null || _mic.isOpen;
+        if (wasOpen) {
+          _trace('mic ditutup');
+          await _closeMic();
+          _vad = Vad();
+          _bargeVad = Vad();
+        }
         if (!_busy) _awakeUntil = null;
-        _publish();
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (wasOpen || _view.micSpeaking || _view.micLevel != 0) {
+          _view = _view.copyWith(micSpeaking: false, micLevel: 0);
+          _publish();
+        }
+        // shortcut: a state change that skips _publish is picked up within 500 ms
+        await Future.any([_kick.future, Future<void>.delayed(const Duration(milliseconds: 500))]);
         continue;
       }
       if (_micSub != null) {
@@ -1461,6 +1473,7 @@ class VoiceLoop extends ChangeNotifier {
 
   void _publish() {
     if (_closed) return;
+    if (!_kick.isCompleted) _kick.complete();
     _view = _view.copyWith(
       lanPeers: _lan?.devices() ?? const [],
       listen: _listen(),

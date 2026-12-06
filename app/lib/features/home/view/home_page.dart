@@ -145,7 +145,9 @@ class _SlidingDrawerState extends State<SlidingDrawer> with SingleTickerProvider
       animationDuration: _settle,
       backdropColor: Theme.of(context).colorScheme.surfaceContainer,
       openRatio: _ratio,
-      openScale: 0.88,
+      // no scaling: a scaled page re-rasterized every glyph each frame (CreateGlyphAtlas 11-20 ms, profiled)
+      openScale: 1,
+      initialDrawerScale: 1,
       // no shadow: a 24 px blur under the whole sliding page cost 19-26 ms of raster a frame (profiled), past the
       // 16.7 ms budget; the rounded page on the darker backdrop still reads as lifted
       childDecoration: const BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(28))),
