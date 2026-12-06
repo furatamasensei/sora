@@ -74,7 +74,8 @@ void main() {
     expect(find.text('Rencana Q1'), findsOneWidget);
     expect(find.text('1 / 2'), findsOneWidget, reason: 'the first page of two');
 
-    await t.pageBack();
+    // the app speaks Indonesian here, so the bar's tooltip is not "Back": tap the button itself
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(Tab, 'Gambar'));
     await t.pumpAndSettle();
