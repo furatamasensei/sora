@@ -34,6 +34,7 @@ import '../data/chat_bridge.dart';
 import 'reply_text.dart';
 import 'slash_commands.dart';
 import 'widgets/file_card.dart';
+import 'widgets/picture_coming.dart';
 import 'widgets/plan_card.dart';
 
 class ChatView extends StatefulWidget {
@@ -386,7 +387,10 @@ class _Row extends StatelessWidget {
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
                     layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
-                    child: waiting
+                    child: waiting && m.activity == 'activity.picture'
+                        // a picture being drawn: the square it will fill, shimmering, no text
+                        ? const KeyedSubtree(key: ValueKey('wait-image'), child: PictureComing())
+                        : waiting
                         ? Row(
                             key: ValueKey('wait-${m.activity}'),
                             mainAxisSize: MainAxisSize.min,

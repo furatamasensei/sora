@@ -1,14 +1,11 @@
 // One picture of the Library, whole: pinch to zoom, swipe to the next, save it to the phone's gallery or share it.
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:gal/gal.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/image_actions.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../l10n/l10n.dart';
 import '../../notes/data/notes_repository.dart';
@@ -35,37 +32,23 @@ class _LibraryViewerState extends State<LibraryViewer> {
   Future<Uint8List?> _bytes() => _notes.image(_image.src);
 
   Future<void> _download() async {
-    final l = context.l10n;
     final bytes = await _bytes();
     if (!mounted) return;
     if (bytes == null) {
-      toast(context, l.libraryImageFailed);
+      toast(context, context.l10n.libraryImageFailed);
       return;
     }
-    try {
-      // putImageBytes asks for the permission itself; this is only the "no" case, said plainly
-      if (!await Gal.hasPermission() && !await Gal.requestPermission()) {
-        if (mounted) toast(context, l.librarySaveFailed);
-        return;
-      }
-      await Gal.putImageBytes(bytes, name: 'sora-${_image.id}');
-      if (mounted) toast(context, l.librarySaved);
-    } catch (_) {
-      if (mounted) toast(context, l.librarySaveFailed);
-    }
+    await savePicture(context, bytes, _image.id);
   }
 
   Future<void> _share() async {
-    final l = context.l10n;
     final bytes = await _bytes();
     if (!mounted) return;
     if (bytes == null) {
-      toast(context, l.libraryImageFailed);
+      toast(context, context.l10n.libraryImageFailed);
       return;
     }
-    final file = File('${(await getTemporaryDirectory()).path}/sora-${_image.id}.jpg');
-    await file.writeAsBytes(bytes);
-    await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'image/jpeg')]));
+    await sharePicture(bytes, _image.id);
   }
 
   @override

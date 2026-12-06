@@ -24,6 +24,7 @@ import '../features/finance/data/finance_repository.dart';
 import '../features/integrations/data/connectors_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
 import '../features/memory/data/memory_repository.dart';
+import '../features/library/data/library_repository.dart';
 import '../features/notes/data/notes_repository.dart';
 import '../features/settings/data/settings_sync_repository.dart';
 import '../features/subscription/data/subscription_repository.dart';
@@ -106,6 +107,7 @@ class AppCubit extends Cubit<AppState> {
     this._integrations,
     this._connectors,
     this._sessions,
+    this._library,
     this._subscription,
     this._referral,
     this._analytics = const NoAnalytics(),
@@ -126,6 +128,7 @@ class AppCubit extends Cubit<AppState> {
   final IntegrationsRepository? _integrations;
   final ConnectorsRepository? _connectors;
   final SessionsRepository? _sessions;
+  final LibraryRepository? _library;
   final SubscriptionRepository? _subscription;
   final ReferralRepository? _referral;
   final Analytics _analytics;
@@ -212,6 +215,7 @@ class AppCubit extends Cubit<AppState> {
     unawaited(_automations?.prefetch());
     unawaited(_agenda?.prefetch());
     unawaited(_notes.prefetch());
+    unawaited(_library?.prefetch() ?? Future.value(null));
     unawaited(_memory?.prefetch());
     unawaited(_byok?.prefetch());
     unawaited(_finance?.prefetch());
@@ -265,6 +269,7 @@ class AppCubit extends Cubit<AppState> {
     _integrations?.forget();
     _connectors?.forget();
     _sessions?.forget();
+    _library?.forget();
     _calendar?.known = null;
     if (!isClosed) emit(state.copyWith(phase: AppPhase.signedOut, session: () => null, profile: () => null));
   }

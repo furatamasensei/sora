@@ -26,7 +26,7 @@ class _LibraryPageState extends State<LibraryPage> {
   late final Paged<LibraryImage> _paged = Paged<LibraryImage>(
     (cursor) => _repo.page(cursor: cursor),
     keyOf: (image) => image.id,
-  );
+  )..seed(_repo.snapshot ?? const []);
 
   @override
   void initState() {
@@ -54,7 +54,8 @@ class _LibraryPageState extends State<LibraryPage> {
         builder: (context, _) {
           final images = _paged.items;
           if (images.isEmpty) {
-            if (_paged.loading) return const Center(child: CircularProgressIndicator());
+            // like every page: what was prefetched shows at once; a first load shows nothing, no spinner
+            if (_paged.loading) return const SizedBox.shrink();
             if (_paged.failed) {
               return Center(
                 child: TextButton.icon(

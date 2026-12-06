@@ -8,6 +8,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/image_actions.dart';
 import '../../../core/widgets/labeled_field.dart';
 import '../../../l10n/l10n.dart';
 import '../../notes/data/notes_repository.dart';
@@ -273,6 +274,8 @@ class _OpenUiViewState extends State<OpenUiView> {
       case 'Image':
         final url = _str(c, 0), caption = _str(c, 1);
         if (url == null) return null;
+        // a picture Sora drew fills a square and says nothing under it
+        if (url.startsWith('att:')) return _photo(url, height: null);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 4,
@@ -410,10 +413,11 @@ class _OpenUiViewState extends State<OpenUiView> {
 
   /// A photo from the web (https only); nothing when it cannot load. A `#oleh=` fragment (Google Places) names the
   /// photo's author, shown on it: Google requires the credit whenever its photos are shown.
-  Widget _photo(String url, {required double height, double radius = 12}) {
+  /// [height] null: the picture keeps its 1:1 square (what Sora draws).
+  Widget _photo(String url, {required double? height, double radius = 12}) {
     // a picture the account stores (specs/012): the reply names it `att:<id>`
     if (url.startsWith('att:')) return _storedPhoto(url, height: height, radius: radius);
-    if (!url.startsWith('https://')) return const SizedBox.shrink();
+    if (height == null || !url.startsWith('https://')) return const SizedBox.shrink();
     final hash = url.indexOf('#oleh=');
     final src = hash < 0 ? url : url.substring(0, hash);
     final author = hash < 0 ? null : Uri.decodeComponent(url.substring(hash + 6));
@@ -458,34 +462,74 @@ class _OpenUiViewState extends State<OpenUiView> {
   }
 
   /// A picture the account stores (`att:<id>`): its bytes come through the account API, cached once per run.
-  Widget _storedPhoto(String src, {required double height, required double radius}) {
+  /// `height` null keeps the picture square (the 1:1 Sora draws), in the same place the shimmering placeholder was.
+  Widget _storedPhoto(String src, {required double? height, required double radius}) {
     final t = Theme.of(context);
+    final square = height == null;
+    final hold = square
+        ? AspectRatio(
+            aspectRatio: 1,
+            child: ColoredBox(color: t.colorScheme.surfaceContainerHighest),
+          )
+        : Container(height: height, color: t.colorScheme.surfaceContainerHighest);
     return FutureBuilder<Uint8List?>(
       future: context.read<NotesRepository>().image(src),
       builder: (context, s) {
         final bytes = s.data;
         if (bytes == null) {
-          if (s.connectionState != ConnectionState.done) {
-            return Container(height: height, color: t.colorScheme.surfaceContainerHighest);
-          }
-          return _noPhoto(height);
+          if (s.connectionState != ConnectionState.done) return hold;
+          return square ? AspectRatio(aspectRatio: 1, child: _noPhoto(double.infinity)) : _noPhoto(height);
         }
+        final picture = Image.memory(
+          bytes,
+          height: height,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          cacheHeight: (height == null ? 1080 : height * 3).round(),
+        );
+        final id = src.startsWith('att:') ? src.substring(4) : src;
         return GestureDetector(
           onTap: () => _openWhole(MemoryImage(bytes)),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(radius),
-            child: Image.memory(
-              bytes,
-              height: height,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              cacheHeight: (height * 3).round(),
+            child: Stack(
+              children: [
+                square ? AspectRatio(aspectRatio: 1, child: picture) : picture,
+                // a drawn picture can leave the chat at once: save it, or send it on
+                if (square)
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        _pictureAction(TablerIcons.download, context.l10n.libraryDownload, () => savePicture(context, bytes, id)),
+                        _pictureAction(TablerIcons.share, context.l10n.libraryShare, () => sharePicture(bytes, id)),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
         );
       },
     );
   }
+
+  /// A round translucent button on the picture (save, share).
+  Widget _pictureAction(IconData icon, String tooltip, VoidCallback onTap) => Material(
+        color: Colors.black54,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Tooltip(
+            message: tooltip,
+            child: Padding(padding: const EdgeInsets.all(8), child: Icon(icon, size: 18, color: Colors.white)),
+          ),
+        ),
+      );
 
   /// The picture whole, over the chat; a tap anywhere closes it.
   void _openWhole(ImageProvider image) {
