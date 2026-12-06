@@ -758,7 +758,8 @@ class VoiceLoop extends ChangeNotifier {
       _kick = Completer<void>();
       final ended = _voiceEnded;
       final awake = _awakeUntil != null && DateTime.now().isBefore(_awakeUntil!);
-      if (ended != null && !_busy && !awake) {
+      // the owner still speaking holds the talk open: the window ran out mid-sentence and dropped what they said
+      if (ended != null && !_busy && !awake && !_vad.speaking) {
         _voiceEnded = null;
         _voiceOn = false;
         ended();
