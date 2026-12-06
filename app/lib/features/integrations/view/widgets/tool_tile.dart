@@ -74,7 +74,6 @@ class IntegrationCard extends StatelessWidget {
             children: [
               icon,
               Expanded(
-                flex: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -89,9 +88,9 @@ class IntegrationCard extends StatelessWidget {
                   ],
                 ),
               ),
-              // very large text shrinks the button or state into its share instead of pushing past the card
-              Flexible(
-                flex: 2,
+              // flush with the card's end; very large text shrinks it into at most 40 % of the row instead of pushing past
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerEnd,
