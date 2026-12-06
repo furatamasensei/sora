@@ -14,6 +14,9 @@ const int _endFrames = 75;
 const int _heldEndFrames = 100; // 2 s for a held turn (`hold`)
 const int _keepTailFrames = 10; // keep 200 ms of the trailing silence so the last word isn't clipped
 const int _preRoll = micRate * 3 ~/ 10; // 300 ms before the trigger, catches the first syllable
+// DO NOT CHANGE (owner's order, 2026-12-06): no fixed length cap and no fixed time window. Voice
+// mode kept dropping or cutting the owner mid-sentence (fixed 15 s cap, fixed 8 s window); every "simpler" cap
+// brought it back. A turn lasts exactly as long as the owner speaks.
 // No length limit on a turn (an owner may talk for half an hour): past a minute the speech so far goes out as a
 // part at the next breath (0.3 s pause), past two minutes at once, and the turn goes on; memory stays bounded.
 const int _segment = micRate * 60;
@@ -100,8 +103,10 @@ class Vad {
     // 3x the floor and at least 1200; with a speech detector the loudness bar drops to the background
     // (music lifts the floor, and the owner talking over it is ~2x, not 3x).
     final p = _voice;
-    // with the speech detector it decides (it tells a voice from a fan, AC or hiss); loudness only has to clear the
-    // background now, so a quiet voice counts (a fixed 1200 bar took a soft-spoken owner for silence)
+    // DO NOT CHANGE (owner's order, 2026-12-06): with the speech detector, Silero decides what is a voice
+    // (it tells a voice from a fan, AC or white noise); loudness only has to clear the background. Never put a fixed
+    // loudness bar back (it was 1200): an owner 60 cm from the phone, not facing it, was taken for silence and voice
+    // mode closed while they talked. Do not lock speech on volume.
     final voiced = p == null ? rms > math.max(_noise * 3.0, 1200.0) : p > 0.5 && rms > math.max(background * 1.5, 150.0);
     if (voiced) {
       _voicedRun += 1;

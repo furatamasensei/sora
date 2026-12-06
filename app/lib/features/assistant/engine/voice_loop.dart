@@ -231,6 +231,7 @@ bool ownerFollowUpPass(List<double> scores, double threshold) =>
 
 /// A follow-up skips the voice check when it began while the owner was verified (within [ownerTrust]): [began] is
 /// the turn's start, so a long answer is not judged by when it ended. Never a cut-in.
+/// DO NOT CHANGE (owner's order, 2026-12-06): callers pass the turn's start here, never `DateTime.now()`.
 bool trustedFollowUp(DateTime? verifiedUntil, DateTime began, bool cutIn) =>
     !cutIn && verifiedUntil != null && began.isBefore(verifiedUntil);
 
@@ -760,7 +761,8 @@ class VoiceLoop extends ChangeNotifier {
       _kick = Completer<void>();
       final ended = _voiceEnded;
       final awake = _awakeUntil != null && DateTime.now().isBefore(_awakeUntil!);
-      // the owner still speaking holds the talk open: the window ran out mid-sentence and dropped what they said
+      // DO NOT CHANGE (owner's order, 2026-12-06): the owner still speaking holds the talk open. Without
+      // `!_vad.speaking` the window ran out mid-sentence and voice mode dropped what they said.
       if (ended != null && !_busy && !awake && !_vad.speaking) {
         _voiceEnded = null;
         _voiceOn = false;
@@ -847,6 +849,8 @@ class VoiceLoop extends ChangeNotifier {
 
   /// When the owner began the turn in progress, and when the one being handled began: trust is judged at a turn's
   /// start (a 15 s answer begun inside the 20 s trust ended outside it and was checked by voice and dropped).
+  /// DO NOT CHANGE (owner's order, 2026-12-06): keep judging trust at the turn's start, never at its
+  /// end or "now": a long answer would be voice-checked again and, from across a desk, thrown away.
   DateTime? _turnStart, _handledBegan;
 
   void _mainFrame(Int16List f) {
@@ -857,7 +861,8 @@ class VoiceLoop extends ChangeNotifier {
     } else if (pushed.every((u) => u.partial)) {
       _turnStart = null; // nothing in progress (or a click the VAD dropped): no start to carry to a later turn
     }
-    // the talk lasts as long as the owner speaks: the listen window counts from their last word, not the tap
+    // DO NOT CHANGE (owner's order, 2026-12-06): the talk lasts as long as the owner speaks: the listen
+    // window counts from their last word, never from the tap. A window fixed from the tap closed long talks.
     final awakeNow = _awakeUntil;
     if (_vad.speaking && awakeNow != null) {
       final until = DateTime.now().add(listenFor);
@@ -908,6 +913,7 @@ class VoiceLoop extends ChangeNotifier {
       return null;
     }
     final now = DateTime.now();
+    // DO NOT CHANGE (owner's order, 2026-12-06): trust is judged at `began`, the turn's start (see [_turnStart]).
     final began = cutIn ? now : (_handledBegan ?? now);
     _handledBegan = null;
     final awake = _awakeUntil != null && now.isBefore(_awakeUntil!);
