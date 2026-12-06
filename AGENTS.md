@@ -3,6 +3,10 @@
 - To test sign-in or onboarding as a brand-new user, follow `docs/reset-state.md` exactly. It covers Android app
   data, desktop preferences + keyring, and deleting the account's server settings (an existing voiceprint
   otherwise skips the onboarding voice step). Back up first; the doc includes restore commands.
+- No duplicate code (constitution IV): logic lives once, on the server or in shared Dart
+  (`app/lib/features/assistant/engine/`); phone, desktop and web hold only device-specific code (mic, speaker,
+  screen, OS). Before writing logic for one platform, look for it in the others and move it to the shared layer
+  instead of copying it.
 - `main` is protected: commit on a branch, open a PR, merge through it. No direct pushes.
 - After a PR merges, delete its branch locally and on origin and remove its worktree in the same step
   (`gh pr merge <n> --merge --delete-branch`, `git branch -D`, `git worktree remove`). At rest only `main` and branches
