@@ -240,6 +240,13 @@ void main() {
   });
 
   group('spoken text', () {
+    test('a plan or file card is never read aloud, only the words around it', () {
+      const reply = 'Ini rencananya. Cek dulu.\n\n```plan\n{"id":"p1","steps":["Buat halaman"]}\n```\nLalu tekan Konfirmasi.';
+      expect(withoutUi(reply), 'Ini rencananya. Cek dulu.\n\n\nLalu tekan Konfirmasi.');
+      expect(withoutUi('Ini filenya:\n```file\n{"name":"a.pdf"}\n```'), 'Ini filenya:\n');
+      expect(withoutUi('Cek ini ```plan {"id":'), 'Cek ini ');
+    });
+
     test('markdown and links are not read out', () {
       const t =
           '## Hasil\nItu **Djarum Black**.\n- rasa *matcha*\nhttps://x.y\n';

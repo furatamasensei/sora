@@ -302,19 +302,20 @@ String shownPart(String text, double part) {
   return s;
 }
 
-/// The text without its openui UI blocks (shown in the chat, never spoken); an unclosed one runs to the end.
+/// The text without its card blocks (openui, a plan, a file: drawn in the chat, never spoken: a plan read aloud was
+/// 45 s of steps and JSON); an unclosed one runs to the end.
 String withoutUi(String t) {
   final out = StringBuffer();
   var rest = t;
-  const tag = '```openui';
+  final tag = RegExp('```(openui|plan|file)');
   while (true) {
-    final i = rest.indexOf(tag);
-    if (i < 0) {
+    final m = tag.firstMatch(rest);
+    if (m == null) {
       out.write(rest);
       return out.toString();
     }
-    out.write(rest.substring(0, i));
-    final after = rest.substring(i + tag.length);
+    out.write(rest.substring(0, m.start));
+    final after = rest.substring(m.end);
     final j = after.indexOf('```');
     rest = j < 0 ? '' : after.substring(j + 3);
   }
