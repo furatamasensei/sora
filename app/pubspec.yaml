@@ -91,6 +91,8 @@ dependencies:
   sentry_flutter: ^10.7.0
   in_app_update: 5.0.0
   flutter_micro_interactions: ^0.3.2
+  gal: ^3.0.1
+  share_plus: ^13.3.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

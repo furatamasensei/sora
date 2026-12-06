@@ -51,6 +51,7 @@ class HomeDrawer extends StatelessWidget {
       (TablerIcons.checklist, l.shellPageTodo, '/todo'),
       (TablerIcons.notes, l.shellPageNotes, '/notes'),
       (TablerIcons.wallet, l.shellPageFinance, '/finance'),
+      (TablerIcons.photo, l.shellPageLibrary, '/library'),
     ];
     final profile = context.select((AppCubit c) => c.state.profile);
     // the drawer package draws on Flutter's own Material; ink here needs material_ui's

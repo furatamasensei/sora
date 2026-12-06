@@ -1,12 +1,17 @@
 // Draws a parsed OpenUI Lang block with the app's own widgets (theme colours, Material components). Unknown
 // components, missing references and wrong arguments are left out quietly: the block may still be streaming.
+import 'dart:typed_data';
+
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../core/image_actions.dart';
 import '../../../core/widgets/labeled_field.dart';
 import '../../../l10n/l10n.dart';
+import '../../notes/data/notes_repository.dart';
 import 'openui_lang.dart';
 
 /// What a tapped action asks of the chat: send a message to Sora, or open a link.
@@ -269,6 +274,8 @@ class _OpenUiViewState extends State<OpenUiView> {
       case 'Image':
         final url = _str(c, 0), caption = _str(c, 1);
         if (url == null) return null;
+        // a picture Sora drew fills a square and says nothing under it
+        if (url.startsWith('att:')) return _photo(url, height: null);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 4,
@@ -406,8 +413,11 @@ class _OpenUiViewState extends State<OpenUiView> {
 
   /// A photo from the web (https only); nothing when it cannot load. A `#oleh=` fragment (Google Places) names the
   /// photo's author, shown on it: Google requires the credit whenever its photos are shown.
-  Widget _photo(String url, {required double height, double radius = 12}) {
-    if (!url.startsWith('https://')) return const SizedBox.shrink();
+  /// [height] null: the picture keeps its 1:1 square (what Sora draws).
+  Widget _photo(String url, {required double? height, double radius = 12}) {
+    // a picture the account stores (specs/012): the reply names it `att:<id>`
+    if (url.startsWith('att:')) return _storedPhoto(url, height: height, radius: radius);
+    if (height == null || !url.startsWith('https://')) return const SizedBox.shrink();
     final hash = url.indexOf('#oleh=');
     final src = hash < 0 ? url : url.substring(0, hash);
     final author = hash < 0 ? null : Uri.decodeComponent(url.substring(hash + 6));
@@ -417,16 +427,19 @@ class _OpenUiViewState extends State<OpenUiView> {
       child: Stack(
         children: [
           // kept on disk: a reopened conversation shows its photos without downloading them again
-          CachedNetworkImage(
-            imageUrl: src,
-            height: height,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            memCacheHeight: (height * 3).round(),
-            errorWidget: (_, _, _) => _noPhoto(height),
-            // the photo's place stays while it downloads
-            placeholder: (_, _) => Container(height: height, color: t.colorScheme.surfaceContainerHighest),
-            fadeInDuration: const Duration(milliseconds: 200),
+          GestureDetector(
+            onTap: () => _openWhole(CachedNetworkImageProvider(src)),
+            child: CachedNetworkImage(
+              imageUrl: src,
+              height: height,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              memCacheHeight: (height * 3).round(),
+              errorWidget: (_, _, _) => _noPhoto(height),
+              // the photo's place stays while it downloads
+              placeholder: (_, _) => Container(height: height, color: t.colorScheme.surfaceContainerHighest),
+              fadeInDuration: const Duration(milliseconds: 200),
+            ),
           ),
           if (author != null)
             Positioned(
@@ -444,6 +457,88 @@ class _OpenUiViewState extends State<OpenUiView> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  /// A picture the account stores (`att:<id>`): its bytes come through the account API, cached once per run.
+  /// `height` null keeps the picture square (the 1:1 Sora draws), in the same place the shimmering placeholder was.
+  Widget _storedPhoto(String src, {required double? height, required double radius}) {
+    final t = Theme.of(context);
+    final square = height == null;
+    final hold = square
+        ? AspectRatio(
+            aspectRatio: 1,
+            child: ColoredBox(color: t.colorScheme.surfaceContainerHighest),
+          )
+        : Container(height: height, color: t.colorScheme.surfaceContainerHighest);
+    return FutureBuilder<Uint8List?>(
+      future: context.read<NotesRepository>().image(src),
+      builder: (context, s) {
+        final bytes = s.data;
+        if (bytes == null) {
+          if (s.connectionState != ConnectionState.done) return hold;
+          return square ? AspectRatio(aspectRatio: 1, child: _noPhoto(double.infinity)) : _noPhoto(height);
+        }
+        final picture = Image.memory(
+          bytes,
+          height: height,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          cacheHeight: (height == null ? 1080 : height * 3).round(),
+        );
+        final id = src.startsWith('att:') ? src.substring(4) : src;
+        return GestureDetector(
+          onTap: () => _openWhole(MemoryImage(bytes)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: Stack(
+              children: [
+                square ? AspectRatio(aspectRatio: 1, child: picture) : picture,
+                // a drawn picture can leave the chat at once: save it, or send it on
+                if (square)
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        _pictureAction(TablerIcons.download, context.l10n.libraryDownload, () => savePicture(context, bytes, id)),
+                        _pictureAction(TablerIcons.share, context.l10n.libraryShare, () => sharePicture(bytes, id)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// A round translucent button on the picture (save, share).
+  Widget _pictureAction(IconData icon, String tooltip, VoidCallback onTap) => Material(
+        color: Colors.black54,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Tooltip(
+            message: tooltip,
+            child: Padding(padding: const EdgeInsets.all(8), child: Icon(icon, size: 18, color: Colors.white)),
+          ),
+        ),
+      );
+
+  /// The picture whole, over the chat; a tap anywhere closes it.
+  void _openWhole(ImageProvider image) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (context) => GestureDetector(
+        onTap: () => Navigator.of(context).pop(),
+        child: InteractiveViewer(child: Center(child: Image(image: image, fit: BoxFit.contain))),
       ),
     );
   }

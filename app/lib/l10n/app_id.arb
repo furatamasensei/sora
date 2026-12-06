@@ -960,8 +960,7 @@
   "serverErrorDailyLimit": "Batas gratis hari ini sudah habis. Besok pulih lagi.",
   "nativeErrorDaily": "Batas gratis hari ini sudah habis. Besok pulih lagi, atau paket berbayar memberi lebih banyak.",
   "nativeErrorDailyRefill": "Batas gratis hari ini sudah habis. Pulih lagi {date}, atau paket berbayar memberi lebih banyak.",
-  "planModelApplies": "Berlaku saat Sora dijalankan berikutnya"
-,
+  "planModelApplies": "Berlaku saat Sora dijalankan berikutnya",
   "byokTitle": "Kunci API sendiri",
   "byokSettingsSubtitle": "Pakai kunci penyedia milikmu, tanpa kuota",
   "byokAddKey": "Tambah kunci",
@@ -991,7 +990,6 @@
   "byokProviderUnknown": "Sora tidak memakai penyedia ini.",
   "byokCapabilityUnsupported": "Penyedia ini tidak bisa untuk itu.",
   "byokKeyNeeded": "Simpan dulu kunci penyedia ini.",
-  "planModelApplies": "Berlaku saat Sora dijalankan berikutnya",
   "referralTitle": "Ajak teman",
   "referralRowSubtitle": "Bagikan kode, kalian berdua dapat bonus kuota",
   "referralShareNote": "Setiap teman yang mulai berlangganan memberi kalian berdua +50% kuota periode ini. Paling banyak tiga teman dihitung tiap periode.",
@@ -1111,5 +1109,13 @@
   "pluginStoryHex": "Tanyakan soal datamu dengan bahasa sehari-hari. Sora menjalankan proyek Hex-mu dan membaca hasilnya, mengubah analisis dan dashboard jadi jawaban singkat yang bisa langsung kamu tindak lanjuti.",
   "pluginAskHex": "Jalankan proyek pendapatan mingguan\nApa kata analisis churn bulan ini?\nWilayah mana yang tumbuh paling besar kuartal lalu?",
   "pluginStoryAmplitude": "Pahami cara orang memakai produkmu. Sora membaca chart, event, dan cohort di Amplitude, lalu menjelaskan tren, penurunan, dan lonjakan dengan bahasa yang mudah.",
-  "pluginAskAmplitude": "Kemarin pengguna aktif harian kita berapa?\nPendaftaran turun setelah rilis terakhir?\nFitur apa yang paling sering dipakai bulan ini?"
+  "pluginAskAmplitude": "Kemarin pengguna aktif harian kita berapa?\nPendaftaran turun setelah rilis terakhir?\nFitur apa yang paling sering dipakai bulan ini?",
+  "shellPageLibrary": "Library",
+  "libraryEmptyTitle": "Belum ada gambar",
+  "libraryEmptyBody": "Minta Sora membuatnya, misalnya “buatkan poster ulang tahun”.",
+  "libraryDownload": "Simpan ke galeri",
+  "libraryShare": "Bagikan",
+  "librarySaved": "Tersimpan di galeri",
+  "librarySaveFailed": "Gambar gagal disimpan",
+  "libraryImageFailed": "Gambar tidak bisa dimuat"
 }

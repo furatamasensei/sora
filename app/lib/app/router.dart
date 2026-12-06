@@ -20,6 +20,7 @@ import '../features/home/view/syncing_page.dart';
 import '../features/integrations/view/connector_detail_page.dart';
 import '../features/integrations/view/integration_detail_page.dart';
 import '../features/integrations/view/integrations_page.dart';
+import '../features/library/view/library_page.dart';
 import '../features/memory/view/instructions_page.dart';
 import '../features/memory/view/memory_page.dart';
 import '../features/notes/view/note_editor_page.dart';
@@ -126,6 +127,7 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
           path: '/todo/task',
           builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs),
         ),
+        GoRoute(path: '/library', builder: (_, _) => const LibraryPage()),
         GoRoute(path: '/notes', builder: (_, _) => const NotesPage()),
         GoRoute(
           path: '/notes/edit',

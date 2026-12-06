@@ -1,9 +1,15 @@
+import 'dart:convert';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/features/chat/openui/openui_view.dart';
 import 'package:sora/features/chat/view/reply_text.dart';
+import 'package:sora/features/notes/data/notes_repository.dart';
+
+import '../../support/fake_server.dart';
 
 void main() {
   Future<List<(String, String)>> show(WidgetTester t, String src) async {
@@ -146,5 +152,30 @@ a = Place("Candi Borobudur", "Magelang", "★ 4,8", null, "https://maps.google.c
     final card = find.ancestor(of: find.text('Candi Borobudur'), matching: find.byType(Card));
     expect(find.ancestor(of: card, matching: find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal)), findsNothing);
     expect(t.getSize(card).width, t.getSize(find.byType(OpenUiView)).width);
+  });
+
+  testWidgets('a picture the account stores (att:) draws and opens whole on tap', (t) async {
+    final repo = NotesRepository(apiOn(ScriptedServer((_, _, _) => (404, {}))));
+    repo.remember(
+      'att:abc',
+      base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),
+    );
+    await t.pumpWidget(
+      RepositoryProvider<NotesRepository>.value(
+        value: repo,
+        child: MaterialApp(
+          localizationsDelegates: flutterMaterialDelegates,
+          supportedLocales: appLocales,
+          locale: const Locale('id'),
+          home: Scaffold(body: OpenUiView('root = Image("att:abc", "Poster ulang tahun")', onAction: (_, _) {})),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Poster ulang tahun'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    await t.tap(find.byType(Image));
+    await t.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
   });
 }

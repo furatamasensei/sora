@@ -960,8 +960,7 @@
   "serverErrorDailyLimit": "O limite grátis de hoje acabou. Volta amanhã.",
   "nativeErrorDaily": "O limite grátis de hoje acabou. Volta amanhã, ou um plano pago dá mais.",
   "nativeErrorDailyRefill": "O limite grátis de hoje acabou. Volta em {date}, ou um plano pago dá mais.",
-  "planModelApplies": "Vale na próxima vez que o Sora iniciar"
-,
+  "planModelApplies": "Vale na próxima vez que o Sora iniciar",
   "byokTitle": "Sua própria chave de API",
   "byokSettingsSubtitle": "Use a chave do seu provedor, fora da cota",
   "byokAddKey": "Adicionar chave",
@@ -991,7 +990,6 @@
   "byokProviderUnknown": "O Sora não usa este provedor.",
   "byokCapabilityUnsupported": "Este provedor não faz isso.",
   "byokKeyNeeded": "Salve primeiro a chave deste provedor.",
-  "planModelApplies": "Vale na próxima vez que o Sora iniciar",
   "referralTitle": "Convidar amigos",
   "referralRowSubtitle": "Compartilhe seu código, os dois ganham cota extra",
   "referralShareNote": "Cada amigo que começa um plano pago dá +50% da cota do período para vocês dois. Até três amigos contam por período.",
@@ -1111,5 +1109,13 @@
   "pluginStoryHex": "Faça perguntas sobre seus dados com palavras simples. A Sora executa seus projetos no Hex e lê os resultados, transformando análises e painéis em respostas curtas para você agir.",
   "pluginAskHex": "Execute o projeto de receita semanal\nO que diz a análise de churn deste mês?\nQual região mais cresceu no último trimestre?",
   "pluginStoryAmplitude": "Entenda como as pessoas usam seu produto. A Sora lê gráficos, eventos e coortes do Amplitude e explica tendências, quedas e picos em linguagem simples.",
-  "pluginAskAmplitude": "Quantos usuários ativos diários tivemos ontem?\nOs cadastros caíram depois do último lançamento?\nQual recurso é mais usado este mês?"
+  "pluginAskAmplitude": "Quantos usuários ativos diários tivemos ontem?\nOs cadastros caíram depois do último lançamento?\nQual recurso é mais usado este mês?",
+  "shellPageLibrary": "Biblioteca",
+  "libraryEmptyTitle": "Nenhuma imagem ainda",
+  "libraryEmptyBody": "Peça uma à Sora, como “faz um pôster de aniversário”.",
+  "libraryDownload": "Salvar na galeria",
+  "libraryShare": "Compartilhar",
+  "librarySaved": "Salvo na galeria",
+  "librarySaveFailed": "Não foi possível salvar a imagem",
+  "libraryImageFailed": "Não foi possível carregar a imagem"
 }

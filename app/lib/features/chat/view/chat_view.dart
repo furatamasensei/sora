@@ -34,6 +34,7 @@ import '../data/chat_bridge.dart';
 import 'reply_text.dart';
 import 'slash_commands.dart';
 import 'widgets/file_card.dart';
+import 'widgets/picture_coming.dart';
 import 'widgets/plan_card.dart';
 
 class ChatView extends StatefulWidget {
@@ -386,7 +387,10 @@ class _Row extends StatelessWidget {
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
                     layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
-                    child: waiting
+                    child: waiting && m.activity == 'activity.picture'
+                        // a picture being drawn: the square it will fill, shimmering, no text
+                        ? const KeyedSubtree(key: ValueKey('wait-image'), child: PictureComing())
+                        : waiting
                         ? Row(
                             key: ValueKey('wait-${m.activity}'),
                             mainAxisSize: MainAxisSize.min,
@@ -653,6 +657,9 @@ class _Remembered extends StatelessWidget {
   }
 }
 
+/// True when the reply's UI block draws a picture Sora made (`Image("att:…")`).
+bool _drawsPicture(String text) => text.contains('Image("att:');
+
 /// Copy, rate and read aloud under a finished reply.
 class _Actions extends StatelessWidget {
   const _Actions({required this.message});
@@ -690,12 +697,14 @@ class _Actions extends StatelessWidget {
                 messenger.showSnackBar(SnackBar(content: Text(ok ? l.chatRatedThanks : l.chatRateFailed), duration: const Duration(seconds: 2)));
               },
             ),
-          IconButton(
-            tooltip: l.chatSpeak,
-            visualDensity: VisualDensity.compact,
-            icon: Icon(TablerIcons.volume, size: 18, color: c),
-            onPressed: () => context.read<ChatCubit>().speak(message.text),
-          ),
+          // a reply that draws a picture is read with the eyes; no read-aloud button under it
+          if (!_drawsPicture(message.text))
+            IconButton(
+              tooltip: l.chatSpeak,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(TablerIcons.volume, size: 18, color: c),
+              onPressed: () => context.read<ChatCubit>().speak(message.text),
+            ),
         ],
       ),
     );

@@ -89,7 +89,7 @@
   "@shellDeviceComputer": {
     "description": "Label of the computer in the device icons"
   },
-"shellDeviceConnected": "connected",
+  "shellDeviceConnected": "connected",
   "@shellDeviceConnected": {
     "description": "Device icon tooltip when the device is online"
   },
@@ -113,7 +113,7 @@
       }
     }
   },
-"shellDialogCancel": "Cancel",
+  "shellDialogCancel": "Cancel",
   "@shellDialogCancel": {
     "description": "Cancel button of dialogs"
   },
@@ -205,7 +205,7 @@
   "@engineBlockedMic": {
     "description": "Home greeting: Sora cannot start without the microphone"
   },
-"engineNotifyChannel": "Sora connected",
+  "engineNotifyChannel": "Sora connected",
   "@engineNotifyChannel": {
     "description": "Android notification channel while Sora runs in the background"
   },
@@ -213,7 +213,7 @@
   "@engineNotifyReady": {
     "description": "Android foreground-service notification text"
   },
-"engineDesktopBlocked": "This computer has no microphone, so Sora can't hear you here. Just type.",
+  "engineDesktopBlocked": "This computer has no microphone, so Sora can't hear you here. Just type.",
   "@engineDesktopBlocked": {
     "description": "Home greeting on a computer without a microphone"
   },
@@ -237,15 +237,15 @@
       }
     }
   },
-"engineSectionAssistant": "Assistant on this computer",
+  "engineSectionAssistant": "Assistant on this computer",
   "@engineSectionAssistant": {
     "description": "Computer settings section: the assistant"
   },
-"engineReloadEnv": "Reload .env",
+  "engineReloadEnv": "Reload .env",
   "@engineReloadEnv": {
     "description": "Computer settings button: reload the environment file"
   },
-"engineCapMicrophone": "Microphone",
+  "engineCapMicrophone": "Microphone",
   "@engineCapMicrophone": {
     "description": "Capability name: microphone"
   },
@@ -257,7 +257,7 @@
   "@engineCapCamera": {
     "description": "Capability name: camera"
   },
-"engineCapLocation": "Location",
+  "engineCapLocation": "Location",
   "@engineCapLocation": {
     "description": "Capability name: location"
   },
@@ -297,7 +297,7 @@
   "@engineHintCamera": {
     "description": "Capability hint: camera"
   },
-"engineHintLocation": "Find places nearby and guide the way.",
+  "engineHintLocation": "Find places nearby and guide the way.",
   "@engineHintLocation": {
     "description": "Capability hint: location"
   },
@@ -2829,7 +2829,7 @@
   "@onboardingSkip": {
     "description": "Button that skips an optional onboarding step"
   },
-"onboardingDoneTitle": "All set!",
+  "onboardingDoneTitle": "All set!",
   "@onboardingDoneTitle": {
     "description": "Last onboarding step title"
   },
@@ -2956,7 +2956,7 @@
       }
     }
   },
-"nativeErrorChatFailed": "Sorry, Sora couldn't answer. Send that again.",
+  "nativeErrorChatFailed": "Sorry, Sora couldn't answer. Send that again.",
   "@nativeErrorChatFailed": {
     "description": "Chat reply that failed for any other reason"
   },
@@ -2978,7 +2978,7 @@
       }
     }
   },
-"desktopListenIdle": "💤 Say \"{wake}\", then your command",
+  "desktopListenIdle": "💤 Say \"{wake}\", then your command",
   "@desktopListenIdle": {
     "description": "Computer settings: waiting for the wake word",
     "placeholders": {
@@ -3023,7 +3023,7 @@
       }
     }
   },
-"serverErrorInvalidJson": "That didn't go through. Try again.",
+  "serverErrorInvalidJson": "That didn't go through. Try again.",
   "@serverErrorInvalidJson": {
     "description": "Server code invalid_json: the request arrived malformed, nothing was saved"
   },
@@ -3047,7 +3047,7 @@
   "@serverErrorMethodNotAllowed": {
     "description": "Server code method_not_allowed: the app used the wrong HTTP method"
   },
-"serverErrorStorageUnavailable": "We can't reach our storage right now. Nothing was lost — try again in a moment.",
+  "serverErrorStorageUnavailable": "We can't reach our storage right now. Nothing was lost — try again in a moment.",
   "@serverErrorStorageUnavailable": {
     "description": "Server code storage_unavailable: the server cannot reach its database or files"
   },
@@ -3147,7 +3147,7 @@
   "@serverErrorSettingsNotFound": {
     "description": "Server code settings_not_found: this account never saved settings"
   },
-"serverErrorQrCodeFailed": "We couldn't start the sign-in code. Try again.",
+  "serverErrorQrCodeFailed": "We couldn't start the sign-in code. Try again.",
   "@serverErrorQrCodeFailed": {
     "description": "Server code qr_code_failed: the QR sign-in code could not be made"
   },
@@ -3669,7 +3669,7 @@
   "@serverErrorInvalidInput": {
     "description": "Server code invalid_input: an integration or calendar request body was missing or malformed, nothing changed"
   },
-"financeDebtLoanTo": "Loan to {who}",
+  "financeDebtLoanTo": "Loan to {who}",
   "@financeDebtLoanTo": {
     "description": "Note of the money record made when the user lends to someone",
     "placeholders": {
@@ -3813,7 +3813,7 @@
   "@nativeActivityLoadingWhisper": {
     "description": "Computer status: loading the speech model"
   },
-"subscribeNoPurchase": "You have no subscription on this Google Play account.",
+  "subscribeNoPurchase": "You have no subscription on this Google Play account.",
   "@subscribeNoPurchase": {
     "description": "Subscribe page: restore found no earlier purchase on the Play account"
   },
@@ -4343,45 +4343,98 @@
     "description": "The Ultra plan's name"
   },
   "planPerMonth": "/month",
-  "@planPerMonth": {"description": "Plan page: after a monthly price"},
+  "@planPerMonth": {
+    "description": "Plan page: after a monthly price"
+  },
   "planHeadline": "Pick a plan",
-  "@planHeadline": {"description": "Plan page title above the plan cards"},
+  "@planHeadline": {
+    "description": "Plan page title above the plan cards"
+  },
   "planFreeTagline": "Meet Sora",
-  "@planFreeTagline": {"description": "Plan page card text"},
+  "@planFreeTagline": {
+    "description": "Plan page card text"
+  },
   "planProTagline": "Sora for every day",
-  "@planProTagline": {"description": "Plan page card text"},
+  "@planProTagline": {
+    "description": "Plan page card text"
+  },
   "planMaxUltraTitle": "Max and Ultra",
-  "@planMaxUltraTitle": {"description": "Plan page card text"},
+  "@planMaxUltraTitle": {
+    "description": "Plan page card text"
+  },
   "planMaxUltraTagline": "Higher limits for heavy use",
-  "@planMaxUltraTagline": {"description": "Plan page card text"},
+  "@planMaxUltraTagline": {
+    "description": "Plan page card text"
+  },
   "planChoose": "Get {name}",
-  "@planChoose": {"description": "Plan card button", "placeholders": {"name": {"type": "String"}}},
+  "@planChoose": {
+    "description": "Plan card button",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "planFreeForever": "Free forever",
-  "@planFreeForever": {"description": "Plan page card text"},
+  "@planFreeForever": {
+    "description": "Plan page card text"
+  },
   "planNoCommitment": "No commitment · Cancel anytime",
-  "@planNoCommitment": {"description": "Plan page card text"},
+  "@planNoCommitment": {
+    "description": "Plan page card text"
+  },
   "planEverythingFree": "Everything in Free, plus:",
-  "@planEverythingFree": {"description": "Plan page card text"},
+  "@planEverythingFree": {
+    "description": "Plan page card text"
+  },
   "planEverythingPro": "Everything in Pro, plus:",
-  "@planEverythingPro": {"description": "Plan page card text"},
+  "@planEverythingPro": {
+    "description": "Plan page card text"
+  },
   "planFreeF1": "Chat and talk with Sora by voice",
-  "@planFreeF1": {"description": "Plan page card text"},
+  "@planFreeF1": {
+    "description": "Plan page card text"
+  },
   "planFreeF2": "Notes, to-dos, agenda and money",
-  "@planFreeF2": {"description": "Plan page card text"},
+  "@planFreeF2": {
+    "description": "Plan page card text"
+  },
   "planFreeF3": "30 messages a day",
-  "@planFreeF3": {"description": "Plan page card text"},
+  "@planFreeF3": {
+    "description": "Plan page card text"
+  },
   "planProF1": "A full monthly quota",
-  "@planProF1": {"description": "Plan page card text"},
+  "@planProF1": {
+    "description": "Plan page card text"
+  },
   "planProF2": "Automations that run on a schedule",
-  "@planProF2": {"description": "Plan page card text"},
+  "@planProF2": {
+    "description": "Plan page card text"
+  },
   "planProF3": "Gmail, Calendar, Drive, Docs and Sheets",
-  "@planProF3": {"description": "Plan page card text"},
+  "@planProF3": {
+    "description": "Plan page card text"
+  },
   "planMaxF1": "{max}× (Max) or {ultra}× (Ultra) Pro's quota",
-  "@planMaxF1": {"description": "Plan page card text", "placeholders": {"max": {"type": "String"}, "ultra": {"type": "String"}}},
+  "@planMaxF1": {
+    "description": "Plan page card text",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      },
+      "ultra": {
+        "type": "String"
+      }
+    }
+  },
   "planMaxF2": "Choose a stronger model",
-  "@planMaxF2": {"description": "Plan page card text"},
+  "@planMaxF2": {
+    "description": "Plan page card text"
+  },
   "planMaxF3": "Made for heavy daily use",
-  "@planMaxF3": {"description": "Plan page card text"},
+  "@planMaxF3": {
+    "description": "Plan page card text"
+  },
   "planFreePrice": "Rp0",
   "@planFreePrice": {
     "description": "Price shown on the free plan's card"
@@ -4518,13 +4571,21 @@
     "description": "Referral page: what an invite is worth"
   },
   "referralHeadline": "+50% quota, for both of you",
-  "@referralHeadline": {"description": "Invite friends page: hero headline"},
+  "@referralHeadline": {
+    "description": "Invite friends page: hero headline"
+  },
   "referralStatJoined": "Joined",
-  "@referralStatJoined": {"description": "Invite friends page: label under a count"},
+  "@referralStatJoined": {
+    "description": "Invite friends page: label under a count"
+  },
   "referralStatPaid": "Subscribed",
-  "@referralStatPaid": {"description": "Invite friends page: label under a count"},
+  "@referralStatPaid": {
+    "description": "Invite friends page: label under a count"
+  },
   "referralStatBonus": "Bonus",
-  "@referralStatBonus": {"description": "Invite friends page: label under a count"},
+  "@referralStatBonus": {
+    "description": "Invite friends page: label under a count"
+  },
   "referralCodeLabel": "Your invite code",
   "@referralCodeLabel": {
     "description": "Referral page: the label under the account's own code"
@@ -4541,35 +4602,45 @@
   "@referralShareText": {
     "description": "The invite message copied instead of a share sheet",
     "placeholders": {
-      "code": { "type": "String" }
+      "code": {
+        "type": "String"
+      }
     }
   },
   "referralJoined": "{count, plural, =0{No friends yet} =1{1 friend joined} other{{count} friends joined}}",
   "@referralJoined": {
     "description": "Referral page: friends who entered this account's code",
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "referralPaid": "{count, plural, =0{Nobody has subscribed yet} =1{1 friend has subscribed} other{{count} friends have subscribed}}",
   "@referralPaid": {
     "description": "Referral page: friends who started paying, each worth +50%",
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "referralBonusCurrent": "{percent, plural, =0{No bonus this period yet} other{{percent}% bonus this period}}",
   "@referralBonusCurrent": {
     "description": "Referral page: the bonus the account carries this period",
     "placeholders": {
-      "percent": { "type": "int" }
+      "percent": {
+        "type": "int"
+      }
     }
   },
   "referralFriendCode": "Friend's code: {code}",
   "@referralFriendCode": {
     "description": "Referral page: the friend's code this account entered",
     "placeholders": {
-      "code": { "type": "String" }
+      "code": {
+        "type": "String"
+      }
     }
   },
   "referralFriendCodeNote": "Your +50% starts when you begin your first paid plan.",
@@ -4596,7 +4667,9 @@
   "@referralDaysLeft": {
     "description": "Referral page: days left to enter a code",
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "referralExpired": "The 7 days for entering a friend's code have passed.",
@@ -4615,7 +4688,9 @@
   "@referralBonusActive": {
     "description": "The usage row: the referral bonus under the quota bar",
     "placeholders": {
-      "percent": { "type": "int" }
+      "percent": {
+        "type": "int"
+      }
     }
   },
   "serverErrorInvalidReferralCode": "That invite code is not valid.",
@@ -4681,8 +4756,7 @@
   "listMore": "Show more",
   "@listMore": {
     "description": "A list with many rows shows a page at a time; this shows the next one"
-  }
-,
+  },
   "byokTitle": "Your own API key",
   "@byokTitle": {
     "description": "Settings row and page title: the account's own provider keys"
@@ -4705,7 +4779,12 @@
   },
   "byokKeyEnds": "Ends in {last4}",
   "@byokKeyEnds": {
-    "description": "A saved key shown by its last four characters", "placeholders": {"last4": {"type": "String"}}
+    "description": "A saved key shown by its last four characters",
+    "placeholders": {
+      "last4": {
+        "type": "String"
+      }
+    }
   },
   "byokKeyActive": "active",
   "@byokKeyActive": {
@@ -4721,7 +4800,12 @@
   },
   "byokDeleteBody": "Sora stops using {name} and goes back to its own key.",
   "@byokDeleteBody": {
-    "description": "Confirmation body naming the provider whose key leaves", "placeholders": {"name": {"type": "String"}}
+    "description": "Confirmation body naming the provider whose key leaves",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "byokCapChat": "Chat",
   "@byokCapChat": {
@@ -4803,7 +4887,14 @@
   "authDeleteAccountSubtitle": "Erase your data from Sora's server for good",
   "authDeleteAccountTitle": "Delete your account?",
   "authDeleteAccountBody": "Your notes, memory, chats, settings, automations and saved files are erased from Sora's server at once, and Sora's Google access is revoked. This cannot be undone. Type {word} to confirm.",
-  "@authDeleteAccountBody": {"description": "Delete-account dialog body", "placeholders": {"word": {"type": "String"}}},
+  "@authDeleteAccountBody": {
+    "description": "Delete-account dialog body",
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
   "authDeleteAccountWord": "DELETE",
   "authDeleteAccountMismatch": "The word did not match; nothing was deleted.",
   "authDeleteAccountCancelFirst": "Cancel your subscription first, then delete the account.",
@@ -4868,91 +4959,187 @@
     "description": "Snackbar: voice mode stopped by itself (connection lost, session over)"
   },
   "connectorAboutNotion": "Read, search and write pages and databases in your workspace",
-  "@connectorAboutNotion": {"description": "What the notion connector lets Sora do, under its name on the Integrasi page."},
+  "@connectorAboutNotion": {
+    "description": "What the notion connector lets Sora do, under its name on the Integrasi page."
+  },
   "connectorAboutLinear": "Find, create and update issues, projects and cycles",
-  "@connectorAboutLinear": {"description": "What the linear connector lets Sora do, under its name on the Integrasi page."},
+  "@connectorAboutLinear": {
+    "description": "What the linear connector lets Sora do, under its name on the Integrasi page."
+  },
   "connectorAboutMonday": "Check boards and items, and update tasks and their status",
-  "@connectorAboutMonday": {"description": "What the monday connector lets Sora do, under its name on the Integrasi page."},
+  "@connectorAboutMonday": {
+    "description": "What the monday connector lets Sora do, under its name on the Integrasi page."
+  },
   "connectorAboutFigma": "Read your designs: frames, components, styles and comments",
-  "@connectorAboutFigma": {"description": "What the figma connector lets Sora do, under its name on the Integrasi page."},
+  "@connectorAboutFigma": {
+    "description": "What the figma connector lets Sora do, under its name on the Integrasi page."
+  },
   "connectorAboutCanva": "Find your designs and create new ones from a prompt",
-  "@connectorAboutCanva": {"description": "What the canva connector lets Sora do, under its name on the Integrasi page."},
+  "@connectorAboutCanva": {
+    "description": "What the canva connector lets Sora do, under its name on the Integrasi page."
+  },
   "connectorAboutVercel": "Check projects, deployments and their build logs",
-  "@connectorAboutVercel": {"description": "What the vercel connector lets Sora do, under its name on the Integrasi page."},
+  "@connectorAboutVercel": {
+    "description": "What the vercel connector lets Sora do, under its name on the Integrasi page."
+  },
   "connectorAboutStripe": "Look up payments, customers, invoices and subscriptions",
-  "@connectorAboutStripe": {"description": "What the stripe connector lets Sora do, under its name on the Integrasi page."},
+  "@connectorAboutStripe": {
+    "description": "What the stripe connector lets Sora do, under its name on the Integrasi page."
+  },
   "connectorAboutHex": "Run your data projects and ask questions of your data",
-  "@connectorAboutHex": {"description": "What the hex connector lets Sora do, under its name on the Integrasi page."},
+  "@connectorAboutHex": {
+    "description": "What the hex connector lets Sora do, under its name on the Integrasi page."
+  },
   "connectorAboutAmplitude": "Read charts, events and how your users behave",
-  "@connectorAboutAmplitude": {"description": "What the amplitude connector lets Sora do, under its name on the Integrasi page."},
+  "@connectorAboutAmplitude": {
+    "description": "What the amplitude connector lets Sora do, under its name on the Integrasi page."
+  },
   "pluginsSearch": "Search plugins",
-  "@pluginsSearch": {"description": "Hint of the search field at the top of the Plugins page"},
+  "@pluginsSearch": {
+    "description": "Hint of the search field at the top of the Plugins page"
+  },
   "pluginsNoMatch": "No plugins match your search.",
-  "@pluginsNoMatch": {"description": "Shown on the Plugins page when the search matches nothing"},
+  "@pluginsNoMatch": {
+    "description": "Shown on the Plugins page when the search matches nothing"
+  },
   "pluginsFilterAll": "All",
-  "@pluginsFilterAll": {"description": "Plugins page filter menu: show every plugin"},
+  "@pluginsFilterAll": {
+    "description": "Plugins page filter menu: show every plugin"
+  },
   "pluginsFilterGoogle": "Google",
-  "@pluginsFilterGoogle": {"description": "Plugins page filter menu: only Google's tools (Calendar, Sheets, ...)"},
+  "@pluginsFilterGoogle": {
+    "description": "Plugins page filter menu: only Google's tools (Calendar, Sheets, ...)"
+  },
   "pluginAskLabel": "Try asking Sora",
-  "@pluginAskLabel": {"description": "Plugin detail: label above three example requests to Sora"},
+  "@pluginAskLabel": {
+    "description": "Plugin detail: label above three example requests to Sora"
+  },
   "pluginStoryCalendar": "Your Google Calendar, run by voice or chat. Sora books meetings, moves them when plans change and tells you what's next, so your day stays in order without opening the calendar app. With the two-way sync, events in Sora's Agenda show up in Google too.",
-  "@pluginStoryCalendar": {"description": "Plugin detail (Calendar): a short paragraph on what Sora does with it"},
+  "@pluginStoryCalendar": {
+    "description": "Plugin detail (Calendar): a short paragraph on what Sora does with it"
+  },
   "pluginAskCalendar": "Put lunch with Rina on Friday at 12\nMove my 3 pm meeting to tomorrow morning\nWhat's on my calendar this week?",
-  "@pluginAskCalendar": {"description": "Plugin detail (Calendar): three example requests, one per line"},
+  "@pluginAskCalendar": {
+    "description": "Plugin detail (Calendar): three example requests, one per line"
+  },
   "pluginStorySheets": "Turn conversations into spreadsheets. Sora starts a sheet for your expenses, a guest list or a reading log, adds rows as you talk, and reads back totals and trends from the sheets it made or you picked. Nothing else in your Drive is touched.",
-  "@pluginStorySheets": {"description": "Plugin detail (Sheets): a short paragraph on what Sora does with it"},
+  "@pluginStorySheets": {
+    "description": "Plugin detail (Sheets): a short paragraph on what Sora does with it"
+  },
   "pluginAskSheets": "Make a sheet to track my monthly expenses\nAdd today's 75k lunch to my expense sheet\nWhat did I spend the most on last month?",
-  "@pluginAskSheets": {"description": "Plugin detail (Sheets): three example requests, one per line"},
+  "@pluginAskSheets": {
+    "description": "Plugin detail (Sheets): three example requests, one per line"
+  },
   "pluginStoryDocs": "Write with Sora straight into Google Docs. Dictate meeting notes, draft a letter or an outline, and keep adding to the same document later; Sora also reads documents you pick and sums them up for you.",
-  "@pluginStoryDocs": {"description": "Plugin detail (Docs): a short paragraph on what Sora does with it"},
+  "@pluginStoryDocs": {
+    "description": "Plugin detail (Docs): a short paragraph on what Sora does with it"
+  },
   "pluginAskDocs": "Start a doc with notes from today's meeting\nAdd a paragraph about the budget to my proposal\nSummarise the doc I picked in three points",
-  "@pluginAskDocs": {"description": "Plugin detail (Docs): three example requests, one per line"},
+  "@pluginAskDocs": {
+    "description": "Plugin detail (Docs): three example requests, one per line"
+  },
   "pluginStoryDrive": "Keep what you make with Sora in Google Drive. Files from your chats, like a photo, a PDF or a document Sora wrote, are saved in their own folder and can be shared with a link. Sora only sees the files it saved or you picked.",
-  "@pluginStoryDrive": {"description": "Plugin detail (Drive): a short paragraph on what Sora does with it"},
+  "@pluginStoryDrive": {
+    "description": "Plugin detail (Drive): a short paragraph on what Sora does with it"
+  },
   "pluginAskDrive": "Save this photo to my Drive\nShare the PDF from earlier with a link\nWhich files did you save for me this week?",
-  "@pluginAskDrive": {"description": "Plugin detail (Drive): three example requests, one per line"},
+  "@pluginAskDrive": {
+    "description": "Plugin detail (Drive): three example requests, one per line"
+  },
   "pluginStoryGmail": "Send email without opening your inbox. Tell Sora who to write to and what to say: it drafts the email, shows it to you, and sends it from your address only after you approve. Sora can't read, search or summarise your mail.",
-  "@pluginStoryGmail": {"description": "Plugin detail (Gmail): a short paragraph on what Sora does with it"},
+  "@pluginStoryGmail": {
+    "description": "Plugin detail (Gmail): a short paragraph on what Sora does with it"
+  },
   "pluginAskGmail": "Email Budi that I'll be 15 minutes late\nSend my landlord a thank-you note\nTell the team tomorrow's meeting is cancelled",
-  "@pluginAskGmail": {"description": "Plugin detail (Gmail): three example requests, one per line"},
+  "@pluginAskGmail": {
+    "description": "Plugin detail (Gmail): three example requests, one per line"
+  },
   "pluginStoryForms": "Collect answers with Google Forms. From a short description Sora builds a survey, an RSVP or a quiz, changes its questions later, and reads the responses back to you with a summary.",
-  "@pluginStoryForms": {"description": "Plugin detail (Forms): a short paragraph on what Sora does with it"},
+  "@pluginStoryForms": {
+    "description": "Plugin detail (Forms): a short paragraph on what Sora does with it"
+  },
   "pluginAskForms": "Make an RSVP form for Saturday's dinner\nCreate a 5-question quiz about photosynthesis\nHow many people said yes to the RSVP?",
-  "@pluginAskForms": {"description": "Plugin detail (Forms): three example requests, one per line"},
+  "@pluginAskForms": {
+    "description": "Plugin detail (Forms): three example requests, one per line"
+  },
   "pluginStoryNotion": "Your Notion workspace, one sentence away. Sora searches pages and databases, reads what's in them, and writes new pages or updates existing ones, so notes, plans and wikis stay current while you talk.",
-  "@pluginStoryNotion": {"description": "Plugin detail (Notion): a short paragraph on what Sora does with it"},
+  "@pluginStoryNotion": {
+    "description": "Plugin detail (Notion): a short paragraph on what Sora does with it"
+  },
   "pluginAskNotion": "Find my Notion page about the Bali trip\nAdd 'call the vendor' to my tasks database\nSummarise this week's meeting notes",
-  "@pluginAskNotion": {"description": "Plugin detail (Notion): three example requests, one per line"},
+  "@pluginAskNotion": {
+    "description": "Plugin detail (Notion): three example requests, one per line"
+  },
   "pluginStoryLinear": "Keep your team's work moving without opening Linear. Sora looks up issues, creates new ones with the right project and priority, and updates their status, so bugs and ideas are logged the moment you think of them.",
-  "@pluginStoryLinear": {"description": "Plugin detail (Linear): a short paragraph on what Sora does with it"},
+  "@pluginStoryLinear": {
+    "description": "Plugin detail (Linear): a short paragraph on what Sora does with it"
+  },
   "pluginAskLinear": "Create a bug: the login button does nothing on Android\nWhat's assigned to me this cycle?\nMark ENG-142 as done",
-  "@pluginAskLinear": {"description": "Plugin detail (Linear): three example requests, one per line"},
+  "@pluginAskLinear": {
+    "description": "Plugin detail (Linear): three example requests, one per line"
+  },
   "pluginStoryMonday": "Check in on your monday.com boards just by asking. Sora reads boards and items, tells you what's due or stuck, and updates tasks and their status as work moves along.",
-  "@pluginStoryMonday": {"description": "Plugin detail (Monday): a short paragraph on what Sora does with it"},
+  "@pluginStoryMonday": {
+    "description": "Plugin detail (Monday): a short paragraph on what Sora does with it"
+  },
   "pluginAskMonday": "What's due on the marketing board this week?\nSet 'landing page copy' to Done\nWhich items are stuck?",
-  "@pluginAskMonday": {"description": "Plugin detail (Monday): three example requests, one per line"},
+  "@pluginAskMonday": {
+    "description": "Plugin detail (Monday): three example requests, one per line"
+  },
   "pluginStoryFigma": "Ask about your designs without digging through files. Sora reads Figma frames, components, styles and comments, so it can explain a screen, list your components or tell you which feedback is still open.",
-  "@pluginStoryFigma": {"description": "Plugin detail (Figma): a short paragraph on what Sora does with it"},
+  "@pluginStoryFigma": {
+    "description": "Plugin detail (Figma): a short paragraph on what Sora does with it"
+  },
   "pluginAskFigma": "Which comments are still open on the onboarding file?\nList the components in our design system\nDescribe the checkout screen's layout",
-  "@pluginAskFigma": {"description": "Plugin detail (Figma): three example requests, one per line"},
+  "@pluginAskFigma": {
+    "description": "Plugin detail (Figma): three example requests, one per line"
+  },
   "pluginStoryCanva": "Make visuals by describing them. Sora finds your Canva designs and creates new ones from a prompt, like a poster, a social post or a presentation, ready for you to polish in Canva.",
-  "@pluginStoryCanva": {"description": "Plugin detail (Canva): a short paragraph on what Sora does with it"},
+  "@pluginStoryCanva": {
+    "description": "Plugin detail (Canva): a short paragraph on what Sora does with it"
+  },
   "pluginAskCanva": "Make an Instagram post for our weekend sale\nFind my presentation about Q3 results\nCreate a birthday invitation for Sunday",
-  "@pluginAskCanva": {"description": "Plugin detail (Canva): three example requests, one per line"},
+  "@pluginAskCanva": {
+    "description": "Plugin detail (Canva): three example requests, one per line"
+  },
   "pluginStoryVercel": "Keep an eye on your deployments from a chat. Sora checks your Vercel projects, tells you whether the latest deploy went through, and reads the build logs to explain why one failed.",
-  "@pluginStoryVercel": {"description": "Plugin detail (Vercel): a short paragraph on what Sora does with it"},
+  "@pluginStoryVercel": {
+    "description": "Plugin detail (Vercel): a short paragraph on what Sora does with it"
+  },
   "pluginAskVercel": "Did my last deploy succeed?\nWhy did my website's build fail?\nList my Vercel projects",
-  "@pluginAskVercel": {"description": "Plugin detail (Vercel): three example requests, one per line"},
+  "@pluginAskVercel": {
+    "description": "Plugin detail (Vercel): three example requests, one per line"
+  },
   "pluginStoryStripe": "Answers about your business, straight from Stripe. Sora looks up payments, customers, invoices and subscriptions, so you can check who paid, what's overdue and how sales are going without the dashboard.",
-  "@pluginStoryStripe": {"description": "Plugin detail (Stripe): a short paragraph on what Sora does with it"},
+  "@pluginStoryStripe": {
+    "description": "Plugin detail (Stripe): a short paragraph on what Sora does with it"
+  },
   "pluginAskStripe": "How much did we earn this week?\nHas Andi's invoice been paid?\nWhich subscriptions renew this month?",
-  "@pluginAskStripe": {"description": "Plugin detail (Stripe): three example requests, one per line"},
+  "@pluginAskStripe": {
+    "description": "Plugin detail (Stripe): three example requests, one per line"
+  },
   "pluginStoryHex": "Ask your data questions in plain words. Sora runs your Hex projects and reads their results, turning analyses and dashboards into short answers you can act on.",
-  "@pluginStoryHex": {"description": "Plugin detail (Hex): a short paragraph on what Sora does with it"},
+  "@pluginStoryHex": {
+    "description": "Plugin detail (Hex): a short paragraph on what Sora does with it"
+  },
   "pluginAskHex": "Run the weekly revenue project\nWhat does the churn analysis say this month?\nWhich region grew the most last quarter?",
-  "@pluginAskHex": {"description": "Plugin detail (Hex): three example requests, one per line"},
+  "@pluginAskHex": {
+    "description": "Plugin detail (Hex): three example requests, one per line"
+  },
   "pluginStoryAmplitude": "Understand how people use your product. Sora reads Amplitude charts, events and cohorts and explains trends, drops and spikes in plain language.",
-  "@pluginStoryAmplitude": {"description": "Plugin detail (Amplitude): a short paragraph on what Sora does with it"},
+  "@pluginStoryAmplitude": {
+    "description": "Plugin detail (Amplitude): a short paragraph on what Sora does with it"
+  },
   "pluginAskAmplitude": "How many daily active users did we have yesterday?\nDid sign-ups drop after the last release?\nWhich feature is used the most this month?",
-  "@pluginAskAmplitude": {"description": "Plugin detail (Amplitude): three example requests, one per line"}
+  "@pluginAskAmplitude": {
+    "description": "Plugin detail (Amplitude): three example requests, one per line"
+  },
+  "shellPageLibrary": "Library",
+  "libraryEmptyTitle": "No pictures yet",
+  "libraryEmptyBody": "Ask Sora for one, like “draw me a birthday poster”.",
+  "libraryDownload": "Save to gallery",
+  "libraryShare": "Share",
+  "librarySaved": "Saved to your gallery",
+  "librarySaveFailed": "The picture could not be saved",
+  "libraryImageFailed": "The picture could not be loaded"
 }
