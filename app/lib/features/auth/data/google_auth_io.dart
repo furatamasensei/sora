@@ -31,7 +31,12 @@ class PlatformGoogleAuth implements GoogleAuth {
   @override
   Future<GoogleIdentity> signIn() async {
     if (!Platform.isAndroid) return _desktop();
-    final a = await (await _google()).authenticate();
+    final google = await _google();
+    // The account this phone already signed in with comes back with no sheet at all; only a new phone opens Google's
+    // chooser. `authenticate()` (the button flow) fetches the whole account list from Google on every sign-in, which
+    // is the slow way in.
+    final a = await google.attemptLightweightAuthentication() ??
+        (throw const GoogleSignInException(code: GoogleSignInExceptionCode.unknownError, description: 'no Google account'));
     return (idToken: a.authentication.idToken ?? (throw 'Google tidak memberi token'), profile: _profileOf(a)); // l10n-ignore: internal exception, the page shows authSignInFailed
   }
 
@@ -80,6 +85,12 @@ class PlatformGoogleAuth implements GoogleAuth {
 
   @override
   void cancel() => _loopback?.close(force: true);
+
+  @override
+  Future<void> prepareSignIn() async {}
+
+  @override
+  Stream<GoogleIdentity>? get signInEvents => null;
 
   /// The browser, back to a one-shot server on 127.0.0.1 (loopback + PKCE), the code traded for an ID token.
   Future<GoogleIdentity> _desktop() async {
