@@ -117,7 +117,10 @@ class ApiClient {
   Future<ApiResponse> get(String path, {bool cachedOnly = false}) async {
     if (cachedOnly) return _cached(path);
     final auth = await _auth();
-    if (auth == null) return const ApiResponse(401, null);
+    if (auth == null) {
+      debugLog('api', 'GET $path → 401 (no session)');
+      return const ApiResponse(401, null);
+    }
     try {
       final r = await _dio.get<Object?>(path, options: _cache.toOptions().copyWith(headers: auth));
       final fromCache = r.extra[extraFromNetworkKey] == false;
@@ -229,8 +232,12 @@ class ApiClient {
     final key = CacheOptions.defaultCacheKeyBuilder(url: Uri.parse('$_baseUrl$path'));
     final hit = await _store.get(key);
     final content = hit?.content;
-    if (hit == null || content == null) return const ApiResponse(0, null);
+    if (hit == null || content == null) {
+      debugLog('api', 'GET $path → miss (cache-only)');
+      return const ApiResponse(0, null);
+    }
     try {
+      debugLog('api', 'GET $path → ${hit.statusCode} (cache-only)');
       return ApiResponse(hit.statusCode, jsonDecode(utf8.decode(content)), fromCache: true);
     } catch (_) {
       return const ApiResponse(0, null);

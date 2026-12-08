@@ -141,7 +141,7 @@ class _SoraAppState extends State<SoraApp> {
           child: Builder(
           builder: (context) => MaterialApp.router(
             title: 'Sora',
-            debugShowCheckedModeBanner: false,
+            debugShowCheckedModeBanner: kDebugMode,
             themeMode: context.watch<ThemeCubit>().state,
             locale: context.watch<LocaleCubit>().state,
             supportedLocales: appLocales,
