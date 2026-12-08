@@ -25,7 +25,7 @@ class CreditsPage extends StatelessWidget {
       ctx.read<SubscriptionRepository>(),
       analytics: ctx.read<Analytics>(),
       onPaid: () async {
-        await ctx.read<SubscriptionRepository>().quota();
+        await ctx.read<SubscriptionRepository>().quota(force: true);
       },
     )..load(),
     child: const _CreditsView(),

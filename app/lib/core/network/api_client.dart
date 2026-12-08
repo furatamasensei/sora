@@ -118,6 +118,9 @@ class ApiClient {
   late final CacheOptions _cache;
   final Map<String, ({ApiResponse response, DateTime at})> _fresh = {};
   final Map<String, Future<ApiResponse>> _inFlight = {};
+  final Map<String, int> _invalidatedAt = {};
+  int _epoch = 0;
+  int _seq = 0;
 
   /// Whether [path] has no fresh in-memory copy (missing or older than [freshTtl]).
   bool isStale(String path) {
@@ -125,10 +128,22 @@ class ApiClient {
     return hit == null || _clock().difference(hit.at) >= freshTtl;
   }
 
-  /// Drops fresh entries for [pathPrefix] (exact match, sub-paths, or query-string variants).
+  static bool _matchesPrefix(String key, String prefix) =>
+      key == prefix || key.startsWith('$prefix/') || key.startsWith('$prefix?');
+
+  bool _wasInvalidatedSince(String path, int since) {
+    for (final e in _invalidatedAt.entries) {
+      if (e.value > since && _matchesPrefix(path, e.key)) return true;
+    }
+    return false;
+  }
+
+  /// Drops fresh and in-flight entries for [pathPrefix] (exact match, sub-paths, or query-string variants).
   void invalidate(String pathPrefix) {
     final clean = pathPrefix.split('?').first;
-    _fresh.removeWhere((k, _) => k == clean || k.startsWith('$clean/') || k.startsWith('$clean?'));
+    _invalidatedAt[clean] = ++_seq;
+    _fresh.removeWhere((k, _) => _matchesPrefix(k, clean));
+    _inFlight.removeWhere((k, _) => _matchesPrefix(k, clean));
   }
 
   static String _prefixOf(String path) {
@@ -162,7 +177,8 @@ class ApiClient {
       final pending = _inFlight[path];
       if (pending != null) return pending;
     }
-    final future = _fetchGet(path);
+    if (force) _invalidatedAt[path.split('?').first] = ++_seq;
+    final future = _fetchGet(path, epoch: _epoch, started: ++_seq);
     if (!force) _inFlight[path] = future;
     try {
       return await future;
@@ -171,7 +187,7 @@ class ApiClient {
     }
   }
 
-  Future<ApiResponse> _fetchGet(String path) async {
+  Future<ApiResponse> _fetchGet(String path, {required int epoch, required int started}) async {
     final auth = await _auth();
     if (auth == null) {
       debugLog('api', 'GET $path → 401 (no session)');
@@ -181,7 +197,7 @@ class ApiClient {
       final r = await _dio.get<Object?>(path, options: _cache.toOptions().copyWith(headers: auth));
       final fromCache = r.extra[extraFromNetworkKey] == false;
       final res = _seen(ApiResponse(r.statusCode ?? 0, r.data, fromCache: fromCache));
-      if (res.ok && !res.fromCache) {
+      if (res.ok && !res.fromCache && epoch == _epoch && !_wasInvalidatedSince(path, started)) {
         _fresh[path] = (response: res, at: _clock());
       }
       return res;
@@ -310,8 +326,10 @@ class ApiClient {
 
   /// Forgets every cached reply (signing out: the next account must not see this one's data).
   Future<void> clearCache() {
+    _epoch++;
     _fresh.clear();
     _inFlight.clear();
+    _invalidatedAt.clear();
     return _store.clean();
   }
 }

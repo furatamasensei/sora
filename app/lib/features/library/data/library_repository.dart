@@ -41,38 +41,62 @@ class LibraryRepository {
   final ApiClient _api;
 
   /// The first page last read: the page's first frame, no spinner before the network answers.
-  List<LibraryImage>? _first;
-  List<LibraryImage>? get snapshot => _first;
+  CursorPage<LibraryImage>? _first;
+  List<LibraryImage>? get snapshot => _first?.items;
+  CursorPage<LibraryImage>? get firstPage => _first;
 
   /// The first deck page last read, for the Presentasi tab's first frame.
-  List<LibraryDeck>? _firstDecks;
-  List<LibraryDeck>? get deckSnapshot => _firstDecks;
+  CursorPage<LibraryDeck>? _firstDecks;
+  List<LibraryDeck>? get deckSnapshot => _firstDecks?.items;
+  CursorPage<LibraryDeck>? get firstDeckPage => _firstDecks;
 
-  final _changes = StreamController<void>.broadcast();
+  final _imageChanges = StreamController<void>.broadcast();
+  final _deckChanges = StreamController<void>.broadcast();
 
-  /// Emits whenever the first page of pictures or decks updates.
-  Stream<void> get changes => _changes.stream;
+  /// Emits when the first page of pictures updates from the network.
+  Stream<void> get imageChanges => _imageChanges.stream;
 
-  /// Refreshes library pages when Sora draws an image or creates a presentation.
-  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
-      .where(
-        (e) =>
-            (e.kind == 'changed' && e.text == 'library') ||
-            ((e.kind == 'tool' || e.kind == 'tool_result') &&
-                (e.text.contains('buat_gambar') || e.text.contains('slides_create'))),
-      )
-      .listen((_) => unawaited(Future.wait([page(force: true), decks(force: true)])));
+  /// Emits when the first page of decks updates from the network.
+  Stream<void> get deckChanges => _deckChanges.stream;
+
+  /// Refreshes library pages after Sora finishes drawing an image or creating a presentation.
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) {
+    var pendingImages = false;
+    var pendingDecks = false;
+    return events.listen((e) {
+      if (e.kind == 'tool') {
+        if (e.text.contains('buat_gambar')) pendingImages = true;
+        if (e.text.contains('slides_create')) pendingDecks = true;
+      } else if (e.kind == 'tool_result') {
+        if (e.text.contains('buat_gambar')) {
+          pendingImages = false;
+          unawaited(page(force: true));
+        }
+        if (e.text.contains('slides_create')) {
+          pendingDecks = false;
+          unawaited(decks(force: true));
+        }
+      } else if (e.kind == 'changed' && e.text == 'library') {
+        pendingImages = false;
+        pendingDecks = false;
+        unawaited(Future.wait([page(force: true), decks(force: true)]));
+      } else if (e.kind == 'done') {
+        if (pendingImages) {
+          pendingImages = false;
+          unawaited(page(force: true));
+        }
+        if (pendingDecks) {
+          pendingDecks = false;
+          unawaited(decks(force: true));
+        }
+      }
+    });
+  }
 
   /// Warms the first pages at sign-in, quietly (the page opens with decks and pictures already).
   Future<void> prefetch() async {
-    if (_first == null) {
-      final page = await this.page();
-      if (page != null) _first = page.items;
-    }
-    if (_firstDecks == null) {
-      final page = await decks();
-      if (page != null) _firstDecks = page.items;
-    }
+    if (_first == null) await page();
+    if (_firstDecks == null) await decks();
   }
 
   /// Signed out: the next account must not see this one's pictures or decks.
@@ -91,11 +115,12 @@ class LibraryRepository {
       for (final g in (body['items'] as List? ?? const []))
         if (g is Map) LibraryImage('${g['id']}', (g['created'] as num?)?.toInt() ?? 0),
     ];
+    final result = CursorPage(items, next: body['next_cursor'] as String?);
     if (cursor == null) {
-      _first = items;
-      if (!r.fromCache) _changes.add(null);
+      _first = result;
+      if (!r.fromCache) _imageChanges.add(null);
     }
-    return CursorPage(items, next: body['next_cursor'] as String?);
+    return result;
   }
 
   /// One page of decks, newest first; null when it could not be read (offline, refused).
@@ -115,10 +140,11 @@ class LibraryRepository {
             created: (g['created'] as num?)?.toInt() ?? 0,
           ),
     ];
+    final result = CursorPage(items, next: body['next_cursor'] as String?);
     if (cursor == null) {
-      _firstDecks = items;
-      if (!r.fromCache) _changes.add(null);
+      _firstDecks = result;
+      if (!r.fromCache) _deckChanges.add(null);
     }
-    return CursorPage(items, next: body['next_cursor'] as String?);
+    return result;
   }
 }

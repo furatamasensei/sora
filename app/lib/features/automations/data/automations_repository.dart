@@ -140,14 +140,22 @@ class AutomationsRepository {
 
   void forget() => _memory = null;
 
-  /// Refreshes automations when Sora creates or edits one through chat tools.
-  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
-      .where(
-        (e) =>
-            (e.kind == 'changed' && e.text == 'automations') ||
-            ((e.kind == 'tool' || e.kind == 'tool_result') && e.text.contains('otomasi')),
-      )
-      .listen((_) => unawaited(load(force: true)));
+  /// Refreshes automations after Sora finishes creating or editing one through chat tools.
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) {
+    var pending = false;
+    return events.listen((e) {
+      if (e.kind == 'tool' && e.text.contains('otomasi')) {
+        pending = true;
+      } else if ((e.kind == 'changed' && e.text == 'automations') ||
+          (e.kind == 'tool_result' && e.text.contains('otomasi'))) {
+        pending = false;
+        unawaited(load(force: true));
+      } else if (e.kind == 'done' && pending) {
+        pending = false;
+        unawaited(load(force: true));
+      }
+    });
+  }
 
   Future<ApiResponse> create({
     required String name,

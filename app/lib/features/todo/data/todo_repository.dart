@@ -164,12 +164,23 @@ class TodoRepository {
   Future<bool> deleteTag(String name) async {
     final latest = await fetch(force: true);
     if (latest == null || latest.stale) return false;
+    final updatedLists = <String, List<TodoItem>>{
+      for (final e in latest.lists.entries)
+        e.key: [
+          for (final i in e.value)
+            i.tags.contains(name) ? i.copyWith(tags: i.tags.where((t) => t != name).toList()) : i,
+        ],
+    };
     final changed = <String, List<Object?>>{
       for (final e in latest.lists.entries)
         if (e.value.any((i) => i.tags.contains(name)))
-          e.key: [for (final i in e.value) i.copyWith(tags: i.tags.where((t) => t != name).toList()).toJson()],
+          e.key: [for (final i in updatedLists[e.key]!) i.toJson()],
     };
-    if (changed.isNotEmpty && !(await _api.send('PUT', '/notes', body: changed)).ok) return false;
+    if (changed.isNotEmpty) {
+      if (!(await _api.send('PUT', '/notes', body: changed)).ok) return false;
+      _memory = updatedLists;
+      _changes.add(null);
+    }
     final tags = await _settingsTags(force: true);
     if (tags == null) return false;
     return saveTags(tags..remove(name));

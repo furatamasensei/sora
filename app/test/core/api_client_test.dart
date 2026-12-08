@@ -271,6 +271,42 @@ void main() {
     timed.invalidate('/prefs');
     expect(timed.isStale('/prefs'), isTrue);
   });
+
+  test('clearCache while a GET is in-flight prevents the old response from poisoning _fresh', () async {
+    final gate = Completer<void>();
+    final slow = _DelayedServer(() => gate.future);
+    final client = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: slow);
+    final inflight = client.get('/notes');
+    await Future<void>.delayed(Duration.zero);
+    await client.clearCache();
+    gate.complete();
+    await inflight;
+    expect(client.isStale('/notes'), isTrue, reason: 'pre-signout in-flight response must not populate _fresh');
+  });
+
+  test('invalidate while a GET is in-flight drops dedup and prevents stale response from stamping _fresh', () async {
+    final gate = Completer<void>();
+    var calls = 0;
+    final slow = _DelayedServer(() {
+      calls++;
+      return calls == 1 ? gate.future : Future<void>.value();
+    });
+    final client = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: slow);
+    final oldGet = client.get('/notes');
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, 1);
+
+    client.invalidate('/notes');
+    // a new GET after invalidation must start a fresh network request rather than joining the pre-write in-flight one
+    final freshGet = await client.get('/notes');
+    expect(freshGet.status, 200);
+    expect(calls, 2);
+
+    // when the pre-write GET finishes later, it must not overwrite _fresh or mark it stale
+    gate.complete();
+    await oldGet;
+    expect(client.isStale('/notes'), isFalse);
+  });
 }
 
 class _DelayedServer implements HttpClientAdapter {

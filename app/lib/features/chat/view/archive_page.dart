@@ -35,6 +35,7 @@ class _ArchivePageState extends State<ArchivePage> {
     keyOf: (s) => s.id,
   )..seed(_repo.pageSnapshot(archived: true) ?? const []);
   StreamSubscription<void>? _changesSub;
+  StreamSubscription<void>? _pageSub;
 
   @override
   void initState() {
@@ -43,11 +44,17 @@ class _ArchivePageState extends State<ArchivePage> {
     _changesSub = watchChanges(() => _repo.changes, () {
       if (mounted) unawaited(_paged.refresh());
     });
+    _pageSub = watchChanges(() => _repo.pageUpdates.where((archived) => archived), () {
+      if (!mounted) return;
+      final page = _repo.firstPage(archived: true);
+      if (page != null) _paged.replace(page);
+    });
   }
 
   @override
   void dispose() {
     _changesSub?.cancel();
+    _pageSub?.cancel();
     _paged.dispose();
     super.dispose();
   }

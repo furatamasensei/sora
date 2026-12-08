@@ -276,6 +276,7 @@ class AppCubit extends Cubit<AppState> {
     unawaited(_subscription?.quota() ?? Future.value(null));
     unawaited(_subscription?.payments() ?? Future.value(null));
     unawaited(_sessions?.page() ?? Future.value(null));
+    unawaited(_sessions?.page(archived: true) ?? Future.value(null));
   }
 
   /// Silently refreshes only the repository backing [location] when switching to a kept-alive sidebar branch.
@@ -325,6 +326,8 @@ class AppCubit extends Cubit<AppState> {
     _connectors?.forget();
     _sessions?.forget();
     _library?.forget();
+    _referral?.forget();
+    _subscription?.forget();
     _calendar?.known = null;
     if (!isClosed) emit(state.copyWith(phase: AppPhase.signedOut, session: () => null, profile: () => null));
   }

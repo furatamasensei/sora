@@ -163,18 +163,21 @@ class AgendaCubit extends Cubit<AgendaState> {
        super(_initial(_agenda, _todo, _calendar, clock ?? DateTime.now, initialDate)) {
     _changesSub = watchChanges(() => _agenda.changes, _syncFromSnapshot);
     _todoSub = watchChanges(() => _todo.changes, _syncFromSnapshot);
+    _calendarSub = watchChanges(() => _calendar.changes, _syncFromSnapshot);
   }
 
   void _syncFromSnapshot() {
     if (isClosed) return;
     final events = _agenda.snapshot;
     final todos = _todo.snapshot?.lists;
-    if (events == null && todos == null) return;
+    final connected = _calendar.known;
+    if (events == null && todos == null && connected == null) return;
     emit(
       state.copyWith(
         events: events ?? state.events,
         todos: todos ?? state.todos,
-        status: LoadStatus.ready,
+        connected: connected ?? state.connected,
+        status: events != null || todos != null ? LoadStatus.ready : state.status,
         stale: false,
         lastSync: _agenda.lastSync ?? state.lastSync,
       ),
@@ -211,6 +214,7 @@ class AgendaCubit extends Cubit<AgendaState> {
   final DateTime Function() _clock;
   late final StreamSubscription<void>? _changesSub;
   late final StreamSubscription<void>? _todoSub;
+  late final StreamSubscription<void>? _calendarSub;
   int _seq = 0;
 
   List<AgendaDisplayItem> entriesFor(DateTime day) => state.entriesFor(day);
@@ -465,6 +469,7 @@ class AgendaCubit extends Cubit<AgendaState> {
   Future<void> close() {
     _changesSub?.cancel();
     _todoSub?.cancel();
+    _calendarSub?.cancel();
     return super.close();
   }
 }

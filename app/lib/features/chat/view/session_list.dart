@@ -38,6 +38,7 @@ class _SessionListState extends State<SessionList> {
     keyOf: (s) => s.id,
   )..seed(_repo.pageSnapshot() ?? const []);
   StreamSubscription<void>? _changesSub;
+  StreamSubscription<void>? _pageSub;
 
   @override
   void initState() {
@@ -47,11 +48,17 @@ class _SessionListState extends State<SessionList> {
     _changesSub = watchChanges(() => _repo.changes, () {
       if (mounted) unawaited(_paged.refresh());
     });
+    _pageSub = watchChanges(() => _repo.pageUpdates.where((archived) => !archived), () {
+      if (!mounted) return;
+      final page = _repo.firstPage();
+      if (page != null) _paged.replace(page);
+    });
   }
 
   @override
   void dispose() {
     _changesSub?.cancel();
+    _pageSub?.cancel();
     widget.drawer.removeListener(_opened);
     _paged.dispose();
     super.dispose();

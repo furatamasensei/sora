@@ -41,11 +41,15 @@ class SessionsRepository {
   Map<String, Object?>? _memory;
 
   /// The first page last read per side, for a page's first frame before the network answers.
-  final _pages = <bool, List<SessionSummary>>{};
+  final _pages = <bool, CursorPage<SessionSummary>>{};
   final _changes = StreamController<void>.broadcast();
+  final _pageUpdates = StreamController<bool>.broadcast();
 
-  /// Emits whenever sessions change (archived, restored, deleted, or refreshed from network).
+  /// Emits whenever sessions are mutated (archived, restored, deleted, or a chat turn completes).
   Stream<void> get changes => _changes.stream;
+
+  /// Emits `archived` (false = drawer, true = archive) whenever the first page snapshot updates from network.
+  Stream<bool> get pageUpdates => _pageUpdates.stream;
 
   /// Signed out: the next account must not see this one's conversations.
   void forget() {
@@ -53,9 +57,9 @@ class SessionsRepository {
     _pages.clear();
   }
 
-  /// Refreshes session lists when Sora creates or retitles a conversation.
+  /// Refreshes session lists after Sora completes a turn (not on local session opens).
   StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
-      .where((e) => e.kind == 'session' || e.kind == 'title')
+      .where((e) => e.kind == 'done')
       .listen((_) {
         _api.invalidate('/sessions');
         _changes.add(null);
@@ -80,8 +84,12 @@ class SessionsRepository {
             archived: s['archived'] == true,
           ),
     ];
-    if (cursor == null) _pages[archived] = items;
-    return CursorPage(items, next: body['next_cursor'] as String?);
+    final result = CursorPage(items, next: body['next_cursor'] as String?);
+    if (cursor == null) {
+      _pages[archived] = result;
+      if (!r.fromCache) _pageUpdates.add(archived);
+    }
+    return result;
   }
 
   /// Every conversation on one side with the first thing said, for the search (the drawer pages instead); null
@@ -92,7 +100,10 @@ class SessionsRepository {
   }
 
   /// The first page last read, shown while the page's own first request is on its way.
-  List<SessionSummary>? pageSnapshot({bool archived = false}) => _pages[archived];
+  List<SessionSummary>? pageSnapshot({bool archived = false}) => _pages[archived]?.items;
+
+  /// The full first [CursorPage] last read for [archived], including its pagination cursor.
+  CursorPage<SessionSummary>? firstPage({bool archived = false}) => _pages[archived];
 
   /// Marks `id` archived (or back) in its stored object; false when it is gone or offline.
   Future<bool> setArchived(String id, bool archived) async {

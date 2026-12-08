@@ -52,13 +52,12 @@ class Paged<T> extends ChangeNotifier {
     _notify();
   }
 
-  /// Replaces the visible list from a fresh in-memory snapshot (when a repository updates in the background).
-  void replace(Iterable<T> rows) {
+  /// Replaces the visible list from a fresh first-page snapshot (preserving pagination cursor and state).
+  void replace(CursorPage<T> page) {
     _items.clear();
     _seen.clear();
-    for (final row in rows) {
-      if (_seen.add(_keyOf(row))) _items.add(row);
-    }
+    _failed = false;
+    _apply(page);
     _notify();
   }
 

@@ -181,6 +181,33 @@ void main() {
     await settle(t);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('kept-alive branch updates FadeAppBar BackButton across go -> push -> pop -> go', (t) async {
+    size(t, 1280, 800);
+    await pumpApp(t);
+    // 1. Visit Agenda via go() -> no BackButton
+    await t.tap(find.text('Agenda'));
+    await settle(t);
+    expect(find.byType(BackButton), findsNothing);
+
+    // 2. Return to chat via go(), then push Agenda -> kept-alive FadeAppBar must show BackButton
+    await t.tap(find.text('Percakapan baru'));
+    await settle(t);
+    final ctx = t.element(find.byType(HomePage));
+    unawaited(ctx.push('/agenda'));
+    await settle(t);
+    expect(find.text('Halaman agenda'), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
+
+    // 3. Pop back to chat, then revisit Agenda via go() -> BackButton must disappear (no stale pop button)
+    await t.tap(find.byType(BackButton));
+    await settle(t);
+    expect(find.text('Halaman agenda'), findsNothing);
+    await t.tap(find.text('Agenda'));
+    await settle(t);
+    expect(find.text('Halaman agenda'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+  });
 }
 
 class _StubAgendaPage extends StatefulWidget {

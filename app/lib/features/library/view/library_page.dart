@@ -35,25 +35,30 @@ class _LibraryPageState extends State<LibraryPage> {
     (cursor) => _repo.decks(cursor: cursor),
     keyOf: (deck) => deck.id,
   )..seed(_repo.deckSnapshot ?? const []);
-  StreamSubscription<void>? _changesSub;
+  StreamSubscription<void>? _imageSub;
+  StreamSubscription<void>? _deckSub;
 
   @override
   void initState() {
     super.initState();
     _paged.more();
     _decks.more();
-    _changesSub = watchChanges(() => _repo.changes, () {
+    _imageSub = watchChanges(() => _repo.imageChanges, () {
       if (!mounted) return;
-      final imgs = _repo.snapshot;
-      if (imgs != null) _paged.replace(imgs);
-      final decks = _repo.deckSnapshot;
-      if (decks != null) _decks.replace(decks);
+      final page = _repo.firstPage;
+      if (page != null) _paged.replace(page);
+    });
+    _deckSub = watchChanges(() => _repo.deckChanges, () {
+      if (!mounted) return;
+      final page = _repo.firstDeckPage;
+      if (page != null) _decks.replace(page);
     });
   }
 
   @override
   void dispose() {
-    _changesSub?.cancel();
+    _imageSub?.cancel();
+    _deckSub?.cancel();
     _paged.dispose();
     _decks.dispose();
     super.dispose();

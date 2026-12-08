@@ -77,7 +77,7 @@ class Services {
     final automations = AutomationsRepository(api)..followSora(events);
     final library = LibraryRepository(api)..followSora(events);
     final memory = MemoryRepository(api)..followSora(events);
-    final sessions = SessionsRepository(api)..followSora(events);
+    final sessionsRepo = SessionsRepository(api)..followSora(events);
     final subscription = SubscriptionRepository(api, sessions);
     return Services._(
       api: api,
@@ -95,7 +95,7 @@ class Services {
       finance: finance,
       referral: ReferralRepository(api),
       byok: ByokRepository(api, subscription: subscription),
-      sessions: sessions,
+      sessions: sessionsRepo,
       sheets: SheetRepository(api),
       engine: engine,
       subscription: subscription,

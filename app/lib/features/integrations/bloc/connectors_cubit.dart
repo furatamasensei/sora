@@ -142,7 +142,7 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
 
   /// Back from the browser: the callback may have connected it meanwhile. A pending connect's own poll covers that.
   void resumed() {
-    if (state.pendingId == null) unawaited(load());
+    if (state.pendingId == null) unawaited(load(force: true));
   }
 
   Future<String?> _connect(String id) async {

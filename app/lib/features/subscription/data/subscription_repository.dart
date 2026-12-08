@@ -336,4 +336,10 @@ class SubscriptionRepository {
     _api.invalidate('/quota');
     _api.invalidate('/payments');
   }
+
+  /// Clears in-memory subscription state on sign-out so the next account never sees it.
+  void forget() {
+    last.value = null;
+    lastPayments.value = null;
+  }
 }

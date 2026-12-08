@@ -75,14 +75,22 @@ class NotesRepository {
 
   void forget() => _memory = null;
 
-  /// Refreshes notes when Sora writes a note through chat tools.
-  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
-      .where(
-        (e) =>
-            (e.kind == 'changed' && (e.text == 'notes' || e.text == 'memos')) ||
-            ((e.kind == 'tool' || e.kind == 'tool_result') && e.text.contains('catatan')),
-      )
-      .listen((_) => unawaited(fetch(force: true)));
+  /// Refreshes notes after Sora finishes writing a note through chat tools.
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) {
+    var pending = false;
+    return events.listen((e) {
+      if (e.kind == 'tool' && e.text.contains('catatan')) {
+        pending = true;
+      } else if ((e.kind == 'changed' && (e.text == 'notes' || e.text == 'memos')) ||
+          (e.kind == 'tool_result' && e.text.contains('catatan'))) {
+        pending = false;
+        unawaited(fetch(force: true));
+      } else if (e.kind == 'done' && pending) {
+        pending = false;
+        unawaited(fetch(force: true));
+      }
+    });
+  }
 
   static Memos _parse(Object? data) => data is Map ? {for (final e in data.entries) '${e.key}': Memo.fromJson(e.value)} : {};
 
