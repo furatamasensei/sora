@@ -132,8 +132,8 @@ class AgendaRepository {
                 (e.text == 'agenda' || e.text == 'kalender' || e.text == 'daftar' || e.text == 'todo')),
       )
       .asyncMap((_) async {
-        await fetch(force: true);
-        _changes.add(null);
+        final r = await fetch(force: true);
+        if (r == null) _changes.add(null);
       })
       .listen(null);
 

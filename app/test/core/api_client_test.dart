@@ -205,16 +205,18 @@ void main() {
   });
 
   test('concurrent GETs for the same path share one in-flight request', () async {
+    final started = Completer<void>();
     final gate = Completer<void>();
     var calls = 0;
     final slow = _DelayedServer(() {
       calls++;
+      if (!started.isCompleted) started.complete();
       return gate.future;
     });
     final client = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: slow);
     final f1 = client.get('/notes');
     final f2 = client.get('/notes');
-    await Future<void>.delayed(Duration.zero);
+    await started.future;
     expect(calls, 1);
     gate.complete();
     final results = await Future.wait([f1, f2]);
@@ -273,11 +275,15 @@ void main() {
   });
 
   test('clearCache while a GET is in-flight prevents the old response from poisoning _fresh', () async {
+    final started = Completer<void>();
     final gate = Completer<void>();
-    final slow = _DelayedServer(() => gate.future);
+    final slow = _DelayedServer(() {
+      if (!started.isCompleted) started.complete();
+      return gate.future;
+    });
     final client = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: slow);
     final inflight = client.get('/notes');
-    await Future<void>.delayed(Duration.zero);
+    await started.future;
     await client.clearCache();
     gate.complete();
     await inflight;
@@ -285,15 +291,17 @@ void main() {
   });
 
   test('invalidate while a GET is in-flight drops dedup and prevents stale response from stamping _fresh', () async {
+    final started = Completer<void>();
     final gate = Completer<void>();
     var calls = 0;
     final slow = _DelayedServer(() {
       calls++;
+      if (!started.isCompleted) started.complete();
       return calls == 1 ? gate.future : Future<void>.value();
     });
     final client = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: slow);
     final oldGet = client.get('/notes');
-    await Future<void>.delayed(Duration.zero);
+    await started.future;
     expect(calls, 1);
 
     client.invalidate('/notes');
