@@ -12,27 +12,32 @@ import 'screenshot.dart';
 
 /// The computer's device tools: camera and photo only where a camera answered, always the screen.
 Future<DeviceTools> desktopDeviceTools() async {
-  final camera = await _hasCamera();
-  return DeviceTools(
-    specs: [
-      if (camera) ...[
-        _spec(
-          'lihat_kamera',
-          'Lihat foto kamera (1600x1200) yang diambil saat pengguna selesai bicara. Hanya untuk pertanyaan tentang benda/tulisan yang sedang ditunjukkan pengguna ("ini apa", "baca/terjemahkan tulisan ini"). Jangan dipakai untuk pertanyaan umum.', // l10n-ignore: tool spec sent to the model
-        ),
-        _spec(
-          'ambil_foto',
-          'Ambil foto saat pengguna selesai bicara dan SIMPAN di komputer; fotonya juga dilampirkan. Pakai saat pengguna minta difoto/difotokan ("foto ini", "fotoin", "jepret").', // l10n-ignore: tool spec sent to the model
-        ),
-      ],
-      _spec(
-        'lihat_layar',
-        'Layar yang sedang dilihat pengguna: layar laptop saat tool ini dipanggil, atau layar HP saat pengguna memanggil Sora lewat gestur asisten. Untuk "ini apa", tulisan, error atau kode yang terlihat di layar.', // l10n-ignore: tool spec sent to the model
-      ),
-    ],
-    runner: _run,
-  );
+  final cameraSpecs = await desktopCameraSpecs();
+  return DeviceTools(specs: [...cameraSpecs, _screenSpec], runner: _run);
 }
+
+/// Immediate desktop device tools (screen only), so startup never blocks on camera enumeration.
+DeviceTools desktopDeviceToolsImmediate() => DeviceTools(specs: [_screenSpec], runner: _run);
+
+/// Enumerates cameras off the startup critical path; returns the camera tool specs when a camera exists.
+Future<List<Map<String, dynamic>>> desktopCameraSpecs() async {
+  if (!await _hasCamera()) return const [];
+  return [
+    _spec(
+      'lihat_kamera',
+      'Lihat foto kamera (1600x1200) yang diambil saat pengguna selesai bicara. Hanya untuk pertanyaan tentang benda/tulisan yang sedang ditunjukkan pengguna ("ini apa", "baca/terjemahkan tulisan ini"). Jangan dipakai untuk pertanyaan umum.', // l10n-ignore: tool spec sent to the model
+    ),
+    _spec(
+      'ambil_foto',
+      'Ambil foto saat pengguna selesai bicara dan SIMPAN di komputer; fotonya juga dilampirkan. Pakai saat pengguna minta difoto/difotokan ("foto ini", "fotoin", "jepret").', // l10n-ignore: tool spec sent to the model
+    ),
+  ];
+}
+
+final Map<String, dynamic> _screenSpec = _spec(
+  'lihat_layar',
+  'Layar yang sedang dilihat pengguna: layar laptop saat tool ini dipanggil, atau layar HP saat pengguna memanggil Sora lewat gestur asisten. Untuk "ini apa", tulisan, error atau kode yang terlihat di layar.', // l10n-ignore: tool spec sent to the model
+);
 
 Map<String, dynamic> _spec(String name, String description) => {
   'type': 'function',

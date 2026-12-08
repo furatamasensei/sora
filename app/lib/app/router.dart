@@ -70,7 +70,12 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
     return const {'/starting', '/login', '/syncing', '/subscribe', '/onboarding'}.contains(at) ? '/' : null;
   },
   routes: [
-    GoRoute(path: '/starting', builder: (_, _) => const Scaffold()),
+    GoRoute(
+      path: '/starting',
+      builder: (_, _) => const Scaffold(
+        body: Center(child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2))),
+      ),
+    ),
     GoRoute(path: '/syncing', builder: (_, _) => const SyncingPage()),
     GoRoute(
       path: '/subscribe',

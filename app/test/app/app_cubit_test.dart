@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/app_cubit.dart';
@@ -64,7 +66,7 @@ void main() {
     SubscriptionRepository? subscription,
     RecordingAnalytics? analytics,
     Duration refreshStagger = Duration.zero,
-    Duration refreshCooldown = const Duration(seconds: 30),
+    Duration refreshCooldown = Duration.zero,
     DateTime Function()? clock,
   }) {
     when(() => settings.pull()).thenAnswer((_) async => synced);
@@ -324,6 +326,11 @@ void main() {
     await c.start();
 
     c.refreshStale();
+    // immediate onResume right after launch is suppressed by the startup cooldown
+    verifyNever(() => todo.fetch());
+
+    now = now.add(const Duration(seconds: 31));
+    c.refreshStale();
     // batch 0 runs immediately, later batches (automations) are deferred
     verify(() => todo.fetch()).called(1);
     verifyNever(() => automations.load());
@@ -340,5 +347,42 @@ void main() {
     now = now.add(const Duration(seconds: 31));
     c.refreshStale();
     verify(() => todo.fetch()).called(1);
+  });
+
+  test('onboarded returning user with active cached quota reaches ready immediately without waiting on network', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    final sub = MockSubscription();
+    final netQuota = Completer<Quota?>();
+    final netSettings = Completer<Map<String, Object?>?>();
+    when(() => sub.cachedQuota()).thenAnswer((_) async => const Quota(active: true, percent: 12));
+    when(() => sub.quota()).thenAnswer((_) => netQuota.future);
+    when(() => settings.pull()).thenAnswer((_) => netSettings.future);
+    final c = AppCubit(
+      auth: auth,
+      settings: settings,
+      todo: todo,
+      automations: automations,
+      agenda: agenda,
+      notes: notes,
+      engine: engine,
+      onboarding: MemFlag(true),
+      syncHold: Duration.zero,
+      refreshStagger: Duration.zero,
+      refreshCooldown: Duration.zero,
+      subscription: sub,
+      analytics: RecordingAnalytics(),
+    );
+    addTearDown(c.close);
+
+    // reaches ready even while both network calls are still pending
+    await c.start();
+    expect(c.state.phase, AppPhase.ready);
+    verify(() => engine.start('tok')).called(1);
+
+    // background quota + settings land afterwards; an expired plan still redirects to subscribe
+    netSettings.complete({'voiceprint': 'VP', 'speak': false});
+    netQuota.complete(const Quota(active: false, percent: 100));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(c.state.phase, AppPhase.subscribe);
   });
 }

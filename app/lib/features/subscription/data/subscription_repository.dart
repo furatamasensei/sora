@@ -241,6 +241,15 @@ class SubscriptionRepository {
   /// The last provider options read (settings/profile): the credits page opens with its packs at once.
   final lastPayments = ValueNotifier<PaymentOptions?>(null);
 
+  /// Last quota from memory or disk cache without network I/O; null when never fetched yet.
+  Future<Quota?> cachedQuota() async {
+    if (last.value != null) return last.value;
+    final r = await _api.get('/quota', cachedOnly: true);
+    final q = r.ok && r.data is Map ? Quota.fromJson(r.data! as Map) : null;
+    if (q != null) last.value = q;
+    return q;
+  }
+
   /// The account's quota row; null when the server could not be reached and nothing was cached.
   Future<Quota?> quota({bool force = false}) async {
     final r = await _api.get('/quota', force: force);

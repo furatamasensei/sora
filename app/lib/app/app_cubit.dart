@@ -161,8 +161,8 @@ class AppCubit extends Cubit<AppState> {
 
   Future<void> start() async {
     // before the engine starts, so this device's model goes into its config
-    await loadModelChoice();
-    final t = await _auth.savedSession();
+    final results = await Future.wait([loadModelChoice(), _auth.savedSession()]);
+    final t = results[1] as String?;
     if (t == null) return emit(state.copyWith(phase: AppPhase.signedOut, session: () => null));
     await _signedIn(t);
   }
@@ -173,16 +173,61 @@ class AppCubit extends Cubit<AppState> {
     return _signedIn(token);
   }
 
-  Future<void> _signedIn(String token) async {
-    emit(state.copyWith(session: () => token));
-    unawaited(_auth.profile().then((p) => isClosed ? null : emit(state.copyWith(profile: () => p))));
-    // no reply (offline) opens the app: nothing is lost, Free works and a past-due account is refused by the server
-    final quota = await _subscription?.quota();
+  void _recordQuotaAnalytics(Quota? quota) {
     _analytics.user('platform', platformName);
     if (quota != null) {
       _analytics.user('subscribed', quota.active ? 'yes' : 'no');
       if (quota.reset != null) _analytics.user('quota_used', quotaBand(quota.percent));
     }
+  }
+
+  Future<Quota?> _readCachedQuota() async {
+    try {
+      return await _subscription?.cachedQuota();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _syncRemoteAfterReady() async {
+    final results = await Future.wait<Object?>([
+      _subscription?.quota() ?? Future<Quota?>.value(null),
+      _settings.pull(),
+    ]);
+    if (isClosed || state.phase == AppPhase.signedOut) return;
+    final quota = results[0] as Quota?;
+    _recordQuotaAnalytics(quota);
+    if (quota?.active == false) {
+      unsubscribed();
+      return;
+    }
+    _synced = results[1] as Map<String, Object?>?;
+    final vp = _synced?['voiceprint'];
+    if (vp is String && vp.isNotEmpty) _engine.setVoiceprint(vp);
+    final speak = _synced?['speak'];
+    if (speak is bool) _engine.setSpeak(speak);
+  }
+
+  Future<void> _signedIn(String token) async {
+    emit(state.copyWith(session: () => token));
+    unawaited(_auth.profile().then((p) => isClosed ? null : emit(state.copyWith(profile: () => p))));
+    final first = !await _onboarding.done;
+    // Returning onboarded users with an active cached quota open Home immediately (0 network awaits on /starting);
+    // quota and settings still refresh in the background and redirect to /subscribe if the plan expired.
+    final cachedQ = !first && !_engine.started ? await _readCachedQuota() : null;
+    if (cachedQ?.active == true) {
+      _recordQuotaAnalytics(cachedQ);
+      unawaited(_subscription?.prefetch() ?? Future.value(null));
+      await _engine.refreshPermissions();
+      await _ready();
+      unawaited(_syncRemoteAfterReady());
+      return;
+    }
+    // Cold / first-use / unsubscribed path: overlap /settings with /quota for onboarded users instead of serializing.
+    final parallelPull = !first && !_engine.started ? _settings.pull() : null;
+    // no reply (offline) opens the app: nothing is lost, Free works and a past-due account is refused by the server
+    final quota = await _subscription?.quota();
+    _recordQuotaAnalytics(quota);
     // Free is a plan: only a past-due account is sent to the plans page, and either way its prices are read first
     unawaited(_subscription?.prefetch() ?? Future.value(null));
     if (quota?.active == false) return emit(state.copyWith(phase: AppPhase.subscribe));
@@ -192,10 +237,9 @@ class AppCubit extends Cubit<AppState> {
       return _ready();
     }
     await _engine.refreshPermissions();
-    final first = !await _onboarding.done;
     if (first) emit(state.copyWith(phase: AppPhase.syncing));
     // set up on another device already: its voiceprint is used here, no recording again
-    _synced = await _settings.pull();
+    _synced = await (parallelPull ?? _settings.pull());
     final vp = _synced?['voiceprint'];
     final inherited = vp is String && vp.isNotEmpty;
     if (inherited) _engine.setVoiceprint(vp);
@@ -226,24 +270,57 @@ class AppCubit extends Cubit<AppState> {
     await _ready();
   }
 
+  void _runBatches(List<void Function()> batches) {
+    _cancelRefreshTimers();
+    if (refreshStagger == Duration.zero) {
+      for (final run in batches) {
+        run();
+      }
+      return;
+    }
+    batches.first();
+    for (var i = 1; i < batches.length; i++) {
+      final run = batches[i];
+      _refreshTimers.add(
+        Timer(refreshStagger * i, () {
+          if (!isClosed && state.phase == AppPhase.ready) run();
+        }),
+      );
+    }
+  }
+
   Future<void> _ready() async {
     await _onboarding.setDone();
     if (isClosed) return;
     emit(state.copyWith(phase: AppPhase.ready));
-    // data ready before its page opens
-    unawaited(_todo.prefetch());
-    unawaited(_automations?.prefetch());
-    unawaited(_agenda?.prefetch());
-    unawaited(_notes.prefetch());
-    unawaited(_library?.prefetch() ?? Future.value(null));
-    unawaited(_memory?.prefetch());
-    unawaited(_byok?.prefetch());
-    unawaited(_finance?.prefetch());
-    unawaited(_integrations?.prefetch());
-    unawaited(_connectors?.prefetch());
-    unawaited(_referral?.prefetch());
-    unawaited(_calendar?.connected());
-    unawaited(_sessions?.page(archived: true) ?? Future.value(null));
+    // suppress an immediate onResume burst right after launch on desktop focus
+    _lastRefreshStale = _clock();
+    // data ready before its page opens, staggered in small batches so startup stays smooth
+    _runBatches([
+      () {
+        unawaited(_todo.prefetch());
+        unawaited(_agenda?.prefetch());
+        unawaited(_notes.prefetch());
+        unawaited(_sessions?.page(archived: true) ?? Future.value(null));
+      },
+      () {
+        unawaited(_finance?.prefetch());
+        unawaited(_calendar?.connected());
+      },
+      () {
+        unawaited(_library?.prefetch() ?? Future.value(null));
+        unawaited(_automations?.prefetch());
+      },
+      () {
+        unawaited(_integrations?.prefetch());
+        unawaited(_connectors?.prefetch());
+      },
+      () {
+        unawaited(_memory?.prefetch());
+        unawaited(_byok?.prefetch());
+        unawaited(_referral?.prefetch());
+      },
+    ]);
     final t = state.session;
     if (t != null && !_engine.started) await _engine.start(t);
     final speak = _synced?['speak'];
@@ -288,8 +365,7 @@ class AppCubit extends Cubit<AppState> {
       if (!elapsed.isNegative && elapsed < refreshCooldown) return;
     }
     _lastRefreshStale = now;
-    _cancelRefreshTimers();
-    final batches = <void Function()>[
+    _runBatches([
       () {
         unawaited(_sessions?.page() ?? Future.value(null));
         unawaited(_todo.fetch());
@@ -316,22 +392,7 @@ class AppCubit extends Cubit<AppState> {
         unawaited(_byok?.fetch() ?? Future.value(null));
         unawaited(_subscription?.payments() ?? Future.value(null));
       },
-    ];
-    if (refreshStagger == Duration.zero) {
-      for (final run in batches) {
-        run();
-      }
-      return;
-    }
-    batches.first();
-    for (var i = 1; i < batches.length; i++) {
-      final run = batches[i];
-      _refreshTimers.add(
-        Timer(refreshStagger * i, () {
-          if (!isClosed && state.phase == AppPhase.ready) run();
-        }),
-      );
-    }
+    ]);
   }
 
   /// Silently refreshes only the repository backing [location] when switching to a kept-alive sidebar branch.
