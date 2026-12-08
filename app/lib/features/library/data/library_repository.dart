@@ -110,6 +110,7 @@ class LibraryRepository {
     final query = 'limit=$limit${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}';
     final r = await _api.get('/library?$query', force: force);
     if (!r.ok || r.data is! Map) return null;
+    if (cursor == null && r.fromMemory && _first != null) return _first;
     final body = r.data as Map;
     final items = [
       for (final g in (body['items'] as List? ?? const []))
@@ -128,6 +129,7 @@ class LibraryRepository {
     final query = 'kind=presentation&limit=$limit${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}';
     final r = await _api.get('/library?$query', force: force);
     if (!r.ok || r.data is! Map) return null;
+    if (cursor == null && r.fromMemory && _firstDecks != null) return _firstDecks;
     final body = r.data as Map;
     final items = [
       for (final g in (body['items'] as List? ?? const []))

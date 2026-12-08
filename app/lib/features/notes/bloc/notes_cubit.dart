@@ -118,12 +118,16 @@ class NotesCubit extends Cubit<NotesState> {
   }
 
   Future<void> load({bool force = false}) async {
-    final cached = await _repo.cached();
-    if (cached != null && !isClosed) emit(state.copyWith(memos: cached, status: LoadStatus.ready, stale: true));
+    Memos? cached;
+    if (!force && state.status != LoadStatus.ready) {
+      cached = await _repo.cached();
+      if (cached != null && !isClosed) emit(state.copyWith(memos: cached, status: LoadStatus.ready, stale: true));
+    }
     final fresh = await (force ? _repo.fetch(force: true) : _repo.fetch());
     if (isClosed) return;
     if (fresh == null) {
-      emit(state.copyWith(status: cached == null ? LoadStatus.failed : LoadStatus.ready, stale: cached != null));
+      final hasData = cached != null || state.status == LoadStatus.ready;
+      emit(state.copyWith(status: hasData ? LoadStatus.ready : LoadStatus.failed, stale: hasData));
     } else {
       emit(state.copyWith(memos: fresh.memos, status: LoadStatus.ready, stale: fresh.stale));
     }

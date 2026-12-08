@@ -137,6 +137,7 @@ class ConnectorsRepository implements ConnectorsSource {
   @override
   Future<List<Connector>> list({bool cachedOnly = false, bool force = false}) async {
     final r = await _api.get('/connectors', cachedOnly: cachedOnly, force: force);
+    if (r.fromMemory && _memory != null) return _memory!;
     _check(r);
     final rows = r.data is Map ? (r.data as Map)['connectors'] : null;
     if (rows is! List) throw const ConnectorsException('unreachable');

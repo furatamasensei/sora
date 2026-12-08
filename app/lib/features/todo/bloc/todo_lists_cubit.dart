@@ -102,22 +102,27 @@ class TodoListsCubit extends Cubit<TodoListsState> {
     unawaited((force ? _repo.order(force: true) : _repo.order()).then((o) => isClosed || o.isEmpty ? null : emit(state.copyWith(order: o))));
     unawaited((force ? _repo.tags(force: true) : _repo.tags()).then((t) => isClosed || t == state.tags ? null : emit(state.copyWith(tags: t))));
     unawaited((force ? _repo.meta(force: true) : _repo.meta()).then((m) => isClosed || m == state.meta ? null : emit(state.copyWith(meta: m))));
-    // the last known order, chips and colours come with the cached lists, so nothing jumps when the network answers
-    final (cached, order, tags, meta) = (await _repo.cached(), await _repo.cachedOrder(), await _repo.cachedTags(), await _repo.cachedMeta());
-    if (cached != null && !isClosed) {
-      emit(state.copyWith(
-        lists: cached,
-        status: LoadStatus.ready,
-        stale: true,
-        order: state.order.isEmpty ? order : null,
-        tags: state.tags.isEmpty ? tags : null,
-        meta: state.meta.isEmpty ? meta : null,
-      ));
+    TodoLists? cached;
+    // Only read disk cache when initial state was not already seeded from memory snapshot.
+    if (!force && state.status != LoadStatus.ready) {
+      final (c, order, tags, meta) = (await _repo.cached(), await _repo.cachedOrder(), await _repo.cachedTags(), await _repo.cachedMeta());
+      cached = c;
+      if (cached != null && !isClosed) {
+        emit(state.copyWith(
+          lists: cached,
+          status: LoadStatus.ready,
+          stale: true,
+          order: state.order.isEmpty ? order : null,
+          tags: state.tags.isEmpty ? tags : null,
+          meta: state.meta.isEmpty ? meta : null,
+        ));
+      }
     }
     final fresh = await (force ? _repo.fetch(force: true) : _repo.fetch());
     if (isClosed) return;
     if (fresh == null) {
-      emit(state.copyWith(status: cached == null ? LoadStatus.failed : LoadStatus.ready, stale: cached != null));
+      final hasData = cached != null || state.status == LoadStatus.ready;
+      emit(state.copyWith(status: hasData ? LoadStatus.ready : LoadStatus.failed, stale: hasData));
     } else {
       emit(state.copyWith(lists: fresh.lists, status: LoadStatus.ready, stale: fresh.stale, created: () => null));
     }

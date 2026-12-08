@@ -53,6 +53,29 @@ class _FinanceView extends StatefulWidget {
 class _FinanceViewState extends State<_FinanceView> {
   late final FinanceCubit _cubit = context.read<FinanceCubit>();
   final _fab = GlobalKey<ExpandableFabState>();
+  FinData? _statsData;
+  FinFilter? _statsFilter;
+  int? _statsDay;
+  Locale? _statsLocale;
+  FinStats? _statsCache;
+
+  FinStats _statsFor(BuildContext context, FinanceState s) {
+    final now = DateTime.now();
+    final dayKey = now.year * 10000 + now.month * 100 + now.day;
+    final locale = Localizations.localeOf(context);
+    if (_statsCache != null &&
+        identical(_statsData, s.data) &&
+        _statsFilter == s.filter &&
+        _statsDay == dayKey &&
+        _statsLocale == locale) {
+      return _statsCache!;
+    }
+    _statsData = s.data;
+    _statsFilter = s.filter;
+    _statsDay = dayKey;
+    _statsLocale = locale;
+    return _statsCache = s.stats(now, l10n: context.l10n, money: context.money);
+  }
 
   void _fabDo(VoidCallback act) {
     _fab.currentState?.toggle();
@@ -181,7 +204,7 @@ class _FinanceViewState extends State<_FinanceView> {
           body: BlocBuilder<FinanceCubit, FinanceState>(
             builder: (context, s) {
               if (s.status == LoadStatus.loading && s.data.txns.isEmpty) return const SizedBox();
-              final stats = s.stats(DateTime.now(), l10n: context.l10n, money: context.money);
+              final stats = _statsFor(context, s);
               final summary = _Summary(
                 stats: stats,
                 state: s,

@@ -72,6 +72,7 @@ class SessionsRepository {
     final query = 'limit=$limit&archived=${archived ? 1 : 0}${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}';
     final r = await _api.get('/sessions/page?$query', force: force);
     if (!r.ok || r.data is! Map) return null;
+    if (cursor == null && r.fromMemory && _pages[archived] != null) return _pages[archived];
     final body = r.data as Map;
     final items = [
       for (final s in (body['items'] as List? ?? const []))

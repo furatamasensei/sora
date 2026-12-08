@@ -16,6 +16,11 @@ enum AgendaCalendarView { month, week }
 /// A one-shot note for the user; the page writes it in the user's language.
 enum AgendaMessage { saved, deleted, synced, saveFailed, deleteFailed, notConnected, connected, syncFailed, connectFailed }
 
+final _todoDaysCache = Expando<Set<int>>();
+final _markerCache = Expando<Map<int, ({bool hasEvent, bool hasTodo})>>();
+
+int _dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
+
 class AgendaState extends Equatable {
   const AgendaState({
     this.status = LoadStatus.loading,
@@ -81,27 +86,31 @@ class AgendaState extends Equatable {
   }
 
   /// Calendar day dot indicators: whether [day] has any Agenda event and/or dated to-do.
+  /// Cached per state so building a 42-cell month grid does not re-scan every event and to-do per cell.
   ({bool hasEvent, bool hasTodo}) markersFor(DateTime day) {
+    final key = _dayKey(day);
+    final markers = _markerCache[this] ??= <int, ({bool hasEvent, bool hasTodo})>{};
+    final hit = markers[key];
+    if (hit != null) return hit;
+
+    final todoDays = _todoDaysCache[this] ??= _buildTodoDays();
     final target = DateTime(day.year, day.month, day.day);
-    final hasEvent = events.values.any((e) => e.occursOn(target));
-    var hasTodo = false;
+    final hasEvent = events.isNotEmpty && events.values.any((e) => e.occursOn(target));
+    final hasTodo = todoDays.contains(key);
+    return markers[key] = (hasEvent: hasEvent, hasTodo: hasTodo);
+  }
+
+  Set<int> _buildTodoDays() {
+    final days = <int>{};
     for (final list in todos.values) {
       for (final item in list) {
-        if (item.due != null && _sameDay(item.due!, target)) {
-          hasTodo = true;
-          break;
-        }
+        if (item.due != null) days.add(_dayKey(item.due!));
         for (final sub in item.children) {
-          if (sub.due != null && _sameDay(sub.due!, target)) {
-            hasTodo = true;
-            break;
-          }
+          if (sub.due != null) days.add(_dayKey(sub.due!));
         }
-        if (hasTodo) break;
       }
-      if (hasTodo) break;
     }
-    return (hasEvent: hasEvent, hasTodo: hasTodo);
+    return days;
   }
 
   static bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
@@ -221,16 +230,21 @@ class AgendaCubit extends Cubit<AgendaState> {
   ({bool hasEvent, bool hasTodo}) markersFor(DateTime day) => state.markersFor(day);
 
   Future<void> load({bool force = false}) async {
-    final (cachedEvents, cachedTodos) = await (_agenda.cached(), _todo.cached()).wait;
-    if (!isClosed && (cachedEvents != null || cachedTodos != null)) {
-      emit(
-        state.copyWith(
-          events: cachedEvents ?? state.events,
-          todos: cachedTodos ?? state.todos,
-          status: LoadStatus.ready,
-          stale: true,
-        ),
-      );
+    AgendaEvents? cachedEvents;
+    TodoLists? cachedTodos;
+    // Skip redundant cached() emit when initial state is already seeded from memory snapshot.
+    if (!force && state.status != LoadStatus.ready) {
+      (cachedEvents, cachedTodos) = await (_agenda.cached(), _todo.cached()).wait;
+      if (!isClosed && (cachedEvents != null || cachedTodos != null)) {
+        emit(
+          state.copyWith(
+            events: cachedEvents ?? state.events,
+            todos: cachedTodos ?? state.todos,
+            status: LoadStatus.ready,
+            stale: true,
+          ),
+        );
+      }
     }
 
     Future<bool> checkConnected() async {

@@ -42,6 +42,7 @@ class MemoryRepository {
   Future<bool> fetch({bool force = false}) async {
     final r = await _api.get('/prefs', force: force);
     if (!r.ok) return false;
+    if (r.fromMemory && _facts != null) return true;
     _read(r.data);
     if (!r.fromCache) _changes.add(null);
     return true;

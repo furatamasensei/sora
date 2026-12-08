@@ -172,13 +172,13 @@ void main() {
     );
     expect(timed.isStale('/notes'), isTrue);
     final r1 = await timed.get('/notes');
-    expect((r1.status, r1.fromCache), (200, false));
+    expect((r1.status, r1.fromCache, r1.fromMemory), (200, false, false));
     expect(server.calls, hasLength(1));
     expect(timed.isStale('/notes'), isFalse);
 
     now = now.add(const Duration(seconds: 30));
     final r2 = await timed.get('/notes');
-    expect((r2.status, r2.fromCache), (200, false));
+    expect((r2.status, r2.fromCache, r2.fromMemory), (200, false, true));
     expect(r2.data, {'belanja': ['susu']});
     expect(server.calls, hasLength(1), reason: 'within 60s TTL must not hit network');
 

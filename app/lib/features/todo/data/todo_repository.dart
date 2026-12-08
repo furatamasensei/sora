@@ -55,6 +55,7 @@ class TodoRepository {
   Future<({TodoLists lists, bool stale})?> fetch({bool force = false}) async {
     final r = await _api.get('/notes', force: force);
     if (!r.ok) return null;
+    if (r.fromMemory && _memory != null) return (lists: _copy(_memory!), stale: false);
     final lists = _parse(r.data);
     if (!r.fromCache) {
       _memory = lists;
@@ -86,6 +87,7 @@ class TodoRepository {
   Future<Map<String, Object?>?> _fetchSettings({bool force = false}) async {
     final r = await _api.get('/settings', force: force);
     if (!r.ok || r.data is! Map) return null;
+    if (r.fromMemory && _settings != null) return _settings;
     final m = Map<String, Object?>.from(r.data as Map);
     if (!r.fromCache) {
       _settings = m;

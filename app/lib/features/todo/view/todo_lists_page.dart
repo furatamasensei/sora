@@ -126,7 +126,7 @@ class _TodoListsView extends StatefulWidget {
 
 class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProviderStateMixin {
   /// The tabs: lists with something open, then fully done ones. Swiping or tapping switches.
-  late final _tabs = TabController(length: 2, vsync: this)..addListener(() => setState(() {}));
+  late final _tabs = TabController(length: 2, vsync: this);
 
 
   @override

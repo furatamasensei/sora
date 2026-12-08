@@ -69,6 +69,7 @@ class IntegrationsRepository {
   /// All five tools, or null when the server could not be reached (the cached copy when offline).
   Future<List<IntegrationTool>?> load({bool cachedOnly = false, bool force = false}) async {
     final r = await _api.get('/integrations', cachedOnly: cachedOnly, force: force);
+    if (r.fromMemory && _memory != null) return _memory;
     final tools = r.ok ? _parse(r.data) : null;
     if (tools != null && (!r.fromCache || _memory == null)) {
       _memory = tools;

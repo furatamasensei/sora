@@ -21,6 +21,7 @@ import '../../todo/view/todo_lists_page.dart';
 import '../../viewer/viewer_panel.dart';
 import 'widgets/enroll_view.dart';
 import 'widgets/home_drawer.dart';
+import 'widgets/sidebar_warmup.dart';
 
 /// The chat page. The menu, the chat's cubit and the permissions prompt live in [HomeShell] around it.
 class HomePage extends StatelessWidget {
@@ -82,8 +83,9 @@ class _HomeState extends State<_Home> {
             ],
           ),
           const _Notice(),
-          // the to-do page built once offstage, so its first open has no delay
+          // the to-do and sidebar pages built once offstage, so their first open has no delay
           const TodoWarmup(),
+          const SidebarWarmup(),
         ],
       ),
     ),

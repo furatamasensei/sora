@@ -14,10 +14,13 @@ import 'pinning_platform.dart';
 
 /// A server reply: `status` 0 means it never arrived (offline, timeout).
 class ApiResponse {
-  const ApiResponse(this.status, this.data, {this.fromCache = false});
+  const ApiResponse(this.status, this.data, {this.fromCache = false, this.fromMemory = false});
   final int status;
   final Object? data;
   final bool fromCache;
+
+  /// True when served directly from the in-memory freshness cache (within TTL, zero network I/O).
+  final bool fromMemory;
 
   bool get ok => status >= 200 && status < 300;
 
@@ -171,7 +174,7 @@ class ApiClient {
     if (!force && !isStale(path)) {
       final hit = _fresh[path]!;
       debugLog('api', 'GET $path → ${hit.response.status} (fresh)');
-      return hit.response;
+      return ApiResponse(hit.response.status, hit.response.data, fromMemory: true);
     }
     if (!force) {
       final pending = _inFlight[path];

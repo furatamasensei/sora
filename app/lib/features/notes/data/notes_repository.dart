@@ -33,6 +33,7 @@ class NotesRepository {
   Future<({Memos memos, bool stale})?> fetch({bool force = false}) async {
     final r = await _api.get('/memos', force: force);
     if (!r.ok) return null;
+    if (r.fromMemory && _memory != null) return (memos: {..._memory!}, stale: false);
     final m = _parse(r.data);
     if (!r.fromCache) {
       _memory = m;

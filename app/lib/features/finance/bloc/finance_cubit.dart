@@ -153,8 +153,11 @@ class FinanceCubit extends Cubit<FinanceState> {
   static String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 
   Future<void> load({bool force = false}) async {
-    final cached = await _repo.cached();
-    if (cached != null && !isClosed) emit(state.copyWith(data: _with(cached), status: LoadStatus.ready));
+    FinData? cached;
+    if (!force && state.status != LoadStatus.ready) {
+      cached = await _repo.cached();
+      if (cached != null && !isClosed) emit(state.copyWith(data: _with(cached), status: LoadStatus.ready));
+    }
     final fresh = await (force ? _repo.fetch(force: true) : _repo.fetch());
     if (isClosed) return;
     // records still waiting to be sent stay on screen over what the server knows

@@ -33,6 +33,7 @@ class FinanceRepository {
   Future<({FinData data, bool stale})?> fetch({bool force = false}) async {
     final r = await _api.get('/finance', force: force);
     if (!r.ok || r.data is! Map) return null;
+    if (r.fromMemory && _memory != null) return (data: FinData.fromJson(_memory), stale: false);
     if (!r.fromCache) {
       _memory = {...(r.data as Map).cast<String, Object?>()};
       _changes.add(null);
