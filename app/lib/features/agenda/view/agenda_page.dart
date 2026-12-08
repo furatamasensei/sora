@@ -35,7 +35,7 @@ String agendaMessageText(BuildContext context, AgendaMessage message) {
 }
 
 /// Unified built-in schedule screen showing monthly/weekly calendar and daily events + dated to-dos.
-class AgendaPage extends StatelessWidget {
+class AgendaPage extends StatefulWidget {
   const AgendaPage({super.key, this.clock, this.initialDate});
 
   final DateTime Function()? clock;
@@ -44,15 +44,37 @@ class AgendaPage extends StatelessWidget {
   final DateTime? initialDate;
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (ctx) => AgendaCubit(
-      agenda: ctx.read<AgendaRepository>(),
-      todo: ctx.read<TodoRepository>(),
-      calendar: ctx.read<CalendarRepository>(),
-      clock: clock,
-      initialDate: initialDate,
-    )..load(),
-    child: _AgendaView(clock: clock ?? DateTime.now),
+  State<AgendaPage> createState() => _AgendaPageState();
+}
+
+class _AgendaPageState extends State<AgendaPage> {
+  late final AgendaCubit _cubit = AgendaCubit(
+    agenda: context.read<AgendaRepository>(),
+    todo: context.read<TodoRepository>(),
+    calendar: context.read<CalendarRepository>(),
+    clock: widget.clock,
+    initialDate: widget.initialDate,
+  )..load();
+
+  @override
+  void didUpdateWidget(covariant AgendaPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.initialDate;
+    if (next != null && next != oldWidget.initialDate) {
+      _cubit.selectDate(next);
+    }
+  }
+
+  @override
+  void dispose() {
+    _cubit.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => BlocProvider.value(
+    value: _cubit,
+    child: _AgendaView(clock: widget.clock ?? DateTime.now),
   );
 }
 

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/paging.dart';
+import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../l10n/l10n.dart';
 import '../../notes/data/notes_repository.dart';
@@ -76,7 +77,7 @@ class _LibraryPageState extends State<LibraryPage> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: FadeAppBar(
           title: Text(l.shellPageLibrary),
           bottom: TabBar(
             tabs: [

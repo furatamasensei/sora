@@ -93,16 +93,38 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
       builder: (_, _) => const PopScope(canPop: false, child: LoginPage()),
       routes: [GoRoute(path: 'qr', builder: (_, _) => const QrLoginPage())],
     ),
-    // The signed-in app: on a wide window the menu panel stays beside whichever page is open. The pages are siblings
-    // of home (same URLs as before), so the panel opens them with `go` and they show no back button; on a narrow
-    // window the shell adds nothing and they are pushed over home as ever.
+    // The signed-in app: outer ShellRoute keeps HomeDrawer beside whichever page is open on wide windows, while the
+    // inner StatefulShellRoute.indexedStack keeps the 11 sidebar workspaces alive (lazy-mounted on first visit, 0 ms
+    // switch with preserved scroll/tab/filter state). Detail and utility routes stay siblings on the outer ShellRoute
+    // so they can be pushed over any branch with normal back-navigation and mount fresh on open.
     ShellRoute(
       builder: (_, state, child) => HomeShell(location: state.uri.path, child: child),
       routes: [
-        GoRoute(path: '/', builder: (_, _) => const HomePage()),
-        GoRoute(path: '/profile', builder: (_, _) => const ProfilePage()),
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, navigationShell) => navigationShell,
+          branches: [
+            StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const HomePage())]),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/agenda',
+                  // from a search result or a reminder: that day, and the event itself on it
+                  builder: (_, s) => AgendaPage(initialDate: s.extra is DateTime ? s.extra! as DateTime : null),
+                ),
+              ],
+            ),
+            StatefulShellBranch(routes: [GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/notes', builder: (_, _) => const NotesPage())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/finance', builder: (_, _) => const FinancePage())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/library', builder: (_, _) => const LibraryPage())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/integrations', builder: (_, _) => const IntegrationsPage())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/automations', builder: (_, _) => const AutomationsPage())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/archive', builder: (_, _) => const ArchivePage())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/profile', builder: (_, _) => const ProfilePage())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/settings', builder: (_, _) => const SettingsPage())]),
+          ],
+        ),
         GoRoute(path: '/permissions', builder: (_, _) => const PermissionsPage()),
-        GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
         GoRoute(path: '/memory', builder: (_, _) => const MemoryPage()),
         GoRoute(path: '/keys', builder: (_, _) => const ByokPage()),
         GoRoute(path: '/instructions', builder: (_, _) => const InstructionsPage()),
@@ -110,16 +132,9 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/referral', builder: (_, _) => const ReferralPage()),
         // the plans page, opened from the menu, profile and settings (no gate: Free is a plan)
         GoRoute(path: '/plan', builder: (_, _) => SubscribePage(store: store, embedded: true)),
-        GoRoute(path: '/archive', builder: (_, _) => const ArchivePage()),
         GoRoute(path: '/link-computer', builder: (_, _) => const ScanLoginPage()),
-        GoRoute(
-          path: '/agenda',
-          // from a search result or a reminder: that day, and the event itself on it
-          builder: (_, s) => AgendaPage(initialDate: s.extra is DateTime ? s.extra! as DateTime : null),
-        ),
         GoRoute(path: '/search', builder: (_, _) => const SearchPage()),
         GoRoute(path: '/notifications', builder: (_, _) => const NotificationsPage()),
-        GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage()),
         GoRoute(
           path: '/todo/list',
           builder: (_, s) => TodoListPage(args: s.extra! as TodoListPageArgs),
@@ -128,15 +143,10 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
           path: '/todo/task',
           builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs),
         ),
-        GoRoute(path: '/library', builder: (_, _) => const LibraryPage()),
-        GoRoute(path: '/notes', builder: (_, _) => const NotesPage()),
         GoRoute(
           path: '/notes/edit',
           builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs),
         ),
-        GoRoute(path: '/finance', builder: (_, _) => const FinancePage()),
-        GoRoute(path: '/automations', builder: (_, _) => const AutomationsPage()),
-        GoRoute(path: '/integrations', builder: (_, _) => const IntegrationsPage()),
         // the other apps and servers the user connects (before /integrations/:id so "connectors" is not read as a tool)
         GoRoute(
           path: '/integrations/connectors/:id',

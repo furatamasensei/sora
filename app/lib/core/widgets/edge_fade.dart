@@ -1,5 +1,6 @@
 // Content fading into the page colour at an edge, shown only while content is scrolled under that edge: at rest
 // (scroll offset 0) there is nothing under it, so no fade.
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
@@ -138,11 +139,17 @@ class _FadeAppBarState extends State<FadeAppBar> {
   }
 
   @override
-  Widget build(BuildContext context) => AppBar(
-    title: widget.title,
-    actions: widget.actions,
-    leading: widget.leading,
-    bottom: widget.bottom,
-    shape: FadeBelow(Theme.of(context).scaffoldBackgroundColor, opacity: _under ? 1 : 0),
-  );
+  Widget build(BuildContext context) {
+    final router = GoRouter.maybeOf(context);
+    final canLocalPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    final leading = widget.leading ??
+        (!canLocalPop && (router?.canPop() ?? false) ? BackButton(onPressed: () => router!.pop()) : null);
+    return AppBar(
+      title: widget.title,
+      actions: widget.actions,
+      leading: leading,
+      bottom: widget.bottom,
+      shape: FadeBelow(Theme.of(context).scaffoldBackgroundColor, opacity: _under ? 1 : 0),
+    );
+  }
 }
