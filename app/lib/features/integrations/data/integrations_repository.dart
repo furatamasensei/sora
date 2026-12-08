@@ -1,5 +1,7 @@
 // The Integrasi marketplace: what the account installed, and the Google permission each tool asks for. The server
 // keeps the (sealed) grant and every Google call; devices only install, uninstall and read the state.
+import 'dart:async';
+
 import '../../../core/network/api_client.dart';
 import '../../auth/data/google_auth.dart';
 import '../../calendar/data/calendar_repository.dart' show calendarScope;
@@ -56,15 +58,22 @@ class IntegrationsRepository {
   final GoogleAuth _google;
 
   List<IntegrationTool>? _memory;
+  final _changes = StreamController<void>.broadcast();
+
+  /// Emits whenever the installed tool list updates.
+  Stream<void> get changes => _changes.stream;
 
   /// The tools known now (prefetched at sign-in, or the last load), for the page's first frame; null before any.
   List<IntegrationTool>? get snapshot => _memory;
 
   /// All five tools, or null when the server could not be reached (the cached copy when offline).
-  Future<List<IntegrationTool>?> load({bool cachedOnly = false}) async {
-    final r = await _api.get('/integrations', cachedOnly: cachedOnly);
+  Future<List<IntegrationTool>?> load({bool cachedOnly = false, bool force = false}) async {
+    final r = await _api.get('/integrations', cachedOnly: cachedOnly, force: force);
     final tools = r.ok ? _parse(r.data) : null;
-    if (tools != null && (!r.fromCache || _memory == null)) _memory = tools;
+    if (tools != null && (!r.fromCache || _memory == null)) {
+      _memory = tools;
+      if (!cachedOnly && !r.fromCache) _changes.add(null);
+    }
     return tools;
   }
 
@@ -94,10 +103,16 @@ class IntegrationsRepository {
     ];
     final code = await _google.serverAuthCode({...scopes, ...kept, ...identityScopes}.toList());
     if (code == null) return null;
-    return _api.send('POST', '/integrations/$id/install', body: {'code': code});
+    final r = await _api.send('POST', '/integrations/$id/install', body: {'code': code});
+    if (r.ok) _api.invalidate('/calendar/status');
+    return r;
   }
 
-  Future<ApiResponse> uninstall(String id) => _api.send('DELETE', '/integrations/$id');
+  Future<ApiResponse> uninstall(String id) async {
+    final r = await _api.send('DELETE', '/integrations/$id');
+    if (r.ok) _api.invalidate('/calendar/status');
+    return r;
+  }
 
   /// A five-minute link to Google's picker, where the owner picks their own Drive files for Sora; the refusal
   /// (nothing installed) as the response.
@@ -117,6 +132,7 @@ class IntegrationsRepository {
   Future<(int, int)?> syncAgenda() async {
     final r = await _api.send('POST', '/agenda/sync', receiveTimeout: const Duration(minutes: 2));
     if (!r.ok || r.data is! Map) return null;
+    _api.invalidate('/notes');
     final d = r.data as Map;
     return (d['sent'] as int? ?? 0, d['received'] as int? ?? 0);
   }

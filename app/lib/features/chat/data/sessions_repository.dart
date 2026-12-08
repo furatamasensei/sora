@@ -1,5 +1,7 @@
 // The account's stored conversations (`/sessions`, sealed per account; the chat writes them after each turn)
 // for the drawer's list, and the team-readable feedback on a reply.
+import 'dart:async';
+
 import '../../../core/platform.dart';
 
 import '../../../core/model_choice.dart';
@@ -40,6 +42,10 @@ class SessionsRepository {
 
   /// The first page last read per side, for a page's first frame before the network answers.
   final _pages = <bool, List<SessionSummary>>{};
+  final _changes = StreamController<void>.broadcast();
+
+  /// Emits whenever sessions change (archived, restored, deleted, or refreshed from network).
+  Stream<void> get changes => _changes.stream;
 
   /// Signed out: the next account must not see this one's conversations.
   void forget() {
@@ -47,12 +53,20 @@ class SessionsRepository {
     _pages.clear();
   }
 
+  /// Refreshes session lists when Sora creates or retitles a conversation.
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
+      .where((e) => e.kind == 'session' || e.kind == 'title')
+      .listen((_) {
+        _api.invalidate('/sessions');
+        _changes.add(null);
+      });
+
   /// The drawer's or the archive's list, newest activity first and without turns: one page at a time, so a long
   /// history opens at once and older talks load as the list is scrolled (`/sessions/page`, the whole map stays for
   /// the Rust core and older apps). Null when the page could not be read.
-  Future<CursorPage<SessionSummary>?> page({bool archived = false, String? cursor, int limit = 30}) async {
+  Future<CursorPage<SessionSummary>?> page({bool archived = false, String? cursor, int limit = 30, bool force = false}) async {
     final query = 'limit=$limit&archived=${archived ? 1 : 0}${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}';
-    final r = await _api.get('/sessions/page?$query');
+    final r = await _api.get('/sessions/page?$query', force: force);
     if (!r.ok || r.data is! Map) return null;
     final body = r.data as Map;
     final items = [
@@ -82,24 +96,32 @@ class SessionsRepository {
 
   /// Marks `id` archived (or back) in its stored object; false when it is gone or offline.
   Future<bool> setArchived(String id, bool archived) async {
-    final all = await _fresh();
+    final all = await _fresh(force: true);
     final stored = all?[id];
     if (stored is! Map) return false;
     final next = {...stored, 'archived': archived};
     final ok = (await _api.send('PUT', '/sessions', body: {id: next})).ok;
-    if (ok) _memory = {...?all, id: next};
+    if (ok) {
+      _memory = {...?all, id: next};
+      _pages.clear();
+      _changes.add(null);
+    }
     return ok;
   }
 
   /// Removes `id` from the account's stored conversations; false when not sent.
   Future<bool> delete(String id) async {
     final ok = (await _api.send('PUT', '/sessions', body: {id: null})).ok;
-    if (ok) _memory?.remove(id);
+    if (ok) {
+      _memory?.remove(id);
+      _pages.clear();
+      _changes.add(null);
+    }
     return ok;
   }
 
-  Future<Map<String, Object?>?> _fresh() async {
-    final r = await _api.get('/sessions');
+  Future<Map<String, Object?>?> _fresh({bool force = false}) async {
+    final r = await _api.get('/sessions', force: force);
     if (r.ok && r.data is Map) return _memory = (r.data as Map).cast<String, Object?>();
     return _memory;
   }

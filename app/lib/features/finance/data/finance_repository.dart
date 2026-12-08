@@ -17,6 +17,10 @@ class FinanceRepository {
   final ApiClient _api;
   final Classifier classifier;
   Map<String, Object?>? _memory;
+  final _changes = StreamController<void>.broadcast();
+
+  /// Emits whenever finance data changes from a fetch, local save, or Sora event.
+  Stream<void> get changes => _changes.stream;
 
   FinData? get snapshot => _memory == null ? null : FinData.fromJson(_memory);
 
@@ -26,10 +30,13 @@ class FinanceRepository {
     return r.ok ? FinData.fromJson(r.data) : null;
   }
 
-  Future<({FinData data, bool stale})?> fetch() async {
-    final r = await _api.get('/finance');
+  Future<({FinData data, bool stale})?> fetch({bool force = false}) async {
+    final r = await _api.get('/finance', force: force);
     if (!r.ok || r.data is! Map) return null;
-    if (!r.fromCache) _memory = {...(r.data as Map).cast<String, Object?>()};
+    if (!r.fromCache) {
+      _memory = {...(r.data as Map).cast<String, Object?>()};
+      _changes.add(null);
+    }
     return (data: FinData.fromJson(r.data), stale: r.fromCache);
   }
 
@@ -65,6 +72,7 @@ class FinanceRepository {
       final m = {...?_memory};
       changes.forEach((k, v) => v == null ? m.remove(k) : m[k] = v);
       _memory = m;
+      _changes.add(null);
     }
     return ok;
   }
@@ -85,7 +93,7 @@ class FinanceRepository {
   StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
       .where((e) => e.kind == 'changed' && e.text == 'finance')
       .asyncMap((_) async {
-        final f = await fetch();
+        final f = await fetch(force: true);
         if (f != null) await DebtReminders.sync(f.data.debts);
       })
       .listen(null);

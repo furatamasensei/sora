@@ -16,6 +16,10 @@ class TodoRepository {
   TodoRepository(this._api);
   final ApiClient _api;
   TodoLists? _memory;
+  final _changes = StreamController<void>.broadcast();
+
+  /// Emits whenever lists or settings change from a fetch, local write, or Sora event.
+  Stream<void> get changes => _changes.stream;
 
   /// The overview's filter as last chosen on this device (read by the prefetch, so a page starts with it).
   TodoFilter filter = const TodoFilter();
@@ -48,12 +52,13 @@ class TodoRepository {
   }
 
   /// The server's lists (the cached copy when offline); null when there is nothing at all.
-  Future<({TodoLists lists, bool stale})?> fetch() async {
-    final r = await _api.get('/notes');
+  Future<({TodoLists lists, bool stale})?> fetch({bool force = false}) async {
+    final r = await _api.get('/notes', force: force);
     if (!r.ok) return null;
     final lists = _parse(r.data);
     if (!r.fromCache) {
       _memory = lists;
+      _changes.add(null);
       // a due task's phone notification follows the server's copy, without opening the to-do page
       unawaited(TodoReminders.sync(lists));
     }
@@ -78,19 +83,25 @@ class TodoRepository {
   }
 
   /// The settings from the network (kept in memory), else the cached copy; null when neither has them.
-  Future<Map<String, Object?>?> _fetchSettings() async {
-    final r = await _api.get('/settings');
+  Future<Map<String, Object?>?> _fetchSettings({bool force = false}) async {
+    final r = await _api.get('/settings', force: force);
     if (!r.ok || r.data is! Map) return null;
     final m = Map<String, Object?>.from(r.data as Map);
-    if (!r.fromCache) _settings = m;
+    if (!r.fromCache) {
+      _settings = m;
+      _changes.add(null);
+    }
     return m;
   }
 
-  void _remember(String key, Object value) => _settings = {...?_settings, key: value};
+  void _remember(String key, Object value) {
+    _settings = {...?_settings, key: value};
+    _changes.add(null);
+  }
 
   /// Applies `change` to the latest copy of list `name` and saves it; the saved list, or null on failure.
   Future<List<TodoItem>?> update(String name, List<TodoItem> Function(List<TodoItem>) change) async {
-    final latest = await fetch();
+    final latest = await fetch(force: true);
     if (latest == null || latest.stale) return null; // never overwrite with an offline copy
     final next = change([...?latest.lists[name]]);
     final r = await _api.send('PUT', '/notes', body: {name: [for (final i in next) i.toJson()]});
@@ -98,12 +109,13 @@ class TodoRepository {
     final serverList = r.data is Map ? (r.data as Map)[name] : null;
     final saved = serverList is List ? [for (final i in serverList) TodoItem.fromJson(i)] : next;
     _memory = {...?_memory, name: saved};
+    _changes.add(null);
     unawaited(TodoReminders.sync(_memory!));
     return saved;
   }
 
   /// The lists' order as the user arranged it (in the account's settings, so every device has it); empty when none.
-  Future<List<String>> order() async => _orderOf(await _fetchSettings());
+  Future<List<String>> order({bool force = false}) async => _orderOf(await _fetchSettings(force: force));
 
   /// [order], [tags] and [meta] as last seen: memory, else the disk cache (no network).
   Future<Map<String, Object?>?> _cachedSettings() async {
@@ -129,10 +141,10 @@ class TodoRepository {
   }
 
   /// The account's tags and their colours (name -> `#RRGGBB`), from its settings; empty when none.
-  Future<Map<String, String>> tags() async => await _settingsTags() ?? <String, String>{};
+  Future<Map<String, String>> tags({bool force = false}) async => await _settingsTags(force: force) ?? <String, String>{};
 
-  Future<Map<String, String>?> _settingsTags() async {
-    final m = await _fetchSettings();
+  Future<Map<String, String>?> _settingsTags({bool force = false}) async {
+    final m = await _fetchSettings(force: force);
     return m == null ? null : _tagsOf(m) ?? <String, String>{};
   }
 
@@ -150,7 +162,7 @@ class TodoRepository {
 
   /// Removes a tag from the account's colours and from every list's items (one save); false on failure.
   Future<bool> deleteTag(String name) async {
-    final latest = await fetch();
+    final latest = await fetch(force: true);
     if (latest == null || latest.stale) return false;
     final changed = <String, List<Object?>>{
       for (final e in latest.lists.entries)
@@ -158,13 +170,13 @@ class TodoRepository {
           e.key: [for (final i in e.value) i.copyWith(tags: i.tags.where((t) => t != name).toList()).toJson()],
     };
     if (changed.isNotEmpty && !(await _api.send('PUT', '/notes', body: changed)).ok) return false;
-    final tags = await _settingsTags();
+    final tags = await _settingsTags(force: true);
     if (tags == null) return false;
     return saveTags(tags..remove(name));
   }
 
   /// Each parent list's own deadline and tags, from the account's settings; empty when none.
-  Future<Map<String, TodoMeta>> meta() async => _metaOf(await _fetchSettings());
+  Future<Map<String, TodoMeta>> meta({bool force = false}) async => _metaOf(await _fetchSettings(force: force));
 
   static Map<String, TodoMeta> _metaOf(Map<String, Object?>? s) {
     final o = s?['todo_meta'];
@@ -186,7 +198,7 @@ class TodoRepository {
 
   /// Sora changed a to-do list (`ChatEvent` kind `changed`, text `todo`): refresh memory so pages stay current.
   StreamSubscription<void> followSora(Stream<({String kind, String text})> events) =>
-      events.where((e) => e.kind == 'changed' && e.text == 'todo').listen((_) => unawaited(fetch()));
+      events.where((e) => e.kind == 'changed' && e.text == 'todo').listen((_) => unawaited(fetch(force: true)));
 
   static TodoLists _parse(Object? data) => data is Map
       ? {for (final e in data.entries) '${e.key}': [for (final i in (e.value as List? ?? const [])) TodoItem.fromJson(i)]}

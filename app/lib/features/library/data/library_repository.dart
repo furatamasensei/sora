@@ -1,5 +1,7 @@
 // The pictures Sora drew for the account (`/library`, account only), newest first a page at a time; each one is
 // read through `GET /attachments/{id}` by NotesRepository.image, which caches the bytes for this run.
+import 'dart:async';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/paging.dart';
 
@@ -46,6 +48,21 @@ class LibraryRepository {
   List<LibraryDeck>? _firstDecks;
   List<LibraryDeck>? get deckSnapshot => _firstDecks;
 
+  final _changes = StreamController<void>.broadcast();
+
+  /// Emits whenever the first page of pictures or decks updates.
+  Stream<void> get changes => _changes.stream;
+
+  /// Refreshes library pages when Sora draws an image or creates a presentation.
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
+      .where(
+        (e) =>
+            (e.kind == 'changed' && e.text == 'library') ||
+            ((e.kind == 'tool' || e.kind == 'tool_result') &&
+                (e.text.contains('buat_gambar') || e.text.contains('slides_create'))),
+      )
+      .listen((_) => unawaited(Future.wait([page(force: true), decks(force: true)])));
+
   /// Warms the first pages at sign-in, quietly (the page opens with decks and pictures already).
   Future<void> prefetch() async {
     if (_first == null) {
@@ -65,23 +82,26 @@ class LibraryRepository {
   }
 
   /// One page, newest first; null when it could not be read (offline, refused).
-  Future<CursorPage<LibraryImage>?> page({String? cursor, int limit = 30}) async {
+  Future<CursorPage<LibraryImage>?> page({String? cursor, int limit = 30, bool force = false}) async {
     final query = 'limit=$limit${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}';
-    final r = await _api.get('/library?$query');
+    final r = await _api.get('/library?$query', force: force);
     if (!r.ok || r.data is! Map) return null;
     final body = r.data as Map;
     final items = [
       for (final g in (body['items'] as List? ?? const []))
         if (g is Map) LibraryImage('${g['id']}', (g['created'] as num?)?.toInt() ?? 0),
     ];
-    if (cursor == null) _first = items;
+    if (cursor == null) {
+      _first = items;
+      if (!r.fromCache) _changes.add(null);
+    }
     return CursorPage(items, next: body['next_cursor'] as String?);
   }
 
   /// One page of decks, newest first; null when it could not be read (offline, refused).
-  Future<CursorPage<LibraryDeck>?> decks({String? cursor, int limit = 30}) async {
+  Future<CursorPage<LibraryDeck>?> decks({String? cursor, int limit = 30, bool force = false}) async {
     final query = 'kind=presentation&limit=$limit${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}';
-    final r = await _api.get('/library?$query');
+    final r = await _api.get('/library?$query', force: force);
     if (!r.ok || r.data is! Map) return null;
     final body = r.data as Map;
     final items = [
@@ -95,7 +115,10 @@ class LibraryRepository {
             created: (g['created'] as num?)?.toInt() ?? 0,
           ),
     ];
-    if (cursor == null) _firstDecks = items;
+    if (cursor == null) {
+      _firstDecks = items;
+      if (!r.fromCache) _changes.add(null);
+    }
     return CursorPage(items, next: body['next_cursor'] as String?);
   }
 }

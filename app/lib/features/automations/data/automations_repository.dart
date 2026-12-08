@@ -1,5 +1,7 @@
 // Scheduled Sora tasks (Otomasi): the owner writes a prompt and a schedule once, and the server runs it even when
 // every device is off. The page reads memory (prefetched at sign-in), then the disk cache, then the network.
+import 'dart:async';
+
 import '../../../core/network/api_client.dart';
 
 enum AutomationKind { daily, weekly, monthly }
@@ -111,15 +113,22 @@ class AutomationsRepository {
   final ApiClient _api;
 
   List<Automation>? _memory;
+  final _changes = StreamController<void>.broadcast();
+
+  /// Emits whenever automations change from a fetch, local write, or Sora event.
+  Stream<void> get changes => _changes.stream;
 
   /// The automations known now (prefetched at sign-in, or the last load), for the page's first frame; null before any.
   List<Automation>? get snapshot => _memory;
 
   /// The account's automations, or null when the server could not be reached (the cached copy when offline).
-  Future<List<Automation>?> load({bool cachedOnly = false}) async {
-    final r = await _api.get('/automations', cachedOnly: cachedOnly);
+  Future<List<Automation>?> load({bool cachedOnly = false, bool force = false}) async {
+    final r = await _api.get('/automations', cachedOnly: cachedOnly, force: force);
     final items = r.ok ? _parse(r.data) : null;
-    if (items != null && (!r.fromCache || _memory == null)) _memory = items;
+    if (items != null && (!r.fromCache || _memory == null)) {
+      _memory = items;
+      if (!cachedOnly && !r.fromCache) _changes.add(null);
+    }
     return items;
   }
 
@@ -130,6 +139,15 @@ class AutomationsRepository {
   }
 
   void forget() => _memory = null;
+
+  /// Refreshes automations when Sora creates or edits one through chat tools.
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
+      .where(
+        (e) =>
+            (e.kind == 'changed' && e.text == 'automations') ||
+            ((e.kind == 'tool' || e.kind == 'tool_result') && e.text.contains('otomasi')),
+      )
+      .listen((_) => unawaited(load(force: true)));
 
   Future<ApiResponse> create({
     required String name,
