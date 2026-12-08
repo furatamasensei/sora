@@ -37,6 +37,8 @@ import 'widgets/file_card.dart';
 import 'widgets/picture_coming.dart';
 import 'widgets/plan_card.dart';
 
+const _chatColumnMaxWidth = 760.0;
+
 class ChatView extends StatefulWidget {
   const ChatView({super.key, this.empty});
 
@@ -221,15 +223,20 @@ class _ChatViewState extends State<ChatView> {
                                   final msg = m[at];
                                   final rowKey = '${msg.fromUser}-${msg.id}-$at';
                                   final animate = at >= _initialCount && !_animatedKeys.contains(rowKey);
-                                  return _Row(
-                                    key: ValueKey(rowKey),
-                                    message: msg,
-                                    question: msg.fromUser ? null : _questionBefore(m, at),
-                                    nextUser: msg.fromUser ? null : _nextUser(m, at),
-                                    // a reply that arrived in this session: its file card opens the panel once
-                                    live: !msg.fromUser && at >= _initialCount,
-                                    animate: animate,
-                                    onAnimated: () => _animatedKeys.add(rowKey),
+                                  return Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: _chatColumnMaxWidth),
+                                      child: _Row(
+                                        key: ValueKey(rowKey),
+                                        message: msg,
+                                        question: msg.fromUser ? null : _questionBefore(m, at),
+                                        nextUser: msg.fromUser ? null : _nextUser(m, at),
+                                        // a reply that arrived in this session: its file card opens the panel once
+                                        live: !msg.fromUser && at >= _initialCount,
+                                        animate: animate,
+                                        onAnimated: () => _animatedKeys.add(rowKey),
+                                      ),
+                                    ),
                                   );
                                 },
                               ),
@@ -1020,7 +1027,7 @@ class _ComposerState extends State<_Composer> {
         child: Align(
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
+            constraints: const BoxConstraints(maxWidth: _chatColumnMaxWidth),
             child: BlocSelector<ChatCubit, ChatState, ({bool voice, bool writing})>(
               selector: (s) => (voice: s.voice, writing: s.writing),
               builder: (context, mode) {
