@@ -1,8 +1,11 @@
 // The Otomasi page: rows come from the server, and every write reloads them, so a change made on another device shows.
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/watch_changes.dart';
 import '../data/automations_repository.dart';
 
 class AutomationsState {
@@ -21,18 +24,33 @@ class AutomationsState {
 class AutomationsCubit extends Cubit<AutomationsState> {
   /// Starts from what the repository already knows (the prefetch), so the page's first frame has the rows.
   AutomationsCubit(this._repo)
-    : super(_repo.snapshot == null ? const AutomationsState() : AutomationsState(status: LoadStatus.ready, items: _repo.snapshot!));
+    : super(_repo.snapshot == null ? const AutomationsState() : AutomationsState(status: LoadStatus.ready, items: _repo.snapshot!)) {
+    _changesSub = watchChanges(() => _repo.changes, _syncFromSnapshot);
+  }
 
   final AutomationsRepository _repo;
+  StreamSubscription<void>? _changesSub;
 
-  Future<void> load() async {
-    final items = await _repo.load();
+  void _syncFromSnapshot() {
+    if (isClosed) return;
+    final items = _repo.snapshot;
+    if (items != null) emit(state.copyWith(status: LoadStatus.ready, items: items));
+  }
+
+  Future<void> load({bool force = false}) async {
+    final items = await (force ? _repo.load(force: true) : _repo.load());
     if (isClosed) return;
     if (items == null) {
       if (state.items.isEmpty) emit(state.copyWith(status: LoadStatus.failed));
       return;
     }
     emit(state.copyWith(status: LoadStatus.ready, items: items));
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
   }
 
   /// Creates (id null) or replaces one; the list reloads when the server took it.

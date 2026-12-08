@@ -1,5 +1,6 @@
 // Content fading into the page colour at an edge, shown only while content is scrolled under that edge: at rest
 // (scroll offset 0) there is nothing under it, so no fade.
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
@@ -111,19 +112,36 @@ class FadeAppBar extends StatefulWidget implements PreferredSizeWidget {
 
 class _FadeAppBarState extends State<FadeAppBar> {
   ScrollNotificationObserverState? _observer;
+  GoRouterDelegate? _routerDelegate;
   bool _under = false;
+  bool _routerCanPop = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _observer?.removeListener(_scrolled);
     _observer = ScrollNotificationObserver.maybeOf(context)?..addListener(_scrolled);
+    final router = GoRouter.maybeOf(context);
+    final nextDelegate = router?.routerDelegate;
+    if (!identical(_routerDelegate, nextDelegate)) {
+      _routerDelegate?.removeListener(_onRouteChange);
+      _routerDelegate = nextDelegate;
+      _routerDelegate?.addListener(_onRouteChange);
+    }
+    _routerCanPop = router?.canPop() ?? false;
   }
 
   @override
   void dispose() {
     _observer?.removeListener(_scrolled);
+    _routerDelegate?.removeListener(_onRouteChange);
     super.dispose();
+  }
+
+  void _onRouteChange() {
+    if (!mounted) return;
+    final canPop = GoRouter.maybeOf(context)?.canPop() ?? false;
+    if (canPop != _routerCanPop) setState(() => _routerCanPop = canPop);
   }
 
   void _scrolled(ScrollNotification n) {
@@ -138,11 +156,23 @@ class _FadeAppBarState extends State<FadeAppBar> {
   }
 
   @override
-  Widget build(BuildContext context) => AppBar(
-    title: widget.title,
-    actions: widget.actions,
-    leading: widget.leading,
-    bottom: widget.bottom,
-    shape: FadeBelow(Theme.of(context).scaffoldBackgroundColor, opacity: _under ? 1 : 0),
-  );
+  Widget build(BuildContext context) {
+    final router = GoRouter.maybeOf(context);
+    final canLocalPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    final leading = widget.leading ??
+        (!canLocalPop && _routerCanPop
+            ? BackButton(
+                onPressed: () {
+                  if (router != null && router.canPop()) router.pop();
+                },
+              )
+            : null);
+    return AppBar(
+      title: widget.title,
+      actions: widget.actions,
+      leading: leading,
+      bottom: widget.bottom,
+      shape: FadeBelow(Theme.of(context).scaffoldBackgroundColor, opacity: _under ? 1 : 0),
+    );
+  }
 }

@@ -14,6 +14,7 @@ import 'package:sora/features/chat/data/chat_event.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/core/paging.dart';
+import 'package:sora/core/widgets/edge_fade.dart';
 import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/chat/data/sessions_repository.dart';
 import 'package:sora/features/finance/data/finance_repository.dart';
@@ -85,10 +86,12 @@ Future<void> pumpApp(WidgetTester t) async {
           child: child,
         ),
         routes: [
-          GoRoute(path: '/', builder: (_, _) => const HomePage()),
-          GoRoute(
-            path: '/agenda',
-            builder: (_, _) => Scaffold(appBar: AppBar(title: const Text('Halaman agenda')), body: const SizedBox()),
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, shell) => shell,
+            branches: [
+              StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const HomePage())]),
+              StatefulShellBranch(routes: [GoRoute(path: '/agenda', builder: (_, _) => const _StubAgendaPage())]),
+            ],
           ),
         ],
       ),
@@ -136,11 +139,17 @@ void main() {
     // the panel marks the open page
     final tile = t.widget<ListTile>(find.widgetWithText(ListTile, 'Agenda'));
     expect(tile.selected, isTrue);
-    // and the way back to the chat is still there
+    // and the way back to the chat is still there; returning to Agenda preserves its state without rebuilding
+    await t.tap(find.text('Hitung: 0'));
+    await settle(t);
+    expect(find.text('Hitung: 1'), findsOneWidget);
     await t.tap(find.text('Percakapan baru'));
     await settle(t);
     expect(find.text('Halaman agenda'), findsNothing);
     expect(find.text('Halo! Ada yang bisa aku bantu?'), findsOneWidget);
+    await t.tap(find.text('Agenda'));
+    await settle(t);
+    expect(find.text('Hitung: 1'), findsOneWidget);
   });
 
   testWidgets('phone: the drawer closes and the page is pushed over home with a back button', (t) async {
@@ -172,4 +181,48 @@ void main() {
     await settle(t);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('kept-alive branch updates FadeAppBar BackButton across go -> push -> pop -> go', (t) async {
+    size(t, 1280, 800);
+    await pumpApp(t);
+    // 1. Visit Agenda via go() -> no BackButton
+    await t.tap(find.text('Agenda'));
+    await settle(t);
+    expect(find.byType(BackButton), findsNothing);
+
+    // 2. Return to chat via go(), then push Agenda -> kept-alive FadeAppBar must show BackButton
+    await t.tap(find.text('Percakapan baru'));
+    await settle(t);
+    final ctx = t.element(find.byType(HomePage));
+    unawaited(ctx.push('/agenda'));
+    await settle(t);
+    expect(find.text('Halaman agenda'), findsOneWidget);
+    expect(find.byType(BackButton), findsOneWidget);
+
+    // 3. Pop back to chat, then revisit Agenda via go() -> BackButton must disappear (no stale pop button)
+    await t.tap(find.byType(BackButton));
+    await settle(t);
+    expect(find.text('Halaman agenda'), findsNothing);
+    await t.tap(find.text('Agenda'));
+    await settle(t);
+    expect(find.text('Halaman agenda'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+  });
+}
+
+class _StubAgendaPage extends StatefulWidget {
+  const _StubAgendaPage();
+
+  @override
+  State<_StubAgendaPage> createState() => _StubAgendaPageState();
+}
+
+class _StubAgendaPageState extends State<_StubAgendaPage> {
+  int _count = 0;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: FadeAppBar(title: const Text('Halaman agenda')),
+    body: TextButton(onPressed: () => setState(() => _count++), child: Text('Hitung: $_count')),
+  );
 }

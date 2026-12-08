@@ -2,15 +2,17 @@
 // a connect opens the browser then polls the list (the OAuth callback lands in the browser, not in the app).
 import 'dart:async';
 
+import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/watch_changes.dart';
 import '../data/connectors_repository.dart';
 
 /// Opens the server's authorize page the way every other outbound link goes: outside the app.
 Future<bool> defaultOpen(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
-class ConnectorsState {
+class ConnectorsState extends Equatable {
   const ConnectorsState({this.loading = true, this.items = const [], this.pendingId, this.error});
 
   final bool loading;
@@ -42,6 +44,9 @@ class ConnectorsState {
     pendingId: clearPending ? null : pendingId ?? this.pendingId,
     error: clearError ? null : error ?? this.error,
   );
+
+  @override
+  List<Object?> get props => [loading, items, pendingId, error];
 }
 
 class ConnectorsCubit extends Cubit<ConnectorsState> {
@@ -51,9 +56,19 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
     this.pollEvery = const Duration(seconds: 2),
     this.pollFor = const Duration(minutes: 2),
     List<Connector>? initial,
-  }) : super(initial == null ? const ConnectorsState() : ConnectorsState(loading: false, items: initial));
+  }) : super(initial == null ? const ConnectorsState() : ConnectorsState(loading: false, items: initial)) {
+    final src = _source;
+    if (src is ConnectorsRepository) {
+      _changesSub = watchChanges(() => src.changes, () {
+        final items = src.snapshot;
+        if (!isClosed && items != null) emit(state.copyWith(loading: false, items: items));
+      });
+    }
+  }
 
   final ConnectorsSource _source;
+  StreamSubscription<void>? _changesSub;
+  bool _awaitingBrowser = false;
 
   /// The browser; false when it did not open.
   final Future<bool> Function(Uri) open;
@@ -63,14 +78,24 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
   final Duration pollFor;
 
   /// Refreshes the list; what is already shown stays meanwhile (only an empty page shows the spinner).
-  Future<void> load() async {
-    emit(state.copyWith(loading: state.items.isEmpty, clearError: true));
+  Future<void> load({bool force = false}) async {
+    final nextLoading = state.items.isEmpty;
+    if (state.loading != nextLoading || state.error != null) {
+      emit(state.copyWith(loading: nextLoading, clearError: true));
+    }
     try {
-      final items = await _source.list();
+      final src = _source;
+      final items = force && src is ConnectorsRepository ? await src.list(force: true) : await _source.list();
       if (!isClosed) emit(ConnectorsState(loading: false, items: items));
     } on ConnectorsException catch (e) {
       if (!isClosed) emit(state.copyWith(loading: false, error: e.code));
     }
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
   }
 
   /// Connects [id]: opens the OAuth page and waits for the server to report it connected.
@@ -124,8 +149,12 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
   }
 
   /// Back from the browser: the callback may have connected it meanwhile. A pending connect's own poll covers that.
+  /// Only bypasses the freshness TTL when an OAuth browser flow was actually opened.
   void resumed() {
-    if (state.pendingId == null) unawaited(load());
+    if (state.pendingId != null) return;
+    final force = _awaitingBrowser;
+    _awaitingBrowser = false;
+    unawaited(load(force: force));
   }
 
   Future<String?> _connect(String id) async {
@@ -143,6 +172,7 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
           if (!isClosed) emit(state.copyWith(clearPending: true));
           return null;
         }
+        _awaitingBrowser = true;
         await _waitConnected(id);
       } else {
         await load();
@@ -162,11 +192,15 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
       await Future<void>.delayed(pollEvery);
       if (isClosed) return;
       try {
-        final items = await _source.list();
+        final src = _source;
+        final items = src is ConnectorsRepository ? await src.list(force: true) : await _source.list();
         if (isClosed) return;
         emit(state.copyWith(items: items));
         final c = state.item(id);
-        if (c == null || c.state == ConnectorState.connected) break;
+        if (c == null || c.state == ConnectorState.connected) {
+          _awaitingBrowser = false;
+          break;
+        }
       } on ConnectorsException {
         // offline while waiting: keep asking until the deadline
       }

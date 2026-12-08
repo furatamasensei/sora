@@ -1,12 +1,16 @@
 // The Integrasi page and a tool's page share this: the installed state comes from the server, and every action
 // reloads it, so uninstalling on one device shows everywhere.
+import 'dart:async';
+
+import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/watch_changes.dart';
 import '../data/integrations_repository.dart';
 
-class IntegrationsState {
+class IntegrationsState extends Equatable {
   const IntegrationsState({this.status = LoadStatus.loading, this.tools = const [], this.busy});
 
   final LoadStatus status;
@@ -24,23 +28,41 @@ class IntegrationsState {
 
   IntegrationsState copyWith({LoadStatus? status, List<IntegrationTool>? tools, String? busy, bool clearBusy = false}) =>
       IntegrationsState(status: status ?? this.status, tools: tools ?? this.tools, busy: clearBusy ? null : busy ?? this.busy);
+
+  @override
+  List<Object?> get props => [status, tools, busy];
 }
 
 class IntegrationsCubit extends Cubit<IntegrationsState> {
   /// Starts from what the repository already knows (the prefetch), so the page's first frame has the tools.
   IntegrationsCubit(this._repo)
-    : super(_repo.snapshot == null ? const IntegrationsState() : IntegrationsState(status: LoadStatus.ready, tools: _repo.snapshot!));
+    : super(_repo.snapshot == null ? const IntegrationsState() : IntegrationsState(status: LoadStatus.ready, tools: _repo.snapshot!)) {
+    _changesSub = watchChanges(() => _repo.changes, _syncFromSnapshot);
+  }
 
   final IntegrationsRepository _repo;
+  StreamSubscription<void>? _changesSub;
 
-  Future<void> load() async {
-    final tools = await _repo.load();
+  void _syncFromSnapshot() {
+    if (isClosed) return;
+    final tools = _repo.snapshot;
+    if (tools != null) emit(state.copyWith(status: LoadStatus.ready, tools: tools));
+  }
+
+  Future<void> load({bool force = false}) async {
+    final tools = await (force ? _repo.load(force: true) : _repo.load());
     if (isClosed) return;
     if (tools == null) {
       if (state.tools.isEmpty) emit(state.copyWith(status: LoadStatus.failed));
       return;
     }
     emit(state.copyWith(status: LoadStatus.ready, tools: tools));
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
   }
 
   Future<ApiResponse?> install(String id) async {

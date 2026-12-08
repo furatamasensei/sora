@@ -147,11 +147,42 @@ void main() {
         return null;
       },
     );
-    final auth = AuthRepository(api: apiOn(ScriptedServer((m, p, b) => (200, {}))), sessions: const SecureSessionStore(), google: NoGoogle());
+    final auth = AuthRepository(api: apiOn(ScriptedServer((m, p, b) => (200, {}))), sessions: SecureSessionStore(), google: NoGoogle());
     await auth.signOut();
     expect(deleted, ['session', 'session_account', 'session_exp']);
     expect((await SharedPreferences.getInstance()).getString('profile'), isNull);
     expect(await auth.profile(), isNull); // and asking who is signed in doesn't throw either
+  });
+
+  testWidgets('SecureSessionStore caches session token in memory across concurrent and repeated reads', (t) async {
+    var readCalls = 0;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      (c) async {
+        if (c.method == 'read') {
+          readCalls++;
+          return 'cached-tok';
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+        null,
+      ),
+    );
+    final store = SecureSessionStore();
+    final batch = await Future.wait([store.read(), store.read(), store.read()]);
+    expect(batch, ['cached-tok', 'cached-tok', 'cached-tok']);
+    expect(await store.read(), 'cached-tok');
+    expect(readCalls, 1);
+    await store.write('next-tok');
+    expect(await store.read(), 'next-tok');
+    expect(readCalls, 1);
+    await store.clear();
+    expect(await store.read(), isNull);
+    expect(readCalls, 1);
   });
 }
 

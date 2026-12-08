@@ -38,6 +38,7 @@ class _SoraAppState extends State<SoraApp> {
     auth: s.auth,
     settings: s.settings,
     todo: s.todo,
+    automations: s.automations,
     agenda: s.agenda,
     notes: s.notes,
     memory: s.memory,
@@ -54,14 +55,20 @@ class _SoraAppState extends State<SoraApp> {
     analytics: s.analytics,
   );
   late final EngineCubit _engine = EngineCubit(s.engine);
-  /// Debug builds: every foreground/background change on the floating log.
-  late final _life = kDebugMode ? AppLifecycleListener(onStateChange: (state) => debugLog('app', 'lifecycle: ${state.name}')) : null;
+  /// Refreshes stale repositories in the background on resume (and logs lifecycle transitions in debug builds).
+  late final AppLifecycleListener _life;
   late final GoRouter _router = appRouter(_app, store: s.store, analytics: s.analytics);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void initState() {
     super.initState();
+    _life = AppLifecycleListener(
+      onStateChange: (state) {
+        if (kDebugMode) debugLog('app', 'lifecycle: ${state.name}');
+      },
+      onResume: _app.refreshStale,
+    );
     // a refused session anywhere (an old token after a server update) is renewed with no UI when possible
     s.api.onUnauthorized = () => unawaited(_app.sessionRefused());
     // a past-due (refunded, on hold) account → the plans screen; the period's quota used up → said once, plainly
@@ -96,7 +103,7 @@ class _SoraAppState extends State<SoraApp> {
 
   @override
   void dispose() {
-    _life?.dispose();
+    _life.dispose();
     _router.dispose();
     _engine.close();
     _app.close();
@@ -141,7 +148,7 @@ class _SoraAppState extends State<SoraApp> {
           child: Builder(
           builder: (context) => MaterialApp.router(
             title: 'Sora',
-            debugShowCheckedModeBanner: false,
+            debugShowCheckedModeBanner: kDebugMode,
             themeMode: context.watch<ThemeCubit>().state,
             locale: context.watch<LocaleCubit>().state,
             supportedLocales: appLocales,

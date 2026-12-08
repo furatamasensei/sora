@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/app_cubit.dart';
@@ -5,6 +7,7 @@ import 'package:sora/features/agenda/data/agenda_repository.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/auth/data/auth_repository.dart';
 import 'package:sora/features/auth/data/profile.dart';
+import 'package:sora/features/automations/data/automations_repository.dart';
 import 'package:sora/features/notes/data/notes_repository.dart';
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +24,8 @@ class MockTodo extends Mock implements TodoRepository {}
 
 class MockAgenda extends Mock implements AgendaRepository {}
 
+class MockAutomations extends Mock implements AutomationsRepository {}
+
 class MockNotes extends Mock implements NotesRepository {}
 
 class MockEngine extends Mock implements Engine {}
@@ -28,7 +33,7 @@ class MockEngine extends Mock implements Engine {}
 class MockSubscription extends Mock implements SubscriptionRepository {
   // a locked account prefetches the subscribe page's options: none here
   @override
-  Future<PaymentOptions?> payments() async => null;
+  Future<PaymentOptions?> payments({bool force = false}) async => null;
 
   // sign-in warms the plans page's caches; nothing to warm here
   @override
@@ -49,22 +54,36 @@ void main() {
   late MockSettings settings;
   late MockTodo todo;
   late MockAgenda agenda;
+  late MockAutomations automations;
   late MockNotes notes;
   late MockEngine engine;
   var started = false;
 
-  AppCubit build({bool onboarded = false, Map<String, Object?>? synced, List<String> missing = const [], SubscriptionRepository? subscription, RecordingAnalytics? analytics}) {
+  AppCubit build({
+    bool onboarded = false,
+    Map<String, Object?>? synced,
+    List<String> missing = const [],
+    SubscriptionRepository? subscription,
+    RecordingAnalytics? analytics,
+    Duration refreshStagger = Duration.zero,
+    Duration refreshCooldown = Duration.zero,
+    DateTime Function()? clock,
+  }) {
     when(() => settings.pull()).thenAnswer((_) async => synced);
     when(() => engine.setupSteps).thenReturn(missing);
     return AppCubit(
       auth: auth,
       settings: settings,
       todo: todo,
+      automations: automations,
       agenda: agenda,
       notes: notes,
       engine: engine,
       onboarding: MemFlag(onboarded),
       syncHold: Duration.zero,
+      refreshStagger: refreshStagger,
+      refreshCooldown: refreshCooldown,
+      clock: clock,
       subscription: subscription,
       analytics: analytics ?? RecordingAnalytics(),
     );
@@ -76,14 +95,20 @@ void main() {
     settings = MockSettings();
     todo = MockTodo();
     agenda = MockAgenda();
+    automations = MockAutomations();
     notes = MockNotes();
     engine = MockEngine();
     started = false;
     when(() => auth.profile()).thenAnswer((_) async => const Profile('Rina', 'd@x', null));
     when(() => auth.signOut()).thenAnswer((_) async {});
     when(() => todo.prefetch()).thenAnswer((_) async {});
+    when(() => todo.fetch()).thenAnswer((_) async => null);
     when(() => agenda.prefetch()).thenAnswer((_) async {});
+    when(() => agenda.fetch()).thenAnswer((_) async => null);
+    when(() => automations.prefetch()).thenAnswer((_) async {});
+    when(() => automations.load()).thenAnswer((_) async => null);
     when(() => notes.prefetch()).thenAnswer((_) async {});
+    when(() => notes.fetch()).thenAnswer((_) async => null);
     when(() => engine.started).thenAnswer((_) => started);
     when(() => engine.refreshPermissions()).thenAnswer((_) async {});
     when(() => engine.start(any())).thenAnswer((_) async => started = true);
@@ -258,5 +283,106 @@ void main() {
     await c.signOut();
     expect(c.state.phase, AppPhase.signedOut);
     verify(() => agenda.forget()).called(1);
+    verify(() => automations.forget()).called(1);
+  });
+
+  test('prefetches automations on ready and refreshes only targeted or ready repos on refreshForLocation / refreshStale', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => null);
+    final c = build(onboarded: true);
+    await c.start();
+    // while signedOut, neither refresh triggers any fetch
+    c.refreshStale();
+    c.refreshForLocation('/automations');
+    verifyNever(() => automations.load());
+    verifyNever(() => notes.fetch());
+
+    await c.signedIn('tok');
+    verify(() => automations.prefetch()).called(1);
+
+    c.refreshForLocation('/automations');
+    verify(() => automations.load()).called(1);
+    verifyNever(() => notes.fetch());
+
+    c.refreshForLocation('/notes');
+    verify(() => notes.fetch()).called(1);
+
+    c.refreshStale();
+    verify(() => todo.fetch()).called(1);
+    verify(() => agenda.fetch()).called(1);
+    verify(() => automations.load()).called(1);
+    verify(() => notes.fetch()).called(1);
+  });
+
+  test('refreshStale throttles rapid resumes and staggers background batches', () async {
+    var now = DateTime(2026, 12, 9, 1, 0, 0);
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    final c = build(
+      onboarded: true,
+      refreshStagger: const Duration(milliseconds: 10),
+      refreshCooldown: const Duration(seconds: 30),
+      clock: () => now,
+    );
+    addTearDown(c.close);
+    await c.start();
+
+    c.refreshStale();
+    // immediate onResume right after launch is suppressed by the startup cooldown
+    verifyNever(() => todo.fetch());
+
+    now = now.add(const Duration(seconds: 31));
+    c.refreshStale();
+    // batch 0 runs immediately, later batches (automations) are deferred
+    verify(() => todo.fetch()).called(1);
+    verifyNever(() => automations.load());
+
+    // rapid second resume within 30s cooldown is ignored
+    now = now.add(const Duration(seconds: 5));
+    c.refreshStale();
+    verifyNever(() => todo.fetch());
+
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    verify(() => automations.load()).called(1);
+
+    // after 30s cooldown, refreshStale runs again
+    now = now.add(const Duration(seconds: 31));
+    c.refreshStale();
+    verify(() => todo.fetch()).called(1);
+  });
+
+  test('onboarded returning user with active cached quota reaches ready immediately without waiting on network', () async {
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    final sub = MockSubscription();
+    final netQuota = Completer<Quota?>();
+    final netSettings = Completer<Map<String, Object?>?>();
+    when(() => sub.cachedQuota()).thenAnswer((_) async => const Quota(active: true, percent: 12));
+    when(() => sub.quota()).thenAnswer((_) => netQuota.future);
+    when(() => settings.pull()).thenAnswer((_) => netSettings.future);
+    final c = AppCubit(
+      auth: auth,
+      settings: settings,
+      todo: todo,
+      automations: automations,
+      agenda: agenda,
+      notes: notes,
+      engine: engine,
+      onboarding: MemFlag(true),
+      syncHold: Duration.zero,
+      refreshStagger: Duration.zero,
+      refreshCooldown: Duration.zero,
+      subscription: sub,
+      analytics: RecordingAnalytics(),
+    );
+    addTearDown(c.close);
+
+    // reaches ready even while both network calls are still pending
+    await c.start();
+    expect(c.state.phase, AppPhase.ready);
+    verify(() => engine.start('tok')).called(1);
+
+    // background quota + settings land afterwards; an expired plan still redirects to subscribe
+    netSettings.complete({'voiceprint': 'VP', 'speak': false});
+    netQuota.complete(const Quota(active: false, percent: 100));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(c.state.phase, AppPhase.subscribe);
   });
 }

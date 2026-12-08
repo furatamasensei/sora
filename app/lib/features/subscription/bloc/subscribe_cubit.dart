@@ -241,7 +241,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
         timer.cancel();
         return;
       }
-      final q = await _repo.quota();
+      final q = await _repo.quota(force: true);
       if (isClosed) {
         timer.cancel();
         return;
@@ -279,7 +279,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   /// No provider usable right now: ask the account again (it may have been bought on another device).
   Future<void> check() async {
     emit(_busy);
-    final q = await _repo.quota();
+    final q = await _repo.quota(force: true);
     if (q?.active == true && (state.tier == null || q!.tier == state.tier)) return onActive();
     if (!isClosed) {
       emit(_idle(error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive));

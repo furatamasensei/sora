@@ -57,7 +57,7 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
     onResume: () {
       if (!mounted) return;
       _cubit.resumed();
-      _load();
+      _load(force: true);
     },
   );
 
@@ -75,7 +75,7 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
   }
 
   /// The connector's actions; called again after a connection so the list is the new one.
-  Future<void> _load() async {
+  Future<void> _load({bool force = false}) async {
     // nothing known yet: the disk copy first, so the page fills before the network answers
     final repo = _repo;
     if (_detail == null && repo != null) {
@@ -87,7 +87,7 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
       }
     }
     try {
-      final detail = await widget.source.detail(widget.id);
+      final detail = force && repo != null ? await repo.detail(widget.id, force: true) : await widget.source.detail(widget.id);
       if (!mounted) return;
       setState(() {
         _detail = detail;
@@ -112,7 +112,7 @@ class _ConnectorDetailViewState extends State<_ConnectorDetailView> {
 
   Future<void> _connect(Connector connector) async {
     await _cubit.connect(connector.id);
-    if (mounted) await _load();
+    if (mounted) await _load(force: true);
   }
 
   Future<void> _disconnect(Connector connector) async {

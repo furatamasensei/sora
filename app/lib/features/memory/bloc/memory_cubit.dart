@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
+import '../../../core/watch_changes.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/memory_fact.dart';
 import '../data/memory_repository.dart';
@@ -30,20 +33,35 @@ class MemoryState extends Equatable {
 class MemoryCubit extends Cubit<MemoryState> {
   MemoryCubit(this._repo, {AppLocalizations? l10n})
     : _l10n = l10n ?? lookupAppLocalizations(const Locale('id')),
-      super(_repo.snapshot == null ? const MemoryState() : MemoryState(facts: _repo.snapshot!, status: LoadStatus.ready));
+      super(_repo.snapshot == null ? const MemoryState() : MemoryState(facts: _repo.snapshot!, status: LoadStatus.ready)) {
+    _changesSub = watchChanges(() => _repo.changes, _syncFromSnapshot);
+  }
   final MemoryRepository _repo;
+  StreamSubscription<void>? _changesSub;
 
   /// The user's texts for the messages this page shows; Indonesian when not given (tests).
   final AppLocalizations _l10n;
 
-  Future<void> load() async {
-    final fresh = await _repo.fetch();
+  void _syncFromSnapshot() {
+    if (isClosed) return;
+    final facts = _repo.snapshot;
+    if (facts != null) emit(state.copyWith(facts: facts, status: LoadStatus.ready));
+  }
+
+  Future<void> load({bool force = false}) async {
+    final fresh = await (force ? _repo.fetch(force: true) : _repo.fetch());
     if (isClosed) return;
     final facts = _repo.snapshot;
     emit(state.copyWith(
       facts: facts ?? state.facts,
       status: fresh || facts != null ? LoadStatus.ready : LoadStatus.failed,
     ));
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
   }
 
   Future<void> delete(MemoryFact fact) => _apply([...state.facts.where((f) => f.id != fact.id)], () => _repo.save(fact.id, null));

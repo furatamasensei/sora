@@ -180,7 +180,7 @@ class _IntegrationsViewState extends State<_IntegrationsView> {
                 ),
                 Expanded(
                   child: RefreshIndicator(
-                    onRefresh: () async => await Future.wait([cubit.load(), connectors.load()]),
+                    onRefresh: () async => await Future.wait([cubit.load(force: true), connectors.load(force: true)]),
                     child: LayoutBuilder(
                       builder: (context, box) {
                         final columns = box.maxWidth >= 560 ? 2 : 1;

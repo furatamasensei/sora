@@ -26,7 +26,7 @@ class ByokRepository {
     await fetch();
   }
 
-  Future<bool> fetch() async => _read(await _api.get('/keys'));
+  Future<bool> fetch({bool force = false}) async => _read(await _api.get('/keys', force: force));
 
   /// Saves a key; the server has already called the provider to check it.
   Future<ApiResponse> add(String provider, String key) async =>
@@ -52,12 +52,16 @@ class ByokRepository {
   void forget() => _last = null;
 
   ApiResponse _answer(ApiResponse r) {
-    if (_read(r)) unawaited(_subscription?.quota() ?? Future.value(null));
+    if (_read(r)) {
+      _api.invalidate('/quota');
+      unawaited(_subscription?.quota(force: true) ?? Future.value(null));
+    }
     return r;
   }
 
   bool _read(ApiResponse r) {
     if (!r.ok) return false;
+    if ((r.fromMemory || r.unchanged) && _last != null) return true;
     final snapshot = ByokSnapshot.fromJson(r.data);
     if (snapshot == null) return false;
     _last = snapshot;

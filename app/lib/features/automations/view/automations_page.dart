@@ -77,7 +77,7 @@ class _AutomationsView extends StatelessWidget {
           }
           return Readable(
             child: RefreshIndicator(
-              onRefresh: cubit.load,
+              onRefresh: () => cubit.load(force: true),
               child: ListView.separated(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),

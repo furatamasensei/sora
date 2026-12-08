@@ -43,11 +43,15 @@ class AgendaRepository {
   }
 
   /// The server's events (the cached copy when offline); null when there is nothing at all.
-  Future<({AgendaEvents events, bool stale})?> fetch() async {
-    final r = await _api.get('/agenda');
+  Future<({AgendaEvents events, bool stale})?> fetch({bool force = false}) async {
+    final r = await _api.get('/agenda', force: force);
     if (!r.ok) return null;
+    if ((r.fromMemory || r.unchanged) && _memory != null) return (events: {..._memory!}, stale: false);
     final events = _parse(r.data);
-    if (!r.fromCache) _memory = events;
+    if (!r.fromCache) {
+      _memory = events;
+      _changes.add(null);
+    }
     return (events: {...events}, stale: r.fromCache);
   }
 
@@ -67,9 +71,11 @@ class AgendaRepository {
     if (r.data is Map && (r.data as Map).containsKey(id)) {
       final parsed = _parse(r.data);
       _memory = parsed;
+      _changes.add(null);
       return parsed[id] ?? event;
     }
     _memory = {...?_memory, id: event};
+    _changes.add(null);
     return event;
   }
 
@@ -83,6 +89,7 @@ class AgendaRepository {
     } else {
       _memory = {...?_memory}..remove(id);
     }
+    _changes.add(null);
     return true;
   }
 
@@ -98,6 +105,8 @@ class AgendaRepository {
       _memory = events;
       final syncedAt = (m['synced_at'] as num?)?.toInt();
       if (syncedAt != null) _lastSync = syncedAt;
+      if (m['notes_updated'] == true) _api.invalidate('/notes');
+      _changes.add(null);
       return AgendaSyncResult(
         AgendaSyncStatus.ok,
         events: events,
@@ -105,6 +114,7 @@ class AgendaRepository {
         syncedAt: syncedAt,
       );
     }
+    _changes.add(null);
     return AgendaSyncResult(AgendaSyncStatus.ok, events: snapshot);
   }
 
@@ -123,8 +133,8 @@ class AgendaRepository {
                 (e.text == 'agenda' || e.text == 'kalender' || e.text == 'daftar' || e.text == 'todo')),
       )
       .asyncMap((_) async {
-        await fetch();
-        _changes.add(null);
+        final r = await fetch(force: true);
+        if (r == null) _changes.add(null);
       })
       .listen(null);
 

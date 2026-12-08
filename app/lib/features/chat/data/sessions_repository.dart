@@ -1,5 +1,7 @@
 // The account's stored conversations (`/sessions`, sealed per account; the chat writes them after each turn)
 // for the drawer's list, and the team-readable feedback on a reply.
+import 'dart:async';
+
 import '../../../core/platform.dart';
 
 import '../../../core/model_choice.dart';
@@ -29,6 +31,20 @@ class SessionSummary {
 
   /// The untruncated title and the first thing said, for the search (what shows is cut to fit).
   final String searchText;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SessionSummary &&
+          id == other.id &&
+          title == other.title &&
+          updated == other.updated &&
+          device == other.device &&
+          archived == other.archived &&
+          searchText == other.searchText;
+
+  @override
+  int get hashCode => Object.hash(id, title, updated, device, archived, searchText);
 }
 
 class SessionsRepository {
@@ -39,7 +55,15 @@ class SessionsRepository {
   Map<String, Object?>? _memory;
 
   /// The first page last read per side, for a page's first frame before the network answers.
-  final _pages = <bool, List<SessionSummary>>{};
+  final _pages = <bool, CursorPage<SessionSummary>>{};
+  final _changes = StreamController<void>.broadcast();
+  final _pageUpdates = StreamController<bool>.broadcast();
+
+  /// Emits whenever sessions are mutated (archived, restored, deleted, or a chat turn completes).
+  Stream<void> get changes => _changes.stream;
+
+  /// Emits `archived` (false = drawer, true = archive) whenever the first page snapshot updates from network.
+  Stream<bool> get pageUpdates => _pageUpdates.stream;
 
   /// Signed out: the next account must not see this one's conversations.
   void forget() {
@@ -47,13 +71,22 @@ class SessionsRepository {
     _pages.clear();
   }
 
+  /// Refreshes session lists after Sora completes a turn (not on local session opens).
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
+      .where((e) => e.kind == 'done')
+      .listen((_) {
+        _api.invalidate('/sessions');
+        _changes.add(null);
+      });
+
   /// The drawer's or the archive's list, newest activity first and without turns: one page at a time, so a long
   /// history opens at once and older talks load as the list is scrolled (`/sessions/page`, the whole map stays for
   /// the Rust core and older apps). Null when the page could not be read.
-  Future<CursorPage<SessionSummary>?> page({bool archived = false, String? cursor, int limit = 30}) async {
+  Future<CursorPage<SessionSummary>?> page({bool archived = false, String? cursor, int limit = 30, bool force = false}) async {
     final query = 'limit=$limit&archived=${archived ? 1 : 0}${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}';
-    final r = await _api.get('/sessions/page?$query');
+    final r = await _api.get('/sessions/page?$query', force: force);
     if (!r.ok || r.data is! Map) return null;
+    if (cursor == null && (r.fromMemory || r.unchanged) && _pages[archived] != null) return _pages[archived];
     final body = r.data as Map;
     final items = [
       for (final s in (body['items'] as List? ?? const []))
@@ -66,8 +99,12 @@ class SessionsRepository {
             archived: s['archived'] == true,
           ),
     ];
-    if (cursor == null) _pages[archived] = items;
-    return CursorPage(items, next: body['next_cursor'] as String?);
+    final result = CursorPage(items, next: body['next_cursor'] as String?);
+    if (cursor == null) {
+      _pages[archived] = result;
+      if (!r.fromCache) _pageUpdates.add(archived);
+    }
+    return result;
   }
 
   /// Every conversation on one side with the first thing said, for the search (the drawer pages instead); null
@@ -78,28 +115,39 @@ class SessionsRepository {
   }
 
   /// The first page last read, shown while the page's own first request is on its way.
-  List<SessionSummary>? pageSnapshot({bool archived = false}) => _pages[archived];
+  List<SessionSummary>? pageSnapshot({bool archived = false}) => _pages[archived]?.items;
+
+  /// The full first [CursorPage] last read for [archived], including its pagination cursor.
+  CursorPage<SessionSummary>? firstPage({bool archived = false}) => _pages[archived];
 
   /// Marks `id` archived (or back) in its stored object; false when it is gone or offline.
   Future<bool> setArchived(String id, bool archived) async {
-    final all = await _fresh();
+    final all = await _fresh(force: true);
     final stored = all?[id];
     if (stored is! Map) return false;
     final next = {...stored, 'archived': archived};
     final ok = (await _api.send('PUT', '/sessions', body: {id: next})).ok;
-    if (ok) _memory = {...?all, id: next};
+    if (ok) {
+      _memory = {...?all, id: next};
+      _pages.clear();
+      _changes.add(null);
+    }
     return ok;
   }
 
   /// Removes `id` from the account's stored conversations; false when not sent.
   Future<bool> delete(String id) async {
     final ok = (await _api.send('PUT', '/sessions', body: {id: null})).ok;
-    if (ok) _memory?.remove(id);
+    if (ok) {
+      _memory?.remove(id);
+      _pages.clear();
+      _changes.add(null);
+    }
     return ok;
   }
 
-  Future<Map<String, Object?>?> _fresh() async {
-    final r = await _api.get('/sessions');
+  Future<Map<String, Object?>?> _fresh({bool force = false}) async {
+    final r = await _api.get('/sessions', force: force);
     if (r.ok && r.data is Map) return _memory = (r.data as Map).cast<String, Object?>();
     return _memory;
   }

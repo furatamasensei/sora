@@ -28,7 +28,7 @@ import 'services.dart';
 
 Future<Services> createServices() async {
   final cacheDir = '${(await getApplicationSupportDirectory()).path}/http_cache';
-  const sessions = SecureSessionStore();
+  final sessions = SecureSessionStore();
   final api = ApiClient(sessions: sessions, cacheStore: FileCacheStore(cacheDir));
   final google = PlatformGoogleAuth();
   final settings = SettingsSyncRepository(api);
@@ -42,15 +42,21 @@ Future<Services> createServices() async {
     // the chat's turns ask this phone for alarms, calls, messages, music; voice mode asks for its Live ticket
     useChatApi(api, devices: DeviceTools.phone(tools));
   } else {
-    // the computer's own tools: webcam, screen, and the browser extension's page actions
-    final own = await desktopDeviceTools();
+    // the computer's own tools: screen + browser at once; webcam specs join asynchronously so startup never waits on cameras
+    final own = desktopDeviceToolsImmediate();
     final bridge = BrowserBridge();
     unawaited(bridge.start());
     final browser = browserTools(bridge);
+    final specs = <Map<String, dynamic>>[...own.specs, ...browser.specs];
+    unawaited(
+      desktopCameraSpecs().then((cameraSpecs) {
+        if (cameraSpecs.isNotEmpty) specs.insertAll(0, cameraSpecs);
+      }),
+    );
     useChatApi(
       api,
       devices: DeviceTools(
-        specs: [...own.specs, ...browser.specs],
+        specs: specs,
         runner: (name, args) => name.startsWith('browser_') ? browser.run(name, args) : own.run(name, args),
       ),
     );

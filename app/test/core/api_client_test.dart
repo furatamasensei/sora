@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -84,7 +85,7 @@ void main() {
   test('a GET is cached: offline it returns the last good copy, marked stale', () async {
     await api.get('/notes');
     server.down = true;
-    final r = await api.get('/notes');
+    final r = await api.get('/notes', force: true);
     expect((r.status, r.fromCache), (200, true));
     expect(r.data, {'belanja': ['susu']});
   });
@@ -159,6 +160,214 @@ void main() {
     server.down = true;
     expect((await api.get('/notes')).status, 0);
   });
+
+  test('fresh GET returns cached copy within TTL without hitting network, then refreshes after TTL', () async {
+    var now = DateTime(2026, 12, 8, 12, 0, 0);
+    final timed = ApiClient(
+      sessions: MemSessions('tok'),
+      cacheStore: MemCacheStore(),
+      adapter: server,
+      freshTtl: const Duration(seconds: 60),
+      clock: () => now,
+    );
+    expect(timed.isStale('/notes'), isTrue);
+    final r1 = await timed.get('/notes');
+    expect((r1.status, r1.fromCache, r1.fromMemory), (200, false, false));
+    expect(server.calls, hasLength(1));
+    expect(timed.isStale('/notes'), isFalse);
+
+    now = now.add(const Duration(seconds: 30));
+    final r2 = await timed.get('/notes');
+    expect((r2.status, r2.fromCache, r2.fromMemory), (200, false, true));
+    expect(r2.data, {'belanja': ['susu']});
+    expect(server.calls, hasLength(1), reason: 'within 60s TTL must not hit network');
+
+    now = now.add(const Duration(seconds: 31));
+    expect(timed.isStale('/notes'), isTrue);
+    final r3 = await timed.get('/notes');
+    expect(r3.status, 200);
+    expect(server.calls, hasLength(2), reason: 'expired TTL hits network');
+  });
+
+  test('force: true bypasses fresh cache and hits network', () async {
+    var now = DateTime(2026, 12, 8, 12, 0, 0);
+    final timed = ApiClient(
+      sessions: MemSessions('tok'),
+      cacheStore: MemCacheStore(),
+      adapter: server,
+      clock: () => now,
+    );
+    await timed.get('/notes');
+    expect(server.calls, hasLength(1));
+    now = now.add(const Duration(seconds: 5));
+    await timed.get('/notes', force: true);
+    expect(server.calls, hasLength(2));
+  });
+
+  test('concurrent GETs for the same path share one in-flight request', () async {
+    final started = Completer<void>();
+    final gate = Completer<void>();
+    var calls = 0;
+    final slow = _DelayedServer(() {
+      calls++;
+      if (!started.isCompleted) started.complete();
+      return gate.future;
+    });
+    final client = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: slow);
+    final f1 = client.get('/notes');
+    final f2 = client.get('/notes');
+    await started.future;
+    expect(calls, 1);
+    gate.complete();
+    final results = await Future.wait([f1, f2]);
+    expect(results[0].status, 200);
+    expect(results[1].status, 200);
+    expect(calls, 1);
+  });
+
+  test('failed or offline-fallback GET does not stamp path fresh', () async {
+    var now = DateTime(2026, 12, 8, 12, 0, 0);
+    final failing = ApiClient(
+      sessions: MemSessions('tok'),
+      cacheStore: MemCacheStore(),
+      adapter: _Says(500, '{"error":"boom"}'),
+      clock: () => now,
+    );
+    expect((await failing.get('/notes')).status, 500);
+    expect(failing.isStale('/notes'), isTrue);
+
+    final timed = ApiClient(
+      sessions: MemSessions('tok'),
+      cacheStore: MemCacheStore(),
+      adapter: server,
+      clock: () => now,
+    );
+    await timed.get('/notes');
+    now = now.add(const Duration(seconds: 61));
+    server.down = true;
+    final fallback = await timed.get('/notes');
+    expect((fallback.status, fallback.fromCache), (200, true));
+    expect(timed.isStale('/notes'), isTrue, reason: 'disk fallback must stay stale so recovery retries');
+  });
+
+  test('writes auto-invalidate matching path prefix including query-string keys, and invalidate() clears cross-prefix paths', () async {
+    var now = DateTime(2026, 12, 8, 12, 0, 0);
+    final timed = ApiClient(
+      sessions: MemSessions('tok'),
+      cacheStore: MemCacheStore(),
+      adapter: server,
+      clock: () => now,
+    );
+    await timed.get('/library?limit=30');
+    await timed.get('/library?kind=presentation&limit=30');
+    await timed.get('/prefs');
+    expect(timed.isStale('/library?limit=30'), isFalse);
+    expect(timed.isStale('/library?kind=presentation&limit=30'), isFalse);
+    expect(timed.isStale('/prefs'), isFalse);
+
+    await timed.send('POST', '/library/abc', body: {});
+    expect(timed.isStale('/library?limit=30'), isTrue);
+    expect(timed.isStale('/library?kind=presentation&limit=30'), isTrue);
+    expect(timed.isStale('/prefs'), isFalse);
+
+    timed.invalidate('/prefs');
+    expect(timed.isStale('/prefs'), isTrue);
+  });
+
+  test('clearCache while a GET is in-flight prevents the old response from poisoning _fresh', () async {
+    final started = Completer<void>();
+    final gate = Completer<void>();
+    final slow = _DelayedServer(() {
+      if (!started.isCompleted) started.complete();
+      return gate.future;
+    });
+    final client = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: slow);
+    final inflight = client.get('/notes');
+    await started.future;
+    await client.clearCache();
+    gate.complete();
+    await inflight;
+    expect(client.isStale('/notes'), isTrue, reason: 'pre-signout in-flight response must not populate _fresh');
+  });
+
+  test('invalidate while a GET is in-flight drops dedup and prevents stale response from stamping _fresh', () async {
+    final started = Completer<void>();
+    final gate = Completer<void>();
+    var calls = 0;
+    final slow = _DelayedServer(() {
+      calls++;
+      if (!started.isCompleted) started.complete();
+      return calls == 1 ? gate.future : Future<void>.value();
+    });
+    final client = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: slow);
+    final oldGet = client.get('/notes');
+    await started.future;
+    expect(calls, 1);
+
+    client.invalidate('/notes');
+    // a new GET after invalidation must start a fresh network request rather than joining the pre-write in-flight one
+    final freshGet = await client.get('/notes');
+    expect(freshGet.status, 200);
+    expect(calls, 2);
+
+    // when the pre-write GET finishes later, it must not overwrite _fresh or mark it stale
+    gate.complete();
+    await oldGet;
+    expect(client.isStale('/notes'), isFalse);
+  });
+
+  test('stale GET marks unchanged when JSON matches, clears after invalidate or data change, and skips disk rewrite', () async {
+    var now = DateTime(2026, 12, 8, 12, 0, 0);
+    final store = _CountingCacheStore();
+    final timed = ApiClient(
+      sessions: MemSessions('tok'),
+      cacheStore: store,
+      adapter: server,
+      freshTtl: const Duration(seconds: 60),
+      clock: () => now,
+    );
+    final r1 = await timed.get('/notes');
+    expect((r1.ok, r1.unchanged), (true, false));
+    expect(store.setCalls, 1);
+
+    // after TTL with identical server payload: unchanged is true and disk store is not rewritten
+    now = now.add(const Duration(seconds: 61));
+    final r2 = await timed.get('/notes');
+    expect((r2.ok, r2.unchanged, r2.fromMemory), (true, true, false));
+    expect(store.setCalls, 1, reason: 'identical bytes must skip redundant disk cache writes');
+
+    // after TTL with modified server payload: unchanged is false and disk store updates
+    server.notes = {'belanja': ['susu', 'roti']};
+    now = now.add(const Duration(seconds: 61));
+    final r3 = await timed.get('/notes');
+    expect((r3.ok, r3.unchanged), (true, false));
+    expect(store.setCalls, 2);
+
+    // after invalidate: even identical payload must not report unchanged
+    timed.invalidate('/notes');
+    final r4 = await timed.get('/notes');
+    expect((r4.ok, r4.unchanged), (true, false));
+
+    // force: true must also never report unchanged so explicit refreshes notify listeners
+    final r5 = await timed.get('/notes', force: true);
+    expect((r5.ok, r5.unchanged), (true, false));
+  });
+}
+
+class _DelayedServer implements HttpClientAdapter {
+  _DelayedServer(this._wait);
+  final Future<void> Function() _wait;
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? body, Future<void>? cancel) async {
+    await _wait();
+    return ResponseBody.fromString('{"ok":true}', 200, headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    });
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 class _Refuses implements HttpClientAdapter {
@@ -182,4 +391,14 @@ class _Says implements HttpClientAdapter {
       });
   @override
   void close({bool force = false}) {}
+}
+
+class _CountingCacheStore extends MemCacheStore {
+  int setCalls = 0;
+
+  @override
+  Future<void> set(CacheResponse response) {
+    setCalls++;
+    return super.set(response);
+  }
 }

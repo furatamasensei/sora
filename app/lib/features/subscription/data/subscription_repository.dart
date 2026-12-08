@@ -241,9 +241,19 @@ class SubscriptionRepository {
   /// The last provider options read (settings/profile): the credits page opens with its packs at once.
   final lastPayments = ValueNotifier<PaymentOptions?>(null);
 
+  /// Last quota from memory or disk cache without network I/O; null when never fetched yet.
+  Future<Quota?> cachedQuota() async {
+    if (last.value != null) return last.value;
+    final r = await _api.get('/quota', cachedOnly: true);
+    final q = r.ok && r.data is Map ? Quota.fromJson(r.data! as Map) : null;
+    if (q != null) last.value = q;
+    return q;
+  }
+
   /// The account's quota row; null when the server could not be reached and nothing was cached.
-  Future<Quota?> quota() async {
-    final r = await _api.get('/quota');
+  Future<Quota?> quota({bool force = false}) async {
+    final r = await _api.get('/quota', force: force);
+    if ((r.fromMemory || r.unchanged) && last.value != null) return last.value;
     final q = r.ok && r.data is Map ? Quota.fromJson(r.data! as Map) : null;
     if (q != null) last.value = q;
     return q;
@@ -279,8 +289,9 @@ class SubscriptionRepository {
   }
 
   /// Provider availability, prices and credit packs; null when the server could not be reached.
-  Future<PaymentOptions?> payments() async {
-    final r = await _api.get('/payments');
+  Future<PaymentOptions?> payments({bool force = false}) async {
+    final r = await _api.get('/payments', force: force);
+    if ((r.fromMemory || r.unchanged) && lastPayments.value != null) return lastPayments.value;
     final p = r.ok && r.data is Map ? PaymentOptions.fromJson(r.data! as Map) : null;
     if (p != null) lastPayments.value = p;
     return p;
@@ -293,7 +304,13 @@ class SubscriptionRepository {
   /// Hands a Play purchase to the server, which checks it with Google; the new quota row when it is good.
   Future<Quota> verify(String purchaseToken, String productId) async {
     final r = await _api.send('POST', '/subscription', body: {'purchase_token': purchaseToken, 'product_id': productId});
-    if (r.ok && r.data is Map) return Quota.fromJson(r.data! as Map);
+    if (r.ok && r.data is Map) {
+      _api.invalidate('/quota');
+      _api.invalidate('/payments');
+      final q = Quota.fromJson(r.data! as Map);
+      last.value = q;
+      return q;
+    }
     throw SubscriptionError(r);
   }
 
@@ -319,7 +336,7 @@ class SubscriptionRepository {
 
   /// One credit order's status; null when the server could not be reached.
   Future<CreditStatus?> credit(String id) async {
-    final r = await _api.get('/payments/credits/$id');
+    final r = await _api.get('/payments/credits/$id', force: true);
     return r.ok && r.data is Map ? CreditStatus.fromJson(r.data! as Map) : null;
   }
 
@@ -327,5 +344,13 @@ class SubscriptionRepository {
   Future<void> cancel() async {
     final r = await _api.send('POST', '/payments/cancel');
     if (!r.ok) throw SubscriptionError(r);
+    _api.invalidate('/quota');
+    _api.invalidate('/payments');
+  }
+
+  /// Clears in-memory subscription state on sign-out so the next account never sees it.
+  void forget() {
+    last.value = null;
+    lastPayments.value = null;
   }
 }

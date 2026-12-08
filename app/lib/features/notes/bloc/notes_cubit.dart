@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
+import '../../../core/watch_changes.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/memo.dart';
 import '../data/notes_repository.dart';
@@ -94,9 +97,12 @@ class NotesCubit extends Cubit<NotesState> {
   NotesCubit(this._repo, {DateTime Function()? clock, AppLocalizations? l10n})
     : _clock = clock ?? DateTime.now,
       _l10n = l10n ?? lookupAppLocalizations(const Locale('id')),
-      super(_repo.snapshot == null ? const NotesState() : NotesState(memos: _repo.snapshot!, status: LoadStatus.ready));
+      super(_repo.snapshot == null ? const NotesState() : NotesState(memos: _repo.snapshot!, status: LoadStatus.ready)) {
+    _changesSub = watchChanges(() => _repo.changes, _syncFromSnapshot);
+  }
   final NotesRepository _repo;
   final DateTime Function() _clock;
+  StreamSubscription<void>? _changesSub;
 
   /// The user's texts for the messages this page shows; Indonesian when not given (tests).
   final AppLocalizations _l10n;
@@ -104,16 +110,33 @@ class NotesCubit extends Cubit<NotesState> {
   // The Indonesian text the default (id) catalogue gives, kept for the tests' plain cubits.
   static String get saveFailed => lookupAppLocalizations(const Locale('id')).notesSaveFailed;
 
-  Future<void> load() async {
-    final cached = await _repo.cached();
-    if (cached != null && !isClosed) emit(state.copyWith(memos: cached, status: LoadStatus.ready, stale: true));
-    final fresh = await _repo.fetch();
+  void _syncFromSnapshot() {
+    if (isClosed) return;
+    final snap = _repo.snapshot;
+    if (snap == null) return;
+    emit(state.copyWith(memos: snap, status: LoadStatus.ready, stale: false));
+  }
+
+  Future<void> load({bool force = false}) async {
+    Memos? cached;
+    if (!force && state.status != LoadStatus.ready) {
+      cached = await _repo.cached();
+      if (cached != null && !isClosed) emit(state.copyWith(memos: cached, status: LoadStatus.ready, stale: true));
+    }
+    final fresh = await (force ? _repo.fetch(force: true) : _repo.fetch());
     if (isClosed) return;
     if (fresh == null) {
-      emit(state.copyWith(status: cached == null ? LoadStatus.failed : LoadStatus.ready, stale: cached != null));
+      final hasData = cached != null || state.status == LoadStatus.ready;
+      emit(state.copyWith(status: hasData ? LoadStatus.ready : LoadStatus.failed, stale: hasData));
     } else {
       emit(state.copyWith(memos: fresh.memos, status: LoadStatus.ready, stale: fresh.stale));
     }
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
   }
 
   /// A new note's id, unique across devices: the time in milliseconds.

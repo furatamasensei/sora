@@ -65,13 +65,19 @@ class Services {
     required AppUpdater? updater,
     required Analytics analytics,
   }) {
+    final events = chatTransport.events.map((e) => (kind: e.kind, text: e.text));
     final calendar = CalendarRepository(api: api, google: google);
     final integrations = IntegrationsRepository(api: api, google: google);
     final connectors = ConnectorsRepository(api);
     final settings = SettingsSyncRepository(api);
-    final todo = TodoRepository(api)..followSora(chatTransport.events.map((e) => (kind: e.kind, text: e.text)));
-    final agenda = AgendaRepository(api)..followSora(chatTransport.events.map((e) => (kind: e.kind, text: e.text)));
-    final finance = FinanceRepository(api)..followSora(chatTransport.events.map((e) => (kind: e.kind, text: e.text)));
+    final todo = TodoRepository(api)..followSora(events);
+    final agenda = AgendaRepository(api)..followSora(events);
+    final finance = FinanceRepository(api)..followSora(events);
+    final notes = NotesRepository(api)..followSora(events);
+    final automations = AutomationsRepository(api)..followSora(events);
+    final library = LibraryRepository(api)..followSora(events);
+    final memory = MemoryRepository(api)..followSora(events);
+    final sessionsRepo = SessionsRepository(api)..followSora(events);
     final subscription = SubscriptionRepository(api, sessions);
     return Services._(
       api: api,
@@ -80,16 +86,16 @@ class Services {
       integrations: integrations,
       connectors: connectors,
       settings: settings,
-      automations: AutomationsRepository(api),
+      automations: automations,
       todo: todo,
       agenda: agenda,
-      notes: NotesRepository(api),
-      library: LibraryRepository(api),
-      memory: MemoryRepository(api),
+      notes: notes,
+      library: library,
+      memory: memory,
       finance: finance,
       referral: ReferralRepository(api),
       byok: ByokRepository(api, subscription: subscription),
-      sessions: SessionsRepository(api),
+      sessions: sessionsRepo,
       sheets: SheetRepository(api),
       engine: engine,
       subscription: subscription,

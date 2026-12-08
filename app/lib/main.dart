@@ -11,6 +11,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app/app.dart';
+import 'core/network/debug_http.dart';
 import 'core/widgets/debug_panel.dart';
 import 'app/services.dart';
 import 'core/config.dart';
@@ -20,6 +21,7 @@ import 'features/assistant/card/assist_card.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   captureDebugPrint();
+  installDebugHttpLogging();
   // Analytics starts now and Sentry alongside it (they were awaited one after the other before the first frame, 1.7 s
   // cold start); the services wait for analytics inside Sentry's runner, so a failure there is reported too.
   final analytics = Platform.isAndroid ? Firebase.initializeApp() : Future<void>.value();

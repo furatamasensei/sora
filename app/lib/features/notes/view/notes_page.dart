@@ -290,7 +290,7 @@ class _NotesViewState extends State<_NotesView> {
             ],
           ),
           body: RefreshIndicator(
-            onRefresh: _cubit.load,
+            onRefresh: () => _cubit.load(force: true),
             child: Readable(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),

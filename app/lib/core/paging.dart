@@ -52,13 +52,44 @@ class Paged<T> extends ChangeNotifier {
     _notify();
   }
 
+  /// Replaces the visible list from a fresh first-page snapshot (preserving pagination cursor and state).
+  /// Skips notifying listeners when items, cursor, and status are identical to avoid redundant list rebuilds.
+  void replace(CursorPage<T> page) {
+    final next = <T>[];
+    final seen = <Object?>{};
+    for (final row in page.items) {
+      if (seen.add(_keyOf(row))) next.add(row);
+    }
+    final nextHasMore = page.next != null;
+    if (!_failed && _cursor == page.next && _hasMore == nextHasMore && _items.length == next.length) {
+      var same = true;
+      for (var i = 0; i < _items.length; i++) {
+        if (_items[i] != next[i]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return;
+    }
+    _items
+      ..clear()
+      ..addAll(next);
+    _seen
+      ..clear()
+      ..addAll(seen);
+    _cursor = page.next;
+    _hasMore = nextHasMore;
+    _failed = false;
+    _notify();
+  }
+
   /// Reads the first page again, replacing the rows only once it arrives (pull-to-refresh, and the drawer opening).
-  Future<void> refresh() async {
+  Future<void> refresh({Future<CursorPage<T>?> Function()? loader}) async {
     if (_loading) return;
     _loading = true;
     _failed = false;
     _notify();
-    final page = await _fetch(null);
+    final page = await (loader != null ? loader() : _fetch(null));
     _loading = false;
     if (page == null) {
       _failed = _items.isEmpty; // rows already known stay; the footer only complains when there are none

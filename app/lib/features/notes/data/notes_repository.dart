@@ -16,6 +16,10 @@ class NotesRepository {
   final NoteImages _pending;
   final Duration Function(int attempt) _retryAfter;
   Memos? _memory;
+  final _changes = StreamController<void>.broadcast();
+
+  /// Emits whenever notes change from a fetch, local save, or Sora event.
+  Stream<void> get changes => _changes.stream;
 
   /// The notes known in memory, for a page's first frame; null before anything is known.
   Memos? get snapshot => _memory == null ? null : {..._memory!};
@@ -26,11 +30,15 @@ class NotesRepository {
     return r.ok ? _parse(r.data) : null;
   }
 
-  Future<({Memos memos, bool stale})?> fetch() async {
-    final r = await _api.get('/memos');
+  Future<({Memos memos, bool stale})?> fetch({bool force = false}) async {
+    final r = await _api.get('/memos', force: force);
     if (!r.ok) return null;
+    if ((r.fromMemory || r.unchanged) && _memory != null) return (memos: {..._memory!}, stale: false);
     final m = _parse(r.data);
-    if (!r.fromCache) _memory = m;
+    if (!r.fromCache) {
+      _memory = m;
+      _changes.add(null);
+    }
     return (memos: {...m}, stale: r.fromCache);
   }
 
@@ -59,6 +67,7 @@ class NotesRepository {
         before[e.key]!.difference(_stored(e.value)).forEach(discard);
       }
       _memory = m;
+      _changes.add(null);
     }
     return ok;
   }
@@ -66,6 +75,23 @@ class NotesRepository {
   static Set<String> _stored(Memo? m) => m == null ? {} : {...noteImages(m.body).where((s) => s.startsWith('att:'))};
 
   void forget() => _memory = null;
+
+  /// Refreshes notes after Sora finishes writing a note through chat tools.
+  StreamSubscription<void> followSora(Stream<({String kind, String text})> events) {
+    var pending = false;
+    return events.listen((e) {
+      if (e.kind == 'tool' && e.text.contains('catatan')) {
+        pending = true;
+      } else if ((e.kind == 'changed' && (e.text == 'notes' || e.text == 'memos')) ||
+          (e.kind == 'tool_result' && e.text.contains('catatan'))) {
+        pending = false;
+        unawaited(fetch(force: true));
+      } else if (e.kind == 'done' && pending) {
+        pending = false;
+        unawaited(fetch(force: true));
+      }
+    });
+  }
 
   static Memos _parse(Object? data) => data is Map ? {for (final e in data.entries) '${e.key}': Memo.fromJson(e.value)} : {};
 

@@ -150,16 +150,31 @@ String _prefix(Map<String, dynamic>? attrs, int number, {required bool markdown}
   _ => '',
 };
 
+final _plainCache = <String, String>{};
+final _spanCache = <(String, int), TextSpan>{};
+const _maxMarkdownCache = 256;
+
 /// The markdown as plain text, without its marks (a card's heading).
-String markdownToPlain(String body) =>
-    [for (final (line, _) in _lines(markdownToDelta(body))) if (_imageOf(line) == null) line.toList().map((o) => o.data).join()].join('\n');
+String markdownToPlain(String body) {
+  final hit = _plainCache[body];
+  if (hit != null) return hit;
+  final out = [
+    for (final (line, _) in _lines(markdownToDelta(body)))
+      if (_imageOf(line) == null) line.toList().map((o) => o.data).join(),
+  ].join('\n');
+  if (_plainCache.length >= _maxMarkdownCache) _plainCache.clear();
+  return _plainCache[body] = out;
+}
 
 /// The markdown as it looks in the editor, for a card's preview: headings bold, lists with their bullet or box,
 /// bold, italic, strikethrough, code and links.
 TextSpan markdownToSpan(String body, {required Color link}) {
+  final key = (body, link.toARGB32());
+  final hit = _spanCache[key];
+  if (hit != null) return hit;
   var number = 0;
   final lines = [for (final l in _lines(markdownToDelta(body))) if (_imageOf(l.$1) == null) l];
-  return TextSpan(
+  final span = TextSpan(
     children: [
       for (final (i, (line, attrs)) in lines.indexed) ...[
         if (i > 0) const TextSpan(text: '\n'),
@@ -185,4 +200,6 @@ TextSpan markdownToSpan(String body, {required Color link}) {
       ],
     ],
   );
+  if (_spanCache.length >= _maxMarkdownCache) _spanCache.clear();
+  return _spanCache[key] = span;
 }

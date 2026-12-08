@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
+import '../../../core/watch_changes.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/categories.dart';
 import '../data/debt.dart';
@@ -86,8 +87,27 @@ class FinanceCubit extends Cubit<FinanceState> {
          ),
        ) {
     emit(state.copyWith(data: _with(_repo.snapshot ?? const FinData())));
+    _changesSub = watchChanges(() => _repo.changes, _syncFromSnapshot);
   }
   final FinanceRepository _repo;
+  StreamSubscription<void>? _changesSub;
+
+  void _syncFromSnapshot() {
+    if (isClosed) return;
+    final snap = _repo.snapshot;
+    if (snap == null) return;
+    final mine = {
+      for (final id in _unsent)
+        if (state.data.txns[id] != null) id: state.data.txns[id]!,
+    };
+    emit(state.copyWith(data: _with(snap.copyWith(txns: {...snap.txns, ...mine})), status: LoadStatus.ready));
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
+  }
   final DateTime Function() _clock;
 
   /// The user's texts and money format for the messages this page shows; Indonesian when not given (tests).
@@ -132,10 +152,13 @@ class FinanceCubit extends Cubit<FinanceState> {
   String get today => _ymd(_clock());
   static String _ymd(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 
-  Future<void> load() async {
-    final cached = await _repo.cached();
-    if (cached != null && !isClosed) emit(state.copyWith(data: _with(cached), status: LoadStatus.ready));
-    final fresh = await _repo.fetch();
+  Future<void> load({bool force = false}) async {
+    FinData? cached;
+    if (!force && state.status != LoadStatus.ready) {
+      cached = await _repo.cached();
+      if (cached != null && !isClosed) emit(state.copyWith(data: _with(cached), status: LoadStatus.ready));
+    }
+    final fresh = await (force ? _repo.fetch(force: true) : _repo.fetch());
     if (isClosed) return;
     // records still waiting to be sent stay on screen over what the server knows
     final mine = {

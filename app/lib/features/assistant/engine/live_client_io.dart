@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'package:sora/core/debug_log.dart';
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/features/assistant/data/live_token.dart';
 
@@ -85,18 +86,26 @@ class _Session {
         debugPrint('voice ticket refused: $why');
         return _fail('unavailable');
       }
+      debugLog('ws', '→ connect $_endpoint');
       final ws = _ws = WebSocketChannel.connect(
         Uri.parse(
           '$_endpoint?access_token=${Uri.encodeQueryComponent(ticket.token)}',
         ),
       );
       await ws.ready;
+      debugLog('ws', '← connected $_endpoint');
       if (_disposed) return;
       ws.sink.add(setupMsg(ticket.model));
       ws.stream.listen(
         _message,
-        onError: (Object e) => _fail('$e'),
-        onDone: () => _fail('closed'),
+        onError: (Object e) {
+          debugLog('ws', '✗ $_endpoint ${debugShort(e)}');
+          _fail('$e');
+        },
+        onDone: () {
+          debugLog('ws', '← closed $_endpoint');
+          _fail('closed');
+        },
       );
       final frames = await _mic.open();
       if (_disposed) return;

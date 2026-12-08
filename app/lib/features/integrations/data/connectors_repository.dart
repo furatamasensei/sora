@@ -1,5 +1,7 @@
 // The MCP connectors an account can connect (specs/029): catalog apps and the owner's own servers. The server keeps
 // tokens, tools and every call; the app only lists them, connects, adds and disconnects.
+import 'dart:async';
+
 import '../../../core/network/api_client.dart';
 
 /// Where one connector stands, as GET /connectors reports it.
@@ -54,6 +56,24 @@ class Connector {
   /// How many tools the connector offers; 0 when not connected.
   final int tools;
   final DateTime? connectedAt;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Connector &&
+          id == other.id &&
+          name == other.name &&
+          group == other.group &&
+          icon == other.icon &&
+          custom == other.custom &&
+          url == other.url &&
+          account == other.account &&
+          state == other.state &&
+          tools == other.tools &&
+          connectedAt == other.connectedAt;
+
+  @override
+  int get hashCode => Object.hash(id, name, group, icon, custom, url, account, state, tools, connectedAt);
 }
 
 /// One tool of GET /connectors/{id}; read-only ones run without asking, the rest go through a plan.
@@ -121,6 +141,10 @@ class ConnectorsRepository implements ConnectorsSource {
 
   List<Connector>? _memory;
   final _details = <String, ConnectorDetail>{};
+  final _changes = StreamController<void>.broadcast();
+
+  /// Emits whenever the connector list updates from a network fetch.
+  Stream<void> get changes => _changes.stream;
 
   /// One connector's page as known now (prefetched, or its last load), for the page's first frame; null before any.
   ConnectorDetail? detailSnapshot(String id) => _details[id];
@@ -129,8 +153,9 @@ class ConnectorsRepository implements ConnectorsSource {
   List<Connector>? get snapshot => _memory;
 
   @override
-  Future<List<Connector>> list({bool cachedOnly = false}) async {
-    final r = await _api.get('/connectors', cachedOnly: cachedOnly);
+  Future<List<Connector>> list({bool cachedOnly = false, bool force = false}) async {
+    final r = await _api.get('/connectors', cachedOnly: cachedOnly, force: force);
+    if ((r.fromMemory || r.unchanged) && _memory != null) return _memory!;
     _check(r);
     final rows = r.data is Map ? (r.data as Map)['connectors'] : null;
     if (rows is! List) throw const ConnectorsException('unreachable');
@@ -138,7 +163,10 @@ class ConnectorsRepository implements ConnectorsSource {
       for (final row in rows)
         if (row is Map<String, dynamic>) Connector.fromJson(row),
     ];
-    if (!r.fromCache || _memory == null) _memory = items;
+    if (!r.fromCache || _memory == null) {
+      _memory = items;
+      if (!cachedOnly && !r.fromCache) _changes.add(null);
+    }
     return items;
   }
 
@@ -162,8 +190,9 @@ class ConnectorsRepository implements ConnectorsSource {
   }
 
   @override
-  Future<ConnectorDetail> detail(String id, {bool cachedOnly = false}) async {
-    final r = await _api.get('/connectors/${Uri.encodeComponent(id)}', cachedOnly: cachedOnly);
+  Future<ConnectorDetail> detail(String id, {bool cachedOnly = false, bool force = false}) async {
+    final r = await _api.get('/connectors/${Uri.encodeComponent(id)}', cachedOnly: cachedOnly, force: force);
+    if ((r.fromMemory || r.unchanged) && _details.containsKey(id)) return _details[id]!;
     _check(r);
     final data = r.data;
     if (data is! Map<String, dynamic>) throw const ConnectorsException('unreachable');

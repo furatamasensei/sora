@@ -14,10 +14,16 @@ import 'pinning_platform.dart';
 
 /// A server reply: `status` 0 means it never arrived (offline, timeout).
 class ApiResponse {
-  const ApiResponse(this.status, this.data, {this.fromCache = false});
+  const ApiResponse(this.status, this.data, {this.fromCache = false, this.fromMemory = false, this.unchanged = false});
   final int status;
   final Object? data;
   final bool fromCache;
+
+  /// True when served directly from the in-memory freshness cache (within TTL, zero network I/O).
+  final bool fromMemory;
+
+  /// True when a fresh network reply matched the previously cached JSON payload byte-for-byte.
+  final bool unchanged;
 
   bool get ok => status >= 200 && status < 300;
 
@@ -28,10 +34,17 @@ class ApiResponse {
 }
 
 class ApiClient {
-  ApiClient({required this._sessions, required CacheStore cacheStore, HttpClientAdapter? adapter, String baseUrl = sorarinServer})
-    : _store = cacheStore,
-      _baseUrl = baseUrl,
-      _dio = Dio(
+  ApiClient({
+    required this._sessions,
+    required CacheStore cacheStore,
+    HttpClientAdapter? adapter,
+    String baseUrl = sorarinServer,
+    this.freshTtl = const Duration(seconds: 60),
+    DateTime Function()? clock,
+  }) : _store = _SkipUnchangedCacheStore(cacheStore),
+       _baseUrl = baseUrl,
+       _clock = clock ?? DateTime.now,
+       _dio = Dio(
         BaseOptions(
           baseUrl: baseUrl,
           connectTimeout: const Duration(seconds: 20),
@@ -48,7 +61,7 @@ class ApiClient {
       _dio.httpClientAdapter = pinned;
     }
     _cache = CacheOptions(
-      store: cacheStore,
+      store: _store,
       // the server sends no cache headers: keep every good GET, use it when the network fails
       policy: CachePolicy.refreshForceCache,
       hitCacheOnNetworkFailure: true,
@@ -105,8 +118,47 @@ class ApiClient {
     return r;
   }
   final String _baseUrl;
+  final Duration freshTtl;
+  final DateTime Function() _clock;
   final Dio _dio;
   late final CacheOptions _cache;
+  final Map<String, ({ApiResponse response, DateTime at})> _fresh = {};
+  final Map<String, String> _lastJson = {};
+  final Map<String, Future<ApiResponse>> _inFlight = {};
+  final Map<String, int> _invalidatedAt = {};
+  int _epoch = 0;
+  int _seq = 0;
+
+  /// Whether [path] has no fresh in-memory copy (missing or older than [freshTtl]).
+  bool isStale(String path) {
+    final hit = _fresh[path];
+    return hit == null || _clock().difference(hit.at) >= freshTtl;
+  }
+
+  static bool _matchesPrefix(String key, String prefix) =>
+      key == prefix || key.startsWith('$prefix/') || key.startsWith('$prefix?');
+
+  bool _wasInvalidatedSince(String path, int since) {
+    for (final e in _invalidatedAt.entries) {
+      if (e.value > since && _matchesPrefix(path, e.key)) return true;
+    }
+    return false;
+  }
+
+  /// Drops fresh and in-flight entries for [pathPrefix] (exact match, sub-paths, or query-string variants).
+  void invalidate(String pathPrefix) {
+    final clean = pathPrefix.split('?').first;
+    _invalidatedAt[clean] = ++_seq;
+    _fresh.removeWhere((k, _) => _matchesPrefix(k, clean));
+    _lastJson.removeWhere((k, _) => _matchesPrefix(k, clean));
+    _inFlight.removeWhere((k, _) => _matchesPrefix(k, clean));
+  }
+
+  static String _prefixOf(String path) {
+    final clean = path.split('?').first;
+    final parts = clean.split('/').where((s) => s.isNotEmpty).toList();
+    return parts.isEmpty ? clean : '/${parts.first}';
+  }
 
   Future<Map<String, String>?> _auth() async {
     final t = await _sessions.read();
@@ -114,14 +166,61 @@ class ApiClient {
   }
 
   /// A signed-in GET, cached. With `cachedOnly`, only the cached copy (status 0 when there is none).
-  Future<ApiResponse> get(String path, {bool cachedOnly = false}) async {
-    if (cachedOnly) return _cached(path);
+  /// Within [freshTtl], returns the fresh in-memory copy without hitting the network unless `force` is true.
+  Future<ApiResponse> get(String path, {bool cachedOnly = false, bool force = false}) async {
+    if (cachedOnly) {
+      final hit = _fresh[path];
+      if (hit != null) {
+        debugLog('api', 'GET $path → ${hit.response.status} (cache-only)');
+        return ApiResponse(hit.response.status, hit.response.data, fromCache: true);
+      }
+      return _cached(path);
+    }
+    if (!force && !isStale(path)) {
+      final hit = _fresh[path]!;
+      debugLog('api', 'GET $path → ${hit.response.status} (fresh)');
+      return ApiResponse(hit.response.status, hit.response.data, fromMemory: true);
+    }
+    if (!force) {
+      final pending = _inFlight[path];
+      if (pending != null) return pending;
+    }
+    if (force) _invalidatedAt[path.split('?').first] = ++_seq;
+    final future = _fetchGet(path, epoch: _epoch, started: ++_seq, force: force);
+    if (!force) _inFlight[path] = future;
+    try {
+      return await future;
+    } finally {
+      if (!force && identical(_inFlight[path], future)) _inFlight.remove(path);
+    }
+  }
+
+  Future<ApiResponse> _fetchGet(String path, {required int epoch, required int started, required bool force}) async {
     final auth = await _auth();
-    if (auth == null) return const ApiResponse(401, null);
+    if (auth == null) {
+      debugLog('api', 'GET $path → 401 (no session)');
+      return const ApiResponse(401, null);
+    }
     try {
       final r = await _dio.get<Object?>(path, options: _cache.toOptions().copyWith(headers: auth));
       final fromCache = r.extra[extraFromNetworkKey] == false;
-      return _seen(ApiResponse(r.statusCode ?? 0, r.data, fromCache: fromCache));
+      final res = _seen(ApiResponse(r.statusCode ?? 0, r.data, fromCache: fromCache));
+      if (res.ok && !res.fromCache && epoch == _epoch && !_wasInvalidatedSince(path, started)) {
+        String? encoded;
+        try {
+          encoded = jsonEncode(res.data);
+        } catch (_) {}
+        final same = encoded != null && _lastJson[path] == encoded;
+        if (encoded != null) {
+          if (!_lastJson.containsKey(path) && _lastJson.length >= 64) {
+            _lastJson.remove(_lastJson.keys.first);
+          }
+          _lastJson[path] = encoded;
+        }
+        _fresh[path] = (response: res, at: _clock());
+        if (same && !force) return ApiResponse(res.status, res.data, unchanged: true);
+      }
+      return res;
     } on DioException catch (e) {
       debugPrint('GET $path gagal: ${e.type} ${e.error}'); // l10n-ignore: log line; a TLS failure otherwise reads as "offline"
       return const ApiResponse(0, null);
@@ -138,7 +237,9 @@ class ApiClient {
       ...auth,
       'X-Timezone-Offset': '${DateTime.now().timeZoneOffset.inSeconds}',
     };
-    return _seen(await _request(method, path, body: body, headers: headers, receiveTimeout: receiveTimeout, plain: plain));
+    final res = _seen(await _request(method, path, body: body, headers: headers, receiveTimeout: receiveTimeout, plain: plain));
+    if (res.ok) invalidate(_prefixOf(path));
+    return res;
   }
 
   /// A signed-in multipart upload (`POST`): [fields] plus one `file` part. The speech proxy takes the WAV this way.
@@ -182,7 +283,9 @@ class ApiClient {
     final auth = await _auth();
     if (auth == null) return const ApiResponse(401, null);
     final headers = {...auth, 'content-type': mime, 'x-name': Uri.encodeComponent(name), 'content-length': '${bytes.length}'};
-    return _seen(await _request('POST', path, body: Stream.value(bytes), headers: headers));
+    final res = _seen(await _request('POST', path, body: Stream.value(bytes), headers: headers));
+    if (res.ok) invalidate(_prefixOf(path));
+    return res;
   }
 
   /// A signed-in download of raw bytes, never cached: (status, bytes); status 0 = no network.
@@ -229,8 +332,12 @@ class ApiClient {
     final key = CacheOptions.defaultCacheKeyBuilder(url: Uri.parse('$_baseUrl$path'));
     final hit = await _store.get(key);
     final content = hit?.content;
-    if (hit == null || content == null) return const ApiResponse(0, null);
+    if (hit == null || content == null) {
+      debugLog('api', 'GET $path → miss (cache-only)');
+      return const ApiResponse(0, null);
+    }
     try {
+      debugLog('api', 'GET $path → ${hit.statusCode} (cache-only)');
       return ApiResponse(hit.statusCode, jsonDecode(utf8.decode(content)), fromCache: true);
     } catch (_) {
       return const ApiResponse(0, null);
@@ -238,5 +345,84 @@ class ApiClient {
   }
 
   /// Forgets every cached reply (signing out: the next account must not see this one's data).
-  Future<void> clearCache() => _store.clean();
+  Future<void> clearCache() {
+    _epoch++;
+    _fresh.clear();
+    _lastJson.clear();
+    _inFlight.clear();
+    _invalidatedAt.clear();
+    return _store.clean();
+  }
+}
+
+/// Skips redundant disk writes (`FileCacheStore` temp write + fsync) when a fresh response has identical bytes to what
+/// is already persisted (re-writes after 1 day so offline `maxStale` stays current).
+class _SkipUnchangedCacheStore extends CacheStore {
+  _SkipUnchangedCacheStore(this._inner);
+  final CacheStore _inner;
+  final Map<String, ({int status, List<int> content, DateTime at})> _written = {};
+
+  void _remember(String key, ({int status, List<int> content, DateTime at}) entry) {
+    if (!_written.containsKey(key) && _written.length >= 64) {
+      _written.remove(_written.keys.first);
+    }
+    _written[key] = entry;
+  }
+
+  @override
+  Future<bool> exists(String key) => _inner.exists(key);
+
+  @override
+  Future<CacheResponse?> get(String key) async {
+    final hit = await _inner.get(key);
+    if (hit != null && hit.content != null) {
+      _remember(key, (status: hit.statusCode, content: hit.content!, at: hit.responseDate));
+    }
+    return hit;
+  }
+
+  @override
+  Future<List<CacheResponse>> getFromPath(RegExp pathPattern, {Map<String, String?>? queryParams}) =>
+      _inner.getFromPath(pathPattern, queryParams: queryParams);
+
+  @override
+  Future<void> set(CacheResponse response) async {
+    final prev = _written[response.key];
+    final bytes = response.content;
+    if (prev != null &&
+        bytes != null &&
+        prev.status == response.statusCode &&
+        listEquals(prev.content, bytes) &&
+        response.responseDate.difference(prev.at) < const Duration(days: 1)) {
+      return;
+    }
+    if (bytes != null) {
+      _remember(response.key, (status: response.statusCode, content: bytes, at: response.responseDate));
+    }
+    await _inner.set(response);
+  }
+
+  @override
+  Future<void> delete(String key, {bool staleOnly = false}) {
+    if (!staleOnly) _written.remove(key);
+    return _inner.delete(key, staleOnly: staleOnly);
+  }
+
+  @override
+  Future<void> deleteFromPath(RegExp pathPattern, {Map<String, String?>? queryParams}) {
+    _written.clear();
+    return _inner.deleteFromPath(pathPattern, queryParams: queryParams);
+  }
+
+  @override
+  Future<void> clean({CachePriority priorityOrBelow = CachePriority.high, bool staleOnly = false}) {
+    if (!staleOnly) _written.clear();
+    return _inner.clean(priorityOrBelow: priorityOrBelow, staleOnly: staleOnly);
+  }
+
+  @override
+  Future<void> close() {
+    _written.clear();
+    return _inner.close();
+  }
 }
