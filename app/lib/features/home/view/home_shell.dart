@@ -1,5 +1,7 @@
 // The signed-in app's frame. Expanded width: the menu is a panel beside whichever page is open. Narrower: just the
 // page (home has its swipe drawer). It also holds what home and the panel share: the chat's cubit.
+import 'dart:async';
+
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,17 +31,23 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   // the panel never closes; the session list still wants a controller to listen to
   final _drawer = AdvancedDrawerController();
+  Timer? _refreshTimer;
 
   @override
   void didUpdateWidget(covariant HomeShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.location != widget.location) {
-      context.read<AppCubit>().refreshForLocation(widget.location);
+      _refreshTimer?.cancel();
+      final loc = widget.location;
+      _refreshTimer = Timer(const Duration(milliseconds: 120), () {
+        if (mounted) context.read<AppCubit>().refreshForLocation(loc);
+      });
     }
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _drawer.dispose();
     super.dispose();
   }

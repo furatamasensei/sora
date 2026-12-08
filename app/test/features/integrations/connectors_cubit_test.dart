@@ -315,5 +315,38 @@ void main() {
       expect(source.listCalls, 1);
       expect(c.state.item('notion')!.state, ConnectorState.connected);
     });
+
+    test('resumed respects TTL on normal focus changes and forces once after an OAuth browser flow', () async {
+      final server = _Server()..rows = {'connectors': [row('notion', state: 'available')]};
+      final repo = ConnectorsRepository(ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server));
+      final c = ConnectorsCubit(
+        repo,
+        pollEvery: const Duration(milliseconds: 5),
+        pollFor: const Duration(milliseconds: 15),
+        open: (_) async => true,
+      );
+      addTearDown(c.close);
+
+      await c.load();
+      expect(server.calls.where((s) => s == 'GET /connectors'), hasLength(1));
+
+      // normal alt-tab within TTL: no extra network call
+      c.resumed();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(server.calls.where((s) => s == 'GET /connectors'), hasLength(1));
+
+      // after OAuth browser flow times out, first resumed() forces a network check, second respects TTL again
+      await c.connect('notion');
+      final beforeResume = server.calls.where((s) => s == 'GET /connectors').length;
+      server.rows = {'connectors': [row('notion', state: 'connected')]};
+      c.resumed();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(server.calls.where((s) => s == 'GET /connectors').length, beforeResume + 1);
+      expect(c.state.item('notion')!.state, ConnectorState.connected);
+
+      c.resumed();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(server.calls.where((s) => s == 'GET /connectors').length, beforeResume + 1);
+    });
   });
 }

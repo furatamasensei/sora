@@ -113,7 +113,11 @@ class AppCubit extends Cubit<AppState> {
     this._analytics = const NoAnalytics(),
     this._onboarding = const PrefsOnboardingFlag(),
     this.syncHold = const Duration(milliseconds: 900),
-  }) : super(const AppState());
+    this.refreshStagger = const Duration(milliseconds: 150),
+    this.refreshCooldown = const Duration(seconds: 30),
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now,
+       super(const AppState());
 
   final AuthRepository _auth;
   final SettingsSyncRepository _settings;
@@ -137,7 +141,23 @@ class AppCubit extends Cubit<AppState> {
 
   /// How long the sync screen stays at least: applying the account is often instant, a blink reads as a glitch.
   final Duration syncHold;
+
+  /// Gap between background refresh batches on resume (avoids a 16-request burst on Windows alt-tab).
+  final Duration refreshStagger;
+
+  /// Minimum interval between resume refreshes so repeated alt-tabs stay silent.
+  final Duration refreshCooldown;
+  final DateTime Function() _clock;
+  DateTime? _lastRefreshStale;
+  final List<Timer> _refreshTimers = [];
   Map<String, Object?>? _synced;
+
+  void _cancelRefreshTimers() {
+    for (final t in _refreshTimers) {
+      t.cancel();
+    }
+    _refreshTimers.clear();
+  }
 
   Future<void> start() async {
     // before the engine starts, so this device's model goes into its config
@@ -259,24 +279,59 @@ class AppCubit extends Cubit<AppState> {
   }
 
   /// Silently refreshes repositories whose cached GETs are older than the freshness TTL (called on app resume).
+  /// Throttled by [refreshCooldown] and staggered in small batches to prevent a burst on desktop focus changes.
   void refreshStale() {
     if (isClosed || state.phase != AppPhase.ready) return;
-    unawaited(_todo.fetch());
-    unawaited(_automations?.load() ?? Future.value(null));
-    unawaited(_agenda?.fetch() ?? Future.value(null));
-    unawaited(_notes.fetch());
-    unawaited(_library?.page() ?? Future.value(null));
-    unawaited(_library?.decks() ?? Future.value(null));
-    unawaited(_memory?.fetch() ?? Future.value(null));
-    unawaited(_byok?.fetch() ?? Future.value(null));
-    unawaited(_finance?.fetch() ?? Future.value(null));
-    unawaited(_integrations?.load() ?? Future.value(null));
-    unawaited(_connectors?.list().catchError((_) => const <Connector>[]) ?? Future.value(null));
-    unawaited(_calendar?.connected() ?? Future.value(null));
-    unawaited(_subscription?.quota() ?? Future.value(null));
-    unawaited(_subscription?.payments() ?? Future.value(null));
-    unawaited(_sessions?.page() ?? Future.value(null));
-    unawaited(_sessions?.page(archived: true) ?? Future.value(null));
+    final now = _clock();
+    if (_lastRefreshStale != null) {
+      final elapsed = now.difference(_lastRefreshStale!);
+      if (!elapsed.isNegative && elapsed < refreshCooldown) return;
+    }
+    _lastRefreshStale = now;
+    _cancelRefreshTimers();
+    final batches = <void Function()>[
+      () {
+        unawaited(_sessions?.page() ?? Future.value(null));
+        unawaited(_todo.fetch());
+        unawaited(_agenda?.fetch() ?? Future.value(null));
+        unawaited(_notes.fetch());
+      },
+      () {
+        unawaited(_finance?.fetch() ?? Future.value(null));
+        unawaited(_calendar?.connected() ?? Future.value(null));
+        unawaited(_subscription?.quota() ?? Future.value(null));
+      },
+      () {
+        unawaited(_library?.page() ?? Future.value(null));
+        unawaited(_library?.decks() ?? Future.value(null));
+        unawaited(_sessions?.page(archived: true) ?? Future.value(null));
+      },
+      () {
+        unawaited(_automations?.load() ?? Future.value(null));
+        unawaited(_integrations?.load() ?? Future.value(null));
+        unawaited(_connectors?.list().catchError((_) => const <Connector>[]) ?? Future.value(null));
+      },
+      () {
+        unawaited(_memory?.fetch() ?? Future.value(null));
+        unawaited(_byok?.fetch() ?? Future.value(null));
+        unawaited(_subscription?.payments() ?? Future.value(null));
+      },
+    ];
+    if (refreshStagger == Duration.zero) {
+      for (final run in batches) {
+        run();
+      }
+      return;
+    }
+    batches.first();
+    for (var i = 1; i < batches.length; i++) {
+      final run = batches[i];
+      _refreshTimers.add(
+        Timer(refreshStagger * i, () {
+          if (!isClosed && state.phase == AppPhase.ready) run();
+        }),
+      );
+    }
   }
 
   /// Silently refreshes only the repository backing [location] when switching to a kept-alive sidebar branch.
@@ -314,6 +369,8 @@ class AppCubit extends Cubit<AppState> {
 
   Future<void> signOut() async {
     if (state.phase == AppPhase.signedOut) return;
+    _lastRefreshStale = null;
+    _cancelRefreshTimers();
     await _auth.signOut();
     _todo.forget();
     _automations?.forget();
@@ -330,5 +387,11 @@ class AppCubit extends Cubit<AppState> {
     _subscription?.forget();
     _calendar?.known = null;
     if (!isClosed) emit(state.copyWith(phase: AppPhase.signedOut, session: () => null, profile: () => null));
+  }
+
+  @override
+  Future<void> close() {
+    _cancelRefreshTimers();
+    return super.close();
   }
 }

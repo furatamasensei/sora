@@ -244,6 +244,7 @@ class SubscriptionRepository {
   /// The account's quota row; null when the server could not be reached and nothing was cached.
   Future<Quota?> quota({bool force = false}) async {
     final r = await _api.get('/quota', force: force);
+    if ((r.fromMemory || r.unchanged) && last.value != null) return last.value;
     final q = r.ok && r.data is Map ? Quota.fromJson(r.data! as Map) : null;
     if (q != null) last.value = q;
     return q;
@@ -281,6 +282,7 @@ class SubscriptionRepository {
   /// Provider availability, prices and credit packs; null when the server could not be reached.
   Future<PaymentOptions?> payments({bool force = false}) async {
     final r = await _api.get('/payments', force: force);
+    if ((r.fromMemory || r.unchanged) && lastPayments.value != null) return lastPayments.value;
     final p = r.ok && r.data is Map ? PaymentOptions.fromJson(r.data! as Map) : null;
     if (p != null) lastPayments.value = p;
     return p;

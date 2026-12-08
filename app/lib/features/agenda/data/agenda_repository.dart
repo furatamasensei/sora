@@ -46,7 +46,7 @@ class AgendaRepository {
   Future<({AgendaEvents events, bool stale})?> fetch({bool force = false}) async {
     final r = await _api.get('/agenda', force: force);
     if (!r.ok) return null;
-    if (r.fromMemory && _memory != null) return (events: {..._memory!}, stale: false);
+    if ((r.fromMemory || r.unchanged) && _memory != null) return (events: {..._memory!}, stale: false);
     final events = _parse(r.data);
     if (!r.fromCache) {
       _memory = events;

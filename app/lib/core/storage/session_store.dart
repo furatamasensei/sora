@@ -12,12 +12,34 @@ abstract interface class SessionStore {
 }
 
 class SecureSessionStore implements SessionStore {
-  const SecureSessionStore([this._store = const FlutterSecureStorage()]);
+  SecureSessionStore([this._store = const FlutterSecureStorage()]);
   final FlutterSecureStorage _store;
   static const _key = 'session', _account = 'session_account', _exp = 'session_exp';
+  String? _token;
+  bool _tokenLoaded = false;
+  int _gen = 0;
+  Future<String?>? _readingToken;
 
   @override
-  Future<String?> read() => _store.read(key: _key);
+  Future<String?> read() {
+    if (_tokenLoaded) return Future.value(_token);
+    final gen = _gen;
+    return _readingToken ??= _store.read(key: _key).then(
+      (v) {
+        if (gen == _gen) {
+          _token = v;
+          _tokenLoaded = true;
+        }
+        _readingToken = null;
+        return _token;
+      },
+      onError: (Object e, StackTrace st) {
+        _readingToken = null;
+        Error.throwWithStackTrace(e, st);
+      },
+    );
+  }
+
   @override
   Future<String?> account() => _store.read(key: _account);
   @override
@@ -27,10 +49,16 @@ class SecureSessionStore implements SessionStore {
     await _store.write(key: _key, value: token);
     await _store.write(key: _account, value: account);
     await _store.write(key: _exp, value: expiresAt?.toString());
+    _gen++;
+    _token = token;
+    _tokenLoaded = true;
   }
 
   @override
   Future<void> clear() async {
+    _gen++;
+    _token = null;
+    _tokenLoaded = true;
     for (final k in [_key, _account, _exp]) {
       await _store.delete(key: k);
     }

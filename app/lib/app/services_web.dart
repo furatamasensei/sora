@@ -13,7 +13,7 @@ import 'package:sora/features/settings/data/settings_sync_repository.dart';
 import 'services.dart';
 
 Future<Services> createServices() async {
-  const sessions = SecureSessionStore();
+  final sessions = SecureSessionStore();
   final api = ApiClient(sessions: sessions, cacheStore: MemCacheStore());
   // before anything can chat: the page's transport posts every turn to the server with this client
   useChatApi(api);

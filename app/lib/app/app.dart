@@ -56,18 +56,19 @@ class _SoraAppState extends State<SoraApp> {
   );
   late final EngineCubit _engine = EngineCubit(s.engine);
   /// Refreshes stale repositories in the background on resume (and logs lifecycle transitions in debug builds).
-  late final _life = AppLifecycleListener(
-    onStateChange: (state) {
-      if (kDebugMode) debugLog('app', 'lifecycle: ${state.name}');
-    },
-    onResume: _app.refreshStale,
-  );
+  late final AppLifecycleListener _life;
   late final GoRouter _router = appRouter(_app, store: s.store, analytics: s.analytics);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void initState() {
     super.initState();
+    _life = AppLifecycleListener(
+      onStateChange: (state) {
+        if (kDebugMode) debugLog('app', 'lifecycle: ${state.name}');
+      },
+      onResume: _app.refreshStale,
+    );
     // a refused session anywhere (an old token after a server update) is renewed with no UI when possible
     s.api.onUnauthorized = () => unawaited(_app.sessionRefused());
     // a past-due (refunded, on hold) account → the plans screen; the period's quota used up → said once, plainly

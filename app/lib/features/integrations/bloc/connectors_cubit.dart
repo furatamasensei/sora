@@ -2,6 +2,7 @@
 // a connect opens the browser then polls the list (the OAuth callback lands in the browser, not in the app).
 import 'dart:async';
 
+import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -11,7 +12,7 @@ import '../data/connectors_repository.dart';
 /// Opens the server's authorize page the way every other outbound link goes: outside the app.
 Future<bool> defaultOpen(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
-class ConnectorsState {
+class ConnectorsState extends Equatable {
   const ConnectorsState({this.loading = true, this.items = const [], this.pendingId, this.error});
 
   final bool loading;
@@ -43,6 +44,9 @@ class ConnectorsState {
     pendingId: clearPending ? null : pendingId ?? this.pendingId,
     error: clearError ? null : error ?? this.error,
   );
+
+  @override
+  List<Object?> get props => [loading, items, pendingId, error];
 }
 
 class ConnectorsCubit extends Cubit<ConnectorsState> {
@@ -64,6 +68,7 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
 
   final ConnectorsSource _source;
   StreamSubscription<void>? _changesSub;
+  bool _awaitingBrowser = false;
 
   /// The browser; false when it did not open.
   final Future<bool> Function(Uri) open;
@@ -74,7 +79,10 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
 
   /// Refreshes the list; what is already shown stays meanwhile (only an empty page shows the spinner).
   Future<void> load({bool force = false}) async {
-    emit(state.copyWith(loading: state.items.isEmpty, clearError: true));
+    final nextLoading = state.items.isEmpty;
+    if (state.loading != nextLoading || state.error != null) {
+      emit(state.copyWith(loading: nextLoading, clearError: true));
+    }
     try {
       final src = _source;
       final items = force && src is ConnectorsRepository ? await src.list(force: true) : await _source.list();
@@ -141,8 +149,12 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
   }
 
   /// Back from the browser: the callback may have connected it meanwhile. A pending connect's own poll covers that.
+  /// Only bypasses the freshness TTL when an OAuth browser flow was actually opened.
   void resumed() {
-    if (state.pendingId == null) unawaited(load(force: true));
+    if (state.pendingId != null) return;
+    final force = _awaitingBrowser;
+    _awaitingBrowser = false;
+    unawaited(load(force: force));
   }
 
   Future<String?> _connect(String id) async {
@@ -160,6 +172,7 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
           if (!isClosed) emit(state.copyWith(clearPending: true));
           return null;
         }
+        _awaitingBrowser = true;
         await _waitConnected(id);
       } else {
         await load();
@@ -184,7 +197,10 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
         if (isClosed) return;
         emit(state.copyWith(items: items));
         final c = state.item(id);
-        if (c == null || c.state == ConnectorState.connected) break;
+        if (c == null || c.state == ConnectorState.connected) {
+          _awaitingBrowser = false;
+          break;
+        }
       } on ConnectorsException {
         // offline while waiting: keep asking until the deadline
       }

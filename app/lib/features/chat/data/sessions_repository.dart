@@ -31,6 +31,20 @@ class SessionSummary {
 
   /// The untruncated title and the first thing said, for the search (what shows is cut to fit).
   final String searchText;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SessionSummary &&
+          id == other.id &&
+          title == other.title &&
+          updated == other.updated &&
+          device == other.device &&
+          archived == other.archived &&
+          searchText == other.searchText;
+
+  @override
+  int get hashCode => Object.hash(id, title, updated, device, archived, searchText);
 }
 
 class SessionsRepository {
@@ -72,7 +86,7 @@ class SessionsRepository {
     final query = 'limit=$limit&archived=${archived ? 1 : 0}${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}';
     final r = await _api.get('/sessions/page?$query', force: force);
     if (!r.ok || r.data is! Map) return null;
-    if (cursor == null && r.fromMemory && _pages[archived] != null) return _pages[archived];
+    if (cursor == null && (r.fromMemory || r.unchanged) && _pages[archived] != null) return _pages[archived];
     final body = r.data as Map;
     final items = [
       for (final s in (body['items'] as List? ?? const []))

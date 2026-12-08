@@ -315,6 +315,43 @@ void main() {
     await oldGet;
     expect(client.isStale('/notes'), isFalse);
   });
+
+  test('stale GET marks unchanged when JSON matches, clears after invalidate or data change, and skips disk rewrite', () async {
+    var now = DateTime(2026, 12, 8, 12, 0, 0);
+    final store = _CountingCacheStore();
+    final timed = ApiClient(
+      sessions: MemSessions('tok'),
+      cacheStore: store,
+      adapter: server,
+      freshTtl: const Duration(seconds: 60),
+      clock: () => now,
+    );
+    final r1 = await timed.get('/notes');
+    expect((r1.ok, r1.unchanged), (true, false));
+    expect(store.setCalls, 1);
+
+    // after TTL with identical server payload: unchanged is true and disk store is not rewritten
+    now = now.add(const Duration(seconds: 61));
+    final r2 = await timed.get('/notes');
+    expect((r2.ok, r2.unchanged, r2.fromMemory), (true, true, false));
+    expect(store.setCalls, 1, reason: 'identical bytes must skip redundant disk cache writes');
+
+    // after TTL with modified server payload: unchanged is false and disk store updates
+    server.notes = {'belanja': ['susu', 'roti']};
+    now = now.add(const Duration(seconds: 61));
+    final r3 = await timed.get('/notes');
+    expect((r3.ok, r3.unchanged), (true, false));
+    expect(store.setCalls, 2);
+
+    // after invalidate: even identical payload must not report unchanged
+    timed.invalidate('/notes');
+    final r4 = await timed.get('/notes');
+    expect((r4.ok, r4.unchanged), (true, false));
+
+    // force: true must also never report unchanged so explicit refreshes notify listeners
+    final r5 = await timed.get('/notes', force: true);
+    expect((r5.ok, r5.unchanged), (true, false));
+  });
 }
 
 class _DelayedServer implements HttpClientAdapter {
@@ -354,4 +391,14 @@ class _Says implements HttpClientAdapter {
       });
   @override
   void close({bool force = false}) {}
+}
+
+class _CountingCacheStore extends MemCacheStore {
+  int setCalls = 0;
+
+  @override
+  Future<void> set(CacheResponse response) {
+    setCalls++;
+    return super.set(response);
+  }
 }

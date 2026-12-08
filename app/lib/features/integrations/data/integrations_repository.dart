@@ -49,6 +49,19 @@ class IntegrationTool {
   final int? installedAt;
 
   bool get needsReconnect => installed && health == IntegrationHealth.reconnect;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IntegrationTool &&
+          id == other.id &&
+          installed == other.installed &&
+          health == other.health &&
+          account == other.account &&
+          installedAt == other.installedAt;
+
+  @override
+  int get hashCode => Object.hash(id, installed, health, account, installedAt);
 }
 
 class IntegrationsRepository {
@@ -69,7 +82,7 @@ class IntegrationsRepository {
   /// All five tools, or null when the server could not be reached (the cached copy when offline).
   Future<List<IntegrationTool>?> load({bool cachedOnly = false, bool force = false}) async {
     final r = await _api.get('/integrations', cachedOnly: cachedOnly, force: force);
-    if (r.fromMemory && _memory != null) return _memory;
+    if ((r.fromMemory || r.unchanged) && _memory != null) return _memory;
     final tools = r.ok ? _parse(r.data) : null;
     if (tools != null && (!r.fromCache || _memory == null)) {
       _memory = tools;

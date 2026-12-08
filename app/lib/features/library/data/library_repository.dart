@@ -14,6 +14,12 @@ class LibraryImage {
 
   /// Its address in the app: `att:<id>`, the same shape a reply uses.
   String get src => 'att:$id';
+
+  @override
+  bool operator ==(Object other) => identical(this, other) || other is LibraryImage && id == other.id && created == other.created;
+
+  @override
+  int get hashCode => Object.hash(id, created);
 }
 
 /// One deck Sora composed: its file in Google Slides and its pages, stored as the account's pictures.
@@ -34,6 +40,20 @@ class LibraryDeck {
   /// Its first page, as the grid draws it: `att:<id>`, the same shape a reply uses.
   String get cover => slides.isEmpty ? '' : 'att:${slides.first}';
   int get count => slides.length;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LibraryDeck &&
+          id == other.id &&
+          title == other.title &&
+          url == other.url &&
+          created == other.created &&
+          slides.length == other.slides.length &&
+          [for (var i = 0; i < slides.length; i++) slides[i] == other.slides[i]].every((e) => e);
+
+  @override
+  int get hashCode => Object.hash(id, title, url, created, Object.hashAll(slides));
 }
 
 class LibraryRepository {
@@ -110,7 +130,7 @@ class LibraryRepository {
     final query = 'limit=$limit${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}';
     final r = await _api.get('/library?$query', force: force);
     if (!r.ok || r.data is! Map) return null;
-    if (cursor == null && r.fromMemory && _first != null) return _first;
+    if (cursor == null && (r.fromMemory || r.unchanged) && _first != null) return _first;
     final body = r.data as Map;
     final items = [
       for (final g in (body['items'] as List? ?? const []))
@@ -129,7 +149,7 @@ class LibraryRepository {
     final query = 'kind=presentation&limit=$limit${cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}'}';
     final r = await _api.get('/library?$query', force: force);
     if (!r.ok || r.data is! Map) return null;
-    if (cursor == null && r.fromMemory && _firstDecks != null) return _firstDecks;
+    if (cursor == null && (r.fromMemory || r.unchanged) && _firstDecks != null) return _firstDecks;
     final body = r.data as Map;
     final items = [
       for (final g in (body['items'] as List? ?? const []))

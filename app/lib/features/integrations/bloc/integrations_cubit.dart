@@ -2,6 +2,7 @@
 // reloads it, so uninstalling on one device shows everywhere.
 import 'dart:async';
 
+import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
@@ -9,7 +10,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/watch_changes.dart';
 import '../data/integrations_repository.dart';
 
-class IntegrationsState {
+class IntegrationsState extends Equatable {
   const IntegrationsState({this.status = LoadStatus.loading, this.tools = const [], this.busy});
 
   final LoadStatus status;
@@ -27,6 +28,9 @@ class IntegrationsState {
 
   IntegrationsState copyWith({LoadStatus? status, List<IntegrationTool>? tools, String? busy, bool clearBusy = false}) =>
       IntegrationsState(status: status ?? this.status, tools: tools ?? this.tools, busy: clearBusy ? null : busy ?? this.busy);
+
+  @override
+  List<Object?> get props => [status, tools, busy];
 }
 
 class IntegrationsCubit extends Cubit<IntegrationsState> {

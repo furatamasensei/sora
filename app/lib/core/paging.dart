@@ -53,11 +53,33 @@ class Paged<T> extends ChangeNotifier {
   }
 
   /// Replaces the visible list from a fresh first-page snapshot (preserving pagination cursor and state).
+  /// Skips notifying listeners when items, cursor, and status are identical to avoid redundant list rebuilds.
   void replace(CursorPage<T> page) {
-    _items.clear();
-    _seen.clear();
+    final next = <T>[];
+    final seen = <Object?>{};
+    for (final row in page.items) {
+      if (seen.add(_keyOf(row))) next.add(row);
+    }
+    final nextHasMore = page.next != null;
+    if (!_failed && _cursor == page.next && _hasMore == nextHasMore && _items.length == next.length) {
+      var same = true;
+      for (var i = 0; i < _items.length; i++) {
+        if (_items[i] != next[i]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return;
+    }
+    _items
+      ..clear()
+      ..addAll(next);
+    _seen
+      ..clear()
+      ..addAll(seen);
+    _cursor = page.next;
+    _hasMore = nextHasMore;
     _failed = false;
-    _apply(page);
     _notify();
   }
 

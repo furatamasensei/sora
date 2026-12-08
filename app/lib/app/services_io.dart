@@ -28,7 +28,7 @@ import 'services.dart';
 
 Future<Services> createServices() async {
   final cacheDir = '${(await getApplicationSupportDirectory()).path}/http_cache';
-  const sessions = SecureSessionStore();
+  final sessions = SecureSessionStore();
   final api = ApiClient(sessions: sessions, cacheStore: FileCacheStore(cacheDir));
   final google = PlatformGoogleAuth();
   final settings = SettingsSyncRepository(api);

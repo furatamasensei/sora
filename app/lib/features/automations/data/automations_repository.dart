@@ -124,7 +124,7 @@ class AutomationsRepository {
   /// The account's automations, or null when the server could not be reached (the cached copy when offline).
   Future<List<Automation>?> load({bool cachedOnly = false, bool force = false}) async {
     final r = await _api.get('/automations', cachedOnly: cachedOnly, force: force);
-    if (r.fromMemory && _memory != null) return _memory;
+    if ((r.fromMemory || r.unchanged) && _memory != null) return _memory;
     final items = r.ok ? _parse(r.data) : null;
     if (items != null && (!r.fromCache || _memory == null)) {
       _memory = items;

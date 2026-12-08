@@ -14,13 +14,16 @@ import 'pinning_platform.dart';
 
 /// A server reply: `status` 0 means it never arrived (offline, timeout).
 class ApiResponse {
-  const ApiResponse(this.status, this.data, {this.fromCache = false, this.fromMemory = false});
+  const ApiResponse(this.status, this.data, {this.fromCache = false, this.fromMemory = false, this.unchanged = false});
   final int status;
   final Object? data;
   final bool fromCache;
 
   /// True when served directly from the in-memory freshness cache (within TTL, zero network I/O).
   final bool fromMemory;
+
+  /// True when a fresh network reply matched the previously cached JSON payload byte-for-byte.
+  final bool unchanged;
 
   bool get ok => status >= 200 && status < 300;
 
@@ -38,7 +41,7 @@ class ApiClient {
     String baseUrl = sorarinServer,
     this.freshTtl = const Duration(seconds: 60),
     DateTime Function()? clock,
-  }) : _store = cacheStore,
+  }) : _store = _SkipUnchangedCacheStore(cacheStore),
        _baseUrl = baseUrl,
        _clock = clock ?? DateTime.now,
        _dio = Dio(
@@ -58,7 +61,7 @@ class ApiClient {
       _dio.httpClientAdapter = pinned;
     }
     _cache = CacheOptions(
-      store: cacheStore,
+      store: _store,
       // the server sends no cache headers: keep every good GET, use it when the network fails
       policy: CachePolicy.refreshForceCache,
       hitCacheOnNetworkFailure: true,
@@ -120,6 +123,7 @@ class ApiClient {
   final Dio _dio;
   late final CacheOptions _cache;
   final Map<String, ({ApiResponse response, DateTime at})> _fresh = {};
+  final Map<String, String> _lastJson = {};
   final Map<String, Future<ApiResponse>> _inFlight = {};
   final Map<String, int> _invalidatedAt = {};
   int _epoch = 0;
@@ -146,6 +150,7 @@ class ApiClient {
     final clean = pathPrefix.split('?').first;
     _invalidatedAt[clean] = ++_seq;
     _fresh.removeWhere((k, _) => _matchesPrefix(k, clean));
+    _lastJson.removeWhere((k, _) => _matchesPrefix(k, clean));
     _inFlight.removeWhere((k, _) => _matchesPrefix(k, clean));
   }
 
@@ -181,7 +186,7 @@ class ApiClient {
       if (pending != null) return pending;
     }
     if (force) _invalidatedAt[path.split('?').first] = ++_seq;
-    final future = _fetchGet(path, epoch: _epoch, started: ++_seq);
+    final future = _fetchGet(path, epoch: _epoch, started: ++_seq, force: force);
     if (!force) _inFlight[path] = future;
     try {
       return await future;
@@ -190,7 +195,7 @@ class ApiClient {
     }
   }
 
-  Future<ApiResponse> _fetchGet(String path, {required int epoch, required int started}) async {
+  Future<ApiResponse> _fetchGet(String path, {required int epoch, required int started, required bool force}) async {
     final auth = await _auth();
     if (auth == null) {
       debugLog('api', 'GET $path → 401 (no session)');
@@ -201,7 +206,19 @@ class ApiClient {
       final fromCache = r.extra[extraFromNetworkKey] == false;
       final res = _seen(ApiResponse(r.statusCode ?? 0, r.data, fromCache: fromCache));
       if (res.ok && !res.fromCache && epoch == _epoch && !_wasInvalidatedSince(path, started)) {
+        String? encoded;
+        try {
+          encoded = jsonEncode(res.data);
+        } catch (_) {}
+        final same = encoded != null && _lastJson[path] == encoded;
+        if (encoded != null) {
+          if (!_lastJson.containsKey(path) && _lastJson.length >= 64) {
+            _lastJson.remove(_lastJson.keys.first);
+          }
+          _lastJson[path] = encoded;
+        }
         _fresh[path] = (response: res, at: _clock());
+        if (same && !force) return ApiResponse(res.status, res.data, unchanged: true);
       }
       return res;
     } on DioException catch (e) {
@@ -331,8 +348,81 @@ class ApiClient {
   Future<void> clearCache() {
     _epoch++;
     _fresh.clear();
+    _lastJson.clear();
     _inFlight.clear();
     _invalidatedAt.clear();
     return _store.clean();
+  }
+}
+
+/// Skips redundant disk writes (`FileCacheStore` temp write + fsync) when a fresh response has identical bytes to what
+/// is already persisted (re-writes after 1 day so offline `maxStale` stays current).
+class _SkipUnchangedCacheStore extends CacheStore {
+  _SkipUnchangedCacheStore(this._inner);
+  final CacheStore _inner;
+  final Map<String, ({int status, List<int> content, DateTime at})> _written = {};
+
+  void _remember(String key, ({int status, List<int> content, DateTime at}) entry) {
+    if (!_written.containsKey(key) && _written.length >= 64) {
+      _written.remove(_written.keys.first);
+    }
+    _written[key] = entry;
+  }
+
+  @override
+  Future<bool> exists(String key) => _inner.exists(key);
+
+  @override
+  Future<CacheResponse?> get(String key) async {
+    final hit = await _inner.get(key);
+    if (hit != null && hit.content != null) {
+      _remember(key, (status: hit.statusCode, content: hit.content!, at: hit.responseDate));
+    }
+    return hit;
+  }
+
+  @override
+  Future<List<CacheResponse>> getFromPath(RegExp pathPattern, {Map<String, String?>? queryParams}) =>
+      _inner.getFromPath(pathPattern, queryParams: queryParams);
+
+  @override
+  Future<void> set(CacheResponse response) async {
+    final prev = _written[response.key];
+    final bytes = response.content;
+    if (prev != null &&
+        bytes != null &&
+        prev.status == response.statusCode &&
+        listEquals(prev.content, bytes) &&
+        response.responseDate.difference(prev.at) < const Duration(days: 1)) {
+      return;
+    }
+    if (bytes != null) {
+      _remember(response.key, (status: response.statusCode, content: bytes, at: response.responseDate));
+    }
+    await _inner.set(response);
+  }
+
+  @override
+  Future<void> delete(String key, {bool staleOnly = false}) {
+    if (!staleOnly) _written.remove(key);
+    return _inner.delete(key, staleOnly: staleOnly);
+  }
+
+  @override
+  Future<void> deleteFromPath(RegExp pathPattern, {Map<String, String?>? queryParams}) {
+    _written.clear();
+    return _inner.deleteFromPath(pathPattern, queryParams: queryParams);
+  }
+
+  @override
+  Future<void> clean({CachePriority priorityOrBelow = CachePriority.high, bool staleOnly = false}) {
+    if (!staleOnly) _written.clear();
+    return _inner.clean(priorityOrBelow: priorityOrBelow, staleOnly: staleOnly);
+  }
+
+  @override
+  Future<void> close() {
+    _written.clear();
+    return _inner.close();
   }
 }

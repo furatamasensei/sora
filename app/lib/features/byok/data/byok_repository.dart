@@ -61,6 +61,7 @@ class ByokRepository {
 
   bool _read(ApiResponse r) {
     if (!r.ok) return false;
+    if ((r.fromMemory || r.unchanged) && _last != null) return true;
     final snapshot = ByokSnapshot.fromJson(r.data);
     if (snapshot == null) return false;
     _last = snapshot;

@@ -124,4 +124,22 @@ void main() {
     expect(find.text('1'), findsOneWidget);
     expect(find.text('Coba lagi'), findsNothing);
   });
+
+  test('replace skips notifying listeners when items and cursor are identical', () {
+    final paged = Paged<int>((_) async => null);
+    var notifications = 0;
+    paged.addListener(() => notifications++);
+
+    paged.replace(const CursorPage([1, 2], next: 'c1'));
+    expect(notifications, 1);
+
+    paged.replace(const CursorPage([1, 2], next: 'c1'));
+    expect(notifications, 1, reason: 'identical snapshot must not trigger rebuild');
+
+    paged.replace(const CursorPage([1, 2], next: 'c2'));
+    expect(notifications, 2, reason: 'changed cursor must notify');
+
+    paged.replace(const CursorPage([1, 3], next: 'c2'));
+    expect(notifications, 3, reason: 'changed row must notify');
+  });
 }

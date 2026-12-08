@@ -60,7 +60,7 @@ class _SidebarWarmupState extends State<SidebarWarmup> {
     if (_warmed) return;
     context.read<TodoRepository>().warm.then((_) {
       if (!mounted || _warmed) return;
-      _next = Timer(const Duration(milliseconds: 200), () {
+      _next = Timer(const Duration(milliseconds: 1500), () {
         if (mounted && !_warmed) setState(() => _step = 0);
       });
     });
@@ -84,7 +84,7 @@ class _SidebarWarmupState extends State<SidebarWarmup> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _step != current) return;
       _next?.cancel();
-      _next = Timer(const Duration(milliseconds: 120), () {
+      _next = Timer(const Duration(milliseconds: 200), () {
         if (!mounted) return;
         if (current + 1 >= pages.length) {
           _warmed = true;

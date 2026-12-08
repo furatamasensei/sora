@@ -56,6 +56,24 @@ class Connector {
   /// How many tools the connector offers; 0 when not connected.
   final int tools;
   final DateTime? connectedAt;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Connector &&
+          id == other.id &&
+          name == other.name &&
+          group == other.group &&
+          icon == other.icon &&
+          custom == other.custom &&
+          url == other.url &&
+          account == other.account &&
+          state == other.state &&
+          tools == other.tools &&
+          connectedAt == other.connectedAt;
+
+  @override
+  int get hashCode => Object.hash(id, name, group, icon, custom, url, account, state, tools, connectedAt);
 }
 
 /// One tool of GET /connectors/{id}; read-only ones run without asking, the rest go through a plan.
@@ -137,7 +155,7 @@ class ConnectorsRepository implements ConnectorsSource {
   @override
   Future<List<Connector>> list({bool cachedOnly = false, bool force = false}) async {
     final r = await _api.get('/connectors', cachedOnly: cachedOnly, force: force);
-    if (r.fromMemory && _memory != null) return _memory!;
+    if ((r.fromMemory || r.unchanged) && _memory != null) return _memory!;
     _check(r);
     final rows = r.data is Map ? (r.data as Map)['connectors'] : null;
     if (rows is! List) throw const ConnectorsException('unreachable');
@@ -174,6 +192,7 @@ class ConnectorsRepository implements ConnectorsSource {
   @override
   Future<ConnectorDetail> detail(String id, {bool cachedOnly = false, bool force = false}) async {
     final r = await _api.get('/connectors/${Uri.encodeComponent(id)}', cachedOnly: cachedOnly, force: force);
+    if ((r.fromMemory || r.unchanged) && _details.containsKey(id)) return _details[id]!;
     _check(r);
     final data = r.data;
     if (data is! Map<String, dynamic>) throw const ConnectorsException('unreachable');

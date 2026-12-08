@@ -17,15 +17,21 @@ class FinanceRepository {
   final ApiClient _api;
   final Classifier classifier;
   Map<String, Object?>? _memory;
+  FinData? _parsed;
   final _changes = StreamController<void>.broadcast();
+
+  void _setMemory(Map<String, Object?> m) {
+    _memory = m;
+    _parsed = FinData.fromJson(m);
+  }
 
   /// Emits whenever finance data changes from a fetch, local save, or Sora event.
   Stream<void> get changes => _changes.stream;
 
-  FinData? get snapshot => _memory == null ? null : FinData.fromJson(_memory);
+  FinData? get snapshot => _parsed;
 
   Future<FinData?> cached() async {
-    if (_memory != null) return snapshot;
+    if (_parsed != null) return _parsed;
     final r = await _api.get('/finance', cachedOnly: true);
     return r.ok ? FinData.fromJson(r.data) : null;
   }
@@ -33,12 +39,13 @@ class FinanceRepository {
   Future<({FinData data, bool stale})?> fetch({bool force = false}) async {
     final r = await _api.get('/finance', force: force);
     if (!r.ok || r.data is! Map) return null;
-    if (r.fromMemory && _memory != null) return (data: FinData.fromJson(_memory), stale: false);
+    if ((r.fromMemory || r.unchanged) && _parsed != null) return (data: _parsed!, stale: false);
     if (!r.fromCache) {
-      _memory = {...(r.data as Map).cast<String, Object?>()};
+      _setMemory({...(r.data as Map).cast<String, Object?>()});
       _changes.add(null);
+      return (data: _parsed!, stale: false);
     }
-    return (data: FinData.fromJson(r.data), stale: r.fromCache);
+    return (data: FinData.fromJson(r.data), stale: true);
   }
 
   /// The dashboard's filter as last chosen on this device (read by the prefetch, so the page starts with it).
@@ -59,7 +66,7 @@ class FinanceRepository {
     } catch (_) {}
     if (_memory == null) {
       final r = await _api.get('/finance', cachedOnly: true);
-      if (r.ok && r.data is Map) _memory ??= {...(r.data as Map).cast<String, Object?>()};
+      if (r.ok && r.data is Map && _memory == null) _setMemory({...(r.data as Map).cast<String, Object?>()});
     }
     // a debt Sora recorded (here or on another device) gets its due-date reminder without opening Keuangan
     final f = await fetch();
@@ -72,7 +79,7 @@ class FinanceRepository {
     if (ok) {
       final m = {...?_memory};
       changes.forEach((k, v) => v == null ? m.remove(k) : m[k] = v);
-      _memory = m;
+      _setMemory(m);
       _changes.add(null);
     }
     return ok;
@@ -87,7 +94,10 @@ class FinanceRepository {
 
   Future<Uint8List?> receipt(String id) async => (await _api.download('/attachments/$id')).$2;
 
-  void forget() => _memory = null;
+  void forget() {
+    _memory = null;
+    _parsed = null;
+  }
 
   /// Sora changed a debt (`ChatEvent` kind `changed`, text `finance`): reload, so its due-date reminder is scheduled
   /// without opening Keuangan.

@@ -57,7 +57,16 @@ void main() {
   late MockEngine engine;
   var started = false;
 
-  AppCubit build({bool onboarded = false, Map<String, Object?>? synced, List<String> missing = const [], SubscriptionRepository? subscription, RecordingAnalytics? analytics}) {
+  AppCubit build({
+    bool onboarded = false,
+    Map<String, Object?>? synced,
+    List<String> missing = const [],
+    SubscriptionRepository? subscription,
+    RecordingAnalytics? analytics,
+    Duration refreshStagger = Duration.zero,
+    Duration refreshCooldown = const Duration(seconds: 30),
+    DateTime Function()? clock,
+  }) {
     when(() => settings.pull()).thenAnswer((_) async => synced);
     when(() => engine.setupSteps).thenReturn(missing);
     return AppCubit(
@@ -70,6 +79,9 @@ void main() {
       engine: engine,
       onboarding: MemFlag(onboarded),
       syncHold: Duration.zero,
+      refreshStagger: refreshStagger,
+      refreshCooldown: refreshCooldown,
+      clock: clock,
       subscription: subscription,
       analytics: analytics ?? RecordingAnalytics(),
     );
@@ -297,5 +309,36 @@ void main() {
     verify(() => agenda.fetch()).called(1);
     verify(() => automations.load()).called(1);
     verify(() => notes.fetch()).called(1);
+  });
+
+  test('refreshStale throttles rapid resumes and staggers background batches', () async {
+    var now = DateTime(2026, 12, 9, 1, 0, 0);
+    when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
+    final c = build(
+      onboarded: true,
+      refreshStagger: const Duration(milliseconds: 10),
+      refreshCooldown: const Duration(seconds: 30),
+      clock: () => now,
+    );
+    addTearDown(c.close);
+    await c.start();
+
+    c.refreshStale();
+    // batch 0 runs immediately, later batches (automations) are deferred
+    verify(() => todo.fetch()).called(1);
+    verifyNever(() => automations.load());
+
+    // rapid second resume within 30s cooldown is ignored
+    now = now.add(const Duration(seconds: 5));
+    c.refreshStale();
+    verifyNever(() => todo.fetch());
+
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    verify(() => automations.load()).called(1);
+
+    // after 30s cooldown, refreshStale runs again
+    now = now.add(const Duration(seconds: 31));
+    c.refreshStale();
+    verify(() => todo.fetch()).called(1);
   });
 }
