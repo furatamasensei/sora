@@ -28,10 +28,17 @@ class ApiResponse {
 }
 
 class ApiClient {
-  ApiClient({required this._sessions, required CacheStore cacheStore, HttpClientAdapter? adapter, String baseUrl = sorarinServer})
-    : _store = cacheStore,
-      _baseUrl = baseUrl,
-      _dio = Dio(
+  ApiClient({
+    required this._sessions,
+    required CacheStore cacheStore,
+    HttpClientAdapter? adapter,
+    String baseUrl = sorarinServer,
+    this.freshTtl = const Duration(seconds: 60),
+    DateTime Function()? clock,
+  }) : _store = cacheStore,
+       _baseUrl = baseUrl,
+       _clock = clock ?? DateTime.now,
+       _dio = Dio(
         BaseOptions(
           baseUrl: baseUrl,
           connectTimeout: const Duration(seconds: 20),
@@ -105,8 +112,30 @@ class ApiClient {
     return r;
   }
   final String _baseUrl;
+  final Duration freshTtl;
+  final DateTime Function() _clock;
   final Dio _dio;
   late final CacheOptions _cache;
+  final Map<String, ({ApiResponse response, DateTime at})> _fresh = {};
+  final Map<String, Future<ApiResponse>> _inFlight = {};
+
+  /// Whether [path] has no fresh in-memory copy (missing or older than [freshTtl]).
+  bool isStale(String path) {
+    final hit = _fresh[path];
+    return hit == null || _clock().difference(hit.at) >= freshTtl;
+  }
+
+  /// Drops fresh entries for [pathPrefix] (exact match, sub-paths, or query-string variants).
+  void invalidate(String pathPrefix) {
+    final clean = pathPrefix.split('?').first;
+    _fresh.removeWhere((k, _) => k == clean || k.startsWith('$clean/') || k.startsWith('$clean?'));
+  }
+
+  static String _prefixOf(String path) {
+    final clean = path.split('?').first;
+    final parts = clean.split('/').where((s) => s.isNotEmpty).toList();
+    return parts.isEmpty ? clean : '/${parts.first}';
+  }
 
   Future<Map<String, String>?> _auth() async {
     final t = await _sessions.read();
@@ -114,8 +143,35 @@ class ApiClient {
   }
 
   /// A signed-in GET, cached. With `cachedOnly`, only the cached copy (status 0 when there is none).
-  Future<ApiResponse> get(String path, {bool cachedOnly = false}) async {
-    if (cachedOnly) return _cached(path);
+  /// Within [freshTtl], returns the fresh in-memory copy without hitting the network unless `force` is true.
+  Future<ApiResponse> get(String path, {bool cachedOnly = false, bool force = false}) async {
+    if (cachedOnly) {
+      final hit = _fresh[path];
+      if (hit != null) {
+        debugLog('api', 'GET $path → ${hit.response.status} (cache-only)');
+        return ApiResponse(hit.response.status, hit.response.data, fromCache: true);
+      }
+      return _cached(path);
+    }
+    if (!force && !isStale(path)) {
+      final hit = _fresh[path]!;
+      debugLog('api', 'GET $path → ${hit.response.status} (fresh)');
+      return hit.response;
+    }
+    if (!force) {
+      final pending = _inFlight[path];
+      if (pending != null) return pending;
+    }
+    final future = _fetchGet(path);
+    if (!force) _inFlight[path] = future;
+    try {
+      return await future;
+    } finally {
+      if (!force && identical(_inFlight[path], future)) _inFlight.remove(path);
+    }
+  }
+
+  Future<ApiResponse> _fetchGet(String path) async {
     final auth = await _auth();
     if (auth == null) {
       debugLog('api', 'GET $path → 401 (no session)');
@@ -124,7 +180,11 @@ class ApiClient {
     try {
       final r = await _dio.get<Object?>(path, options: _cache.toOptions().copyWith(headers: auth));
       final fromCache = r.extra[extraFromNetworkKey] == false;
-      return _seen(ApiResponse(r.statusCode ?? 0, r.data, fromCache: fromCache));
+      final res = _seen(ApiResponse(r.statusCode ?? 0, r.data, fromCache: fromCache));
+      if (res.ok && !res.fromCache) {
+        _fresh[path] = (response: res, at: _clock());
+      }
+      return res;
     } on DioException catch (e) {
       debugPrint('GET $path gagal: ${e.type} ${e.error}'); // l10n-ignore: log line; a TLS failure otherwise reads as "offline"
       return const ApiResponse(0, null);
@@ -141,7 +201,9 @@ class ApiClient {
       ...auth,
       'X-Timezone-Offset': '${DateTime.now().timeZoneOffset.inSeconds}',
     };
-    return _seen(await _request(method, path, body: body, headers: headers, receiveTimeout: receiveTimeout, plain: plain));
+    final res = _seen(await _request(method, path, body: body, headers: headers, receiveTimeout: receiveTimeout, plain: plain));
+    if (res.ok) invalidate(_prefixOf(path));
+    return res;
   }
 
   /// A signed-in multipart upload (`POST`): [fields] plus one `file` part. The speech proxy takes the WAV this way.
@@ -185,7 +247,9 @@ class ApiClient {
     final auth = await _auth();
     if (auth == null) return const ApiResponse(401, null);
     final headers = {...auth, 'content-type': mime, 'x-name': Uri.encodeComponent(name), 'content-length': '${bytes.length}'};
-    return _seen(await _request('POST', path, body: Stream.value(bytes), headers: headers));
+    final res = _seen(await _request('POST', path, body: Stream.value(bytes), headers: headers));
+    if (res.ok) invalidate(_prefixOf(path));
+    return res;
   }
 
   /// A signed-in download of raw bytes, never cached: (status, bytes); status 0 = no network.
@@ -245,5 +309,9 @@ class ApiClient {
   }
 
   /// Forgets every cached reply (signing out: the next account must not see this one's data).
-  Future<void> clearCache() => _store.clean();
+  Future<void> clearCache() {
+    _fresh.clear();
+    _inFlight.clear();
+    return _store.clean();
+  }
 }
