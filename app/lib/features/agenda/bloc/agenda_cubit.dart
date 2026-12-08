@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
+import '../../../core/watch_changes.dart';
 import '../../calendar/data/calendar_repository.dart';
 import '../../todo/data/todo_item.dart';
 import '../../todo/data/todo_repository.dart';
@@ -160,9 +161,24 @@ class AgendaCubit extends Cubit<AgendaState> {
     DateTime? initialDate,
   }) : _clock = clock ?? DateTime.now,
        super(_initial(_agenda, _todo, _calendar, clock ?? DateTime.now, initialDate)) {
-    _changesSub = _agenda.changes.listen((_) {
-      if (!isClosed) unawaited(load());
-    });
+    _changesSub = watchChanges(() => _agenda.changes, _syncFromSnapshot);
+    _todoSub = watchChanges(() => _todo.changes, _syncFromSnapshot);
+  }
+
+  void _syncFromSnapshot() {
+    if (isClosed) return;
+    final events = _agenda.snapshot;
+    final todos = _todo.snapshot?.lists;
+    if (events == null && todos == null) return;
+    emit(
+      state.copyWith(
+        events: events ?? state.events,
+        todos: todos ?? state.todos,
+        status: LoadStatus.ready,
+        stale: false,
+        lastSync: _agenda.lastSync ?? state.lastSync,
+      ),
+    );
   }
 
   static AgendaState _initial(
@@ -193,13 +209,14 @@ class AgendaCubit extends Cubit<AgendaState> {
   final TodoRepository _todo;
   final CalendarRepository _calendar;
   final DateTime Function() _clock;
-  late final StreamSubscription<void> _changesSub;
+  late final StreamSubscription<void>? _changesSub;
+  late final StreamSubscription<void>? _todoSub;
   int _seq = 0;
 
   List<AgendaDisplayItem> entriesFor(DateTime day) => state.entriesFor(day);
   ({bool hasEvent, bool hasTodo}) markersFor(DateTime day) => state.markersFor(day);
 
-  Future<void> load() async {
+  Future<void> load({bool force = false}) async {
     final (cachedEvents, cachedTodos) = await (_agenda.cached(), _todo.cached()).wait;
     if (!isClosed && (cachedEvents != null || cachedTodos != null)) {
       emit(
@@ -214,13 +231,17 @@ class AgendaCubit extends Cubit<AgendaState> {
 
     Future<bool> checkConnected() async {
       try {
-        return await _calendar.connected();
+        return await (force ? _calendar.connected(force: true) : _calendar.connected());
       } catch (_) {
         return false;
       }
     }
 
-    final (freshEvents, freshTodos, isConnected) = await (_agenda.fetch(), _todo.fetch(), checkConnected()).wait;
+    final (freshEvents, freshTodos, isConnected) = await (
+      force ? _agenda.fetch(force: true) : _agenda.fetch(),
+      force ? _todo.fetch(force: true) : _todo.fetch(),
+      checkConnected(),
+    ).wait;
     if (isClosed) return;
 
     if (freshEvents == null && freshTodos == null) {
@@ -442,7 +463,8 @@ class AgendaCubit extends Cubit<AgendaState> {
 
   @override
   Future<void> close() {
-    _changesSub.cancel();
+    _changesSub?.cancel();
+    _todoSub?.cancel();
     return super.close();
   }
 }

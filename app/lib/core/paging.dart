@@ -52,13 +52,23 @@ class Paged<T> extends ChangeNotifier {
     _notify();
   }
 
+  /// Replaces the visible list from a fresh in-memory snapshot (when a repository updates in the background).
+  void replace(Iterable<T> rows) {
+    _items.clear();
+    _seen.clear();
+    for (final row in rows) {
+      if (_seen.add(_keyOf(row))) _items.add(row);
+    }
+    _notify();
+  }
+
   /// Reads the first page again, replacing the rows only once it arrives (pull-to-refresh, and the drawer opening).
-  Future<void> refresh() async {
+  Future<void> refresh({Future<CursorPage<T>?> Function()? loader}) async {
     if (_loading) return;
     _loading = true;
     _failed = false;
     _notify();
-    final page = await _fetch(null);
+    final page = await (loader != null ? loader() : _fetch(null));
     _loading = false;
     if (page == null) {
       _failed = _items.isEmpty; // rows already known stay; the footer only complains when there are none

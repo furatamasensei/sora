@@ -38,6 +38,7 @@ class _SoraAppState extends State<SoraApp> {
     auth: s.auth,
     settings: s.settings,
     todo: s.todo,
+    automations: s.automations,
     agenda: s.agenda,
     notes: s.notes,
     memory: s.memory,
@@ -54,8 +55,13 @@ class _SoraAppState extends State<SoraApp> {
     analytics: s.analytics,
   );
   late final EngineCubit _engine = EngineCubit(s.engine);
-  /// Debug builds: every foreground/background change on the floating log.
-  late final _life = kDebugMode ? AppLifecycleListener(onStateChange: (state) => debugLog('app', 'lifecycle: ${state.name}')) : null;
+  /// Refreshes stale repositories in the background on resume (and logs lifecycle transitions in debug builds).
+  late final _life = AppLifecycleListener(
+    onStateChange: (state) {
+      if (kDebugMode) debugLog('app', 'lifecycle: ${state.name}');
+    },
+    onResume: _app.refreshStale,
+  );
   late final GoRouter _router = appRouter(_app, store: s.store, analytics: s.analytics);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
@@ -96,7 +102,7 @@ class _SoraAppState extends State<SoraApp> {
 
   @override
   void dispose() {
-    _life?.dispose();
+    _life.dispose();
     _router.dispose();
     _engine.close();
     _app.close();

@@ -1,5 +1,7 @@
 // Archived conversations (stored with `archived: true`): opened, restored or deleted from here. Sora still reads
 // them through `sesi_lama`, and the drawer no longer lists them. A page at a time, like the drawer.
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/paging.dart';
+import '../../../core/watch_changes.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/readable.dart';
@@ -31,15 +34,20 @@ class _ArchivePageState extends State<ArchivePage> {
     (cursor) => _repo.page(archived: true, cursor: cursor),
     keyOf: (s) => s.id,
   )..seed(_repo.pageSnapshot(archived: true) ?? const []);
+  StreamSubscription<void>? _changesSub;
 
   @override
   void initState() {
     super.initState();
     _paged.more();
+    _changesSub = watchChanges(() => _repo.changes, () {
+      if (mounted) unawaited(_paged.refresh());
+    });
   }
 
   @override
   void dispose() {
+    _changesSub?.cancel();
     _paged.dispose();
     super.dispose();
   }
@@ -119,7 +127,7 @@ class _ArchivePageState extends State<ArchivePage> {
       appBar: FadeAppBar(title: Text(l.chatSessionArchive)),
       body: Readable(
         child: RefreshIndicator(
-          onRefresh: _paged.refresh,
+          onRefresh: () => _paged.refresh(loader: () => _repo.page(archived: true, force: true)),
           child: ListenableBuilder(
             listenable: _paged,
             builder: (context, _) {

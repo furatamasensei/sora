@@ -4,6 +4,7 @@ import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_cubit.dart';
 import '../../../core/analytics.dart';
 import '../../../core/layout/window_size.dart';
 import '../../chat/bloc/chat_cubit.dart';
@@ -28,6 +29,14 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   // the panel never closes; the session list still wants a controller to listen to
   final _drawer = AdvancedDrawerController();
+
+  @override
+  void didUpdateWidget(covariant HomeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.location != widget.location) {
+      context.read<AppCubit>().refreshForLocation(widget.location);
+    }
+  }
 
   @override
   void dispose() {

@@ -169,7 +169,10 @@ class _SubscriptionState extends State<_Subscription> {
     'https://play.google.com/store/account/subscriptions'
     '?sku=${payments?.offer(tier ?? 'pro')?.play ?? storeProduct}&package=org.atomiklabs.sora',
   );
-  Future<void> _read() => Future.wait([_repo.quota(), _repo.payments()]);
+  Future<void> _read({bool force = false}) => Future.wait([
+    force ? _repo.quota(force: true) : _repo.quota(),
+    force ? _repo.payments(force: true) : _repo.payments(),
+  ]);
 
   @override
   Widget build(BuildContext context) => FutureBuilder<void>(
@@ -245,7 +248,7 @@ class _SubscriptionState extends State<_Subscription> {
     if (!ok || !context.mounted) return;
     try {
       await _repo.cancel();
-      await _read();
+      await _read(force: true);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.authCancelSubscriptionDone)));
     } on SubscriptionError catch (e) {

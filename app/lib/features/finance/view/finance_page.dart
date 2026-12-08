@@ -211,7 +211,7 @@ class _FinanceViewState extends State<_FinanceView> {
                     child: TabBarView(
                       children: [
                         RefreshIndicator(
-                          onRefresh: _cubit.load,
+                          onRefresh: () => _cubit.load(force: true),
                           child: WindowSize.of(context) == WindowSize.expanded
                               ? Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,11 +227,11 @@ class _FinanceViewState extends State<_FinanceView> {
                               : summary,
                         ),
                         RefreshIndicator(
-                          onRefresh: _cubit.load,
+                          onRefresh: () => _cubit.load(force: true),
                           child: _Records(stats: stats, reading: s.reading.values.toList(), onOpen: _edit),
                         ),
                         RefreshIndicator(
-                          onRefresh: _cubit.load,
+                          onRefresh: () => _cubit.load(force: true),
                           child: DebtsTab(cubit: _cubit, debts: s.data.debts, today: _cubit.today),
                         ),
                       ],

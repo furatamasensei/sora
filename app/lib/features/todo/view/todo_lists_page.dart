@@ -253,7 +253,7 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
     ];
 
     return RefreshIndicator(
-      onRefresh: cubit.load,
+      onRefresh: () => cubit.load(force: true),
       child: expanded
           ? LayoutBuilder(
               builder: (context, box) {

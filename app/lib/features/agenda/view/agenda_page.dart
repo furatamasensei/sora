@@ -192,7 +192,7 @@ class _AgendaView extends StatelessWidget {
             body: s.status == LoadStatus.loading && s.events.isEmpty && s.todos.isEmpty
                 ? const Center(child: CircularProgressIndicator())
                 : RefreshIndicator(
-                    onRefresh: cubit.load,
+                    onRefresh: () => cubit.load(force: true),
                     child: expanded
                         ? Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,

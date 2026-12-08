@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/load_status.dart';
+import '../../../core/watch_changes.dart';
 import '../data/todo_filter.dart';
 import '../data/todo_item.dart';
 import '../data/todo_repository.dart';
@@ -78,7 +79,9 @@ class TodoListsState extends Equatable {
 /// The overview of all to-do lists: shows what is known at once, then the server's copy.
 class TodoListsCubit extends Cubit<TodoListsState> {
   /// Starts from what the repository already knows (the prefetch), so the page's first frame has data: no loading.
-  TodoListsCubit(this._repo) : super(_first(_repo));
+  TodoListsCubit(this._repo) : super(_first(_repo)) {
+    _changesSub = watchChanges(() => _repo.changes, _syncFromSnapshot);
+  }
   static TodoListsState _first(TodoRepository r) {
     final s = r.snapshot;
     return s == null
@@ -86,11 +89,19 @@ class TodoListsCubit extends Cubit<TodoListsState> {
         : TodoListsState(lists: s.lists, status: LoadStatus.ready, order: s.order, tags: s.tags, meta: s.meta, filter: r.filter);
   }
   final TodoRepository _repo;
+  StreamSubscription<void>? _changesSub;
 
-  Future<void> load() async {
-    unawaited(_repo.order().then((o) => isClosed || o.isEmpty ? null : emit(state.copyWith(order: o))));
-    unawaited(_repo.tags().then((t) => isClosed || t == state.tags ? null : emit(state.copyWith(tags: t))));
-    unawaited(_repo.meta().then((m) => isClosed || m == state.meta ? null : emit(state.copyWith(meta: m))));
+  void _syncFromSnapshot() {
+    if (isClosed) return;
+    final s = _repo.snapshot;
+    if (s == null) return;
+    emit(state.copyWith(lists: s.lists, status: LoadStatus.ready, stale: false, order: s.order, tags: s.tags, meta: s.meta));
+  }
+
+  Future<void> load({bool force = false}) async {
+    unawaited((force ? _repo.order(force: true) : _repo.order()).then((o) => isClosed || o.isEmpty ? null : emit(state.copyWith(order: o))));
+    unawaited((force ? _repo.tags(force: true) : _repo.tags()).then((t) => isClosed || t == state.tags ? null : emit(state.copyWith(tags: t))));
+    unawaited((force ? _repo.meta(force: true) : _repo.meta()).then((m) => isClosed || m == state.meta ? null : emit(state.copyWith(meta: m))));
     // the last known order, chips and colours come with the cached lists, so nothing jumps when the network answers
     final (cached, order, tags, meta) = (await _repo.cached(), await _repo.cachedOrder(), await _repo.cachedTags(), await _repo.cachedMeta());
     if (cached != null && !isClosed) {
@@ -103,13 +114,19 @@ class TodoListsCubit extends Cubit<TodoListsState> {
         meta: state.meta.isEmpty ? meta : null,
       ));
     }
-    final fresh = await _repo.fetch();
+    final fresh = await (force ? _repo.fetch(force: true) : _repo.fetch());
     if (isClosed) return;
     if (fresh == null) {
       emit(state.copyWith(status: cached == null ? LoadStatus.failed : LoadStatus.ready, stale: cached != null));
     } else {
       emit(state.copyWith(lists: fresh.lists, status: LoadStatus.ready, stale: fresh.stale, created: () => null));
     }
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
   }
 
   /// Shown at once and kept on the device, so it is still there next time.

@@ -1,5 +1,6 @@
 // The Library, in two tabs: the decks Sora composed (Presentasi, first) and the pictures it drew (Gambar), each a
 // two-column grid, newest first and paged as it scrolls. A tap opens the deck's viewer or the picture whole.
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/paging.dart';
+import '../../../core/watch_changes.dart';
 import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../l10n/l10n.dart';
@@ -33,16 +35,25 @@ class _LibraryPageState extends State<LibraryPage> {
     (cursor) => _repo.decks(cursor: cursor),
     keyOf: (deck) => deck.id,
   )..seed(_repo.deckSnapshot ?? const []);
+  StreamSubscription<void>? _changesSub;
 
   @override
   void initState() {
     super.initState();
     _paged.more();
     _decks.more();
+    _changesSub = watchChanges(() => _repo.changes, () {
+      if (!mounted) return;
+      final imgs = _repo.snapshot;
+      if (imgs != null) _paged.replace(imgs);
+      final decks = _repo.deckSnapshot;
+      if (decks != null) _decks.replace(decks);
+    });
   }
 
   @override
   void dispose() {
+    _changesSub?.cancel();
     _paged.dispose();
     _decks.dispose();
     super.dispose();
@@ -105,25 +116,29 @@ class _LibraryPageState extends State<LibraryPage> {
           body: context.l10n.libraryDecksEmptyBody,
         );
       }
-      return NotificationListener<ScrollNotification>(
-        onNotification: (n) {
-          if (n.metrics.extentAfter < pagedReach) _decks.more();
-          return false;
-        },
-        child: GridView.builder(
-          key: const PageStorageKey('library-decks'),
-          padding: const EdgeInsets.all(8),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 16 / 9,
-          ),
-          itemCount: decks.length,
-          itemBuilder: (context, i) => _DeckTile(
-            deck: decks[i],
-            notes: _notes,
-            onTap: () => _openDeck(decks[i]),
+      return RefreshIndicator(
+        onRefresh: () => _decks.refresh(loader: () => _repo.decks(force: true)),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (n.metrics.extentAfter < pagedReach) _decks.more();
+            return false;
+          },
+          child: GridView.builder(
+            key: const PageStorageKey('library-decks'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(8),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 16 / 9,
+            ),
+            itemCount: decks.length,
+            itemBuilder: (context, i) => _DeckTile(
+              deck: decks[i],
+              notes: _notes,
+              onTap: () => _openDeck(decks[i]),
+            ),
           ),
         ),
       );
@@ -140,24 +155,28 @@ class _LibraryPageState extends State<LibraryPage> {
         if (_paged.failed) return _retry(_paged.retry);
         return EmptyState(icon: TablerIcons.photo, title: context.l10n.libraryEmptyTitle, body: context.l10n.libraryEmptyBody);
       }
-      return NotificationListener<ScrollNotification>(
-        onNotification: (n) {
-          if (n.metrics.extentAfter < pagedReach) _paged.more();
-          return false;
-        },
-        child: GridView.builder(
-          key: const PageStorageKey('library-pictures'),
-          padding: const EdgeInsets.all(8),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-          ),
-          itemCount: images.length,
-          itemBuilder: (context, i) => _Tile(
-            image: images[i],
-            notes: _notes,
-            onTap: () => _open(images, i),
+      return RefreshIndicator(
+        onRefresh: () => _paged.refresh(loader: () => _repo.page(force: true)),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (n.metrics.extentAfter < pagedReach) _paged.more();
+            return false;
+          },
+          child: GridView.builder(
+            key: const PageStorageKey('library-pictures'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(8),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+            ),
+            itemCount: images.length,
+            itemBuilder: (context, i) => _Tile(
+              image: images[i],
+              notes: _notes,
+              onTap: () => _open(images, i),
+            ),
           ),
         ),
       );

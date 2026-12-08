@@ -223,6 +223,7 @@ class AppCubit extends Cubit<AppState> {
     unawaited(_connectors?.prefetch());
     unawaited(_referral?.prefetch());
     unawaited(_calendar?.connected());
+    unawaited(_sessions?.page(archived: true) ?? Future.value(null));
     final t = state.session;
     if (t != null && !_engine.started) await _engine.start(t);
     final speak = _synced?['speak'];
@@ -257,10 +258,64 @@ class AppCubit extends Cubit<AppState> {
     return r;
   }
 
+  /// Silently refreshes repositories whose cached GETs are older than the freshness TTL (called on app resume).
+  void refreshStale() {
+    if (isClosed || state.phase != AppPhase.ready) return;
+    unawaited(_todo.fetch());
+    unawaited(_automations?.load() ?? Future.value(null));
+    unawaited(_agenda?.fetch() ?? Future.value(null));
+    unawaited(_notes.fetch());
+    unawaited(_library?.page() ?? Future.value(null));
+    unawaited(_library?.decks() ?? Future.value(null));
+    unawaited(_memory?.fetch() ?? Future.value(null));
+    unawaited(_byok?.fetch() ?? Future.value(null));
+    unawaited(_finance?.fetch() ?? Future.value(null));
+    unawaited(_integrations?.load() ?? Future.value(null));
+    unawaited(_connectors?.list().catchError((_) => const <Connector>[]) ?? Future.value(null));
+    unawaited(_calendar?.connected() ?? Future.value(null));
+    unawaited(_subscription?.quota() ?? Future.value(null));
+    unawaited(_subscription?.payments() ?? Future.value(null));
+    unawaited(_sessions?.page() ?? Future.value(null));
+  }
+
+  /// Silently refreshes only the repository backing [location] when switching to a kept-alive sidebar branch.
+  /// Fresh endpoints (< 60 s) resolve in-memory with zero network calls.
+  void refreshForLocation(String location) {
+    if (isClosed || state.phase != AppPhase.ready) return;
+    switch (location) {
+      case '/':
+        unawaited(_sessions?.page() ?? Future.value(null));
+      case '/agenda':
+        unawaited(_agenda?.fetch() ?? Future.value(null));
+        unawaited(_todo.fetch());
+        unawaited(_calendar?.connected() ?? Future.value(null));
+      case '/todo':
+        unawaited(_todo.fetch());
+      case '/notes':
+        unawaited(_notes.fetch());
+      case '/finance':
+        unawaited(_finance?.fetch() ?? Future.value(null));
+      case '/library':
+        unawaited(_library?.page() ?? Future.value(null));
+        unawaited(_library?.decks() ?? Future.value(null));
+      case '/integrations':
+        unawaited(_integrations?.load() ?? Future.value(null));
+        unawaited(_connectors?.list().catchError((_) => const <Connector>[]) ?? Future.value(null));
+      case '/automations':
+        unawaited(_automations?.load() ?? Future.value(null));
+      case '/archive':
+        unawaited(_sessions?.page(archived: true) ?? Future.value(null));
+      case '/profile' || '/settings':
+        unawaited(_subscription?.quota() ?? Future.value(null));
+        unawaited(_subscription?.payments() ?? Future.value(null));
+    }
+  }
+
   Future<void> signOut() async {
     if (state.phase == AppPhase.signedOut) return;
     await _auth.signOut();
     _todo.forget();
+    _automations?.forget();
     _agenda?.forget();
     _notes.forget();
     _memory?.forget();

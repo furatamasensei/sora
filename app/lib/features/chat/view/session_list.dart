@@ -1,6 +1,8 @@
 // The drawer's stored conversations, most recently active first and grouped by when ("Hari ini", "Kemarin", ...).
 // They come a page at a time (`/sessions/page`): the first page is read again each time the drawer opens, and the
 // next one loads as the list is scrolled. Hidden when the list cannot be read (signed out with own API keys, offline).
+import 'dart:async';
+
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../core/paging.dart';
+import '../../../core/watch_changes.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../l10n/l10n.dart';
 import '../../home/view/widgets/home_drawer.dart' show DrawerTile;
@@ -34,16 +37,21 @@ class _SessionListState extends State<SessionList> {
     (cursor) => _repo.page(cursor: cursor),
     keyOf: (s) => s.id,
   )..seed(_repo.pageSnapshot() ?? const []);
+  StreamSubscription<void>? _changesSub;
 
   @override
   void initState() {
     super.initState();
     _paged.more();
     widget.drawer.addListener(_opened);
+    _changesSub = watchChanges(() => _repo.changes, () {
+      if (mounted) unawaited(_paged.refresh());
+    });
   }
 
   @override
   void dispose() {
+    _changesSub?.cancel();
     widget.drawer.removeListener(_opened);
     _paged.dispose();
     super.dispose();
