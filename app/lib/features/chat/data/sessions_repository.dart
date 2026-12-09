@@ -1,6 +1,9 @@
 // The account's stored conversations (`/sessions`, sealed per account; the chat writes them after each turn)
 // for the drawer's list, and the team-readable feedback on a reply.
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config.dart';
 import '../../../core/platform.dart';
@@ -65,11 +68,50 @@ class SessionsRepository {
   /// Emits `archived` (false = drawer, true = archive) whenever the first page snapshot updates from network.
   Stream<bool> get pageUpdates => _pageUpdates.stream;
 
+  /// Where the drawer's first page waits between launches, so a reload lists it before the server answers.
+  static const _firstPageKey = 'sessions.first_page';
+
   /// Signed out: the next account must not see this one's conversations.
   void forget() {
     _memory = null;
     _pages.clear();
+    unawaited(_keep(null));
   }
+
+  /// Saves (or with null drops) the copy for the next launch; a device without storage just loads it slower.
+  Future<void> _keep(String? json) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      json == null ? await prefs.remove(_firstPageKey) : await prefs.setString(_firstPageKey, json);
+    } catch (_) {}
+  }
+
+  /// The drawer's first page as the last launch saw it, shown at once while the server is asked again.
+  Future<void> restore() async {
+    if (_pages[false] != null) return;
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_firstPageKey);
+      if (raw == null || _pages[false] != null) return;
+      final body = jsonDecode(raw) as Map<String, Object?>;
+      _pages[false] = _parse(body);
+      _pageUpdates.add(false);
+    } catch (_) {} // a copy this version cannot read is simply not shown
+  }
+
+  CursorPage<SessionSummary> _parse(Map<dynamic, dynamic> body) => CursorPage(
+    [
+      for (final s in (body['items'] as List? ?? const []))
+        if (s is Map)
+          SessionSummary(
+            id: '${s['id']}',
+            title: '${s['title'] ?? ''}',
+            updated: (s['updated'] as num?)?.toInt() ?? 0,
+            device: '${s['device'] ?? ''}',
+            archived: s['archived'] == true,
+          ),
+    ],
+    next: body['next_cursor'] as String?,
+  );
 
   /// Refreshes session lists after Sora completes a turn (not on local session opens).
   StreamSubscription<void> followSora(Stream<({String kind, String text})> events) => events
@@ -88,21 +130,13 @@ class SessionsRepository {
     if (!r.ok || r.data is! Map) return null;
     if (cursor == null && (r.fromMemory || r.unchanged) && _pages[archived] != null) return _pages[archived];
     final body = r.data as Map;
-    final items = [
-      for (final s in (body['items'] as List? ?? const []))
-        if (s is Map)
-          SessionSummary(
-            id: '${s['id']}',
-            title: '${s['title'] ?? ''}',
-            updated: (s['updated'] as num?)?.toInt() ?? 0,
-            device: '${s['device'] ?? ''}',
-            archived: s['archived'] == true,
-          ),
-    ];
-    final result = CursorPage(items, next: body['next_cursor'] as String?);
+    final result = _parse(body);
     if (cursor == null) {
       _pages[archived] = result;
       if (!r.fromCache) _pageUpdates.add(archived);
+      if (!archived && !r.fromCache) {
+        unawaited(_keep(jsonEncode(body)));
+      }
     }
     return result;
   }

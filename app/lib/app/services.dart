@@ -1,6 +1,8 @@
 // The composition root: every long-lived object is made here once and handed down (constructor injection, or the
 // widget tree's providers), so nothing reaches for a global. Only the parts a device alone can make (its cache, its
 // engine, its store) come from the platform file; the rest is wired here, the same on every platform.
+import 'dart:async';
+
 import '../core/analytics.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/session_store.dart';
@@ -78,6 +80,8 @@ class Services {
     final library = LibraryRepository(api)..followSora(events);
     final memory = MemoryRepository(api)..followSora(events);
     final sessionsRepo = SessionsRepository(api)..followSora(events);
+    // the drawer lists the last launch's conversations at once instead of waiting for the server
+    unawaited(sessionsRepo.restore());
     final subscription = SubscriptionRepository(api, sessions);
     return Services._(
       api: api,
