@@ -22,7 +22,6 @@ class SubscribeState extends Equatable {
     this.error,
     this.refusal,
     this.options,
-    this.provider,
     this.tier,
   });
 
@@ -43,9 +42,6 @@ class SubscribeState extends Equatable {
   /// Desktop/web: what the server offers (null while loading or offline).
   final PaymentOptions? options;
 
-  /// Desktop/web: the chosen provider (`xendit` or `dodo`).
-  final String? provider;
-
   /// The chosen plan (`pro`, `max`, `ultra`).
   final String? tier;
 
@@ -57,7 +53,6 @@ class SubscribeState extends Equatable {
     SubscribeError? error,
     ApiResponse? refusal,
     PaymentOptions? options,
-    String? provider,
     String? tier,
   }) => SubscribeState(
     price: price ?? this.price,
@@ -67,16 +62,15 @@ class SubscribeState extends Equatable {
     error: error ?? this.error,
     refusal: refusal ?? this.refusal,
     options: options ?? this.options,
-    provider: provider ?? this.provider,
     tier: tier ?? this.tier,
   );
 
   @override
-  List<Object?> get props => [price, prices, busy, waiting, error, refusal, options, provider, tier];
+  List<Object?> get props => [price, prices, busy, waiting, error, refusal, options, tier];
 }
 
-/// The subscribe screen: buy or restore on Android (`store`), or pick Xendit/Dodo, open their hosted checkout in
-/// the browser, and poll until the webhook activates the account on a computer.
+/// The subscribe screen: buy or restore on Android (`store`), or open Dodo's hosted checkout in the browser, and
+/// poll until its webhook activates the account on a computer.
 class SubscribeCubit extends Cubit<SubscribeState> {
   SubscribeCubit(
     this._repo,
@@ -109,21 +103,29 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   StreamSubscription<bool>? _notBought;
   Timer? _poll;
 
-  bool get canBuy => _store != null || state.provider != null;
+  /// The active plan is billed on the other platform (`play` or `dodo`), or null: it is changed there, never bought
+  /// again here, so the account is not billed twice. The benefits work on every device either way.
+  String? get billedElsewhere {
+    final o = state.options;
+    final source = o?.source;
+    if (o == null || !o.active || source == null) return null;
+    return source == (_store != null ? 'play' : 'dodo') ? null : source;
+  }
+
+  bool get canBuy => billedElsewhere == null && (_store != null || state.options?.dodo.available == true);
 
   /// Android (Play) vs a computer (hosted checkout); the page hides "Restore purchase" without a store.
   bool get hasStore => _store != null;
 
   /// An action starts: buttons off, the last reason cleared; the price, plans and choices stay.
   SubscribeState get _busy =>
-      SubscribeState(price: state.price, prices: state.prices, options: state.options, provider: state.provider, tier: state.tier, busy: true);
+      SubscribeState(price: state.price, prices: state.prices, options: state.options, tier: state.tier, busy: true);
 
   /// An action ended without opening the app: buttons back, with its reason (none when the buyer just closed it).
   SubscribeState _idle({SubscribeError? error, ApiResponse? refusal}) => SubscribeState(
     price: state.price,
     prices: state.prices,
     options: state.options,
-    provider: state.provider,
     tier: state.tier,
     error: error,
     refusal: refusal,
@@ -139,11 +141,9 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     return SubscribeState(options: cached, prices: repo.playPrices, tier: cached.defaultTier()?.id);
   }
 
-  Future<void> load({String language = 'en'}) async {
+  Future<void> load() async {
     _analytics.event('subscribe_view');
-    // the first frame drew the device's copy; the provider follows the locale, known only now
     final cached = _repo.lastPayments.value;
-    if (state.options != null) emit(state.copyWith(provider: state.options!.defaultProvider(language)));
     // the plans come from the server on a phone too: only the chosen plan's price comes from Play
     final options = await _repo.payments();
     if (isClosed) return;
@@ -157,13 +157,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     };
     unawaited(_repo.keepPlayPrices(prices));
     if (isClosed) return;
-    emit(SubscribeState(price: price, prices: prices, options: shown, provider: shown?.defaultProvider(language), tier: tier));
-  }
-
-  /// Desktop/web: the buyer picked the other provider.
-  void select(String provider) {
-    if (state.provider == provider) return;
-    emit(state.copyWith(provider: provider));
+    emit(SubscribeState(price: price, prices: prices, options: shown, tier: tier));
   }
 
   /// The buyer picked another plan: Play's price moves with it.
@@ -173,7 +167,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     if (!isClosed) emit(state.copyWith(tier: tier, price: price));
   }
 
-  /// A plan card's button: that plan, bought at once (Play on a phone, the chosen provider's checkout on a computer).
+  /// A plan card's button: that plan, bought at once (Play on a phone, Dodo's checkout on a computer).
   Future<void> choose(String tier) async {
     await selectTier(tier);
     if (isClosed) return;
@@ -192,6 +186,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   }
 
   Future<void> buy() async {
+    if (billedElsewhere != null) return;
     if (_store == null) return _buyExternal();
     final id = await _repo.accountId();
     final store = _store;
@@ -203,15 +198,14 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     }
   }
 
-  /// Desktop/web: open the provider's page for the chosen plan, then poll until its webhook has activated it.
+  /// Desktop/web: open Dodo's page for the chosen plan, then poll until its webhook has activated it.
   Future<void> _buyExternal() async {
-    final provider = state.provider;
-    if (provider == null) return;
+    if (state.options?.dodo.available != true) return;
     emit(_busy);
     _analytics.event('subscribe_start');
-    final Checkout checkout;
+    final String url;
     try {
-      checkout = await _repo.checkoutSubscription(provider, tier: state.tier);
+      url = await _repo.checkoutSubscription(tier: state.tier);
     } on SubscriptionError catch (e) {
       _analytics.event('subscribe_failed');
       if (!isClosed) emit(_idle(refusal: e.response));
@@ -219,7 +213,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     }
     var opened = false;
     try {
-      opened = await _openUrl(Uri.parse(checkout.url!));
+      opened = await _openUrl(Uri.parse(url));
     } catch (_) {
       opened = false;
     }
@@ -229,7 +223,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
       emit(_idle(error: SubscribeError.browser));
       return;
     }
-    emit(SubscribeState(price: state.price, prices: state.prices, options: state.options, provider: state.provider, tier: state.tier, waiting: true));
+    emit(SubscribeState(price: state.price, prices: state.prices, options: state.options, tier: state.tier, waiting: true));
     _startPolling();
   }
 

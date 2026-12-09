@@ -18,8 +18,8 @@ import '../data/subscription_repository.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
 
 /// The four plans and the way to buy one (specs/024-subscription-tiers). Signed in without a paid plan it is the
-/// only screen (`store`: Google Play on Android; null on a computer, where Xendit (IDR) or Dodo (USD) opens its
-/// hosted checkout); opened from the app ([embedded]) it is the upgrade page instead.
+/// only screen (`store`: Google Play on Android; null on a computer, where Dodo opens its hosted checkout in USD);
+/// opened from the app ([embedded]) it is the upgrade page instead.
 class SubscribePage extends StatelessWidget {
   const SubscribePage({super.key, this.store, this.embedded = false});
   final SubscriptionStore? store;
@@ -27,12 +27,10 @@ class SubscribePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Read here: a provider's create runs inside a child's initState, where an inherited lookup that listens throws.
-    final language = Localizations.localeOf(context).languageCode;
     return BlocProvider(
       create: (ctx) =>
           SubscribeCubit(ctx.read<SubscriptionRepository>(), store, onActive: ctx.read<AppCubit>().subscribed, analytics: ctx.read<Analytics>())
-            ..load(language: language),
+            ..load(),
       child: _SubscribeView(embedded: embedded),
     );
   }
@@ -48,6 +46,11 @@ class _SubscribeView extends StatelessWidget {
     return BlocBuilder<SubscribeCubit, SubscribeState>(
       builder: (context, s) {
         final cubit = context.read<SubscribeCubit>();
+        final elsewhere = switch (cubit.billedElsewhere) {
+          null => null,
+          'play' => context.l10n.planElsewherePlay,
+          _ => context.l10n.planElsewhereWeb,
+        };
         final error = s.refusal != null
             ? userError(context.l10n, s.refusal!)
             : switch (s.error) {
@@ -58,7 +61,7 @@ class _SubscribeView extends StatelessWidget {
                 SubscribeError.noPurchase => context.l10n.subscribeNoPurchase,
                 SubscribeError.purchaseFailed => context.l10n.subscribePurchaseFailed,
                 SubscribeError.browser => context.l10n.subscribeBrowserFailed,
-                null => '',
+                null => s.options != null && !cubit.canBuy && elsewhere == null ? context.l10n.subscribeProvidersUnavailable : '',
               };
         final cards = s.options != null && s.options!.tiers.isNotEmpty;
         final body = SafeArea(
@@ -90,15 +93,12 @@ class _SubscribeView extends StatelessWidget {
                           const SizedBox(height: 24),
                           // while the plans load, their room is kept: nothing below jumps when the cards arrive
                           if (cards)
-                            _Plans(options: s.options!, provider: s.provider, prices: s.prices, busy: s.busy || s.waiting, cubit: cubit)
+                            _Plans(options: s.options!, prices: s.prices, busy: s.busy || s.waiting || elsewhere != null, cubit: cubit)
                           else if (s.options == null)
                             const _PlansLoading(),
-                          // a computer's checkout providers; a phone pays through Play
-                          if (!cubit.hasStore && cubit.canBuy && s.options != null) ...[
-                            const SizedBox(height: 16),
-                            _Providers(options: s.options!, selected: s.provider, cubit: cubit),
-                          ],
-                          if (embedded && s.options != null && s.options!.tiers.isNotEmpty)
+                          if (elsewhere != null)
+                            Padding(padding: const EdgeInsets.only(top: 16), child: Text(elsewhere, textAlign: TextAlign.center, style: t.bodyMedium))
+                          else if (embedded && s.options != null && s.options!.tiers.isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: 16),
                               child: Text(
@@ -119,7 +119,7 @@ class _SubscribeView extends StatelessWidget {
                               ),
                             ),
                           // the cards carry their own buttons; this one is for checking again or a payment in progress
-                          if (!cards || s.waiting || !cubit.canBuy)
+                          if (elsewhere == null && (!cards || s.waiting || !cubit.canBuy))
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton(
@@ -161,9 +161,8 @@ class _SubscribeView extends StatelessWidget {
 /// The plans as a carousel of cards, as on a pricing page: Free, Pro, and Max/Ultra on one card with a quota-multiple
 /// switch. Swiping only browses; each card's own button buys its plan.
 class _Plans extends StatefulWidget {
-  const _Plans({required this.options, required this.provider, required this.prices, required this.busy, required this.cubit});
+  const _Plans({required this.options, required this.prices, required this.busy, required this.cubit});
   final PaymentOptions options;
-  final String? provider;
   final Map<String, String> prices;
   final bool busy;
   final SubscribeCubit cubit;
@@ -211,17 +210,12 @@ class _PlansState extends State<_Plans> {
     _ => context.l10n.planPro,
   };
 
-  /// What a plan costs here: Play's string on a phone, else the provider's currency.
+  /// What a plan costs here: Play's own string on a phone, else Dodo's USD price.
   String _price(BuildContext context, TierOffer offer) {
     if (offer.free) return context.l10n.planFreePrice;
     final play = widget.prices[offer.id];
     if (play != null) return play;
-    // a plan Play has no price for yet follows the currency Play shows the others in, so the cards never mix
-    final rupiah = widget.prices.values.any((p) => p.contains('Rp'));
-    if ((widget.cubit.hasStore && !rupiah) || widget.provider == 'dodo') {
-      return NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD', decimalDigits: 0).format(offer.usd);
-    }
-    return NumberFormat.currency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0).format(offer.idr);
+    return NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD', decimalDigits: 0).format(offer.usd);
   }
 
   @override
@@ -448,42 +442,4 @@ class _Bleed extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_Bleed old) => old.side != side || old.height != height;
-}
-
-/// Desktop/web: the two providers as a choice, with the price each charges.
-class _Providers extends StatelessWidget {
-  const _Providers({required this.options, required this.selected, required this.cubit});
-  final PaymentOptions options;
-  final String? selected;
-  final SubscribeCubit cubit;
-
-  @override
-  Widget build(BuildContext context) {
-    final xendit = options.xendit.available;
-    final dodo = options.dodo.available;
-    if (!xendit || !dodo) {
-      final name = xendit ? 'Xendit' : 'Dodo';
-      final price = providerPrice(options, xendit ? 'xendit' : 'dodo');
-      return Text('$name · $price', style: Theme.of(context).textTheme.bodyMedium);
-    }
-    return SegmentedButton<String>(
-      showSelectedIcon: false,
-      segments: [
-        ButtonSegment(value: 'xendit', label: Text('Xendit')), // l10n-ignore: brand name
-        ButtonSegment(value: 'dodo', label: Text('Dodo')), // l10n-ignore: brand name
-      ],
-      selected: {selected ?? options.defaultProvider(Localizations.localeOf(context).languageCode) ?? 'xendit'},
-      onSelectionChanged: (picked) => cubit.select(picked.first),
-    );
-  }
-}
-
-/// The price a provider charges, in its own currency (never converted).
-String providerPrice(PaymentOptions options, String? provider) {
-  if (provider == 'dodo') {
-    final usd = options.dodo.priceUsd;
-    return usd == null ? '' : NumberFormat.simpleCurrency(locale: 'en_US', name: 'USD').format(usd);
-  }
-  final idr = options.xendit.priceIdr;
-  return idr == null ? '' : NumberFormat.currency(locale: 'id_ID', symbol: 'Rp', decimalDigits: 0).format(idr);
 }

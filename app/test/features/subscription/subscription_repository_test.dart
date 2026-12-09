@@ -44,21 +44,18 @@ void main() {
     expect(await repo.accountId(), 'a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3');
   });
 
-  test('the payment options carry both prices and the credit packs', () async {
+  test('the payment options carry Dodo only', () async {
     final api = apiOn(ScriptedServer((m, p, b) => (200, {
       'aktif': true,
-      'sumber': 'xendit',
-      'xendit': {'tersedia': true, 'harga_idr': 165000},
-      'dodo': {'tersedia': false, 'harga_usd': 10},
-      'kredit': [
-        {'idr': 25000, 'usd': 1.5},
+      'sumber': 'dodo',
+      'dodo': {'tersedia': true, 'harga_usd': 10},
+      'paket': [
+        {'tingkat': 'pro', 'usd': 10, 'play': 'sora_bulanan'},
       ],
     })));
     final o = await SubscriptionRepository(api, MemSessions()).payments();
-    expect((o!.active, o.source), (true, 'xendit'));
-    expect((o.xendit.available, o.xendit.priceIdr, o.dodo.available), (true, 165000, false));
-    expect(o.packs.single.idr, 25000);
-    expect(o.defaultProvider('id'), 'xendit');
+    expect((o!.active, o.source, o.dodo.available), (true, 'dodo', true));
+    expect(o.tiers.single.usd, 10);
   });
 
   test('the payment options list the four plans and the current one', () async {
@@ -66,10 +63,10 @@ void main() {
       'aktif': true,
       'tingkat': 'pro',
       'paket': [
-        {'tingkat': 'free', 'usd': 0, 'idr': 0, 'play': ''},
-        {'tingkat': 'pro', 'usd': 10, 'idr': 165000, 'play': 'sora_bulanan'},
-        {'tingkat': 'max', 'usd': 100, 'idr': 1650000, 'play': 'sora_max'},
-        {'tingkat': 'ultra', 'usd': 200, 'idr': 3300000, 'play': 'sora_ultra'},
+        {'tingkat': 'free', 'usd': 0, 'play': ''},
+        {'tingkat': 'pro', 'usd': 10, 'play': 'sora_bulanan'},
+        {'tingkat': 'max', 'usd': 100, 'play': 'sora_max'},
+        {'tingkat': 'ultra', 'usd': 200, 'play': 'sora_ultra'},
       ],
     })));
     final o = await SubscriptionRepository(api, MemSessions()).payments();
@@ -78,32 +75,25 @@ void main() {
     expect(o.offer('ultra')!.play, 'sora_ultra');
   });
 
-  test('a subscription checkout posts the provider and returns the hosted url', () async {
+  test('a subscription checkout always posts Dodo and returns the hosted url', () async {
     final seen = <Object?>[];
     final api = apiOn(ScriptedServer((m, p, b) {
       seen.add('$m $p $b');
       return (200, {'url': 'https://dodo.test/x'});
     }));
-    final c = await SubscriptionRepository(api, MemSessions()).checkoutSubscription('dodo');
-    expect(c.url, 'https://dodo.test/x');
+    final url = await SubscriptionRepository(api, MemSessions()).checkoutSubscription();
+    expect(url, 'https://dodo.test/x');
     expect(seen, ['POST /payments/checkout {provider: dodo, jenis: langganan}']);
   });
 
-  test('a plan is named in the checkout, so the provider opens the right tier', () async {
+  test('a plan is named in the checkout, so Dodo opens the right tier', () async {
     final seen = <Object?>[];
     final api = apiOn(ScriptedServer((m, p, b) {
       seen.add('$m $p $b');
-      return (200, {'url': 'https://xendit.test/x'});
+      return (200, {'url': 'https://dodo.test/x'});
     }));
-    await SubscriptionRepository(api, MemSessions()).checkoutSubscription('xendit', tier: 'ultra');
-    expect(seen, ['POST /payments/checkout {provider: xendit, jenis: langganan, tingkat: ultra}']);
-  });
-
-  test('a credit order returns its QR and id', () async {
-    final api = apiOn(ScriptedServer((m, p, b) => (200, {'id': 'o1', 'qr': '000201', 'kedaluwarsa': 1799999999, 'usd': 1.5})));
-    final c = await SubscriptionRepository(api, MemSessions()).buyCredits(25000);
-    expect((c.id, c.qr, c.usd), ('o1', '000201', 1.5));
-    expect(c.expires, DateTime.fromMillisecondsSinceEpoch(1799999999 * 1000));
+    await SubscriptionRepository(api, MemSessions()).checkoutSubscription(tier: 'ultra');
+    expect(seen, ['POST /payments/checkout {provider: dodo, jenis: langganan, tingkat: ultra}']);
   });
 
   test('cancelling surfaces the server refusal', () async {

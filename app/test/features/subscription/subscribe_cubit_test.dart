@@ -72,13 +72,7 @@ void main() {
     when(() => repo.lastPayments).thenReturn(ValueNotifier(null));
   });
 
-  PaymentOptions providers({bool xendit = true, bool dodo = true}) => PaymentOptions(
-    active: false,
-    source: null,
-    xendit: PaymentMethod(available: xendit, priceIdr: 165000),
-    dodo: PaymentMethod(available: dodo, priceUsd: 10),
-    packs: const [CreditPack(idr: 25000, usd: 1.5)],
-  );
+  PaymentOptions providers({bool dodo = true}) => PaymentOptions(active: false, source: null, dodo: PaymentMethod(available: dodo));
 
   SubscribeCubit cubit() => SubscribeCubit(repo, store, onActive: () async => opened++);
 
@@ -158,15 +152,13 @@ void main() {
 
   test('a phone reads the four plans from the server too (the plan page was empty without them)', () async {
     const plans = [
-      TierOffer(id: 'free', usd: 0, idr: 0, play: ''),
-      TierOffer(id: 'pro', usd: 10, idr: 165000, play: storeProductPro),
+      TierOffer(id: 'free', usd: 0, play: ''),
+      TierOffer(id: 'pro', usd: 10, play: storeProductPro),
     ];
     final options = PaymentOptions(
       active: false,
       source: null,
-      xendit: const PaymentMethod(available: true, priceIdr: 165000),
-      dodo: const PaymentMethod(available: true, priceUsd: 10),
-      packs: const [],
+      dodo: const PaymentMethod(available: true),
       tiers: plans,
     );
     when(() => repo.payments()).thenAnswer((_) async => options);
@@ -176,30 +168,56 @@ void main() {
     expect(c.state.tier, 'pro');
   });
 
-  test('desktop: a computer preselects Xendit in Indonesian and Dodo otherwise', () async {
+  test('desktop: Dodo is the only provider', () async {
     final options = providers();
     when(() => repo.payments()).thenAnswer((_) async => options);
-    final id = SubscribeCubit(repo, null, onActive: () async => opened++);
-    await id.load(language: 'id');
-    expect(id.state.provider, 'xendit');
-    expect(id.canBuy, true);
-    final en = SubscribeCubit(repo, null, onActive: () async => opened++);
-    await en.load(language: 'en');
-    expect(en.state.provider, 'dodo');
+    final c = SubscribeCubit(repo, null, onActive: () async => opened++);
+    await c.load();
+    expect(c.canBuy, true);
   });
 
-  test('desktop: one unavailable provider is skipped', () async {
+  test('desktop: Dodo unavailable leaves nothing to buy', () async {
     when(() => repo.payments()).thenAnswer((_) async => providers(dodo: false));
     final c = SubscribeCubit(repo, null, onActive: () async => opened++);
-    await c.load(language: 'en');
-    expect(c.state.provider, 'xendit');
+    await c.load();
+    expect(c.canBuy, false);
+    await c.buy();
+    expect((opened, c.state.busy), (0, false));
+  });
+
+  test('a plan billed on the other platform is changed there, never bought twice', () async {
+    PaymentOptions paid(String? source) =>
+        PaymentOptions(active: true, source: source, tier: 'pro', dodo: const PaymentMethod(available: true));
+
+    when(() => repo.payments()).thenAnswer((_) async => paid('dodo'));
+    final phone = cubit();
+    await phone.load();
+    expect((phone.billedElsewhere, phone.canBuy), ('dodo', false));
+    await phone.buy();
+    expect(store.boughtProduct, isNull, reason: 'a Dodo subscriber is not sent to Google Play');
+
+    when(() => repo.payments()).thenAnswer((_) async => paid('play'));
+    final computer = SubscribeCubit(repo, null, onActive: () async {}, openUrl: (_) async => true);
+    await computer.load();
+    expect((computer.billedElsewhere, computer.canBuy), ('play', false));
+    await computer.buy();
+    verifyNever(() => repo.checkoutSubscription(tier: any(named: 'tier')));
+
+    final samePhone = cubit();
+    when(() => repo.payments()).thenAnswer((_) async => paid('play'));
+    await samePhone.load();
+    expect(samePhone.billedElsewhere, isNull, reason: 'a Play plan is changed on the phone');
+    when(() => repo.payments()).thenAnswer((_) async => paid(null));
+    final team = cubit();
+    await team.load();
+    expect(team.billedElsewhere, isNull, reason: 'a free team account has no billing platform');
   });
 
   test('desktop: buying opens the checkout and continues when the webhook activates the account', () async {
     var openedUrl = '';
     var calls = 0;
     when(() => repo.payments()).thenAnswer((_) async => providers());
-    when(() => repo.checkoutSubscription('dodo', tier: 'pro')).thenAnswer((_) async => const Checkout(url: 'https://dodo.test/x'));
+    when(() => repo.checkoutSubscription(tier: 'pro')).thenAnswer((_) async => 'https://dodo.test/x');
     when(() => repo.quota()).thenAnswer((_) async {
       calls++;
       return Quota(active: true, percent: 0, tier: calls > 1 ? 'pro' : 'free');
@@ -214,7 +232,7 @@ void main() {
       },
       pollEvery: const Duration(milliseconds: 5),
     );
-    await c.load(language: 'en');
+    await c.load();
     await c.buy();
     expect(openedUrl, 'https://dodo.test/x');
     expect(c.state.waiting, true);
@@ -225,14 +243,14 @@ void main() {
 
   test('desktop: a browser that will not open, or a refused checkout, says why', () async {
     when(() => repo.payments()).thenAnswer((_) async => providers());
-    when(() => repo.checkoutSubscription('xendit', tier: 'pro')).thenAnswer((_) async => const Checkout(url: 'https://x.test'));
+    when(() => repo.checkoutSubscription(tier: 'pro')).thenAnswer((_) async => 'https://dodo.test/x');
     final closed = SubscribeCubit(repo, null, onActive: () async => opened++, openUrl: (_) async => false);
-    await closed.load(language: 'id');
+    await closed.load();
     await closed.buy();
     expect(closed.state.error, SubscribeError.browser);
-    when(() => repo.checkoutSubscription('xendit', tier: 'pro')).thenThrow(const SubscriptionError(ApiResponse(409, {'code': 'already_active'})));
+    when(() => repo.checkoutSubscription(tier: 'pro')).thenThrow(const SubscriptionError(ApiResponse(409, {'code': 'already_active'})));
     final refused = SubscribeCubit(repo, null, onActive: () async => opened++, openUrl: (_) async => true);
-    await refused.load(language: 'id');
+    await refused.load();
     await refused.buy();
     expect(refused.state.refusal?.status, 409);
     expect(opened, 0);
@@ -249,18 +267,16 @@ void main() {
   });
 test('choosing Max buys that plan: Play product on a phone, the tier on a computer', () async {
     const plans = [
-      TierOffer(id: 'free', usd: 0, idr: 0, play: ''),
-      TierOffer(id: 'pro', usd: 10, idr: 165000, play: storeProductPro),
-      TierOffer(id: 'max', usd: 100, idr: 1650000, play: storeProductMax),
-      TierOffer(id: 'ultra', usd: 200, idr: 3300000, play: storeProductUltra),
+      TierOffer(id: 'free', usd: 0, play: ''),
+      TierOffer(id: 'pro', usd: 10, play: storeProductPro),
+      TierOffer(id: 'max', usd: 100, play: storeProductMax),
+      TierOffer(id: 'ultra', usd: 200, play: storeProductUltra),
     ];
     final options = PaymentOptions(
       active: true,
       source: null,
       tier: 'pro',
-      xendit: const PaymentMethod(available: true, priceIdr: 165000),
-      dodo: const PaymentMethod(available: true, priceUsd: 10),
-      packs: const [],
+      dodo: const PaymentMethod(available: true),
       tiers: plans,
     );
     final phone = cubit();
@@ -272,10 +288,9 @@ test('choosing Max buys that plan: Play product on a phone, the tier on a comput
     expect(store.boughtProduct, storeProductMax);
 
     when(() => repo.payments()).thenAnswer((_) async => options);
-    when(() => repo.checkoutSubscription('xendit', tier: 'max'))
-        .thenAnswer((_) async => const Checkout(url: 'https://x.test'));
+    when(() => repo.checkoutSubscription(tier: 'max')).thenAnswer((_) async => 'https://dodo.test/x');
     final computer = SubscribeCubit(repo, null, onActive: () async {}, openUrl: (_) async => true);
-    await computer.load(language: 'id');
+    await computer.load();
     expect(computer.state.tier, 'pro', reason: 'the current plan first');
     await computer.selectTier('max');
     await computer.buy();
