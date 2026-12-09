@@ -110,7 +110,7 @@ class _EdgePainter extends CustomPainter {
     ).createShader(rect);
 
     // breathes in and out evenly all around, deeper with the voice
-    final reach = (1.5 * (12.0 + 14.0 * breath + 30.0 * l)).clamp(4.0, m.min(size.width, size.height) * 0.42);
+    final reach = (1.5 * (12.0 + 14.0 * breath + 10.0 * l)).clamp(4.0, m.min(size.width, size.height) * 0.42);
     // many thin overlapping rings so the fade has no visible steps (5 rings showed stripes); each is one cheap drawDRRect
     const rings = 32;
     final edgeAlpha = (0.75 + 0.2 * l).clamp(0.0, 0.99);
