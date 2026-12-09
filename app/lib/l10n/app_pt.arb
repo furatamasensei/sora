@@ -1129,5 +1129,9 @@
   "integrationsSlidesCan": "Criar uma apresentação com o conteúdo e o layout descritos, entregar o link e ler o conteúdo de volta.",
   "integrationsSlidesNever": "Abrir ou alterar uma apresentação que você não escolheu e a Sora não criou.",
   "pluginStorySlides": "Transforme uma descrição em um deck pronto. A Sora escreve os slides, monta o layout e cria o arquivo no Google Apresentações; depois lê o texto de volta quando você perguntar o que há nele.",
-  "pluginAskSlides": "Faça um deck de 8 slides sobre o plano do Q1\nUm pitch de 5 slides para uma cafeteria\nO que dizia o slide 3 do meu deck?"
+  "pluginAskSlides": "Faça um deck de 8 slides sobre o plano do Q1\nUm pitch de 5 slides para uma cafeteria\nO que dizia o slide 3 do meu deck?",
+  "settingsHandsFree": "Mãos livres (Hai Sora)",
+  "settingsHandsFreeSubtitle": "Continuar ouvindo \"Hai Sora\" mesmo em segundo plano",
+  "trayOpen": "Abrir Sora",
+  "trayQuit": "Sair do Sora"
 }

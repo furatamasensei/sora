@@ -26,8 +26,33 @@ const int _melBins = 32;
 const int _melPad = 480;
 const int _melHistory = 970; // 10 s, as openWakeWord keeps
 const int _featHistory = 120;
-const double wakeThreshold = 0.40;
+const double wakeThreshold = 0.25;
 const Duration wakeDebounce = Duration(milliseconds: 1500);
+
+/// Soft far-field AGC gain for [samples] before feeding melspectrogram.onnx.
+/// Leaves pure silence/room hiss (rms < 40) and close-mic speech (rms >= 2800) untouched.
+double wakeAgcGain(Iterable<int> samples) {
+  var count = 0;
+  var sumSq = 0.0;
+  var peak = 0.0;
+  for (final s in samples) {
+    final v = s.toDouble();
+    final abs = v.abs();
+    if (abs > peak) peak = abs;
+    sumSq += v * v;
+    count++;
+  }
+  if (count == 0) return 1.0;
+  final rms = math.sqrt(sumSq / count);
+  const minRms = 40.0;
+  const targetRms = 2800.0;
+  const maxGain = 12.0;
+  const peakCap = 28000.0;
+  if (rms < minRms || rms >= targetRms) return 1.0;
+  final desired = math.min(maxGain, targetRms / rms);
+  final limited = peak > 0 ? math.min(desired, peakCap / peak) : desired;
+  return math.max(1.0, limited);
+}
 
 class WakeDetector {
   WakeDetector._(this._mel, this._melIn, this._emb, this._embIn, this._clf, this._clfIn)
@@ -67,6 +92,9 @@ class WakeDetector {
         opened.add(session);
         return (session, session.inputNames.first);
       } catch (e) {
+        for (final s in opened) {
+          await s.close();
+        }
         throw StateError('$path tidak ada: $e');
       }
     }
@@ -82,6 +110,18 @@ class WakeDetector {
       }
       rethrow;
     }
+  }
+
+  /// Clears buffered audio and rolling features (e.g. when reopening the mic).
+  void reset() {
+    _raw.clear();
+    _pending.clear();
+    _feats.clear();
+    _mels
+      ..clear()
+      ..addAll(List.generate(_melWindow, (_) => Float32List(_melBins)..fillRange(0, _melBins, 1.0)));
+    _score = 0.0;
+    _maxScore = 0.0;
   }
 
   /// The last classifier score (0..1), for logging and scoring clips.
@@ -114,10 +154,11 @@ class WakeDetector {
   /// One 80 ms step of openWakeWord's streaming pipeline.
   Future<bool> _frame() async {
     final n = math.min(_raw.length, wakeFrame + _melPad);
+    final gain = wakeAgcGain(_raw);
     final audio = Float32List(n);
     var i = 0;
     for (final s in _raw.skip(_raw.length - n)) {
-      audio[i++] = s.toDouble();
+      audio[i++] = (s * gain).clamp(-32768.0, 32767.0);
     }
     final spec = await _run(_mel, _melIn, audio, [1, n]);
     if (spec == null) return false;

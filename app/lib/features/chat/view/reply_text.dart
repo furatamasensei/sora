@@ -42,9 +42,12 @@ import '../openui/openui_view.dart';
 }
 
 class ReplyText extends StatefulWidget {
-  const ReplyText(this.text, {super.key, this.style, this.onAction, this.planBuilder, this.fileBuilder});
+  const ReplyText(this.text, {super.key, this.style, this.onAction, this.planBuilder, this.fileBuilder, this.cacheImages = true});
   final String text;
   final TextStyle? style;
+
+  /// False in the plugin-free assistant card engine so network images bypass `path_provider`.
+  final bool cacheImages;
 
   /// What the UI block's buttons, chips and forms ask (null = the block is not drawn).
   final OuAction? onAction;
@@ -100,6 +103,7 @@ class _ReplyTextState extends State<ReplyText> {
           OpenUiView(
             ui,
             onAction: widget.onAction!,
+            cacheImages: widget.cacheImages,
             // no closing fence after the block yet: still arriving
             streaming: !widget.text.substring(widget.text.indexOf('```openui') + 9).contains('```'),
           ),

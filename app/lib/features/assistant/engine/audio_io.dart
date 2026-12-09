@@ -28,8 +28,8 @@ double levelOf(Int16List pcm) {
   return ((math.log(math.max(rms, 1.0)) / math.ln10 - 1.5) / 3.0).clamp(0.0, 1.0);
 }
 
-/// The mic: 16 kHz mono PCM16 frames of [micFrame] samples, echo-cancelled and noise-suppressed by
-/// Android (voiceCommunication source in the in-communication mode).
+/// The mic: 16 kHz mono PCM16 frames of [micFrame] samples, echo-cancelled and auto-gained by Android
+/// without hardware noise suppression (which noise-gates distant voices to zeros on MediaTek/MIUI).
 class Mic {
   AudioRecorder? _rec;
   StreamController<Int16List>? _frames;
@@ -50,7 +50,7 @@ class Mic {
         sampleRate: micRate,
         numChannels: 1,
         echoCancel: true,
-        noiseSuppress: true,
+        noiseSuppress: false,
         autoGain: true,
         androidConfig: AndroidRecordConfig(
           useLegacy: false,
@@ -156,7 +156,7 @@ class Speaker {
     await stop();
     if (pcm.isEmpty) return;
     final source = _soloud.setBufferStream(
-      maxBufferSizeBytes: pcm.lengthInBytes + 2,
+      maxBufferSizeBytes: pcm.lengthInBytes * 2 + 4096,
       sampleRate: rate,
       channels: Channels.mono,
       format: BufferType.s16le,

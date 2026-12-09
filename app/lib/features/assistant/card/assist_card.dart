@@ -12,6 +12,9 @@ import '../../../app/locale_cubit.dart';
 import '../../../l10n/l10n.dart';
 import '../../../ui/voice/edge_glow.dart';
 import '../../../ui/voice/voice_ring.dart';
+import '../../chat/view/reply_text.dart';
+import '../../chat/view/widgets/file_card.dart';
+import '../../chat/view/widgets/plan_card.dart';
 
 const _channel = MethodChannel('sora/card');
 
@@ -29,6 +32,7 @@ void runAssistCard() {
     AssistCardApp(
       onClose: () => _channel.invokeMethod('close'),
       onType: (text) => _channel.invokeMethod('type', text),
+      onOpenUrl: (url) => _channel.invokeMethod('openUrl', url),
       channel: _channel,
     ),
   );
@@ -39,6 +43,7 @@ class AssistCardApp extends StatefulWidget {
     super.key,
     required this.onClose,
     required this.onType,
+    this.onOpenUrl,
     this.channel,
     this.initial = const {'state': 'listening'},
     this.locale,
@@ -47,6 +52,7 @@ class AssistCardApp extends StatefulWidget {
 
   /// A message typed instead of spoken (the owner can't talk, e.g. in public).
   final ValueChanged<String> onType;
+  final ValueChanged<String>? onOpenUrl;
   final MethodChannel? channel;
   final Map<String, String> initial;
 
@@ -64,6 +70,8 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
   bool _typing = false;
   int _opened = 0; // each card gets a fresh glow
   final _text = TextEditingController();
+  final _scroll = ScrollController();
+  bool _stickToBottom = true;
   // the card is its own engine: the language picked in the app is read from where LocaleCubit keeps it
   late final _locale = widget.locale ?? LocaleCubit().state;
 
@@ -96,7 +104,8 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
   double _glowLevel() {
     final t = _show.value;
     final flash = _show.status == AnimationStatus.forward ? 0.9 * m.sin(m.pi * t) : 0.0;
-    return m.max(_mic, _voice) + flash;
+    final spoken = _view['state'] == 'speaking' ? m.max(_voice * 2.0, 0.35) : _voice * 2.0;
+    return m.max(_mic, spoken).clamp(0.0, 1.0) + flash;
   }
 
   Future<void> _dismiss() async {
@@ -111,7 +120,16 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
   void dispose() {
     _show.dispose();
     _text.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_stickToBottom || !_scroll.hasClients) return;
+      final target = _scroll.position.maxScrollExtent;
+      if (target > _scroll.offset) _scroll.jumpTo(target);
+    });
   }
 
   void _send(String text) {
@@ -127,9 +145,19 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
       final a = (c.arguments as Map?)?.cast<String, Object?>() ?? const {};
       switch (c.method) {
         case 'view':
-          setState(() => _view = a.map((k, v) => MapEntry(k, '${v ?? ''}')));
+          final next = a.map((k, v) => MapEntry(k, '${v ?? ''}'));
+          final prevReply = _view['reply'] ?? '';
+          final nextReply = next['reply'] ?? '';
+          if (nextReply.isEmpty || (prevReply.isNotEmpty && !nextReply.startsWith(prevReply))) {
+            _stickToBottom = true;
+          }
+          setState(() => _view = next);
+          if (nextReply != prevReply && nextReply.trim().isNotEmpty && _stickToBottom) {
+            _scrollToBottom();
+          }
         // a new card (this engine is kept between cards): back to voice
         case 'reset':
+          _stickToBottom = true;
           setState(() {
             _typing = false;
             _opened++;
@@ -244,15 +272,42 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
                                       padding: const EdgeInsets.only(top: 12),
                                       child: Text(heard, style: t.bodyMedium?.copyWith(color: Colors.white70)),
                                     ),
-                                  if (reply.isNotEmpty)
+                                  if (reply.trim().isNotEmpty)
                                     ConstrainedBox(
-                                      // the reply never pushes the card past ~40% of the screen
-                                      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.4),
-                                      child: SingleChildScrollView(
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: Text(reply, style: t.bodyLarge),
+                                      // the reply never pushes the card past half the screen, leaving room for OpenUI cards
+                                      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                                      child: NotificationListener<ScrollNotification>(
+                                        onNotification: (n) {
+                                          if (n is ScrollUpdateNotification && n.dragDetails != null) {
+                                            _stickToBottom = n.metrics.maxScrollExtent - n.metrics.pixels <= 24;
+                                          } else if (n is ScrollEndNotification &&
+                                              n.metrics.maxScrollExtent - n.metrics.pixels <= 24) {
+                                            _stickToBottom = true;
+                                          }
+                                          return false;
+                                        },
+                                        child: SingleChildScrollView(
+                                          controller: _scroll,
+                                          padding: const EdgeInsets.only(top: 8, right: 12),
+                                        child: ReplyText(
+                                          reply,
+                                          style: t.bodyLarge,
+                                          cacheImages: false,
+                                          onAction: (kind, value) {
+                                            if (kind == 'send') widget.onType(value);
+                                            if (kind == 'url') widget.onOpenUrl?.call(value);
+                                          },
+                                          planBuilder: (json) => PlanCard(json, nextUser: null, onAnswer: widget.onType),
+                                          fileBuilder: (json) => FileCard(
+                                            json,
+                                            onOpen: (f) {
+                                              if (f.url.isNotEmpty) widget.onOpenUrl?.call(f.url);
+                                            },
+                                          ),
+                                        ),
                                       ),
                                     ),
+                                  ),
                                   if (_typing)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 12, right: 12),

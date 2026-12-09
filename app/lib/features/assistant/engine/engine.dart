@@ -96,6 +96,15 @@ abstract class Engine extends ChangeNotifier {
   /// The permissions still to ask for, in onboarding order (hardware that isn't there is never asked about).
   /// Google Calendar is not among them: it is an integration, connected from the Integrations page when wanted.
   List<String> get setupSteps => [for (final e in permissions.entries) if (!e.value && e.key != 'Kalender') e.key];
+
+  /// Permissions the device cannot work without (no "Lewati" in onboarding); empty where the OS prompts on use.
+  Set<String> get requiredPermissions => const {};
+
+  /// Required permissions that are currently missing (used to gate sign-in/launch into onboarding).
+  List<String> get missingRequiredPermissions => [
+    for (final k in setupSteps)
+      if (requiredPermissions.contains(k)) k,
+  ];
   Future<void> refreshPermissions();
   Future<void> grant(String name);
 
@@ -112,6 +121,9 @@ abstract class Engine extends ChangeNotifier {
   /// Pushes the app's permission page for [keys] and answers what the user picked; set once by the app, which owns
   /// the route. Null: no page can be opened.
   Future<bool?> Function(List<String> keys)? askPage;
+
+  /// Opens the chat page for a foreground wake word; returns false when the app is not ready (e.g. login/onboarding).
+  bool Function()? openChat;
 
   /// Asks for every permission in [keys] the action needs, with the explanation page first; true when all are
   /// granted. A computer asks itself, so there is nothing to do here.
@@ -138,6 +150,7 @@ abstract class Engine extends ChangeNotifier {
   void forgetVoice();
   void setThreshold(double v);
   void setSpeak(bool on);
+  void setHandsFree(bool on) {}
 
   /// The owner's voiceprint from the account (`Voiceprint::to_json`): used instead of recording it here.
   void setVoiceprint(String json);

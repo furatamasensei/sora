@@ -17,8 +17,8 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../app/app_cubit.dart';
 import '../../../app/locale_cubit.dart';
 import '../../../app/theme_cubit.dart';
-import '../../../core/layout/adaptive_sheet.dart';
 import '../../../core/layout/window_size.dart';
+import '../../../core/widgets/language_picker.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
@@ -107,6 +107,17 @@ class _SettingsPageState extends State<SettingsPage> {
                         subtitle: Text(context.l10n.settingsSpeakRepliesSubtitle),
                         value: v.speak,
                         onChanged: engine.setSpeak,
+                      ),
+                    if (!kIsWeb && v != null)
+                      SwitchListTile(
+                        secondary: const Icon(TablerIcons.ear),
+                        title: Text(context.l10n.settingsHandsFree),
+                        subtitle: Text(context.l10n.settingsHandsFreeSubtitle),
+                        value: v.handsFree,
+                        onChanged: (on) async {
+                          if (on && !await engine.ensureMic()) return;
+                          engine.setHandsFree(on);
+                        },
                       ),
                     if (v != null && v.wake.isNotEmpty)
                       ListTile(leading: const Icon(TablerIcons.microphone), title: Text(context.l10n.settingsWakeWord), subtitle: Text(v.wake)),
@@ -324,54 +335,9 @@ class LanguageRow extends StatelessWidget {
       title: Text(context.l10n.languageTitle),
       subtitle: Text(picked == null ? context.l10n.languageDevice : now),
       trailing: const Icon(TablerIcons.chevronRight),
-      onTap: () => showAdaptiveSheet<void>(
-        context,
-        builder: (sheet) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text(sheet.l10n.languageTitle, style: Theme.of(sheet).textTheme.titleMedium),
-              ),
-              _LanguageOption(
-                label: sheet.l10n.languageDevice,
-                subtitle: sheet.l10n.languageDeviceSubtitle(now),
-                selected: picked == null,
-                onTap: () => _pick(sheet, null),
-              ),
-              for (final MapEntry(key: code, value: name) in appLanguages.entries)
-                _LanguageOption(label: name, selected: picked?.languageCode == code, onTap: () => _pick(sheet, code)),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
+      onTap: () => showLanguagePicker(context),
     );
   }
-
-  static void _pick(BuildContext sheet, String? code) {
-    sheet.read<LocaleCubit>().set(code);
-    Navigator.of(sheet).pop();
-  }
-}
-
-class _LanguageOption extends StatelessWidget {
-  const _LanguageOption({required this.label, this.subtitle, required this.selected, required this.onTap});
-  final String label;
-  final String? subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-    title: Text(label),
-    subtitle: subtitle == null ? null : Text(subtitle!),
-    trailing: selected ? Icon(TablerIcons.check, color: Theme.of(context).colorScheme.primary) : null,
-    selected: selected,
-    onTap: onTap,
-  );
 }
 
 /// "Jadikan Sora asisten default": the system page where the user picks Sora; it shows whether Sora already is.

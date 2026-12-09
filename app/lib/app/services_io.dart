@@ -60,7 +60,7 @@ Future<Services> createServices() async {
         runner: (name, args) => name.startsWith('browser_') ? browser.run(name, args) : own.run(name, args),
       ),
     );
-    engine = DesktopEngine(settings: settings);
+    engine = DesktopEngine(settings: settings, api: api);
   }
   return Services.withPlatform(
     api: api,

@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.media.AudioManager
 import android.provider.AlarmClock
 import android.os.SystemClock
+import android.service.voice.VoiceInteractionSession
 import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -89,16 +90,40 @@ class MainActivity : FlutterActivity() {
         if (emulator || rooted) Log.w("Sora", "unusual device: emulator=$emulator rooted=$rooted")
     }
 
+    private fun isAssistantRole(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+        } else {
+            SoraAssistService.current != null
+        }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         engine = flutterEngine
         // The assistant: its settings row, and the card's view (Dart → SoraSession).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sora/assist").setMethodCallHandler { call, result ->
             when (call.method) {
-                "isAssistant" -> result.success(
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                        getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
-                )
+                "isAssistant" -> result.success(isAssistantRole())
+                "showCard" -> {
+                    val assistant = isAssistantRole()
+                    val service = SoraAssistService.current
+                    Log.i("sora", "showCard assistant=$assistant serviceReady=${service != null} cardOpen=${SoraSession.current != null}")
+                    if (!assistant || service == null) {
+                        result.success(false)
+                    } else if (SoraSession.current != null) {
+                        result.success(true)
+                    } else {
+                        try {
+                            val args = Bundle().apply { putBoolean("wake", true) }
+                            val flags = VoiceInteractionSession.SHOW_WITH_ASSIST or VoiceInteractionSession.SHOW_WITH_SCREENSHOT
+                            service.showSession(args, flags)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            Log.w("sora", "showCard failed: ${e.message}")
+                            result.success(false)
+                        }
+                    }
+                }
                 "openAssistantSettings" -> {
                     // apps can't request the assistant role: the user picks Sora on the system's page
                     val tries = listOf(Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS)

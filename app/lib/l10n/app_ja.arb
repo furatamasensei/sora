@@ -1129,5 +1129,9 @@
   "integrationsSlidesCan": "説明した内容とレイアウトでプレゼンを作り、リンクを渡し、内容を読み返します。",
   "integrationsSlidesNever": "あなたが選んだわけでも、Soraが作ったわけでもないプレゼンを開いたり変更したりしません。",
   "pluginStorySlides": "説明を完成したスライドに。Soraがスライドを書き、レイアウトし、Google スライドのファイルを作ります。あとで内容を聞けば、テキストを読み返して答えます。",
-  "pluginAskSlides": "Q1の計画について8枚のスライドを作って\nカフェの5枚のピッチ資料\nデッキの3枚目には何が書いてある？"
+  "pluginAskSlides": "Q1の計画について8枚のスライドを作って\nカフェの5枚のピッチ資料\nデッキの3枚目には何が書いてある？",
+  "settingsHandsFree": "ハンズフリー (Hai Sora)",
+  "settingsHandsFreeSubtitle": "バックグラウンドでも「Hai Sora」を待機する",
+  "trayOpen": "Sora を開く",
+  "trayQuit": "Sora を終了"
 }

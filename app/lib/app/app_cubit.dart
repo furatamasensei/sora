@@ -45,21 +45,23 @@ enum AppPhase {
 }
 
 class AppState extends Equatable {
-  const AppState({this.phase = AppPhase.starting, this.session, this.profile});
+  const AppState({this.phase = AppPhase.starting, this.session, this.profile, this.permissionsOnly = false});
   final AppPhase phase;
 
   /// The signed-in session token (account calls go through the Sorarin server with it).
   final String? session;
   final Profile? profile;
+  final bool permissionsOnly;
 
-  AppState copyWith({AppPhase? phase, String? Function()? session, Profile? Function()? profile}) => AppState(
+  AppState copyWith({AppPhase? phase, String? Function()? session, Profile? Function()? profile, bool? permissionsOnly}) => AppState(
     phase: phase ?? this.phase,
     session: session != null ? session() : this.session,
     profile: profile != null ? profile() : this.profile,
+    permissionsOnly: permissionsOnly ?? this.permissionsOnly,
   );
 
   @override
-  List<Object?> get props => [phase, session, profile];
+  List<Object?> get props => [phase, session, profile, permissionsOnly];
 }
 
 /// The device kind analytics groups people by.
@@ -170,7 +172,7 @@ class AppCubit extends Cubit<AppState> {
   /// The login page got a session.
   Future<void> signedIn(String token) {
     _analytics.event('login');
-    return _signedIn(token);
+    return _signedIn(token, login: true);
   }
 
   void _recordQuotaAnalytics(Quota? quota) {
@@ -206,9 +208,11 @@ class AppCubit extends Cubit<AppState> {
     if (vp is String && vp.isNotEmpty) _engine.setVoiceprint(vp);
     final speak = _synced?['speak'];
     if (speak is bool) _engine.setSpeak(speak);
+    final handsFree = _synced?['hands_free'];
+    if (handsFree is bool) _engine.setHandsFree(handsFree);
   }
 
-  Future<void> _signedIn(String token) async {
+  Future<void> _signedIn(String token, {bool login = false}) async {
     emit(state.copyWith(session: () => token));
     unawaited(_auth.profile().then((p) => isClosed ? null : emit(state.copyWith(profile: () => p))));
     final first = !await _onboarding.done;
@@ -219,6 +223,10 @@ class AppCubit extends Cubit<AppState> {
       _recordQuotaAnalytics(cachedQ);
       unawaited(_subscription?.prefetch() ?? Future.value(null));
       await _engine.refreshPermissions();
+      if (_engine.missingRequiredPermissions.isNotEmpty) {
+        _engine.holdStart = true;
+        return emit(state.copyWith(phase: AppPhase.onboarding, permissionsOnly: true));
+      }
       await _ready();
       unawaited(_syncRemoteAfterReady());
       return;
@@ -234,6 +242,11 @@ class AppCubit extends Cubit<AppState> {
     if (_engine.started) {
       // signed in again while Sora runs: just the new session for every AI call
       _engine.session(token);
+      await _engine.refreshPermissions();
+      if (_engine.missingRequiredPermissions.isNotEmpty) {
+        _engine.holdStart = true;
+        return emit(state.copyWith(phase: AppPhase.onboarding, permissionsOnly: true));
+      }
       return _ready();
     }
     await _engine.refreshPermissions();
@@ -243,10 +256,11 @@ class AppCubit extends Cubit<AppState> {
     final vp = _synced?['voiceprint'];
     final inherited = vp is String && vp.isNotEmpty;
     if (inherited) _engine.setVoiceprint(vp);
-    // first use here: the welcome and the last screen only; a permission is asked where it is used
-    if (first && !inherited) {
+    // first use here, or any required permission missing: run onboarding
+    final missingRequired = _engine.missingRequiredPermissions.isNotEmpty;
+    if ((first && !inherited) || missingRequired) {
       _engine.holdStart = true;
-      return emit(state.copyWith(phase: AppPhase.onboarding));
+      return emit(state.copyWith(phase: AppPhase.onboarding, permissionsOnly: inherited || !first));
     }
     if (first) await Future<void>.delayed(syncHold);
     await _ready();
@@ -255,7 +269,7 @@ class AppCubit extends Cubit<AppState> {
   /// The subscribe screen's purchase went through: on to the app.
   Future<void> subscribed() async {
     final t = state.session;
-    if (t != null) await _signedIn(t);
+    if (t != null) await _signedIn(t, login: true);
   }
 
   /// The server refused the account for having no active subscription.
@@ -325,6 +339,8 @@ class AppCubit extends Cubit<AppState> {
     if (t != null && !_engine.started) await _engine.start(t);
     final speak = _synced?['speak'];
     if (speak is bool) _engine.setSpeak(speak);
+    final handsFree = _synced?['hands_free'];
+    if (handsFree is bool) _engine.setHandsFree(handsFree);
   }
 
   bool _renewing = false;
