@@ -79,3 +79,21 @@ schedules it.
   always on with no free grant $23.65, Neon Launch 0.25 CU always on $19.35, Worker Paid $5, .app domain $1.18 =
   $4.92 per account; ($17 / 1.3) − $4.92 = $8.16 keeps 30% profit on cost. More accounts raise the margin; 3 Azure
   replicas ($70.96) need ~20 accounts for the same 30%.
+
+## 8. Play payments policy: why Dodo on web and desktop is allowed
+
+Checked against Play's [Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738)
+on 2026-12-10. Section 2 requires Play Billing for subscriptions bought **inside the Android app**; section 4 forbids
+the Android app (store listing, buttons, links, webviews, messages, sign-up flows) from leading users to another
+payment method. Web and desktop are outside Play, so Dodo there is fine, and a plan bought there may unlock the
+Android app.
+
+Rules the Android app must keep:
+
+- Buying and upgrading on Android go only through Play (`SubscribeCubit` with a `store`); Dodo's checkout opens only
+  without a store (web, desktop).
+- No link, button, webview or call to action toward the web checkout or web prices on Android.
+- `planElsewhereWeb` ("Your plan is billed on the web…") is allowed: plain information, shown only to someone who
+  already pays on the web, with no link and no buy button. Keep it that way.
+- Linking out to web payment on Android is legal only through Play's external offers / alternative billing programs
+  (US, EEA, UK; enrollment and fees since 2026-06-30). Sora is not enrolled.
