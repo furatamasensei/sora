@@ -25,7 +25,7 @@ class SoraView {
     required this.providers,
     required this.hasTts,
     required this.speak,
-    this.handsFree = false,
+    this.handsFree = true,
     required this.log,
     required this.notice,
     required this.signedOut,

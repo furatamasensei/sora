@@ -386,7 +386,7 @@ class VoiceView {
     this.providers = '',
     this.hasTts = true,
     this.speak = true,
-    this.handsFree = false,
+    this.handsFree = true,
     this.log = const [],
     this.lanPeers = const [],
     this.signedOut = false,
@@ -574,7 +574,7 @@ class VoiceLoop extends ChangeNotifier {
   List<Float32List>? _takes;
 
   // the mic opens only for hands-free, voice mode, the assistant card or the voice setup (Android shows its dot while open)
-  bool _front = true, _voiceOn = false, _assist = false, _speakOn = true, _handsFree = false;
+  bool _front = true, _voiceOn = false, _assist = false, _speakOn = true, _handsFree = true;
   bool _wakeActivating = false;
   WakeDetector? _wake;
   Future<WakeDetector?>? _wakeLoading;
