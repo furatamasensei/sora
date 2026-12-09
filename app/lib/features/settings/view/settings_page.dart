@@ -25,7 +25,6 @@ import '../../assistant/bloc/engine_cubit.dart';
 import '../../memory/data/memory_repository.dart';
 import '../../assistant/engine/assistant_role.dart';
 import '../../auth/view/widgets/avatar.dart';
-import '../../subscription/view/model_row.dart';
 import '../../subscription/view/plan_row.dart';
 import '../../subscription/view/usage_row.dart';
 import 'widgets/memory_switch_tile.dart';
@@ -88,7 +87,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     const PlanRow(),
                     const UsageRow(),
-                    const ModelRow(),
                     ListTile(
                       leading: const Icon(TablerIcons.archive),
                       title: Text(context.l10n.chatSessionArchive),
