@@ -169,6 +169,16 @@ bool readLine(String heard, String line) {
   return true;
 }
 
+/// True when Whisper auto-detected a language outside the app's supported set (e.g. Korean hallucination).
+bool sttUnexpectedLanguage(String? detected, String appLang) {
+  if (detected == null) return false;
+  final d = detected.trim().toLowerCase().split(RegExp('[-_]')).first;
+  if (d.isEmpty) return false;
+  const allowed = {'en', 'english', 'id', 'indonesian', 'ms', 'malay', 'ja', 'japanese', 'pt', 'portuguese'};
+  final app = appLang.trim().toLowerCase().split(RegExp('[-_]')).first;
+  return !(allowed.contains(d) || (app.isNotEmpty && d == app));
+}
+
 /// "stop", "udah", "gak jadi"…: a short utterance whose only point is to stop the assistant.
 bool isStop(String text) {
   final words = _cleanWords(text);
@@ -835,6 +845,9 @@ class VoiceLoop extends ChangeNotifier {
           _wakeQueue.clear();
           w.reset();
           if (!front && !_bgWake) break;
+          _vad = Vad();
+          _turnStart = null;
+          _parts.clear();
           if (_onWake != null) {
             final ok = await _onWake(front: front);
             if (!ok || _closed) break;
@@ -855,6 +868,8 @@ class VoiceLoop extends ChangeNotifier {
           unawaited(_chime());
           _publish();
           break;
+        } else if (w.score >= 0.15) {
+          _trace('👂 wake skor ${w.score.toStringAsFixed(2)}');
         }
       }
     } finally {
@@ -1013,7 +1028,7 @@ class VoiceLoop extends ChangeNotifier {
     if (awakeNow != null) {
       for (final part in pushed.where((u) => u.partial)) {
         _trace('bagian ucapan: ${(part.pcm.length / micRate).toStringAsFixed(1)}s');
-        _parts.add(_stt(part.pcm, prompt: '$wakeWord. To-do.').catchError((Object e) {
+        _parts.add(_stt(part.pcm, prompt: 'Hai $wakeWord. To-do.').catchError((Object e) {
           _log('⚠ bagian ucapan tidak terbaca: $e');
           return '';
         }));
@@ -1174,7 +1189,7 @@ class VoiceLoop extends ChangeNotifier {
     final parts = List.of(_parts);
     _parts.clear();
     final before = (await Future.wait(parts)).where((p) => p.isNotEmpty);
-    var t = [...before, await _stt(pcm, prompt: '$wakeWord. To-do.')].join(' ').trim();
+    var t = [...before, await _stt(pcm, prompt: 'Hai $wakeWord. To-do.')].join(' ').trim();
     final dengar = t.length > 120 ? t.substring(0, 120) : t;
     _log('⏱ dengar: $dengar');
     if (!t.split('').any(_isAlnum)) throw 'tidak ada suara yang dikenali';
@@ -1208,9 +1223,17 @@ class VoiceLoop extends ChangeNotifier {
     if (!r.ok) throw 'HTTP ${r.status}';
     final v = r.data;
     final text = v is Map ? '${v['text'] ?? ''}'.trim() : '';
+    final detected = v is Map ? '${v['language'] ?? ''}' : '';
     if (v is Map) {
       _trace('stt bahasa ${v['language']}: $text');
       dumpStt(clip, '${v['language']}: $text');
+      if (language == null && sttUnexpectedLanguage(detected, _language())) {
+        final fallback = _language().trim().split(RegExp('[-_]')).first;
+        if (fallback.isNotEmpty) {
+          _trace('stt bahasa tak terduga ($detected), ulang dengan $fallback');
+          return _stt(pcm, prompt: prompt, language: fallback);
+        }
+      }
     }
     final echo = _echoOf;
     if (echo != null && text.isNotEmpty && said(echo, text)) throw const _Echo();
