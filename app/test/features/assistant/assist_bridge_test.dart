@@ -55,22 +55,12 @@ void main() {
     expect(cardView(answered, speaking: true, base: base)['reply'], 'Bebek mandarin.');
   });
 
-  test('strips openui, plan, and file blocks from card reply', () {
-    expect(
-      cardView(view(reply: 'Ada 5 tempat makan.\n\n```openui\nroot = Carousel([p1])\n```'), speaking: true)['reply'],
-      'Ada 5 tempat makan.',
-    );
-    expect(
-      cardView(view(reply: 'Sedang cari...\n```openui\nroot = Carousel(['), speaking: false)['reply'],
-      'Sedang cari...',
-    );
-    expect(
-      cardView(view(reply: 'Rencana:\n```plan\n{"id":"1"}\n```\nSiap?'), speaking: true)['reply'],
-      'Rencana:\n\nSiap?',
-    );
-    expect(
-      cardView(view(reply: 'Filenya:\n```file\n{"name":"a.pdf"}\n```'), speaking: true)['reply'],
-      'Filenya:',
-    );
+  test('preserves openui, plan, and file blocks in card reply for rendering', () {
+    const uiReply = 'Ada 5 tempat makan.\n\n```openui\nroot = Carousel([p1])\n```';
+    expect(cardView(view(reply: uiReply), speaking: true)['reply'], uiReply);
+    const planReply = 'Rencana:\n```plan\n{"id":"1"}\n```\nSiap?';
+    expect(cardView(view(reply: planReply), speaking: true)['reply'], planReply);
+    const fileReply = 'Filenya:\n```file\n{"name":"a.pdf"}\n```';
+    expect(cardView(view(reply: fileReply), speaking: true)['reply'], fileReply);
   });
 }

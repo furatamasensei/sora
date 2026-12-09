@@ -26,7 +26,7 @@ Map<String, String> cardView(SoraView? v, {required bool speaking, AssistBase ba
   return {
     'state': state,
     'heard': v.heardId != base.heardId ? v.heard : '',
-    'reply': v.reply != base.reply ? withoutUi(v.reply).trim() : '',
+    'reply': v.reply != base.reply ? v.reply : '',
     'note': v.signedOut ? engineTexts.engineCardSignedOut : '',
   };
 }

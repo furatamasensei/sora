@@ -13,6 +13,8 @@ import '../../../l10n/l10n.dart';
 import '../../../ui/voice/edge_glow.dart';
 import '../../../ui/voice/voice_ring.dart';
 import '../../chat/view/reply_text.dart';
+import '../../chat/view/widgets/file_card.dart';
+import '../../chat/view/widgets/plan_card.dart';
 
 const _channel = MethodChannel('sora/card');
 
@@ -30,6 +32,7 @@ void runAssistCard() {
     AssistCardApp(
       onClose: () => _channel.invokeMethod('close'),
       onType: (text) => _channel.invokeMethod('type', text),
+      onOpenUrl: (url) => _channel.invokeMethod('openUrl', url),
       channel: _channel,
     ),
   );
@@ -40,6 +43,7 @@ class AssistCardApp extends StatefulWidget {
     super.key,
     required this.onClose,
     required this.onType,
+    this.onOpenUrl,
     this.channel,
     this.initial = const {'state': 'listening'},
     this.locale,
@@ -48,6 +52,7 @@ class AssistCardApp extends StatefulWidget {
 
   /// A message typed instead of spoken (the owner can't talk, e.g. in public).
   final ValueChanged<String> onType;
+  final ValueChanged<String>? onOpenUrl;
   final MethodChannel? channel;
   final Map<String, String> initial;
 
@@ -157,7 +162,6 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final note = _view['note'] ?? '', heard = _view['heard'] ?? '', reply = _view['reply'] ?? '';
-    final shownReply = splitReply(reply).text;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       color: Colors.transparent,
@@ -246,13 +250,28 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
                                       padding: const EdgeInsets.only(top: 12),
                                       child: Text(heard, style: t.bodyMedium?.copyWith(color: Colors.white70)),
                                     ),
-                                  if (shownReply.isNotEmpty)
+                                  if (reply.trim().isNotEmpty)
                                     ConstrainedBox(
-                                      // the reply never pushes the card past ~40% of the screen
-                                      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.4),
+                                      // the reply never pushes the card past half the screen, leaving room for OpenUI cards
+                                      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
                                       child: SingleChildScrollView(
                                         padding: const EdgeInsets.only(top: 8, right: 12),
-                                        child: ReplyText(shownReply, style: t.bodyLarge),
+                                        child: ReplyText(
+                                          reply,
+                                          style: t.bodyLarge,
+                                          cacheImages: false,
+                                          onAction: (kind, value) {
+                                            if (kind == 'send') widget.onType(value);
+                                            if (kind == 'url') widget.onOpenUrl?.call(value);
+                                          },
+                                          planBuilder: (json) => PlanCard(json, nextUser: null, onAnswer: widget.onType),
+                                          fileBuilder: (json) => FileCard(
+                                            json,
+                                            onOpen: (f) {
+                                              if (f.url.isNotEmpty) widget.onOpenUrl?.call(f.url);
+                                            },
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   if (_typing)

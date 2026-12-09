@@ -581,8 +581,8 @@ class VoiceLoop extends ChangeNotifier {
   bool _wakeFailed = false, _wakeBusy = false, _wakeNewSession = false;
   final _wakeQueue = <Int16List>[];
   bool _closed = false, _running = false;
-  bool _busy = false, _checkingOwner = false, _cancelSpeech = false;
-  bool _replyBegan = false, _begunOverReply = false;
+  bool _busy = false, _cancelSpeech = false;
+  bool _replyBegan = false, _begunOverReply = false, _carryCut = false;
   DateTime? _awakeUntil, _ownerUntil, _bargeUntil;
   String _lastReply = '';
   String? _echoOf;
@@ -590,7 +590,7 @@ class VoiceLoop extends ChangeNotifier {
   double _lastBackground = 0;
   /// The mic's adapted noise floor when the last utterance ended (the LAN claim's clarity baseline).
   double _lastNoise = 0;
-  int _heardId = 0, _bargeChecked = 0;
+  int _heardId = 0;
   SpeakerStream? _out;
   /// The owner's other brains on the LAN: only the nearest answers one "hai sora" (core/src/claim.rs).
   LanClaim? _lan;
@@ -1024,12 +1024,17 @@ class VoiceLoop extends ChangeNotifier {
     _lastBackground = _vad.background;
     _lastNoise = _vad.noiseFloor;
     _vad = Vad();
-    unawaited(_handleUtterance(done.first, cutIn: false));
+    final wasCut = _carryCut;
+    _carryCut = false;
+    unawaited(_handleUtterance(done.first, cutIn: wasCut));
   }
 
   Future<void> _handleUtterance(Utterance u, {required bool cutIn}) async {
     if (_busy || _closed) return;
     _busy = true;
+    _replyBegan = false;
+    _begunOverReply = false;
+    _bargeUntil = null;
     _bargeVad = Vad();
     Utterance? next;
     try {
@@ -1037,11 +1042,23 @@ class VoiceLoop extends ChangeNotifier {
     } finally {
       _busy = false;
       _parts.clear(); // a turn that ended without its words used (not the owner, a failure) leaves none behind
-      _vad = Vad();
-      _bargeVad = Vad();
-      _echoOf = null;
       final pending = _pendingCut;
       _pendingCut = null;
+      final carrying = pending == null && _bargeUntil != null && _bargeVad.speaking;
+      if (carrying) {
+        // The owner interrupted Sora and is still speaking: hand `_bargeVad` to `_vad` so opening words aren't lost.
+        _vad = _bargeVad;
+        _carryCut = true;
+        _turnStart = DateTime.now();
+      } else {
+        _vad = Vad();
+        _carryCut = false;
+      }
+      _bargeVad = Vad();
+      _bargeUntil = null;
+      _replyBegan = false;
+      _begunOverReply = false;
+      _echoOf = null;
       _publish();
       next = pending ?? next;
     }
@@ -1275,7 +1292,7 @@ class VoiceLoop extends ChangeNotifier {
     _ownerUntil = trustAfterReply(true, _awakeUntil != null, DateTime.now(), _ownerUntil);
     _spokenChat?.finishSpoken();
     // the model's judgement, not a phrase list: "udah dulu, makasih" closes, "makasih, terus gimana?" does not
-    if (_closing) {
+    if (_closing && !_cancelSpeech) {
       _log('👋 percakapan selesai');
       _awakeUntil = null;
     } else {
@@ -1343,6 +1360,8 @@ class VoiceLoop extends ChangeNotifier {
     final text = plainForSpeech(reply);
     if (text.isEmpty) return;
     _cancelSpeech = false;
+    _replyBegan = false;
+    _begunOverReply = false;
     final out = await _speaker.openStream();
     _out = out;
     // the bubble follows the voice as the hub did: the bytes the speaker has played against the audio's length
@@ -1485,6 +1504,7 @@ class VoiceLoop extends ChangeNotifier {
       // ~2 s into a 20 s reply and froze the bubble there)
       if (_cancelSpeech) {
         follow.cancel();
+        if (_out == out) _out = null;
         await out.close();
       } else {
         out.end();
@@ -1513,7 +1533,6 @@ class VoiceLoop extends ChangeNotifier {
     _replyBegan |= _speaker.level > 0;
     if (_bargeVad.speaking && !was) {
       _begunOverReply = _replyBegan;
-      _bargeChecked = 0;
     }
     if (_bargeUntil != null &&
         !_bargeVad.speaking &&
@@ -1522,29 +1541,19 @@ class VoiceLoop extends ChangeNotifier {
       _awakeUntil = null;
     }
     if (_bargeUntil == null &&
-        !_checkingOwner &&
-        cutIn(_speaker.level > 0, _begunOverReply, _bargeVad.voiced) &&
-        _bargeVad.voiced >= _bargeChecked + micRate ~/ 2) {
-      _bargeChecked = _bargeVad.voiced;
-      _checkingOwner = true;
-      final pcm = _bargeVad.current;
-      unawaited(
-        _ownerAudio(pcm, followUp: true).then((keep) {
-          _checkingOwner = false;
-          if (keep == null || _bargeUntil != null || _cancelSpeech) return;
-          _ownerUntil = DateTime.now().add(ownerTrust);
-          _cancelSpeech = true;
-          final out = _out;
-          _out = null;
-          if (out != null) unawaited(out.close());
-          _bargeUntil = DateTime.now().add(listenFor);
-          _awakeUntil = _bargeUntil;
-          _bargeVad.hold();
-          _log(
-            '⏹ dipotong oleh suara pengguna (level balasan ${_speaker.level.toStringAsFixed(2)})',
-          );
-        }),
+        !_cancelSpeech &&
+        cutIn(_speaker.level > 0, _begunOverReply, _bargeVad.voiced)) {
+      _cancelSpeech = true;
+      final out = _out;
+      _out = null;
+      if (out != null) unawaited(out.close());
+      _bargeUntil = DateTime.now().add(listenFor);
+      _awakeUntil = _bargeUntil;
+      _bargeVad.hold();
+      _log(
+        '⏹ dipotong oleh suara pengguna (level balasan ${_speaker.level.toStringAsFixed(2)})',
       );
+      _publish();
     }
     if (_bargeUntil != null && done.isNotEmpty) {
       _pendingCut = done.first;

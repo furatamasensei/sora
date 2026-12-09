@@ -51,23 +51,41 @@ void main() {
     expect(sent, hasLength(1), reason: 'an empty field sends nothing');
   });
 
-  testWidgets('renders markdown and hides raw openui blocks', (t) async {
+  testWidgets('renders markdown and openui blocks and forwards actions', (t) async {
+    final sent = <String>[];
+    final urls = <String>[];
     await t.pumpWidget(
       AssistCardApp(
         onClose: () {},
-        onType: (_) {},
+        onType: sent.add,
+        onOpenUrl: urls.add,
         initial: const {
           'state': 'speaking',
           'heard': 'ada rekomendasi?',
-          'reply': 'Ada **Jumikar** dan SAMJO.\n\n```openui\nroot = Carousel([p1])\n```',
+          'reply':
+              'Ada **Jumikar** dan SAMJO.\n\n'
+              '```openui\n'
+              'root = Stack([p1, c1])\n'
+              'p1 = Place("Jumikar Nganjuk", "Jl. Ahmad Yani", "★ 4,9", null, "https://maps.google.com/?cid=1")\n'
+              'c1 = Chips(["Cari lagi"])\n'
+              '```',
           'note': '',
         },
         locale: const Locale('id'),
       ),
     );
     await t.pump();
-    expect(find.textContaining('Jumikar', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Jumikar', findRichText: true), findsWidgets);
+    expect(find.text('Jumikar Nganjuk'), findsOneWidget);
     expect(find.textContaining('**', findRichText: true), findsNothing);
-    expect(find.textContaining('root = Carousel', findRichText: true), findsNothing);
+    expect(find.textContaining('root = Stack', findRichText: true), findsNothing);
+    await t.ensureVisible(find.text('Cari lagi'));
+    await t.tap(find.text('Cari lagi'));
+    await t.pump();
+    expect(sent, ['Cari lagi']);
+    await t.ensureVisible(find.text('Buka di Maps'));
+    await t.tap(find.text('Buka di Maps'));
+    await t.pump();
+    expect(urls, ['https://maps.google.com/?cid=1']);
   });
 }

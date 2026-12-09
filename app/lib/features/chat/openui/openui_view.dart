@@ -20,13 +20,16 @@ import 'openui_lang.dart';
 typedef OuAction = void Function(String kind, String value);
 
 class OpenUiView extends StatefulWidget {
-  const OpenUiView(this.source, {super.key, required this.onAction, this.streaming = false});
+  const OpenUiView(this.source, {super.key, required this.onAction, this.streaming = false, this.cacheImages = true});
   final String source;
   final OuAction onAction;
 
   /// The block is still arriving: a child named but not written yet is drawn as a skeleton, so a list whose length
   /// is known shows all its places at once instead of growing one by one.
   final bool streaming;
+
+  /// False in the plugin-free assistant card engine so network images bypass `path_provider`.
+  final bool cacheImages;
 
   @override
   State<OpenUiView> createState() => _OpenUiViewState();
@@ -441,18 +444,27 @@ class _OpenUiViewState extends State<OpenUiView> {
         children: [
           // kept on disk: a reopened conversation shows its photos without downloading them again
           GestureDetector(
-            onTap: () => _openWhole(CachedNetworkImageProvider(src)),
-            child: CachedNetworkImage(
-              imageUrl: src,
-              height: height,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              memCacheHeight: (height * 3).round(),
-              errorWidget: (_, _, _) => _noPhoto(height),
-              // the photo's place stays while it downloads
-              placeholder: (_, _) => Container(height: height, color: t.colorScheme.surfaceContainerHighest),
-              fadeInDuration: const Duration(milliseconds: 200),
-            ),
+            onTap: () => _openWhole(widget.cacheImages ? CachedNetworkImageProvider(src) : NetworkImage(src)),
+            child: widget.cacheImages
+                ? CachedNetworkImage(
+                    imageUrl: src,
+                    height: height,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    memCacheHeight: (height * 3).round(),
+                    errorWidget: (_, _, _) => _noPhoto(height),
+                    // the photo's place stays while it downloads
+                    placeholder: (_, _) => Container(height: height, color: t.colorScheme.surfaceContainerHighest),
+                    fadeInDuration: const Duration(milliseconds: 200),
+                  )
+                : Image.network(
+                    src,
+                    height: height,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    cacheHeight: (height * 3).round(),
+                    errorBuilder: (_, _, _) => _noPhoto(height),
+                  ),
           ),
           if (author != null)
             Positioned(
@@ -488,8 +500,15 @@ class _OpenUiViewState extends State<OpenUiView> {
             child: ColoredBox(color: t.colorScheme.surfaceContainerHighest),
           )
         : Container(height: height, color: t.colorScheme.surfaceContainerHighest);
+    NotesRepository? repo;
+    try {
+      repo = context.read<NotesRepository>();
+    } catch (_) {}
+    if (repo == null) {
+      return square ? AspectRatio(aspectRatio: aspect, child: _noPhoto(double.infinity)) : _noPhoto(height);
+    }
     return FutureBuilder<Uint8List?>(
-      future: context.read<NotesRepository>().image(at),
+      future: repo.image(at),
       builder: (context, s) {
         final bytes = s.data;
         if (bytes == null) {

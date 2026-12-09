@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -79,6 +80,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
             when (call.method) {
                 "close" -> current?.close()
                 "type" -> MainActivity.engine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "sora/assist").invokeMethod("type", call.arguments) }
+                "openUrl" -> current?.openUrl(call.arguments as? String)
                 "ready" -> current?.let { it.send("view", it.lastView) } // the card's first frame missed what came before
             }
             result.success(null)
@@ -209,6 +211,15 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
 
     /** Voice levels for the card's orb and edge glow. */
     fun level(v: Any?) = send("level", v)
+
+    private fun openUrl(url: String?) {
+        if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) return
+        try {
+            startAssistantActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Log.w("sora", "openUrl failed: ${e.message}")
+        }
+    }
 
     private fun toJpeg(b: Bitmap): ByteArray {
         val scale = 1280f / maxOf(b.width, b.height)
