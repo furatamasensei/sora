@@ -70,6 +70,8 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
   bool _typing = false;
   int _opened = 0; // each card gets a fresh glow
   final _text = TextEditingController();
+  final _scroll = ScrollController();
+  bool _stickToBottom = true;
   // the card is its own engine: the language picked in the app is read from where LocaleCubit keeps it
   late final _locale = widget.locale ?? LocaleCubit().state;
 
@@ -102,7 +104,8 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
   double _glowLevel() {
     final t = _show.value;
     final flash = _show.status == AnimationStatus.forward ? 0.9 * m.sin(m.pi * t) : 0.0;
-    return m.max(_mic, _voice) + flash;
+    final spoken = _view['state'] == 'speaking' ? m.max(_voice * 2.0, 0.35) : _voice * 2.0;
+    return m.max(_mic, spoken).clamp(0.0, 1.0) + flash;
   }
 
   Future<void> _dismiss() async {
@@ -117,7 +120,16 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
   void dispose() {
     _show.dispose();
     _text.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_stickToBottom || !_scroll.hasClients) return;
+      final target = _scroll.position.maxScrollExtent;
+      if (target > _scroll.offset) _scroll.jumpTo(target);
+    });
   }
 
   void _send(String text) {
@@ -133,9 +145,19 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
       final a = (c.arguments as Map?)?.cast<String, Object?>() ?? const {};
       switch (c.method) {
         case 'view':
-          setState(() => _view = a.map((k, v) => MapEntry(k, '${v ?? ''}')));
+          final next = a.map((k, v) => MapEntry(k, '${v ?? ''}'));
+          final prevReply = _view['reply'] ?? '';
+          final nextReply = next['reply'] ?? '';
+          if (nextReply.isEmpty || (prevReply.isNotEmpty && !nextReply.startsWith(prevReply))) {
+            _stickToBottom = true;
+          }
+          setState(() => _view = next);
+          if (nextReply != prevReply && nextReply.trim().isNotEmpty && _stickToBottom) {
+            _scrollToBottom();
+          }
         // a new card (this engine is kept between cards): back to voice
         case 'reset':
+          _stickToBottom = true;
           setState(() {
             _typing = false;
             _opened++;
@@ -254,8 +276,19 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
                                     ConstrainedBox(
                                       // the reply never pushes the card past half the screen, leaving room for OpenUI cards
                                       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
-                                      child: SingleChildScrollView(
-                                        padding: const EdgeInsets.only(top: 8, right: 12),
+                                      child: NotificationListener<ScrollNotification>(
+                                        onNotification: (n) {
+                                          if (n is ScrollUpdateNotification && n.dragDetails != null) {
+                                            _stickToBottom = n.metrics.maxScrollExtent - n.metrics.pixels <= 24;
+                                          } else if (n is ScrollEndNotification &&
+                                              n.metrics.maxScrollExtent - n.metrics.pixels <= 24) {
+                                            _stickToBottom = true;
+                                          }
+                                          return false;
+                                        },
+                                        child: SingleChildScrollView(
+                                          controller: _scroll,
+                                          padding: const EdgeInsets.only(top: 8, right: 12),
                                         child: ReplyText(
                                           reply,
                                           style: t.bodyLarge,
@@ -274,6 +307,7 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
                                         ),
                                       ),
                                     ),
+                                  ),
                                   if (_typing)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 12, right: 12),

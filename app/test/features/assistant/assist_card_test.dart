@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sora/features/assistant/card/assist_card.dart';
@@ -87,5 +88,45 @@ void main() {
     await t.tap(find.text('Buka di Maps'));
     await t.pump();
     expect(urls, ['https://maps.google.com/?cid=1']);
+  });
+
+  testWidgets('auto-scrolls long streaming replies to the bottom', (t) async {
+    const ch = MethodChannel('test/assist_card_scroll');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ch, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
+
+    await t.pumpWidget(
+      AssistCardApp(onClose: () {}, onType: (_) {}, channel: ch, locale: const Locale('id')),
+    );
+    await t.pump();
+
+    final long1 = List.generate(40, (i) => 'Baris ke-${i + 1} dari balasan Sora yang panjang.').join('\n\n');
+    await messenger.handlePlatformMessage(
+      ch.name,
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall('view', {'state': 'speaking', 'heard': 'tes', 'reply': long1, 'note': ''}),
+      ),
+      (_) {},
+    );
+    await t.pump();
+    await t.pump();
+
+    final ctrl = t.widget<SingleChildScrollView>(find.byType(SingleChildScrollView)).controller!;
+    expect(ctrl.position.maxScrollExtent, greaterThan(0));
+    expect(ctrl.offset, ctrl.position.maxScrollExtent);
+
+    final long2 = '$long1\n\n${List.generate(15, (i) => 'Tambahan baris ke-${i + 41}.').join('\n\n')}';
+    await messenger.handlePlatformMessage(
+      ch.name,
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall('view', {'state': 'speaking', 'heard': 'tes', 'reply': long2, 'note': ''}),
+      ),
+      (_) {},
+    );
+    await t.pump();
+    await t.pump();
+
+    expect(ctrl.offset, ctrl.position.maxScrollExtent);
   });
 }
