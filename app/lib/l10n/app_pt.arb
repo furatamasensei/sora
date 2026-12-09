@@ -1133,5 +1133,13 @@
   "settingsHandsFree": "Mãos livres (Hai Sora)",
   "settingsHandsFreeSubtitle": "Continuar ouvindo \"Hai Sora\" mesmo em segundo plano",
   "trayOpen": "Abrir Sora",
-  "trayQuit": "Sair do Sora"
+  "trayQuit": "Sair do Sora",
+  "chatLiveCamera": "Câmera ao vivo",
+  "cameraFlip": "Trocar câmera",
+  "cameraFlash": "Flash",
+  "cameraPermissionBody": "A Sora precisa da permissão da câmera para ver o que você mostra.",
+  "cameraUnavailable": "Não foi possível abrir a câmera agora. Tente novamente.",
+  "cameraOpenSettings": "Abrir configurações",
+  "cameraRetry": "Tentar novamente",
+  "cameraHint": "Pergunte sobre o que está na câmera…"
 }

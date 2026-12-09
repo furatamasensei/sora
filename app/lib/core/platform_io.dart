@@ -8,6 +8,10 @@ bool get isWeb => false;
 
 bool get isAndroid => Platform.isAndroid;
 
+bool get isIOS => Platform.isIOS;
+
+bool get hasLiveCamera => Platform.isAndroid || Platform.isIOS;
+
 /// A window with a title bar of its own (the desktop chrome); false on the phone and in a browser.
 bool get isDesktop => !Platform.isAndroid;
 

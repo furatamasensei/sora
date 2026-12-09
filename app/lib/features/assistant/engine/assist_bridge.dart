@@ -100,6 +100,13 @@ class AssistBridge {
         _open = false;
         _loop.assist(false);
         return null;
+      case 'openCamera':
+        _silence?.cancel();
+        _silence = null;
+        _open = false;
+        _loop.assist(false);
+        _engine.openCamera?.call();
+        return null;
     }
     return null;
   }

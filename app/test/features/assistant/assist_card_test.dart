@@ -129,4 +129,20 @@ void main() {
 
     expect(ctrl.offset, ctrl.position.maxScrollExtent);
   });
+
+  testWidgets('live camera button triggers onCamera', (t) async {
+    var opened = 0;
+    await t.pumpWidget(
+      AssistCardApp(
+        onClose: () {},
+        onType: (_) {},
+        onCamera: () => opened++,
+        locale: const Locale('id'),
+      ),
+    );
+    await t.pump();
+    await t.tap(find.byTooltip('Kamera Live'));
+    await t.pump();
+    expect(opened, 1);
+  });
 }

@@ -81,6 +81,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
                 "close" -> current?.close()
                 "type" -> MainActivity.engine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "sora/assist").invokeMethod("type", call.arguments) }
                 "openUrl" -> current?.openUrl(call.arguments as? String)
+                "openCamera" -> current?.openCamera()
                 "ready" -> current?.let { it.send("view", it.lastView) } // the card's first frame missed what came before
             }
             result.success(null)
@@ -219,6 +220,16 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         } catch (e: Exception) {
             Log.w("sora", "openUrl failed: ${e.message}")
         }
+    }
+
+    private fun openCamera() {
+        MainActivity.engine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "sora/assist").invokeMethod("openCamera", null) }
+        try {
+            startAssistantActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Log.w("sora", "openCamera failed: ${e.message}")
+        }
+        close()
     }
 
     private fun toJpeg(b: Bitmap): ByteArray {

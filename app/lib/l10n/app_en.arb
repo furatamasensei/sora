@@ -5198,5 +5198,13 @@
   "settingsHandsFree": "Hands-free (Hai Sora)",
   "settingsHandsFreeSubtitle": "Keep listening for \"Hai Sora\" even in the background",
   "trayOpen": "Open Sora",
-  "trayQuit": "Quit Sora"
+  "trayQuit": "Quit Sora",
+  "chatLiveCamera": "Live camera",
+  "cameraFlip": "Switch camera",
+  "cameraFlash": "Flash",
+  "cameraPermissionBody": "Sora needs camera permission to see what you show her.",
+  "cameraUnavailable": "Camera couldn't open right now. Please try again.",
+  "cameraOpenSettings": "Open Settings",
+  "cameraRetry": "Try again",
+  "cameraHint": "Ask about what's on camera…"
 }

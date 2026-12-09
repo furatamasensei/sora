@@ -1133,5 +1133,13 @@
   "settingsHandsFree": "ハンズフリー (Hai Sora)",
   "settingsHandsFreeSubtitle": "バックグラウンドでも「Hai Sora」を待機する",
   "trayOpen": "Sora を開く",
-  "trayQuit": "Sora を終了"
+  "trayQuit": "Sora を終了",
+  "chatLiveCamera": "ライブカメラ",
+  "cameraFlip": "カメラを切り替え",
+  "cameraFlash": "フラッシュ",
+  "cameraPermissionBody": "見せるものを確認するため、カメラの許可が必要です。",
+  "cameraUnavailable": "カメラを開けませんでした。あとでもう一度試してください。",
+  "cameraOpenSettings": "設定を開く",
+  "cameraRetry": "もう一度",
+  "cameraHint": "カメラに映っていることを聞く…"
 }

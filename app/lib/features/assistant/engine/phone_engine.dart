@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'package:sora/features/assistant/phone_tools/tools/location_tool.dart';
+import 'package:sora/features/chat/data/chat_bridge.dart';
 import 'package:sora/features/chat/data/chat_transport_server.dart' show speakAloud, voiceMode, whereAmI;
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
@@ -104,6 +105,12 @@ class PhoneEngine extends Engine {
   }
 
   VoiceView? _raw;
+
+  @override
+  void setCameraCapture(Future<Attachment?> Function()? fn) => _loop.setCameraCapture(fn);
+
+  @override
+  void askTyped(String text) => _loop.type(text);
 
   @override
   List<DeviceStatus> get devices => [
