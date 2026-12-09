@@ -810,6 +810,9 @@ class VoiceLoop extends ChangeNotifier {
     unawaited(_closeMic());
     unawaited(_speaker.close());
     unawaited(_unloadWake());
+    final sp = _speechProb;
+    _speechProb = null;
+    if (sp != null) unawaited(sp.close());
     super.dispose();
   }
 
@@ -1081,12 +1084,12 @@ class VoiceLoop extends ChangeNotifier {
       _parts.clear(); // a turn that ended without its words used (not the owner, a failure) leaves none behind
       final pending = _pendingCut;
       _pendingCut = null;
-      final carrying = pending == null && _bargeUntil != null && _bargeVad.speaking;
-      if (carrying) {
-        // The owner interrupted Sora and is still speaking: hand `_bargeVad` to `_vad` so opening words aren't lost.
+      if (pending == null) {
+        // Keep `_bargeVad` (its live pre-roll, noise floor, and any speech begun over or at the tail of
+        // Sora's reply) so opening words of an interruption or immediate follow-up are never clipped.
         _vad = _bargeVad;
-        _carryCut = true;
-        _turnStart = DateTime.now();
+        _carryCut = _bargeUntil != null && _bargeVad.speaking;
+        _turnStart = _bargeVad.speaking ? DateTime.now() : null;
       } else {
         _vad = Vad();
         _carryCut = false;

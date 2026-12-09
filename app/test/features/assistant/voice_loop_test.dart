@@ -3,6 +3,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sora/features/assistant/engine/speech_prob.dart';
 import 'package:sora/features/assistant/engine/voice_loop.dart';
 import 'package:sora/features/assistant/engine/wake.dart';
 
@@ -399,6 +400,27 @@ void main() {
         expect(fixWakeMishear(t), t, reason: t);
       }
       expect(fixWakeMishear('Hai seorang', wake: 'jarvis'), 'Hai seorang');
+    });
+  });
+
+  group('SpeechProb live backlog trimming', () {
+    test('leaves queue under maxPending untouched', () {
+      final pending = List<double>.generate(SpeechProb.maxPending, (i) => i.toDouble());
+      final ctx = Float32List(64);
+      trimSpeechPending(pending, ctx);
+      expect(pending.length, SpeechProb.maxPending);
+      expect(ctx.every((v) => v == 0), isTrue);
+    });
+
+    test('drops stale backlog and preserves 64-sample context before newest window', () {
+      final pending = List<double>.generate(SpeechProb.window * 10, (i) => i.toDouble());
+      final ctx = Float32List(64);
+      trimSpeechPending(pending, ctx);
+      expect(pending.length, SpeechProb.window);
+      expect(pending.first, (SpeechProb.window * 9).toDouble());
+      expect(pending.last, (SpeechProb.window * 10 - 1).toDouble());
+      expect(ctx.first, (SpeechProb.window * 9 - 64).toDouble());
+      expect(ctx.last, (SpeechProb.window * 9 - 1).toDouble());
     });
   });
 }
