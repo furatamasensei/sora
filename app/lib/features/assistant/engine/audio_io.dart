@@ -183,7 +183,7 @@ class Speaker {
 
   /// One open buffer stream to append to as audio arrives (a spoken reply, a live session);
   /// a sound already playing is cut first.
-  Future<SpeakerStream> openStream({int rate = speakerRate, int maxBytes = 32 << 20}) async {
+  Future<SpeakerStream> openStream({int rate = speakerRate, int maxBytes = 4 << 20}) async {
     await start();
     await stop();
     final source = _soloud.setBufferStream(
@@ -204,6 +204,7 @@ class Speaker {
     await stop();
     await _wave?.cancel();
     _wave = null;
+    if (_soloud.isInitialized) _soloud.deinit();
   }
 }
 

@@ -329,7 +329,17 @@ class _PlansState extends State<_Plans> {
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [Image.asset('assets/plans/${offer.id}.png', width: 64, height: 64, excludeFromSemantics: true), const Spacer(), ?toggle],
+                children: [
+                  Image.asset(
+                    'assets/plans/${offer.id}.png',
+                    width: 64,
+                    height: 64,
+                    cacheWidth: (64 * (MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0)).round().clamp(32, 512),
+                    excludeFromSemantics: true,
+                  ),
+                  const Spacer(),
+                  ?toggle,
+                ],
               ),
               const SizedBox(height: 12),
               Text(title, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),

@@ -352,6 +352,17 @@ void main() {
     final r5 = await timed.get('/notes', force: true);
     expect((r5.ok, r5.unchanged), (true, false));
   });
+
+  test('evicts oldest _fresh and _lastJson entries beyond 64-entry LRU cap', () async {
+    final api = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: _Says(200, '{"ok":true}'));
+    for (var i = 0; i < 65; i++) {
+      await api.get('/item/$i');
+    }
+    expect(api.isStale('/item/0'), isTrue);
+    expect(api.isStale('/item/64'), isFalse);
+    final refetch0 = await api.get('/item/0');
+    expect(refetch0.unchanged, isFalse);
+  });
 }
 
 class _DelayedServer implements HttpClientAdapter {

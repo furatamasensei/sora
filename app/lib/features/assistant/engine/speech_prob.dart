@@ -18,7 +18,14 @@ class SpeechProb {
   final _pending = <double>[];
   bool _busy = false;
 
-  static Future<SpeechProb> load() async => SpeechProb._(await OnnxRuntime().createSessionFromAsset(modelAsset));
+  static Future<SpeechProb> load() async => SpeechProb._(
+        await OnnxRuntime().createSessionFromAsset(
+          modelAsset,
+          options: OrtSessionOptions(intraOpNumThreads: 1, interOpNumThreads: 1, useArena: false),
+        ),
+      );
+
+  Future<void> close() => _session.close();
 
   /// Feeds mic samples; [onProb] gets each full window's speech probability (0..1). Windows queue while one runs.
   Future<void> push(Int16List pcm, void Function(double p) onProb) async {

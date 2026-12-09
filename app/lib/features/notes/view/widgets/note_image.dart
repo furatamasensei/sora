@@ -21,11 +21,14 @@ class NoteImage extends StatelessWidget {
       final bytes = s.data;
       final broken = SizedBox(height: height ?? 160, child: Center(child: Icon(TablerIcons.photoOff, color: Theme.of(context).colorScheme.onSurfaceVariant)));
       if (bytes != null) {
+        final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
         return Image.memory(
           bytes,
           height: height,
           width: double.infinity,
           fit: height == null ? BoxFit.fitWidth : BoxFit.cover,
+          cacheHeight: height != null ? (height! * dpr).round().clamp(120, 1080) : null,
+          cacheWidth: height == null ? ((MediaQuery.maybeSizeOf(context)?.width ?? 480) * dpr).round().clamp(480, 1440) : null,
           errorBuilder: (_, _, _) => broken,
         );
       }

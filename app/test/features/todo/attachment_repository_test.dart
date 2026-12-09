@@ -66,4 +66,17 @@ void main() {
     await repo.preview(a);
     expect(srv.seen.where((l) => l.startsWith('GET /attachments/f1')), hasLength(2));
   });
+
+  test('previews evict oldest entry beyond 30-entry LRU cap', () async {
+    final srv = AttachmentServer();
+    for (var i = 0; i < 31; i++) {
+      srv.files['f$i'] = ('image/png', [i]);
+    }
+    final repo = TodoRepository(ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: srv));
+    for (var i = 0; i < 31; i++) {
+      await repo.preview(TodoAttachment(id: 'f$i', name: 'x.png', mime: 'image/png'));
+    }
+    await repo.preview(const TodoAttachment(id: 'f0', name: 'x.png', mime: 'image/png'));
+    expect(srv.seen.where((l) => l.startsWith('GET /attachments/f0')), hasLength(2));
+  });
 }
