@@ -36,8 +36,9 @@ class _EdgeGlowState extends State<EdgeGlow> with SingleTickerProviderStateMixin
       prev = e;
       _t += dt;
       // rises fast, settles slowly, like the orb
-      final target = widget.level().clamp(0.0, 1.0);
-      _level += (target - _level) * (1 - m.exp(-dt / (target > _level ? 0.05 : 0.28)));
+      // sqrt lifts quiet speech (mic levels sit low) so the glow follows each word, and it lets go sooner
+      final target = m.sqrt(widget.level().clamp(0.0, 1.0));
+      _level += (target - _level) * (1 - m.exp(-dt / (target > _level ? 0.04 : 0.14)));
       _colorPhase += dt * (0.65 + 2.2 * _level);
       _tick.value++;
     })..start();
@@ -113,7 +114,7 @@ class _EdgePainter extends CustomPainter {
     final reach = (1.5 * (12.0 + 14.0 * breath + 10.0 * l)).clamp(4.0, m.min(size.width, size.height) * 0.42);
     // many thin overlapping rings so the fade has no visible steps (5 rings showed stripes); each is one cheap drawDRRect
     const rings = 32;
-    final edgeAlpha = (0.75 + 0.2 * l).clamp(0.0, 0.99);
+    final edgeAlpha = (0.55 + 0.44 * l).clamp(0.0, 0.99);
     final ringPaint = Paint()
       ..shader = shader
       ..color = Color.fromRGBO(255, 255, 255, 1 - m.pow(1 - edgeAlpha, 1 / rings).toDouble());
