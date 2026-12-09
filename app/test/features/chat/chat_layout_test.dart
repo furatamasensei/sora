@@ -1,12 +1,20 @@
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:sora/app/flutter_material.dart';
+import 'package:sora/features/assistant/bloc/engine_cubit.dart';
+import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/chat/bloc/chat_cubit.dart';
 import 'package:sora/features/chat/view/chat_view.dart';
 import 'package:sora/features/chat/data/chat_event.dart';
 
 import 'chat_cubit_test.dart' show FakeBridge;
+
+class _MockEngineCubit extends MockCubit<EngineState> implements EngineCubit {}
+
+class _MockEngine extends Mock implements Engine {}
 
 Future<ChatCubit> pump(WidgetTester t, Size size, {double textScale = 1}) async {
   t.view.physicalSize = size;
@@ -14,6 +22,12 @@ Future<ChatCubit> pump(WidgetTester t, Size size, {double textScale = 1}) async 
   addTearDown(t.view.reset);
   final cubit = ChatCubit(bridge: FakeBridge(), events: const Stream<ChatEvent>.empty());
   addTearDown(cubit.close);
+  final engine = _MockEngine();
+  when(() => engine.voiceEnds).thenAnswer((_) => const Stream<String>.empty());
+  final engineCubit = _MockEngineCubit();
+  when(() => engineCubit.engine).thenReturn(engine);
+  whenListen(engineCubit, const Stream<EngineState>.empty(), initialState: const EngineState());
+  addTearDown(engineCubit.close);
   // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
   cubit.emit(
     cubit.state.copyWith(
@@ -37,7 +51,10 @@ Future<ChatCubit> pump(WidgetTester t, Size size, {double textScale = 1}) async 
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
-      home: Scaffold(body: BlocProvider.value(value: cubit, child: const ChatView())),
+      home: MultiBlocProvider(
+        providers: [BlocProvider.value(value: cubit), BlocProvider.value(value: engineCubit)],
+        child: const Scaffold(body: ChatView()),
+      ),
     ),
   );
   await t.pumpAndSettle();
@@ -63,8 +80,10 @@ void main() {
     final reply = t.getRect(find.text('Hai! Aku siap bantu. Mau mulai dari mana hari ini?'));
     expect(reply.width, lessThanOrEqualTo(720), reason: "Sora's reply column is capped, not the window wide");
     expect(reply.width, greaterThan(300));
+    expect(reply.left, greaterThanOrEqualTo(260), reason: 'the conversation is centered within the composer column');
     final bubble = t.getRect(find.text('halo sora'));
     expect(bubble.width, lessThanOrEqualTo(640), reason: 'an own message keeps a readable width too');
+    expect(bubble.right, lessThanOrEqualTo(1020), reason: "the owner's messages stay within the composer column");
     expect(t.getRect(find.byType(TextField)).width, lessThanOrEqualTo(760), reason: 'the composer is centred');
   });
 
