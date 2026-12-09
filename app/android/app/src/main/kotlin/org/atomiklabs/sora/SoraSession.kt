@@ -54,6 +54,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
     private var gotShot = false
     private var gotAssist = false
     private var started = false
+    private var fromWake = false
     private val main = Handler(Looper.getMainLooper())
 
     private var flutter: FlutterView? = null
@@ -104,6 +105,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         render(mapOf("state" to "listening", "heard" to "", "reply" to "", "note" to "")) // the kept card starts empty
         send("reset", null)
         jpeg = null; screenText = ""; url = null; gotShot = false; gotAssist = false; started = false
+        fromWake = args?.getBoolean("wake", false) == true
         // the screenshot and the screen's text arrive separately; go with what came within a moment
         main.postDelayed({ start() }, 700)
     }
@@ -141,7 +143,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
             return
         }
         val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "sora/assist")
-        channel.invokeMethod("start", mapOf("jpeg" to jpeg, "text" to screenText, "url" to url))
+        channel.invokeMethod("start", mapOf("jpeg" to jpeg, "text" to screenText, "url" to url, "wake" to fromWake))
     }
 
     override fun onCloseSystemDialogs() {
@@ -195,6 +197,7 @@ class SoraSession(context: Context) : VoiceInteractionSession(context) {
         main.removeCallbacksAndMessages(null)
         if (started) MainActivity.engine?.let { MethodChannel(it.dartExecutor.binaryMessenger, "sora/assist").invokeMethod("stop", null) }
         started = false
+        fromWake = false
         jpeg = null; screenText = ""; url = null // the screen leaves with the card
     }
 

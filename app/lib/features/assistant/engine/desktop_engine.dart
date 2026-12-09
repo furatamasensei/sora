@@ -22,6 +22,13 @@ class DesktopEngine extends Engine {
         api: api,
         onVoiceprint: (json) => _settings.push({'voiceprint': json}),
         language: () => engineTexts.localeName,
+        onWake: ({required bool front}) async {
+          if (front) {
+            final open = openChat;
+            if (open != null && !open()) return false;
+          }
+          return true;
+        },
       )..addListener(_changed);
       voiceMode = _loop!.voiceMode;
       speakAloud = _loop!.speakText;

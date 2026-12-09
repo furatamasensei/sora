@@ -68,10 +68,16 @@ class PhoneEngine extends Engine {
       api: api,
       onVoiceprint: (json) => _settings.push({'voiceprint': json}),
       language: () => engineTexts.localeName,
+      bgWake: false,
+      onWake: _onWake,
     )..addListener(_changed);
     // Off screen the mic closes: held open it switches off "Ok Google" (this phone's DSP can't share it).
     _life = AppLifecycleListener(
-      onStateChange: (s) => _loop.front(s == AppLifecycleState.resumed),
+      onStateChange: (s) {
+        final front = s == AppLifecycleState.resumed;
+        _loop.front(front);
+        if (front) unawaited(_refreshDefaultAssistant());
+      },
     );
     voiceMode = _loop.voiceMode;
     speakAloud = _loop.speakText;
@@ -136,6 +142,7 @@ class PhoneEngine extends Engine {
     _perms
       ..clear()
       ..addAll(p);
+    unawaited(_refreshDefaultAssistant());
     notifyListeners();
   }
 
@@ -186,6 +193,7 @@ class PhoneEngine extends Engine {
     notifyListeners();
     await _loop.start();
     if (_perms.isEmpty) await refreshPermissions();
+    unawaited(_refreshDefaultAssistant());
     await _startService();
   }
 
@@ -275,11 +283,31 @@ class PhoneEngine extends Engine {
     _settings.push({'speak': on});
   }
 
+  Future<void> _refreshDefaultAssistant() async {
+    final ok = await AssistBridge.isAssistant().catchError((_) => false);
+    _loop.setBackgroundWake(ok);
+  }
+
+  Future<bool> _onWake({required bool front}) async {
+    if (front) {
+      final open = openChat;
+      if (open != null && !open()) return false;
+      return true;
+    }
+    final ok = await AssistBridge.isAssistant().catchError((_) => false);
+    _loop.setBackgroundWake(ok);
+    if (!ok) return false;
+    return AssistBridge.showCard().catchError((_) => false);
+  }
+
   @override
   void setHandsFree(bool on) {
     _loop.setHandsFree(on);
     _settings.push({'hands_free': on});
-    if (on) unawaited(_startService());
+    if (on) {
+      unawaited(_startService());
+      unawaited(_refreshDefaultAssistant());
+    }
   }
 
   @override

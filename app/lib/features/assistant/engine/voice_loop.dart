@@ -226,9 +226,9 @@ bool isFiller(String text) {
   return words.isNotEmpty && words.every(filler.contains);
 }
 
-/// Whether the mic is open: while hands-free is on, or while the app is in front, or the assistant card holds its own talk, or the voice setup.
-bool earOn(bool front, bool ear, bool enroll, bool assist, {bool handsFree = false}) =>
-    handsFree || ((front || assist) && (ear || enroll || assist));
+/// Whether the mic is open: while hands-free is on (and in front or background wake allowed), or while the app is in front, or the assistant card holds its own talk, or the voice setup.
+bool earOn(bool front, bool ear, bool enroll, bool assist, {bool handsFree = false, bool bgWake = true}) =>
+    (handsFree && (front || bgWake)) || ((front || assist) && (ear || enroll || assist));
 
 /// Speech over Sora's reply cuts it once it has 0.3 s of voice and only if it began while she was talking.
 bool cutIn(bool replyAudible, bool begunOverReply, int voicedSamples) =>
@@ -538,15 +538,21 @@ class VoiceLoop extends ChangeNotifier {
     required ApiClient api,
     void Function(String json)? onVoiceprint,
     String Function()? language,
+    bool bgWake = true,
+    Future<bool> Function({required bool front})? onWake,
   }) : _api = api, // ignore: prefer_initializing_formals
        _onVoiceprint = onVoiceprint, // ignore: prefer_initializing_formals
-       _language = language ?? (() => 'en') {
+       _language = language ?? (() => 'en'),
+       _bgWake = bgWake, // ignore: prefer_initializing_formals
+       _onWake = onWake { // ignore: prefer_initializing_formals
     liveClient.events.listen(_live);
   }
 
   final ApiClient _api;
   final void Function(String json)? _onVoiceprint;
   final String Function() _language;
+  bool _bgWake;
+  final Future<bool> Function({required bool front})? _onWake;
 
   VoiceView _view = const VoiceView();
   VoiceView get view => _view;
@@ -569,6 +575,7 @@ class VoiceLoop extends ChangeNotifier {
 
   // the mic opens only for hands-free, voice mode, the assistant card or the voice setup (Android shows its dot while open)
   bool _front = true, _voiceOn = false, _assist = false, _speakOn = true, _handsFree = false;
+  bool _wakeActivating = false;
   WakeDetector? _wake;
   Future<WakeDetector?>? _wakeLoading;
   bool _wakeFailed = false, _wakeBusy = false, _wakeNewSession = false;
@@ -636,7 +643,7 @@ class VoiceLoop extends ChangeNotifier {
     _voiceOn = on;
     if (on) {
       _awakeUntil = DateTime.now().add(listenFor);
-      _ownerUntil = DateTime.now().add(ownerTrust);
+      if (!_wakeActivating) _ownerUntil = DateTime.now().add(ownerTrust);
     } else {
       _awakeUntil = null;
       _cancelSpeech = true;
@@ -648,13 +655,14 @@ class VoiceLoop extends ChangeNotifier {
   void Function()? _voiceEnded;
 
   /// The assistant card opened (listen at once, the gesture is the owner's own act) or closed.
-  void assist(bool on) {
+  void assist(bool on, {bool trusted = true}) {
     _assist = on;
     if (on) {
       _awakeUntil = DateTime.now().add(listenFor);
-      _ownerUntil = DateTime.now().add(ownerTrust);
+      if (trusted) _ownerUntil = DateTime.now().add(ownerTrust);
     } else {
       _awakeUntil = null;
+      _wakeNewSession = false;
       _cancelSpeech = true;
     }
     _publish();
@@ -722,6 +730,13 @@ class VoiceLoop extends ChangeNotifier {
   void setSpeak(bool on) {
     _speakOn = on;
     _view = _view.copyWith(speak: on);
+    _publish();
+  }
+
+  /// Whether background wake-word listening is allowed (e.g. Sora is the default assistant on Android).
+  void setBackgroundWake(bool on) {
+    if (_bgWake == on) return;
+    _bgWake = on;
     _publish();
   }
 
@@ -811,11 +826,29 @@ class VoiceLoop extends ChangeNotifier {
         final w = _wake;
         if (w == null) break;
         final chunk = _wakeQueue.removeAt(0);
-        if (await w.push(chunk) && !_closed && _handsFree && !_busy && _takes == null) {
+        if (await w.push(chunk) && !_closed && _handsFree && !_busy && _takes == null && !_assist && !_voiceOn) {
           _log('👂 wake ONNX: ${w.score.toStringAsFixed(2)}');
+          final front = _front;
           _wakeQueue.clear();
-          _wakeNewSession = true;
-          _awakeUntil = DateTime.now().add(listenFor);
+          w.reset();
+          if (!front && !_bgWake) break;
+          if (_onWake != null) {
+            final ok = await _onWake(front: front);
+            if (!ok || _closed) break;
+          }
+          if (front) {
+            _wakeNewSession = false;
+            chatTransport.newSession();
+            _wakeActivating = true;
+            try {
+              chatTransport.voice(true);
+            } finally {
+              _wakeActivating = false;
+            }
+          } else {
+            _wakeNewSession = true;
+            _awakeUntil = DateTime.now().add(listenFor);
+          }
           unawaited(_chime());
           _publish();
           break;
@@ -866,7 +899,7 @@ class VoiceLoop extends ChangeNotifier {
         ended();
       }
       final on =
-          earOn(_front, _voiceOn, _takes != null, _assist, handsFree: _handsFree) &&
+          earOn(_front, _voiceOn, _takes != null, _assist, handsFree: _handsFree, bgWake: _bgWake) &&
           !liveClient.active;
       if (!on) {
         // idle, this closed, reset and published every 100 ms (profiled: ~10 isolate wakeups a second with the

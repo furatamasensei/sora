@@ -122,6 +122,9 @@ abstract class Engine extends ChangeNotifier {
   /// the route. Null: no page can be opened.
   Future<bool?> Function(List<String> keys)? askPage;
 
+  /// Opens the chat page for a foreground wake word; returns false when the app is not ready (e.g. login/onboarding).
+  bool Function()? openChat;
+
   /// Asks for every permission in [keys] the action needs, with the explanation page first; true when all are
   /// granted. A computer asks itself, so there is nothing to do here.
   Future<bool> ensure(List<String> keys) async => true;

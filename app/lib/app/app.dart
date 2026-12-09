@@ -98,6 +98,11 @@ class _SoraAppState extends State<SoraApp> {
     // the engine asks for permissions through this route and waits for the answer (the keys are capability keys,
     // which hold spaces and parentheses)
     s.engine.askPage = (keys) => _router.push<bool>('/permission?keys=${keys.map(Uri.encodeQueryComponent).join(',')}');
+    s.engine.openChat = () {
+      if (_app.state.phase != AppPhase.ready) return false;
+      _router.go('/');
+      return true;
+    };
     _app.start();
   }
 

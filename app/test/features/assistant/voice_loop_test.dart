@@ -149,6 +149,26 @@ void main() {
         isFalse,
         reason: 'hands-free off stays closed',
       );
+      expect(
+        earOn(true, false, false, false, handsFree: true, bgWake: false),
+        isTrue,
+        reason: 'hands-free in foreground without bgWake stays open',
+      );
+      expect(
+        earOn(false, false, false, false, handsFree: true, bgWake: false),
+        isFalse,
+        reason: 'hands-free in background without bgWake stays closed',
+      );
+      expect(
+        earOn(false, false, false, true, handsFree: true, bgWake: false),
+        isTrue,
+        reason: 'assistant card in background stays open even without bgWake',
+      );
+      expect(
+        earOn(false, false, false, false, handsFree: true, bgWake: true),
+        isTrue,
+        reason: 'hands-free in background with bgWake stays open',
+      );
     });
 
     test('a cut needs 300 ms of voice that began over the reply', () {

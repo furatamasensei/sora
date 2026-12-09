@@ -52,6 +52,9 @@ class AssistBridge {
   /// The system page where the user picks the default assistant.
   static Future<void> openSettings() => _channel.invokeMethod('openAssistantSettings');
 
+  /// Opens the assistant card over the current app (when Sora is the default assistant).
+  static Future<bool> showCard() async => await _channel.invokeMethod<bool>('showCard') ?? false;
+
   Future<Object?> _onCall(MethodCall c) async {
     switch (c.method) {
       case 'start':
@@ -60,9 +63,13 @@ class AssistBridge {
         _typed = false;
         _last = null;
         _base = AssistBase.of(_engine.view);
-        _loop.assist(true);
+        final fromWake = c.arguments is Map && (c.arguments as Map)['wake'] == true;
+        _loop.assist(true, trusted: !fromWake);
         _relay();
         return _engine.view != null && !_engine.view!.signedOut;
+      case 'assistantChanged':
+        _loop.setBackgroundWake(c.arguments == true);
+        return null;
       case 'type':
         // the owner types (in public): the card stays until they close it, the reply is not spoken
         _typed = true;
