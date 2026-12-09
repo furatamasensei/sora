@@ -5,10 +5,13 @@ import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'package:sora/app/app_cubit.dart';
+import 'package:sora/app/locale_cubit.dart';
 import 'package:sora/core/analytics.dart';
 import 'package:sora/core/platform.dart';
+import 'package:sora/core/widgets/language_picker.dart';
 import 'package:sora/features/assistant/bloc/engine_cubit.dart';
 import 'package:sora/features/assistant/engine/assistant_role.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
@@ -143,6 +146,14 @@ class _OnboardingState extends State<Onboarding> {
     }
   }
 
+  Future<void> _pickLanguage() async {
+    if (!await showLanguagePicker(context) || !mounted || _step != 'welcome') return;
+    _engine.play(Uint8List(0));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _step == 'welcome') _enter();
+    });
+  }
+
   Widget _content(TextTheme t) {
     Text body(String s) => Text(s, textAlign: TextAlign.center, style: t.bodyLarge);
     Widget primary(String label, VoidCallback onTap) => SizedBox(
@@ -151,11 +162,20 @@ class _OnboardingState extends State<Onboarding> {
     );
     switch (_step) {
       case 'welcome':
+        final picked = context.watch<LocaleCubit>().state;
+        final now = appLanguages[Localizations.localeOf(context).languageCode] ?? appLanguages['en']!;
         return onboardingPage(
           t,
           title: context.l10n.onboardingWelcomeTitle,
           body: body(isAndroid ? context.l10n.onboardingWelcomeBodyPhone : context.l10n.onboardingWelcomeBodyComputer),
-          actions: [primary(context.l10n.onboardingStart, _next)],
+          actions: [
+            primary(context.l10n.onboardingStart, _next),
+            TextButton.icon(
+              icon: const Icon(TablerIcons.language, size: 18),
+              label: Text(picked == null ? context.l10n.languageDevice : now),
+              onPressed: _pickLanguage,
+            ),
+          ],
         );
       case 'info':
         return onboardingPage(
