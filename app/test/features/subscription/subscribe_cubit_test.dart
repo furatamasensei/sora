@@ -185,6 +185,34 @@ void main() {
     expect((opened, c.state.busy), (0, false));
   });
 
+  test('a plan billed on the other platform is changed there, never bought twice', () async {
+    PaymentOptions paid(String? source) =>
+        PaymentOptions(active: true, source: source, tier: 'pro', dodo: const PaymentMethod(available: true));
+
+    when(() => repo.payments()).thenAnswer((_) async => paid('dodo'));
+    final phone = cubit();
+    await phone.load();
+    expect((phone.billedElsewhere, phone.canBuy), ('dodo', false));
+    await phone.buy();
+    expect(store.boughtProduct, isNull, reason: 'a Dodo subscriber is not sent to Google Play');
+
+    when(() => repo.payments()).thenAnswer((_) async => paid('play'));
+    final computer = SubscribeCubit(repo, null, onActive: () async {}, openUrl: (_) async => true);
+    await computer.load();
+    expect((computer.billedElsewhere, computer.canBuy), ('play', false));
+    await computer.buy();
+    verifyNever(() => repo.checkoutSubscription(tier: any(named: 'tier')));
+
+    final samePhone = cubit();
+    when(() => repo.payments()).thenAnswer((_) async => paid('play'));
+    await samePhone.load();
+    expect(samePhone.billedElsewhere, isNull, reason: 'a Play plan is changed on the phone');
+    when(() => repo.payments()).thenAnswer((_) async => paid(null));
+    final team = cubit();
+    await team.load();
+    expect(team.billedElsewhere, isNull, reason: 'a free team account has no billing platform');
+  });
+
   test('desktop: buying opens the checkout and continues when the webhook activates the account', () async {
     var openedUrl = '';
     var calls = 0;

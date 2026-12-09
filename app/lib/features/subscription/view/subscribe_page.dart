@@ -46,6 +46,11 @@ class _SubscribeView extends StatelessWidget {
     return BlocBuilder<SubscribeCubit, SubscribeState>(
       builder: (context, s) {
         final cubit = context.read<SubscribeCubit>();
+        final elsewhere = switch (cubit.billedElsewhere) {
+          null => null,
+          'play' => context.l10n.planElsewherePlay,
+          _ => context.l10n.planElsewhereWeb,
+        };
         final error = s.refusal != null
             ? userError(context.l10n, s.refusal!)
             : switch (s.error) {
@@ -56,7 +61,7 @@ class _SubscribeView extends StatelessWidget {
                 SubscribeError.noPurchase => context.l10n.subscribeNoPurchase,
                 SubscribeError.purchaseFailed => context.l10n.subscribePurchaseFailed,
                 SubscribeError.browser => context.l10n.subscribeBrowserFailed,
-                null => s.options != null && !cubit.canBuy ? context.l10n.subscribeProvidersUnavailable : '',
+                null => s.options != null && !cubit.canBuy && elsewhere == null ? context.l10n.subscribeProvidersUnavailable : '',
               };
         final cards = s.options != null && s.options!.tiers.isNotEmpty;
         final body = SafeArea(
@@ -88,10 +93,12 @@ class _SubscribeView extends StatelessWidget {
                           const SizedBox(height: 24),
                           // while the plans load, their room is kept: nothing below jumps when the cards arrive
                           if (cards)
-                            _Plans(options: s.options!, prices: s.prices, busy: s.busy || s.waiting, cubit: cubit)
+                            _Plans(options: s.options!, prices: s.prices, busy: s.busy || s.waiting || elsewhere != null, cubit: cubit)
                           else if (s.options == null)
                             const _PlansLoading(),
-                          if (embedded && s.options != null && s.options!.tiers.isNotEmpty)
+                          if (elsewhere != null)
+                            Padding(padding: const EdgeInsets.only(top: 16), child: Text(elsewhere, textAlign: TextAlign.center, style: t.bodyMedium))
+                          else if (embedded && s.options != null && s.options!.tiers.isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: 16),
                               child: Text(
@@ -112,7 +119,7 @@ class _SubscribeView extends StatelessWidget {
                               ),
                             ),
                           // the cards carry their own buttons; this one is for checking again or a payment in progress
-                          if (!cards || s.waiting || !cubit.canBuy)
+                          if (elsewhere == null && (!cards || s.waiting || !cubit.canBuy))
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton(

@@ -943,6 +943,8 @@
   "planModel": "Model",
   "planChangeButton": "Pilih paket ini",
   "planDowngradeNote": "Turun paket berlaku saat masa berbayar selesai.",
+  "planElsewherePlay": "Paketmu dibayar lewat Google Play. Ubah atau batalkan dari Sora di HP Android-mu.",
+  "planElsewhereWeb": "Paketmu dibayar lewat web. Ubah atau batalkan dari Sora di web atau komputermu.",
   "serverErrorTierRequired": "Fitur ini butuh paket berbayar.",
   "serverErrorDailyLimit": "Batas gratis hari ini sudah habis. Besok pulih lagi.",
   "nativeErrorDaily": "Batas gratis hari ini sudah habis. Besok pulih lagi, atau paket berbayar memberi lebih banyak.",

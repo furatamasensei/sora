@@ -50,6 +50,22 @@ points are gone, and the Xendit webhook and checkout endpoints answer as unknown
 3. **Given** a Dodo subscriber, **When** they open the profile, **Then** "Kelola langganan" still lets them
    manage it.
 
+---
+
+### User Story 3 - One plan, every device, billed once (Priority: P1)
+
+A Dodo subscriber uses the Android app with every benefit, and a Google Play subscriber uses web and desktop the
+same way. The plans page on the other platform says where the plan is billed and offers no purchase, so nobody is
+billed twice (as Claude does).
+
+**Acceptance Scenarios**:
+
+1. **Given** an active Dodo plan, **When** the plans page opens on Android, **Then** it says the plan is billed on
+   the web and is changed there, and no card can buy.
+2. **Given** an active Google Play plan, **When** the plans page opens on web or desktop, **Then** it says the plan
+   is billed through Google Play, and no card can buy; the server refuses a Dodo checkout for it, upgrades included.
+3. **Given** the plan is billed on the same platform, **Then** the page behaves as before.
+
 ### Edge Cases
 
 - A stored subscription whose source is Xendit (only possible from testing; production never had Xendit keys):

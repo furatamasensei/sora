@@ -21,9 +21,9 @@ const _plans = [
   TierOffer(id: 'ultra', usd: 200, play: storeProductUltra),
 ];
 
-PaymentOptions options({String tier = 'free', bool dodo = true}) => PaymentOptions(
+PaymentOptions options({String tier = 'free', bool dodo = true, String? source}) => PaymentOptions(
   active: tier != 'free',
-  source: null,
+  source: source,
   tier: tier,
   dodo: PaymentMethod(available: dodo),
   tiers: _plans,
@@ -35,6 +35,7 @@ Future<void> pump(
   String tier = 'free',
   bool withPlans = true,
   bool dodo = true,
+  String? source,
   bool embedded = false,
   Size size = const Size(400, 800),
   double textScale = 1,
@@ -46,7 +47,7 @@ Future<void> pump(
   addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
   final repo = MockRepo();
   when(() => repo.lastPayments).thenReturn(ValueNotifier(null));
-  when(() => repo.payments()).thenAnswer((_) async => withPlans ? options(tier: tier, dodo: dodo) : null);
+  when(() => repo.payments()).thenAnswer((_) async => withPlans ? options(tier: tier, dodo: dodo, source: source) : null);
   await t.pumpWidget(
     MultiRepositoryProvider(
       providers: [
@@ -114,6 +115,15 @@ void main() {
     await pump(t, dodo: false);
     expect(find.text('Langganan belum bisa dibeli sekarang. Coba lagi nanti.'), findsOneWidget);
     expect(find.text('Cek lagi'), findsOneWidget);
+  });
+
+  testWidgets('a plan billed on the other platform says where to change it, with no buy button', (t) async {
+    await pump(t, store: FakeStore(), tier: 'pro', source: 'dodo', embedded: true);
+    expect(find.text('Paketmu dibayar lewat web. Ubah atau batalkan dari Sora di web atau komputermu.'), findsOneWidget);
+    final buyable = find.byWidgetPredicate(
+      (w) => w is ButtonStyleButton && w.onPressed != null && w.child is Text && ((w.child as Text).data ?? '').startsWith('Pilih'),
+    );
+    expect(buyable, findsNothing, reason: 'no card can buy');
   });
 
   testWidgets('360 dp and a large text size: the card scrolls, no overflow', (t) async {

@@ -943,6 +943,8 @@
   "planModel": "モデル",
   "planChangeButton": "このプランを選ぶ",
   "planDowngradeNote": "ダウングレードは支払い期間の終わりに反映されます。",
+  "planElsewherePlay": "このプランは Google Play で支払われています。変更や解約は Android の Sora から行ってください。",
+  "planElsewhereWeb": "このプランはウェブで支払われています。変更や解約はウェブ版かパソコンの Sora から行ってください。",
   "serverErrorTierRequired": "この機能には有料プランが必要です。",
   "serverErrorDailyLimit": "無料の1日の上限に達しました。明日また使えます。",
   "nativeErrorDaily": "無料の1日の上限に達しました。明日また使えます。有料プランならもっと使えます。",

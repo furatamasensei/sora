@@ -4481,6 +4481,8 @@
   "@planDowngradeNote": {
     "description": "Plans page note about downgrades taking effect later"
   },
+  "planElsewherePlay": "Your plan is billed through Google Play. Change or cancel it in Sora on your Android phone.",
+  "planElsewhereWeb": "Your plan is billed on the web. Change or cancel it in Sora on the web or your computer.",
   "serverErrorTierRequired": "This feature needs a paid plan.",
   "@serverErrorTierRequired": {
     "description": "Server refusal code serverErrorTierRequired"

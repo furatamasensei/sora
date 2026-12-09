@@ -38,6 +38,11 @@ Tests: existing tests are adjusted (removed Xendit/credit cases), no new test su
 - [X] T017 [US2] Remove the `/credits` route in sora/app/lib/app/router.dart and the Credits row in sora/app/lib/features/auth/view/profile_page.dart; update test/features/auth/profile_page_test.dart
 - [X] T018 [US2] Remove credit/Xendit/QRIS strings from sora/app/lib/l10n/app_{en,id,ja,pt}.arb and run `flutter gen-l10n`
 
+## Phase 4b: User Story 3 - billed once (P1)
+
+- [X] T022 [US3] Dodo checkout refuses an account whose active plan is billed through Google Play (409 `other_platform`) in sorarin/server/src/http/handlers/payments.rs; test in sorarin/server/tests/payments_tests.rs
+- [X] T023 [US3] `billedElsewhere` in sora/app/lib/features/subscription/bloc/subscribe_cubit.dart; notice + disabled cards in view/subscribe_page.dart; `planElsewherePlay`/`planElsewhereWeb` in the four arbs; tests in test/features/subscription
+
 ## Phase 5: Polish
 
 - [X] T019 [P] Docs: Dodo only in sora/docs/play-billing-setup.md and sorarin/README.md (no Xendit settings)

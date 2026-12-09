@@ -103,7 +103,16 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   StreamSubscription<bool>? _notBought;
   Timer? _poll;
 
-  bool get canBuy => _store != null || state.options?.dodo.available == true;
+  /// The active plan is billed on the other platform (`play` or `dodo`), or null: it is changed there, never bought
+  /// again here, so the account is not billed twice. The benefits work on every device either way.
+  String? get billedElsewhere {
+    final o = state.options;
+    final source = o?.source;
+    if (o == null || !o.active || source == null) return null;
+    return source == (_store != null ? 'play' : 'dodo') ? null : source;
+  }
+
+  bool get canBuy => billedElsewhere == null && (_store != null || state.options?.dodo.available == true);
 
   /// Android (Play) vs a computer (hosted checkout); the page hides "Restore purchase" without a store.
   bool get hasStore => _store != null;
@@ -177,6 +186,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   }
 
   Future<void> buy() async {
+    if (billedElsewhere != null) return;
     if (_store == null) return _buyExternal();
     final id = await _repo.accountId();
     final store = _store;

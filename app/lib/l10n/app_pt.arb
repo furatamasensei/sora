@@ -943,6 +943,8 @@
   "planModel": "Modelo",
   "planChangeButton": "Escolher este plano",
   "planDowngradeNote": "Mudanças para baixo valem quando o período pago termina.",
+  "planElsewherePlay": "Seu plano é cobrado pelo Google Play. Altere ou cancele no Sora do seu Android.",
+  "planElsewhereWeb": "Seu plano é cobrado pela web. Altere ou cancele no Sora na web ou no computador.",
   "serverErrorTierRequired": "Este recurso precisa de um plano pago.",
   "serverErrorDailyLimit": "O limite grátis de hoje acabou. Volta amanhã.",
   "nativeErrorDaily": "O limite grátis de hoje acabou. Volta amanhã, ou um plano pago dá mais.",
