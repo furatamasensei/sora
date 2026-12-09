@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sora/features/assistant/engine/assist_bridge.dart';
 import 'package:sora/features/assistant/engine/engine_texts.dart';
 import 'package:sora/features/assistant/engine/sora_view.dart';
+import 'package:sora/features/assistant/engine/voice_loop.dart' show cardSilence;
 import 'package:sora/l10n/l10n.dart';
 
 SoraView view({String listen = 'awake', String heard = '', int heardId = 0, String reply = '', bool signedOut = false}) => SoraView(
@@ -62,5 +63,42 @@ void main() {
     expect(cardView(view(reply: planReply), speaking: true)['reply'], planReply);
     const fileReply = 'Filenya:\n```file\n{"name":"a.pdf"}\n```';
     expect(cardView(view(reply: fileReply), speaking: true)['reply'], fileReply);
+  });
+
+  test('cardSilent detects silence and cardSilence is 30s', () {
+    expect(cardSilence, const Duration(seconds: 30));
+    expect(cardSilent(null, speaking: false), isTrue);
+    expect(cardSilent(view(), speaking: false), isTrue);
+    expect(cardSilent(view(listen: 'busy'), speaking: false), isFalse);
+    expect(cardSilent(view(), speaking: true), isFalse);
+    expect(
+      cardSilent(
+        SoraView(
+          listen: 'awake',
+          heard: '',
+          heardId: 0,
+          speakLevel: 0,
+          micLevel: 0.5,
+          userVoice: true,
+          enrollStep: 0,
+          enrollTotal: 0,
+          enrollLine: '',
+          aiMissing: const [],
+          aiHint: '',
+          activity: '',
+          reply: '',
+          voice: 0.5,
+          wake: 'sora',
+          providers: '',
+          hasTts: true,
+          speak: true,
+          log: const [],
+          notice: '',
+          signedOut: false,
+        ),
+        speaking: false,
+      ),
+      isFalse,
+    );
   });
 }

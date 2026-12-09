@@ -29,8 +29,11 @@ import 'wake.dart';
 /// The phone's wake word (`WAKE_WORD` in native/hub/phone.env).
 const wakeWord = 'sora';
 
-/// How long a wake or the assistant card keeps the ear open without speech.
+/// How long a wake keeps the ear open without speech.
 const listenFor = Duration(seconds: 8);
+
+/// How long the assistant card stays open in silence before auto-closing.
+const cardSilence = Duration(seconds: 30);
 
 /// The conversation stays open this long after Sora's last reply (like ChatGPT's voice mode).
 const followUpFor = Duration(minutes: 5);
@@ -658,7 +661,7 @@ class VoiceLoop extends ChangeNotifier {
   void assist(bool on, {bool trusted = true}) {
     _assist = on;
     if (on) {
-      _awakeUntil = DateTime.now().add(listenFor);
+      _awakeUntil = DateTime.now().add(cardSilence);
       if (trusted) _ownerUntil = DateTime.now().add(ownerTrust);
     } else {
       _awakeUntil = null;
@@ -1004,7 +1007,7 @@ class VoiceLoop extends ChangeNotifier {
     // window counts from their last word, never from the tap. A window fixed from the tap closed long talks.
     final awakeNow = _awakeUntil;
     if (_vad.speaking && awakeNow != null) {
-      final until = DateTime.now().add(listenFor);
+      final until = DateTime.now().add(_assist ? cardSilence : listenFor);
       if (until.isAfter(awakeNow)) _awakeUntil = until;
     }
     if (awakeNow != null) {
@@ -1111,7 +1114,7 @@ class VoiceLoop extends ChangeNotifier {
       switch (heard) {
         case _WakeOnly():
           await _chime();
-          _awakeUntil = DateTime.now().add(listenFor);
+          _awakeUntil = DateTime.now().add(_assist ? cardSilence : listenFor);
           _publish();
           return null;
         case _Stop():
@@ -1296,7 +1299,7 @@ class VoiceLoop extends ChangeNotifier {
       _log('👋 percakapan selesai');
       _awakeUntil = null;
     } else {
-      _awakeUntil = DateTime.now().add(followUpFor);
+      _awakeUntil = DateTime.now().add(_assist ? cardSilence : followUpFor);
     }
     _view = _view.copyWith(activity: '');
     _publish();
@@ -1547,7 +1550,7 @@ class VoiceLoop extends ChangeNotifier {
       final out = _out;
       _out = null;
       if (out != null) unawaited(out.close());
-      _bargeUntil = DateTime.now().add(listenFor);
+      _bargeUntil = DateTime.now().add(_assist ? cardSilence : listenFor);
       _awakeUntil = _bargeUntil;
       _bargeVad.hold();
       _log(
