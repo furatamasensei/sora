@@ -90,7 +90,13 @@ class Win32Window {
   // Update the window frame's theme to match the system theme.
   static void UpdateTheme(HWND const window);
 
+  void CacheNormalClientInsets(HWND window);
+  void PreSyncChildContentSize(HWND window, const WINDOWPOS& position);
+
   bool quit_on_close_ = false;
+  LONG normal_client_inset_width_ = 0;
+  LONG normal_client_inset_height_ = 0;
+  bool has_normal_client_insets_ = false;
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;
