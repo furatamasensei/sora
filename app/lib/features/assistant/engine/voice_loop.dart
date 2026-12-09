@@ -132,6 +132,28 @@ bool said(String heard, String expected) {
 /// `<baca>` frame and must not close it.
 String ttsSafe(String text) => text.replaceAll(RegExp(r'<\s*/?\s*[A-Za-z][^<>]*>'), ' ').replaceAll(RegExp('[<>]'), ' ');
 
+/// Local acoustic check for a voice-setup take: 0.4 s–10 s and loud enough to contain real speech (no cloud STT).
+bool enrollClipValid(Int16List pcm) {
+  if (pcm.length < micRate * 4 ~/ 10 || pcm.length > micRate * 10) return false;
+  const win = micRate ~/ 10; // 100 ms
+  var peakRms = 0.0;
+  for (var i = 0; i < pcm.length; i += win) {
+    final end = math.min(i + win, pcm.length);
+    var sum = 0.0;
+    for (var j = i; j < end; j++) {
+      final s = pcm[j].toDouble();
+      sum += s * s;
+    }
+    final rms = math.sqrt(sum / (end - i));
+    if (rms > peakRms) peakRms = rms;
+  }
+  return peakRms >= 300.0;
+}
+
+/// Speaker consistency check during enrollment: first take always passes; subsequent takes must resemble the first.
+bool enrollSpeakerConsistent(List<Float32List> prior, Float32List next) =>
+    prior.isEmpty || cosine(next, prior.first) >= 0.25;
+
 /// A voice-setup take read [line] and nothing else: the same words in order, each off by at most one letter
 /// (Whisper's "Hei Sorah" for "hey sora"). [said]'s 60% let a take carry extra speech ("sora, don't translate my
 /// message, find the nearest cafe") into the voiceprint.
@@ -541,6 +563,7 @@ class VoiceLoop extends ChangeNotifier {
   int _frames = 0;
   bool _probFailed = false;
   VoiceEmbedder? _model;
+  Future<void>? _modelLoading;
   Voiceprint? _vp;
   List<Float32List>? _takes;
 
@@ -573,7 +596,7 @@ class VoiceLoop extends ChangeNotifier {
     if (_running) return;
     _running = true;
     _log('🎙 Sora siap');
-    unawaited(_loadModel());
+    unawaited(_modelLoading = _loadModel());
     unawaited(_startLan());
     _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (liveClient.active) return; // the live session reports its own levels
@@ -659,12 +682,14 @@ class VoiceLoop extends ChangeNotifier {
   void startEnroll() {
     _takes = <Float32List>[];
     _awakeUntil = DateTime.now().add(listenFor);
+    _view = _view.copyWith(enrollError: '');
     _publish();
   }
 
   void forgetVoice() {
     _vp = null;
     _takes = <Float32List>[];
+    _view = _view.copyWith(enrollError: '');
     _onVoiceprint?.call('');
     _publish();
   }
@@ -1131,24 +1156,14 @@ class VoiceLoop extends ChangeNotifier {
   }
 
   Future<void> _enrollTake(Utterance u) async {
-    final lang = switch (_language()) {
-      final l when l.startsWith('id') => 'id',
-      final l when l.startsWith('pt') => 'pt',
-      _ => 'en',
-    };
-    final lines = enrollLines(wakeWord, lang);
-    final i = math.min(_takes!.length, enrollTakes - 1);
     try {
-      // the line is known, so is its language: detected, Whisper heard English lines as Indonesian and translated.
-      // Only the wake word as the prompt: the whole line biased Whisper towards writing it whatever was said.
-      final heard = await _stt(u.pcm, prompt: wakeWord, language: lang);
-      _setHeard(heard);
-      if (!readLine(heard, lines[i])) {
+      if (!enrollClipValid(u.pcm)) {
         _view = _view.copyWith(enrollError: 'mismatch');
-        _log('rekam suara: dengar "$heard", bukan "${lines[i]}" → ulangi');
+        _log('rekam suara: terlalu pendek atau pelan → ulangi');
         _publish();
         return;
       }
+      if (_model == null) await _modelLoading;
       final model = _model;
       if (model == null) {
         _view = _view.copyWith(enrollError: 'failed');
@@ -1156,8 +1171,16 @@ class VoiceLoop extends ChangeNotifier {
         _publish();
         return;
       }
-      _takes!.add(await model.embed(u.pcm));
+      final emb = await model.embed(u.pcm);
+      if (!enrollSpeakerConsistent(_takes!, emb)) {
+        _view = _view.copyWith(enrollError: 'mismatch');
+        _log('rekam suara: suara berbeda (${cosine(emb, _takes!.first).toStringAsFixed(2)}) → ulangi');
+        _publish();
+        return;
+      }
+      _takes!.add(emb);
       _view = _view.copyWith(enrollError: '');
+      unawaited(_chime());
       if (_takes!.length >= enrollTakes) {
         final p = Voiceprint.enroll(_takes!);
         _vp = p;

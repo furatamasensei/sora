@@ -203,17 +203,19 @@ void main() {
     verify(() => engine.setSpeak(false)).called(1);
   });
 
-  test('signing in with permissions missing: straight home, each asked where it is used', () async {
+  test('signing in with permissions missing: onboarding (permissions only)', () async {
     final c = build(synced: {'voiceprint': 'VP'}, missing: ['Mikrofon']);
     await c.signedIn('tok');
-    expect(c.state.phase, AppPhase.ready);
-    verifyNever(() => engine.holdStart = true);
+    expect(c.state.phase, AppPhase.onboarding);
+    expect(c.state.permissionsOnly, isTrue);
+    verify(() => engine.holdStart = true).called(1);
   });
 
-  test('signing in again on this device with permissions missing: straight home too', () async {
+  test('signing in again on this device with permissions missing: onboarding (permissions only)', () async {
     final c = build(onboarded: true, synced: {'voiceprint': 'VP'}, missing: ['Kontak']);
     await c.signedIn('tok');
-    expect(c.state.phase, AppPhase.ready);
+    expect(c.state.phase, AppPhase.onboarding);
+    expect(c.state.permissionsOnly, isTrue);
   });
 
   test('signing in with every permission granted and a voiceprint: straight home', () async {
