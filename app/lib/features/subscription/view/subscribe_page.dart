@@ -67,7 +67,8 @@ class _SubscribeView extends StatelessWidget {
         final body = SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              // a computer lays the plans side by side, so it gets the room for three cards
+              constraints: BoxConstraints(maxWidth: cubit.hasStore ? 560 : 1040),
               // the same layout as the sign-in page: a short window scrolls, a tall one pins the buttons down
               child: CustomScrollView(
                 slivers: [
@@ -255,6 +256,24 @@ class _PlansState extends State<_Plans> {
           ),
         ),
     ];
+    // a computer (no store) with room shows every plan side by side; a phone, or a narrow window, browses them.
+    // The window's width, not a LayoutBuilder: the page sizes this column by its intrinsic height, which a
+    // LayoutBuilder cannot give. 1100 leaves three readable cards beside the desktop sidebar.
+    if (!widget.cubit.hasStore && MediaQuery.sizeOf(context).width >= 1100) {
+      return SizedBox(
+        height: _Plans.height(context),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final c in cards) Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: c)),
+          ],
+        ),
+      );
+    }
+    return _carousel(context, cards);
+  }
+
+  Widget _carousel(BuildContext context, List<Widget> cards) {
     return Column(
       children: [
         // the carousel runs edge to edge, past the page's 24 dp side padding, so the next card peeks in uncut

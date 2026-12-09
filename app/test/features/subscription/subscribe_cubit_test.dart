@@ -211,6 +211,13 @@ void main() {
     final team = cubit();
     await team.load();
     expect(team.billedElsewhere, isNull, reason: 'a free team account has no billing platform');
+
+    when(() => repo.payments()).thenAnswer(
+      (_) async => const PaymentOptions(active: true, source: 'play', dodo: PaymentMethod(available: true)),
+    );
+    final lapsed = SubscribeCubit(repo, null, onActive: () async {}, openUrl: (_) async => true);
+    await lapsed.load();
+    expect((lapsed.billedElsewhere, lapsed.canBuy), (null, true), reason: 'a Free account with an old Play row can buy here');
   });
 
   test('desktop: buying opens the checkout and continues when the webhook activates the account', () async {
