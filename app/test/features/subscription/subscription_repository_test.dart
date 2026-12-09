@@ -11,12 +11,11 @@ void main() {
       'reset': '2026-12-31',
       'tingkat': 'max',
       'batas_harian': null,
-      'model': ['anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.5'],
+      'model': ['anthropic/claude-haiku-5.5'],
     })));
     final q = await SubscriptionRepository(api, MemSessions()).quota();
     expect((q!.active, q.percent, q.reset), (true, 37, DateTime(2026, 12, 31)));
-    expect((q.tier, q.paid, q.picksModel), ('max', true, true));
-    expect(q.models, hasLength(2));
+    expect((q.tier, q.paid), ('max', true));
     expect(q.dailyLeft, isNull);
   });
 

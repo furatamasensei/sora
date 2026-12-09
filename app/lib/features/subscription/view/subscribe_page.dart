@@ -243,7 +243,7 @@ class _PlansState extends State<_Plans> {
           title: l.planMaxUltraTitle,
           tagline: l.planMaxUltraTagline,
           heading: l.planEverythingPro,
-          features: [l.planMaxF1(_times(o, 'max'), _times(o, 'ultra')), l.planMaxF2, l.planMaxF3],
+          features: [l.planMaxF1(_times(o, 'max'), _times(o, 'ultra')), l.planMaxF3],
           // the switch between the two big plans, named by how many times Pro's quota each carries
           toggle: SegmentedButton<String>(
             showSelectedIcon: false,

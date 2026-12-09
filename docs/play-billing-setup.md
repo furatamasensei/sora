@@ -71,9 +71,8 @@ schedules it.
   Dodo's sandbox). Dodo is the only web/desktop payment provider; there is no second one to configure.
 - The Free plan: `FREE_MODEL` (default `meta-llama/llama-3.3-70b-instruct:free`, an OpenRouter `:free` model that
   costs nothing), `FREE_MESSAGES_PER_DAY` (30), `FREE_AUDIO_MINUTES_PER_DAY` (10).
-- `STRONG_MODELS`: comma-separated extra models Max and Ultra may pick (default
-  `anthropic/claude-sonnet-5.5`). The server rewrites every request to a model the plan pays for, so a Free account
-  can never spend on a paid model.
+- Every plan runs on the one model (`anthropic/claude-haiku-5.5`) and nobody can change it: plans differ only by
+  quota. The server rewrites every chat request to that model, whatever the app asks for.
 - Free accounts need no subscription anywhere: any account without a paid period is on the Free plan. Only a
   past-due (on hold) or refunded subscription still locks the app, and buying is open to it.
 - Cost note: at USD 20 per Pro, $17 after Play's 15%. Priced past every free tier (2026-12-02, 10 accounts): Azure

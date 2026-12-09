@@ -10,7 +10,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/analytics.dart';
-import '../core/model_choice.dart';
 import '../features/referral/data/referral_repository.dart';
 import '../features/agenda/data/agenda_repository.dart';
 import '../features/assistant/engine/engine.dart';
@@ -162,9 +161,7 @@ class AppCubit extends Cubit<AppState> {
   }
 
   Future<void> start() async {
-    // before the engine starts, so this device's model goes into its config
-    final results = await Future.wait([loadModelChoice(), _auth.savedSession()]);
-    final t = results[1] as String?;
+    final t = await _auth.savedSession();
     if (t == null) return emit(state.copyWith(phase: AppPhase.signedOut, session: () => null));
     await _signedIn(t);
   }

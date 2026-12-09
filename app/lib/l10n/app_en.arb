@@ -4375,10 +4375,6 @@
       }
     }
   },
-  "planMaxF2": "Choose a stronger model",
-  "@planMaxF2": {
-    "description": "Plan page card text"
-  },
   "planMaxF3": "Made for heavy daily use",
   "@planMaxF3": {
     "description": "Plan page card text"
@@ -4469,10 +4465,6 @@
   "@planSeePlans": {
     "description": "Snackbar action that opens the plans page"
   },
-  "planModel": "Model",
-  "@planModel": {
-    "description": "Settings row title for choosing the AI model (Max and Ultra)"
-  },
   "planChangeButton": "Choose this plan",
   "@planChangeButton": {
     "description": "Plans page button: buy or move to the chosen plan"
@@ -4503,10 +4495,6 @@
         "type": "String"
       }
     }
-  },
-  "planModelApplies": "Takes effect the next time Sora starts",
-  "@planModelApplies": {
-    "description": "Settings model row: when a newly picked model starts being used"
   },
   "referralTitle": "Invite friends",
   "@referralTitle": {
