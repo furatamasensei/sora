@@ -598,6 +598,12 @@ class VoiceLoop extends ChangeNotifier {
     _log('🎙 Sora siap');
     unawaited(_modelLoading = _loadModel());
     unawaited(_startLan());
+    _ensureTicker();
+    unawaited(_listenLoop());
+  }
+
+  void _ensureTicker() {
+    if (_ticker != null || _closed) return;
     _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (liveClient.active) return; // the live session reports its own levels
       // only a change is published: idle, this woke every listener 10 times a second for a level that stayed 0
@@ -606,7 +612,6 @@ class VoiceLoop extends ChangeNotifier {
       _view = _view.copyWith(speakLevel: level);
       _publish();
     });
-    unawaited(_listenLoop());
   }
 
   /// The app left or came back to the front: the mic is held only while it is in front.
@@ -739,6 +744,7 @@ class VoiceLoop extends ChangeNotifier {
       await _speaker.stop();
       return;
     }
+    _ensureTicker();
     final samples = Int16List.view(
       pcm.buffer,
       pcm.offsetInBytes,
@@ -895,7 +901,10 @@ class VoiceLoop extends ChangeNotifier {
       } catch (e) {
         _log('🎙 mic tidak bisa dibuka: $e');
         _voiceOn = false;
-        await Future<void>.delayed(const Duration(seconds: 1));
+        await Future.any([
+          _kick.future,
+          Future<void>.delayed(Duration(seconds: _handsFree ? 10 : 1)),
+        ]);
       }
     }
   }

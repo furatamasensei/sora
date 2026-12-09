@@ -118,6 +118,9 @@ class PhoneEngine extends Engine {
   List<Capability> get capabilities => phoneCapabilities(_perms);
 
   @override
+  Set<String> get requiredPermissions => const {'Mikrofon'};
+
+  @override
   Future<void> refreshPermissions() async {
     final p = {
       'Mikrofon': await Permission.microphone.isGranted,

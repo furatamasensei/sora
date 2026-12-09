@@ -156,7 +156,7 @@ class Speaker {
     await stop();
     if (pcm.isEmpty) return;
     final source = _soloud.setBufferStream(
-      maxBufferSizeBytes: pcm.lengthInBytes + 2,
+      maxBufferSizeBytes: pcm.lengthInBytes * 2 + 4096,
       sampleRate: rate,
       channels: Channels.mono,
       format: BufferType.s16le,

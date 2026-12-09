@@ -63,6 +63,7 @@ void main() {
     bool onboarded = false,
     Map<String, Object?>? synced,
     List<String> missing = const [],
+    List<String> missingRequired = const [],
     SubscriptionRepository? subscription,
     RecordingAnalytics? analytics,
     Duration refreshStagger = Duration.zero,
@@ -71,6 +72,7 @@ void main() {
   }) {
     when(() => settings.pull()).thenAnswer((_) async => synced);
     when(() => engine.setupSteps).thenReturn(missing);
+    when(() => engine.missingRequiredPermissions).thenReturn(missingRequired);
     return AppCubit(
       auth: auth,
       settings: settings,
@@ -203,19 +205,25 @@ void main() {
     verify(() => engine.setSpeak(false)).called(1);
   });
 
-  test('signing in with permissions missing: onboarding (permissions only)', () async {
-    final c = build(synced: {'voiceprint': 'VP'}, missing: ['Mikrofon']);
+  test('signing in with required permission missing: onboarding (permissions only)', () async {
+    final c = build(synced: {'voiceprint': 'VP'}, missing: ['Mikrofon'], missingRequired: ['Mikrofon']);
     await c.signedIn('tok');
     expect(c.state.phase, AppPhase.onboarding);
     expect(c.state.permissionsOnly, isTrue);
     verify(() => engine.holdStart = true).called(1);
   });
 
-  test('signing in again on this device with permissions missing: onboarding (permissions only)', () async {
-    final c = build(onboarded: true, synced: {'voiceprint': 'VP'}, missing: ['Kontak']);
+  test('signing in again after app reset with required permission missing: onboarding (permissions only)', () async {
+    final c = build(onboarded: true, synced: {'voiceprint': 'VP'}, missing: ['Mikrofon'], missingRequired: ['Mikrofon']);
     await c.signedIn('tok');
     expect(c.state.phase, AppPhase.onboarding);
     expect(c.state.permissionsOnly, isTrue);
+  });
+
+  test('signing in with only skippable permission missing: straight home', () async {
+    final c = build(onboarded: true, synced: {'voiceprint': 'VP'}, missing: ['Kontak']);
+    await c.signedIn('tok');
+    expect(c.state.phase, AppPhase.ready);
   });
 
   test('signing in with every permission granted and a voiceprint: straight home', () async {
@@ -352,6 +360,7 @@ void main() {
   });
 
   test('onboarded returning user with active cached quota reaches ready immediately without waiting on network', () async {
+    when(() => engine.missingRequiredPermissions).thenReturn(const []);
     when(() => auth.savedSession()).thenAnswer((_) async => 'tok');
     final sub = MockSubscription();
     final netQuota = Completer<Quota?>();

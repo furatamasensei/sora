@@ -17,10 +17,6 @@ import 'onboarding_frame.dart';
 
 export 'onboarding_frame.dart';
 
-/// A phone can't work without these, so onboarding has no "Lewati" for them. A computer asks for no permission
-/// itself (macOS asks when the mic opens), so none is required there.
-final _required = isAndroid ? {'Mikrofon'} : const <String>{};
-
 /// The onboarding's steps, in order: welcome -> info (when there is something to ask) -> each missing permission ->
 /// the phone's assistant -> voice -> done.
 List<String> onboardingSteps({required List<String> missing, required bool permissionsOnly, required bool android, bool voice = true}) => [
@@ -101,8 +97,12 @@ class _OnboardingState extends State<Onboarding> {
       return;
     }
     final clip = permissionClip[step] ?? (step == 'welcome' && !isAndroid ? 'welcome_pc' : step);
-    final played = await playOnboardingClip(_engine, lang, clip);
-    if (played > Duration.zero) _talkingUntil = DateTime.now().add(played);
+    await playOnboardingClip(
+      _engine,
+      lang,
+      clip,
+      onStart: (len) => _talkingUntil = DateTime.now().add(len),
+    );
     if (step == 'voice' && mounted && _step == 'voice') {
       for (var i = 0; i < 50 && _engine.view == null && _engine.voiceBlocked.isNotEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -136,7 +136,7 @@ class _OnboardingState extends State<Onboarding> {
     });
     if (_engine.permissions[name] == true) {
       _next();
-    } else if (_required.contains(name)) {
+    } else if (_engine.requiredPermissions.contains(name)) {
       setState(() => _denied = true);
     } else {
       _next();
@@ -219,7 +219,7 @@ class _OnboardingState extends State<Onboarding> {
           body: body(_denied ? context.l10n.onboardingRequiredPermission : capabilityWhy[name] ?? ''),
           actions: [
             primary(_denied ? context.l10n.onboardingOpenSettings : context.l10n.onboardingAllow, _grant),
-            if (!_required.contains(name)) TextButton(onPressed: _next, child: Text(context.l10n.onboardingSkip)),
+            if (!_engine.requiredPermissions.contains(name)) TextButton(onPressed: _next, child: Text(context.l10n.onboardingSkip)),
           ],
         );
     }

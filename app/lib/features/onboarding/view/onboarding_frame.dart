@@ -27,7 +27,12 @@ String onboardingClipAsset(String languageCode, String clip) =>
 
 /// Plays the step's clip in the app's language; resolves with how long it played. No clip for that language (or any
 /// other load failure) plays nothing: never another language.
-Future<Duration> playOnboardingClip(Engine engine, String languageCode, String clip) async {
+Future<Duration> playOnboardingClip(
+  Engine engine,
+  String languageCode,
+  String clip, {
+  void Function(Duration length)? onStart,
+}) async {
   final ByteData data;
   try {
     data = await rootBundle.load(onboardingClipAsset(languageCode, clip));
@@ -37,6 +42,7 @@ Future<Duration> playOnboardingClip(Engine engine, String languageCode, String c
   final pcm = data.buffer.asUint8List();
   engine.play(pcm);
   final length = Duration(milliseconds: pcm.length * 1000 ~/ 48000 + 300); // 24 kHz × 2 bytes
+  onStart?.call(length);
   await Future<void>.delayed(length);
   return length;
 }

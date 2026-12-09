@@ -223,6 +223,10 @@ class AppCubit extends Cubit<AppState> {
       _recordQuotaAnalytics(cachedQ);
       unawaited(_subscription?.prefetch() ?? Future.value(null));
       await _engine.refreshPermissions();
+      if (_engine.missingRequiredPermissions.isNotEmpty) {
+        _engine.holdStart = true;
+        return emit(state.copyWith(phase: AppPhase.onboarding, permissionsOnly: true));
+      }
       await _ready();
       unawaited(_syncRemoteAfterReady());
       return;
@@ -238,6 +242,11 @@ class AppCubit extends Cubit<AppState> {
     if (_engine.started) {
       // signed in again while Sora runs: just the new session for every AI call
       _engine.session(token);
+      await _engine.refreshPermissions();
+      if (_engine.missingRequiredPermissions.isNotEmpty) {
+        _engine.holdStart = true;
+        return emit(state.copyWith(phase: AppPhase.onboarding, permissionsOnly: true));
+      }
       return _ready();
     }
     await _engine.refreshPermissions();
@@ -247,10 +256,11 @@ class AppCubit extends Cubit<AppState> {
     final vp = _synced?['voiceprint'];
     final inherited = vp is String && vp.isNotEmpty;
     if (inherited) _engine.setVoiceprint(vp);
-    // first use here, or a login with missing permissions: run onboarding
-    if ((first && !inherited) || (login && _engine.setupSteps.isNotEmpty)) {
+    // first use here, or any required permission missing: run onboarding
+    final missingRequired = _engine.missingRequiredPermissions.isNotEmpty;
+    if ((first && !inherited) || missingRequired) {
       _engine.holdStart = true;
-      return emit(state.copyWith(phase: AppPhase.onboarding, permissionsOnly: inherited));
+      return emit(state.copyWith(phase: AppPhase.onboarding, permissionsOnly: inherited || !first));
     }
     if (first) await Future<void>.delayed(syncHold);
     await _ready();
