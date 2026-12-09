@@ -25,7 +25,7 @@ class _EdgeGlowState extends State<EdgeGlow> with SingleTickerProviderStateMixin
 
   late final Ticker _ticker;
   final _tick = ValueNotifier(0);
-  double _t = 0, _level = 0, _colorPhase = 0, _wavePhase = 0;
+  double _t = 0, _level = 0, _colorPhase = 0;
   ui.Image? _mask;
   Size _maskSize = Size.zero;
   Size _geoSize = Size.zero;
@@ -45,7 +45,6 @@ class _EdgeGlowState extends State<EdgeGlow> with SingleTickerProviderStateMixin
       final target = widget.level().clamp(0.0, 1.0);
       _level += (target - _level) * (1 - m.exp(-dt / (target > _level ? 0.05 : 0.28)));
       _colorPhase += dt * (0.65 + 2.2 * _level);
-      _wavePhase += dt * (2.0 + 4.5 * _level);
       _tick.value++;
     })..start();
   }
@@ -169,16 +168,9 @@ class _EdgePainter extends CustomPainter {
     final pts = s._pts, norms = s._normals;
     final n = pts.length;
     final maxDepth = m.min(size.width, size.height) * 0.28;
-    final base = 10.0 + 26.0 * l + 3.0 * m.sin(s._t * 2.0);
-    final amp = 7.0 + 26.0 * l;
-    final depths = List<double>.generate(n, (i) {
-      final u = i / n;
-      final w =
-          0.50 * m.sin(2 * m.pi * (3 * u) - s._wavePhase * 1.15) +
-          0.32 * m.sin(2 * m.pi * (5 * u) + s._wavePhase * 1.75) +
-          0.18 * m.sin(2 * m.pi * (8 * u) - s._wavePhase * 2.55);
-      return (base + amp * w).clamp(3.0, maxDepth);
-    });
+    // breathes in and out evenly all around, deeper with the voice
+    final depth = (12.0 + 14.0 * breath + 30.0 * l).clamp(3.0, maxDepth);
+    final depths = List<double>.filled(n, depth);
 
     for (final (scale, alpha) in [
       (1.50, 0.07 + 0.11 * l),

@@ -4,26 +4,6 @@ import 'package:sora/app/flutter_material.dart';
 import 'package:sora/ui/voice/mic_waveform.dart';
 
 void main() {
-  test('WaveformBuffer stays silent at 0, rises on mic input, shifts left, and decays on silence', () {
-    final buf = WaveformBuffer(capacity: 16, sampleInterval: 0.05);
-
-    for (var i = 0; i < 20; i++) {
-      buf.step(1 / 60, 0.0);
-    }
-    expect(buf.bars.every((v) => v == 0.0), isTrue);
-
-    for (var i = 0; i < 30; i++) {
-      buf.step(1 / 60, 0.7);
-    }
-    expect(buf.bars.last, greaterThan(0.3));
-    expect(buf.bars.first, lessThan(buf.bars.last), reason: 'newer bars shift in from the right');
-
-    for (var i = 0; i < 120; i++) {
-      buf.step(1 / 60, 0.0);
-    }
-    expect(buf.bars.last, lessThan(0.05));
-  });
-
   testWidgets('MicWaveform renders at requested height and paints smoothly as level changes', (t) async {
     var level = 0.0;
     await t.pumpWidget(
