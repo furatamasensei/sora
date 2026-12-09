@@ -8,4 +8,6 @@ if ($env:SORARIN_SERVER) { $args += @('--dart-define=SORARIN_SERVER=' + $env:SOR
 flutter @args
 
 if (-not (Test-Path 'build/web/index.html')) { throw 'build/web missing: the web build did not run' }
+# the speaker model (25.3 MiB) is over Pages' 25 MiB file limit, and the web engine never loads it (no voiceprint)
+Remove-Item 'build/web/assets/assets/models/wespeaker_en_voxceleb_resnet34.onnx' -ErrorAction SilentlyContinue
 wrangler pages deploy build/web --project-name sora-web --branch main
