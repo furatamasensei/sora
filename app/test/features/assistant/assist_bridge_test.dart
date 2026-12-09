@@ -54,4 +54,23 @@ void main() {
     final answered = view(listen: 'busy', heard: 'jenisnya?', heardId: 5, reply: 'Bebek mandarin.');
     expect(cardView(answered, speaking: true, base: base)['reply'], 'Bebek mandarin.');
   });
+
+  test('strips openui, plan, and file blocks from card reply', () {
+    expect(
+      cardView(view(reply: 'Ada 5 tempat makan.\n\n```openui\nroot = Carousel([p1])\n```'), speaking: true)['reply'],
+      'Ada 5 tempat makan.',
+    );
+    expect(
+      cardView(view(reply: 'Sedang cari...\n```openui\nroot = Carousel(['), speaking: false)['reply'],
+      'Sedang cari...',
+    );
+    expect(
+      cardView(view(reply: 'Rencana:\n```plan\n{"id":"1"}\n```\nSiap?'), speaking: true)['reply'],
+      'Rencana:\n\nSiap?',
+    );
+    expect(
+      cardView(view(reply: 'Filenya:\n```file\n{"name":"a.pdf"}\n```'), speaking: true)['reply'],
+      'Filenya:',
+    );
+  });
 }

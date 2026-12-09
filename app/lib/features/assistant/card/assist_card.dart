@@ -12,6 +12,7 @@ import '../../../app/locale_cubit.dart';
 import '../../../l10n/l10n.dart';
 import '../../../ui/voice/edge_glow.dart';
 import '../../../ui/voice/voice_ring.dart';
+import '../../chat/view/reply_text.dart';
 
 const _channel = MethodChannel('sora/card');
 
@@ -156,6 +157,7 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final note = _view['note'] ?? '', heard = _view['heard'] ?? '', reply = _view['reply'] ?? '';
+    final shownReply = splitReply(reply).text;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       color: Colors.transparent,
@@ -244,13 +246,13 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
                                       padding: const EdgeInsets.only(top: 12),
                                       child: Text(heard, style: t.bodyMedium?.copyWith(color: Colors.white70)),
                                     ),
-                                  if (reply.isNotEmpty)
+                                  if (shownReply.isNotEmpty)
                                     ConstrainedBox(
                                       // the reply never pushes the card past ~40% of the screen
                                       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.4),
                                       child: SingleChildScrollView(
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: Text(reply, style: t.bodyLarge),
+                                        padding: const EdgeInsets.only(top: 8, right: 12),
+                                        child: ReplyText(shownReply, style: t.bodyLarge),
                                       ),
                                     ),
                                   if (_typing)

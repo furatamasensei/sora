@@ -50,4 +50,24 @@ void main() {
     await t.tap(find.byTooltip('Kirim'));
     expect(sent, hasLength(1), reason: 'an empty field sends nothing');
   });
+
+  testWidgets('renders markdown and hides raw openui blocks', (t) async {
+    await t.pumpWidget(
+      AssistCardApp(
+        onClose: () {},
+        onType: (_) {},
+        initial: const {
+          'state': 'speaking',
+          'heard': 'ada rekomendasi?',
+          'reply': 'Ada **Jumikar** dan SAMJO.\n\n```openui\nroot = Carousel([p1])\n```',
+          'note': '',
+        },
+        locale: const Locale('id'),
+      ),
+    );
+    await t.pump();
+    expect(find.textContaining('Jumikar', findRichText: true), findsOneWidget);
+    expect(find.textContaining('**', findRichText: true), findsNothing);
+    expect(find.textContaining('root = Carousel', findRichText: true), findsNothing);
+  });
 }
