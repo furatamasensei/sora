@@ -374,4 +374,31 @@ void main() {
       expect(sttUnexpectedLanguage('ko', 'fr'), isTrue);
     });
   });
+
+  group('fixWakeMishear', () {
+    test('fixes Sora misheard as seorang in vocative positions', () {
+      expect(
+        fixWakeMishear('Gue bosen nih seorang lu ada rekomendasi aktivitas apa gitu.'),
+        'Gue bosen nih Sora lu ada rekomendasi aktivitas apa gitu.',
+      );
+      expect(fixWakeMishear('Hai seorang, jam berapa?'), 'Hai Sora, jam berapa?');
+      expect(fixWakeMishear('Halo, seorang!'), 'Halo, Sora!');
+      expect(fixWakeMishear('Seorang, kamu bisa cariin cafe?'), 'Sora, kamu bisa cariin cafe?');
+      expect(fixWakeMishear('Makasih ya seorang'), 'Makasih ya Sora');
+      expect(fixWakeMishear('Gue bosen nih seorang.'), 'Gue bosen nih Sora.');
+    });
+
+    test('preserves valid Indonesian uses of seorang and non-Sora wake words', () {
+      for (final t in [
+        'Dia seorang dokter.',
+        'Aku ketemu seorang teman.',
+        'Cuma seorang.',
+        'Ya seorang dokter sih.',
+        'Ada seorang yang nelpon.',
+      ]) {
+        expect(fixWakeMishear(t), t, reason: t);
+      }
+      expect(fixWakeMishear('Hai seorang', wake: 'jarvis'), 'Hai seorang');
+    });
+  });
 }

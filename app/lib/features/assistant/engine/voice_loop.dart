@@ -179,6 +179,25 @@ bool sttUnexpectedLanguage(String? detected, String appLang) {
   return !(allowed.contains(d) || (app.isNotEmpty && d == app));
 }
 
+/// Fixes Whisper mishearing "Sora" as "seorang" in vocative positions while preserving valid Indonesian.
+String fixWakeMishear(String text, {String wake = wakeWord}) {
+  if (wake.toLowerCase() != 'sora' || text.isEmpty) return text;
+  var out = text;
+  out = out.replaceAllMapped(
+    RegExp(r'\b(hai|hay|hei|hey|hi|halo|hallo|oi)([,\s]+)seorang\b', caseSensitive: false),
+    (m) => '${m[1]}${m[2]}Sora',
+  );
+  out = out.replaceAllMapped(
+    RegExp(r'\bseorang([,\s]+)(lu|lo|elu|kamu|kau|you)\b', caseSensitive: false),
+    (m) => 'Sora${m[1]}${m[2]}',
+  );
+  out = out.replaceAllMapped(
+    RegExp(r'\b(makasih|terima\s+kasih|thanks|nih|dong|deh|oke|ok|ya)([,\s]+)seorang([.?!]*)$', caseSensitive: false),
+    (m) => '${m[1]}${m[2]}Sora${m[3]}',
+  );
+  return out;
+}
+
 /// "stop", "udah", "gak jadi"…: a short utterance whose only point is to stop the assistant.
 bool isStop(String text) {
   final words = _cleanWords(text);
@@ -1028,7 +1047,7 @@ class VoiceLoop extends ChangeNotifier {
     if (awakeNow != null) {
       for (final part in pushed.where((u) => u.partial)) {
         _trace('bagian ucapan: ${(part.pcm.length / micRate).toStringAsFixed(1)}s');
-        _parts.add(_stt(part.pcm, prompt: 'Hai $wakeWord. To-do.').catchError((Object e) {
+        _parts.add(_stt(part.pcm, prompt: _sttPrompt).catchError((Object e) {
           _log('⚠ bagian ucapan tidak terbaca: $e');
           return '';
         }));
@@ -1184,12 +1203,17 @@ class VoiceLoop extends ChangeNotifier {
     return r.keep.isEmpty ? null : r.keep;
   }
 
+  String get _sttPrompt {
+    final w = wakeWord.isEmpty ? wakeWord : '${wakeWord[0].toUpperCase()}${wakeWord.substring(1)}';
+    return 'Hai $w, $w. To-do.';
+  }
+
   Future<_Heard> _hearCommand(Int16List pcm) async {
     // a long talk: the parts already transcribed come first, joined into one message
     final parts = List.of(_parts);
     _parts.clear();
     final before = (await Future.wait(parts)).where((p) => p.isNotEmpty);
-    var t = [...before, await _stt(pcm, prompt: 'Hai $wakeWord. To-do.')].join(' ').trim();
+    var t = fixWakeMishear([...before, await _stt(pcm, prompt: _sttPrompt)].join(' ').trim());
     final dengar = t.length > 120 ? t.substring(0, 120) : t;
     _log('⏱ dengar: $dengar');
     if (!t.split('').any(_isAlnum)) throw 'tidak ada suara yang dikenali';
@@ -1296,7 +1320,8 @@ class VoiceLoop extends ChangeNotifier {
       reply: '',
     );
     _publish();
-    final reply = await _turn(text);
+    final willSpeak = speak && _speakOn;
+    final reply = await _turn(text, holdReply: willSpeak);
     if (reply == null) {
       _spokenChat?.finishSpoken();
       _awakeUntil = null;
@@ -1310,9 +1335,7 @@ class VoiceLoop extends ChangeNotifier {
       'balasan: ${reply.length} huruf, blok ui ${ui < 0 ? "tidak ada" : (reply.indexOf('```', ui + 9) < 0 ? "TIDAK DITUTUP" : "lengkap")}, '
       '${'Place('.allMatches(reply).length} Place: ${reply.length > 1200 ? '…${reply.substring(reply.length - 1200)}' : reply}',
     );
-    _view = _view.copyWith(reply: reply);
-    _publish();
-    if (speak && _speakOn && reply.trim().isNotEmpty) await _speak(reply);
+    if (willSpeak && reply.trim().isNotEmpty) await _speak(reply, syncView: true);
     // the owner's trust counts from the end of her voice, as the hub did: counted from the text, a 20 s reply used
     // it all up and the owner's short follow-up ("Donny desu") went to the voice check and was dropped
     _ownerUntil = trustAfterReply(true, _awakeUntil != null, DateTime.now(), _ownerUntil);
@@ -1324,12 +1347,12 @@ class VoiceLoop extends ChangeNotifier {
     } else {
       _awakeUntil = DateTime.now().add(_assist ? cardSilence : followUpFor);
     }
-    _view = _view.copyWith(activity: '');
+    _view = _view.copyWith(activity: '', reply: reply);
     _publish();
   }
 
   /// Sends the words through the app's one chat transport and waits for the reply's last event.
-  Future<String?> _turn(String text) async {
+  Future<String?> _turn(String text, {bool holdReply = false}) async {
     final done = Completer<String?>();
     var shown = '';
     late StreamSubscription<ChatEvent> sub;
@@ -1342,8 +1365,10 @@ class VoiceLoop extends ChangeNotifier {
           _closing = true;
         case 'part' || 'spoken_part':
           shown = e.text;
-          _view = _view.copyWith(reply: e.text);
-          _publish();
+          if (!holdReply) {
+            _view = _view.copyWith(reply: e.text);
+            _publish();
+          }
         case 'done' || 'spoken_done':
           sub.cancel();
           if (!done.isCompleted) done.complete(e.text.isEmpty ? shown : e.text);
@@ -1382,7 +1407,7 @@ class VoiceLoop extends ChangeNotifier {
     return t is ServerChat ? t : null;
   }
 
-  Future<void> _speak(String reply) async {
+  Future<void> _speak(String reply, {bool syncView = false}) async {
     final text = plainForSpeech(reply);
     if (text.isEmpty) return;
     _cancelSpeech = false;
@@ -1419,6 +1444,10 @@ class VoiceLoop extends ChangeNotifier {
       if (shown.length > last.length) {
         last = shown;
         _spokenChat?.reveal(shown);
+        if (syncView) {
+          _view = _view.copyWith(reply: shown);
+          _publish();
+        }
       }
     });
     final key = '$_ttsModel|$_ttsVoice|$text';
