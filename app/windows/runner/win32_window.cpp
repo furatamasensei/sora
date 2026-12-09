@@ -204,7 +204,18 @@ Win32Window::MessageHandler(HWND hwnd,
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                    rect.bottom - rect.top, TRUE);
       }
+      if (wparam == SIZE_RESTORED) {
+        CacheNormalClientInsets(hwnd);
+      }
       return 0;
+    }
+
+    case WM_WINDOWPOSCHANGING: {
+      if (lparam != 0) {
+        PreSyncChildContentSize(
+            hwnd, *reinterpret_cast<const WINDOWPOS*>(lparam));
+      }
+      break;
     }
 
     case WM_ACTIVATE:
@@ -253,6 +264,102 @@ RECT Win32Window::GetClientArea() {
   RECT frame;
   GetClientRect(window_handle_, &frame);
   return frame;
+}
+
+void Win32Window::CacheNormalClientInsets(HWND window) {
+  if (IsIconic(window) || IsZoomed(window)) {
+    return;
+  }
+
+  RECT window_rect = {};
+  RECT client_rect = {};
+  if (!GetWindowRect(window, &window_rect) ||
+      !GetClientRect(window, &client_rect)) {
+    return;
+  }
+
+  normal_client_inset_width_ =
+      (window_rect.right - window_rect.left) -
+      (client_rect.right - client_rect.left);
+  normal_client_inset_height_ =
+      (window_rect.bottom - window_rect.top) -
+      (client_rect.bottom - client_rect.top);
+  has_normal_client_insets_ = true;
+}
+
+void Win32Window::PreSyncChildContentSize(HWND window,
+                                          const WINDOWPOS& position) {
+  if (child_content_ == nullptr || (position.flags & SWP_NOSIZE) != 0 ||
+      position.cx <= 0 || position.cy <= 0) {
+    return;
+  }
+
+  CacheNormalClientInsets(window);
+
+  RECT current_window = {};
+  RECT current_client = {};
+  if (!GetWindowRect(window, &current_window) ||
+      !GetClientRect(window, &current_client)) {
+    return;
+  }
+
+  const LONG x = (position.flags & SWP_NOMOVE) != 0
+                     ? current_window.left
+                     : position.x;
+  const LONG y = (position.flags & SWP_NOMOVE) != 0
+                     ? current_window.top
+                     : position.y;
+  const RECT proposed_window = {x, y, x + position.cx, y + position.cy};
+  const HMONITOR monitor =
+      MonitorFromRect(&proposed_window, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO monitor_info = {};
+  monitor_info.cbSize = sizeof(monitor_info);
+  const bool has_monitor_area =
+      monitor != nullptr && GetMonitorInfo(monitor, &monitor_info);
+  const bool maximized_bounds =
+      has_monitor_area && proposed_window.left <= monitor_info.rcWork.left &&
+      proposed_window.top <= monitor_info.rcWork.top &&
+      proposed_window.right >= monitor_info.rcWork.right &&
+      proposed_window.bottom >= monitor_info.rcWork.bottom;
+
+  LONG width = 0;
+  LONG height = 0;
+  if (maximized_bounds) {
+    width = monitor_info.rcWork.right - monitor_info.rcWork.left;
+    height = monitor_info.rcWork.bottom - monitor_info.rcWork.top;
+  } else {
+    const LONG inset_width =
+        has_normal_client_insets_
+            ? normal_client_inset_width_
+            : (current_window.right - current_window.left) -
+                  (current_client.right - current_client.left);
+    const LONG inset_height =
+        has_normal_client_insets_
+            ? normal_client_inset_height_
+            : (current_window.bottom - current_window.top) -
+                  (current_client.bottom - current_client.top);
+    width = position.cx - inset_width;
+    height = position.cy - inset_height;
+  }
+
+  if (width <= 0 || height <= 0 || width > 0xFFFF || height > 0xFFFF) {
+    return;
+  }
+
+  RECT child_rect = {};
+  if (GetClientRect(child_content_, &child_rect) &&
+      child_rect.right - child_rect.left == width &&
+      child_rect.bottom - child_rect.top == height) {
+    return;
+  }
+
+  // Let Flutter present the new-size frame before DWM sees the resized parent.
+  SendMessageW(child_content_, WM_SIZE, SIZE_RESTORED,
+               MAKELPARAM(width, height));
+  SetWindowPos(
+      child_content_, nullptr, 0, 0, width, height,
+      SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER |
+          SWP_NOCOPYBITS);
 }
 
 HWND Win32Window::GetHandle() {

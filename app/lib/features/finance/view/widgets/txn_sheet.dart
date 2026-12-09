@@ -158,7 +158,7 @@ class _TxnSheetState extends State<_TxnSheet> {
         future: widget.receipt!(_old!.att!),
         builder: (_, s) => s.data == null
             ? const SizedBox(height: 240, child: Center(child: CircularProgressIndicator()))
-            : InteractiveViewer(child: Image.memory(s.data!)),
+            : InteractiveViewer(child: Image.memory(s.data!, cacheWidth: 1440)),
       ),
     ),
   );

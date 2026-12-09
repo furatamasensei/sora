@@ -228,11 +228,18 @@ class TodoRepository {
 
   Future<Uint8List?> downloadAttachment(TodoAttachment a) async => (await _api.download('/attachments/${a.id}')).$2;
 
+  static const _maxPreviews = 30;
+
   /// An attachment's bytes for its preview card, fetched once per app run (files never change under an id).
   Future<Uint8List?> preview(TodoAttachment a) {
     final id = a.id;
     if (id == null) return Future.value();
-    return _previews[id] ??= downloadAttachment(a).then((b) {
+    final existing = _previews.remove(id);
+    if (existing != null) return _previews[id] = existing;
+    if (_previews.length >= _maxPreviews) {
+      _previews.remove(_previews.keys.first);
+    }
+    return _previews[id] = downloadAttachment(a).then((b) {
       if (b == null) _previews.remove(id); // a failed fetch is tried again next time
       return b;
     });

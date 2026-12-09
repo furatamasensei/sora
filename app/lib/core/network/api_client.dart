@@ -3,6 +3,7 @@
 // `fromCache`), and `cachedOnly` reads that copy without the network so a page can show data at once.
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:flutter/foundation.dart';
@@ -122,6 +123,9 @@ class ApiClient {
   final DateTime Function() _clock;
   final Dio _dio;
   late final CacheOptions _cache;
+  static const _maxFresh = 64;
+  static const _maxInvalidated = 128;
+
   final Map<String, ({ApiResponse response, DateTime at})> _fresh = {};
   final Map<String, String> _lastJson = {};
   final Map<String, Future<ApiResponse>> _inFlight = {};
@@ -145,10 +149,18 @@ class ApiClient {
     return false;
   }
 
+  void _recordInvalidated(String prefix) {
+    _invalidatedAt.remove(prefix);
+    if (_invalidatedAt.length >= _maxInvalidated) {
+      _invalidatedAt.remove(_invalidatedAt.keys.first);
+    }
+    _invalidatedAt[prefix] = ++_seq;
+  }
+
   /// Drops fresh and in-flight entries for [pathPrefix] (exact match, sub-paths, or query-string variants).
   void invalidate(String pathPrefix) {
     final clean = pathPrefix.split('?').first;
-    _invalidatedAt[clean] = ++_seq;
+    _recordInvalidated(clean);
     _fresh.removeWhere((k, _) => _matchesPrefix(k, clean));
     _lastJson.removeWhere((k, _) => _matchesPrefix(k, clean));
     _inFlight.removeWhere((k, _) => _matchesPrefix(k, clean));
@@ -169,15 +181,17 @@ class ApiClient {
   /// Within [freshTtl], returns the fresh in-memory copy without hitting the network unless `force` is true.
   Future<ApiResponse> get(String path, {bool cachedOnly = false, bool force = false}) async {
     if (cachedOnly) {
-      final hit = _fresh[path];
+      final hit = _fresh.remove(path);
       if (hit != null) {
+        _fresh[path] = hit;
         debugLog('api', 'GET $path → ${hit.response.status} (cache-only)');
         return ApiResponse(hit.response.status, hit.response.data, fromCache: true);
       }
       return _cached(path);
     }
     if (!force && !isStale(path)) {
-      final hit = _fresh[path]!;
+      final hit = _fresh.remove(path)!;
+      _fresh[path] = hit;
       debugLog('api', 'GET $path → ${hit.response.status} (fresh)');
       return ApiResponse(hit.response.status, hit.response.data, fromMemory: true);
     }
@@ -185,7 +199,7 @@ class ApiClient {
       final pending = _inFlight[path];
       if (pending != null) return pending;
     }
-    if (force) _invalidatedAt[path.split('?').first] = ++_seq;
+    if (force) _recordInvalidated(path.split('?').first);
     final future = _fetchGet(path, epoch: _epoch, started: ++_seq, force: force);
     if (!force) _inFlight[path] = future;
     try {
@@ -206,18 +220,27 @@ class ApiClient {
       final fromCache = r.extra[extraFromNetworkKey] == false;
       final res = _seen(ApiResponse(r.statusCode ?? 0, r.data, fromCache: fromCache));
       if (res.ok && !res.fromCache && epoch == _epoch && !_wasInvalidatedSince(path, started)) {
-        String? encoded;
+        String? digest;
         try {
-          encoded = jsonEncode(res.data);
+          digest = sha256.convert(utf8.encode(jsonEncode(res.data))).toString();
         } catch (_) {}
-        final same = encoded != null && _lastJson[path] == encoded;
-        if (encoded != null) {
-          if (!_lastJson.containsKey(path) && _lastJson.length >= 64) {
+        final same = digest != null && _lastJson[path] == digest;
+        if (digest != null) {
+          _lastJson.remove(path);
+          if (_lastJson.length >= _maxFresh) {
             _lastJson.remove(_lastJson.keys.first);
           }
-          _lastJson[path] = encoded;
+          _lastJson[path] = digest;
         }
-        _fresh[path] = (response: res, at: _clock());
+        final now = _clock();
+        _fresh.remove(path);
+        if (_fresh.length >= _maxFresh) {
+          _fresh.removeWhere((_, v) => now.difference(v.at) >= freshTtl);
+          if (_fresh.length >= _maxFresh) {
+            _fresh.remove(_fresh.keys.first);
+          }
+        }
+        _fresh[path] = (response: res, at: now);
         if (same && !force) return ApiResponse(res.status, res.data, unchanged: true);
       }
       return res;

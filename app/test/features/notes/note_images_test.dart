@@ -124,4 +124,27 @@ void main() {
     expect(deleted.length + (uploads == 1 ? 1 : 0), 2, reason: 'never uploaded, or deleted once stored');
     expect(dir.listSync(), isEmpty);
   });
+
+  test('image cache caps att: entries at 20 LRU without evicting local: entries', () async {
+    final dir = await Directory.systemTemp.createTemp('note_img_lru_');
+    addTearDown(() => dir.delete(recursive: true));
+    final fetched = <String>[];
+    final repo = NotesRepository(
+      apiOn(ScriptedServer((m, p, b) {
+        if (m == 'GET' && p.startsWith('/attachments/')) {
+          fetched.add(p);
+          return (200, Uint8List.fromList([1, 2, 3]));
+        }
+        return (200, <String, Object?>{});
+      })),
+      images: TestImages(dir),
+    );
+    repo.remember('local:pending1', Uint8List.fromList([9]));
+    for (var i = 0; i < 21; i++) {
+      repo.remember('att:a$i', Uint8List.fromList([i]));
+    }
+    expect(await repo.image('local:pending1'), [9]);
+    await repo.image('att:a0');
+    expect(fetched, contains('/attachments/a0'));
+  });
 }

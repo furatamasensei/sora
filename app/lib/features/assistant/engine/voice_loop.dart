@@ -572,12 +572,18 @@ class VoiceLoop extends ChangeNotifier {
     String Function()? language,
     bool bgWake = true,
     Future<bool> Function({required bool front})? onWake,
+    Duration modelIdleTimeout = const Duration(seconds: 60),
   }) : _api = api, // ignore: prefer_initializing_formals
-       _onVoiceprint = onVoiceprint, // ignore: prefer_initializing_formals
+       // ignore: prefer_initializing_formals
+       _onVoiceprint = onVoiceprint,
        _language = language ?? (() => 'en'),
-       _bgWake = bgWake, // ignore: prefer_initializing_formals
-       _onWake = onWake { // ignore: prefer_initializing_formals
-    liveClient.events.listen(_live);
+       // ignore: prefer_initializing_formals
+       _bgWake = bgWake,
+       // ignore: prefer_initializing_formals
+       _onWake = onWake,
+       // ignore: prefer_initializing_formals
+       _modelIdleTimeout = modelIdleTimeout {
+    _liveSub = liveClient.events.listen(_live);
   }
 
   final ApiClient _api;
@@ -585,6 +591,7 @@ class VoiceLoop extends ChangeNotifier {
   final String Function() _language;
   bool _bgWake;
   final Future<bool> Function({required bool front})? _onWake;
+  final Duration _modelIdleTimeout;
 
   VoiceView _view = const VoiceView();
   VoiceView get view => _view;
@@ -592,6 +599,7 @@ class VoiceLoop extends ChangeNotifier {
   final Mic _mic = Mic();
   final Speaker _speaker = Speaker();
   StreamSubscription<Int16List>? _micSub;
+  StreamSubscription<LiveEvent>? _liveSub;
   Vad _vad = Vad();
   Vad _bargeVad = Vad();
 
@@ -601,7 +609,6 @@ class VoiceLoop extends ChangeNotifier {
   int _frames = 0;
   bool _probFailed = false;
   VoiceEmbedder? _model;
-  Future<void>? _modelLoading;
   Voiceprint? _vp;
   List<Float32List>? _takes;
 
@@ -627,6 +634,9 @@ class VoiceLoop extends ChangeNotifier {
   /// The owner's other brains on the LAN: only the nearest answers one "hai sora" (core/src/claim.rs).
   LanClaim? _lan;
   Timer? _ticker;
+  Timer? _modelIdleTimer;
+  Future<SpeechProb?>? _speechProbLoading;
+  Future<VoiceEmbedder?>? _modelLoading;
   String? _liveListen;
 
   bool get started => _running;
@@ -635,7 +645,6 @@ class VoiceLoop extends ChangeNotifier {
     if (_running) return;
     _running = true;
     _log('🎙 Sora siap');
-    unawaited(_modelLoading = _loadModel());
     unawaited(_startLan());
     _ensureTicker();
     unawaited(_listenLoop());
@@ -728,6 +737,8 @@ class VoiceLoop extends ChangeNotifier {
     _takes = <Float32List>[];
     _awakeUntil = DateTime.now().add(listenFor);
     _view = _view.copyWith(enrollError: '');
+    _cancelModelIdleUnload();
+    unawaited(_ensureVoiceEmbedder());
     _publish();
   }
 
@@ -736,6 +747,7 @@ class VoiceLoop extends ChangeNotifier {
     _takes = <Float32List>[];
     _view = _view.copyWith(enrollError: '');
     _onVoiceprint?.call('');
+    if (_takes == null) unawaited(_unloadVoiceEmbedder());
     _publish();
   }
 
@@ -806,13 +818,14 @@ class VoiceLoop extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _ticker?.cancel();
+    _modelIdleTimer?.cancel();
+    _liveSub?.cancel();
     _lan?.close();
+    _ttsCache.clear();
     unawaited(_closeMic());
     unawaited(_speaker.close());
     unawaited(_unloadWake());
-    final sp = _speechProb;
-    _speechProb = null;
-    if (sp != null) unawaited(sp.close());
+    unawaited(_unloadModels());
     super.dispose();
   }
 
@@ -908,19 +921,83 @@ class VoiceLoop extends ChangeNotifier {
     }
   }
 
-  Future<void> _loadModel() async {
-    try {
-      _speechProb = await SpeechProb.load();
-      _trace('silero termuat');
-    } catch (e) {
-      _log('model deteksi suara tidak termuat: $e');
-    }
-    try {
-      _model = await VoiceEmbedder.load();
-      _publish();
-    } catch (e) {
-      _log('model suara tidak termuat: $e');
-    }
+  Future<SpeechProb?> _ensureSpeechProb() {
+    final existing = _speechProb;
+    if (existing != null) return Future.value(existing);
+    final inflight = _speechProbLoading;
+    if (inflight != null) return inflight;
+    final future = () async {
+      try {
+        final loaded = await SpeechProb.load();
+        if (_closed) {
+          await loaded.close();
+          return null;
+        }
+        _speechProb = loaded;
+        _trace('silero termuat');
+        return loaded;
+      } catch (e) {
+        _log('model deteksi suara tidak termuat: $e');
+        return null;
+      } finally {
+        _speechProbLoading = null;
+      }
+    }();
+    _speechProbLoading = future;
+    return future;
+  }
+
+  Future<VoiceEmbedder?> _ensureVoiceEmbedder() {
+    final existing = _model;
+    if (existing != null) return Future.value(existing);
+    final inflight = _modelLoading;
+    if (inflight != null) return inflight;
+    final future = () async {
+      try {
+        final loaded = await VoiceEmbedder.load();
+        if (_closed) {
+          await loaded.close();
+          return null;
+        }
+        _model = loaded;
+        _publish();
+        return loaded;
+      } catch (e) {
+        _log('model suara tidak termuat: $e');
+        return null;
+      } finally {
+        _modelLoading = null;
+      }
+    }();
+    _modelLoading = future;
+    return future;
+  }
+
+  Future<void> _unloadVoiceEmbedder() async {
+    final model = _model;
+    _model = null;
+    if (model != null) await model.close();
+  }
+
+  Future<void> _unloadModels() async {
+    final prob = _speechProb;
+    _speechProb = null;
+    if (prob != null) await prob.close();
+    await _unloadVoiceEmbedder();
+  }
+
+  void _cancelModelIdleUnload() {
+    _modelIdleTimer?.cancel();
+    _modelIdleTimer = null;
+  }
+
+  void _scheduleModelIdleUnload() {
+    if (_closed || _modelIdleTimer != null) return;
+    _modelIdleTimer = Timer(_modelIdleTimeout, () {
+      _modelIdleTimer = null;
+      if (_closed || _busy || _takes != null || _micSub != null || _mic.isOpen) return;
+      unawaited(_unloadModels());
+    });
   }
 
   /// Completed by [_publish]: the idle listen loop waits on it instead of polling.
@@ -952,6 +1029,9 @@ class VoiceLoop extends ChangeNotifier {
           _bargeVad = Vad();
         }
         if (!_busy) _awakeUntil = null;
+        if (!_busy && _takes == null && (_model != null || _speechProb != null)) {
+          _scheduleModelIdleUnload();
+        }
         if (wasOpen || _view.micSpeaking || _view.micLevel != 0) {
           _view = _view.copyWith(micSpeaking: false, micLevel: 0);
           _publish();
@@ -965,6 +1045,9 @@ class VoiceLoop extends ChangeNotifier {
         continue;
       }
       try {
+        _cancelModelIdleUnload();
+        unawaited(_ensureSpeechProb());
+        if (_vp != null) unawaited(_ensureVoiceEmbedder());
         final frames = await _mic.open();
         _trace('mic dibuka (front $_front, voice $_voiceOn, assist $_assist, handsFree $_handsFree, setup ${_takes != null})');
         _speechProb?.reset();
@@ -1185,9 +1268,13 @@ class VoiceLoop extends ChangeNotifier {
     required bool followUp,
   }) async {
     final vp = _vp;
-    final model = _model;
-    if (vp == null || model == null) {
+    if (vp == null) {
       _log('suara: belum ada voiceprint, semua suara diterima');
+      return pcm;
+    }
+    final model = await _ensureVoiceEmbedder();
+    if (model == null) {
+      _log('suara: model suara belum siap, semua suara diterima');
       return pcm;
     }
     final r = await model.ownerParts(pcm, vp);
@@ -1275,8 +1362,7 @@ class VoiceLoop extends ChangeNotifier {
         _publish();
         return;
       }
-      if (_model == null) await _modelLoading;
-      final model = _model;
+      final model = await _ensureVoiceEmbedder();
       if (model == null) {
         _view = _view.copyWith(enrollError: 'failed');
         _log('rekam suara gagal: model suara belum siap');
@@ -1402,7 +1488,7 @@ class VoiceLoop extends ChangeNotifier {
   /// Replies already voiced (audio, transcript length), newest last: saying one again costs nothing.
   /// shortcut: memory only (~1.4 MB per 30 s), lost on restart; persist to disk if replays across restarts matter.
   final _ttsCache = <String, (Uint8List, int)>{};
-  static const _ttsKeep = 12;
+  static const _ttsKeep = 4;
 
   /// The chat a spoken turn goes through, when it can show the reply as it is said.
   ServerChat? get _spokenChat {

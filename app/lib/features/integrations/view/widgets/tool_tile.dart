@@ -23,7 +23,13 @@ class ToolIcon extends StatelessWidget {
     dimension: size,
     child: Center(
       // 192 px files: sharp up to 64 dp on a 3x screen
-      child: Image.asset(integrationLogo(id), width: size * 0.8, height: size * 0.8, filterQuality: FilterQuality.medium),
+      child: Image.asset(
+        integrationLogo(id),
+        width: size * 0.8,
+        height: size * 0.8,
+        cacheWidth: (size * 0.8 * (MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0)).round().clamp(32, 512),
+        filterQuality: FilterQuality.medium,
+      ),
     ),
   );
 }

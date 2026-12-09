@@ -121,9 +121,14 @@ class VoiceEmbedder {
   final String _input;
 
   static Future<VoiceEmbedder> load() async {
-    final session = await OnnxRuntime().createSessionFromAsset(modelAsset);
+    final session = await OnnxRuntime().createSessionFromAsset(
+      modelAsset,
+      options: OrtSessionOptions(intraOpNumThreads: 2, interOpNumThreads: 1, useArena: false),
+    );
     return VoiceEmbedder._(session, session.inputNames.first);
   }
+
+  Future<void> close() => _session.close();
 
   Future<Float32List> embedFeatures(Float32List feats) async {
     final frames = feats.length ~/ mels;

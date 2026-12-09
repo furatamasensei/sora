@@ -96,7 +96,7 @@ class _DeckViewerState extends State<DeckViewer> {
                 }
                 return InteractiveViewer(
                   maxScale: 4,
-                  child: Center(child: Image.memory(bytes, fit: BoxFit.contain)),
+                  child: Center(child: Image.memory(bytes, fit: BoxFit.contain, cacheWidth: 1440)),
                 );
               },
             ),

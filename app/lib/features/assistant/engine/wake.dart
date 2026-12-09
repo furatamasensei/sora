@@ -99,10 +99,17 @@ class WakeDetector {
       }
     }
 
-    final (mel, melIn) = await open('melspectrogram.onnx');
-    final (emb, embIn) = await open('embedding_model.onnx');
-    final (clf, clfIn) = await open('hai_sora.onnx');
-    return WakeDetector._(mel, melIn, emb, embIn, clf, clfIn);
+    try {
+      final (mel, melIn) = await open('melspectrogram.onnx');
+      final (emb, embIn) = await open('embedding_model.onnx');
+      final (clf, clfIn) = await open('hai_sora.onnx');
+      return WakeDetector._(mel, melIn, emb, embIn, clf, clfIn);
+    } catch (_) {
+      for (final s in opened) {
+        await s.close();
+      }
+      rethrow;
+    }
   }
 
   /// Clears buffered audio and rolling features (e.g. when reopening the mic).

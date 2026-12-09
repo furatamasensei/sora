@@ -200,7 +200,13 @@ class _ConnectorIcon extends StatelessWidget {
         child: Center(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(size * 0.18),
-            child: Image.asset(logo, width: size * 0.8, height: size * 0.8, filterQuality: FilterQuality.medium),
+            child: Image.asset(
+              logo,
+              width: size * 0.8,
+              height: size * 0.8,
+              cacheWidth: (size * 0.8 * (MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0)).round().clamp(32, 512),
+              filterQuality: FilterQuality.medium,
+            ),
           ),
         ),
       );

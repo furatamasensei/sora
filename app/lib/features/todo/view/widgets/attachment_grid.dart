@@ -78,7 +78,16 @@ class AttachmentTile extends StatelessWidget {
               future: preview(attachment),
               builder: (_, s) => s.data == null
                   ? icon
-                  : ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.memory(s.data!, width: 36, height: 36, fit: BoxFit.cover)),
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Image.memory(
+                        s.data!,
+                        width: 36,
+                        height: 36,
+                        fit: BoxFit.cover,
+                        cacheWidth: (36 * (MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0)).round().clamp(36, 144),
+                      ),
+                    ),
             ),
       title: attachment.name,
       subtitle: _kind(context, attachment),
