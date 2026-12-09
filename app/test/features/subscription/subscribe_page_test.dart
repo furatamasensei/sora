@@ -136,4 +136,17 @@ void main() {
     expect(t.getSize(find.byType(CustomScrollView)).width, 560);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('computer: every plan side by side, no carousel; a narrow window still browses', (t) async {
+    await pump(t, embedded: true, size: const Size(1280, 1000));
+    expect(t.getSize(find.byType(CustomScrollView)).width, 1040);
+    expect(find.byType(PageView), findsNothing);
+    for (final plan in ['Pilih Pro', 'Pilih Max']) {
+      expect(find.text(plan), findsOneWidget, reason: '$plan is on screen without swiping');
+    }
+    expect(t.takeException(), isNull);
+
+    await pump(t, embedded: true, size: const Size(400, 800));
+    expect(find.byType(PageView), findsOneWidget);
+  });
 }

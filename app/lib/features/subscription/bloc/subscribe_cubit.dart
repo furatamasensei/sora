@@ -108,7 +108,8 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   String? get billedElsewhere {
     final o = state.options;
     final source = o?.source;
-    if (o == null || !o.active || source == null) return null;
+    // a Free account has no billing platform, whatever an old subscription row says
+    if (o == null || !o.active || o.tier == 'free' || source == null) return null;
     return source == (_store != null ? 'play' : 'dodo') ? null : source;
   }
 
