@@ -196,16 +196,36 @@ class NotesRepository {
     return r.ok && id is String ? id : null;
   }
 
+  static const _maxAttImages = 20;
+
+  void _evictOldestAttIfFull() {
+    var attCount = 0;
+    String? oldestAtt;
+    for (final k in _images.keys) {
+      if (k.startsWith('att:')) {
+        oldestAtt ??= k;
+        attCount++;
+      }
+    }
+    if (attCount >= _maxAttImages && oldestAtt != null) {
+      _images.remove(oldestAtt);
+    }
+  }
+
   /// An image's bytes by its src (`att:<id>`, fetched once per app run: files never change under an id; a failed fetch
   /// is tried again), or `local:<key>`, an upload still going from this phone (memory, else its file).
-  Future<Uint8List?> image(String src) =>
-      _images[src] ??
-      (src.startsWith('att:')
-          ? _images[src] = _api.download('/attachments/${src.substring(4)}').then((r) {
-              if (r.$2 == null) _images.remove(src);
-              return r.$2;
-            })
-          : _images[src] = _pendingBytes(src.substring(6)));
+  Future<Uint8List?> image(String src) {
+    final existing = _images.remove(src);
+    if (existing != null) return _images[src] = existing;
+    if (src.startsWith('att:')) {
+      _evictOldestAttIfFull();
+      return _images[src] = _api.download('/attachments/${src.substring(4)}').then((r) {
+        if (r.$2 == null) _images.remove(src);
+        return r.$2;
+      });
+    }
+    return _images[src] = _pendingBytes(src.substring(6));
+  }
 
   /// A `local:` image after a restart: its file still waiting to upload.
   Future<Uint8List?> _pendingBytes(String key) async {
@@ -216,7 +236,11 @@ class NotesRepository {
   }
 
   /// Keeps an image's bytes under `src`: one just picked (shown before its upload ends), then under its `att:` id.
-  void remember(String src, Uint8List bytes) => _images[src] = Future.value(bytes);
+  void remember(String src, Uint8List bytes) {
+    _images.remove(src);
+    if (src.startsWith('att:')) _evictOldestAttIfFull();
+    _images[src] = Future.value(bytes);
+  }
 
   final _images = <String, Future<Uint8List?>>{};
 }

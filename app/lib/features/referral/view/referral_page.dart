@@ -194,7 +194,13 @@ class _Hero extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Image.asset('assets/referral.png', width: 88, height: 88, excludeFromSemantics: true),
+            Image.asset(
+              'assets/referral.png',
+              width: 88,
+              height: 88,
+              cacheWidth: (88 * (MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0)).round().clamp(32, 512),
+              excludeFromSemantics: true,
+            ),
             const SizedBox(height: 16),
             Text(
               l.referralHeadline,
