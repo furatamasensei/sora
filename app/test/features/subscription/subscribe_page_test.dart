@@ -15,19 +15,17 @@ import 'subscribe_cubit_test.dart' show FakeStore, MockRepo;
 class MockApp extends MockCubit<AppState> implements AppCubit {}
 
 const _plans = [
-  TierOffer(id: 'free', usd: 0, idr: 0, play: ''),
-  TierOffer(id: 'pro', usd: 10, idr: 165000, play: storeProductPro),
-  TierOffer(id: 'max', usd: 100, idr: 1650000, play: storeProductMax),
-  TierOffer(id: 'ultra', usd: 200, idr: 3300000, play: storeProductUltra),
+  TierOffer(id: 'free', usd: 0, play: ''),
+  TierOffer(id: 'pro', usd: 10, play: storeProductPro),
+  TierOffer(id: 'max', usd: 100, play: storeProductMax),
+  TierOffer(id: 'ultra', usd: 200, play: storeProductUltra),
 ];
 
-PaymentOptions options({String tier = 'free'}) => PaymentOptions(
+PaymentOptions options({String tier = 'free', bool dodo = true}) => PaymentOptions(
   active: tier != 'free',
   source: null,
   tier: tier,
-  xendit: const PaymentMethod(available: true, priceIdr: 165000),
-  dodo: const PaymentMethod(available: false, priceUsd: 10),
-  packs: const [],
+  dodo: PaymentMethod(available: dodo),
   tiers: _plans,
 );
 
@@ -36,6 +34,7 @@ Future<void> pump(
   FakeStore? store,
   String tier = 'free',
   bool withPlans = true,
+  bool dodo = true,
   bool embedded = false,
   Size size = const Size(400, 800),
   double textScale = 1,
@@ -47,7 +46,7 @@ Future<void> pump(
   addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
   final repo = MockRepo();
   when(() => repo.lastPayments).thenReturn(ValueNotifier(null));
-  when(() => repo.payments()).thenAnswer((_) async => withPlans ? options(tier: tier) : null);
+  when(() => repo.payments()).thenAnswer((_) async => withPlans ? options(tier: tier, dodo: dodo) : null);
   await t.pumpWidget(
     MultiRepositoryProvider(
       providers: [
@@ -76,7 +75,7 @@ void main() {
     // Play's price in the note and on the chosen plan's card
     expect(find.textContaining('Rp165.000'), findsWidgets);
     expect(
-      find.byWidgetPredicate((w) => w is Image && '${(w.image as AssetImage).assetName}'.contains('plans/')),
+      find.byWidgetPredicate((w) => w is Image && (w.image as AssetImage).assetName.contains('plans/')),
       findsNWidgets(3),
       reason: 'a phone shows the plans too: Free, Pro, and Max/Ultra on one card',
     );
@@ -107,8 +106,14 @@ void main() {
     }
     await t.tap(find.text('20×'));
     await t.pump();
-    expect(find.text('Rp3.300.000'), findsOneWidget, reason: 'Xendit\'s price for Ultra');
+    expect(find.text('\$200'), findsOneWidget, reason: 'Dodo\'s USD price for Ultra');
     expect(find.text('Pilih Ultra'), findsOneWidget);
+  });
+
+  testWidgets('computer: Dodo unavailable says so instead of offering a checkout', (t) async {
+    await pump(t, dodo: false);
+    expect(find.text('Langganan belum bisa dibeli sekarang. Coba lagi nanti.'), findsOneWidget);
+    expect(find.text('Cek lagi'), findsOneWidget);
   });
 
   testWidgets('360 dp and a large text size: the card scrolls, no overflow', (t) async {

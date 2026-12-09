@@ -190,8 +190,6 @@ class _SubscriptionState extends State<_Subscription> {
               ? context.l10n.authSubscriptionActive
               : context.l10n.authSubscriptionInactive;
           final external = payments?.manage == true;
-          final credits =
-              !isAndroid && q?.active == true && payments?.xendit.available == true && payments!.packs.isNotEmpty;
           return _Group(
             children: [
               ListTile(
@@ -204,14 +202,6 @@ class _SubscriptionState extends State<_Subscription> {
               ),
               const UsageRow(refresh: false), // read above
               const PlanRow(),
-              if (credits)
-                ListTile(
-                  leading: const Icon(TablerIcons.plus),
-                  title: Text(context.l10n.authCreditsRow),
-                  subtitle: Text(context.l10n.authCreditsRowSubtitle),
-                  trailing: const Icon(TablerIcons.chevronRight),
-                  onTap: () => context.push('/credits'),
-                ),
               if (!isAndroid && q?.active == true && external)
                 ListTile(
                   leading: const Icon(TablerIcons.settings),

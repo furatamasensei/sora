@@ -36,7 +36,6 @@ import '../features/settings/view/settings_page.dart';
 import '../core/analytics.dart';
 import '../core/debug_log.dart';
 import '../features/subscription/data/play_store.dart';
-import '../features/subscription/view/credits_page.dart';
 import '../features/subscription/view/subscribe_page.dart';
 import '../features/todo/view/todo_list_page.dart';
 import '../features/todo/view/todo_lists_page.dart';
@@ -138,7 +137,6 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         GoRoute(path: '/memory', builder: (_, _) => const MemoryPage()),
         GoRoute(path: '/keys', builder: (_, _) => const ByokPage()),
         GoRoute(path: '/instructions', builder: (_, _) => const InstructionsPage()),
-        GoRoute(path: '/credits', builder: (_, _) => const CreditsPage()),
         GoRoute(path: '/referral', builder: (_, _) => const ReferralPage()),
         // the plans page, opened from the menu, profile and settings (no gate: Free is a plan)
         GoRoute(path: '/plan', builder: (_, _) => SubscribePage(store: store, embedded: true)),

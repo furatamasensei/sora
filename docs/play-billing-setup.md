@@ -29,7 +29,7 @@ three times:
 | Ultra | `sora_ultra` | USD 200 | × 20 |
 
 For each product:
-1. One base plan, auto-renewing, monthly, the price above with local taxes added on top (let Play set the IDR price).
+1. One base plan, auto-renewing, monthly, the price above with local taxes added on top (Play sets the local price).
 2. Grace period: on (the server treats `IN_GRACE_PERIOD` as active). Account hold: on.
 3. No free trial unless you want one (the server only reads the state Google reports).
 
@@ -67,9 +67,8 @@ schedules it.
   ratio as the prices. Set it to `8` (see the cost note below).
 - Plans and prices: `TIER_MAX_USD` (default 100), `TIER_ULTRA_USD` (default 200), `PLAY_PRODUCT_PRO`
   (`sora_bulanan`), `PLAY_PRODUCT_MAX` (`sora_max`), `PLAY_PRODUCT_ULTRA` (`sora_ultra`),
-  `XENDIT_PLAN_IDR` (Pro, 165000), `XENDIT_MAX_PLAN_IDR` (1650000), `XENDIT_ULTRA_PLAN_IDR` (3300000),
-  `DODO_PRODUCT_ID` (Pro), `DODO_MAX_PRODUCT_ID`, `DODO_ULTRA_PRODUCT_ID` (create the three products in Dodo's
-  sandbox and the three recurring plans in Xendit).
+  `DODO_PRODUCT_ID` (Pro), `DODO_MAX_PRODUCT_ID`, `DODO_ULTRA_PRODUCT_ID` (create the three recurring products in
+  Dodo's sandbox). Dodo is the only web/desktop payment provider; there is no second one to configure.
 - The Free plan: `FREE_MODEL` (default `meta-llama/llama-3.3-70b-instruct:free`, an OpenRouter `:free` model that
   costs nothing), `FREE_MESSAGES_PER_DAY` (30), `FREE_AUDIO_MINUTES_PER_DAY` (10).
 - `STRONG_MODELS`: comma-separated extra models Max and Ultra may pick (default

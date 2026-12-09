@@ -85,22 +85,20 @@ void main() {
     expect(find.text('Kelola langganan'), findsNothing, reason: 'Play manages it on the phone');
   });
 
-  testWidgets('desktop: an active Xendit subscription offers manage and extra quota', (t) async {
+  testWidgets('desktop: an active Dodo subscription offers manage and no extra quota', (t) async {
     await pump(
       t,
       profile: const Profile('Rina', 'rina@contoh.id', null),
       quota: Quota(active: true, percent: 10, reset: DateTime(2027, 1, 3)),
       payments: const PaymentOptions(
         active: true,
-        source: 'xendit',
+        source: 'dodo',
         manage: true,
-        xendit: PaymentMethod(available: true, priceIdr: 165000),
-        dodo: PaymentMethod(available: false, priceUsd: 10),
-        packs: [CreditPack(idr: 25000, usd: 1.5)],
+        dodo: PaymentMethod(available: true),
       ),
     );
     expect(find.text('Kelola langganan'), findsOneWidget);
-    expect(find.text('Tambah kuota'), findsOneWidget);
+    expect(find.text('Tambah kuota'), findsNothing);
   });
 
   testWidgets('while the profile loads the header still shows its lines', (t) async {

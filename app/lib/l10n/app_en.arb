@@ -3968,63 +3968,11 @@
   },
   "subscribeProvidersUnavailable": "Subscribing isn't available right now. Try again later.",
   "@subscribeProvidersUnavailable": {
-    "description": "Desktop/web subscribe: neither Xendit nor Dodo is configured"
-  },
-  "creditsTitle": "Extra quota",
-  "@creditsTitle": {
-    "description": "QRIS credit top-up page title"
-  },
-  "creditsNote": "Buy extra quota for this month with QRIS. It's added to what you have left.",
-  "@creditsNote": {
-    "description": "QRIS credits: what buying extra quota does"
-  },
-  "creditsUnavailable": "Extra quota isn't available right now.",
-  "@creditsUnavailable": {
-    "description": "QRIS credits: Xendit missing or no packs configured"
-  },
-  "creditsPackSubtitle": "added to this month's quota",
-  "@creditsPackSubtitle": {
-    "description": "QRIS credits: a pack adds budget to the current period"
-  },
-  "creditsBuy": "Buy with QRIS",
-  "@creditsBuy": {
-    "description": "QRIS credits: creates the QR"
-  },
-  "creditsScan": "Scan with your bank or e-wallet app",
-  "@creditsScan": {
-    "description": "QRIS credits: how to pay the QR"
-  },
-  "creditsWaiting": "Waiting for payment",
-  "@creditsWaiting": {
-    "description": "QRIS credits: polling the order"
-  },
-  "creditsPaid": "Paid. Your quota has been topped up.",
-  "@creditsPaid": {
-    "description": "QRIS credits: the order was paid and the budget added"
-  },
-  "creditsExpired": "This QR has expired.",
-  "@creditsExpired": {
-    "description": "QRIS credits: Xendit's QR expiry passed"
-  },
-  "creditsRetry": "Choose another pack",
-  "@creditsRetry": {
-    "description": "QRIS credits: choose another pack after expiry"
-  },
-  "creditsDone": "Done",
-  "@creditsDone": {
-    "description": "QRIS credits: closes the page after payment"
-  },
-  "authCreditsRow": "Add quota",
-  "@authCreditsRow": {
-    "description": "Profile: opens the QRIS credits page (desktop/web only)"
-  },
-  "authCreditsRowSubtitle": "Buy extra quota with QRIS",
-  "@authCreditsRowSubtitle": {
-    "description": "Profile: how extra quota is bought"
+    "description": "Desktop/web subscribe: Dodo is not configured"
   },
   "authCancelSubscriptionTitle": "Cancel subscription?",
   "@authCancelSubscriptionTitle": {
-    "description": "Profile: cancelling an Xendit/Dodo subscription asks first"
+    "description": "Profile: cancelling the web/desktop subscription asks first"
   },
   "authCancelSubscriptionBody": "You can still use Sora until {date}. After that it won't renew.",
   "@authCancelSubscriptionBody": {
@@ -4045,7 +3993,7 @@
   },
   "serverErrorPaymentProvider": "The payment provider can't be reached right now. Try again.",
   "@serverErrorPaymentProvider": {
-    "description": "Server error: Xendit or Dodo could not be reached"
+    "description": "Server error: the payment provider could not be reached"
   },
   "automationsTitle": "Automations",
   "@automationsTitle": {
