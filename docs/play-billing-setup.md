@@ -24,9 +24,9 @@ three times:
 
 | Plan | Product ID | Price | Play's own quota on the server (QUOTA_USD × price/pro) |
 | --- | --- | --- | --- |
-| Pro (the plan that existed) | `sora_bulanan` | the current price (USD 20 shown here; `DODO_PLAN_USD` defaults to 10 for the external checkout) | × 1 |
-| Max | `sora_max` | USD 100 | × 10 |
-| Ultra | `sora_ultra` | USD 200 | × 20 |
+| Pro (the plan that existed) | `sora_bulanan` | USD 5 (`DODO_PLAN_USD`) | × 1 |
+| Max | `sora_max` | USD 25 (`TIER_MAX_USD`) | × 5 |
+| Ultra | `sora_ultra` | USD 50 (`TIER_ULTRA_USD`) | × 10 |
 
 For each product:
 1. One base plan, auto-renewing, monthly, the price above with local taxes added on top (Play sets the local price).
