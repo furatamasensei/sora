@@ -139,6 +139,16 @@ void main() {
         isTrue,
         reason: 'the assistant card: any app in front',
       );
+      expect(
+        earOn(false, false, false, false, handsFree: true),
+        isTrue,
+        reason: 'hands-free stays open in the background',
+      );
+      expect(
+        earOn(false, false, false, false, handsFree: false),
+        isFalse,
+        reason: 'hands-free off stays closed',
+      );
     });
 
     test('a cut needs 300 ms of voice that began over the reply', () {

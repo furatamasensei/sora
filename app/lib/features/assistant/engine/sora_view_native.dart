@@ -24,6 +24,7 @@ SoraView soraViewFromVoice(VoiceView v) => SoraView(
   providers: v.providers,
   hasTts: v.hasTts,
   speak: v.speak,
+  handsFree: v.handsFree,
   log: v.log,
   notice: '',
   signedOut: v.signedOut,

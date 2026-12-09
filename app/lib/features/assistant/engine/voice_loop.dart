@@ -24,6 +24,7 @@ import 'stt_dump.dart';
 import 'live_events.dart';
 import 'vad.dart';
 import 'voiceprint.dart';
+import 'wake.dart';
 
 /// The phone's wake word (`WAKE_WORD` in native/hub/phone.env).
 const wakeWord = 'sora';
@@ -39,9 +40,6 @@ const ownerTrust = Duration(seconds: 20);
 
 /// Frame RMS over which music or noise plays; a quiet room sits far under it.
 const loudBackground = 600.0;
-
-/// The first 3 s of an utterance only have to carry the wake word.
-const _wakeWindow = micRate * 3;
 
 /// The speech proxy's models (native/hub/phone.env).
 // turbo, not large-v3: on the owner's accented English, large-v3 detected Indonesian and returned a translation;
@@ -206,9 +204,9 @@ bool isFiller(String text) {
   return words.isNotEmpty && words.every(filler.contains);
 }
 
-/// Whether the mic is open: while the app is in front, or the assistant card holds its own talk, or the voice setup.
-bool earOn(bool front, bool ear, bool enroll, bool assist) =>
-    (front || assist) && (ear || enroll || assist);
+/// Whether the mic is open: while hands-free is on, or while the app is in front, or the assistant card holds its own talk, or the voice setup.
+bool earOn(bool front, bool ear, bool enroll, bool assist, {bool handsFree = false}) =>
+    handsFree || ((front || assist) && (ear || enroll || assist));
 
 /// Speech over Sora's reply cuts it once it has 0.3 s of voice and only if it began while she was talking.
 bool cutIn(bool replyAudible, bool begunOverReply, int voicedSamples) =>
@@ -366,6 +364,7 @@ class VoiceView {
     this.providers = '',
     this.hasTts = true,
     this.speak = true,
+    this.handsFree = false,
     this.log = const [],
     this.lanPeers = const [],
     this.signedOut = false,
@@ -384,7 +383,7 @@ class VoiceView {
   /// The owner voiceprint's threshold, negative = not recorded.
   final double voice;
   final String wake, providers;
-  final bool hasTts, speak;
+  final bool hasTts, speak, handsFree;
   final List<String> log;
   final List<String> lanPeers;
   final bool signedOut;
@@ -410,12 +409,13 @@ class VoiceView {
           providers == other.providers &&
           hasTts == other.hasTts &&
           speak == other.speak &&
+          handsFree == other.handsFree &&
           signedOut == other.signedOut &&
           listEquals(log, other.log) &&
           listEquals(lanPeers, other.lanPeers);
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     listen,
     heard,
     heardId,
@@ -433,10 +433,11 @@ class VoiceView {
     providers,
     hasTts,
     speak,
+    handsFree,
     signedOut,
     Object.hashAll(log),
     Object.hashAll(lanPeers),
-  );
+  ]);
 
   VoiceView copyWith({
     String? listen,
@@ -456,6 +457,7 @@ class VoiceView {
     String? providers,
     bool? hasTts,
     bool? speak,
+    bool? handsFree,
     List<String>? log,
     List<String>? lanPeers,
     bool? signedOut,
@@ -477,6 +479,7 @@ class VoiceView {
     providers: providers ?? this.providers,
     hasTts: hasTts ?? this.hasTts,
     speak: speak ?? this.speak,
+    handsFree: handsFree ?? this.handsFree,
     log: log ?? this.log,
     lanPeers: lanPeers ?? this.lanPeers,
     signedOut: signedOut ?? this.signedOut,
@@ -485,10 +488,6 @@ class VoiceView {
 
 sealed class _Heard {
   const _Heard();
-}
-
-class _NotWake extends _Heard {
-  const _NotWake();
 }
 
 class _WakeOnly extends _Heard {
@@ -517,8 +516,8 @@ class VoiceLoop extends ChangeNotifier {
     required ApiClient api,
     void Function(String json)? onVoiceprint,
     String Function()? language,
-  }) : _api = api,
-       _onVoiceprint = onVoiceprint,
+  }) : _api = api, // ignore: prefer_initializing_formals
+       _onVoiceprint = onVoiceprint, // ignore: prefer_initializing_formals
        _language = language ?? (() => 'en') {
     liveClient.events.listen(_live);
   }
@@ -545,8 +544,12 @@ class VoiceLoop extends ChangeNotifier {
   Voiceprint? _vp;
   List<Float32List>? _takes;
 
-  // the mic opens only for voice mode, the assistant card or the voice setup (Android shows its dot while open)
-  bool _front = true, _voiceOn = false, _assist = false, _speakOn = true;
+  // the mic opens only for hands-free, voice mode, the assistant card or the voice setup (Android shows its dot while open)
+  bool _front = true, _voiceOn = false, _assist = false, _speakOn = true, _handsFree = false;
+  WakeDetector? _wake;
+  Future<WakeDetector?>? _wakeLoading;
+  bool _wakeFailed = false, _wakeBusy = false, _wakeNewSession = false;
+  final _wakeQueue = <Int16List>[];
   bool _closed = false, _running = false;
   bool _busy = false, _checkingOwner = false, _cancelSpeech = false;
   bool _replyBegan = false, _begunOverReply = false;
@@ -692,6 +695,19 @@ class VoiceLoop extends ChangeNotifier {
     _publish();
   }
 
+  /// Hands-free always-on local ONNX wake word ("Hai Sora").
+  void setHandsFree(bool on) {
+    if (_handsFree == on && _view.handsFree == on) return;
+    _handsFree = on;
+    _view = _view.copyWith(handsFree: on);
+    if (!on) {
+      _wakeFailed = false;
+      _wakeNewSession = false;
+      unawaited(_unloadWake());
+    }
+    _publish();
+  }
+
   /// An onboarding clip in Sora's voice (24 kHz mono PCM16); empty = stop.
   Future<void> play(Uint8List pcm) async {
     if (pcm.isEmpty) {
@@ -715,7 +731,68 @@ class VoiceLoop extends ChangeNotifier {
     _lan?.close();
     unawaited(_closeMic());
     unawaited(_speaker.close());
+    unawaited(_unloadWake());
     super.dispose();
+  }
+
+  Future<WakeDetector?> _ensureWake() {
+    if (!_handsFree || _closed || _wakeFailed) return Future.value();
+    final existing = _wake;
+    if (existing != null) return Future.value(existing);
+    final pending = _wakeLoading;
+    if (pending != null) return pending;
+    final future = WakeDetector.load().then<WakeDetector?>((w) async {
+      if (_closed || !_handsFree) {
+        await w.close();
+        return null;
+      }
+      _wake = w;
+      _log('👂 wake ONNX aktif');
+      return w;
+    }).catchError((Object e) {
+      _wakeFailed = true;
+      _log('👂 wake ONNX gagal: $e');
+      return null;
+    }).whenComplete(() => _wakeLoading = null);
+    _wakeLoading = future;
+    return future;
+  }
+
+  Future<void> _unloadWake() async {
+    _wakeQueue.clear();
+    final w = _wake;
+    _wake = null;
+    if (w != null) await w.close();
+  }
+
+  void _pushWake(Int16List f) {
+    if (_wake == null || _wakeFailed) return;
+    if (_wakeQueue.length > 50) _wakeQueue.removeAt(0);
+    _wakeQueue.add(f);
+    if (_wakeBusy) return;
+    _wakeBusy = true;
+    unawaited(_drainWake());
+  }
+
+  Future<void> _drainWake() async {
+    try {
+      while (_wakeQueue.isNotEmpty && !_closed && _handsFree) {
+        final w = _wake;
+        if (w == null) break;
+        final chunk = _wakeQueue.removeAt(0);
+        if (await w.push(chunk) && !_closed && _handsFree && !_busy && _takes == null) {
+          _log('👂 wake ONNX: ${w.score.toStringAsFixed(2)}');
+          _wakeQueue.clear();
+          _wakeNewSession = true;
+          _awakeUntil = DateTime.now().add(listenFor);
+          unawaited(_chime());
+          _publish();
+          break;
+        }
+      }
+    } finally {
+      _wakeBusy = false;
+    }
   }
 
   Future<void> _startLan() async {
@@ -758,7 +835,7 @@ class VoiceLoop extends ChangeNotifier {
         ended();
       }
       final on =
-          earOn(_front, _voiceOn, _takes != null, _assist) &&
+          earOn(_front, _voiceOn, _takes != null, _assist, handsFree: _handsFree) &&
           !liveClient.active;
       if (!on) {
         // idle, this closed, reset and published every 100 ms (profiled: ~10 isolate wakeups a second with the
@@ -785,8 +862,10 @@ class VoiceLoop extends ChangeNotifier {
       }
       try {
         final frames = await _mic.open();
-        _trace('mic dibuka (front $_front, voice $_voiceOn, assist $_assist, setup ${_takes != null})');
+        _trace('mic dibuka (front $_front, voice $_voiceOn, assist $_assist, handsFree $_handsFree, setup ${_takes != null})');
         _speechProb?.reset();
+        _wake?.reset();
+        if (_handsFree) unawaited(_ensureWake());
         _micSub = frames.listen(_onFrame);
       } catch (e) {
         _log('🎙 mic tidak bisa dibuka: $e');
@@ -828,6 +907,10 @@ class VoiceLoop extends ChangeNotifier {
     if (_busy) {
       _bargeFrame(f);
     } else {
+      final awake = _awakeUntil != null && DateTime.now().isBefore(_awakeUntil!);
+      if (_handsFree && _takes == null && !awake) {
+        _pushWake(f);
+      }
       _mainFrame(f);
     }
     _publish();
@@ -857,12 +940,14 @@ class VoiceLoop extends ChangeNotifier {
       final until = DateTime.now().add(listenFor);
       if (until.isAfter(awakeNow)) _awakeUntil = until;
     }
-    for (final part in pushed.where((u) => u.partial)) {
-      _trace('bagian ucapan: ${(part.pcm.length / micRate).toStringAsFixed(1)}s');
-      _parts.add(_stt(part.pcm, prompt: '$wakeWord. To-do.').catchError((Object e) {
-        _log('⚠ bagian ucapan tidak terbaca: $e');
-        return '';
-      }));
+    if (awakeNow != null) {
+      for (final part in pushed.where((u) => u.partial)) {
+        _trace('bagian ucapan: ${(part.pcm.length / micRate).toStringAsFixed(1)}s');
+        _parts.add(_stt(part.pcm, prompt: '$wakeWord. To-do.').catchError((Object e) {
+          _log('⚠ bagian ucapan tidak terbaca: $e');
+          return '';
+        }));
+      }
     }
     final done = pushed.where((u) => !u.partial).toList();
     if (done.isEmpty) return;
@@ -906,6 +991,7 @@ class VoiceLoop extends ChangeNotifier {
     final began = cutIn ? now : (_handledBegan ?? now);
     _handledBegan = null;
     final awake = _awakeUntil != null && now.isBefore(_awakeUntil!);
+    if (!awake) return null;
     final verified = _ownerUntil != null && began.isBefore(_ownerUntil!);
     final trusted = cutIn;
     var pcm = u.pcm;
@@ -937,10 +1023,8 @@ class VoiceLoop extends ChangeNotifier {
       _log('suara: pemilik sudah diverifikasi barusan');
     }
     try {
-      final heard = awake ? await _hearCommand(pcm) : await _hearWake(pcm);
+      final heard = await _hearCommand(pcm);
       switch (heard) {
-        case _NotWake():
-          return null;
         case _WakeOnly():
           await _chime();
           _awakeUntil = DateTime.now().add(listenFor);
@@ -949,9 +1033,11 @@ class VoiceLoop extends ChangeNotifier {
         case _Stop():
           _log('👋 percakapan selesai');
           _awakeUntil = null;
+          _wakeNewSession = false;
           return null;
         case _Command(:final text):
-          if (!awake) {
+          if (_wakeNewSession) {
+            _wakeNewSession = false;
             chatTransport.newSession();
             _log('🆕 percakapan baru');
           }
@@ -994,25 +1080,6 @@ class VoiceLoop extends ChangeNotifier {
       'suara: skor [$scores] (ambang ${vp.threshold.toStringAsFixed(2)}) → $kept/${r.scores.length} bagian pemilik',
     );
     return r.keep.isEmpty ? null : r.keep;
-  }
-
-  Future<_Heard> _hearWake(Int16List pcm) async {
-    final head = await _stt(
-      Int16List.sublistView(pcm, 0, math.min(pcm.length, _wakeWindow)),
-      prompt: wakeWord,
-    );
-    _log('⏱ dengar: ${head.length > 120 ? head.substring(0, 120) : head}');
-    if (wakeMatch(head, wakeWord) == null) return const _NotWake();
-    final full = pcm.length > _wakeWindow
-        ? await _stt(pcm, prompt: wakeWord)
-        : head;
-    final rest = wakeMatch(full, wakeWord) ?? wakeMatch(head, wakeWord) ?? '';
-    if (rest.isEmpty) return const _WakeOnly();
-    return _Command(
-      rest.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length < 2
-          ? full
-          : rest,
-    );
   }
 
   Future<_Heard> _hearCommand(Int16List pcm) async {

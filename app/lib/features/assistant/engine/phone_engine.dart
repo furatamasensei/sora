@@ -273,6 +273,13 @@ class PhoneEngine extends Engine {
   }
 
   @override
+  void setHandsFree(bool on) {
+    _loop.setHandsFree(on);
+    _settings.push({'hands_free': on});
+    if (on) unawaited(_startService());
+  }
+
+  @override
   void setVoiceprint(String json) => _loop.setVoiceprint(json);
   @override
   void play(Uint8List pcm) => unawaited(_loop.play(pcm));

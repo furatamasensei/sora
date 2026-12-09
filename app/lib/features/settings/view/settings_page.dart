@@ -108,6 +108,17 @@ class _SettingsPageState extends State<SettingsPage> {
                         value: v.speak,
                         onChanged: engine.setSpeak,
                       ),
+                    if (!kIsWeb && v != null)
+                      SwitchListTile(
+                        secondary: const Icon(TablerIcons.ear),
+                        title: Text(context.l10n.settingsHandsFree),
+                        subtitle: Text(context.l10n.settingsHandsFreeSubtitle),
+                        value: v.handsFree,
+                        onChanged: (on) async {
+                          if (on && !await engine.ensureMic()) return;
+                          engine.setHandsFree(on);
+                        },
+                      ),
                     if (v != null && v.wake.isNotEmpty)
                       ListTile(leading: const Icon(TablerIcons.microphone), title: Text(context.l10n.settingsWakeWord), subtitle: Text(v.wake)),
                   ],

@@ -1129,5 +1129,9 @@
   "integrationsSlidesCan": "Membuat presentasi dengan isi dan tata letak yang kamu deskripsikan, memberi tautannya, dan membacanya kembali.",
   "integrationsSlidesNever": "Membuka atau mengubah presentasi yang tidak kamu pilih dan bukan buatan Sora.",
   "pluginStorySlides": "Ubah deskripsi jadi deck yang selesai. Sora menulis slide, menata letaknya, dan membuat file Google Slides, lalu membaca teksnya lagi saat kamu bertanya isinya.",
-  "pluginAskSlides": "Buatkan deck 8 slide soal rencana Q1\nPitch 5 slide untuk kedai kopi\nApa isi slide 3 deck-ku?"
+  "pluginAskSlides": "Buatkan deck 8 slide soal rencana Q1\nPitch 5 slide untuk kedai kopi\nApa isi slide 3 deck-ku?",
+  "settingsHandsFree": "Hands-free (Hai Sora)",
+  "settingsHandsFreeSubtitle": "Tetap dengarkan \"Hai Sora\" meski di latar belakang",
+  "trayOpen": "Buka Sora",
+  "trayQuit": "Keluar dari Sora"
 }

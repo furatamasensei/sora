@@ -25,6 +25,7 @@ class SoraView {
     required this.providers,
     required this.hasTts,
     required this.speak,
+    this.handsFree = false,
     required this.log,
     required this.notice,
     required this.signedOut,
@@ -60,7 +61,7 @@ class SoraView {
   /// Owner voiceprint threshold, negative = not recorded.
   final double voice;
   final String wake, providers;
-  final bool hasTts, speak;
+  final bool hasTts, speak, handsFree;
   final List<String> log;
   final String notice;
 

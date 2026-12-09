@@ -1,22 +1,47 @@
 // Sora on a computer: a stub until desktop parity lands (specs/035-drop-rust US4). It keeps the engine seam and the
 // computer's own bits of UI compiling, with no native core behind it.
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import 'package:sora/core/network/api_client.dart';
 import 'package:sora/features/assistant/engine/engine.dart';
+import 'package:sora/features/chat/data/chat_transport_server.dart' show speakAloud, voiceMode;
 import 'package:sora/features/settings/data/settings_sync_repository.dart';
 
 import 'engine_texts.dart';
+import 'sora_view_native.dart';
+import 'voice_loop.dart';
 
 class DesktopEngine extends Engine {
-  DesktopEngine({required SettingsSyncRepository settings})
-    : _settings = settings {
+  DesktopEngine({required SettingsSyncRepository settings, ApiClient? api})
+    : _settings = settings { // ignore: prefer_initializing_formals
+    if (api != null) {
+      _loop = VoiceLoop(
+        api: api,
+        onVoiceprint: (json) => _settings.push({'voiceprint': json}),
+        language: () => engineTexts.localeName,
+      )..addListener(_changed);
+      voiceMode = _loop!.voiceMode;
+      speakAloud = _loop!.speakText;
+    }
     _show();
   }
 
   final SettingsSyncRepository _settings;
+  VoiceLoop? _loop;
+  VoiceView? _raw;
   bool _started = false;
+
+  void _changed() {
+    final loop = _loop;
+    if (loop == null) return;
+    final n = loop.view, o = _raw;
+    final levelsOnly = o != null && n.copyWith(micLevel: o.micLevel, speakLevel: o.speakLevel) == o;
+    _raw = n;
+    publish(soraViewFromVoice(n), levelsOnly: levelsOnly);
+  }
 
   /// Nothing listens yet on a computer (US4); the idle view keeps every page drawing.
   void _show() => publish(
@@ -69,6 +94,7 @@ class DesktopEngine extends Engine {
     if (_started) return;
     _started = true;
     notifyListeners();
+    await _loop?.start();
   }
 
   @override
@@ -93,20 +119,39 @@ class DesktopEngine extends Engine {
   void reloadEnv() {}
 
   @override
-  void startEnroll() {}
+  void startEnroll() => _loop?.startEnroll();
   @override
-  void forgetVoice() {}
+  void forgetVoice() => _loop?.forgetVoice();
   @override
-  void setThreshold(double v) {}
+  void setThreshold(double v) => _loop?.setThreshold(v);
   @override
-  void setSpeak(bool on) => _settings.push({'speak': on});
+  void setSpeak(bool on) {
+    _loop?.setSpeak(on);
+    _settings.push({'speak': on});
+  }
+
   @override
-  void setVoiceprint(String json) {}
+  void setHandsFree(bool on) {
+    _loop?.setHandsFree(on);
+    _settings.push({'hands_free': on});
+  }
+
   @override
-  void play(Uint8List pcm) {}
+  void setVoiceprint(String json) => _loop?.setVoiceprint(json);
+  @override
+  void play(Uint8List pcm) {
+    final loop = _loop;
+    if (loop != null) unawaited(loop.play(pcm));
+  }
   @override
   void clearNotice() {}
 
   @override
   List<SettingsSection> get extraSettings => const [];
+
+  @override
+  void dispose() {
+    _loop?.dispose();
+    super.dispose();
+  }
 }

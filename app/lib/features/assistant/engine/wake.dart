@@ -58,12 +58,18 @@ class WakeDetector {
   /// Loads the three models from [dir]; throws when one is missing or unreadable.
   static Future<WakeDetector> load() async {
     final rt = OnnxRuntime();
+    final opts = OrtSessionOptions(intraOpNumThreads: 1, interOpNumThreads: 1, useArena: false);
+    final opened = <OrtSession>[];
     Future<(OrtSession, String)> open(String name) async {
       final path = '$dir/$name';
       try {
-        final session = await rt.createSessionFromAsset(path);
+        final session = await rt.createSessionFromAsset(path, options: opts);
+        opened.add(session);
         return (session, session.inputNames.first);
       } catch (e) {
+        for (final s in opened) {
+          await s.close();
+        }
         throw StateError('$path tidak ada: $e');
       }
     }
@@ -72,6 +78,18 @@ class WakeDetector {
     final (emb, embIn) = await open('embedding_model.onnx');
     final (clf, clfIn) = await open('hai_sora.onnx');
     return WakeDetector._(mel, melIn, emb, embIn, clf, clfIn);
+  }
+
+  /// Clears buffered audio and rolling features (e.g. when reopening the mic).
+  void reset() {
+    _raw.clear();
+    _pending.clear();
+    _feats.clear();
+    _mels
+      ..clear()
+      ..addAll(List.generate(_melWindow, (_) => Float32List(_melBins)..fillRange(0, _melBins, 1.0)));
+    _score = 0.0;
+    _maxScore = 0.0;
   }
 
   /// The last classifier score (0..1), for logging and scoring clips.

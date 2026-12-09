@@ -1,6 +1,7 @@
 // The computer's window around the shared UI: our own frame (no OS title bar), the title bar, and the island —
 // while Sora works and her window is out of focus, the window becomes a pill at the bottom of the screen.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi/nativeapi.dart' as na;
@@ -32,19 +33,24 @@ class _DesktopChromeState extends State<DesktopChrome> {
   // pill at the bottom centre of the screen, above everything (see island.dart); once she's done it goes
   // back to how it was. The window is hidden while it changes size and place: a window moved while shown
   // kept its last frame (the pill in the wrong spot) until Flutter drew the next one (seen on screen). ----
-  bool _island = false, _busy = false, _focused = true;
+  bool _island = false, _busy = false, _focused = true, _hiddenInTray = false, _wasHidden = false;
   na.Rectangle? _saved; // the full window, to come back to
   bool _wasMax = false, _wasMin = false;
   Timer? _calm; // Sora quiet for a moment: the island goes
   na.ListenerId? _winListener;
+  na.TrayIcon? _tray;
+  na.Menu? _trayMenu;
+  na.MenuItem? _trayOpenItem, _trayQuitItem;
+  na.Image? _trayImage;
+  na.ListenerId? _trayListener, _openItemListener, _quitItemListener;
 
   static na.Window? get _win => WindowManager.instance.getCurrent();
 
   static Rect _rect(na.Rectangle r) => Rect.fromLTWH(r.x, r.y, r.width, r.height);
 
-  /// Thinking, using a tool, or her reply still playing.
+  /// Thinking, using a tool, listening after wake word, or her reply still playing.
   bool get _working =>
-      widget.engine.working;
+      widget.engine.working || widget.engine.addressed;
 
   /// Called on every hub view and focus change: the island shows while she works out of focus, and
   /// leaves 1 s after (so the gap between thinking and speaking doesn't flicker it).
@@ -102,6 +108,11 @@ class _DesktopChromeState extends State<DesktopChrome> {
     // a frame for the compositor to hide it before anything changes
     await Future<void>.delayed(const Duration(milliseconds: 50));
     if (on) {
+      _wasHidden = _hiddenInTray || !w.isVisible;
+      if (_wasHidden) {
+        _hiddenInTray = false;
+        w.show();
+      }
       _wasMin = w.isMinimized;
       _wasMax = w.isMaximized;
       if (_wasMin) w.restore();
@@ -121,14 +132,23 @@ class _DesktopChromeState extends State<DesktopChrome> {
     // Back from the island without a tap: she was behind another window, but the restored window lands on
     // top of it (seen over YouTube) and there's no way to lower it, so it goes to the dock instead.
     if (!on && !focus) {
-      w.minimize();
-      // The window manager iconifies ~50 ms later; showing it before that flashed the full window (measured).
-      for (var i = 0; i < 120 && !w.isMinimized; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 8));
+      if (_wasHidden) {
+        _hiddenInTray = true;
+        w.hide();
+      } else {
+        w.minimize();
+        // The window manager iconifies ~50 ms later; showing it before that flashed the full window (measured).
+        for (var i = 0; i < 120 && !w.isMinimized; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 8));
+        }
       }
     }
     w.opacity = 1;
-    if (focus) w.focus();
+    if (focus) {
+      _hiddenInTray = false;
+      w.show();
+      w.focus();
+    }
     _busy = false;
     if (mounted) _syncIsland();
   }
@@ -149,6 +169,98 @@ class _DesktopChromeState extends State<DesktopChrome> {
       if (e is na.WindowBlurredEvent) _focused = false;
       if (e is na.WindowFocusedEvent || e is na.WindowBlurredEvent) _syncIsland();
     });
+    _initTray();
+  }
+
+  void _initTray() {
+    if (Platform.isAndroid || Platform.isIOS) return;
+    try {
+      final tray = na.TrayIcon.create();
+      if (tray == null) return;
+      tray.setTooltip('Sora');
+      final exeDir = File(Platform.resolvedExecutable).parent.path;
+      for (final candidate in [
+        '$exeDir${Platform.pathSeparator}data${Platform.pathSeparator}flutter_assets${Platform.pathSeparator}assets${Platform.pathSeparator}referral.png',
+        'windows${Platform.pathSeparator}runner${Platform.pathSeparator}resources${Platform.pathSeparator}app_icon.ico',
+      ]) {
+        if (File(candidate).existsSync()) {
+          _trayImage = na.Image.fromFile(candidate);
+          if (_trayImage != null) tray.icon = _trayImage;
+          break;
+        }
+      }
+      final menu = na.Menu.create();
+      final openItem = na.MenuItem.createWithLabelAndType('Buka Sora', na.MenuItemType.normal);
+      final quitItem = na.MenuItem.createWithLabelAndType('Keluar dari Sora', na.MenuItemType.normal);
+      if (menu != null) {
+        if (openItem != null) {
+          _openItemListener = openItem.addListener((e) {
+            if (e is na.MenuItemClickedEvent) _restoreFromTray();
+          });
+          menu.addItem(openItem);
+        }
+        if (quitItem != null) {
+          _quitItemListener = quitItem.addListener((e) {
+            if (e is na.MenuItemClickedEvent) _quitApp();
+          });
+          menu.addItem(quitItem);
+        }
+        tray.setContextMenu(menu);
+      }
+      _trayListener = tray.addListener((e) {
+        if (e is na.TrayIconClickedEvent || e is na.TrayIconDoubleClickedEvent) {
+          _restoreFromTray();
+        }
+      });
+      tray.setVisible(true);
+      _tray = tray;
+      _trayMenu = menu;
+      _trayOpenItem = openItem;
+      _trayQuitItem = quitItem;
+    } catch (_) {}
+  }
+
+  void _hideToTray() {
+    final w = _win;
+    if (w == null) return;
+    _hiddenInTray = true;
+    _focused = false;
+    w.hide();
+  }
+
+  void _restoreFromTray() {
+    final w = _win;
+    if (w == null) return;
+    _hiddenInTray = false;
+    _focused = true;
+    w.show();
+    if (w.isMinimized) w.restore();
+    w.focus();
+  }
+
+  void _quitApp() {
+    _disposeTray();
+    _win?.close();
+  }
+
+  void _disposeTray() {
+    if (_trayListener != null) _tray?.removeListener(_trayListener!);
+    if (_openItemListener != null) _trayOpenItem?.removeListener(_openItemListener!);
+    if (_quitItemListener != null) _trayQuitItem?.removeListener(_quitItemListener!);
+    _trayListener = null;
+    _openItemListener = null;
+    _quitItemListener = null;
+    _tray?.setVisible(false);
+    _tray?.dispose();
+    _tray = null;
+    _trayMenu?.dispose();
+    _trayMenu = null;
+    _trayOpenItem?.dispose();
+    _trayOpenItem = null;
+    _trayQuitItem?.dispose();
+    _trayQuitItem = null;
+    _trayImage?.dispose();
+    _trayImage = null;
   }
 
   @override
@@ -156,6 +268,7 @@ class _DesktopChromeState extends State<DesktopChrome> {
     widget.engine.removeListener(_onEngine);
     _calm?.cancel();
     if (_winListener != null) na.WindowManager.instance.removeListener(_winListener!);
+    _disposeTray();
     super.dispose();
   }
 
@@ -265,7 +378,7 @@ class _DesktopChromeState extends State<DesktopChrome> {
                             OverlayEntry(
                               builder: (_) => Column(
                                 children: [
-                                  const _TitleBar(),
+                                  _TitleBar(onClose: _hideToTray),
                                   if (widget.engine case final DesktopEngine e) _MicOffer(engine: e),
                                   Expanded(child: widget.child),
                                 ],
@@ -346,7 +459,8 @@ class _MicOffer extends StatelessWidget {
 
 /// Replaces the OS title bar: drag anywhere on it to move, double-click to maximize.
 class _TitleBar extends StatelessWidget {
-  const _TitleBar();
+  const _TitleBar({required this.onClose});
+  final VoidCallback onClose;
 
   static Window? get _win => WindowManager.instance.getCurrent();
 
@@ -363,7 +477,7 @@ class _TitleBar extends StatelessWidget {
           tooltip: context.l10n.shellWindowMaximize,
           onTap: () => _win?.isMaximized == true ? _win?.unmaximize() : _win?.maximize(),
         ),
-        _WinButton(icon: TablerIcons.x, tooltip: context.l10n.shellWindowClose, onTap: () => _win?.close()),
+        _WinButton(icon: TablerIcons.x, tooltip: context.l10n.shellWindowClose, onTap: onClose),
       ],
     ),
   );

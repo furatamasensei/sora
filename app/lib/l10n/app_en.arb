@@ -5194,5 +5194,9 @@
   "pluginAskSlides": "Make an 8-slide deck about our Q1 plan\nA 5-slide pitch for a coffee shop\nWhat did slide 3 of my deck say?",
   "@pluginAskSlides": {
     "description": "Plugin detail (Slides): three example requests, one per line"
-  }
+  },
+  "settingsHandsFree": "Hands-free (Hai Sora)",
+  "settingsHandsFreeSubtitle": "Keep listening for \"Hai Sora\" even in the background",
+  "trayOpen": "Open Sora",
+  "trayQuit": "Quit Sora"
 }

@@ -206,6 +206,8 @@ class AppCubit extends Cubit<AppState> {
     if (vp is String && vp.isNotEmpty) _engine.setVoiceprint(vp);
     final speak = _synced?['speak'];
     if (speak is bool) _engine.setSpeak(speak);
+    final handsFree = _synced?['hands_free'];
+    if (handsFree is bool) _engine.setHandsFree(handsFree);
   }
 
   Future<void> _signedIn(String token) async {
@@ -325,6 +327,8 @@ class AppCubit extends Cubit<AppState> {
     if (t != null && !_engine.started) await _engine.start(t);
     final speak = _synced?['speak'];
     if (speak is bool) _engine.setSpeak(speak);
+    final handsFree = _synced?['hands_free'];
+    if (handsFree is bool) _engine.setHandsFree(handsFree);
   }
 
   bool _renewing = false;

@@ -138,6 +138,7 @@ abstract class Engine extends ChangeNotifier {
   void forgetVoice();
   void setThreshold(double v);
   void setSpeak(bool on);
+  void setHandsFree(bool on) {}
 
   /// The owner's voiceprint from the account (`Voiceprint::to_json`): used instead of recording it here.
   void setVoiceprint(String json);
