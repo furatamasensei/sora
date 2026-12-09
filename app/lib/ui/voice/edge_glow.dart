@@ -119,7 +119,9 @@ class _EdgePainter extends CustomPainter {
       ..color = Color.fromRGBO(255, 255, 255, 1 - m.pow(1 - edgeAlpha, 1 / rings).toDouble());
     for (var k = 1; k <= rings; k++) {
       final f = k / rings;
-      canvas.drawDRRect(outer, outer.deflate(reach * f * f), ringPaint);
+      final d = reach * f * f;
+      // the inner corner grows rounder as it moves in (deflate shrank it to a point)
+      canvas.drawDRRect(outer, RRect.fromRectAndRadius(rect.deflate(d), Radius.circular(s.widget.cornerRadius + d)), ringPaint);
     }
 
     canvas.drawRRect(
