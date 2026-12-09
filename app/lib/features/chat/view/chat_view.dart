@@ -862,6 +862,8 @@ class _ComposerState extends State<_Composer> {
     cubit.setVoice(false);
   }
 
+  void _openLiveCamera(bool fromVoice) => context.push(fromVoice ? '/camera?voice=1' : '/camera');
+
   Future<void> _pick() async {
     final l = context.l10n;
     final source = await showModalBottomSheet<String>(
@@ -1117,6 +1119,7 @@ class _ComposerState extends State<_Composer> {
                                 onStopVoice: _stopVoice,
                                 onStopReply: context.read<ChatCubit>().stop,
                                 onSend: _send,
+                                onLiveCamera: hasLiveCamera ? () => _openLiveCamera(voice) : null,
                               ),
                             ],
                           ),
@@ -1143,6 +1146,7 @@ class _VoiceRightActions extends StatefulWidget {
     required this.onStopVoice,
     required this.onStopReply,
     required this.onSend,
+    this.onLiveCamera,
   });
 
   final bool voice;
@@ -1151,6 +1155,7 @@ class _VoiceRightActions extends StatefulWidget {
   final VoidCallback onStopVoice;
   final VoidCallback onStopReply;
   final VoidCallback onSend;
+  final VoidCallback? onLiveCamera;
 
   @override
   State<_VoiceRightActions> createState() => _VoiceRightActionsState();
@@ -1194,6 +1199,12 @@ class _VoiceRightActionsState extends State<_VoiceRightActions> with SingleTicke
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (widget.onLiveCamera != null)
+              IconButton(
+                tooltip: context.l10n.chatLiveCamera,
+                icon: const Icon(TablerIcons.camera),
+                onPressed: widget.onLiveCamera,
+              ),
             if (!_c.isCompleted)
               ClipRect(
                 child: Align(

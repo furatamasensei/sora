@@ -12,6 +12,7 @@ import '../features/auth/view/qr_login_page.dart';
 import '../features/auth/view/scan_login_page.dart';
 import '../features/automations/view/automations_page.dart';
 import '../features/byok/view/byok_page.dart';
+import '../features/camera/view/live_camera_page.dart';
 import '../features/chat/view/archive_page.dart';
 import '../features/finance/view/finance_page.dart';
 import '../features/home/view/home_page.dart';
@@ -91,6 +92,10 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
       builder: (_, s) => PermissionPage(
         keys: (s.uri.queryParameters['keys'] ?? '').split(',').where((k) => k.isNotEmpty).toList(),
       ),
+    ),
+    GoRoute(
+      path: '/camera',
+      builder: (_, s) => LiveCameraPage(keepVoice: s.uri.queryParameters['voice'] == '1'),
     ),
     GoRoute(
       path: '/login',

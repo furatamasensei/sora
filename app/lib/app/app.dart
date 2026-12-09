@@ -103,6 +103,11 @@ class _SoraAppState extends State<SoraApp> {
       _router.go('/');
       return true;
     };
+    s.engine.openCamera = () {
+      if (_app.state.phase != AppPhase.ready) return false;
+      _router.push('/camera');
+      return true;
+    };
     _app.start();
   }
 

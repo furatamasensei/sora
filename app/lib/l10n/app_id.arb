@@ -1133,5 +1133,13 @@
   "settingsHandsFree": "Hands-free (Hai Sora)",
   "settingsHandsFreeSubtitle": "Tetap dengarkan \"Hai Sora\" meski di latar belakang",
   "trayOpen": "Buka Sora",
-  "trayQuit": "Keluar dari Sora"
+  "trayQuit": "Keluar dari Sora",
+  "chatLiveCamera": "Kamera Live",
+  "cameraFlip": "Ganti kamera",
+  "cameraFlash": "Lampu kilat",
+  "cameraPermissionBody": "Sora butuh izin kamera untuk melihat apa yang kamu tunjukkan.",
+  "cameraUnavailable": "Kamera lagi nggak bisa dibuka, coba lagi nanti.",
+  "cameraOpenSettings": "Buka Pengaturan",
+  "cameraRetry": "Coba lagi",
+  "cameraHint": "Tanya soal yang ada di kamera…"
 }

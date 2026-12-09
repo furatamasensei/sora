@@ -33,6 +33,7 @@ void runAssistCard() {
       onClose: () => _channel.invokeMethod('close'),
       onType: (text) => _channel.invokeMethod('type', text),
       onOpenUrl: (url) => _channel.invokeMethod('openUrl', url),
+      onCamera: () => _channel.invokeMethod('openCamera'),
       channel: _channel,
     ),
   );
@@ -44,6 +45,7 @@ class AssistCardApp extends StatefulWidget {
     required this.onClose,
     required this.onType,
     this.onOpenUrl,
+    this.onCamera,
     this.channel,
     this.initial = const {'state': 'listening'},
     this.locale,
@@ -53,6 +55,7 @@ class AssistCardApp extends StatefulWidget {
   /// A message typed instead of spoken (the owner can't talk, e.g. in public).
   final ValueChanged<String> onType;
   final ValueChanged<String>? onOpenUrl;
+  final VoidCallback? onCamera;
   final MethodChannel? channel;
   final Map<String, String> initial;
 
@@ -264,6 +267,12 @@ class _AssistCardAppState extends State<AssistCardApp> with SingleTickerProvider
                                         tooltip: _typing ? l.shellCardSpeak : l.shellCardType,
                                         icon: Icon(_typing ? Icons.mic_none : Icons.keyboard_outlined),
                                       ),
+                                      if (widget.onCamera != null)
+                                        IconButton(
+                                          onPressed: widget.onCamera,
+                                          tooltip: l.chatLiveCamera,
+                                          icon: const Icon(Icons.videocam_outlined),
+                                        ),
                                       IconButton(onPressed: _dismiss, tooltip: l.shellCardClose, icon: const Icon(Icons.close)),
                                     ],
                                   ),

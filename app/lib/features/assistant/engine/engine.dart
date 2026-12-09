@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:sora/features/chat/data/chat_bridge.dart';
 import 'package:sora/ui/voice/voice_ring.dart' show VoiceRingState;
 
 import 'capability.dart';
@@ -124,6 +125,15 @@ abstract class Engine extends ChangeNotifier {
 
   /// Opens the chat page for a foreground wake word; returns false when the app is not ready (e.g. login/onboarding).
   bool Function()? openChat;
+
+  /// Opens the full-screen live camera page; returns false when the app is not ready.
+  bool Function()? openCamera;
+
+  /// Registers or clears a live camera frame capture callback for voice/typed turns.
+  void setCameraCapture(Future<Attachment?> Function()? fn) {}
+
+  /// Sends a typed question through the active voice loop (capturing a live camera frame if registered).
+  void askTyped(String text) {}
 
   /// Asks for every permission in [keys] the action needs, with the explanation page first; true when all are
   /// granted. A computer asks itself, so there is nothing to do here.

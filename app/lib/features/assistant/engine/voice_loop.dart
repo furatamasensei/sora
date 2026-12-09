@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import 'package:sora/core/network/api_client.dart';
+import 'package:sora/features/chat/data/chat_bridge.dart';
 import 'package:sora/features/chat/data/chat_event.dart';
 import 'package:sora/features/chat/data/chat_transport.dart';
 import 'package:sora/features/chat/data/chat_transport_server.dart' show ServerChat;
@@ -638,6 +639,10 @@ class VoiceLoop extends ChangeNotifier {
   Future<SpeechProb?>? _speechProbLoading;
   Future<VoiceEmbedder?>? _modelLoading;
   String? _liveListen;
+  Future<Attachment?> Function()? _captureFrame;
+
+  /// Registers or clears a live camera frame capture callback used when answering turns.
+  void setCameraCapture(Future<Attachment?> Function()? fn) => _captureFrame = fn;
 
   bool get started => _running;
 
@@ -1410,7 +1415,15 @@ class VoiceLoop extends ChangeNotifier {
     );
     _publish();
     final willSpeak = speak && _speakOn;
-    final reply = await _turn(text, holdReply: willSpeak);
+    Attachment? frame;
+    if (_captureFrame != null) {
+      try {
+        frame = await _captureFrame!.call();
+      } catch (e) {
+        _log('⚠ kamera gagal: $e');
+      }
+    }
+    final reply = await _turn(text, holdReply: willSpeak, attachment: frame);
     if (reply == null) {
       _spokenChat?.finishSpoken();
       _awakeUntil = null;
@@ -1441,7 +1454,7 @@ class VoiceLoop extends ChangeNotifier {
   }
 
   /// Sends the words through the app's one chat transport and waits for the reply's last event.
-  Future<String?> _turn(String text, {bool holdReply = false}) async {
+  Future<String?> _turn(String text, {bool holdReply = false, Attachment? attachment}) async {
     final done = Completer<String?>();
     var shown = '';
     late StreamSubscription<ChatEvent> sub;
@@ -1472,9 +1485,9 @@ class VoiceLoop extends ChangeNotifier {
     });
     final spoken = _spokenChat;
     if (spoken != null) {
-      spoken.sendSpoken(text);
+      spoken.sendSpoken(text, attachment: attachment);
     } else {
-      chatTransport.send(text);
+      chatTransport.send(text, attachment: attachment);
     }
     try {
       return await done.future.timeout(const Duration(minutes: 2));

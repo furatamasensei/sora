@@ -84,10 +84,13 @@ class ServerChat implements ChatTransport {
   bool _spoken = false;
   ChatEvent? _spokenDone;
 
-  void sendSpoken(String text) {
+  /// 1.5 MB of base64, matching the server's `MAX_IMAGE`.
+  static const maxChatImageBase64 = 1572864;
+
+  void sendSpoken(String text, {Attachment? attachment}) {
     _spoken = true;
     _spokenDone = null;
-    send(text);
+    send(text, attachment: attachment);
   }
 
   /// The part of the reply said so far, shown in the bubble.
@@ -112,18 +115,22 @@ class ServerChat implements ChatTransport {
 
   @override
   void send(String text, {Attachment? attachment}) {
-    // The turn takes words only (the server's /chat has no file field yet): the words still go.
     if (_writing) return;
     _writing = true;
     final words = text.trim();
+    String? image;
+    if (attachment != null && attachment.isImage) {
+      final b64 = base64Encode(attachment.bytes);
+      if (b64.length <= maxChatImageBase64) image = b64;
+    }
     final id = ++_id;
     _emit(ChatEvent(kind: 'user', session: _session, id: id, text: words, turns: ''));
     _reply = ++_id;
     _emit(ChatEvent(kind: 'start', session: _session, id: _reply, text: '', turns: ''));
-    unawaited(_turn(words));
+    unawaited(_turn(words, image: image));
   }
 
-  Future<void> _turn(String text) async {
+  Future<void> _turn(String text, {String? image}) async {
     final out = <ChatEvent>[];
     var answered = '';
     try {
@@ -138,7 +145,7 @@ class ServerChat implements ChatTransport {
         while (true) {
           // streamed: each part fills the bubble as it arrives; the turn's end waits for `finally`
           final at = await whereAmI?.call();
-          final (status, lines) = await api.streamLines('/chat', body: _body(text, resume, at));
+          final (status, lines) = await api.streamLines('/chat', body: _body(text, resume, at, image: resume.isEmpty ? image : null));
           if (lines == null || status < 200 || status >= 300) {
             out.add(_failed(_refusal(lines == null ? '' : (await lines.toList()).join())));
             break;
@@ -197,8 +204,9 @@ class ServerChat implements ChatTransport {
   }
 
   /// The turn's body: the same words every round, plus this device's tools and, after a device call, its answer.
-  Map<String, Object?> _body(String text, Map<String, Object?> resume, (double, double)? at) => {
+  Map<String, Object?> _body(String text, Map<String, Object?> resume, (double, double)? at, {String? image}) => {
     'text': text,
+    'image': ?image,
     'history': _history.sublist(_summarized),
     if (_summary.isNotEmpty) 'summary': _summary,
     'tz': DateTime.now().timeZoneOffset.inSeconds, // seconds east of UTC, as the server's clock math takes it

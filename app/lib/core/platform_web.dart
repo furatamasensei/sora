@@ -3,6 +3,10 @@ bool get isWeb => true;
 
 bool get isAndroid => false;
 
+bool get isIOS => false;
+
+bool get hasLiveCamera => false;
+
 /// False in a browser: there is no window frame to replace (see `app.dart`).
 bool get isDesktop => false;
 
