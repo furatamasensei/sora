@@ -53,6 +53,15 @@ class IntegrationStateChip extends StatelessWidget {
   }
 }
 
+/// An installed plugin's card ends in the Install button, greyed out and saying it is installed.
+class InstalledButton extends StatelessWidget {
+  const InstalledButton({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      FilledButton.tonal(onPressed: null, child: Text(context.l10n.integrationsStateInstalled));
+}
+
 /// One card of the Integrasi page in one row: logo, name and one line under it, then an Install button (installs
 /// right there; the card itself opens its page) or, once installed, its state.
 class IntegrationCard extends StatelessWidget {
@@ -149,6 +158,10 @@ class ToolTile extends StatelessWidget {
     onTap: onTap,
     onInstall: onInstall,
     installing: installing,
-    state: tool.installed || tool.needsReconnect ? IntegrationStateChip(tool: tool) : null,
+    state: tool.needsReconnect
+        ? IntegrationStateChip(tool: tool)
+        : tool.installed
+        ? const InstalledButton()
+        : null,
   );
 }
