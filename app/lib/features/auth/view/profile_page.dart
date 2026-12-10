@@ -72,7 +72,6 @@ class ProfilePage extends StatelessWidget {
                 ListTile(
                   leading: Icon(TablerIcons.trash, color: Theme.of(context).colorScheme.error),
                   title: Text(context.l10n.authDeleteAccount, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                  subtitle: Text(context.l10n.authDeleteAccountSubtitle),
                   onTap: () => _deleteAccount(context),
                 ),
               ],
@@ -182,26 +181,28 @@ class _SubscriptionState extends State<_Subscription> {
       builder: (context, q, _) => ValueListenableBuilder<PaymentOptions?>(
         valueListenable: _repo.lastPayments,
         builder: (context, payments, _) {
+          final renews = q?.reset;
           final status = q == null && snap.connectionState == ConnectionState.waiting
               ? context.l10n.authSubscriptionChecking
               : q == null
               ? context.l10n.authSubscriptionUnavailable
+              : q.active && renews != null
+              ? context.l10n.authSubscriptionRenews(
+                  DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(renews),
+                )
               : q.active
               ? context.l10n.authSubscriptionActive
               : context.l10n.authSubscriptionInactive;
           final external = payments?.manage == true;
           return _Group(
             children: [
+              const PlanRow(),
               ListTile(
                 leading: const Icon(TablerIcons.creditCard),
                 title: Text(context.l10n.authSubscriptionRow),
                 subtitle: Text(status),
-                trailing: q?.active == true
-                    ? Icon(TablerIcons.circleCheckFilled, color: Theme.of(context).colorScheme.primary)
-                    : null,
               ),
               const UsageRow(refresh: false), // read above
-              const PlanRow(),
               if (!isAndroid && q?.active == true && external)
                 ListTile(
                   leading: const Icon(TablerIcons.settings),

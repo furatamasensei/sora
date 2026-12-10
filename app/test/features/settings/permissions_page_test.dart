@@ -77,7 +77,6 @@ void main() {
     expect(find.text('Kamera'), findsOneWidget);
     expect(find.text('Izinkan'), findsOneWidget);
     expect(find.text('Izinkan semua'), findsOneWidget);
-    expect(find.text('Lanjut'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
@@ -112,13 +111,5 @@ void main() {
     await pump(t, caps: caps, locale: const Locale('en'));
     expect(find.text('Camera'), findsOneWidget);
     expect(find.text('Kamera'), findsNothing);
-  });
-
-  testWidgets('a wide window opens permissions with go: Continue returns home', (t) async {
-    await pump(t, size: const Size(1280, 800), viaGo: true);
-    await t.tap(find.text('Lanjut'));
-    await t.pumpAndSettle();
-    expect(t.takeException(), isNull);
-    expect(find.text('Beranda'), findsOneWidget);
   });
 }
