@@ -7,7 +7,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../app/app_cubit.dart';
 import '../../../../core/layout/window_size.dart';
 import '../../../../l10n/l10n.dart';
-import '../../../auth/view/widgets/avatar.dart';
+import '../../../subscription/view/plan_avatar.dart';
 import '../../../chat/bloc/chat_cubit.dart';
 import '../../../chat/view/chat_view.dart' show LiveOrb;
 import '../../../chat/view/session_list.dart';
@@ -144,7 +144,7 @@ class HomeDrawer extends StatelessWidget {
                         child: Row(
                           spacing: 12,
                           children: [
-                            Avatar(profile, radius: 18),
+                            PlanAvatar(profile, radius: 18),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,

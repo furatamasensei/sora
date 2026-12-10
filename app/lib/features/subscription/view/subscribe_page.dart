@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
@@ -14,6 +15,9 @@ import '../../../ui/voice/voice_ring.dart';
 import '../bloc/subscribe_cubit.dart';
 import '../data/play_store.dart';
 import '../data/subscription_repository.dart';
+import '../../auth/view/widgets/avatar.dart';
+import 'plan_avatar.dart';
+import 'usage_row.dart';
 
 import 'package:sora/core/widgets/edge_fade.dart';
 
@@ -63,6 +67,10 @@ class _SubscribeView extends StatelessWidget {
                 SubscribeError.browser => context.l10n.subscribeBrowserFailed,
                 null => s.options != null && !cubit.canBuy && elsewhere == null ? context.l10n.subscribeProvidersUnavailable : '',
               };
+        if (s.upgraded case final tier?) {
+          final thanks = _Thanks(tier: tier);
+          return embedded ? Scaffold(appBar: FadeAppBar(title: Text(context.l10n.planTitle)), body: thanks) : Scaffold(body: thanks);
+        }
         final cards = s.options != null && s.options!.tiers.isNotEmpty;
         final body = SafeArea(
           child: Center(
@@ -155,6 +163,51 @@ class _SubscribeView extends StatelessWidget {
               )
             : Scaffold(body: body);
       },
+    );
+  }
+}
+
+/// After a paid plan opens: the account's avatar in its new ring and badge, a thank-you, and the way back to Sora.
+class _Thanks extends StatelessWidget {
+  const _Thanks({required this.tier});
+  final String tier;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final profile = context.select((AppCubit c) => c.state.profile);
+    return SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PlanRing(tier: tier, radius: 48, child: Avatar(profile, radius: 48)),
+                const SizedBox(height: 40),
+                Text(
+                  context.l10n.subscribeThanksTitle,
+                  style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  context.l10n.subscribeThanksBody(planName(context.l10n, tier)),
+                  style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(onPressed: () => context.go('/'), child: Text(context.l10n.subscribeThanksStart)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

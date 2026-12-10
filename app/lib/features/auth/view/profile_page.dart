@@ -17,7 +17,7 @@ import '../../subscription/data/subscription_repository.dart';
 import '../../subscription/view/plan_row.dart';
 import '../../subscription/view/usage_row.dart';
 import '../data/profile.dart';
-import 'widgets/avatar.dart';
+import '../../subscription/view/plan_avatar.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
 
 /// Profile: who is signed in, the subscription and its usage, the account's pages, and signing out.
@@ -136,7 +136,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       child: Column(
         children: [
-          Avatar(p, radius: 44),
+          PlanAvatar(p, radius: 44),
           const SizedBox(height: 16),
           Text(p?.name ?? context.l10n.authProfileLoading, style: t.textTheme.titleLarge, textAlign: TextAlign.center),
           const SizedBox(height: 2),

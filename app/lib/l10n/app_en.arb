@@ -3958,6 +3958,23 @@
   "@subscribeWaiting": {
     "description": "Desktop/web subscribe page: the hosted checkout was opened and the app is polling"
   },
+  "subscribeThanksTitle": "Thanks for upgrading!",
+  "@subscribeThanksTitle": {
+    "description": "Plan page after a paid plan opened: the heading"
+  },
+  "subscribeThanksBody": "Your {plan} plan is active. Your new quota works on every device, starting now.",
+  "@subscribeThanksBody": {
+    "description": "Plan page after a paid plan opened: which plan is now active",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "subscribeThanksStart": "Start chatting",
+  "@subscribeThanksStart": {
+    "description": "Plan page after a paid plan opened: the button back to the chat"
+  },
   "subscribeWaitingButton": "Waiting for payment…",
   "@subscribeWaitingButton": {
     "description": "Desktop/web subscribe button while polling for activation"

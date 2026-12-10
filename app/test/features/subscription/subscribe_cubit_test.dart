@@ -107,6 +107,8 @@ void main() {
     await pumpEventQueue();
     expect(opened, 1);
     expect(store.completed, ['T1']);
+    expect(c.state.upgraded, 'pro');
+    expect(c.state.busy, false);
   });
 
   test('a purchase the server refuses stays uncompleted and says why', () async {
@@ -225,7 +227,7 @@ void main() {
     var calls = 0;
     when(() => repo.payments()).thenAnswer((_) async => providers());
     when(() => repo.checkoutSubscription(tier: 'pro')).thenAnswer((_) async => 'https://dodo.test/x');
-    when(() => repo.quota()).thenAnswer((_) async {
+    when(() => repo.quota(force: any(named: 'force'))).thenAnswer((_) async {
       calls++;
       return Quota(active: true, percent: 0, tier: calls > 1 ? 'pro' : 'free');
     });
@@ -245,7 +247,8 @@ void main() {
     expect(c.state.waiting, true);
     await Future<void>.delayed(const Duration(milliseconds: 40));
     expect(opened, 1);
-    expect(c.state.waiting, true, reason: 'the page closes as the app moves on');
+    expect(c.state.waiting, false, reason: 'the plan page no longer waits once the plan is open');
+    expect(c.state.upgraded, 'pro', reason: 'the page thanks the buyer for the plan now open');
   });
 
   test('desktop: a browser that will not open, or a refused checkout, says why', () async {
@@ -264,11 +267,11 @@ void main() {
   });
 
   test('without a store (computer): "Cek lagi" opens the app once the phone bought it', () async {
-    when(() => repo.quota()).thenAnswer((_) async => const Quota(active: false, percent: 0));
+    when(() => repo.quota(force: any(named: 'force'))).thenAnswer((_) async => const Quota(active: false, percent: 0));
     final c = SubscribeCubit(repo, null, onActive: () async => opened++);
     await c.check();
     expect((opened, c.state.error), (0, SubscribeError.noneActive));
-    when(() => repo.quota()).thenAnswer((_) async => const Quota(active: true, percent: 0));
+    when(() => repo.quota(force: any(named: 'force'))).thenAnswer((_) async => const Quota(active: true, percent: 0));
     await c.check();
     expect(opened, 1);
   });

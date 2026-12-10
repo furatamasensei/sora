@@ -23,6 +23,7 @@ class SubscribeState extends Equatable {
     this.refusal,
     this.options,
     this.tier,
+    this.upgraded,
   });
 
   /// Play's price in the buyer's currency for the selected plan; null until loaded (or on a computer).
@@ -45,6 +46,9 @@ class SubscribeState extends Equatable {
   /// The chosen plan (`pro`, `max`, `ultra`).
   final String? tier;
 
+  /// The paid plan just opened: the page thanks the buyer instead of showing the plans again.
+  final String? upgraded;
+
   SubscribeState copyWith({
     String? price,
     Map<String, String>? prices,
@@ -66,7 +70,7 @@ class SubscribeState extends Equatable {
   );
 
   @override
-  List<Object?> get props => [price, prices, busy, waiting, error, refusal, options, tier];
+  List<Object?> get props => [price, prices, busy, waiting, error, refusal, options, tier, upgraded];
 }
 
 /// The subscribe screen: buy or restore on Android (`store`), or open Dodo's hosted checkout in the browser, and
@@ -131,6 +135,13 @@ class SubscribeCubit extends Cubit<SubscribeState> {
     error: error,
     refusal: refusal,
   );
+
+  /// A paid plan is open: the app refreshes the account, then the page says thanks (a gate page has gone by then).
+  Future<void> _activated(String tier) async {
+    _analytics.event('subscribe_success');
+    await onActive();
+    if (!isClosed) emit(SubscribeState(options: state.options, prices: state.prices, tier: tier, upgraded: tier));
+  }
 
   static Future<bool> _openInBrowser(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 
@@ -244,8 +255,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
       // the plan the buyer chose is the account's now (a Free account is already "active")
       if (q?.active == true && (state.tier == null || q!.tier == state.tier)) {
         timer.cancel();
-        _analytics.event('subscribe_success');
-        await onActive();
+        await _activated(q!.tier);
         return;
       }
       if (DateTime.now().isAfter(deadline)) {
@@ -275,6 +285,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
   Future<void> check() async {
     emit(_busy);
     final q = await _repo.quota(force: true);
+    if (q?.active == true && q!.tier != 'free' && (state.tier == null || q.tier == state.tier)) return _activated(q.tier);
     if (q?.active == true && (state.tier == null || q!.tier == state.tier)) return onActive();
     if (!isClosed) {
       emit(_idle(error: q == null ? SubscribeError.noConnection : SubscribeError.noneActive));
@@ -292,8 +303,7 @@ class SubscribeCubit extends Cubit<SubscribeState> {
         return;
       }
       await p.complete();
-      _analytics.event('subscribe_success');
-      await onActive();
+      await _activated(q.tier);
     } on SubscriptionError catch (e) {
       _analytics.event('subscribe_failed');
       if (!isClosed) emit(_idle(refusal: e.response));
