@@ -224,29 +224,22 @@ class _DayCell extends StatelessWidget {
 
     final textColor = Color.lerp(isToday ? scheme.primary : scheme.onSurface, scheme.onPrimary, covered)!;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.zero,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              // the chosen day's square is drawn under the row and slides
-              child: Text(
-                '${day.day}',
-                style: t.textTheme.bodyMedium?.copyWith(
-                  color: textColor,
-                  fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
-                ),
+    // the ripple is the square's size and shape, drawn where the square would sit
+    return Center(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: 36,
+          child: Center(
+            child: Text(
+              '${day.day}',
+              style: t.textTheme.bodyMedium?.copyWith(
+                color: textColor,
+                fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
