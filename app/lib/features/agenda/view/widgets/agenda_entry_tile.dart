@@ -33,6 +33,8 @@ List<Widget> agendaRows(
   for (final MapEntry(key: name, value: tasks) in lists.entries) {
     top.add(_Node(_ListCard(name: name, tasks: [for (final t in tasks) t.item!]), [for (final t in tasks) _taskNode(t, toggle)]));
   }
+  // an empty day keeps the tree: one quiet card on the line, in place of a centred icon and text
+  if (top.isEmpty) top.add(_Node(const _EmptyCard()));
   final rows = <Widget>[];
   _flatten(top, 0, const [], rows);
   return rows;
@@ -138,6 +140,23 @@ class _ListCard extends StatelessWidget {
             backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What an empty day shows on its tree line.
+class _EmptyCard extends StatelessWidget {
+  const _EmptyCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        title: Text(context.l10n.agendaEmptyTitle, style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
+        subtitle: Text(context.l10n.agendaEmptyBody),
       ),
     );
   }

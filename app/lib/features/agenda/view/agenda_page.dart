@@ -5,7 +5,6 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
-import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
@@ -144,12 +143,6 @@ class _AgendaView extends StatelessWidget {
           ),
         );
 
-        final empty = EmptyState(
-          icon: TablerIcons.calendarOff,
-          title: l10n.agendaEmptyTitle,
-          body: l10n.agendaEmptyBody,
-        );
-
         return IgnoreKeyboard(
           child: Scaffold(
             appBar: FadeAppBar(
@@ -204,10 +197,10 @@ class _AgendaView extends StatelessWidget {
                             child: ListView.builder(
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: const EdgeInsets.only(bottom: 96),
-                              itemCount: rows.isEmpty ? 2 : rows.length + 1,
+                              itemCount: rows.length + 1,
                               itemBuilder: (context, i) {
                                 if (i == 0) return header(day);
-                                return rows.isEmpty ? empty : rows[i - 1];
+                                return rows[i - 1];
                               },
                             ),
                           );
