@@ -32,7 +32,7 @@ void main() {
 
     await t.tap(find.byType(LanguageRow));
     await t.pumpAndSettle();
-    expect(find.text('Bahasa HP'), findsNWidgets(2), reason: 'the row names the choice and the sheet offers it');
+    expect(find.text('Bahasa sistem'), findsNWidgets(2), reason: 'the row names the choice and the sheet offers it');
     for (final name in ['English (US)', '日本語', 'Português (Brasil)', 'Bahasa Indonesia']) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
@@ -45,7 +45,7 @@ void main() {
 
     await t.tap(find.byType(LanguageRow));
     await t.pumpAndSettle();
-    await t.tap(find.text('端末の言語'));
+    await t.tap(find.text('システムの言語'));
     await t.pumpAndSettle();
     expect(find.text('Bahasa'), findsOneWidget);
     expect(cubit.state, isNull);

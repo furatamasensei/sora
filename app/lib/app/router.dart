@@ -37,6 +37,7 @@ import '../core/analytics.dart';
 import '../core/debug_log.dart';
 import '../features/subscription/data/play_store.dart';
 import '../features/subscription/view/subscribe_page.dart';
+import '../features/settings/view/voice_page.dart';
 import '../features/todo/view/todo_list_page.dart';
 import '../features/todo/view/todo_lists_page.dart';
 import '../features/todo/view/todo_task_page.dart';
@@ -135,6 +136,7 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
         ),
         GoRoute(path: '/permissions', builder: (_, _) => const PermissionsPage()),
         GoRoute(path: '/memory', builder: (_, _) => const MemoryPage()),
+        GoRoute(path: '/voice', builder: (_, _) => const VoicePage()),
         GoRoute(path: '/keys', builder: (_, _) => const ByokPage()),
         GoRoute(path: '/instructions', builder: (_, _) => const InstructionsPage()),
         GoRoute(path: '/referral', builder: (_, _) => const ReferralPage()),
