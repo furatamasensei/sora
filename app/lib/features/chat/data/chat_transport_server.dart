@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:dio/dio.dart' show CancelToken, DioException;
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/core/platform.dart';
 import 'package:sora/features/assistant/engine/device_tools.dart';
@@ -79,6 +80,12 @@ class ServerChat implements ChatTransport {
   int _reply = 0;
   bool _writing = false;
 
+  /// The running turn's request, cancelled by [stop]; the server ends the turn when its stream closes.
+  CancelToken? _cancel;
+
+  /// The reply shown so far, kept in the bubble when the owner stops it.
+  String _shown = '';
+
   /// A spoken turn: the reply reaches the voice loop as `spoken_part`/`spoken_done`, and the bubble fills as the
   /// words are said ([reveal]), the full reply landing with [finishSpoken].
   bool _spoken = false;
@@ -133,6 +140,8 @@ class ServerChat implements ChatTransport {
   Future<void> _turn(String text, {String? image}) async {
     final out = <ChatEvent>[];
     var answered = '';
+    final cancel = _cancel = CancelToken();
+    _shown = '';
     try {
       final api = _api;
       if (api == null) {
@@ -145,7 +154,12 @@ class ServerChat implements ChatTransport {
         while (true) {
           // streamed: each part fills the bubble as it arrives; the turn's end waits for `finally`
           final at = await whereAmI?.call();
-          final (status, lines) = await api.streamLines('/chat', body: _body(text, resume, at, image: resume.isEmpty ? image : null));
+          final (status, lines) = await api.streamLines(
+            '/chat',
+            body: _body(text, resume, at, image: resume.isEmpty ? image : null),
+            cancel: cancel,
+          );
+          if (cancel.isCancelled) break;
           if (lines == null || status < 200 || status >= 300) {
             out.add(_failed(_refusal(lines == null ? '' : (await lines.toList()).join())));
             break;
@@ -160,7 +174,8 @@ class ServerChat implements ChatTransport {
               call = e;
               continue;
             }
-            if (e.kind == 'done' || e.kind == 'part') answered = e.text;
+            if (cancel.isCancelled) break;
+            if (e.kind == 'done' || e.kind == 'part') answered = _shown = e.text;
             if (e.kind == 'title') _title = e.text;
             final shown = ChatEvent(kind: e.kind, session: _session, id: _reply, text: e.text, turns: e.kind == 'done' ? e.text : '');
             if (_spoken && e.kind == 'done') {
@@ -175,18 +190,20 @@ class ServerChat implements ChatTransport {
             }
           }
           final wanted = call?.call;
-          if (wanted == null) break;
+          if (wanted == null || cancel.isCancelled) break;
           if (++calls > _maxDeviceCalls) {
             out.add(_failed('error.chatFailed'));
             break;
           }
           final result = await _devices.run('${wanted['name']}', (wanted['args'] as Map?)?.cast<String, dynamic>() ?? const {});
+          if (cancel.isCancelled) break;
           resume = {
             'call': wanted,
             'result': {'text': result.text, if (result.image != null) 'image': result.image},
           };
         }
-        if (answered.isNotEmpty) {
+        // a stopped reply is not part of the talk the model sees next
+        if (answered.isNotEmpty && !cancel.isCancelled) {
           _history
             ..add({'role': 'user', 'content': text})
             ..add({'role': 'assistant', 'content': answered});
@@ -196,10 +213,16 @@ class ServerChat implements ChatTransport {
       }
     } on TimeoutException {
       out.add(_failed('error.chatFailed'));
+    } on DioException catch (_) {
+      // the stream closing because the owner stopped it; any other break is a failed turn
+      if (!cancel.isCancelled) out.add(_failed('error.chatFailed'));
     } finally {
-      // ready for the next message before the page hears how this one ended
-      _writing = false;
-      out.forEach(_emit);
+      // a stopped turn already ended in [stop], and a newer turn may be running now
+      if (!cancel.isCancelled) {
+        // ready for the next message before the page hears how this one ended
+        _writing = false;
+        out.forEach(_emit);
+      }
     }
   }
 
@@ -294,9 +317,18 @@ class ServerChat implements ChatTransport {
     if (!_events.isClosed) _events.add(e);
   }
 
-  /// A buffered request cannot be called back from a page: she finishes the answer she started.
+  /// Ends the running turn at once: its request is cancelled (the server stops with it), the bubble keeps what was
+  /// shown, and the next message can go.
   @override
-  void stop() {}
+  void stop() {
+    final cancel = _cancel;
+    if (!_writing || cancel == null || cancel.isCancelled) return;
+    cancel.cancel();
+    _writing = false;
+    _spoken = false;
+    _spokenDone = null;
+    _emit(ChatEvent(kind: 'stopped', session: _session, id: _reply, text: _shown, turns: ''));
+  }
 
   /// Voice mode is a live session (`live_web.dart`); the chat shows what is said as the same events a typed turn has.
   @override

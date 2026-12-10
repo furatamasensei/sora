@@ -277,8 +277,8 @@ class ApiClient {
   }
 
   /// A signed-in streaming POST: the status and the reply's lines as they arrive (the speech proxy's server-sent
-  /// events). Breaking out of the lines cancels the response.
-  Future<(int, Stream<String>?)> streamLines(String path, {required Object? body}) async {
+  /// events). Breaking out of the lines, or [cancel], cancels the response.
+  Future<(int, Stream<String>?)> streamLines(String path, {required Object? body, CancelToken? cancel}) async {
     final auth = await _auth();
     if (auth == null) return (401, null);
     final headers = {
@@ -290,6 +290,7 @@ class ApiClient {
       final r = await _dio.post<ResponseBody>(
         path,
         data: body,
+        cancelToken: cancel,
         options: Options(responseType: ResponseType.stream, headers: headers, validateStatus: (_) => true),
       );
       final data = r.data;
