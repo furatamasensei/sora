@@ -217,7 +217,9 @@ class _DayCell extends StatelessWidget {
     final t = Theme.of(context);
     final scheme = t.colorScheme;
 
-    final textColor = Color.lerp(isToday ? scheme.primary : scheme.onSurface, scheme.onPrimary, covered)!;
+    // the date sits in a round thumb, like a switch's: gray on the gray pill, light on the primary one
+    final thumb = Color.lerp(scheme.surfaceContainerHighest, scheme.onPrimary, covered)!;
+    final textColor = Color.lerp(isToday ? scheme.primary : scheme.onSurface, scheme.primary, covered)!;
 
     // the ripple is the square's size and shape, drawn where the square would sit
     return Center(
@@ -228,8 +230,9 @@ class _DayCell extends StatelessWidget {
           width: double.infinity,
           height: _cellHeight,
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              const SizedBox(height: 4),
               Text(
                 _format('E', _locale(context)).format(day),
                 style: t.textTheme.labelSmall?.copyWith(
@@ -237,11 +240,20 @@ class _DayCell extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              Text(
-                '${day.day}',
-                style: t.textTheme.bodyMedium?.copyWith(
-                  color: textColor,
-                  fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: thumb, shape: BoxShape.circle),
+                  child: Text(
+                    '${day.day}',
+                    style: t.textTheme.bodyMedium?.copyWith(
+                      color: textColor,
+                      fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
                 ),
               ),
             ],
