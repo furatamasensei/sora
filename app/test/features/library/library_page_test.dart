@@ -12,7 +12,7 @@ import 'package:sora/features/notes/data/notes_repository.dart';
 import '../../support/fake_server.dart';
 
 void main() {
-  testWidgets('Library opens on Presentasi; a deck opens the viewer, Gambar keeps its pictures', (t) async {
+  testWidgets('Library opens on Gambar; Presentasi\'s deck opens the viewer', (t) async {
     final api = apiOn(
       ScriptedServer((method, path, _) {
         if (path.contains('kind=presentation')) {
@@ -65,7 +65,11 @@ void main() {
 
     expect(find.widgetWithText(Tab, 'Presentasi'), findsOneWidget);
     expect(find.widgetWithText(Tab, 'Gambar'), findsOneWidget);
-    expect(DefaultTabController.of(t.element(find.byType(TabBar))).index, 0, reason: 'decks come first');
+    expect(DefaultTabController.of(t.element(find.byType(TabBar))).index, 0, reason: 'pictures come first');
+    expect(find.byKey(const ValueKey('picture-a1')), findsOneWidget, reason: 'the pictures grid opens first');
+
+    await t.tap(find.widgetWithText(Tab, 'Presentasi'));
+    await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('deck-d1')), findsOneWidget, reason: 'the cover shows');
 
     await t.tap(find.byKey(const ValueKey('deck-d1')));
@@ -73,12 +77,5 @@ void main() {
     expect(find.byType(DeckViewer), findsOneWidget);
     expect(find.text('Rencana Q1'), findsOneWidget);
     expect(find.text('1 / 2'), findsOneWidget, reason: 'the first page of two');
-
-    // the app speaks Indonesian here, so the bar's tooltip is not "Back": tap the button itself
-    await t.tap(find.byType(BackButton));
-    await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(Tab, 'Gambar'));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('picture-a1')), findsOneWidget, reason: 'the pictures grid is still there');
   });
 }
