@@ -34,12 +34,12 @@ DateTime agendaPageDay(int page) {
 }
 
 /// The row of day cells, as tall at any text size.
-const _rowHeight = 68.0;
+const _rowHeight = 80.0;
 
 /// A day's square fills its seventh of the strip less this gap, holding its weekday and its date: the square, the
 /// ripple and the tap area share it.
 const _gap = 4.0;
-const _cellHeight = 64.0;
+const _cellHeight = 76.0;
 
 /// A strip of seven days that scrolls a day at a time: the agenda is about this week, so it has no month title, view or
 /// picker.
