@@ -40,6 +40,19 @@ class PermissionsPage extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
                 child: Text(context.l10n.permissionsIntro, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
               ),
+              // what is missing can be allowed in one go, before the list
+              if (missing.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: FilledButton(
+                    onPressed: () async {
+                      for (final id in missing) {
+                        await grant(id);
+                      }
+                    },
+                    child: Text(context.l10n.permissionsAllowAll),
+                  ),
+                ),
               GroupCard(
                 children: [
                   for (final c in caps)
@@ -69,15 +82,6 @@ class PermissionsPage extends StatelessWidget {
                     ),
                 ],
               ),
-              if (missing.isNotEmpty)
-                FilledButton(
-                  onPressed: () async {
-                    for (final id in missing) {
-                      await grant(id);
-                    }
-                  },
-                  child: Text(context.l10n.permissionsAllowAll),
-                ),
             ],
           ),
         ),
