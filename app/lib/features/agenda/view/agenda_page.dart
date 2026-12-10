@@ -122,7 +122,7 @@ class _AgendaView extends StatelessWidget {
           ],
         );
 
-        // the chosen day as a heading: its weekday large, the date under it, the count as a pill
+        // the chosen day as a heading: its weekday, the date under it, the count quietly beside
         final locale = Localizations.localeOf(context).toLanguageTag();
         final header = Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
@@ -135,7 +135,7 @@ class _AgendaView extends StatelessWidget {
                   children: [
                     Text(
                       _sameDay(s.selectedDate, today) ? l10n.agendaToday : DateFormat.EEEE(locale).format(s.selectedDate),
-                      style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                      style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     Text(
                       agendaFullDateLabel(context, s.selectedDate),
@@ -144,13 +144,9 @@ class _AgendaView extends StatelessWidget {
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(20)),
-                child: Text(
-                  l10n.agendaCount(entries.length),
-                  style: t.textTheme.labelLarge?.copyWith(color: scheme.onSecondaryContainer),
-                ),
+              Text(
+                l10n.agendaCount(entries.length),
+                style: t.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
           ),

@@ -165,11 +165,8 @@ class _CalendarGridState extends State<CalendarGrid> {
     final nextTip = _month ? l10n.agendaNextMonth : l10n.agendaNextWeek;
     final rows = _month ? _rowsIn(widget.focusedDate, _firstDay) : 1;
 
-    // the calendar sits on its own rounded card, apart from the day's list below it
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-      decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(28)),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       child: Column(
         children: [
           Row(
@@ -191,7 +188,7 @@ class _CalendarGridState extends State<CalendarGrid> {
                               child: Text(
                                 agendaMonthYearLabel(context, widget.focusedDate),
                                 overflow: TextOverflow.ellipsis,
-                                style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                                style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                               ),
                             ),
                             Icon(TablerIcons.chevronDown, size: 18, color: scheme.onSurfaceVariant),

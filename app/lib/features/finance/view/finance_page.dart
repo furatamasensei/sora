@@ -503,7 +503,7 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// The period at a glance: what is left large, money in and out beside each other, and how much of the income stayed.
+/// The period at a glance, as plain text: what is left, money in and out, and how much of the income stayed.
 class _Hero extends StatelessWidget {
   const _Hero({required this.stats, required this.compare});
   final FinStats stats;
@@ -515,85 +515,45 @@ class _Hero extends StatelessWidget {
     final scheme = t.colorScheme;
     final l10n = context.l10n;
     final s = stats;
-    final on = scheme.onPrimaryContainer;
+    final muted = scheme.onSurfaceVariant;
     final rate = s.savingsRate;
     final change = compare ? FinStats.change(s.net, s.prevIncome - s.prevSpending) : null;
+    final small = t.textTheme.bodyMedium?.copyWith(color: muted);
 
-    Widget flow(IconData icon, Color tint, String label, int amount) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: scheme.surface.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(18)),
-        child: Row(
-          spacing: 10,
-          children: [
-            CircleAvatar(radius: 16, backgroundColor: tint.withValues(alpha: 0.18), child: Icon(icon, size: 18, color: tint)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: t.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
-                  MoneyText(amount, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(28)),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(l10n.financeNet, style: t.textTheme.titleSmall?.copyWith(color: on))),
-              if (change != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: scheme.surface.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(20)),
-                  child: Text(
-                    '${change >= 0 ? '+' : ''}${(change * 100).round()}%',
-                    style: t.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-            ],
+          Text(
+            change == null ? l10n.financeNet : '${l10n.financeNet} · ${change >= 0 ? '+' : ''}${(change * 100).round()}%',
+            style: small,
           ),
-          const SizedBox(height: 4),
           Text(
             '${s.net < 0 ? '-' : ''}${context.money(s.net.abs())}',
             maxLines: 1,
-            style: t.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: on),
+            style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 16),
-          Row(
-            spacing: 10,
-            children: [
-              flow(TablerIcons.arrowDownLeft, incomeColor(t.brightness), l10n.financeIncome, s.income),
-              flow(TablerIcons.arrowUpRight, scheme.error, l10n.financeSpending, s.spending),
-            ],
-          ),
-          if (rate != null) ...[
-            const SizedBox(height: 16),
-            Row(
+          const SizedBox(height: 6),
+          Text.rich(
+            TextSpan(
+              style: small,
               children: [
-                Expanded(child: Text(l10n.financeSavingsRate, style: t.textTheme.labelLarge?.copyWith(color: on))),
-                Text('${(rate * 100).round()}%', style: t.textTheme.labelLarge?.copyWith(color: on, fontWeight: FontWeight.w700)),
+                TextSpan(text: '${l10n.financeIncome} '),
+                TextSpan(text: context.money(s.income), style: TextStyle(color: scheme.onSurface)),
+                TextSpan(text: '   ${l10n.financeSpending} '),
+                TextSpan(text: context.money(s.spending), style: TextStyle(color: scheme.onSurface)),
               ],
             ),
-            const SizedBox(height: 6),
+          ),
+          if (rate != null) ...[
+            const SizedBox(height: 12),
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: rate.clamp(0.0, 1.0),
-                minHeight: 10,
-                color: on,
-                backgroundColor: scheme.surface.withValues(alpha: 0.45),
-              ),
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(value: rate.clamp(0.0, 1.0), minHeight: 4),
             ),
+            const SizedBox(height: 4),
+            Text('${l10n.financeSavingsRate} ${(rate * 100).round()}%', style: t.textTheme.labelSmall?.copyWith(color: muted)),
           ],
         ],
       ),
@@ -713,20 +673,13 @@ class _Records extends StatelessWidget {
               children: [
                 Text(
                   dayLabel(context, DateTime.parse(row.day!)),
-                  style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                  style: t.textTheme.labelLarge,
                 ),
                 const Spacer(),
                 if (row.total > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: t.colorScheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '-${context.money(row.total)}',
-                      style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                    ),
+                  Text(
+                    '-${context.money(row.total)}',
+                    style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
               ],
             ),
@@ -737,21 +690,8 @@ class _Records extends StatelessWidget {
         return Readable(
           child: ListTile(
             onTap: id == null ? null : () => onOpen(id),
-            leading: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: catColor(x.cat).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(catIcon(x.cat), size: 22, color: catColor(x.cat)),
-            ),
-            title: Text(
-              txnTitle(x),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-            ),
+            leading: Icon(catIcon(x.cat), size: 22, color: catColor(x.cat)),
+            title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(
               [
                 catLabel(context, x.cat),
@@ -776,8 +716,8 @@ class _Records extends StatelessWidget {
                   ),
                 Text(
                   '${x.income ? '+' : '-'}${context.money(x.amount)}',
-                  style: t.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                  style: t.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
                     color: x.income ? incomeColor(t.brightness) : null,
                   ),
                 ),
