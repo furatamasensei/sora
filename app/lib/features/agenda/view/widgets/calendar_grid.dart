@@ -34,7 +34,7 @@ DateTime agendaPageDay(int page) {
 }
 
 /// The row of day cells, as tall at any text size.
-const _rowHeight = 48.0;
+const _rowHeight = 40.0;
 
 /// A one-week strip, swiped week by week: the agenda is about this week, so it has no month title, view or picker.
 class CalendarGrid extends StatefulWidget {
@@ -149,7 +149,7 @@ class _CalendarGridState extends State<CalendarGrid> {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           SizedBox(
             height: _rowHeight,
             child: PageView.builder(
@@ -234,7 +234,7 @@ class _DayCell extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
+        padding: EdgeInsets.zero,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
