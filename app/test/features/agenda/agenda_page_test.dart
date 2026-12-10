@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sora/app/week_start_cubit.dart';
+import 'package:sora/features/todo/view/widgets/todo_item_tile.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/core/widgets/labeled_field.dart';
@@ -207,6 +209,7 @@ Future<({
     MultiRepositoryProvider(
       providers: [
         BlocProvider<EngineCubit>.value(value: EngineCubit(engine)),
+        BlocProvider<WeekStartCubit>.value(value: WeekStartCubit(read: () => null, write: (_) {})),
         RepositoryProvider<AgendaRepository>.value(value: agendaRepo),
         RepositoryProvider<TodoRepository>.value(value: todoRepo),
         RepositoryProvider<CalendarRepository>.value(value: calendarRepo),
@@ -233,7 +236,7 @@ class _MockEngine extends Mock implements Engine {}
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('renders monthly grid, toggles to weekly view, and shows events + dated to-dos for selected date', (t) async {
+  testWidgets('the week strip picks a day, and the day lists its events and dated to-dos', (t) async {
     await _pumpAgenda(
       t,
       agenda: {
@@ -253,29 +256,31 @@ void main() {
     );
 
     expect(find.widgetWithText(AppBar, 'Agenda'), findsOneWidget);
-    expect(find.text('Desember 2026'), findsOneWidget);
-    // Indonesian puts Sunday first in the CLDR data Material follows
+    // one week (Indonesian starts on Sunday), its neighbours peeking in at the edges
     for (final wd in ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']) {
-      expect(find.text(wd), findsOneWidget);
+      expect(find.text(wd), findsWidgets);
     }
-    // Monthly grid shows day 25 of December, weekly view starting Dec 1 will hide it.
-    expect(find.text('25'), findsOneWidget);
+    expect(find.text('25'), findsNothing, reason: 'no month grid');
     expect(find.text('Belum ada agenda di hari ini'), findsOneWidget);
 
-    // Select Dec 2, 2026.
     await t.tap(find.text('2').first);
     await t.pumpAndSettle();
 
     expect(find.text('Rabu, 2 Des 2026'), findsOneWidget);
-    expect(find.text('2 agenda'), findsOneWidget);
-    expect(find.text('Hari ini'), findsOneWidget);
     expect(find.text('Meeting tim'), findsOneWidget);
-    expect(find.text('09:00 - 10:00 · Kantor'), findsOneWidget);
+    expect(find.text('09:00 - 10:00'), findsOneWidget);
+    expect(find.text('Kantor'), findsOneWidget);
     expect(find.text('Bayar listrik'), findsOneWidget);
-    expect(find.text('To-do utama'), findsOneWidget);
+  });
 
-    // one week only: day 25 is weeks away
-    expect(find.text('25'), findsNothing);
+  testWidgets('a swipe on the day moves to the next day', (t) async {
+    await _pumpAgenda(t, size: const Size(360, 740));
+    expect(find.text('Selasa, 1 Des 2026'), findsOneWidget);
+
+    await t.fling(find.text('Belum ada agenda di hari ini'), const Offset(-300, 0), 1000);
+    await t.pumpAndSettle();
+    expect(find.text('Rabu, 2 Des 2026'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('toggling a dated to-do checkbox calls TodoRepository.update and updates UI state', (t) async {
@@ -289,15 +294,16 @@ void main() {
     );
 
     expect(find.text('Bayar air'), findsOneWidget);
-    expect(find.text('Sepanjang hari'), findsOneWidget);
+    // the list's card, its task hung under it
     expect(find.text('tagihan'), findsOneWidget);
-    expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    final box = find.descendant(of: find.byType(TodoItemTile), matching: find.byType(Checkbox));
+    expect(t.widget<Checkbox>(box).value, isFalse);
 
-    await t.tap(find.byType(Checkbox));
+    await t.tap(box);
     await t.pumpAndSettle();
 
     expect(env.todoRepo.updateCalls, 1);
-    expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    expect(t.widget<Checkbox>(box).value, isTrue);
     final savedTitle = t.widget<Text>(find.text('Bayar air'));
     expect(savedTitle.style?.decoration, TextDecoration.lineThrough);
     expect((env.server.notes['tagihan'] as List).first['done'], isTrue);
@@ -332,11 +338,15 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.text('Rapat proyek'), findsOneWidget);
-    expect(find.text('09:00 - 10:00 · Ruang A'), findsOneWidget);
+    expect(find.text('09:00 - 10:00'), findsOneWidget);
+    expect(find.text('Ruang A'), findsOneWidget);
     expect(env.server.agenda.values.whereType<Map>().any((e) => e['title'] == 'Rapat proyek'), isTrue);
 
-    // Edit flow
+    // Edit flow: a tap opens the read-only detail, its Edit button the form
     await t.tap(find.text('Rapat proyek'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing, reason: 'the detail is never a form');
+    await t.tap(find.text('Edit Agenda'));
     await t.pumpAndSettle();
     expect(find.text('Edit Agenda'), findsOneWidget);
 
@@ -347,7 +357,7 @@ void main() {
     expect(find.text('Rapat proyek final'), findsOneWidget);
     expect(env.server.agenda.values.whereType<Map>().any((e) => e['title'] == 'Rapat proyek final'), isTrue);
 
-    // Delete flow with confirmation dialog
+    // Delete flow: from the detail, with a confirmation dialog
     await t.tap(find.text('Rapat proyek final'));
     await t.pumpAndSettle();
     await t.tap(find.text('Hapus'));
@@ -370,7 +380,7 @@ void main() {
     expect(find.byTooltip('Sinkronkan Google Calendar'), findsNothing);
     expect(env.google.serverAuthCodeCalls, 0);
 
-    await t.tap(find.text('Integrasi'));
+    await t.tap(find.text('Plugin'));
     await t.pumpAndSettle();
     expect(find.text('Halaman Integrasi'), findsOneWidget, reason: 'the link opens the Integrasi page');
     expect(env.server.calls, isNot(contains('POST /integrations/calendar/install')));
@@ -380,7 +390,7 @@ void main() {
     final env = await _pumpAgenda(t, connected: true);
 
     expect(find.byTooltip('Sinkronkan Google Calendar'), findsOneWidget);
-    expect(find.text('Integrasi'), findsNothing, reason: 'nothing to install when Calendar is working');
+    expect(find.text('Plugin'), findsNothing, reason: 'nothing to install when Calendar is working');
 
     env.server.syncPulledEvents = {
       'gcal_ev': {
@@ -399,29 +409,21 @@ void main() {
     expect(find.text('Tersinkron ke Google Calendar'), findsOneWidget);
   });
 
-  testWidgets('the month swipes to the next with a slide, and its title picks any month and year', (t) async {
-    await _pumpAgenda(t, size: const Size(360, 740));
-    expect(find.text('Desember 2026'), findsOneWidget);
+  testWidgets('the round box checks an event off, struck through, and saves it', (t) async {
+    final env = await _pumpAgenda(
+      t,
+      agenda: {
+        'ev1': {'title': 'Ngajar', 'start': '2026-12-01T09:00', 'end': '2026-12-01T10:00'},
+      },
+    );
 
-    // a swipe slides the next month in: halfway, both months are on screen
-    final g = await t.startGesture(t.getCenter(find.text('15')));
-    await g.moveBy(const Offset(-20, 0)); // past the drag slop
-    await t.pump();
-    await g.moveBy(const Offset(-130, 0));
-    await t.pump();
-    expect(find.text('31'), findsWidgets, reason: 'December still showing');
-    expect(find.text('Januari 2027'), findsNothing, reason: 'the title turns once the page settles');
-    expect(find.text('28'), findsAtLeastNWidgets(2), reason: 'January sliding in beside it');
-    await g.moveBy(const Offset(-60, 0));
-    await g.up();
+    final box = find.byType(Checkbox);
+    expect(t.widget<Checkbox>(box).value, isFalse);
+    await t.tap(box);
     await t.pumpAndSettle();
-    expect(find.text('Januari 2027'), findsOneWidget);
 
-    await t.tap(find.byTooltip('Bulan sebelumnya'));
-    await t.pumpAndSettle();
-    expect(find.text('Desember 2026'), findsOneWidget);
-
-    expect(t.takeException(), isNull);
+    expect(t.widget<Checkbox>(box).value, isTrue);
+    expect((env.server.agenda['ev1'] as Map)['done'], isTrue);
   });
 
   testWidgets('a computer window puts the week beside the day, with no overflow', (t) async {

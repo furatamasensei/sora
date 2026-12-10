@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sora/app/week_start_cubit.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/app/locale_cubit.dart';
@@ -79,6 +80,7 @@ Future<MockEngine> pump(
           BlocProvider<EngineCubit>.value(value: EngineCubit(engine)),
           BlocProvider<ThemeCubit>.value(value: ThemeCubit(read: () => null, write: (_) {})),
           BlocProvider<LocaleCubit>.value(value: LocaleCubit(read: () => null, write: (_) {})),
+          BlocProvider<WeekStartCubit>.value(value: WeekStartCubit(read: () => null, write: (_) {})),
         ],
         child: viaGo
             ? MaterialApp.router(

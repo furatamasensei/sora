@@ -249,7 +249,9 @@ class _DayCell extends StatelessWidget {
                 ),
               ),
               // the thumb spans the pill less a 4 px rim, so the pill's sides run straight down to it
-              Padding(
+              // a wide pill (a computer window) or large text: the circle shrinks to the height left
+              Flexible(
+                child: Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                 child: AspectRatio(
                   aspectRatio: 1,
@@ -265,6 +267,7 @@ class _DayCell extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
               ),
             ],
           ),
