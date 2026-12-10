@@ -51,7 +51,11 @@ class CalendarGrid extends StatefulWidget {
     required this.onChangeFocused,
     this.today,
     this.days,
+    this.busyOn,
   });
+
+  /// Whether a day has anything on it: its square is card gray, the others a fainter gray.
+  final bool Function(DateTime day)? busyOn;
 
   /// The day pager below, when there is one: the chosen day's glass follows its position as the finger moves.
   final PageController? days;
@@ -134,9 +138,30 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                   if (at < start) start = at;
                   _start = start;
                   final from = start.floor() - 1;
+                  final scheme = Theme.of(context).colorScheme;
+                  // the cards are drawn under the chosen day's square, which slides over them
+                  final card = scheme.surfaceContainerLow;
+                  final faint = card.withValues(alpha: card.a * 0.45);
                   return ClipRect(
                     child: Stack(
                       children: [
+                        for (var d = from; d <= from + 8; d++)
+                          Positioned(
+                            left: (d - start) * slot,
+                            width: slot,
+                            top: 0,
+                            bottom: 0,
+                            child: Center(
+                              child: Container(
+                                width: _cellWidth,
+                                height: _cellHeight,
+                                decoration: BoxDecoration(
+                                  color: widget.busyOn?.call(agendaPageDay(d)) ?? false ? card : faint,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
                         Positioned(
                           left: (at - start) * slot,
                           width: slot,

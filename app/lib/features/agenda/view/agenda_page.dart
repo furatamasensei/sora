@@ -122,6 +122,7 @@ class _AgendaView extends StatelessWidget {
               onChangeFocused: cubit.changeFocused,
               today: today,
               days: days,
+              busyOn: s.busyOn,
             ),
           ],
         );

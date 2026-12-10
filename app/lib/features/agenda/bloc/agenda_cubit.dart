@@ -14,6 +14,8 @@ import '../data/agenda_repository.dart';
 /// A one-shot note for the user; the page writes it in the user's language.
 enum AgendaMessage { saved, deleted, synced, saveFailed, deleteFailed, notConnected, connected, syncFailed, connectFailed }
 
+final _busyCache = Expando<Map<int, bool>>();
+
 class AgendaState extends Equatable {
   const AgendaState({
     this.status = LoadStatus.loading,
@@ -40,6 +42,10 @@ class AgendaState extends Equatable {
   final bool stale;
   final AgendaMessage? message;
   final int messageId;
+
+  /// Whether anything is on [day]. Cached per state: the week strip asks for nine days on every frame of a swipe.
+  bool busyOn(DateTime day) =>
+      (_busyCache[this] ??= <int, bool>{})[day.year * 10000 + day.month * 100 + day.day] ??= entriesFor(day).isNotEmpty;
 
   /// All Agenda events and dated to-do items (top-level + 1-level subtasks) occurring on [day],
   /// sorted all-day first, then chronological by start time, then by title.
