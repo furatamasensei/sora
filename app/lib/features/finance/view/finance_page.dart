@@ -22,6 +22,8 @@ import 'widgets/filter_sheet.dart';
 import 'widgets/debt_sheet.dart';
 import 'widgets/debts_tab.dart';
 import 'widgets/money.dart';
+import '../../todo/view/widgets/chip_row.dart';
+import '../../todo/view/widgets/info_chip.dart';
 import 'widgets/txn_detail_sheet.dart';
 import 'widgets/txn_sheet.dart';
 
@@ -634,22 +636,25 @@ class _Records extends StatelessWidget {
       itemBuilder: (_, i) {
         if (i < reading.length) {
           return Readable(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: t.colorScheme.surfaceContainerHighest,
-                child: const Icon(TablerIcons.receipt, size: 20),
+            child: Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: ListTile(
+                contentPadding: const EdgeInsetsDirectional.only(start: 1, end: 16),
+                horizontalTitleGap: 1,
+                leading: const SizedBox(width: 48, child: Icon(TablerIcons.receipt, size: 20)),
+                title: Shimmer(child: Text(context.l10n.financeReadingReceipt)),
               ),
-              title: Shimmer(child: Text(context.l10n.financeReadingReceipt)),
             ),
           );
         }
         final row = plan[i - reading.length];
         if (row.txn == null) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            // a day's label sits over its cards like a group's label on the To-do and Settings pages
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
             child: Row(
               children: [
-                Text(dayLabel(context, DateTime.parse(row.day!)), style: t.textTheme.labelLarge),
+                Text(dayLabel(context, DateTime.parse(row.day!)), style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
                 const Spacer(),
                 if (row.total > 0)
                   Text(
@@ -662,44 +667,37 @@ class _Records extends StatelessWidget {
         }
         final x = row.txn!;
         final id = ids[x];
+        // the To-do page's card: the category's icon where a task's check box sits, its details as chips
         return Readable(
-          child: ListTile(
-            onTap: id == null ? null : () => onOpen(id),
-            leading: CircleAvatar(
-              backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
-              child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
-            ),
-            title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              [
-                catLabel(context, x.cat),
-                if (x.method != null) methodLabel(context, x.method!),
-                if (x.amount == 0) context.l10n.financeIncomplete,
-              ].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (x.src == 'sora')
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(TablerIcons.microphone, size: 14, color: t.colorScheme.onSurfaceVariant),
-                  ),
-                if (x.src == 'struk')
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(TablerIcons.receipt, size: 14, color: t.colorScheme.onSurfaceVariant),
-                  ),
-                Text(
-                  '${x.income ? '+' : '-'}${context.money(x.amount)}',
-                  style: t.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: x.income ? incomeColor(t.brightness) : null,
-                  ),
+          child: Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              contentPadding: const EdgeInsetsDirectional.only(start: 1, end: 16),
+              horizontalTitleGap: 1,
+              onTap: id == null ? null : () => onOpen(id),
+              leading: SizedBox(width: 48, child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat))),
+              title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: ChipRow(
+                  children: [
+                    InfoChip(icon: catIcon(x.cat), text: catLabel(context, x.cat)),
+                    if (x.method != null) InfoChip(icon: TablerIcons.creditCard, text: methodLabel(context, x.method!)),
+                    if (x.src == 'sora') const InfoChip(icon: TablerIcons.microphone, text: 'Sora'),
+                    if (x.src == 'struk') InfoChip(icon: TablerIcons.receipt, text: context.l10n.financePhotoReceipt),
+                    if (x.amount == 0)
+                      InfoChip(icon: TablerIcons.alertCircle, text: context.l10n.financeIncomplete, color: t.colorScheme.error),
+                  ],
                 ),
-              ],
+              ),
+              trailing: Text(
+                '${x.income ? '+' : '-'}${context.money(x.amount)}',
+                style: t.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: x.income ? incomeColor(t.brightness) : null,
+                ),
+              ),
             ),
           ),
         );
