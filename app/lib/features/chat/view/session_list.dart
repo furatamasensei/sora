@@ -116,14 +116,15 @@ class _SessionListState extends State<SessionList> {
   }
 
   Future<void> _archive(SessionSummary s) async {
+    // the row leaves at once; a refusal brings the list back from the server
+    _paged.keepWhere((x) => x.id != s.id);
     final ok = await _repo.setArchived(s.id, true);
     if (!mounted) return;
     if (!ok) {
       toast(context, context.l10n.chatSessionActionFailed);
+      unawaited(_paged.refresh());
       return;
     }
-    // the row leaves this list without a second network round
-    _paged.keepWhere((x) => x.id != s.id);
     final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     m.showSnackBar(
       SnackBar(
@@ -151,14 +152,15 @@ class _SessionListState extends State<SessionList> {
     );
     if (!yes || !mounted) return;
     final chat = context.read<ChatCubit>();
+    _paged.keepWhere((x) => x.id != s.id);
     final ok = await _repo.delete(s.id);
     if (!mounted) return;
     if (!ok) {
       toast(context, context.l10n.chatSessionActionFailed);
+      unawaited(_paged.refresh());
       return;
     }
     if (chat.state.session == s.id) chat.newChat();
-    _paged.keepWhere((x) => x.id != s.id);
   }
 
   @override

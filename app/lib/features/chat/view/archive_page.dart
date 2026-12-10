@@ -59,9 +59,13 @@ class _ArchivePageState extends State<ArchivePage> {
     super.dispose();
   }
 
+  /// The row leaves at once; a refusal brings the list back from the server.
   Future<void> _restore(SessionSummary s) async {
+    _paged.keepWhere((x) => x.id != s.id);
     final ok = await _repo.setArchived(s.id, false);
-    if (mounted && ok) _paged.keepWhere((x) => x.id != s.id);
+    if (!mounted || ok) return;
+    toast(context, context.l10n.chatSessionActionFailed);
+    unawaited(_paged.refresh());
   }
 
   Future<void> _delete(SessionSummary s) async {
@@ -75,14 +79,15 @@ class _ArchivePageState extends State<ArchivePage> {
     );
     if (!yes || !mounted) return;
     final chat = context.read<ChatCubit>();
+    _paged.keepWhere((x) => x.id != s.id);
     final ok = await _repo.delete(s.id);
     if (!mounted) return;
     if (!ok) {
       toast(context, context.l10n.chatSessionActionFailed);
+      unawaited(_paged.refresh());
       return;
     }
     if (chat.state.session == s.id) chat.newChat();
-    _paged.keepWhere((x) => x.id != s.id);
   }
 
   void _open(SessionSummary s) {
