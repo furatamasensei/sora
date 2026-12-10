@@ -36,8 +36,9 @@ DateTime agendaPageDay(int page) {
 /// The row of day cells, as tall at any text size.
 const _rowHeight = 56.0;
 
-/// A day's square, holding its weekday and its date: the square, the ripple and the tap area share it.
-const _cellWidth = 42.0;
+/// A day's square fills its seventh of the strip less this gap, holding its weekday and its date: the square, the
+/// ripple and the tap area share it.
+const _gap = 4.0;
 const _cellHeight = 52.0;
 
 /// A strip of seven days that scrolls a day at a time: the agenda is about this week, so it has no month title, view or
@@ -147,13 +148,13 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                       children: [
                         for (var d = from; d <= from + 8; d++)
                           Positioned(
-                            left: (d - start) * slot,
-                            width: slot,
+                            left: (d - start) * slot + _gap / 2,
+                            width: slot - _gap,
                             top: 0,
                             bottom: 0,
                             child: Center(
                               child: Container(
-                                width: _cellWidth,
+                                width: double.infinity,
                                 height: _cellHeight,
                                 decoration: BoxDecoration(
                                   color: widget.busyOn?.call(agendaPageDay(d)) ?? false ? card : faint,
@@ -163,16 +164,16 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                             ),
                           ),
                         Positioned(
-                          left: (at - start) * slot,
-                          width: slot,
+                          left: (at - start) * slot + _gap / 2,
+                          width: slot - _gap,
                           top: 0,
                           bottom: 0,
                           child: const Center(child: _Glass()),
                         ),
                         for (var d = from; d <= from + 8; d++)
                           Positioned(
-                            left: (d - start) * slot,
-                            width: slot,
+                            left: (d - start) * slot + _gap / 2,
+                            width: slot - _gap,
                             top: 0,
                             bottom: 0,
                             child: _DayCell(
@@ -224,7 +225,7 @@ class _DayCell extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: SizedBox(
-          width: _cellWidth,
+          width: double.infinity,
           height: _cellHeight,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -257,7 +258,7 @@ class _Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: _cellWidth,
+    width: double.infinity,
     height: _cellHeight,
     decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(12)),
   );
