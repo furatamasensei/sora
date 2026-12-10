@@ -90,8 +90,6 @@ class _AgendaView extends StatelessWidget {
 
   final DateTime Function() clock;
 
-  bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
-
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -106,7 +104,6 @@ class _AgendaView extends StatelessWidget {
       builder: (context, s) {
         final now = clock();
         final today = DateTime(now.year, now.month, now.day);
-        final showTodayBtn = !_sameDay(s.selectedDate, today);
         // a computer's window shows the week beside the day, a phone stacks them
         final expanded = WindowSize.of(context) == WindowSize.expanded;
 
@@ -148,11 +145,26 @@ class _AgendaView extends StatelessWidget {
             appBar: FadeAppBar(
               title: Text(l10n.agendaTitle),
               actions: [
-                if (showTodayBtn)
-                  TextButton(
-                    onPressed: cubit.jumpToday,
-                    child: Text(l10n.agendaToday),
-                  ),
+                // follows the finger like the strip: it fades and grows in as the days slide away from today
+                AnimatedBuilder(
+                  animation: days,
+                  builder: (context, child) {
+                    final page = days.hasClients && days.position.hasContentDimensions
+                        ? days.page!
+                        : agendaDayPage(s.selectedDate).toDouble();
+                    final v = Curves.easeOut.transform((page - agendaDayPage(today)).abs().clamp(0.0, 1.0));
+                    return IgnorePointer(
+                      ignoring: v < 0.5,
+                      child: ClipRect(
+                        child: Align(
+                          widthFactor: v,
+                          child: Opacity(opacity: v, child: Transform.scale(scale: 0.8 + 0.2 * v, child: child)),
+                        ),
+                      ),
+                    );
+                  },
+                  child: TextButton(onPressed: cubit.jumpToday, child: Text(l10n.agendaToday)),
+                ),
                 // syncing only exists once Calendar is installed (Integrasi); no nudge anywhere else
                 if (s.connected)
                   IconButton(
