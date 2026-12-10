@@ -1,8 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
-import '../../../../l10n/l10n.dart';
 
 /// The current language, for intl's month, weekday and date names.
 String _locale(BuildContext context) => Localizations.localeOf(context).toLanguageTag();
@@ -12,8 +10,6 @@ String _locale(BuildContext context) => Localizations.localeOf(context).toLangua
 final _formats = <(String, String), DateFormat>{};
 DateFormat _format(String pattern, String locale) => _formats[(pattern, locale)] ??= DateFormat(pattern, locale);
 
-/// Month and year as the language writes them, e.g. "Desember 2026".
-String agendaMonthYearLabel(BuildContext context, DateTime d) => _format(DateFormat.YEAR_MONTH, _locale(context)).format(d);
 
 /// Weekday and short date as the language writes them, e.g. "Rabu, 2 Des 2026".
 String agendaFullDateLabel(BuildContext context, DateTime d) => _format('EEEE, d MMM y', _locale(context)).format(d);
@@ -28,7 +24,7 @@ String agendaTimeLabel(int hour, int minute) =>
 /// The row of day cells, as tall at any text size.
 const _rowHeight = 48.0;
 
-/// A one-week strip, swiped week by week: the agenda is about this week, so there is no month view or picker.
+/// A one-week strip, swiped week by week: the agenda is about this week, so it has no month title, view or picker.
 class CalendarGrid extends StatefulWidget {
   const CalendarGrid({
     super.key,
@@ -103,9 +99,6 @@ class _CalendarGridState extends State<CalendarGrid> {
     super.dispose();
   }
 
-  void _step(int delta) =>
-      _pages!.animateToPage(_pageOf(widget.focusedDate) + delta, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
-
   void _turned(int page) {
     if (page == _pageOf(widget.focusedDate)) return;
     widget.onChangeFocused(_dateOf(page));
@@ -120,32 +113,14 @@ class _CalendarGridState extends State<CalendarGrid> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final scheme = t.colorScheme;
-    final l10n = context.l10n;
     final locale = _locale(context);
     final now = widget.today ?? DateTime.now();
     final todayDay = DateTime(now.year, now.month, now.day);
-    final prevTip = l10n.agendaPrevWeek;
-    final nextTip = l10n.agendaNextWeek;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       child: Column(
         children: [
-          Row(
-            children: [
-              IconButton(tooltip: prevTip, icon: const Icon(TablerIcons.chevronLeft, size: 20), onPressed: () => _step(-1)),
-              Expanded(
-                child: Text(
-                  agendaMonthYearLabel(context, widget.focusedDate),
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                ),
-              ),
-              IconButton(tooltip: nextTip, icon: const Icon(TablerIcons.chevronRight, size: 20), onPressed: () => _step(1)),
-            ],
-          ),
-          const SizedBox(height: 4),
           Row(
             children: [
               for (var i = 0; i < 7; i++)

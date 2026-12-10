@@ -660,14 +660,6 @@
   "@agendaConnect": {
     "description": "Banner button that links Google Calendar"
   },
-  "agendaPrevWeek": "Previous week",
-  "@agendaPrevWeek": {
-    "description": "Calendar arrow tooltip in the week strip"
-  },
-  "agendaNextWeek": "Next week",
-  "@agendaNextWeek": {
-    "description": "Calendar arrow tooltip in the week strip"
-  },
   "agendaAllDay": "All day",
   "@agendaAllDay": {
     "description": "An all-day event, in the day list and the event form"
