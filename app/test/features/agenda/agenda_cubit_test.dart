@@ -548,6 +548,38 @@ void main() {
       await c.close();
     });
 
+    test('a check-off does not flash back while the repository re-reads the old list before saving', () async {
+      final todoChanges = StreamController<void>.broadcast();
+      when(() => todoRepo.changes).thenAnswer((_) => todoChanges.stream);
+      final c = buildCubit();
+      await c.load();
+      final saving = Completer<List<TodoItem>?>();
+      when(() => todoRepo.update(any(), any())).thenAnswer((_) => saving.future);
+      final shown = <bool>[];
+      final sub = c.stream.listen((s) => shown.add(s.todos['_inbox']!.single.done));
+
+      final toggled = c.toggleTodo('_inbox', const ['Bayar listrik']);
+      // the repository's fetch before its save: memory still has the box open
+      when(() => todoRepo.snapshot).thenReturn((
+        lists: {
+          '_inbox': [todoTimed],
+          'kerja': [parentWithSub],
+        },
+        order: const <String>[],
+        tags: const <String, String>{},
+        meta: const <String, TodoMeta>{},
+      ));
+      todoChanges.add(null);
+      await pumpEventQueue();
+      saving.complete([todoTimed.copyWith(done: true)]);
+      expect(await toggled, isTrue);
+
+      expect(shown, everyElement(isTrue));
+      await sub.cancel();
+      await c.close();
+      await todoChanges.close();
+    });
+
     test('syncNow handles success (refreshing todos if notesUpdated) and 409 notConnected', () async {
       final c = buildCubit();
       await c.load();

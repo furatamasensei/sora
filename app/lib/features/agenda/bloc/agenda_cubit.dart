@@ -184,7 +184,8 @@ class AgendaCubit extends Cubit<AgendaState> {
     emit(
       state.copyWith(
         events: events ?? state.events,
-        todos: todos ?? state.todos,
+        // a check-off in flight: the repository's re-read before its save still has the old box (it flashed)
+        todos: _todoWrites > 0 ? state.todos : todos ?? state.todos,
         connected: connected ?? state.connected,
         status: events != null || todos != null ? LoadStatus.ready : state.status,
         stale: false,
@@ -225,6 +226,9 @@ class AgendaCubit extends Cubit<AgendaState> {
   late final StreamSubscription<void>? _todoSub;
   late final StreamSubscription<void>? _calendarSub;
   int _seq = 0;
+
+  /// Check-offs sent and not yet answered.
+  int _todoWrites = 0;
 
   List<AgendaDisplayItem> entriesFor(DateTime day) => state.entriesFor(day);
   ({bool hasEvent, bool hasTodo}) markersFor(DateTime day) => state.markersFor(day);
@@ -398,7 +402,13 @@ class AgendaCubit extends Cubit<AgendaState> {
     final optimistic = _toggleAt(prevList, path);
     emit(state.copyWith(todos: {...state.todos, listName: optimistic}));
 
-    final saved = await _todo.update(listName, (items) => _toggleAt(items, path));
+    _todoWrites++;
+    final List<TodoItem>? saved;
+    try {
+      saved = await _todo.update(listName, (items) => _toggleAt(items, path));
+    } finally {
+      _todoWrites--;
+    }
     if (isClosed) return saved != null;
 
     if (saved == null) {

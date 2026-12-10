@@ -25,13 +25,6 @@ class AgendaEntryTile extends StatelessWidget {
     final scheme = t.colorScheme;
     final timeText = item.allDay ? context.l10n.agendaAllDay : item.timeLabel;
 
-    final syncBadge = item.isSyncedToGoogle
-        ? Tooltip(
-            message: context.l10n.agendaSynced,
-            child: Icon(TablerIcons.brandGoogle, size: 15, color: scheme.primary),
-          )
-        : null;
-
     if (item.isTodo) {
       final rawList = item.listName ?? '';
       final listLabel = rawList == inboxList || rawList.isEmpty ? context.l10n.agendaMainTodoList : rawList;
@@ -72,7 +65,6 @@ class AgendaEntryTile extends StatelessWidget {
               ],
             ),
           ),
-          trailing: syncBadge,
           onTap: onToggleTodo ?? onTap,
         ),
       );
@@ -104,7 +96,6 @@ class AgendaEntryTile extends StatelessWidget {
             style: t.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
-        trailing: syncBadge,
         onTap: onTap,
       ),
     );
