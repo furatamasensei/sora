@@ -181,9 +181,7 @@ class _DayCell extends StatelessWidget {
     final scheme = t.colorScheme;
 
     final Color textColor;
-    if (isSelected) {
-      textColor = scheme.onPrimary;
-    } else if (isToday) {
+    if (isSelected || isToday) {
       textColor = scheme.primary;
     } else {
       textColor = scheme.onSurface;
@@ -197,20 +195,35 @@ class _DayCell extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 30,
-              height: 30,
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 36,
+              height: 36,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected ? scheme.primary : null,
-                border: isToday && !isSelected ? Border.all(color: scheme.primary, width: 1.5) : null,
-              ),
+              // the chosen day sits on a pane of liquid glass: a primary tint brighter at the top, a sheen and a light rim
+              decoration: isSelected
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color.alphaBlend(Colors.white.withValues(alpha: 0.10), scheme.primary.withValues(alpha: 0.24)),
+                          scheme.primary.withValues(alpha: 0.08),
+                        ],
+                      ),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+                      boxShadow: [BoxShadow(color: scheme.primary.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 4))],
+                    )
+                  : BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: isToday ? Border.all(color: scheme.primary.withValues(alpha: 0.5)) : null,
+                    ),
               child: Text(
                 '${day.day}',
                 style: t.textTheme.bodyMedium?.copyWith(
                   color: textColor,
-                  fontWeight: isSelected || isToday ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: isSelected ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
             ),
