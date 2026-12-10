@@ -34,12 +34,12 @@ DateTime agendaPageDay(int page) {
 }
 
 /// The row of day cells, as tall at any text size.
-const _rowHeight = 56.0;
+const _rowHeight = 68.0;
 
 /// A day's square fills its seventh of the strip less this gap, holding its weekday and its date: the square, the
 /// ripple and the tap area share it.
 const _gap = 4.0;
-const _cellHeight = 52.0;
+const _cellHeight = 64.0;
 
 /// A strip of seven days that scrolls a day at a time: the agenda is about this week, so it has no month title, view or
 /// picker.
@@ -158,7 +158,7 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                                 height: _cellHeight,
                                 decoration: BoxDecoration(
                                   color: widget.busyOn?.call(agendaPageDay(d)) ?? false ? card : faint,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(999),
                                 ),
                               ),
                             ),
@@ -222,7 +222,7 @@ class _DayCell extends StatelessWidget {
     // the ripple is the square's size and shape, drawn where the square would sit
     return Center(
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: SizedBox(
           width: double.infinity,
@@ -260,6 +260,6 @@ class _Glass extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     height: _cellHeight,
-    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(12)),
+    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(999)),
   );
 }
