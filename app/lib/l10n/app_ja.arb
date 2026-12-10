@@ -1123,5 +1123,7 @@
   "cameraOpenSettings": "設定を開く",
   "cameraRetry": "もう一度",
   "cameraHint": "カメラに映っていることを聞く…",
-  "agendaSync": "同期"
+  "agendaSync": "同期",
+  "settingsWeekStart": "週の始まり",
+  "settingsWeekStartAuto": "自動"
 }

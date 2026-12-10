@@ -5131,5 +5131,13 @@
   "agendaSync": "Sync",
   "@agendaSync": {
     "description": "Agenda app bar button that syncs Google Calendar"
+  },
+  "settingsWeekStart": "First day of the week",
+  "settingsWeekStartAuto": "Auto",
+  "@settingsWeekStart": {
+    "description": "Settings row: which day the agenda week strip starts on"
+  },
+  "@settingsWeekStartAuto": {
+    "description": "Week start option: follow the app language's convention"
   }
 }

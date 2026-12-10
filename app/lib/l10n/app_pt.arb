@@ -1123,5 +1123,7 @@
   "cameraOpenSettings": "Abrir configurações",
   "cameraRetry": "Tentar novamente",
   "cameraHint": "Pergunte sobre o que está na câmera…",
-  "agendaSync": "Sincronizar"
+  "agendaSync": "Sincronizar",
+  "settingsWeekStart": "Primeiro dia da semana",
+  "settingsWeekStartAuto": "Automático"
 }

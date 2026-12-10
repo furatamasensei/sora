@@ -1123,5 +1123,7 @@
   "cameraOpenSettings": "Buka Pengaturan",
   "cameraRetry": "Coba lagi",
   "cameraHint": "Tanya soal yang ada di kamera…",
-  "agendaSync": "Sinkron"
+  "agendaSync": "Sinkron",
+  "settingsWeekStart": "Hari pertama dalam minggu",
+  "settingsWeekStartAuto": "Otomatis"
 }

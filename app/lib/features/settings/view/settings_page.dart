@@ -5,6 +5,7 @@ import 'dart:async';
 import '../../../core/platform.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../app/app_cubit.dart';
 import '../../../app/locale_cubit.dart';
 import '../../../app/theme_cubit.dart';
+import '../../../app/week_start_cubit.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../core/widgets/language_picker.dart';
 import '../../../core/widgets/readable.dart';
@@ -191,7 +193,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
                 if (isAndroid) const _RemindersCard(),
-                GroupCard(children: const [_ThemeRow(), LanguageRow()]),
+                GroupCard(children: const [_ThemeRow(), LanguageRow(), _WeekStartRow()]),
                 GroupCard(
                   children: [
                     SwitchListTile(
@@ -264,6 +266,35 @@ class _SettingsPageState extends State<SettingsPage> {
 }
 
 /// Light, dark or the system's.
+/// The agenda strip's first day: the language's own, or Sunday, Monday or Saturday.
+class _WeekStartRow extends StatelessWidget {
+  const _WeekStartRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final day = context.watch<WeekStartCubit>().state;
+    // short day names in the app's language, from a week that starts on Sunday 6 Dec 2026
+    String name(int d) => DateFormat.E(Localizations.localeOf(context).toString()).format(DateTime(2026, 12, 6 + d));
+    return ListTile(
+      leading: const Icon(TablerIcons.calendarWeek),
+      title: Text(context.l10n.settingsWeekStart),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: SegmentedButton<int>(
+          showSelectedIcon: false,
+          expandedInsets: EdgeInsets.zero,
+          segments: [
+            ButtonSegment(value: -1, label: Text(context.l10n.settingsWeekStartAuto)),
+            for (final d in const [0, 1, 6]) ButtonSegment(value: d, label: Text(name(d))),
+          ],
+          selected: {day ?? -1},
+          onSelectionChanged: (s) => context.read<WeekStartCubit>().set(s.first < 0 ? null : s.first),
+        ),
+      ),
+    );
+  }
+}
+
 class _ThemeRow extends StatelessWidget {
   const _ThemeRow();
 

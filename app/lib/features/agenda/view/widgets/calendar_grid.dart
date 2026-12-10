@@ -1,5 +1,8 @@
 import 'package:intl/intl.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../../app/week_start_cubit.dart';
 
 
 /// The current language, for intl's month, weekday and date names.
@@ -86,7 +89,8 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
 
   /// The first day of the week holding [d], in the order the language and region put first.
   double _weekStart(DateTime d) =>
-      (agendaDayPage(d) - _offset(d, MaterialLocalizations.of(context).firstDayOfWeekIndex)).toDouble();
+      (agendaDayPage(d) - _offset(d, context.read<WeekStartCubit>().state ?? MaterialLocalizations.of(context).firstDayOfWeekIndex))
+          .toDouble();
 
   @override
   void dispose() {

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../app/week_start_cubit.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
 import '../../../core/widgets/keyboard_inset.dart';
@@ -111,6 +112,8 @@ class _AgendaView extends StatelessWidget {
           children: [
             if (!s.connected) const _IntegrationsLink(),
             CalendarGrid(
+              // a new first day lays the strip out afresh
+              key: ValueKey(context.watch<WeekStartCubit>().state),
               focusedDate: s.focusedDate,
               selectedDate: s.selectedDate,
               onSelectDate: cubit.selectDate,
