@@ -106,6 +106,9 @@ void main() {
     await show(t, const FinData(), demo: true);
     t.view.physicalSize = const Size(400, 6000);
     await t.pumpAndSettle();
+    expect(find.text('Saldo berjalan'), findsNothing, reason: 'the less-used cards wait behind one button');
+    await t.tap(find.text('Detail lainnya'));
+    await t.pumpAndSettle();
     for (final title in [
       'Insight',
       'Arus kas',

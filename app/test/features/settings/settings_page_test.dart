@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sora/app/week_start_cubit.dart';
 import 'package:sora/app/app_cubit.dart';
 import 'package:sora/app/flutter_material.dart';
 import 'package:sora/app/locale_cubit.dart';
@@ -14,6 +15,7 @@ import 'package:sora/features/assistant/engine/engine.dart';
 import 'package:sora/features/auth/data/profile.dart';
 import 'package:sora/features/memory/data/memory_repository.dart';
 import 'package:sora/features/settings/view/settings_page.dart';
+import 'package:sora/features/settings/view/voice_page.dart';
 import 'package:sora/features/subscription/data/subscription_repository.dart';
 import 'package:sora/ui/voice/voice_ring.dart';
 
@@ -78,6 +80,7 @@ Future<MockEngine> pump(
           BlocProvider<EngineCubit>.value(value: EngineCubit(engine)),
           BlocProvider<ThemeCubit>.value(value: ThemeCubit(read: () => null, write: (_) {})),
           BlocProvider<LocaleCubit>.value(value: LocaleCubit(read: () => null, write: (_) {})),
+          BlocProvider<WeekStartCubit>.value(value: WeekStartCubit(read: () => null, write: (_) {})),
         ],
         child: viaGo
             ? MaterialApp.router(
@@ -90,6 +93,7 @@ Future<MockEngine> pump(
                   routes: [
                     GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('Beranda'))),
                     GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
+                    GoRoute(path: '/voice', builder: (_, _) => const VoicePage()),
                   ],
                 ),
               )
@@ -164,8 +168,12 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('a wide window opens settings with go: recording the voice starts enrolling and returns home', (t) async {
+  testWidgets('the owner\'s voice has its own page: recording starts enrolling and returns home', (t) async {
     final engine = await pump(t, size: const Size(1280, 800), viaGo: true, view: _view());
+    expect(find.text('Rekam suara'), findsNothing, reason: 'the actions live on the voice page');
+    await t.tap(find.text('Suara pemilik'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Sora mengenali suaramu'), findsOneWidget);
     await t.tap(find.text('Rekam suara'));
     await t.pumpAndSettle();
     verify(() => engine.startEnroll()).called(1);

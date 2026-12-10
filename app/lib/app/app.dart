@@ -22,6 +22,7 @@ import 'services.dart';
 import 'theme.dart';
 import 'locale_cubit.dart';
 import 'theme_cubit.dart';
+import 'week_start_cubit.dart';
 
 /// The app: services and cubits at the top of the tree, the router below them.
 class SoraApp extends StatefulWidget {
@@ -147,6 +148,7 @@ class _SoraAppState extends State<SoraApp> {
         BlocProvider.value(value: _engine),
         BlocProvider(create: (_) => ThemeCubit()),
         BlocProvider(create: (_) => LocaleCubit()),
+        BlocProvider(create: (_) => WeekStartCubit()),
       ],
       // Rust says the session was refused (an AI call got a 401): renew it, else sign in again
       child: BlocListener<EngineCubit, EngineState>(

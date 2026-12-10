@@ -1,4 +1,4 @@
-// The Library, in two tabs: the decks Sora composed (Presentasi, first) and the pictures it drew (Gambar), each a
+// The Library, in two tabs: the pictures Sora drew (Gambar, first) and the decks it composed (Presentasi), each a
 // two-column grid, newest first and paged as it scrolls. A tap opens the deck's viewer or the picture whole.
 import 'dart:async';
 import 'dart:typed_data';
@@ -97,12 +97,12 @@ class _LibraryPageState extends State<LibraryPage> {
           title: Text(l.shellPageLibrary),
           bottom: TabBar(
             tabs: [
-              Tab(text: l.libraryTabPresentasi),
               Tab(text: l.libraryTabPictures),
+              Tab(text: l.libraryTabPresentasi),
             ],
           ),
         ),
-        body: TabBarView(children: [_decksTab(), _picturesTab()]),
+        body: TabBarView(children: [_picturesTab(), _decksTab()]),
       ),
     );
   }

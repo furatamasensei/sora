@@ -5,6 +5,7 @@ import 'dart:async';
 import '../../../core/platform.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../app/app_cubit.dart';
 import '../../../app/locale_cubit.dart';
 import '../../../app/theme_cubit.dart';
+import '../../../app/week_start_cubit.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../core/widgets/language_picker.dart';
 import '../../../core/widgets/readable.dart';
@@ -24,6 +26,7 @@ import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../memory/data/memory_repository.dart';
 import '../../assistant/engine/assistant_role.dart';
+import '../../assistant/engine/sora_view.dart';
 import '../../subscription/view/plan_avatar.dart';
 import '../../subscription/view/plan_row.dart';
 import '../../subscription/view/usage_row.dart';
@@ -62,6 +65,11 @@ class _SettingsPageState extends State<SettingsPage> {
     await (await SharedPreferences.getInstance()).setBool(_devKey, on);
   }
 
+  /// What this page reads from the engine; the log only while it is on screen (Developer tools in a debug build).
+  Object? _shown(SoraView? v) => v == null
+      ? null
+      : (v.hasTts, v.speak, v.handsFree, v.voice, v.enrollStep, v.aiMissing.isEmpty, v.aiHint, v.providers, _dev && kDebugMode ? v.log.length : 0);
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -69,6 +77,9 @@ class _SettingsPageState extends State<SettingsPage> {
     return Scaffold(
       appBar: FadeAppBar(title: Text(context.l10n.settingsTitle)),
       body: BlocBuilder<EngineCubit, EngineState>(
+        // the engine publishes many times a second (listening, levels, log): rebuilding the whole list on each one
+        // fought the owner's scroll, so only what this page shows rebuilds it
+        buildWhen: (a, b) => _shown(a.view) != _shown(b.view),
         builder: (context, st) {
           final engine = context.read<EngineCubit>().engine;
           final v = st.view;
@@ -117,8 +128,6 @@ class _SettingsPageState extends State<SettingsPage> {
                           engine.setHandsFree(on);
                         },
                       ),
-                    if (v != null && v.wake.isNotEmpty)
-                      ListTile(leading: const Icon(TablerIcons.microphone), title: Text(context.l10n.settingsWakeWord), subtitle: Text(v.wake)),
                   ],
                 ),
                 if (v != null)
@@ -126,27 +135,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     children: [
                       ListTile(
                         leading: const Icon(TablerIcons.userCheck),
-                        title: Text(v.voice < 0 ? context.l10n.settingsVoiceMissing : context.l10n.settingsVoiceRecorded),
-                        subtitle: Text(v.voice < 0 ? context.l10n.settingsVoiceMissingWhy : context.l10n.settingsVoiceRecordedWhy),
+                        title: Text(context.l10n.settingsGroupOwnerVoice),
+                        subtitle: Text(v.voice < 0 ? context.l10n.settingsVoiceMissing : context.l10n.settingsVoiceRecorded),
+                        trailing: const Icon(TablerIcons.chevronRight),
+                        onTap: () => context.push('/voice'),
                       ),
-                      ListTile(
-                        leading: const Icon(TablerIcons.recordMail),
-                        title: Text(v.voice < 0 ? context.l10n.settingsVoiceRecord : context.l10n.settingsVoiceRerecord),
-                        enabled: v.enrollStep == 0 && v.aiMissing.isEmpty,
-                        onTap: () async {
-                          // recording needs the mic: asked for now, not before
-                          if (!await engine.ensureMic() || !context.mounted) return;
-                          // back to home, where the setup page takes over
-                          engine.startEnroll();
-                          context.canPop() ? context.pop() : context.go('/');
-                        },
-                      ),
-                      if (v.voice >= 0)
-                        ListTile(
-                          leading: Icon(TablerIcons.trash, color: t.colorScheme.error),
-                          title: Text(context.l10n.settingsVoiceForget, style: TextStyle(color: t.colorScheme.error)),
-                          onTap: () => _forget(context, engine.forgetVoice),
-                        ),
                     ],
                   ),
                 GroupCard(
@@ -200,7 +193,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
                 if (isAndroid) const _RemindersCard(),
-                GroupCard(children: const [_ThemeRow(), LanguageRow()]),
+                GroupCard(children: const [_ThemeRow(), LanguageRow(), _WeekStartRow()]),
                 GroupCard(
                   children: [
                     SwitchListTile(
@@ -270,28 +263,38 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
-
-  /// Forgetting the voice restarts the mandatory setup on the home page: asked first.
-  static Future<void> _forget(BuildContext context, VoidCallback forget) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(c.l10n.settingsForgetTitle),
-        content: Text(c.l10n.settingsForgetBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(c.l10n.settingsCancel)),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(c.l10n.settingsForgetConfirm)),
-        ],
-      ),
-    );
-    if (ok == true && context.mounted) {
-      forget();
-      context.canPop() ? context.pop() : context.go('/');
-    }
-  }
 }
 
 /// Light, dark or the system's.
+/// The agenda strip's first day: the language's own, or Sunday, Monday or Saturday.
+class _WeekStartRow extends StatelessWidget {
+  const _WeekStartRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final day = context.watch<WeekStartCubit>().state;
+    // short day names in the app's language, from a week that starts on Sunday 6 Dec 2026
+    String name(int d) => DateFormat.E(Localizations.localeOf(context).toString()).format(DateTime(2026, 12, 6 + d));
+    return ListTile(
+      leading: const Icon(TablerIcons.calendarWeek),
+      title: Text(context.l10n.settingsWeekStart),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: SegmentedButton<int>(
+          showSelectedIcon: false,
+          expandedInsets: EdgeInsets.zero,
+          segments: [
+            ButtonSegment(value: -1, label: Text(context.l10n.settingsWeekStartAuto)),
+            for (final d in const [0, 1, 6]) ButtonSegment(value: d, label: Text(name(d))),
+          ],
+          selected: {day ?? -1},
+          onSelectionChanged: (s) => context.read<WeekStartCubit>().set(s.first < 0 ? null : s.first),
+        ),
+      ),
+    );
+  }
+}
+
 class _ThemeRow extends StatelessWidget {
   const _ThemeRow();
 
@@ -423,7 +426,7 @@ class _RemindersCardState extends State<_RemindersCard> {
           leading: const Icon(TablerIcons.sunrise),
           title: Text(l.settingsNotifyMorning),
           subtitle: Text(l.settingsNotifyMorningSubtitle),
-          trailing: Text(NotificationPrefs.morning.format(context)),
+          trailing: Text(NotificationPrefs.morning.format(context), style: Theme.of(context).textTheme.bodyLarge),
           onTap: _pickMorning,
         ),
         SwitchListTile(

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
@@ -102,6 +104,33 @@ const alarmSpec = {
 };
 
 void main() {
+  test('stop ends a turn the server is still working on, and the next one goes', () async {
+    final server = _HangingServer();
+    final chat = ServerChat(
+      api: ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: server),
+    );
+    final events = <ChatEvent>[];
+    final sub = chat.events.listen(events.add);
+
+    chat.send('tambah meeting');
+    await _until(() => events.any((e) => e.kind == 'part'));
+    chat.stop();
+    await _until(() => server.cancelled);
+
+    expect(events.map((e) => e.kind), ['user', 'start', 'part', 'stopped']);
+    expect(events.last.text, 'Sebentar…');
+    expect(events.last.id, events[1].id);
+
+    chat.stop(); // a second press does nothing
+    server.next = 'data: {"kind":"done","id":1,"text":"Hai!"}\n\n';
+    chat.send('halo');
+    await _until(() => events.any((e) => e.kind == 'done'));
+    await sub.cancel();
+    final turns = server.bodies.where((b) => b['text'] == 'halo').toList();
+    expect(turns.single['history'], isEmpty, reason: 'a stopped reply is not part of the talk');
+    expect(events.where((e) => e.kind == 'stopped'), hasLength(1));
+  });
+
   test(
     'a turn shows the page its own reply: start, activity, part, done',
     () async {
@@ -450,4 +479,31 @@ Future<void> _until(bool Function() done) async {
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
   fail('gave up waiting');
+}
+
+/// Streams one part of the first turn and then nothing, until the request is cancelled; later turns answer [next].
+class _HangingServer implements HttpClientAdapter {
+  bool cancelled = false;
+  String next = '';
+  final bodies = <Map>[];
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? input, Future<void>? cancel) async {
+    final text = input == null ? '' : await utf8.decodeStream(input);
+    if (text.isNotEmpty) bodies.add(jsonDecode(text) as Map);
+    final headers = {
+      Headers.contentTypeHeader: ['text/event-stream'],
+    };
+    if (o.path != '/chat' || bodies.length > 1) return ResponseBody.fromString(o.path == '/chat' ? next : '', 200, headers: headers);
+    final out = StreamController<Uint8List>();
+    out.add(utf8.encode('data: {"kind":"part","id":1,"text":"Sebentar…"}\n\n'));
+    unawaited(cancel?.then((_) {
+      cancelled = true;
+      out.close();
+    }));
+    return ResponseBody(out.stream, 200, headers: headers);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

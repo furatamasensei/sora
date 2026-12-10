@@ -4,18 +4,9 @@
   "@languageTitle": {
     "description": "Settings row and sheet title for choosing the app's language"
   },
-  "languageDevice": "Phone's language",
+  "languageDevice": "System language",
   "@languageDevice": {
     "description": "Language option: follow the device's language (on a computer it is the same key)"
-  },
-  "languageDeviceSubtitle": "Now: {language}",
-  "@languageDeviceSubtitle": {
-    "description": "Under the device option: which language the device uses now",
-    "placeholders": {
-      "language": {
-        "type": "String"
-      }
-    }
   },
   "errorOffline": "You're offline. Check your connection and try again.",
   "@errorOffline": {
@@ -624,14 +615,6 @@
   "@agendaToday": {
     "description": "Agenda app bar button that jumps back to today"
   },
-  "agendaViewWeek": "Week view",
-  "@agendaViewWeek": {
-    "description": "Calendar view toggle tooltip: switch to the week strip"
-  },
-  "agendaViewMonth": "Month view",
-  "@agendaViewMonth": {
-    "description": "Calendar view toggle tooltip: switch to the month grid"
-  },
   "agendaSyncTooltip": "Sync Google Calendar",
   "@agendaSyncTooltip": {
     "description": "App bar button tooltip: sync with Google Calendar"
@@ -647,15 +630,6 @@
   "agendaAdd": "Add event",
   "@agendaAdd": {
     "description": "Floating button tooltip: create an event"
-  },
-  "agendaCount": "{count, plural, =1{1 event} other{{count} events}}",
-  "@agendaCount": {
-    "description": "How many events and dated to-dos the selected day has",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "agendaEmptyTitle": "Nothing on the agenda today",
   "@agendaEmptyTitle": {
@@ -676,26 +650,6 @@
   "agendaConnect": "Connect",
   "@agendaConnect": {
     "description": "Banner button that links Google Calendar"
-  },
-  "agendaPrevMonth": "Previous month",
-  "@agendaPrevMonth": {
-    "description": "Calendar arrow tooltip in the month grid"
-  },
-  "agendaNextMonth": "Next month",
-  "@agendaNextMonth": {
-    "description": "Calendar arrow tooltip in the month grid"
-  },
-  "agendaPickMonth": "Choose month and year",
-  "@agendaPickMonth": {
-    "description": "Tooltip of the calendar's month title, which opens a month and year picker"
-  },
-  "agendaPrevWeek": "Previous week",
-  "@agendaPrevWeek": {
-    "description": "Calendar arrow tooltip in the week strip"
-  },
-  "agendaNextWeek": "Next week",
-  "@agendaNextWeek": {
-    "description": "Calendar arrow tooltip in the week strip"
   },
   "agendaAllDay": "All day",
   "@agendaAllDay": {
@@ -1643,6 +1597,14 @@
   "@financeInsight": {
     "description": "Dashboard card title: patterns found in the records"
   },
+  "financeMoreDetails": "More details",
+  "@financeMoreDetails": {
+    "description": "Finance summary: opens the less-used charts and tables"
+  },
+  "financeFewerDetails": "Fewer details",
+  "@financeFewerDetails": {
+    "description": "Finance summary: closes them again"
+  },
   "financeInsightInfo": "Leaks: small, frequent spending and regular subscriptions. Over: past a budget or 20% above your 3-month average. Room to grow: budget left, savings rate, the share of wants.",
   "@financeInsightInfo": {
     "description": "Tooltip explaining the insights card"
@@ -2504,7 +2466,7 @@
   "@authSettingsRowSubtitle": {
     "description": "Profile row subtitle for Settings"
   },
-  "authLinkComputer": "Link a computer",
+  "authLinkComputer": "Link a device",
   "@authLinkComputer": {
     "description": "Row that starts pairing a computer"
   },
@@ -2548,6 +2510,15 @@
   "@authSubscriptionActive": {
     "description": "Subscription is active"
   },
+  "authSubscriptionRenews": "Renews {date}",
+  "@authSubscriptionRenews": {
+    "description": "Subscription row: the next renewal date of an active plan",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "authSubscriptionInactive": "Not active yet",
   "@authSubscriptionInactive": {
     "description": "Subscription is not active"
@@ -2588,13 +2559,13 @@
   "@settingsSpeakRepliesSubtitle": {
     "description": "Subtitle of the read-aloud switch"
   },
-  "settingsWakeWord": "Wake word",
-  "@settingsWakeWord": {
-    "description": "Row showing the word that wakes Sora"
-  },
   "settingsGroupOwnerVoice": "Owner's voice",
   "@settingsGroupOwnerVoice": {
     "description": "Settings group: the owner's voice rows"
+  },
+  "settingsVoiceAbout": "Sora learns how your voice sounds, so only you can give her commands and cut her off while she talks. Anyone else she hears is ignored.",
+  "@settingsVoiceAbout": {
+    "description": "Owner voice page: what recording the voice is for"
   },
   "settingsVoiceRecorded": "Recorded",
   "@settingsVoiceRecorded": {
@@ -2636,7 +2607,7 @@
   "@settingsDevicesPermissionsSubtitle": {
     "description": "Subtitle under Devices & permissions"
   },
-  "settingsLinkComputer": "Link a computer",
+  "settingsLinkComputer": "Link a device",
   "@settingsLinkComputer": {
     "description": "Settings row to pair a computer"
   },
@@ -2752,10 +2723,6 @@
   "permissionsAllowAll": "Allow all",
   "@permissionsAllowAll": {
     "description": "Button that asks for every missing permission"
-  },
-  "permissionsContinue": "Continue",
-  "@permissionsContinue": {
-    "description": "Leaves the permissions page"
   },
   "onboardingWelcomeTitle": "Hi, I'm Sora",
   "@onboardingWelcomeTitle": {
@@ -4839,7 +4806,6 @@
     "description": "Refusal: a route needs a saved key"
   },
   "authDeleteAccount": "Delete account",
-  "authDeleteAccountSubtitle": "Erase your data from Sora's server for good",
   "authDeleteAccountTitle": "Delete your account?",
   "authDeleteAccountBody": "Your notes, memory, chats, settings, automations and saved files are erased from Sora's server at once, and Sora's Google access is revoked. This cannot be undone. Type {word} to confirm.",
   "@authDeleteAccountBody": {
@@ -5161,5 +5127,17 @@
   "cameraUnavailable": "Camera couldn't open right now. Please try again.",
   "cameraOpenSettings": "Open Settings",
   "cameraRetry": "Try again",
-  "cameraHint": "Ask about what's on camera…"
+  "cameraHint": "Ask about what's on camera…",
+  "agendaSync": "Sync",
+  "@agendaSync": {
+    "description": "Agenda app bar button that syncs Google Calendar"
+  },
+  "settingsWeekStart": "First day of the week",
+  "settingsWeekStartAuto": "Auto",
+  "@settingsWeekStart": {
+    "description": "Settings row: which day the agenda week strip starts on"
+  },
+  "@settingsWeekStartAuto": {
+    "description": "Week start option: follow the app language's convention"
+  }
 }

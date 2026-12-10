@@ -7,7 +7,6 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../core/widgets/edge_fade.dart';
 import '../../../../core/layout/adaptive_sheet.dart';
-import '../../../../core/widgets/dialogs.dart';
 import '../../../../core/widgets/labeled_field.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
@@ -133,13 +132,6 @@ class _TxnSheetState extends State<_TxnSheet> {
     }
   }
 
-  Future<void> _delete() async {
-    if (!await confirm(context, title: context.l10n.financeDeleteTxnTitle, body: context.l10n.financeDeleteTxnBody, action: context.l10n.financeDelete)) return;
-    if (!mounted) return;
-    Navigator.pop(context);
-    widget.cubit.delete(widget.id!);
-  }
-
   Future<void> _pickDay() async {
     final d = await showDatePicker(
       context: context,
@@ -149,19 +141,6 @@ class _TxnSheetState extends State<_TxnSheet> {
     );
     if (d != null) setState(() => _day = d);
   }
-
-  void _showReceipt() => showDialog<void>(
-    context: context,
-    builder: (_) => Dialog(
-      clipBehavior: Clip.antiAlias,
-      child: FutureBuilder(
-        future: widget.receipt!(_old!.att!),
-        builder: (_, s) => s.data == null
-            ? const SizedBox(height: 240, child: Center(child: CircularProgressIndicator()))
-            : InteractiveViewer(child: Image.memory(s.data!, cacheWidth: 1440)),
-      ),
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -197,12 +176,6 @@ class _TxnSheetState extends State<_TxnSheet> {
                           }),
                         ),
                       ),
-                      if (widget.id != null)
-                        IconButton(
-                          tooltip: context.l10n.financeDelete,
-                          onPressed: _delete,
-                          icon: Icon(TablerIcons.trash, color: t.colorScheme.error),
-                        ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -301,28 +274,6 @@ class _TxnSheetState extends State<_TxnSheet> {
                       decoration: const InputDecoration(prefixIcon: Icon(TablerIcons.tag)),
                     ),
                   ),
-                  if (_old?.items.isNotEmpty ?? false) ...[
-                    const SizedBox(height: 16),
-                    Text(context.l10n.financeReceiptItems, style: t.textTheme.labelLarge),
-                    for (final i in _old!.items)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            if (i.cat != null) Icon(catIcon(i.cat!), size: 14, color: catColor(i.cat!)),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text('${i.qty == 1 ? '' : '${i.qty}× '}${i.name}', style: t.textTheme.bodySmall)),
-                            Text(context.money(i.price), style: t.textTheme.bodySmall),
-                          ],
-                        ),
-                      ),
-                  ],
-                  if (_old?.att != null && widget.receipt != null)
-                    TextButton.icon(
-                      onPressed: _showReceipt,
-                      icon: const Icon(TablerIcons.receipt),
-                      label: Text(context.l10n.financeViewReceipt),
-                    ),
                 ],
               ),
             ),

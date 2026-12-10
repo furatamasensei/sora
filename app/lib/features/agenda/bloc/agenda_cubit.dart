@@ -11,15 +11,10 @@ import '../../todo/data/todo_repository.dart';
 import '../data/agenda_event.dart';
 import '../data/agenda_repository.dart';
 
-enum AgendaCalendarView { month, week }
-
 /// A one-shot note for the user; the page writes it in the user's language.
 enum AgendaMessage { saved, deleted, synced, saveFailed, deleteFailed, notConnected, connected, syncFailed, connectFailed }
 
-final _todoDaysCache = Expando<Set<int>>();
-final _markerCache = Expando<Map<int, ({bool hasEvent, bool hasTodo})>>();
-
-int _dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
+final _busyCache = Expando<Map<int, bool>>();
 
 class AgendaState extends Equatable {
   const AgendaState({
@@ -28,7 +23,6 @@ class AgendaState extends Equatable {
     this.todos = const {},
     required this.selectedDate,
     required this.focusedDate,
-    this.view = AgendaCalendarView.month,
     this.connected = false,
     this.lastSync,
     this.syncing = false,
@@ -42,13 +36,16 @@ class AgendaState extends Equatable {
   final TodoLists todos;
   final DateTime selectedDate;
   final DateTime focusedDate;
-  final AgendaCalendarView view;
   final bool connected;
   final int? lastSync;
   final bool syncing;
   final bool stale;
   final AgendaMessage? message;
   final int messageId;
+
+  /// Whether anything is on [day]. Cached per state: the week strip asks for nine days on every frame of a swipe.
+  bool busyOn(DateTime day) =>
+      (_busyCache[this] ??= <int, bool>{})[day.year * 10000 + day.month * 100 + day.day] ??= entriesFor(day).isNotEmpty;
 
   /// All Agenda events and dated to-do items (top-level + 1-level subtasks) occurring on [day],
   /// sorted all-day first, then chronological by start time, then by title.
@@ -85,34 +82,6 @@ class AgendaState extends Equatable {
     return out;
   }
 
-  /// Calendar day dot indicators: whether [day] has any Agenda event and/or dated to-do.
-  /// Cached per state so building a 42-cell month grid does not re-scan every event and to-do per cell.
-  ({bool hasEvent, bool hasTodo}) markersFor(DateTime day) {
-    final key = _dayKey(day);
-    final markers = _markerCache[this] ??= <int, ({bool hasEvent, bool hasTodo})>{};
-    final hit = markers[key];
-    if (hit != null) return hit;
-
-    final todoDays = _todoDaysCache[this] ??= _buildTodoDays();
-    final target = DateTime(day.year, day.month, day.day);
-    final hasEvent = events.isNotEmpty && events.values.any((e) => e.occursOn(target));
-    final hasTodo = todoDays.contains(key);
-    return markers[key] = (hasEvent: hasEvent, hasTodo: hasTodo);
-  }
-
-  Set<int> _buildTodoDays() {
-    final days = <int>{};
-    for (final list in todos.values) {
-      for (final item in list) {
-        if (item.due != null) days.add(_dayKey(item.due!));
-        for (final sub in item.children) {
-          if (sub.due != null) days.add(_dayKey(sub.due!));
-        }
-      }
-    }
-    return days;
-  }
-
   static bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
   AgendaState copyWith({
@@ -121,7 +90,6 @@ class AgendaState extends Equatable {
     TodoLists? todos,
     DateTime? selectedDate,
     DateTime? focusedDate,
-    AgendaCalendarView? view,
     bool? connected,
     int? lastSync,
     bool? syncing,
@@ -133,7 +101,6 @@ class AgendaState extends Equatable {
     todos: todos ?? this.todos,
     selectedDate: selectedDate ?? this.selectedDate,
     focusedDate: focusedDate ?? this.focusedDate,
-    view: view ?? this.view,
     connected: connected ?? this.connected,
     lastSync: lastSync ?? this.lastSync,
     syncing: syncing ?? this.syncing,
@@ -149,7 +116,6 @@ class AgendaState extends Equatable {
     todos,
     selectedDate,
     focusedDate,
-    view,
     connected,
     lastSync,
     syncing,
@@ -184,7 +150,8 @@ class AgendaCubit extends Cubit<AgendaState> {
     emit(
       state.copyWith(
         events: events ?? state.events,
-        todos: todos ?? state.todos,
+        // a check-off in flight: the repository's re-read before its save still has the old box (it flashed)
+        todos: _todoWrites > 0 ? state.todos : todos ?? state.todos,
         connected: connected ?? state.connected,
         status: events != null || todos != null ? LoadStatus.ready : state.status,
         stale: false,
@@ -226,8 +193,10 @@ class AgendaCubit extends Cubit<AgendaState> {
   late final StreamSubscription<void>? _calendarSub;
   int _seq = 0;
 
+  /// Check-offs sent and not yet answered.
+  int _todoWrites = 0;
+
   List<AgendaDisplayItem> entriesFor(DateTime day) => state.entriesFor(day);
-  ({bool hasEvent, bool hasTodo}) markersFor(DateTime day) => state.markersFor(day);
 
   Future<void> load({bool force = false}) async {
     AgendaEvents? cachedEvents;
@@ -295,10 +264,6 @@ class AgendaCubit extends Cubit<AgendaState> {
     emit(state.copyWith(focusedDate: DateTime(date.year, date.month, date.day)));
   }
 
-  void toggleView() {
-    emit(state.copyWith(view: state.view == AgendaCalendarView.month ? AgendaCalendarView.week : AgendaCalendarView.month));
-  }
-
   void jumpToday() {
     final now = _clock();
     final today = DateTime(now.year, now.month, now.day);
@@ -349,6 +314,7 @@ class AgendaCubit extends Cubit<AgendaState> {
       gcalHash: existing?.gcalHash,
       recurrence: recurrence ?? existing?.recurrence ?? const [],
       updated: now.millisecondsSinceEpoch ~/ 1000,
+      done: existing?.done ?? false,
     );
 
     final hadPrev = state.events.containsKey(eventId);
@@ -370,6 +336,22 @@ class AgendaCubit extends Cubit<AgendaState> {
     }
 
     emit(state.copyWith(events: {...state.events, eventId: saved}, message: AgendaMessage.saved));
+    return true;
+  }
+
+  /// Checks an event off or back on (Sora-only), at once; put back if the save fails.
+  Future<bool> toggleEvent(String id) async {
+    final prev = state.events[id];
+    if (prev == null) return false;
+    final next = prev.copyWith(done: !prev.done, updated: _clock().millisecondsSinceEpoch ~/ 1000);
+    emit(state.copyWith(events: {...state.events, id: next}));
+    final saved = await _agenda.save(id, next);
+    if (isClosed) return saved != null;
+    if (saved == null) {
+      emit(state.copyWith(events: {...state.events, id: prev}, message: AgendaMessage.saveFailed));
+      return false;
+    }
+    emit(state.copyWith(events: {...state.events, id: saved}));
     return true;
   }
 
@@ -398,7 +380,13 @@ class AgendaCubit extends Cubit<AgendaState> {
     final optimistic = _toggleAt(prevList, path);
     emit(state.copyWith(todos: {...state.todos, listName: optimistic}));
 
-    final saved = await _todo.update(listName, (items) => _toggleAt(items, path));
+    _todoWrites++;
+    final List<TodoItem>? saved;
+    try {
+      saved = await _todo.update(listName, (items) => _toggleAt(items, path));
+    } finally {
+      _todoWrites--;
+    }
     if (isClosed) return saved != null;
 
     if (saved == null) {

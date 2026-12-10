@@ -1,10 +1,9 @@
 import 'package:intl/intl.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
-import '../../../../l10n/l10n.dart';
-import '../../../../core/layout/adaptive_sheet.dart';
-import '../../bloc/agenda_cubit.dart';
+import '../../../../app/week_start_cubit.dart';
+
 
 /// The current language, for intl's month, weekday and date names.
 String _locale(BuildContext context) => Localizations.localeOf(context).toLanguageTag();
@@ -14,8 +13,6 @@ String _locale(BuildContext context) => Localizations.localeOf(context).toLangua
 final _formats = <(String, String), DateFormat>{};
 DateFormat _format(String pattern, String locale) => _formats[(pattern, locale)] ??= DateFormat(pattern, locale);
 
-/// Month and year as the language writes them, e.g. "Desember 2026".
-String agendaMonthYearLabel(BuildContext context, DateTime d) => _format(DateFormat.YEAR_MONTH, _locale(context)).format(d);
 
 /// Weekday and short date as the language writes them, e.g. "Rabu, 2 Des 2026".
 String agendaFullDateLabel(BuildContext context, DateTime d) => _format('EEEE, d MMM y', _locale(context)).format(d);
@@ -27,27 +24,51 @@ String agendaShortDateLabel(BuildContext context, DateTime d) => _format('d MMM 
 String agendaTimeLabel(int hour, int minute) =>
     '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
-/// One row of day cells, as tall at any text size (the pager's height is computed from it).
-const _rowHeight = 48.0;
+// The agenda's day pager counts days from a fixed day (UTC, so a daylight-saving change never skips one).
+final _dayZero = DateTime.utc(2000);
 
-/// Material 3 monthly grid / weekly strip calendar: swiped page by page (the next month slides in), and its title
-/// opens a month and year picker.
+/// The day pager's page showing [d].
+int agendaDayPage(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(_dayZero).inDays;
+
+/// The day the day pager's [page] shows.
+DateTime agendaPageDay(int page) {
+  final d = _dayZero.add(Duration(days: page));
+  return DateTime(d.year, d.month, d.day);
+}
+
+/// The row of day cells, as tall at any text size.
+const _rowHeight = 80.0;
+
+/// A day's square fills its seventh of the strip less this gap, holding its weekday and its date: the square, the
+/// ripple and the tap area share it.
+const _gap = 4.0;
+
+/// The seven days keep the page's side margin; what lies beyond it shows a part of the next day.
+const _inset = 12.0;
+const _cellHeight = 76.0;
+
+/// A strip of seven days that scrolls a day at a time: the agenda is about this week, so it has no month title, view or
+/// picker.
 class CalendarGrid extends StatefulWidget {
   const CalendarGrid({
     super.key,
     required this.focusedDate,
     required this.selectedDate,
-    required this.view,
-    required this.markersFor,
     required this.onSelectDate,
     required this.onChangeFocused,
     this.today,
+    this.days,
+    this.busyOn,
   });
+
+  /// Whether a day has anything on it: its square is card gray, the others a fainter gray.
+  final bool Function(DateTime day)? busyOn;
+
+  /// The day pager below, when there is one: the chosen day's glass follows its position as the finger moves.
+  final PageController? days;
 
   final DateTime focusedDate;
   final DateTime selectedDate;
-  final AgendaCalendarView view;
-  final ({bool hasEvent, bool hasTodo}) Function(DateTime day) markersFor;
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<DateTime> onChangeFocused;
   final DateTime? today;
@@ -56,215 +77,128 @@ class CalendarGrid extends StatefulWidget {
   State<CalendarGrid> createState() => _CalendarGridState();
 }
 
-class _CalendarGridState extends State<CalendarGrid> {
-  PageController? _pages;
-  int _firstDay = 0;
+class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderStateMixin {
+  /// The first day in view, in day pages, fractions included: the strip is one long row of days, seven at a time.
+  double? _start;
 
-  bool get _month => widget.view == AgendaCalendarView.month;
+  /// Eases the strip to a whole day after the strip itself is dragged.
+  late final AnimationController _settle = AnimationController.unbounded(vsync: this)..addListener(() => setState(() => _start = _settle.value));
 
   /// How many days [d] comes after the week's first day (0 is Sunday, as Material keeps it).
   static int _offset(DateTime d, int firstDay) => (d.weekday % 7 - firstDay + 7) % 7;
 
-  // pages count months from year 0, or weeks from a fixed week, so any date has its page and the pager never runs out
-  int _pageOf(DateTime d) {
-    if (_month) return d.year * 12 + d.month - 1;
-    final days = DateTime.utc(d.year, d.month, d.day).difference(_weekZero).inDays;
-    return (days / 7).floor();
-  }
-
-  /// The month's first day, or the week's first day.
-  DateTime _dateOf(int page) {
-    if (_month) return DateTime(page ~/ 12, page % 12 + 1, 1);
-    final d = _weekZero.add(Duration(days: page * 7));
-    return DateTime(d.year, d.month, d.day);
-  }
-
-  /// A week's first day: 2000-01-02 was a Sunday, moved to the first day the language uses.
-  DateTime get _weekZero => DateTime.utc(2000, 1, 2 + _firstDay);
-
-  // keepPage off: the page to show is always the focused date's, never one PageStorage kept from an earlier visit
-  PageController _pager() => PageController(initialPage: _pageOf(widget.focusedDate), keepPage: false);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // the week starts on the day the language and region put first (Sunday in the US, Monday in Brazil)
-    final first = MaterialLocalizations.of(context).firstDayOfWeekIndex;
-    if (_pages == null || first != _firstDay) {
-      _firstDay = first;
-      _pages?.dispose();
-      _pages = _pager();
-    }
-  }
-
-  @override
-  void didUpdateWidget(CalendarGrid old) {
-    super.didUpdateWidget(old);
-    final pages = _pages!;
-    if (old.view != widget.view) {
-      pages.dispose();
-      _pages = _pager();
-      return;
-    }
-    // moved from outside (Today, the picker): the pager follows
-    final want = _pageOf(widget.focusedDate);
-    if (pages.hasClients && pages.page?.round() != want) pages.jumpToPage(want);
-  }
+  /// The first day of the week holding [d], in the order the language and region put first.
+  double _weekStart(DateTime d) =>
+      (agendaDayPage(d) - _offset(d, context.read<WeekStartCubit>().state ?? MaterialLocalizations.of(context).firstDayOfWeekIndex))
+          .toDouble();
 
   @override
   void dispose() {
-    _pages?.dispose();
+    _settle.dispose();
     super.dispose();
   }
 
-  void _step(int delta) =>
-      _pages!.animateToPage(_pageOf(widget.focusedDate) + delta, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
-
-  void _turned(int page) {
-    if (page == _pageOf(widget.focusedDate)) return;
-    widget.onChangeFocused(_dateOf(page));
+  /// Where the chosen day is: the day pager's position while it moves, else the chosen day.
+  double get _at {
+    final days = widget.days;
+    final live = days != null && days.hasClients && days.position.haveDimensions;
+    return live ? days.page! : agendaDayPage(widget.selectedDate).toDouble();
   }
 
-  Future<void> _pickMonth() async {
-    final picked = await showAdaptiveSheet<DateTime>(
-      context,
-      builder: (_) => _MonthYearPicker(initial: widget.focusedDate, today: widget.today ?? DateTime.now()),
-    );
-    if (picked != null && mounted) widget.onChangeFocused(picked);
+  void _drag(DragUpdateDetails d, double slot) {
+    _settle.stop();
+    setState(() => _start = _start! - d.delta.dx / slot);
   }
 
-  static int _rowsIn(DateTime month, int firstDay) {
-    final lead = _offset(DateTime(month.year, month.month, 1), firstDay);
-    final days = DateTime(month.year, month.month + 1, 0).day;
-    return ((lead + days) / 7).ceil();
-  }
-
-  List<List<DateTime>> _rows(DateTime focused) {
-    if (!_month) {
-      final start = DateTime(focused.year, focused.month, focused.day - _offset(focused, _firstDay));
-      return [
-        [for (var i = 0; i < 7; i++) DateTime(start.year, start.month, start.day + i)],
-      ];
-    }
-    final lead = _offset(DateTime(focused.year, focused.month, 1), _firstDay);
-    return [
-      for (var r = 0; r < _rowsIn(focused, _firstDay); r++)
-        [for (var c = 0; c < 7; c++) DateTime(focused.year, focused.month, 1 - lead + r * 7 + c)],
-    ];
+  void _dragEnd(DragEndDetails d, double slot) {
+    // a fling carries on by its speed, then rests on a whole day
+    final to = (_start! - (d.primaryVelocity ?? 0) / slot * 0.25).roundToDouble();
+    _settle.value = _start!;
+    _settle.animateTo(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+    widget.onChangeFocused(agendaPageDay(to.toInt()));
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final scheme = t.colorScheme;
-    final l10n = context.l10n;
-    final locale = _locale(context);
     final now = widget.today ?? DateTime.now();
     final todayDay = DateTime(now.year, now.month, now.day);
-    final prevTip = _month ? l10n.agendaPrevMonth : l10n.agendaPrevWeek;
-    final nextTip = _month ? l10n.agendaNextMonth : l10n.agendaNextWeek;
-    final rows = _month ? _rowsIn(widget.focusedDate, _firstDay) : 1;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconButton(tooltip: prevTip, icon: const Icon(TablerIcons.chevronLeft, size: 20), onPressed: () => _step(-1)),
-              Expanded(
-                child: Center(
-                  child: Tooltip(
-                    message: l10n.agendaPickMonth,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: _pickMonth,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                agendaMonthYearLabel(context, widget.focusedDate),
-                                overflow: TextOverflow.ellipsis,
-                                style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      // edge to edge: the days just before and after the seven peek in at the sides
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
+      child: SizedBox(
+        height: _rowHeight,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final slot = (box.maxWidth - 2 * _inset) / 7;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragUpdate: (d) => _drag(d, slot),
+              onHorizontalDragEnd: (d) => _dragEnd(d, slot),
+              // the square sits where the day pager is, fractions included, so it moves with the finger; when it
+              // reaches an end of the strip it pushes the row along one day at a time instead of turning a page
+              child: ListenableBuilder(
+                listenable: widget.days ?? const AlwaysStoppedAnimation(0),
+                builder: (context, _) {
+                  final at = _at;
+                  var start = _start ?? _weekStart(widget.selectedDate);
+                  if (at > start + 13 || at < start - 7) start = _weekStart(agendaPageDay(at.round())); // a far jump
+                  if (at > start + 6) start = at - 6;
+                  if (at < start) start = at;
+                  _start = start;
+                  final from = start.floor() - 1;
+                  final scheme = Theme.of(context).colorScheme;
+                  // the cards are drawn under the chosen day's square, which slides over them
+                  final card = scheme.surfaceContainerHigh; // a step above the cards, so the card-coloured date circle shows on it
+                  final faint = card.withValues(alpha: card.a * 0.45);
+                  return ClipRect(
+                    child: Stack(
+                      children: [
+                        for (var d = from; d <= from + 8; d++)
+                          Positioned(
+                            left: (d - start) * slot + _inset + _gap / 2,
+                            width: slot - _gap,
+                            top: 0,
+                            bottom: 0,
+                            child: Center(
+                              child: Container(
+                                width: double.infinity,
+                                height: _cellHeight,
+                                decoration: BoxDecoration(
+                                  color: widget.busyOn?.call(agendaPageDay(d)) ?? false ? card : faint,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
                               ),
                             ),
-                            Icon(TablerIcons.chevronDown, size: 18, color: scheme.onSurfaceVariant),
-                          ],
+                          ),
+                        Positioned(
+                          left: (at - start) * slot + _inset + _gap / 2,
+                          width: slot - _gap,
+                          top: 0,
+                          bottom: 0,
+                          child: const Center(child: _Glass()),
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(tooltip: nextTip, icon: const Icon(TablerIcons.chevronRight, size: 20), onPressed: () => _step(1)),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      // 2024-01-07 is a Sunday: that week has every day's short name
-                      DateFormat.E(locale).format(DateTime(2024, 1, 7 + (_firstDay + i) % 7)),
-                      style: t.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          // a 5-row month and a 6-row one differ in height: the box eases between them as the page turns
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            height: rows * _rowHeight,
-            child: PageView.builder(
-              // a new pager per view: one kept across the switch absorbs the old position, so a month's page index
-              // (~24 000) was read as weeks from 2000, i.e. the year 2466
-              key: ValueKey(widget.view),
-              controller: _pages,
-              onPageChanged: _turned,
-              itemBuilder: (context, page) {
-                final focused = _dateOf(page);
-                return ClipRect(
-                  child: OverflowBox(
-                    alignment: Alignment.topCenter,
-                    maxHeight: double.infinity,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final row in _rows(focused))
-                          SizedBox(
-                            height: _rowHeight,
-                            child: Row(
-                              children: [
-                                for (final day in row)
-                                  Expanded(
-                                    child: _DayCell(
-                                      day: day,
-                                      isSelected: _sameDay(day, widget.selectedDate),
-                                      isToday: _sameDay(day, todayDay),
-                                      isOutsideMonth: _month && day.month != focused.month,
-                                      markers: widget.markersFor(day),
-                                      onTap: () => widget.onSelectDate(day),
-                                    ),
-                                  ),
-                              ],
+                        for (var d = from; d <= from + 8; d++)
+                          Positioned(
+                            left: (d - start) * slot + _inset + _gap / 2,
+                            width: slot - _gap,
+                            top: 0,
+                            bottom: 0,
+                            child: _DayCell(
+                              day: agendaPageDay(d),
+                              covered: (1 - (at - d).abs()).clamp(0.0, 1.0),
+                              isToday: _sameDay(agendaPageDay(d), todayDay),
+                              onTap: () => widget.onSelectDate(agendaPageDay(d)),
                             ),
                           ),
                       ],
                     ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+                  );
+                },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -272,102 +206,18 @@ class _CalendarGridState extends State<CalendarGrid> {
 
 bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
-/// The month and year picker the calendar's title opens: a year row and the twelve months.
-class _MonthYearPicker extends StatefulWidget {
-  const _MonthYearPicker({required this.initial, required this.today});
-  final DateTime initial;
-  final DateTime today;
-
-  @override
-  State<_MonthYearPicker> createState() => _MonthYearPickerState();
-}
-
-class _MonthYearPickerState extends State<_MonthYearPicker> {
-  late int _year = widget.initial.year;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final scheme = t.colorScheme;
-    final locale = _locale(context);
-    final l10n = context.l10n;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                IconButton(tooltip: '${_year - 1}', icon: const Icon(TablerIcons.chevronLeft, size: 20), onPressed: () => setState(() => _year--)),
-                Expanded(
-                  child: Text('$_year', textAlign: TextAlign.center, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-                ),
-                IconButton(tooltip: '${_year + 1}', icon: const Icon(TablerIcons.chevronRight, size: 20), onPressed: () => setState(() => _year++)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 2.4,
-              children: [
-                for (var m = 1; m <= 12; m++)
-                  Builder(
-                    builder: (context) {
-                      final shown = _year == widget.initial.year && m == widget.initial.month;
-                      final now = _year == widget.today.year && m == widget.today.month;
-                      return Material(
-                        color: shown ? scheme.primary : scheme.surfaceContainerHigh,
-                        shape: StadiumBorder(side: now && !shown ? BorderSide(color: scheme.primary, width: 1.5) : BorderSide.none),
-                        child: InkWell(
-                          customBorder: const StadiumBorder(),
-                          onTap: () => Navigator.pop(context, DateTime(_year, m, 1)),
-                          child: Center(
-                            child: Text(
-                              DateFormat.MMM(locale).format(DateTime(_year, m)),
-                              style: t.textTheme.labelLarge?.copyWith(color: shown ? scheme.onPrimary : scheme.onSurface),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => Navigator.pop(context, DateTime(widget.today.year, widget.today.month, 1)),
-                child: Text(l10n.agendaToday),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _DayCell extends StatelessWidget {
   const _DayCell({
     required this.day,
-    required this.isSelected,
+    required this.covered,
     required this.isToday,
-    required this.isOutsideMonth,
-    required this.markers,
     required this.onTap,
   });
 
   final DateTime day;
-  final bool isSelected;
+  /// How much of the chosen day's square is under this number, 0 to 1.
+  final double covered;
   final bool isToday;
-  final bool isOutsideMonth;
-  final ({bool hasEvent, bool hasTodo}) markers;
   final VoidCallback onTap;
 
   @override
@@ -375,69 +225,66 @@ class _DayCell extends StatelessWidget {
     final t = Theme.of(context);
     final scheme = t.colorScheme;
 
-    final Color textColor;
-    if (isSelected) {
-      textColor = scheme.onPrimary;
-    } else if (isToday) {
-      textColor = scheme.primary;
-    } else if (isOutsideMonth) {
-      textColor = scheme.onSurfaceVariant.withValues(alpha: 0.45);
-    } else {
-      textColor = scheme.onSurface;
-    }
+    // the date sits in a round thumb, like a switch's: gray on the gray pill, light on the primary one
+    final thumb = Color.lerp(t.cardTheme.color ?? scheme.surfaceContainerLow, scheme.onPrimary, covered)!;
+    final textColor = Color.lerp(isToday ? scheme.primary : scheme.onSurface, scheme.primary, covered)!;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected ? scheme.primary : null,
-                border: isToday && !isSelected ? Border.all(color: scheme.primary, width: 1.5) : null,
-              ),
-              child: Text(
-                '${day.day}',
-                style: t.textTheme.bodyMedium?.copyWith(
-                  color: textColor,
-                  fontWeight: isSelected || isToday ? FontWeight.w600 : FontWeight.w400,
+    // the ripple is the square's size and shape, drawn where the square would sit
+    return Center(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: SizedBox(
+          width: double.infinity,
+          height: _cellHeight,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const SizedBox(height: 4),
+              Text(
+                _format('E', _locale(context)).format(day),
+                style: t.textTheme.labelSmall?.copyWith(
+                  color: Color.lerp(isToday ? scheme.primary : scheme.onSurfaceVariant, scheme.onPrimary, covered),
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-            const SizedBox(height: 3),
-            SizedBox(
-              height: 5,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (markers.hasEvent) _Dot(color: scheme.primary),
-                  if (markers.hasEvent && markers.hasTodo) const SizedBox(width: 3),
-                  if (markers.hasTodo) _Dot(color: scheme.tertiary),
-                ],
+              // the thumb spans the pill less a 4 px rim, so the pill's sides run straight down to it
+              // a wide pill (a computer window) or large text: the circle shrinks to the height left
+              Flexible(
+                child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: thumb, shape: BoxShape.circle),
+                    child: Text(
+                      '${day.day}',
+                      style: t.textTheme.bodyMedium?.copyWith(
+                        color: textColor,
+                        fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _Dot extends StatelessWidget {
-  const _Dot({required this.color});
-  final Color color;
+/// The chosen day's square: flat primary.
+class _Glass extends StatelessWidget {
+  const _Glass();
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 5,
-    height: 5,
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    width: double.infinity,
+    height: _cellHeight,
+    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(999)),
   );
 }

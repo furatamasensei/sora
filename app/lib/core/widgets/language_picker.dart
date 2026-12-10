@@ -9,7 +9,6 @@ import '../layout/adaptive_sheet.dart';
 /// Opens the app language picker sheet; returns true if the user selected an option.
 Future<bool> showLanguagePicker(BuildContext context) async {
   final picked = context.read<LocaleCubit>().state;
-  final now = appLanguages[Localizations.localeOf(context).languageCode] ?? appLanguages['en']!;
   final changed = await showAdaptiveSheet<bool>(
     context,
     builder: (sheet) => SafeArea(
@@ -22,7 +21,6 @@ Future<bool> showLanguagePicker(BuildContext context) async {
           ),
           _LanguageOption(
             label: sheet.l10n.languageDevice,
-            subtitle: sheet.l10n.languageDeviceSubtitle(now),
             selected: picked == null,
             onTap: () => _pick(sheet, null),
           ),
@@ -46,9 +44,8 @@ void _pick(BuildContext sheet, String? code) {
 }
 
 class _LanguageOption extends StatelessWidget {
-  const _LanguageOption({required this.label, this.subtitle, required this.selected, required this.onTap});
+  const _LanguageOption({required this.label, required this.selected, required this.onTap});
   final String label;
-  final String? subtitle;
   final bool selected;
   final VoidCallback onTap;
 
@@ -56,7 +53,6 @@ class _LanguageOption extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     contentPadding: const EdgeInsets.symmetric(horizontal: 24),
     title: Text(label),
-    subtitle: subtitle == null ? null : Text(subtitle!),
     trailing: selected ? Icon(TablerIcons.check, color: Theme.of(context).colorScheme.primary) : null,
     selected: selected,
     onTap: onTap,

@@ -48,7 +48,7 @@ void main() {
   }
 
   Future<void> menu(WidgetTester t) async {
-    await t.tap(find.byIcon(TablerIcons.dotsVertical));
+    await t.tap(find.byIcon(TablerIcons.dots));
     await t.pumpAndSettle();
   }
 

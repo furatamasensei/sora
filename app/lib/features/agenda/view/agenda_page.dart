@@ -3,18 +3,20 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../app/week_start_cubit.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
-import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../calendar/data/calendar_repository.dart';
 import '../../todo/data/todo_repository.dart';
 import '../bloc/agenda_cubit.dart';
+import '../data/agenda_event.dart';
 import '../data/agenda_repository.dart';
 import 'widgets/agenda_entry_tile.dart';
 import 'widgets/calendar_grid.dart';
+import 'widgets/event_detail_sheet.dart';
 import 'widgets/event_sheet.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
 
@@ -34,7 +36,7 @@ String agendaMessageText(BuildContext context, AgendaMessage message) {
   };
 }
 
-/// Unified built-in schedule screen showing monthly/weekly calendar and daily events + dated to-dos.
+/// Unified built-in schedule screen: a one-week strip and the chosen day's events + dated to-dos.
 class AgendaPage extends StatefulWidget {
   const AgendaPage({super.key, this.clock, this.initialDate});
 
@@ -56,6 +58,8 @@ class _AgendaPageState extends State<AgendaPage> {
     initialDate: widget.initialDate,
   )..load();
 
+  late final _days = PageController(initialPage: agendaDayPage(_cubit.state.selectedDate));
+
   @override
   void didUpdateWidget(covariant AgendaPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -67,6 +71,7 @@ class _AgendaPageState extends State<AgendaPage> {
 
   @override
   void dispose() {
+    _days.dispose();
     _cubit.close();
     super.dispose();
   }
@@ -74,21 +79,21 @@ class _AgendaPageState extends State<AgendaPage> {
   @override
   Widget build(BuildContext context) => BlocProvider.value(
     value: _cubit,
-    child: _AgendaView(clock: widget.clock ?? DateTime.now),
+    child: _AgendaView(clock: widget.clock ?? DateTime.now, days: _days),
   );
 }
 
 class _AgendaView extends StatelessWidget {
-  const _AgendaView({required this.clock});
+  const _AgendaView({required this.clock, required this.days});
+
+  /// The day pager's controller: the week strip reads its position to move the chosen day's glass with the finger.
+  final PageController days;
 
   final DateTime Function() clock;
-
-  bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final scheme = t.colorScheme;
     final l10n = context.l10n;
     final cubit = context.read<AgendaCubit>();
 
@@ -100,59 +105,42 @@ class _AgendaView extends StatelessWidget {
       builder: (context, s) {
         final now = clock();
         final today = DateTime(now.year, now.month, now.day);
-        final showTodayBtn = !_sameDay(s.selectedDate, today);
-        final entries = s.entriesFor(s.selectedDate);
-        // a computer's window shows the month beside the day, a phone stacks them
+        // a computer's window shows the week beside the day, a phone stacks them
         final expanded = WindowSize.of(context) == WindowSize.expanded;
 
         final calendar = Column(
           children: [
             if (!s.connected) const _IntegrationsLink(),
             CalendarGrid(
+              // a new first day lays the strip out afresh
+              key: ValueKey(context.watch<WeekStartCubit>().state),
               focusedDate: s.focusedDate,
               selectedDate: s.selectedDate,
-              view: s.view,
-              markersFor: s.markersFor,
               onSelectDate: cubit.selectDate,
               onChangeFocused: cubit.changeFocused,
               today: today,
+              days: days,
+              busyOn: s.busyOn,
             ),
           ],
         );
 
-        final header = Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  agendaFullDateLabel(context, s.selectedDate),
-                  style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                ),
+        // the day as a chip, the root the day's tree line hangs from
+        Widget header(DateTime day) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Chip(
+              // no tap-target margin: the first row's line reaches up through the 4 below and meets the chip
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              // the cards' colour, so the root reads as part of the tree
+              backgroundColor: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surfaceContainerLow,
+              label: Text(
+                agendaFullDateLabel(context, day),
+                style: t.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
               ),
-              Text(
-                l10n.agendaCount(entries.length),
-                style: t.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
+            ),
           ),
-        );
-
-        Widget tile(BuildContext context, int i) {
-          final entry = entries[i];
-          return AgendaEntryTile(
-            item: entry,
-            onTap: entry.isTodo
-                ? () => cubit.toggleTodo(entry.listName!, entry.path!)
-                : () => openEventSheet(context, cubit, event: entry.event),
-            onToggleTodo: entry.isTodo ? () => cubit.toggleTodo(entry.listName!, entry.path!) : null,
-          );
-        }
-
-        final empty = EmptyState(
-          icon: TablerIcons.calendarOff,
-          title: l10n.agendaEmptyTitle,
-          body: l10n.agendaEmptyBody,
         );
 
         return IgnoreKeyboard(
@@ -160,27 +148,39 @@ class _AgendaView extends StatelessWidget {
             appBar: FadeAppBar(
               title: Text(l10n.agendaTitle),
               actions: [
-                if (showTodayBtn)
-                  TextButton(
-                    onPressed: cubit.jumpToday,
-                    child: Text(l10n.agendaToday),
-                  ),
-                IconButton(
-                  tooltip: s.view == AgendaCalendarView.month ? l10n.agendaViewWeek : l10n.agendaViewMonth,
-                  icon: Icon(
-                    s.view == AgendaCalendarView.month ? TablerIcons.calendarWeek : TablerIcons.calendarMonth,
-                    size: 20,
-                  ),
-                  onPressed: cubit.toggleView,
+                // follows the finger like the strip: it fades and grows in as the days slide away from today
+                AnimatedBuilder(
+                  animation: days,
+                  builder: (context, child) {
+                    final page = days.hasClients && days.position.hasContentDimensions
+                        ? days.page!
+                        : agendaDayPage(s.selectedDate).toDouble();
+                    final v = Curves.easeOut.transform((page - agendaDayPage(today)).abs().clamp(0.0, 1.0));
+                    return IgnorePointer(
+                      ignoring: v < 0.5,
+                      child: ClipRect(
+                        child: Align(
+                          widthFactor: v,
+                          child: Opacity(opacity: v, child: Transform.scale(scale: 0.8 + 0.2 * v, child: child)),
+                        ),
+                      ),
+                    );
+                  },
+                  child: TextButton(onPressed: cubit.jumpToday, child: Text(l10n.agendaToday)),
                 ),
                 // syncing only exists once Calendar is installed (Integrasi); no nudge anywhere else
                 if (s.connected)
-                  IconButton(
-                    tooltip: l10n.agendaSyncTooltip,
-                    onPressed: s.syncing ? null : cubit.syncNow,
-                    icon: s.syncing
-                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(TablerIcons.refresh, size: 20),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+                    child: Tooltip(
+                      message: l10n.agendaSyncTooltip,
+                      // a pill with only its word; it greys out while a sync runs
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(shape: const StadiumBorder()),
+                        onPressed: s.syncing ? null : cubit.syncNow,
+                        child: Text(l10n.agendaSync),
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -191,61 +191,114 @@ class _AgendaView extends StatelessWidget {
             ),
             body: s.status == LoadStatus.loading && s.events.isEmpty && s.todos.isEmpty
                 ? const Center(child: CircularProgressIndicator())
-                : RefreshIndicator(
-                    onRefresh: () => cubit.load(force: true),
-                    child: expanded
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              SizedBox(
-                                width: 400,
-                                child: ListView(
-                                  padding: const EdgeInsets.only(bottom: 96),
-                                  children: [calendar, const Divider(height: 1)],
-                                ),
-                              ),
-                              const VerticalDivider(width: 1),
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    header,
-                                    Expanded(
-                                      child: entries.isEmpty
-                                          ? ListView(children: [empty])
-                                          : ListView.builder(
-                                              padding: const EdgeInsets.only(bottom: 96),
-                                              itemCount: entries.length,
-                                              itemBuilder: tile,
-                                            ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          )
-                        : Readable(
-                            child: CustomScrollView(
+                : Builder(
+                    builder: (context) {
+                      // the days swipe and snap like tabs; the strip above follows the day shown
+                      final days = _DayPager(
+                        controller: this.days,
+                        selected: s.selectedDate,
+                        onDay: cubit.selectDate,
+                        builder: (context, day) {
+                          final all = s.entriesFor(day);
+                          // a subtask already hangs under its dated parent's card: not a second row of its own
+                          bool under(AgendaDisplayItem e) =>
+                              e.isTodo &&
+                              e.path!.length > 1 &&
+                              all.any((p) => p.isTodo && p.listName == e.listName && p.path!.length == 1 && p.path!.first == e.path!.first);
+                          final entries = [for (final e in all) if (!under(e)) e];
+                          final rows = agendaRows(
+                            context,
+                            entries,
+                            toggle: cubit.toggleTodo,
+                            openEvent: (e) => openEventDetail(context, cubit, e),
+                            toggleEvent: (e) => cubit.toggleEvent(e.id),
+                          );
+                          return RefreshIndicator(
+                            onRefresh: () => cubit.load(force: true),
+                            child: ListView.builder(
                               physics: const AlwaysScrollableScrollPhysics(),
-                              slivers: [
-                                SliverToBoxAdapter(child: calendar),
-                                const SliverToBoxAdapter(child: Divider(height: 1)),
-                                SliverToBoxAdapter(child: header),
-                                if (entries.isEmpty)
-                                  SliverToBoxAdapter(child: empty)
-                                else
-                                  SliverPadding(
-                                    padding: const EdgeInsets.only(bottom: 96),
-                                    sliver: SliverList.builder(itemCount: entries.length, itemBuilder: tile),
-                                  ),
-                              ],
+                              padding: const EdgeInsets.only(bottom: 96),
+                              itemCount: rows.length + 1,
+                              itemBuilder: (context, i) {
+                                if (i == 0) return header(day);
+                                return rows[i - 1];
+                              },
                             ),
-                          ),
+                          );
+                        },
+                      );
+                      return expanded
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(width: 400, child: Column(children: [calendar])),
+                                const VerticalDivider(width: 1),
+                                Expanded(child: days),
+                              ],
+                            )
+                          : Readable(
+                              child: Column(
+                                children: [
+                                  calendar,
+                                  const Divider(height: 1),
+                                  Expanded(child: days),
+                                ],
+                              ),
+                            );
+                    },
                   ),
           ),
         );
       },
     );
   }
+}
+
+/// The chosen day's list, one page per day: a swipe moves a day and snaps; a day picked elsewhere (the strip, Today)
+/// slides the pager to it.
+class _DayPager extends StatefulWidget {
+  const _DayPager({required this.controller, required this.selected, required this.onDay, required this.builder});
+  final PageController controller;
+  final DateTime selected;
+  final ValueChanged<DateTime> onDay;
+  final Widget Function(BuildContext context, DateTime day) builder;
+
+  @override
+  State<_DayPager> createState() => _DayPagerState();
+}
+
+class _DayPagerState extends State<_DayPager> {
+  PageController get _pages => widget.controller;
+
+  @override
+  void didUpdateWidget(_DayPager old) {
+    super.didUpdateWidget(old);
+    final want = agendaDayPage(widget.selected);
+    if (!_pages.hasClients || _pages.page?.round() == want) return;
+    // a near day slides in, a far one (Today after a long swipe) jumps
+    if ((_pages.page! - want).abs() > 7) {
+      _pages.jumpToPage(want);
+      return;
+    }
+    // the days slid past on the way are not picks: the strip stays on the target
+    _sliding = true;
+    _pages
+        .animateToPage(want, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic)
+        .whenComplete(() => _sliding = false);
+  }
+
+  bool _sliding = false;
+
+  @override
+  Widget build(BuildContext context) => PageView.builder(
+    controller: _pages,
+    onPageChanged: (page) {
+      if (_sliding) return;
+      final day = agendaPageDay(page);
+      if (day != widget.selected) widget.onDay(day);
+    },
+    itemBuilder: (context, page) => widget.builder(context, agendaPageDay(page)),
+  );
 }
 
 /// Where the connect banner used to be: a quiet way to the Integrasi page, never a request to connect Google.

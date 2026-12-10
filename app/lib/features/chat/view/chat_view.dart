@@ -434,7 +434,14 @@ class _Row extends StatelessWidget {
                         : m.status == ReplyStatus.writing
                         ? KeyedSubtree(
                             key: const ValueKey('reply'),
-                            child: StreamingText(text: _streamingPlain(m.text), style: t.textTheme.bodyLarge),
+                            child: StreamingText(
+                              text: _streamingPlain(m.text),
+                              style: t.textTheme.bodyLarge,
+                              // the server already streams the words as the model writes them: each fades in as it
+                              // arrives, never queued behind the one before (a queue fell seconds behind, its last
+                              // lines, the part in view, still dark)
+                              wordDelay: Duration.zero,
+                            ),
                           )
                         : ReplyText(
                             m.text,

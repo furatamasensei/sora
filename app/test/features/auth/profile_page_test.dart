@@ -76,12 +76,12 @@ void main() {
     );
     expect(find.text('Rina'), findsOneWidget);
     expect(find.text('rina@contoh.id'), findsOneWidget);
-    expect(find.text('Aktif'), findsOneWidget);
+    expect(find.text('Diperpanjang 31 Des 2026'), findsOneWidget, reason: 'the next renewal, not a bare "active"');
     expect(find.text('Pemakaian'), findsOneWidget);
     expect(find.text('37%'), findsOneWidget);
     expect(find.text('Pengaturan'), findsOneWidget);
     expect(find.text('Keluar'), findsOneWidget);
-    expect(find.text('Hubungkan komputer'), findsNothing, reason: 'a computer does not pair with one');
+    expect(find.text('Hubungkan perangkat'), findsNothing, reason: 'a computer does not pair with one');
     expect(find.text('Kelola langganan'), findsNothing, reason: 'Play manages it on the phone');
   });
 
