@@ -139,7 +139,7 @@ class _ListCard extends StatelessWidget {
   }
 }
 
-/// An event in the To-do card's look: its icon where a task's check box sits, its time and place as chips.
+/// An event in the To-do card's look: the same round box, its time and place as chips.
 class _EventCard extends StatelessWidget {
   const _EventCard({required this.item, required this.onTap});
   final AgendaDisplayItem item;
@@ -154,10 +154,8 @@ class _EventCard extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsetsDirectional.only(start: 1, end: 16),
         horizontalTitleGap: 1,
-        leading: SizedBox(
-          width: 48,
-          child: Icon(TablerIcons.calendarEvent, size: 20, color: Theme.of(context).colorScheme.primary),
-        ),
+        // the To-do card's round box, so an event reads as the same card; an event is not checked off, a tap opens it
+        leading: Checkbox(shape: const CircleBorder(), value: false, onChanged: (_) => onTap()),
         title: MarqueeText(ev.title),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 2),
