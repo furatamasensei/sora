@@ -16,11 +16,14 @@ final lightTheme = _lines(ThemeData(colorSchemeSeed: _seed, fontFamily: 'Inter')
 /// Inter at its own spacing: Material 3's letter spacing (0.1-0.5) is tuned for Roboto and spread Inter's words
 /// apart (measured on the phone: word gaps 25 px instead of 22 px at 16 sp).
 
-/// AMOLED black background; raised surfaces (drawer, cards) keep the scheme's dark greys to stand apart.
+/// The Sora website's dark page (`--paper` in sorarin-web's main.css); raised surfaces (drawer, cards) keep the
+/// scheme's dark greys to stand apart.
+const _paper = Color(0xFF0E0E11);
+
 final darkTheme = _lines(
   ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.dark).copyWith(surface: Colors.black),
-    scaffoldBackgroundColor: Colors.black,
+    colorScheme: ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.dark).copyWith(surface: _paper),
+    scaffoldBackgroundColor: _paper,
     fontFamily: 'Inter',
   ),
 );
