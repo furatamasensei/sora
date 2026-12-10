@@ -39,6 +39,9 @@ const _rowHeight = 80.0;
 /// A day's square fills its seventh of the strip less this gap, holding its weekday and its date: the square, the
 /// ripple and the tap area share it.
 const _gap = 4.0;
+
+/// The seven days keep the page's side margin; what lies beyond it shows a part of the next day.
+const _inset = 12.0;
 const _cellHeight = 76.0;
 
 /// A strip of seven days that scrolls a day at a time: the agenda is about this week, so it has no month title, view or
@@ -117,12 +120,13 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
     final todayDay = DateTime(now.year, now.month, now.day);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      // edge to edge: the days just before and after the seven peek in at the sides
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
       child: SizedBox(
         height: _rowHeight,
         child: LayoutBuilder(
           builder: (context, box) {
-            final slot = box.maxWidth / 7;
+            final slot = (box.maxWidth - 2 * _inset) / 7;
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
               onHorizontalDragUpdate: (d) => _drag(d, slot),
@@ -148,7 +152,7 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                       children: [
                         for (var d = from; d <= from + 8; d++)
                           Positioned(
-                            left: (d - start) * slot + _gap / 2,
+                            left: (d - start) * slot + _inset + _gap / 2,
                             width: slot - _gap,
                             top: 0,
                             bottom: 0,
@@ -164,7 +168,7 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                             ),
                           ),
                         Positioned(
-                          left: (at - start) * slot + _gap / 2,
+                          left: (at - start) * slot + _inset + _gap / 2,
                           width: slot - _gap,
                           top: 0,
                           bottom: 0,
@@ -172,7 +176,7 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                         ),
                         for (var d = from; d <= from + 8; d++)
                           Positioned(
-                            left: (d - start) * slot + _gap / 2,
+                            left: (d - start) * slot + _inset + _gap / 2,
                             width: slot - _gap,
                             top: 0,
                             bottom: 0,
