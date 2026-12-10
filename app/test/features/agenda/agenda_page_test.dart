@@ -421,13 +421,6 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Desember 2026'), findsOneWidget);
 
-    await t.tap(find.text('Desember 2026'));
-    await t.pumpAndSettle();
-    await t.tap(find.byTooltip('2027'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Mar'));
-    await t.pumpAndSettle();
-    expect(find.text('Maret 2027'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

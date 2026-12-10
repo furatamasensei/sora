@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../l10n/l10n.dart';
-import '../../../../core/layout/adaptive_sheet.dart';
 
 /// The current language, for intl's month, weekday and date names.
 String _locale(BuildContext context) => Localizations.localeOf(context).toLanguageTag();
@@ -29,7 +28,7 @@ String agendaTimeLabel(int hour, int minute) =>
 /// The row of day cells, as tall at any text size.
 const _rowHeight = 48.0;
 
-/// A one-week strip: swiped week by week, and its title opens a month and year picker.
+/// A one-week strip, swiped week by week: the agenda is about this week, so there is no month view or picker.
 class CalendarGrid extends StatefulWidget {
   const CalendarGrid({
     super.key,
@@ -112,14 +111,6 @@ class _CalendarGridState extends State<CalendarGrid> {
     widget.onChangeFocused(_dateOf(page));
   }
 
-  Future<void> _pickMonth() async {
-    final picked = await showAdaptiveSheet<DateTime>(
-      context,
-      builder: (_) => _MonthYearPicker(initial: widget.focusedDate, today: widget.today ?? DateTime.now()),
-    );
-    if (picked != null && mounted) widget.onChangeFocused(picked);
-  }
-
   /// The seven days of the week [focused] starts.
   List<DateTime> _week(DateTime focused) => [
     for (var i = 0; i < 7; i++) DateTime(focused.year, focused.month, focused.day - _offset(focused, _firstDay) + i),
@@ -144,30 +135,11 @@ class _CalendarGridState extends State<CalendarGrid> {
             children: [
               IconButton(tooltip: prevTip, icon: const Icon(TablerIcons.chevronLeft, size: 20), onPressed: () => _step(-1)),
               Expanded(
-                child: Center(
-                  child: Tooltip(
-                    message: l10n.agendaPickMonth,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: _pickMonth,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                agendaMonthYearLabel(context, widget.focusedDate),
-                                overflow: TextOverflow.ellipsis,
-                                style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                            Icon(TablerIcons.chevronDown, size: 18, color: scheme.onSurfaceVariant),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                child: Text(
+                  agendaMonthYearLabel(context, widget.focusedDate),
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
               IconButton(tooltip: nextTip, icon: const Icon(TablerIcons.chevronRight, size: 20), onPressed: () => _step(1)),
@@ -217,87 +189,6 @@ class _CalendarGridState extends State<CalendarGrid> {
 }
 
 bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
-
-/// The month and year picker the calendar's title opens: a year row and the twelve months.
-class _MonthYearPicker extends StatefulWidget {
-  const _MonthYearPicker({required this.initial, required this.today});
-  final DateTime initial;
-  final DateTime today;
-
-  @override
-  State<_MonthYearPicker> createState() => _MonthYearPickerState();
-}
-
-class _MonthYearPickerState extends State<_MonthYearPicker> {
-  late int _year = widget.initial.year;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final scheme = t.colorScheme;
-    final locale = _locale(context);
-    final l10n = context.l10n;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                IconButton(tooltip: '${_year - 1}', icon: const Icon(TablerIcons.chevronLeft, size: 20), onPressed: () => setState(() => _year--)),
-                Expanded(
-                  child: Text('$_year', textAlign: TextAlign.center, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-                ),
-                IconButton(tooltip: '${_year + 1}', icon: const Icon(TablerIcons.chevronRight, size: 20), onPressed: () => setState(() => _year++)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 2.4,
-              children: [
-                for (var m = 1; m <= 12; m++)
-                  Builder(
-                    builder: (context) {
-                      final shown = _year == widget.initial.year && m == widget.initial.month;
-                      final now = _year == widget.today.year && m == widget.today.month;
-                      return Material(
-                        color: shown ? scheme.primary : scheme.surfaceContainerHigh,
-                        shape: StadiumBorder(side: now && !shown ? BorderSide(color: scheme.primary, width: 1.5) : BorderSide.none),
-                        child: InkWell(
-                          customBorder: const StadiumBorder(),
-                          onTap: () => Navigator.pop(context, DateTime(_year, m, 1)),
-                          child: Center(
-                            child: Text(
-                              DateFormat.MMM(locale).format(DateTime(_year, m)),
-                              style: t.textTheme.labelLarge?.copyWith(color: shown ? scheme.onPrimary : scheme.onSurface),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => Navigator.pop(context, DateTime(widget.today.year, widget.today.month, 1)),
-                child: Text(l10n.agendaToday),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _DayCell extends StatelessWidget {
   const _DayCell({
