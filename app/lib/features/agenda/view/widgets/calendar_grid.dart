@@ -139,19 +139,38 @@ class _CalendarGridState extends State<CalendarGrid> {
             child: PageView.builder(
               controller: _pages,
               onPageChanged: _turned,
-              itemBuilder: (context, page) => Row(
-                children: [
-                  for (final day in _week(_dateOf(page)))
-                    Expanded(
-                      child: _DayCell(
-                        day: day,
-                        isSelected: _sameDay(day, widget.selectedDate),
-                        isToday: _sameDay(day, todayDay),
-                        onTap: () => widget.onSelectDate(day),
+              itemBuilder: (context, page) {
+                final week = _week(_dateOf(page));
+                final at = week.indexWhere((d) => _sameDay(d, widget.selectedDate));
+                return Stack(
+                  children: [
+                    // the glass square slides to the chosen day, so a swipe of the days below moves it visibly
+                    if (at >= 0)
+                      AnimatedAlign(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment(-1 + 2 * at / 6, -1),
+                        child: const FractionallySizedBox(
+                          widthFactor: 1 / 7,
+                          child: Padding(padding: EdgeInsets.only(top: 3), child: Center(child: _Glass())),
+                        ),
                       ),
+                    Row(
+                      children: [
+                        for (final day in week)
+                          Expanded(
+                            child: _DayCell(
+                              day: day,
+                              isSelected: _sameDay(day, widget.selectedDate),
+                              isToday: _sameDay(day, todayDay),
+                              onTap: () => widget.onSelectDate(day),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -200,21 +219,9 @@ class _DayCell extends StatelessWidget {
               width: 36,
               height: 36,
               alignment: Alignment.center,
-              // the chosen day sits on a pane of liquid glass: a primary tint brighter at the top, a sheen and a light rim
+              // the chosen day's glass is drawn under the row and slides; a cell only marks today
               decoration: isSelected
-                  ? BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color.alphaBlend(Colors.white.withValues(alpha: 0.10), scheme.primary.withValues(alpha: 0.24)),
-                          scheme.primary.withValues(alpha: 0.08),
-                        ],
-                      ),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-                      boxShadow: [BoxShadow(color: scheme.primary.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 4))],
-                    )
+                  ? null
                   : BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
                       border: isToday ? Border.all(color: scheme.primary.withValues(alpha: 0.5)) : null,
@@ -229,6 +236,32 @@ class _DayCell extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The chosen day's pane of liquid glass: a primary tint brighter at the top left and a soft glow, no rim.
+class _Glass extends StatelessWidget {
+  const _Glass();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(Colors.white.withValues(alpha: 0.10), scheme.primary.withValues(alpha: 0.24)),
+            scheme.primary.withValues(alpha: 0.08),
+          ],
+        ),
+        boxShadow: [BoxShadow(color: scheme.primary.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 4))],
       ),
     );
   }
