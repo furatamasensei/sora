@@ -1122,5 +1122,6 @@
   "cameraUnavailable": "カメラを開けませんでした。あとでもう一度試してください。",
   "cameraOpenSettings": "設定を開く",
   "cameraRetry": "もう一度",
-  "cameraHint": "カメラに映っていることを聞く…"
+  "cameraHint": "カメラに映っていることを聞く…",
+  "agendaSync": "同期"
 }

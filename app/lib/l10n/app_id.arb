@@ -1122,5 +1122,6 @@
   "cameraUnavailable": "Kamera lagi nggak bisa dibuka, coba lagi nanti.",
   "cameraOpenSettings": "Buka Pengaturan",
   "cameraRetry": "Coba lagi",
-  "cameraHint": "Tanya soal yang ada di kamera…"
+  "cameraHint": "Tanya soal yang ada di kamera…",
+  "agendaSync": "Sinkron"
 }

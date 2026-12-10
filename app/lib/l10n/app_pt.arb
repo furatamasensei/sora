@@ -1122,5 +1122,6 @@
   "cameraUnavailable": "Não foi possível abrir a câmera agora. Tente novamente.",
   "cameraOpenSettings": "Abrir configurações",
   "cameraRetry": "Tentar novamente",
-  "cameraHint": "Pergunte sobre o que está na câmera…"
+  "cameraHint": "Pergunte sobre o que está na câmera…",
+  "agendaSync": "Sincronizar"
 }

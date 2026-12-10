@@ -5127,5 +5127,9 @@
   "cameraUnavailable": "Camera couldn't open right now. Please try again.",
   "cameraOpenSettings": "Open Settings",
   "cameraRetry": "Try again",
-  "cameraHint": "Ask about what's on camera…"
+  "cameraHint": "Ask about what's on camera…",
+  "agendaSync": "Sync",
+  "@agendaSync": {
+    "description": "Agenda app bar button that syncs Google Calendar"
+  }
 }

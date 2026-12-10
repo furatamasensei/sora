@@ -167,12 +167,17 @@ class _AgendaView extends StatelessWidget {
                 ),
                 // syncing only exists once Calendar is installed (Integrasi); no nudge anywhere else
                 if (s.connected)
-                  IconButton(
-                    tooltip: l10n.agendaSyncTooltip,
-                    onPressed: s.syncing ? null : cubit.syncNow,
-                    icon: s.syncing
-                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(TablerIcons.refresh, size: 20),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+                    child: Tooltip(
+                      message: l10n.agendaSyncTooltip,
+                      // a pill with only its word; it greys out while a sync runs
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(shape: const StadiumBorder()),
+                        onPressed: s.syncing ? null : cubit.syncNow,
+                        child: Text(l10n.agendaSync),
+                      ),
+                    ),
                   ),
               ],
             ),
