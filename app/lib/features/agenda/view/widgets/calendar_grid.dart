@@ -379,7 +379,7 @@ class _DayCell extends StatelessWidget {
     if (isSelected) {
       textColor = scheme.onPrimary;
     } else if (isToday) {
-      textColor = scheme.onPrimaryContainer;
+      textColor = scheme.primary;
     } else if (isOutsideMonth) {
       textColor = scheme.onSurfaceVariant.withValues(alpha: 0.45);
     } else {
@@ -394,18 +394,14 @@ class _DayCell extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 34,
+            Container(
+              width: 30,
               height: 30,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                color: isSelected
-                    ? scheme.primary
-                    : isToday
-                    ? scheme.primaryContainer
-                    : null,
+                shape: BoxShape.circle,
+                color: isSelected ? scheme.primary : null,
+                border: isToday && !isSelected ? Border.all(color: scheme.primary, width: 1.5) : null,
               ),
               child: Text(
                 '${day.day}',

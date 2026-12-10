@@ -374,13 +374,49 @@ class _Summary extends StatelessWidget {
         ],
       );
     }
+    final rate = s.savingsRate;
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
       children: [
         Readable(
           child: Column(
             children: [
-              _Hero(stats: s, compare: cmp),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  // tiles grow with the text size instead of a fixed aspect ratio, so they never overflow
+                  mainAxisExtent: 44 + MediaQuery.textScalerOf(context).scale(60),
+                  children: [
+                    StatTile(
+                      label: context.l10n.financeIncome,
+                      amount: s.income,
+                      change: cmp ? FinStats.change(s.income, s.prevIncome) : null,
+                    ),
+                    StatTile(
+                      label: context.l10n.financeSpending,
+                      amount: s.spending,
+                      change: cmp ? FinStats.change(s.spending, s.prevSpending) : null,
+                      goodWhenUp: false,
+                    ),
+                    StatTile(
+                      label: context.l10n.financeNet,
+                      amount: s.net,
+                      change: cmp ? FinStats.change(s.net, s.prevIncome - s.prevSpending) : null,
+                      info: context.l10n.financeNetInfo,
+                    ),
+                    StatTile(
+                      label: context.l10n.financeSavingsRate,
+                      value: rate == null ? '—' : '${(rate * 100).round()}%',
+                      info: context.l10n.financeSavingsRateInfo,
+                    ),
+                  ],
+                ),
+              ),
               if (s.insights.isNotEmpty)
                 DashCard(
                   title: context.l10n.financeInsight,
@@ -503,64 +539,6 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// The period at a glance, as plain text: what is left, money in and out, and how much of the income stayed.
-class _Hero extends StatelessWidget {
-  const _Hero({required this.stats, required this.compare});
-  final FinStats stats;
-  final bool compare;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final scheme = t.colorScheme;
-    final l10n = context.l10n;
-    final s = stats;
-    final muted = scheme.onSurfaceVariant;
-    final rate = s.savingsRate;
-    final change = compare ? FinStats.change(s.net, s.prevIncome - s.prevSpending) : null;
-    final small = t.textTheme.bodyMedium?.copyWith(color: muted);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            change == null ? l10n.financeNet : '${l10n.financeNet} · ${change >= 0 ? '+' : ''}${(change * 100).round()}%',
-            style: small,
-          ),
-          Text(
-            '${s.net < 0 ? '-' : ''}${context.money(s.net.abs())}',
-            maxLines: 1,
-            style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 6),
-          Text.rich(
-            TextSpan(
-              style: small,
-              children: [
-                TextSpan(text: '${l10n.financeIncome} '),
-                TextSpan(text: context.money(s.income), style: TextStyle(color: scheme.onSurface)),
-                TextSpan(text: '   ${l10n.financeSpending} '),
-                TextSpan(text: context.money(s.spending), style: TextStyle(color: scheme.onSurface)),
-              ],
-            ),
-          ),
-          if (rate != null) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(value: rate.clamp(0.0, 1.0), minHeight: 4),
-            ),
-            const SizedBox(height: 4),
-            Text('${l10n.financeSavingsRate} ${(rate * 100).round()}%', style: t.textTheme.labelSmall?.copyWith(color: muted)),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// The less-used charts and tables, closed until asked for.
 class _MoreDetails extends StatefulWidget {
   const _MoreDetails({required this.children});
@@ -668,13 +646,10 @@ class _Records extends StatelessWidget {
         final row = plan[i - reading.length];
         if (row.txn == null) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Row(
               children: [
-                Text(
-                  dayLabel(context, DateTime.parse(row.day!)),
-                  style: t.textTheme.labelLarge,
-                ),
+                Text(dayLabel(context, DateTime.parse(row.day!)), style: t.textTheme.labelLarge),
                 const Spacer(),
                 if (row.total > 0)
                   Text(
@@ -690,7 +665,10 @@ class _Records extends StatelessWidget {
         return Readable(
           child: ListTile(
             onTap: id == null ? null : () => onOpen(id),
-            leading: Icon(catIcon(x.cat), size: 22, color: catColor(x.cat)),
+            leading: CircleAvatar(
+              backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
+              child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
+            ),
             title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(
               [

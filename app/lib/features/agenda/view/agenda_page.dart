@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
@@ -122,26 +121,14 @@ class _AgendaView extends StatelessWidget {
           ],
         );
 
-        // the chosen day as a heading: its weekday, the date under it, the count quietly beside
-        final locale = Localizations.localeOf(context).toLanguageTag();
         final header = Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _sameDay(s.selectedDate, today) ? l10n.agendaToday : DateFormat.EEEE(locale).format(s.selectedDate),
-                      style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      agendaFullDateLabel(context, s.selectedDate),
-                      style: t.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
+                child: Text(
+                  agendaFullDateLabel(context, s.selectedDate),
+                  style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
               Text(
@@ -215,7 +202,7 @@ class _AgendaView extends StatelessWidget {
                                 width: 400,
                                 child: ListView(
                                   padding: const EdgeInsets.only(bottom: 96),
-                                  children: [calendar],
+                                  children: [calendar, const Divider(height: 1)],
                                 ),
                               ),
                               const VerticalDivider(width: 1),
@@ -242,6 +229,7 @@ class _AgendaView extends StatelessWidget {
                               physics: const AlwaysScrollableScrollPhysics(),
                               slivers: [
                                 SliverToBoxAdapter(child: calendar),
+                                const SliverToBoxAdapter(child: Divider(height: 1)),
                                 SliverToBoxAdapter(child: header),
                                 if (entries.isEmpty)
                                   SliverToBoxAdapter(child: empty)

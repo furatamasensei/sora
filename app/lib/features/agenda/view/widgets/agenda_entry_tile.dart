@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../l10n/l10n.dart';
 import '../../../todo/bloc/todo_lists_cubit.dart' show inboxList;
+import '../../../todo/view/widgets/info_chip.dart';
 import '../../data/agenda_event.dart';
 
-/// Daily list row for either an [AgendaEvent] or a dated [TodoItem]: the time on the left, a small dot (events
-/// primary, to-dos tertiary) and the title, on the page itself.
+/// Daily list row for either an [AgendaEvent] or a dated [TodoItem].
 class AgendaEntryTile extends StatelessWidget {
   const AgendaEntryTile({
     super.key,
@@ -22,79 +23,80 @@ class AgendaEntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final scheme = t.colorScheme;
-    final l10n = context.l10n;
-    final muted = scheme.onSurfaceVariant;
-    final todo = item.isTodo;
-    final rail = todo ? scheme.tertiary : scheme.primary;
+    final timeText = item.allDay ? context.l10n.agendaAllDay : item.timeLabel;
 
-    // "09:00 - 10:00" splits into a bold start and a muted end; all-day and to-dos keep one line
-    final label = item.allDay ? l10n.agendaAllDay : item.timeLabel;
-    final parts = label.split(RegExp(r'\s*[-–]\s*'));
-    final start = parts.first;
-    final end = parts.length > 1 ? parts[1] : null;
-
-    final String detail;
-    if (todo) {
-      final raw = item.listName ?? '';
-      detail = raw == inboxList || raw.isEmpty ? l10n.agendaMainTodoList : raw;
-    } else {
-      detail = item.event!.location;
+    if (item.isTodo) {
+      final rawList = item.listName ?? '';
+      final listLabel = rawList == inboxList || rawList.isEmpty ? context.l10n.agendaMainTodoList : rawList;
+      return Card(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+          horizontalTitleGap: 4,
+          leading: Checkbox(
+            shape: const CircleBorder(),
+            value: item.isDone,
+            onChanged: (_) => onToggleTodo?.call(),
+          ),
+          title: Text(
+            item.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: item.isDone
+                ? t.textTheme.bodyLarge?.copyWith(
+                    decoration: TextDecoration.lineThrough,
+                    color: scheme.onSurfaceVariant,
+                  )
+                : t.textTheme.bodyLarge,
+          ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  timeText,
+                  style: t.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                InfoChip(icon: TablerIcons.checklist, text: listLabel),
+              ],
+            ),
+          ),
+          onTap: onToggleTodo ?? onTap,
+        ),
+      );
     }
 
-    return InkWell(
-      onTap: todo ? (onToggleTodo ?? onTap) : onTap,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 10, todo ? 8 : 20, 10),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 48,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(start, maxLines: 2, style: t.textTheme.labelLarge?.copyWith(color: muted)),
-                  if (end != null) Text(end, style: t.textTheme.labelSmall?.copyWith(color: muted)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: item.isDone ? rail.withValues(alpha: 0.35) : rail, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.textTheme.bodyLarge?.copyWith(
-                      decoration: item.isDone ? TextDecoration.lineThrough : null,
-                      color: item.isDone ? muted : null,
-                    ),
-                  ),
-                  if (detail.isNotEmpty)
-                    Text(
-                      detail,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.textTheme.bodySmall?.copyWith(color: muted),
-                    ),
-                ],
-              ),
-            ),
-            if (todo)
-              Checkbox(
-                shape: const CircleBorder(),
-                value: item.isDone,
-                onChanged: (_) => onToggleTodo?.call(),
-              ),
-          ],
+    final ev = item.event!;
+    final subtitleText = ev.location.isEmpty ? timeText : '$timeText · ${ev.location}';
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 12),
+        leading: Container(
+          width: 4,
+          height: 36,
+          decoration: BoxDecoration(
+            color: scheme.primary,
+            borderRadius: BorderRadius.circular(2),
+          ),
         ),
+        title: Text(ev.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            subtitleText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ),
+        onTap: onTap,
       ),
     );
   }
