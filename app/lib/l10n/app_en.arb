@@ -1634,6 +1634,14 @@
   "@financeInsight": {
     "description": "Dashboard card title: patterns found in the records"
   },
+  "financeMoreDetails": "More details",
+  "@financeMoreDetails": {
+    "description": "Finance summary: opens the less-used charts and tables"
+  },
+  "financeFewerDetails": "Fewer details",
+  "@financeFewerDetails": {
+    "description": "Finance summary: closes them again"
+  },
   "financeInsightInfo": "Leaks: small, frequent spending and regular subscriptions. Over: past a budget or 20% above your 3-month average. Room to grow: budget left, savings rate, the share of wants.",
   "@financeInsightInfo": {
     "description": "Tooltip explaining the insights card"

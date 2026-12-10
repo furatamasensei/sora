@@ -356,6 +356,8 @@
   "financeNetInfo": "この期間の収入から支出を引いた金額です。",
   "financeSavingsRateInfo": "使わなかった収入の割合です。目安は20%以上です。",
   "financeInsight": "気づき",
+  "financeMoreDetails": "詳細をもっと見る",
+  "financeFewerDetails": "詳細を閉じる",
   "financeInsightInfo": "ムダ遣い：少額で頻繁な支出や定期的なサブスク。使いすぎ：予算オーバー、または過去3か月の平均の120%超え。見直しどころ：予算の残り、貯蓄率、欲しいものの割合。",
   "financeCashflow": "収支の流れ",
   "financeCashflowInfo": "収入と支出を{unit}ごとに表示しています。棒をタップすると詳細が見られます。",

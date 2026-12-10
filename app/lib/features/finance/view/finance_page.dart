@@ -23,6 +23,7 @@ import 'widgets/debt_sheet.dart';
 import 'widgets/debts_tab.dart';
 import 'widgets/money.dart';
 import 'widgets/txn_sheet.dart';
+
 import 'package:sora/core/widgets/edge_fade.dart';
 
 /// Money: a dashboard of the chosen period and the records, filled by Sora, by hand or from receipt photos.
@@ -37,7 +38,8 @@ class FinancePage extends StatelessWidget {
     // Read here: a provider's create runs inside a child's initState, where an inherited lookup that listens throws.
     final l10n = context.l10n;
     return BlocProvider(
-      create: (ctx) => FinanceCubit(ctx.read<FinanceRepository>(), demo: demo, l10n: l10n, money: context.money)..load(),
+      create: (ctx) =>
+          FinanceCubit(ctx.read<FinanceRepository>(), demo: demo, l10n: l10n, money: context.money)..load(),
       child: const _FinanceView(),
     );
   }
@@ -127,11 +129,6 @@ class _FinanceViewState extends State<_FinanceView> {
           appBar: FadeAppBar(
             title: Text(context.l10n.financeTitle),
             actions: [
-              IconButton(
-                tooltip: context.l10n.financeBudgetTooltip,
-                onPressed: () => openBudgetSheet(context, _cubit),
-                icon: const Icon(TablerIcons.pigMoney),
-              ),
               BlocSelector<FinanceCubit, FinanceState, int>(
                 selector: (s) => s.filter.active,
                 builder: (context, n) => IconButton(
@@ -178,7 +175,11 @@ class _FinanceViewState extends State<_FinanceView> {
               ),
             ),
             children: [
-              _FabChoice(label: context.l10n.financeAddManual, icon: TablerIcons.pencil, onTap: () => _fabDo(() => _edit(null))),
+              _FabChoice(
+                label: context.l10n.financeAddManual,
+                icon: TablerIcons.pencil,
+                onTap: () => _fabDo(() => _edit(null)),
+              ),
               _FabChoice(
                 label: context.l10n.financeAddDebt,
                 icon: TablerIcons.cashBanknoteMoveBack,
@@ -295,12 +296,13 @@ class _PeriodBar extends StatelessWidget {
             : '${context.moneyShort(f.minAmount!)}–${context.moneyShort(f.maxAmount!)}',
       for (final t in f.tags) '#$t',
       if (f.weekend != null) f.weekend! ? l10n.financeWeekend : l10n.financeWeekday,
-      for (final s in f.sources) switch (s) {
-        'sora' => 'Sora',
-        'manual' => l10n.financeSourceManual,
-        'struk' => l10n.financePhotoReceipt,
-        _ => s,
-      },
+      for (final s in f.sources)
+        switch (s) {
+          'sora' => 'Sora',
+          'manual' => l10n.financeSourceManual,
+          'struk' => l10n.financePhotoReceipt,
+          _ => s,
+        },
     ];
     return SizedBox(
       // pills grow with the text size, so they are never squeezed
@@ -367,9 +369,6 @@ class _Summary extends StatelessWidget {
       );
     }
     final rate = s.savingsRate;
-    // open debts, whole like the Debts tab: what others owe the owner and what the owner owes
-    int owed(String dir) => state.data.debts.values.where((d) => !d.settled && d.dir == dir).fold(0, (n, d) => n + d.left);
-    final (owedToMe, iOwe) = (owed('piutang'), owed('hutang'));
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
       children: [
@@ -409,10 +408,6 @@ class _Summary extends StatelessWidget {
                       value: rate == null ? '—' : '${(rate * 100).round()}%',
                       info: context.l10n.financeSavingsRateInfo,
                     ),
-                    if (owedToMe > 0 || iOwe > 0) ...[
-                      StatTile(label: context.l10n.financeDebtsTotalOwed, amount: owedToMe),
-                      StatTile(label: context.l10n.financeDebtsTotalOwe, amount: iOwe),
-                    ],
                   ],
                 ),
               ),
@@ -425,7 +420,7 @@ class _Summary extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
                   ),
                 ),
-              if (s.shown.isNotEmpty) ...[
+              if (s.shown.isNotEmpty)
                 DashCard(
                   title: context.l10n.financeCashflow,
                   info: context.l10n.financeCashflowInfo(switch (s.bucketUnit) {
@@ -435,12 +430,6 @@ class _Summary extends StatelessWidget {
                   }),
                   child: CashflowChart(s),
                 ),
-                DashCard(
-                  title: context.l10n.financeBalance,
-                  info: context.l10n.financeBalanceInfo,
-                  child: BalanceLine(s),
-                ),
-              ],
               if (s.spendingByCat.isNotEmpty)
                 DashCard(
                   title: context.l10n.financeSpendingByCat,
@@ -453,60 +442,84 @@ class _Summary extends StatelessWidget {
                   info: context.l10n.financeBudgetInfo,
                   child: BudgetBars(s.budgets),
                 ),
-              if (s.spending > 0) ...[
-                DashCard(title: context.l10n.financeNeedWant, child: NeedWantBar(s.needWant)),
-                DashCard(
-                  title: context.l10n.financeSpendCalendar,
-                  info: context.l10n.financeSpendCalendarInfo,
-                  child: SpendHeatmap(daily: s.daily, from: from, to: to),
-                ),
-                DashCard(
-                  title: context.l10n.financeDayPattern,
-                  info: context.l10n.financeDayPatternInfo,
-                  child: WeekdayBars(s.weekday),
-                ),
-              ],
-              if (s.topMerchants.isNotEmpty)
-                DashCard(
-                  title: context.l10n.financeTopMerchants,
-                  child: MiniTable(
-                    header: [context.l10n.financeHeaderShop, context.l10n.financeHeaderTransactions, context.l10n.financeHeaderTotal],
-                    rows: [
-                      for (final m in s.topMerchants)
-                        [Text(m.name, overflow: TextOverflow.ellipsis), Text('${m.count}×'), MoneyText(m.total)],
-                    ],
-                  ),
-                ),
-              if (s.biggest.isNotEmpty)
-                DashCard(
-                  title: context.l10n.financeBiggest,
-                  child: MiniTable(
-                    header: [context.l10n.financeHeaderTransactions, context.l10n.financeHeaderDate, context.l10n.financeHeaderAmount],
-                    rows: [
-                      for (final t in s.biggest) [_CatLabel(t, label: txnTitle(t)), Text(dayLabel(context, t.day)), MoneyText(t.amount)],
-                    ],
-                    onTap: (i) {
-                      final id = _idOf(s.biggest[i]);
-                      if (id != null) onOpen(id);
-                    },
-                  ),
-                ),
-              if (s.recurring.isNotEmpty)
-                DashCard(
-                  title: context.l10n.financeRecurring,
-                  info: context.l10n.financeRecurringInfo,
-                  child: MiniTable(
-                    header: [context.l10n.financeHeaderShop, context.l10n.financeHeaderMonth, context.l10n.financeHeaderPerMonth],
-                    rows: [
-                      for (final r in s.recurring)
-                        [
-                          Text(r.merchant, overflow: TextOverflow.ellipsis),
-                          Text('${r.months}'),
-                          MoneyText(r.amount),
+              // the everyday picture above; the rest waits behind one button so the page reads at a glance
+              _MoreDetails(
+                children: [
+                  if (s.shown.isNotEmpty)
+                    DashCard(
+                      title: context.l10n.financeBalance,
+                      info: context.l10n.financeBalanceInfo,
+                      child: BalanceLine(s),
+                    ),
+                  if (s.spending > 0) ...[
+                    DashCard(title: context.l10n.financeNeedWant, child: NeedWantBar(s.needWant)),
+                    DashCard(
+                      title: context.l10n.financeSpendCalendar,
+                      info: context.l10n.financeSpendCalendarInfo,
+                      child: SpendHeatmap(daily: s.daily, from: from, to: to),
+                    ),
+                    DashCard(
+                      title: context.l10n.financeDayPattern,
+                      info: context.l10n.financeDayPatternInfo,
+                      child: WeekdayBars(s.weekday),
+                    ),
+                  ],
+                  if (s.topMerchants.isNotEmpty)
+                    DashCard(
+                      title: context.l10n.financeTopMerchants,
+                      child: MiniTable(
+                        header: [
+                          context.l10n.financeHeaderShop,
+                          context.l10n.financeHeaderTransactions,
+                          context.l10n.financeHeaderTotal,
                         ],
-                    ],
-                  ),
-                ),
+                        rows: [
+                          for (final m in s.topMerchants)
+                            [Text(m.name, overflow: TextOverflow.ellipsis), Text('${m.count}×'), MoneyText(m.total)],
+                        ],
+                      ),
+                    ),
+                  if (s.biggest.isNotEmpty)
+                    DashCard(
+                      title: context.l10n.financeBiggest,
+                      child: MiniTable(
+                        header: [
+                          context.l10n.financeHeaderTransactions,
+                          context.l10n.financeHeaderDate,
+                          context.l10n.financeHeaderAmount,
+                        ],
+                        rows: [
+                          for (final t in s.biggest)
+                            [_CatLabel(t, label: txnTitle(t)), Text(dayLabel(context, t.day)), MoneyText(t.amount)],
+                        ],
+                        onTap: (i) {
+                          final id = _idOf(s.biggest[i]);
+                          if (id != null) onOpen(id);
+                        },
+                      ),
+                    ),
+                  if (s.recurring.isNotEmpty)
+                    DashCard(
+                      title: context.l10n.financeRecurring,
+                      info: context.l10n.financeRecurringInfo,
+                      child: MiniTable(
+                        header: [
+                          context.l10n.financeHeaderShop,
+                          context.l10n.financeHeaderMonth,
+                          context.l10n.financeHeaderPerMonth,
+                        ],
+                        rows: [
+                          for (final r in s.recurring)
+                            [
+                              Text(r.merchant, overflow: TextOverflow.ellipsis),
+                              Text('${r.months}'),
+                              MoneyText(r.amount),
+                            ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
               if (s.shown.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(32),
@@ -516,6 +529,41 @@ class _Summary extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The less-used charts and tables, closed until asked for.
+class _MoreDetails extends StatefulWidget {
+  const _MoreDetails({required this.children});
+  final List<Widget> children;
+
+  @override
+  State<_MoreDetails> createState() => _MoreDetailsState();
+}
+
+class _MoreDetailsState extends State<_MoreDetails> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.children.isEmpty) return const SizedBox.shrink();
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      alignment: Alignment.topCenter,
+      child: Column(
+        children: [
+          if (_open) ...widget.children,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: TextButton.icon(
+              onPressed: () => setState(() => _open = !_open),
+              icon: Icon(_open ? TablerIcons.chevronUp : TablerIcons.chevronDown, size: 18),
+              label: Text(_open ? context.l10n.financeFewerDetails : context.l10n.financeMoreDetails),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

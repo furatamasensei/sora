@@ -356,6 +356,8 @@
   "financeNetInfo": "Pemasukan dikurangi pengeluaran pada periode ini.",
   "financeSavingsRateInfo": "Bagian pemasukan yang tidak dibelanjakan. Patokan sehat: minimal 20%.",
   "financeInsight": "Insight",
+  "financeMoreDetails": "Detail lainnya",
+  "financeFewerDetails": "Sembunyikan detail",
   "financeInsightInfo": "Bocor: pengeluaran kecil yang sering & langganan rutin. Berlebih: lewat anggaran atau di atas 120% rata-rata 3 bulan sebelumnya. Bisa dimaksimalkan: sisa anggaran, rasio tabungan, porsi keinginan.",
   "financeCashflow": "Arus kas",
   "financeCashflowInfo": "Pemasukan dan pengeluaran per {unit}. Tekan batang untuk detail.",

@@ -356,6 +356,8 @@
   "financeNetInfo": "Entradas menos saídas neste período.",
   "financeSavingsRateInfo": "A parte da renda que você não gastou. Uma boa referência: pelo menos 20%.",
   "financeInsight": "Insights",
+  "financeMoreDetails": "Mais detalhes",
+  "financeFewerDetails": "Menos detalhes",
   "financeInsightInfo": "Vazamentos: gastos pequenos e frequentes e assinaturas. Excesso: passou do orçamento ou ficou 20% acima da média dos últimos 3 meses. Para melhorar: orçamento que sobrou, taxa de poupança, parte dos desejos.",
   "financeCashflow": "Fluxo de caixa",
   "financeCashflowInfo": "Entradas e saídas por {unit}. Toque numa barra para ver os detalhes.",
