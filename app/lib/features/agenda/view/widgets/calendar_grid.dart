@@ -169,11 +169,9 @@ class _CalendarGridState extends State<CalendarGrid> {
                         final x = (moving ? days.page! : agendaDayPage(widget.selectedDate).toDouble()) - first;
                         if (x <= -1 || x >= 7) return const SizedBox.shrink();
                         return Align(
-                          alignment: Alignment(-1 + 2 * x / 6, -1),
-                          child: const FractionallySizedBox(
-                            widthFactor: 1 / 7,
-                            child: Padding(padding: EdgeInsets.only(top: 3), child: Center(child: _Glass())),
-                          ),
+                          // centred on the row, like the day cell's number
+                          alignment: Alignment(-1 + 2 * x / 6, 0),
+                          child: const FractionallySizedBox(widthFactor: 1 / 7, child: Center(child: _Glass())),
                         );
                       },
                     ),
