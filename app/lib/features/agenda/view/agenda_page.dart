@@ -151,6 +151,7 @@ class _AgendaView extends StatelessWidget {
               ? () => cubit.toggleTodo(entry.listName!, entry.path!)
               : () => openEventDetail(context, cubit, entry.event!),
           onToggleTodo: entry.isTodo ? () => cubit.toggleTodo(entry.listName!, entry.path!) : null,
+          onToggleChild: entry.isTodo ? (path) => cubit.toggleTodo(entry.listName!, path) : null,
         );
 
         final empty = EmptyState(
@@ -195,7 +196,13 @@ class _AgendaView extends StatelessWidget {
                         selected: s.selectedDate,
                         onDay: cubit.selectDate,
                         builder: (context, day) {
-                          final entries = s.entriesFor(day);
+                          final all = s.entriesFor(day);
+                          // a subtask already hangs under its dated parent's card: not a second row of its own
+                          bool under(AgendaDisplayItem e) =>
+                              e.isTodo &&
+                              e.path!.length > 1 &&
+                              all.any((p) => p.isTodo && p.listName == e.listName && p.path!.length == 1 && p.path!.first == e.path!.first);
+                          final entries = [for (final e in all) if (!under(e)) e];
                           return RefreshIndicator(
                             onRefresh: () => cubit.load(force: true),
                             child: ListView.builder(
