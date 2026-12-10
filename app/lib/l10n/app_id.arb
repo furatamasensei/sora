@@ -144,7 +144,6 @@
   "agendaConnectTooltip": "Hubungkan Google Calendar",
   "agendaConnectOnPhone": "Hubungkan Google Calendar lewat aplikasi HP dulu",
   "agendaAdd": "Tambah agenda",
-  "agendaCount": "{count, plural, other{{count} agenda}}",
   "agendaEmptyTitle": "Belum ada agenda di hari ini",
   "agendaEmptyBody": "Ketuk + untuk menambah agenda baru.",
   "agendaConnectBanner": "Hubungkan Google Calendar untuk sinkronisasi otomatis",

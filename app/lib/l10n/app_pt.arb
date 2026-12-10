@@ -144,7 +144,6 @@
   "agendaConnectTooltip": "Conectar Google Agenda",
   "agendaConnectOnPhone": "Conecte o Google Agenda pelo app do celular primeiro",
   "agendaAdd": "Adicionar evento",
-  "agendaCount": "{count, plural, =1{1 evento} other{{count} eventos}}",
   "agendaEmptyTitle": "Nada na agenda hoje",
   "agendaEmptyBody": "Toque em + para adicionar um evento.",
   "agendaConnectBanner": "Conecte o Google Agenda para sincronizar automaticamente",

@@ -144,7 +144,6 @@
   "agendaConnectTooltip": "Googleカレンダーを連携",
   "agendaConnectOnPhone": "先にスマホのアプリでGoogleカレンダーを連携してください",
   "agendaAdd": "予定を追加",
-  "agendaCount": "{count}件の予定",
   "agendaEmptyTitle": "今日の予定はまだありません",
   "agendaEmptyBody": "＋をタップして予定を追加しましょう。",
   "agendaConnectBanner": "Googleカレンダーを連携すると自動で同期します",

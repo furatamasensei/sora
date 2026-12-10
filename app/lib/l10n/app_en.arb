@@ -631,15 +631,6 @@
   "@agendaAdd": {
     "description": "Floating button tooltip: create an event"
   },
-  "agendaCount": "{count, plural, =1{1 event} other{{count} events}}",
-  "@agendaCount": {
-    "description": "How many events and dated to-dos the selected day has",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "agendaEmptyTitle": "Nothing on the agenda today",
   "@agendaEmptyTitle": {
     "description": "Empty day: what is missing"

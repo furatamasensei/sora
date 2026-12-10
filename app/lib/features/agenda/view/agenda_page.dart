@@ -96,7 +96,6 @@ class _AgendaView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final scheme = t.colorScheme;
     final l10n = context.l10n;
     final cubit = context.read<AgendaCubit>();
 
@@ -127,21 +126,17 @@ class _AgendaView extends StatelessWidget {
           ],
         );
 
-        Widget header(DateTime day, int count) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  agendaFullDateLabel(context, day),
-                  style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                ),
+        // the day as a chip, the root the day's tree line hangs from
+        Widget header(DateTime day) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Chip(
+              label: Text(
+                agendaFullDateLabel(context, day),
+                style: t.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
               ),
-              Text(
-                l10n.agendaCount(count),
-                style: t.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
+            ),
           ),
         );
 
@@ -207,7 +202,7 @@ class _AgendaView extends StatelessWidget {
                               padding: const EdgeInsets.only(bottom: 96),
                               itemCount: rows.isEmpty ? 2 : rows.length + 1,
                               itemBuilder: (context, i) {
-                                if (i == 0) return header(day, entries.length);
+                                if (i == 0) return header(day);
                                 return rows.isEmpty ? empty : rows[i - 1];
                               },
                             ),
