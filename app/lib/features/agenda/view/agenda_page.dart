@@ -134,6 +134,8 @@ class _AgendaView extends StatelessWidget {
             child: Chip(
               // no tap-target margin: the first row's line reaches up through the 4 below and meets the chip
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              // the cards' colour, so the root reads as part of the tree
+              backgroundColor: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surfaceContainerLow,
               label: Text(
                 agendaFullDateLabel(context, day),
                 style: t.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),

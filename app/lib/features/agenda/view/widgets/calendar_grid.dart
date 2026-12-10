@@ -222,7 +222,7 @@ class _DayCell extends StatelessWidget {
     final scheme = t.colorScheme;
 
     // the date sits in a round thumb, like a switch's: gray on the gray pill, light on the primary one
-    final thumb = Color.lerp(scheme.surfaceContainerHighest, scheme.onPrimary, covered)!;
+    final thumb = Color.lerp(t.cardTheme.color ?? scheme.surfaceContainerLow, scheme.onPrimary, covered)!;
     final textColor = Color.lerp(isToday ? scheme.primary : scheme.onSurface, scheme.primary, covered)!;
 
     // the ripple is the square's size and shape, drawn where the square would sit
