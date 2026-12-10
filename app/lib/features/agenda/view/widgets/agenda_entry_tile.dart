@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../l10n/l10n.dart';
+import '../../../todo/bloc/todo_lists_cubit.dart' show inboxList;
 import '../../../todo/data/todo_item.dart';
 import '../../../todo/view/widgets/chip_row.dart';
 import '../../../todo/view/widgets/info_chip.dart';
@@ -10,73 +11,135 @@ import '../../../todo/view/widgets/todo_item_tile.dart';
 import '../../../todo/view/widgets/tree_branch.dart';
 import '../../data/agenda_event.dart';
 
-/// Daily list row for either an [AgendaEvent] or a dated [TodoItem], in the To-do page's card: a dated task is the
-/// To-do card itself with its subtasks hung under it on the tree line; an event is the same card with its icon where
-/// the check box sits and its time and place as chips.
-class AgendaEntryTile extends StatelessWidget {
-  const AgendaEntryTile({
-    super.key,
-    required this.item,
-    required this.onTap,
-    this.onToggleTodo,
-    this.onToggleChild,
-  });
+/// A day's rows laid out like the To-do page: events and the main to-do's tasks as cards of their own, every other
+/// list as its card with its tasks hung under it on the tree line, and each task's subtasks one branch further in.
+List<Widget> agendaRows(
+  BuildContext context,
+  List<AgendaDisplayItem> entries, {
+  required void Function(String list, List<String> path) toggle,
+  required void Function(AgendaEvent event) openEvent,
+}) {
+  final rows = <Widget>[];
+  final lists = <String, List<AgendaDisplayItem>>{};
+  for (final e in entries) {
+    if (!e.isTodo) {
+      rows.add(Padding(padding: _top, child: _EventCard(item: e, onTap: () => openEvent(e.event!))));
+    } else if (e.listName == null || e.listName!.isEmpty || e.listName == inboxList) {
+      rows.addAll(_task(e, toggle, under: false, first: false, last: false));
+    } else {
+      (lists[e.listName!] ??= []).add(e);
+    }
+  }
+  for (final MapEntry(key: name, value: tasks) in lists.entries) {
+    rows.add(_ListCard(name: name, tasks: [for (final t in tasks) t.item!]));
+    for (final (i, t) in tasks.indexed) {
+      rows.addAll(_task(t, toggle, under: true, first: i == 0, last: i == tasks.length - 1));
+    }
+  }
+  return rows;
+}
 
-  final AgendaDisplayItem item;
-  final VoidCallback onTap;
-  final VoidCallback? onToggleTodo;
+const _top = EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4);
 
-  /// A subtask's check box, by its full path in the list.
-  final ValueChanged<List<String>>? onToggleChild;
+/// A task's card and its subtasks: at the top level (16) or under its list's trunk (line 28, card 40); its subtasks
+/// hang 12 further in, with the list's trunk running on beside them while more tasks follow.
+List<Widget> _task(
+  AgendaDisplayItem e,
+  void Function(String list, List<String> path) toggle, {
+  required bool under,
+  required bool first,
+  required bool last,
+}) {
+  final task = e.item!;
+  final kids = task.children;
+  final list = e.listName ?? '';
+  final card = _tile(
+    task,
+    () => toggle(list, e.path!),
+    progress: kids.isEmpty ? null : kids.where((c) => c.done).length / kids.length,
+  );
+  final lineX = under ? 52.0 : 28.0;
+  final indent = under ? 64.0 : 40.0;
+  final subs = Column(
+    children: [
+      for (final (i, kid) in kids.indexed)
+        TreeBranch(
+          first: i == 0,
+          last: i == kids.length - 1,
+          lineX: lineX,
+          cardX: indent,
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(indent, 4, 16, 4),
+            child: _tile(kid, () => toggle(list, [...e.path!, kid.text])),
+          ),
+        ),
+    ],
+  );
+  return [
+    if (under)
+      TreeBranch(first: first, last: last, child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4), child: card))
+    else
+      Padding(padding: _top, child: card),
+    if (kids.isNotEmpty)
+      under && !last
+          ? Builder(
+              builder: (context) => Stack(
+                children: [
+                  Positioned(left: 28 - 0.75, top: 0, bottom: 0, child: Container(width: 1.5, color: Theme.of(context).dividerColor)),
+                  subs,
+                ],
+              ),
+            )
+          : subs,
+  ];
+}
 
-  static const _row = EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4);
+Widget _tile(TodoItem it, VoidCallback toggle, {double? progress}) => TodoItemTile(
+  item: it,
+  index: 0,
+  editing: false,
+  showHandle: false,
+  progress: progress,
+  onToggle: toggle,
+  onTap: toggle,
+  // no in-place rename here: the task's own list is where it is edited
+  onLongPress: () {},
+  onEditMode: () {},
+  onRename: (_) {},
+);
+
+/// A list's card as the To-do page draws it: its check box (every shown task done), its name and a progress ring.
+class _ListCard extends StatelessWidget {
+  const _ListCard({required this.name, required this.tasks});
+  final String name;
+  final List<TodoItem> tasks;
 
   @override
   Widget build(BuildContext context) {
-    if (!item.isTodo) return Padding(padding: _row, child: _EventCard(item: item, onTap: onTap));
-
-    final task = item.item!;
-    final kids = task.children;
-    Widget tile(TodoItem it, VoidCallback toggle, {double? progress}) => TodoItemTile(
-      item: it,
-      index: 0,
-      editing: false,
-      showHandle: false,
-      progress: progress,
-      onToggle: toggle,
-      onTap: toggle,
-      // no in-place rename here: the task's own list is where it is edited
-      onLongPress: () {},
-      onEditMode: () {},
-      onRename: (_) {},
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: _row,
-          child: tile(
-            task,
-            onToggleTodo ?? onTap,
-            progress: kids.isEmpty ? null : kids.where((c) => c.done).length / kids.length,
+    final done = tasks.where((t) => t.done).length;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsetsDirectional.only(start: 1, end: 16),
+        horizontalTitleGap: 1,
+        leading: Checkbox(shape: const CircleBorder(), value: tasks.isNotEmpty && done == tasks.length, onChanged: null),
+        title: MarqueeText(name),
+        trailing: SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(
+            value: tasks.isEmpty ? 0 : done / tasks.length,
+            strokeWidth: 3,
+            strokeCap: StrokeCap.round,
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
           ),
         ),
-        for (final (i, kid) in kids.indexed)
-          TreeBranch(
-            first: i == 0,
-            last: i == kids.length - 1,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4),
-              child: tile(kid, () => onToggleChild?.call([...item.path!, kid.text])),
-            ),
-          ),
-      ],
+      ),
     );
   }
 }
 
-/// An event in the To-do card's look.
+/// An event in the To-do card's look: its icon where a task's check box sits, its time and place as chips.
 class _EventCard extends StatelessWidget {
   const _EventCard({required this.item, required this.onTap});
   final AgendaDisplayItem item;
@@ -89,7 +152,6 @@ class _EventCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: ListTile(
-        // the To-do card's insets: the icon where its check box sits, 16 between it and the text
         contentPadding: const EdgeInsetsDirectional.only(start: 1, end: 16),
         horizontalTitleGap: 1,
         leading: SizedBox(

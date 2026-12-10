@@ -145,15 +145,6 @@ class _AgendaView extends StatelessWidget {
           ),
         );
 
-        Widget tile(BuildContext context, AgendaDisplayItem entry) => AgendaEntryTile(
-          item: entry,
-          onTap: entry.isTodo
-              ? () => cubit.toggleTodo(entry.listName!, entry.path!)
-              : () => openEventDetail(context, cubit, entry.event!),
-          onToggleTodo: entry.isTodo ? () => cubit.toggleTodo(entry.listName!, entry.path!) : null,
-          onToggleChild: entry.isTodo ? (path) => cubit.toggleTodo(entry.listName!, path) : null,
-        );
-
         final empty = EmptyState(
           icon: TablerIcons.calendarOff,
           title: l10n.agendaEmptyTitle,
@@ -203,15 +194,21 @@ class _AgendaView extends StatelessWidget {
                               e.path!.length > 1 &&
                               all.any((p) => p.isTodo && p.listName == e.listName && p.path!.length == 1 && p.path!.first == e.path!.first);
                           final entries = [for (final e in all) if (!under(e)) e];
+                          final rows = agendaRows(
+                            context,
+                            entries,
+                            toggle: cubit.toggleTodo,
+                            openEvent: (e) => openEventDetail(context, cubit, e),
+                          );
                           return RefreshIndicator(
                             onRefresh: () => cubit.load(force: true),
                             child: ListView.builder(
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: const EdgeInsets.only(bottom: 96),
-                              itemCount: entries.isEmpty ? 2 : entries.length + 1,
+                              itemCount: rows.isEmpty ? 2 : rows.length + 1,
                               itemBuilder: (context, i) {
                                 if (i == 0) return header(day, entries.length);
-                                return entries.isEmpty ? empty : tile(context, entries[i - 1]);
+                                return rows.isEmpty ? empty : rows[i - 1];
                               },
                             ),
                           );
