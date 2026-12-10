@@ -30,7 +30,6 @@ class CalendarGrid extends StatefulWidget {
     super.key,
     required this.focusedDate,
     required this.selectedDate,
-    required this.markersFor,
     required this.onSelectDate,
     required this.onChangeFocused,
     this.today,
@@ -38,7 +37,6 @@ class CalendarGrid extends StatefulWidget {
 
   final DateTime focusedDate;
   final DateTime selectedDate;
-  final ({bool hasEvent, bool hasTodo}) Function(DateTime day) markersFor;
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<DateTime> onChangeFocused;
   final DateTime? today;
@@ -149,7 +147,6 @@ class _CalendarGridState extends State<CalendarGrid> {
                         day: day,
                         isSelected: _sameDay(day, widget.selectedDate),
                         isToday: _sameDay(day, todayDay),
-                        markers: widget.markersFor(day),
                         onTap: () => widget.onSelectDate(day),
                       ),
                     ),
@@ -170,14 +167,12 @@ class _DayCell extends StatelessWidget {
     required this.day,
     required this.isSelected,
     required this.isToday,
-    required this.markers,
     required this.onTap,
   });
 
   final DateTime day;
   final bool isSelected;
   final bool isToday;
-  final ({bool hasEvent, bool hasTodo}) markers;
   final VoidCallback onTap;
 
   @override
@@ -219,33 +214,9 @@ class _DayCell extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 3),
-            SizedBox(
-              height: 5,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (markers.hasEvent) _Dot(color: scheme.primary),
-                  if (markers.hasEvent && markers.hasTodo) const SizedBox(width: 3),
-                  if (markers.hasTodo) _Dot(color: scheme.tertiary),
-                ],
-              ),
-            ),
           ],
         ),
       ),
     );
   }
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot({required this.color});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 5,
-    height: 5,
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-  );
 }

@@ -112,7 +112,6 @@ class _AgendaView extends StatelessWidget {
             CalendarGrid(
               focusedDate: s.focusedDate,
               selectedDate: s.selectedDate,
-              markersFor: s.markersFor,
               onSelectDate: cubit.selectDate,
               onChangeFocused: cubit.changeFocused,
               today: today,

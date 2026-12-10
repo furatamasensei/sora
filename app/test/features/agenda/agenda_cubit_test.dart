@@ -436,8 +436,6 @@ void main() {
       expect(entries[1].listName, 'kerja');
       expect(entries[1].path, ['Urus dokumen', 'Beli materai']);
 
-      expect(c.state.markersFor(today), (hasEvent: true, hasTodo: true));
-      expect(c.state.markersFor(DateTime(2026, 12, 9)), (hasEvent: false, hasTodo: false));
       await c.close();
     });
 
