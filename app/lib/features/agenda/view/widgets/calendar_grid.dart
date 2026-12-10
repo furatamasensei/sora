@@ -158,7 +158,9 @@ class _CalendarGridState extends State<CalendarGrid> {
               itemBuilder: (context, page) {
                 final week = _week(_dateOf(page));
                 final first = agendaDayPage(week.first);
+                // both layers fill the row, so the glass and the numbers share one centre line
                 return Stack(
+                  fit: StackFit.expand,
                   children: [
                     // the glass square sits where the day pager is, fractions included, so it moves with the finger
                     ListenableBuilder(
