@@ -248,7 +248,8 @@ class _Greeting extends StatelessWidget {
       final v = s.view;
       final note = v != null && v.aiMissing.isNotEmpty ? v.aiHint : s.blocked;
       return Padding(
-        padding: const EdgeInsets.all(32),
+        // half the gap it had under the orb: the greeting read as apart from Sora
+        padding: const EdgeInsets.fromLTRB(32, 16, 32, 32),
         child: Text(
           note.isNotEmpty ? note : context.l10n.shellGreeting,
           style: note.isNotEmpty ? t.bodyMedium : t.headlineSmall,
