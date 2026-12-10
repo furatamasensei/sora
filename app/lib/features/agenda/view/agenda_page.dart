@@ -58,6 +58,8 @@ class _AgendaPageState extends State<AgendaPage> {
     initialDate: widget.initialDate,
   )..load();
 
+  late final _days = PageController(initialPage: agendaDayPage(_cubit.state.selectedDate));
+
   @override
   void didUpdateWidget(covariant AgendaPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -69,6 +71,7 @@ class _AgendaPageState extends State<AgendaPage> {
 
   @override
   void dispose() {
+    _days.dispose();
     _cubit.close();
     super.dispose();
   }
@@ -76,12 +79,15 @@ class _AgendaPageState extends State<AgendaPage> {
   @override
   Widget build(BuildContext context) => BlocProvider.value(
     value: _cubit,
-    child: _AgendaView(clock: widget.clock ?? DateTime.now),
+    child: _AgendaView(clock: widget.clock ?? DateTime.now, days: _days),
   );
 }
 
 class _AgendaView extends StatelessWidget {
-  const _AgendaView({required this.clock});
+  const _AgendaView({required this.clock, required this.days});
+
+  /// The day pager's controller: the week strip reads its position to move the chosen day's glass with the finger.
+  final PageController days;
 
   final DateTime Function() clock;
 
@@ -115,6 +121,7 @@ class _AgendaView extends StatelessWidget {
               onSelectDate: cubit.selectDate,
               onChangeFocused: cubit.changeFocused,
               today: today,
+              days: days,
             ),
           ],
         );
@@ -183,6 +190,7 @@ class _AgendaView extends StatelessWidget {
                     builder: (context) {
                       // the days swipe and snap like tabs; the strip above follows the day shown
                       final days = _DayPager(
+                        controller: this.days,
                         selected: s.selectedDate,
                         onDay: cubit.selectDate,
                         builder: (context, day) {
@@ -231,7 +239,8 @@ class _AgendaView extends StatelessWidget {
 /// The chosen day's list, one page per day: a swipe moves a day and snaps; a day picked elsewhere (the strip, Today)
 /// slides the pager to it.
 class _DayPager extends StatefulWidget {
-  const _DayPager({required this.selected, required this.onDay, required this.builder});
+  const _DayPager({required this.controller, required this.selected, required this.onDay, required this.builder});
+  final PageController controller;
   final DateTime selected;
   final ValueChanged<DateTime> onDay;
   final Widget Function(BuildContext context, DateTime day) builder;
@@ -241,20 +250,12 @@ class _DayPager extends StatefulWidget {
 }
 
 class _DayPagerState extends State<_DayPager> {
-  // pages count days from a fixed day (UTC, so a daylight-saving change never skips one)
-  static final _zero = DateTime.utc(2000);
-  static int _pageOf(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(_zero).inDays;
-  static DateTime _dayOf(int page) {
-    final d = _zero.add(Duration(days: page));
-    return DateTime(d.year, d.month, d.day);
-  }
-
-  late final _pages = PageController(initialPage: _pageOf(widget.selected));
+  PageController get _pages => widget.controller;
 
   @override
   void didUpdateWidget(_DayPager old) {
     super.didUpdateWidget(old);
-    final want = _pageOf(widget.selected);
+    final want = agendaDayPage(widget.selected);
     if (!_pages.hasClients || _pages.page?.round() == want) return;
     // a near day slides in, a far one (Today after a long swipe) jumps
     if ((_pages.page! - want).abs() > 7) {
@@ -271,20 +272,14 @@ class _DayPagerState extends State<_DayPager> {
   bool _sliding = false;
 
   @override
-  void dispose() {
-    _pages.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) => PageView.builder(
     controller: _pages,
     onPageChanged: (page) {
       if (_sliding) return;
-      final day = _dayOf(page);
+      final day = agendaPageDay(page);
       if (day != widget.selected) widget.onDay(day);
     },
-    itemBuilder: (context, page) => widget.builder(context, _dayOf(page)),
+    itemBuilder: (context, page) => widget.builder(context, agendaPageDay(page)),
   );
 }
 

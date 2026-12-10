@@ -21,6 +21,18 @@ String agendaShortDateLabel(BuildContext context, DateTime d) => _format('d MMM 
 String agendaTimeLabel(int hour, int minute) =>
     '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
+// The agenda's day pager counts days from a fixed day (UTC, so a daylight-saving change never skips one).
+final _dayZero = DateTime.utc(2000);
+
+/// The day pager's page showing [d].
+int agendaDayPage(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(_dayZero).inDays;
+
+/// The day the day pager's [page] shows.
+DateTime agendaPageDay(int page) {
+  final d = _dayZero.add(Duration(days: page));
+  return DateTime(d.year, d.month, d.day);
+}
+
 /// The row of day cells, as tall at any text size.
 const _rowHeight = 48.0;
 
@@ -33,7 +45,11 @@ class CalendarGrid extends StatefulWidget {
     required this.onSelectDate,
     required this.onChangeFocused,
     this.today,
+    this.days,
   });
+
+  /// The day pager below, when there is one: the chosen day's glass follows its position as the finger moves.
+  final PageController? days;
 
   final DateTime focusedDate;
   final DateTime selectedDate;
@@ -141,20 +157,26 @@ class _CalendarGridState extends State<CalendarGrid> {
               onPageChanged: _turned,
               itemBuilder: (context, page) {
                 final week = _week(_dateOf(page));
-                final at = week.indexWhere((d) => _sameDay(d, widget.selectedDate));
+                final first = agendaDayPage(week.first);
                 return Stack(
                   children: [
-                    // the glass square slides to the chosen day, so a swipe of the days below moves it visibly
-                    if (at >= 0)
-                      AnimatedAlign(
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment(-1 + 2 * at / 6, -1),
-                        child: const FractionallySizedBox(
-                          widthFactor: 1 / 7,
-                          child: Padding(padding: EdgeInsets.only(top: 3), child: Center(child: _Glass())),
-                        ),
-                      ),
+                    // the glass square sits where the day pager is, fractions included, so it moves with the finger
+                    ListenableBuilder(
+                      listenable: widget.days ?? const AlwaysStoppedAnimation(0),
+                      builder: (context, _) {
+                        final days = widget.days;
+                        final moving = days != null && days.hasClients && days.position.haveDimensions;
+                        final x = (moving ? days.page! : agendaDayPage(widget.selectedDate).toDouble()) - first;
+                        if (x <= -1 || x >= 7) return const SizedBox.shrink();
+                        return Align(
+                          alignment: Alignment(-1 + 2 * x / 6, -1),
+                          child: const FractionallySizedBox(
+                            widthFactor: 1 / 7,
+                            child: Padding(padding: EdgeInsets.only(top: 3), child: Center(child: _Glass())),
+                          ),
+                        );
+                      },
+                    ),
                     Row(
                       children: [
                         for (final day in week)
