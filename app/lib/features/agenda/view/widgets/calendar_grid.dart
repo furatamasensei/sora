@@ -222,7 +222,9 @@ class _DayCell extends StatelessWidget {
     final scheme = t.colorScheme;
 
     final Color textColor;
-    if (isSelected || isToday) {
+    if (isSelected) {
+      textColor = scheme.onPrimary;
+    } else if (isToday) {
       textColor = scheme.primary;
     } else {
       textColor = scheme.onSurface;
@@ -241,13 +243,7 @@ class _DayCell extends StatelessWidget {
               width: 36,
               height: 36,
               alignment: Alignment.center,
-              // the chosen day's glass is drawn under the row and slides; a cell only marks today
-              decoration: isSelected
-                  ? null
-                  : BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: isToday ? Border.all(color: scheme.primary.withValues(alpha: 0.5)) : null,
-                    ),
+              // the chosen day's square is drawn under the row and slides
               child: Text(
                 '${day.day}',
                 style: t.textTheme.bodyMedium?.copyWith(
@@ -263,28 +259,14 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-/// The chosen day's pane of liquid glass: a primary tint brighter at the top left and a soft glow, no rim.
+/// The chosen day's square: flat primary.
 class _Glass extends StatelessWidget {
   const _Glass();
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(Colors.white.withValues(alpha: 0.10), scheme.primary.withValues(alpha: 0.24)),
-            scheme.primary.withValues(alpha: 0.08),
-          ],
-        ),
-        boxShadow: [BoxShadow(color: scheme.primary.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 4))],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: 36,
+    height: 36,
+    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(12)),
+  );
 }
