@@ -67,7 +67,7 @@ class Services {
     required AppUpdater? updater,
     required Analytics analytics,
   }) {
-    final events = chatTransport.events.map((e) => (kind: e.kind, text: e.text));
+    final events = soraChanges(chatTransport.events.map((e) => (kind: e.kind, text: e.text))).asBroadcastStream();
     final calendar = CalendarRepository(api: api, google: google);
     final integrations = IntegrationsRepository(api: api, google: google);
     final connectors = ConnectorsRepository(api);
@@ -133,4 +133,28 @@ class Services {
   final SubscriptionStore? store;
   final AppUpdater? updater;
   final Analytics analytics;
+}
+/// The server's chat stream only names a tool's work (`activity`); a page showing what that tool changed refetches
+/// once the reply ends, so this adds a `changed` event per area the reply's tools touched.
+Stream<({String kind, String text})> soraChanges(Stream<({String kind, String text})> events) async* {
+  const areas = {
+    'activity.calendar': 'agenda',
+    'activity.lists': 'todo',
+    'activity.finance': 'finance',
+    'activity.debts': 'finance',
+    'activity.notes': 'notes',
+  };
+  final touched = <String>{};
+  await for (final e in events) {
+    yield e;
+    if (e.kind == 'activity') {
+      final area = areas[e.text];
+      if (area != null) touched.add(area);
+    } else if (const {'done', 'spoken_done', 'stopped', 'failed'}.contains(e.kind)) {
+      for (final area in touched) {
+        yield (kind: 'changed', text: area);
+      }
+      touched.clear();
+    }
+  }
 }
