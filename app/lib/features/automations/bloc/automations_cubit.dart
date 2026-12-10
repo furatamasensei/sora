@@ -70,8 +70,10 @@ class AutomationsCubit extends Cubit<AutomationsState> {
     return r;
   }
 
+  /// The switch moves at once; it goes back, and the page says why, when the server refuses.
   Future<ApiResponse> setEnabled(Automation a, bool on) async {
-    emit(state.copyWith(busy: a.id));
+    final before = state.items;
+    emit(state.copyWith(items: [for (final x in before) x.id == a.id ? a.withEnabled(on) : x]));
     final r = await _repo.update(
       a.id,
       name: a.name,
@@ -79,8 +81,13 @@ class AutomationsCubit extends Cubit<AutomationsState> {
       schedule: a.schedule,
       enabled: on,
     );
-    if (!isClosed) emit(state.copyWith(clearBusy: true));
-    if (r.ok) await load();
+    if (isClosed) return r;
+    // the server's copy carries the new next run
+    if (r.ok) {
+      await load();
+    } else {
+      emit(state.copyWith(items: before));
+    }
     return r;
   }
 
@@ -91,11 +98,17 @@ class AutomationsCubit extends Cubit<AutomationsState> {
     return r;
   }
 
+  /// The row leaves at once and comes back when the server refuses.
   Future<ApiResponse> delete(String id) async {
-    emit(state.copyWith(busy: id));
+    final before = state.items;
+    emit(state.copyWith(items: [for (final x in before) if (x.id != id) x]));
     final r = await _repo.delete(id);
-    if (!isClosed) emit(state.copyWith(clearBusy: true));
-    if (r.ok) await load();
+    if (isClosed) return r;
+    if (r.ok) {
+      await load();
+    } else {
+      emit(state.copyWith(items: before));
+    }
     return r;
   }
 }

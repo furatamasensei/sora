@@ -61,6 +61,20 @@ class Automation {
     lastSummary: json['last_summary'] as String?,
   );
 
+  /// The same automation switched on or off, as shown before the server answers.
+  Automation withEnabled(bool on) => Automation(
+    id: id,
+    name: name,
+    prompt: prompt,
+    schedule: schedule,
+    tzOffset: tzOffset,
+    enabled: on,
+    nextRun: nextRun,
+    lastRun: lastRun,
+    lastStatus: lastStatus,
+    lastSummary: lastSummary,
+  );
+
   final String id;
   final String name;
   final String prompt;
