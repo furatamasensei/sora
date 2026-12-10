@@ -240,18 +240,20 @@ class _DayCell extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              // the thumb spans the pill less a 4 px rim, so the pill's sides run straight down to it
               Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: thumb, shape: BoxShape.circle),
-                  child: Text(
-                    '${day.day}',
-                    style: t.textTheme.bodyMedium?.copyWith(
-                      color: textColor,
-                      fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: thumb, shape: BoxShape.circle),
+                    child: Text(
+                      '${day.day}',
+                      style: t.textTheme.bodyMedium?.copyWith(
+                        color: textColor,
+                        fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
+                      ),
                     ),
                   ),
                 ),
