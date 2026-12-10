@@ -208,6 +208,7 @@ class _AgendaView extends StatelessWidget {
                             entries,
                             toggle: cubit.toggleTodo,
                             openEvent: (e) => openEventDetail(context, cubit, e),
+                            toggleEvent: (e) => cubit.toggleEvent(e.id),
                           );
                           return RefreshIndicator(
                             onRefresh: () => cubit.load(force: true),

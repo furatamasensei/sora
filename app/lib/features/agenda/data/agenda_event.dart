@@ -17,6 +17,7 @@ class AgendaEvent extends Equatable {
     this.gcalHash,
     this.recurrence = const [],
     this.updated,
+    this.done = false,
   });
 
   final String id;
@@ -31,6 +32,9 @@ class AgendaEvent extends Equatable {
   final String? gcalHash;
   final List<String> recurrence;
   final int? updated;
+
+  /// Checked off in Sora; Google Calendar has no such state, so it stays here.
+  final bool done;
 
   factory AgendaEvent.fromJson(String id, Object? v) {
     if (v is! Map) {
@@ -57,6 +61,7 @@ class AgendaEvent extends Equatable {
       gcalHash: v['gcal_hash'] is String ? v['gcal_hash'] as String : null,
       recurrence: v['recurrence'] is List ? [for (final r in v['recurrence'] as List) '$r'] : const [],
       updated: (v['updated'] as num?)?.toInt(),
+      done: v['done'] == true,
     );
   }
 
@@ -72,6 +77,7 @@ class AgendaEvent extends Equatable {
     if (gcalHash != null) 'gcal_hash': gcalHash,
     if (recurrence.isNotEmpty) 'recurrence': recurrence,
     if (updated != null) 'updated': updated,
+    if (done) 'done': true,
   };
 
   AgendaEvent copyWith({
@@ -87,6 +93,7 @@ class AgendaEvent extends Equatable {
     String? gcalHash,
     List<String>? recurrence,
     int? updated,
+    bool? done,
   }) => AgendaEvent(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -100,6 +107,7 @@ class AgendaEvent extends Equatable {
     gcalHash: gcalHash ?? this.gcalHash,
     recurrence: recurrence ?? this.recurrence,
     updated: updated ?? this.updated,
+    done: done ?? this.done,
   );
 
   /// Whether this event (including multi-day spans and basic RRULEs) occurs on calendar [day].
@@ -167,6 +175,7 @@ class AgendaEvent extends Equatable {
     gcalHash,
     recurrence,
     updated,
+    done,
   ];
 }
 

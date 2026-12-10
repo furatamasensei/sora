@@ -18,12 +18,13 @@ List<Widget> agendaRows(
   List<AgendaDisplayItem> entries, {
   required void Function(String list, List<String> path) toggle,
   required void Function(AgendaEvent event) openEvent,
+  required void Function(AgendaEvent event) toggleEvent,
 }) {
   final top = <_Node>[];
   final lists = <String, List<AgendaDisplayItem>>{};
   for (final e in entries) {
     if (!e.isTodo) {
-      top.add(_Node(_EventCard(item: e, onTap: () => openEvent(e.event!))));
+      top.add(_Node(_EventCard(item: e, onTap: () => openEvent(e.event!), onToggle: () => toggleEvent(e.event!))));
     } else if (e.listName == null || e.listName!.isEmpty || e.listName == inboxList) {
       top.add(_taskNode(e, toggle));
     } else {
@@ -164,9 +165,9 @@ class _EmptyCard extends StatelessWidget {
 
 /// An event in the To-do card's look: the same round box, its time and place as chips.
 class _EventCard extends StatelessWidget {
-  const _EventCard({required this.item, required this.onTap});
+  const _EventCard({required this.item, required this.onTap, required this.onToggle});
   final AgendaDisplayItem item;
-  final VoidCallback onTap;
+  final VoidCallback onTap, onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -177,9 +178,18 @@ class _EventCard extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsetsDirectional.only(start: 1, end: 16),
         horizontalTitleGap: 1,
-        // the To-do card's round box, so an event reads as the same card; an event is not checked off, a tap opens it
-        leading: Checkbox(shape: const CircleBorder(), value: false, onChanged: (_) => onTap()),
-        title: MarqueeText(ev.title),
+        // the To-do card's round box: checks the event off (Sora-only); a tap on the card opens it
+        leading: Checkbox(shape: const CircleBorder(), value: ev.done, onChanged: (_) => onToggle()),
+        // struck through and dimmed when checked off, like a done task
+        title: MarqueeText(
+          ev.title,
+          style: ev.done
+              ? TextStyle(
+                  decoration: TextDecoration.lineThrough,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                )
+              : null,
+        ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 2),
           child: ChipRow(

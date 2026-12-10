@@ -314,6 +314,7 @@ class AgendaCubit extends Cubit<AgendaState> {
       gcalHash: existing?.gcalHash,
       recurrence: recurrence ?? existing?.recurrence ?? const [],
       updated: now.millisecondsSinceEpoch ~/ 1000,
+      done: existing?.done ?? false,
     );
 
     final hadPrev = state.events.containsKey(eventId);
@@ -335,6 +336,22 @@ class AgendaCubit extends Cubit<AgendaState> {
     }
 
     emit(state.copyWith(events: {...state.events, eventId: saved}, message: AgendaMessage.saved));
+    return true;
+  }
+
+  /// Checks an event off or back on (Sora-only), at once; put back if the save fails.
+  Future<bool> toggleEvent(String id) async {
+    final prev = state.events[id];
+    if (prev == null) return false;
+    final next = prev.copyWith(done: !prev.done, updated: _clock().millisecondsSinceEpoch ~/ 1000);
+    emit(state.copyWith(events: {...state.events, id: next}));
+    final saved = await _agenda.save(id, next);
+    if (isClosed) return saved != null;
+    if (saved == null) {
+      emit(state.copyWith(events: {...state.events, id: prev}, message: AgendaMessage.saveFailed));
+      return false;
+    }
+    emit(state.copyWith(events: {...state.events, id: saved}));
     return true;
   }
 
