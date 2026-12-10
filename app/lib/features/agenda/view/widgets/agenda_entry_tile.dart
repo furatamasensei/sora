@@ -11,87 +11,91 @@ import '../../../todo/view/widgets/todo_item_tile.dart';
 import '../../../todo/view/widgets/tree_branch.dart';
 import '../../data/agenda_event.dart';
 
-/// A day's rows laid out like the To-do page: events and the main to-do's tasks as cards of their own, every other
-/// list as its card with its tasks hung under it on the tree line, and each task's subtasks one branch further in.
+/// A day's rows as a tree, like the To-do page: everything on the day hangs from the day's heading on the tree line;
+/// a list's card carries its tasks one branch in, and a task its subtasks one more.
 List<Widget> agendaRows(
   BuildContext context,
   List<AgendaDisplayItem> entries, {
   required void Function(String list, List<String> path) toggle,
   required void Function(AgendaEvent event) openEvent,
 }) {
-  final rows = <Widget>[];
+  final top = <_Node>[];
   final lists = <String, List<AgendaDisplayItem>>{};
   for (final e in entries) {
     if (!e.isTodo) {
-      rows.add(Padding(padding: _top, child: _EventCard(item: e, onTap: () => openEvent(e.event!))));
+      top.add(_Node(_EventCard(item: e, onTap: () => openEvent(e.event!))));
     } else if (e.listName == null || e.listName!.isEmpty || e.listName == inboxList) {
-      rows.addAll(_task(e, toggle, under: false, first: false, last: false));
+      top.add(_taskNode(e, toggle));
     } else {
       (lists[e.listName!] ??= []).add(e);
     }
   }
   for (final MapEntry(key: name, value: tasks) in lists.entries) {
-    rows.add(_ListCard(name: name, tasks: [for (final t in tasks) t.item!]));
-    for (final (i, t) in tasks.indexed) {
-      rows.addAll(_task(t, toggle, under: true, first: i == 0, last: i == tasks.length - 1));
-    }
+    top.add(_Node(_ListCard(name: name, tasks: [for (final t in tasks) t.item!]), [for (final t in tasks) _taskNode(t, toggle)]));
   }
+  final rows = <Widget>[];
+  _flatten(top, 0, const [], rows);
   return rows;
 }
 
-const _top = EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4);
+/// A card and what hangs under it.
+class _Node {
+  _Node(this.card, [this.kids = const []]);
+  final Widget card;
+  final List<_Node> kids;
+}
 
-/// A task's card and its subtasks: at the top level (16) or under its list's trunk (line 28, card 40); its subtasks
-/// hang 12 further in, with the list's trunk running on beside them while more tasks follow.
-List<Widget> _task(
-  AgendaDisplayItem e,
-  void Function(String list, List<String> path) toggle, {
-  required bool under,
-  required bool first,
-  required bool last,
-}) {
+_Node _taskNode(AgendaDisplayItem e, void Function(String list, List<String> path) toggle) {
   final task = e.item!;
   final kids = task.children;
   final list = e.listName ?? '';
-  final card = _tile(
-    task,
-    () => toggle(list, e.path!),
-    progress: kids.isEmpty ? null : kids.where((c) => c.done).length / kids.length,
+  return _Node(
+    _tile(task, () => toggle(list, e.path!), progress: kids.isEmpty ? null : kids.where((c) => c.done).length / kids.length),
+    [for (final kid in kids) _Node(_tile(kid, () => toggle(list, [...e.path!, kid.text])))],
   );
-  final lineX = under ? 52.0 : 28.0;
-  final indent = under ? 64.0 : 40.0;
-  final subs = Column(
-    children: [
-      for (final (i, kid) in kids.indexed)
-        TreeBranch(
+}
+
+/// The To-do page's spacing: a level's line at 28 and its cards at 40, each level 24 further in.
+double _lineX(int depth) => 28.0 + 24 * depth;
+
+/// Each node becomes a row on its branch; the lines of the levels above that still have rows to come run on beside it.
+void _flatten(List<_Node> nodes, int depth, List<double> trunks, List<Widget> rows) {
+  for (final (i, n) in nodes.indexed) {
+    final last = i == nodes.length - 1;
+    final lineX = _lineX(depth);
+    rows.add(
+      _Trunks(
+        xs: trunks,
+        child: TreeBranch(
           first: i == 0,
-          last: i == kids.length - 1,
+          last: last,
           lineX: lineX,
-          cardX: indent,
-          child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(indent, 4, 16, 4),
-            child: _tile(kid, () => toggle(list, [...e.path!, kid.text])),
-          ),
+          cardX: lineX + 12,
+          child: Padding(padding: EdgeInsetsDirectional.fromSTEB(lineX + 12, 4, 16, 4), child: n.card),
         ),
-    ],
-  );
-  return [
-    if (under)
-      TreeBranch(first: first, last: last, child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4), child: card))
-    else
-      Padding(padding: _top, child: card),
-    if (kids.isNotEmpty)
-      under && !last
-          ? Builder(
-              builder: (context) => Stack(
-                children: [
-                  Positioned(left: 28 - 0.75, top: 0, bottom: 0, child: Container(width: 1.5, color: Theme.of(context).dividerColor)),
-                  subs,
-                ],
-              ),
-            )
-          : subs,
-  ];
+      ),
+    );
+    _flatten(n.kids, depth + 1, last ? trunks : [...trunks, lineX], rows);
+  }
+}
+
+/// Straight lines through a row at [xs]: the trunks of the levels above that go on below it.
+class _Trunks extends StatelessWidget {
+  const _Trunks({required this.xs, required this.child});
+  final List<double> xs;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (xs.isEmpty) return child;
+    final color = Theme.of(context).dividerColor;
+    return Stack(
+      children: [
+        for (final x in xs) Positioned(left: x - 0.75, top: 0, bottom: 0, child: Container(width: 1.5, color: color)),
+        child,
+      ],
+    );
+  }
 }
 
 Widget _tile(TodoItem it, VoidCallback toggle, {double? progress}) => TodoItemTile(
@@ -118,7 +122,7 @@ class _ListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final done = tasks.where((t) => t.done).length;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         contentPadding: const EdgeInsetsDirectional.only(start: 1, end: 16),
