@@ -34,7 +34,11 @@ DateTime agendaPageDay(int page) {
 }
 
 /// The row of day cells, as tall at any text size.
-const _rowHeight = 40.0;
+const _rowHeight = 56.0;
+
+/// A day's square, holding its weekday and its date: the square, the ripple and the tap area share it.
+const _cellWidth = 42.0;
+const _cellHeight = 52.0;
 
 /// A one-week strip, swiped week by week: the agenda is about this week, so it has no month title, view or picker.
 class CalendarGrid extends StatefulWidget {
@@ -125,9 +129,6 @@ class _CalendarGridState extends State<CalendarGrid> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final scheme = t.colorScheme;
-    final locale = _locale(context);
     final now = widget.today ?? DateTime.now();
     final todayDay = DateTime(now.year, now.month, now.day);
 
@@ -135,21 +136,6 @@ class _CalendarGridState extends State<CalendarGrid> {
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       child: Column(
         children: [
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      // 2024-01-07 is a Sunday: that week has every day's short name
-                      DateFormat.E(locale).format(DateTime(2024, 1, 7 + (_firstDay + i) % 7)),
-                      style: t.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 2),
           SizedBox(
             height: _rowHeight,
             child: PageView.builder(
@@ -229,16 +215,27 @@ class _DayCell extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        child: SizedBox.square(
-          dimension: 36,
-          child: Center(
-            child: Text(
-              '${day.day}',
-              style: t.textTheme.bodyMedium?.copyWith(
-                color: textColor,
-                fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
+        child: SizedBox(
+          width: _cellWidth,
+          height: _cellHeight,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                _format('E', _locale(context)).format(day),
+                style: t.textTheme.labelSmall?.copyWith(
+                  color: Color.lerp(isToday ? scheme.primary : scheme.onSurfaceVariant, scheme.onPrimary, covered),
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
+              Text(
+                '${day.day}',
+                style: t.textTheme.bodyMedium?.copyWith(
+                  color: textColor,
+                  fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -252,8 +249,8 @@ class _Glass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 36,
-    height: 36,
+    width: _cellWidth,
+    height: _cellHeight,
     decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(12)),
   );
 }
