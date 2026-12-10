@@ -160,7 +160,11 @@ class ConnectorTile extends StatelessWidget {
     onTap: onTap,
     onInstall: onInstall,
     installing: installing,
-    state: connector.state == ConnectorState.available ? null : ConnectorStateChip(state: connector.state),
+    state: switch (connector.state) {
+      ConnectorState.available => null,
+      ConnectorState.connected => const InstalledButton(),
+      _ => ConnectorStateChip(state: connector.state),
+    },
   );
 }
 
