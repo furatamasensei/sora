@@ -8,7 +8,6 @@ import '../../../assistant/bloc/engine_cubit.dart';
 import '../../../reminders/reminder_permission.dart';
 import '../../../../core/widgets/edge_fade.dart';
 import '../../../../core/layout/adaptive_sheet.dart';
-import '../../../../core/widgets/dialogs.dart';
 import '../../../../core/widgets/keyboard_inset.dart';
 import '../../../../core/widgets/labeled_field.dart';
 import '../../../../l10n/l10n.dart';
@@ -16,7 +15,8 @@ import '../../bloc/agenda_cubit.dart';
 import '../../data/agenda_event.dart';
 import 'calendar_grid.dart';
 
-/// Opens a bottom sheet (a dialog on a computer) to create or edit an [AgendaEvent].
+/// Opens a bottom sheet (a dialog on a computer) to create or edit an [AgendaEvent]: only a form. Tapping an event
+/// opens [openEventDetail] instead.
 Future<void> openEventSheet(
   BuildContext context,
   AgendaCubit cubit, {
@@ -158,21 +158,6 @@ class _EventSheetState extends State<_EventSheet> {
     );
   }
 
-  Future<void> _delete() async {
-    final ev = widget.event;
-    if (ev == null) return;
-    final l10n = context.l10n;
-    final ok = await confirm(
-      context,
-      title: l10n.agendaDeleteTitle,
-      body: l10n.agendaDeleteBody(ev.title),
-      action: l10n.agendaDelete,
-    );
-    if (!ok || !mounted) return;
-    Navigator.pop(context);
-    unawaited(widget.cubit.deleteEvent(ev.id));
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -300,15 +285,8 @@ class _EventSheetState extends State<_EventSheet> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             child: Row(
               children: [
-                if (isEditing) ...[
-                  TextButton.icon(
-                    onPressed: _delete,
-                    icon: Icon(TablerIcons.trash, size: 18, color: scheme.error),
-                    label: Text(l10n.agendaDelete, style: TextStyle(color: scheme.error)),
-                  ),
-                  const Spacer(),
-                ] else
-                  const Spacer(),
+                // delete lives on the event's detail view: the form only writes
+                const Spacer(),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
                   child: Text(l10n.agendaCancel),

@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
@@ -15,6 +16,7 @@ import '../bloc/agenda_cubit.dart';
 import '../data/agenda_repository.dart';
 import 'widgets/agenda_entry_tile.dart';
 import 'widgets/calendar_grid.dart';
+import 'widgets/event_detail_sheet.dart';
 import 'widgets/event_sheet.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
 
@@ -120,19 +122,35 @@ class _AgendaView extends StatelessWidget {
           ],
         );
 
+        // the chosen day as a heading: its weekday large, the date under it, the count as a pill
+        final locale = Localizations.localeOf(context).toLanguageTag();
         final header = Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: Text(
-                  agendaFullDateLabel(context, s.selectedDate),
-                  style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _sameDay(s.selectedDate, today) ? l10n.agendaToday : DateFormat.EEEE(locale).format(s.selectedDate),
+                      style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      agendaFullDateLabel(context, s.selectedDate),
+                      style: t.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                l10n.agendaCount(entries.length),
-                style: t.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(20)),
+                child: Text(
+                  l10n.agendaCount(entries.length),
+                  style: t.textTheme.labelLarge?.copyWith(color: scheme.onSecondaryContainer),
+                ),
               ),
             ],
           ),
@@ -144,7 +162,7 @@ class _AgendaView extends StatelessWidget {
             item: entry,
             onTap: entry.isTodo
                 ? () => cubit.toggleTodo(entry.listName!, entry.path!)
-                : () => openEventSheet(context, cubit, event: entry.event),
+                : () => openEventDetail(context, cubit, entry.event!),
             onToggleTodo: entry.isTodo ? () => cubit.toggleTodo(entry.listName!, entry.path!) : null,
           );
         }
@@ -201,7 +219,7 @@ class _AgendaView extends StatelessWidget {
                                 width: 400,
                                 child: ListView(
                                   padding: const EdgeInsets.only(bottom: 96),
-                                  children: [calendar, const Divider(height: 1)],
+                                  children: [calendar],
                                 ),
                               ),
                               const VerticalDivider(width: 1),
@@ -228,7 +246,6 @@ class _AgendaView extends StatelessWidget {
                               physics: const AlwaysScrollableScrollPhysics(),
                               slivers: [
                                 SliverToBoxAdapter(child: calendar),
-                                const SliverToBoxAdapter(child: Divider(height: 1)),
                                 SliverToBoxAdapter(child: header),
                                 if (entries.isEmpty)
                                   SliverToBoxAdapter(child: empty)
