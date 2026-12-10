@@ -145,7 +145,7 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                   final from = start.floor() - 1;
                   final scheme = Theme.of(context).colorScheme;
                   // the cards are drawn under the chosen day's square, which slides over them
-                  final card = scheme.surfaceContainerLow;
+                  final card = scheme.surfaceContainerHigh; // a step above the cards, so the card-coloured date circle shows on it
                   final faint = card.withValues(alpha: card.a * 0.45);
                   return ClipRect(
                     child: Stack(
