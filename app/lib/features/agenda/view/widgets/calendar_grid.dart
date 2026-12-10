@@ -40,7 +40,8 @@ const _rowHeight = 56.0;
 const _cellWidth = 42.0;
 const _cellHeight = 52.0;
 
-/// A one-week strip, swiped week by week: the agenda is about this week, so it has no month title, view or picker.
+/// A strip of seven days that scrolls a day at a time: the agenda is about this week, so it has no month title, view or
+/// picker.
 class CalendarGrid extends StatefulWidget {
   const CalendarGrid({
     super.key,
@@ -65,67 +66,45 @@ class CalendarGrid extends StatefulWidget {
   State<CalendarGrid> createState() => _CalendarGridState();
 }
 
-class _CalendarGridState extends State<CalendarGrid> {
-  PageController? _pages;
-  int _firstDay = 0;
+class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderStateMixin {
+  /// The first day in view, in day pages, fractions included: the strip is one long row of days, seven at a time.
+  double? _start;
+
+  /// Eases the strip to a whole day after the strip itself is dragged.
+  late final AnimationController _settle = AnimationController.unbounded(vsync: this)..addListener(() => setState(() => _start = _settle.value));
 
   /// How many days [d] comes after the week's first day (0 is Sunday, as Material keeps it).
   static int _offset(DateTime d, int firstDay) => (d.weekday % 7 - firstDay + 7) % 7;
 
-  // pages count weeks from a fixed week, so any date has its page and the pager never runs out
-  int _pageOf(DateTime d) {
-    final days = DateTime.utc(d.year, d.month, d.day).difference(_weekZero).inDays;
-    return (days / 7).floor();
-  }
-
-  /// The week's first day.
-  DateTime _dateOf(int page) {
-    final d = _weekZero.add(Duration(days: page * 7));
-    return DateTime(d.year, d.month, d.day);
-  }
-
-  /// A week's first day: 2000-01-02 was a Sunday, moved to the first day the language uses.
-  DateTime get _weekZero => DateTime.utc(2000, 1, 2 + _firstDay);
-
-  // keepPage off: the page to show is always the focused date's, never one PageStorage kept from an earlier visit
-  PageController _pager() => PageController(initialPage: _pageOf(widget.focusedDate), keepPage: false);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // the week starts on the day the language and region put first (Sunday in the US, Monday in Brazil)
-    final first = MaterialLocalizations.of(context).firstDayOfWeekIndex;
-    if (_pages == null || first != _firstDay) {
-      _firstDay = first;
-      _pages?.dispose();
-      _pages = _pager();
-    }
-  }
-
-  @override
-  void didUpdateWidget(CalendarGrid old) {
-    super.didUpdateWidget(old);
-    final pages = _pages!;
-    // moved from outside (Today, the picker): the pager follows
-    final want = _pageOf(widget.focusedDate);
-    if (pages.hasClients && pages.page?.round() != want) pages.jumpToPage(want);
-  }
+  /// The first day of the week holding [d], in the order the language and region put first.
+  double _weekStart(DateTime d) =>
+      (agendaDayPage(d) - _offset(d, MaterialLocalizations.of(context).firstDayOfWeekIndex)).toDouble();
 
   @override
   void dispose() {
-    _pages?.dispose();
+    _settle.dispose();
     super.dispose();
   }
 
-  void _turned(int page) {
-    if (page == _pageOf(widget.focusedDate)) return;
-    widget.onChangeFocused(_dateOf(page));
+  /// Where the chosen day is: the day pager's position while it moves, else the chosen day.
+  double get _at {
+    final days = widget.days;
+    final live = days != null && days.hasClients && days.position.haveDimensions;
+    return live ? days.page! : agendaDayPage(widget.selectedDate).toDouble();
   }
 
-  /// The seven days of the week [focused] starts.
-  List<DateTime> _week(DateTime focused) => [
-    for (var i = 0; i < 7; i++) DateTime(focused.year, focused.month, focused.day - _offset(focused, _firstDay) + i),
-  ];
+  void _drag(DragUpdateDetails d, double slot) {
+    _settle.stop();
+    setState(() => _start = _start! - d.delta.dx / slot);
+  }
+
+  void _dragEnd(DragEndDetails d, double slot) {
+    // a fling carries on by its speed, then rests on a whole day
+    final to = (_start! - (d.primaryVelocity ?? 0) / slot * 0.25).roundToDouble();
+    _settle.value = _start!;
+    _settle.animateTo(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+    widget.onChangeFocused(agendaPageDay(to.toInt()));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -134,54 +113,58 @@ class _CalendarGridState extends State<CalendarGrid> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Column(
-        children: [
-          SizedBox(
-            height: _rowHeight,
-            child: PageView.builder(
-              controller: _pages,
-              onPageChanged: _turned,
-              itemBuilder: (context, page) {
-                final week = _week(_dateOf(page));
-                final first = agendaDayPage(week.first);
-                // the square sits where the day pager is, fractions included, so it moves with the finger; each number
-                // turns to the square's colour by how much of the square covers it, so nothing snaps
-                return ListenableBuilder(
-                  listenable: widget.days ?? const AlwaysStoppedAnimation(0),
-                  builder: (context, _) {
-                    final days = widget.days;
-                    final moving = days != null && days.hasClients && days.position.haveDimensions;
-                    final x = (moving ? days.page! : agendaDayPage(widget.selectedDate).toDouble()) - first;
-                    return Stack(
-                      // both layers fill the row, so the square and the numbers share one centre line
-                      fit: StackFit.expand,
+      child: SizedBox(
+        height: _rowHeight,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final slot = box.maxWidth / 7;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragUpdate: (d) => _drag(d, slot),
+              onHorizontalDragEnd: (d) => _dragEnd(d, slot),
+              // the square sits where the day pager is, fractions included, so it moves with the finger; when it
+              // reaches an end of the strip it pushes the row along one day at a time instead of turning a page
+              child: ListenableBuilder(
+                listenable: widget.days ?? const AlwaysStoppedAnimation(0),
+                builder: (context, _) {
+                  final at = _at;
+                  var start = _start ?? _weekStart(widget.selectedDate);
+                  if (at > start + 13 || at < start - 7) start = _weekStart(agendaPageDay(at.round())); // a far jump
+                  if (at > start + 6) start = at - 6;
+                  if (at < start) start = at;
+                  _start = start;
+                  final from = start.floor() - 1;
+                  return ClipRect(
+                    child: Stack(
                       children: [
-                        if (x > -1 && x < 7)
-                          Align(
-                            alignment: Alignment(-1 + 2 * x / 6, 0),
-                            child: const FractionallySizedBox(widthFactor: 1 / 7, child: Center(child: _Glass())),
-                          ),
-                        Row(
-                          children: [
-                            for (final (i, day) in week.indexed)
-                              Expanded(
-                                child: _DayCell(
-                                  day: day,
-                                  covered: (1 - (x - i).abs()).clamp(0.0, 1.0),
-                                  isToday: _sameDay(day, todayDay),
-                                  onTap: () => widget.onSelectDate(day),
-                                ),
-                              ),
-                          ],
+                        Positioned(
+                          left: (at - start) * slot,
+                          width: slot,
+                          top: 0,
+                          bottom: 0,
+                          child: const Center(child: _Glass()),
                         ),
+                        for (var d = from; d <= from + 8; d++)
+                          Positioned(
+                            left: (d - start) * slot,
+                            width: slot,
+                            top: 0,
+                            bottom: 0,
+                            child: _DayCell(
+                              day: agendaPageDay(d),
+                              covered: (1 - (at - d).abs()).clamp(0.0, 1.0),
+                              isToday: _sameDay(agendaPageDay(d), todayDay),
+                              onTap: () => widget.onSelectDate(agendaPageDay(d)),
+                            ),
+                          ),
                       ],
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
