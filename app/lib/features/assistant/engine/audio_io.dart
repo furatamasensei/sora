@@ -183,11 +183,13 @@ class Speaker {
 
   /// One open buffer stream to append to as audio arrives (a spoken reply, a live session);
   /// a sound already playing is cut first.
-  Future<SpeakerStream> openStream({int rate = speakerRate, int maxBytes = 4 << 20}) async {
+  Future<SpeakerStream> openStream({int rate = speakerRate}) async {
     await start();
     await stop();
     final source = _soloud.setBufferStream(
-      maxBufferSizeBytes: maxBytes,
+      // SoLoud keeps float32 (4 bytes a sample) and ends the stream once full: the old 4 MiB held ~44 s, so a
+      // longer reply stopped mid-sentence. A cap only (nothing is reserved), sized for a 10-minute reply.
+      maxBufferSizeBytes: rate * 4 * 600,
       sampleRate: rate,
       channels: Channels.mono,
       format: BufferType.s16le,
