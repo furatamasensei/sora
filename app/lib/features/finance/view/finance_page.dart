@@ -22,6 +22,7 @@ import 'widgets/filter_sheet.dart';
 import 'widgets/debt_sheet.dart';
 import 'widgets/debts_tab.dart';
 import 'widgets/money.dart';
+import 'widgets/txn_detail_sheet.dart';
 import 'widgets/txn_sheet.dart';
 
 import 'package:sora/core/widgets/edge_fade.dart';
@@ -91,7 +92,12 @@ class _FinanceViewState extends State<_FinanceView> {
       openDebtDetail(context, _cubit, link.split('/').first);
       return;
     }
-    openTxnSheet(context, _cubit, id: id, receipt: context.read<FinanceRepository>().receipt);
+    final receipt = context.read<FinanceRepository>().receipt;
+    if (id == null) {
+      openTxnSheet(context, _cubit, receipt: receipt);
+    } else {
+      openTxnDetail(context, _cubit, id: id, receipt: receipt);
+    }
   }
 
   Future<void> _photo(ImageSource source) async {
@@ -368,49 +374,13 @@ class _Summary extends StatelessWidget {
         ],
       );
     }
-    final rate = s.savingsRate;
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
       children: [
         Readable(
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  // tiles grow with the text size instead of a fixed aspect ratio, so they never overflow
-                  mainAxisExtent: 44 + MediaQuery.textScalerOf(context).scale(60),
-                  children: [
-                    StatTile(
-                      label: context.l10n.financeIncome,
-                      amount: s.income,
-                      change: cmp ? FinStats.change(s.income, s.prevIncome) : null,
-                    ),
-                    StatTile(
-                      label: context.l10n.financeSpending,
-                      amount: s.spending,
-                      change: cmp ? FinStats.change(s.spending, s.prevSpending) : null,
-                      goodWhenUp: false,
-                    ),
-                    StatTile(
-                      label: context.l10n.financeNet,
-                      amount: s.net,
-                      change: cmp ? FinStats.change(s.net, s.prevIncome - s.prevSpending) : null,
-                      info: context.l10n.financeNetInfo,
-                    ),
-                    StatTile(
-                      label: context.l10n.financeSavingsRate,
-                      value: rate == null ? '—' : '${(rate * 100).round()}%',
-                      info: context.l10n.financeSavingsRateInfo,
-                    ),
-                  ],
-                ),
-              ),
+              _Hero(stats: s, compare: cmp),
               if (s.insights.isNotEmpty)
                 DashCard(
                   title: context.l10n.financeInsight,
@@ -533,6 +503,104 @@ class _Summary extends StatelessWidget {
   }
 }
 
+/// The period at a glance: what is left large, money in and out beside each other, and how much of the income stayed.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.stats, required this.compare});
+  final FinStats stats;
+  final bool compare;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final scheme = t.colorScheme;
+    final l10n = context.l10n;
+    final s = stats;
+    final on = scheme.onPrimaryContainer;
+    final rate = s.savingsRate;
+    final change = compare ? FinStats.change(s.net, s.prevIncome - s.prevSpending) : null;
+
+    Widget flow(IconData icon, Color tint, String label, int amount) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: scheme.surface.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(18)),
+        child: Row(
+          spacing: 10,
+          children: [
+            CircleAvatar(radius: 16, backgroundColor: tint.withValues(alpha: 0.18), child: Icon(icon, size: 18, color: tint)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: t.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                  MoneyText(amount, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(28)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(l10n.financeNet, style: t.textTheme.titleSmall?.copyWith(color: on))),
+              if (change != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: scheme.surface.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(20)),
+                  child: Text(
+                    '${change >= 0 ? '+' : ''}${(change * 100).round()}%',
+                    style: t.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${s.net < 0 ? '-' : ''}${context.money(s.net.abs())}',
+            maxLines: 1,
+            style: t.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: on),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            spacing: 10,
+            children: [
+              flow(TablerIcons.arrowDownLeft, incomeColor(t.brightness), l10n.financeIncome, s.income),
+              flow(TablerIcons.arrowUpRight, scheme.error, l10n.financeSpending, s.spending),
+            ],
+          ),
+          if (rate != null) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(child: Text(l10n.financeSavingsRate, style: t.textTheme.labelLarge?.copyWith(color: on))),
+                Text('${(rate * 100).round()}%', style: t.textTheme.labelLarge?.copyWith(color: on, fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: rate.clamp(0.0, 1.0),
+                minHeight: 10,
+                color: on,
+                backgroundColor: scheme.surface.withValues(alpha: 0.45),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// The less-used charts and tables, closed until asked for.
 class _MoreDetails extends StatefulWidget {
   const _MoreDetails({required this.children});
@@ -640,15 +708,25 @@ class _Records extends StatelessWidget {
         final row = plan[i - reading.length];
         if (row.txn == null) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            padding: const EdgeInsets.fromLTRB(20, 20, 16, 6),
             child: Row(
               children: [
-                Text(dayLabel(context, DateTime.parse(row.day!)), style: t.textTheme.labelLarge),
+                Text(
+                  dayLabel(context, DateTime.parse(row.day!)),
+                  style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
                 const Spacer(),
                 if (row.total > 0)
-                  Text(
-                    '-${context.money(row.total)}',
-                    style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: t.colorScheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '-${context.money(row.total)}',
+                      style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                    ),
                   ),
               ],
             ),
@@ -659,11 +737,21 @@ class _Records extends StatelessWidget {
         return Readable(
           child: ListTile(
             onTap: id == null ? null : () => onOpen(id),
-            leading: CircleAvatar(
-              backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
-              child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
+            leading: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: catColor(x.cat).withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(catIcon(x.cat), size: 22, color: catColor(x.cat)),
             ),
-            title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(
+              txnTitle(x),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
             subtitle: Text(
               [
                 catLabel(context, x.cat),
@@ -688,8 +776,8 @@ class _Records extends StatelessWidget {
                   ),
                 Text(
                   '${x.income ? '+' : '-'}${context.money(x.amount)}',
-                  style: t.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                  style: t.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                     color: x.income ? incomeColor(t.brightness) : null,
                   ),
                 ),
