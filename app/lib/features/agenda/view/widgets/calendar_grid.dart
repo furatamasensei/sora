@@ -4,7 +4,6 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../l10n/l10n.dart';
 import '../../../../core/layout/adaptive_sheet.dart';
-import '../../bloc/agenda_cubit.dart';
 
 /// The current language, for intl's month, weekday and date names.
 String _locale(BuildContext context) => Localizations.localeOf(context).toLanguageTag();
@@ -27,17 +26,15 @@ String agendaShortDateLabel(BuildContext context, DateTime d) => _format('d MMM 
 String agendaTimeLabel(int hour, int minute) =>
     '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
-/// One row of day cells, as tall at any text size (the pager's height is computed from it).
+/// The row of day cells, as tall at any text size.
 const _rowHeight = 48.0;
 
-/// Material 3 monthly grid / weekly strip calendar: swiped page by page (the next month slides in), and its title
-/// opens a month and year picker.
+/// A one-week strip: swiped week by week, and its title opens a month and year picker.
 class CalendarGrid extends StatefulWidget {
   const CalendarGrid({
     super.key,
     required this.focusedDate,
     required this.selectedDate,
-    required this.view,
     required this.markersFor,
     required this.onSelectDate,
     required this.onChangeFocused,
@@ -46,7 +43,6 @@ class CalendarGrid extends StatefulWidget {
 
   final DateTime focusedDate;
   final DateTime selectedDate;
-  final AgendaCalendarView view;
   final ({bool hasEvent, bool hasTodo}) Function(DateTime day) markersFor;
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<DateTime> onChangeFocused;
@@ -60,21 +56,17 @@ class _CalendarGridState extends State<CalendarGrid> {
   PageController? _pages;
   int _firstDay = 0;
 
-  bool get _month => widget.view == AgendaCalendarView.month;
-
   /// How many days [d] comes after the week's first day (0 is Sunday, as Material keeps it).
   static int _offset(DateTime d, int firstDay) => (d.weekday % 7 - firstDay + 7) % 7;
 
-  // pages count months from year 0, or weeks from a fixed week, so any date has its page and the pager never runs out
+  // pages count weeks from a fixed week, so any date has its page and the pager never runs out
   int _pageOf(DateTime d) {
-    if (_month) return d.year * 12 + d.month - 1;
     final days = DateTime.utc(d.year, d.month, d.day).difference(_weekZero).inDays;
     return (days / 7).floor();
   }
 
-  /// The month's first day, or the week's first day.
+  /// The week's first day.
   DateTime _dateOf(int page) {
-    if (_month) return DateTime(page ~/ 12, page % 12 + 1, 1);
     final d = _weekZero.add(Duration(days: page * 7));
     return DateTime(d.year, d.month, d.day);
   }
@@ -101,11 +93,6 @@ class _CalendarGridState extends State<CalendarGrid> {
   void didUpdateWidget(CalendarGrid old) {
     super.didUpdateWidget(old);
     final pages = _pages!;
-    if (old.view != widget.view) {
-      pages.dispose();
-      _pages = _pager();
-      return;
-    }
     // moved from outside (Today, the picker): the pager follows
     final want = _pageOf(widget.focusedDate);
     if (pages.hasClients && pages.page?.round() != want) pages.jumpToPage(want);
@@ -133,25 +120,10 @@ class _CalendarGridState extends State<CalendarGrid> {
     if (picked != null && mounted) widget.onChangeFocused(picked);
   }
 
-  static int _rowsIn(DateTime month, int firstDay) {
-    final lead = _offset(DateTime(month.year, month.month, 1), firstDay);
-    final days = DateTime(month.year, month.month + 1, 0).day;
-    return ((lead + days) / 7).ceil();
-  }
-
-  List<List<DateTime>> _rows(DateTime focused) {
-    if (!_month) {
-      final start = DateTime(focused.year, focused.month, focused.day - _offset(focused, _firstDay));
-      return [
-        [for (var i = 0; i < 7; i++) DateTime(start.year, start.month, start.day + i)],
-      ];
-    }
-    final lead = _offset(DateTime(focused.year, focused.month, 1), _firstDay);
-    return [
-      for (var r = 0; r < _rowsIn(focused, _firstDay); r++)
-        [for (var c = 0; c < 7; c++) DateTime(focused.year, focused.month, 1 - lead + r * 7 + c)],
-    ];
-  }
+  /// The seven days of the week [focused] starts.
+  List<DateTime> _week(DateTime focused) => [
+    for (var i = 0; i < 7; i++) DateTime(focused.year, focused.month, focused.day - _offset(focused, _firstDay) + i),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -161,9 +133,8 @@ class _CalendarGridState extends State<CalendarGrid> {
     final locale = _locale(context);
     final now = widget.today ?? DateTime.now();
     final todayDay = DateTime(now.year, now.month, now.day);
-    final prevTip = _month ? l10n.agendaPrevMonth : l10n.agendaPrevWeek;
-    final nextTip = _month ? l10n.agendaNextMonth : l10n.agendaNextWeek;
-    final rows = _month ? _rowsIn(widget.focusedDate, _firstDay) : 1;
+    final prevTip = l10n.agendaPrevWeek;
+    final nextTip = l10n.agendaNextWeek;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -218,50 +189,25 @@ class _CalendarGridState extends State<CalendarGrid> {
             ],
           ),
           const SizedBox(height: 6),
-          // a 5-row month and a 6-row one differ in height: the box eases between them as the page turns
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            height: rows * _rowHeight,
+          SizedBox(
+            height: _rowHeight,
             child: PageView.builder(
-              // a new pager per view: one kept across the switch absorbs the old position, so a month's page index
-              // (~24 000) was read as weeks from 2000, i.e. the year 2466
-              key: ValueKey(widget.view),
               controller: _pages,
               onPageChanged: _turned,
-              itemBuilder: (context, page) {
-                final focused = _dateOf(page);
-                return ClipRect(
-                  child: OverflowBox(
-                    alignment: Alignment.topCenter,
-                    maxHeight: double.infinity,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final row in _rows(focused))
-                          SizedBox(
-                            height: _rowHeight,
-                            child: Row(
-                              children: [
-                                for (final day in row)
-                                  Expanded(
-                                    child: _DayCell(
-                                      day: day,
-                                      isSelected: _sameDay(day, widget.selectedDate),
-                                      isToday: _sameDay(day, todayDay),
-                                      isOutsideMonth: _month && day.month != focused.month,
-                                      markers: widget.markersFor(day),
-                                      onTap: () => widget.onSelectDate(day),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                      ],
+              itemBuilder: (context, page) => Row(
+                children: [
+                  for (final day in _week(_dateOf(page)))
+                    Expanded(
+                      child: _DayCell(
+                        day: day,
+                        isSelected: _sameDay(day, widget.selectedDate),
+                        isToday: _sameDay(day, todayDay),
+                        markers: widget.markersFor(day),
+                        onTap: () => widget.onSelectDate(day),
+                      ),
                     ),
-                  ),
-                );
-              },
+                ],
+              ),
             ),
           ),
         ],
@@ -358,7 +304,6 @@ class _DayCell extends StatelessWidget {
     required this.day,
     required this.isSelected,
     required this.isToday,
-    required this.isOutsideMonth,
     required this.markers,
     required this.onTap,
   });
@@ -366,7 +311,6 @@ class _DayCell extends StatelessWidget {
   final DateTime day;
   final bool isSelected;
   final bool isToday;
-  final bool isOutsideMonth;
   final ({bool hasEvent, bool hasTodo}) markers;
   final VoidCallback onTap;
 
@@ -380,8 +324,6 @@ class _DayCell extends StatelessWidget {
       textColor = scheme.onPrimary;
     } else if (isToday) {
       textColor = scheme.primary;
-    } else if (isOutsideMonth) {
-      textColor = scheme.onSurfaceVariant.withValues(alpha: 0.45);
     } else {
       textColor = scheme.onSurface;
     }

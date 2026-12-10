@@ -35,7 +35,7 @@ String agendaMessageText(BuildContext context, AgendaMessage message) {
   };
 }
 
-/// Unified built-in schedule screen showing monthly/weekly calendar and daily events + dated to-dos.
+/// Unified built-in schedule screen: a one-week strip and the chosen day's events + dated to-dos.
 class AgendaPage extends StatefulWidget {
   const AgendaPage({super.key, this.clock, this.initialDate});
 
@@ -112,7 +112,6 @@ class _AgendaView extends StatelessWidget {
             CalendarGrid(
               focusedDate: s.focusedDate,
               selectedDate: s.selectedDate,
-              view: s.view,
               markersFor: s.markersFor,
               onSelectDate: cubit.selectDate,
               onChangeFocused: cubit.changeFocused,
@@ -166,14 +165,6 @@ class _AgendaView extends StatelessWidget {
                     onPressed: cubit.jumpToday,
                     child: Text(l10n.agendaToday),
                   ),
-                IconButton(
-                  tooltip: s.view == AgendaCalendarView.month ? l10n.agendaViewWeek : l10n.agendaViewMonth,
-                  icon: Icon(
-                    s.view == AgendaCalendarView.month ? TablerIcons.calendarWeek : TablerIcons.calendarMonth,
-                    size: 20,
-                  ),
-                  onPressed: cubit.toggleView,
-                ),
                 // syncing only exists once Calendar is installed (Integrasi); no nudge anywhere else
                 if (s.connected)
                   IconButton(

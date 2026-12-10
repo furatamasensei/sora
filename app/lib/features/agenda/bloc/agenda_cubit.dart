@@ -11,8 +11,6 @@ import '../../todo/data/todo_repository.dart';
 import '../data/agenda_event.dart';
 import '../data/agenda_repository.dart';
 
-enum AgendaCalendarView { month, week }
-
 /// A one-shot note for the user; the page writes it in the user's language.
 enum AgendaMessage { saved, deleted, synced, saveFailed, deleteFailed, notConnected, connected, syncFailed, connectFailed }
 
@@ -28,7 +26,6 @@ class AgendaState extends Equatable {
     this.todos = const {},
     required this.selectedDate,
     required this.focusedDate,
-    this.view = AgendaCalendarView.month,
     this.connected = false,
     this.lastSync,
     this.syncing = false,
@@ -42,7 +39,6 @@ class AgendaState extends Equatable {
   final TodoLists todos;
   final DateTime selectedDate;
   final DateTime focusedDate;
-  final AgendaCalendarView view;
   final bool connected;
   final int? lastSync;
   final bool syncing;
@@ -121,7 +117,6 @@ class AgendaState extends Equatable {
     TodoLists? todos,
     DateTime? selectedDate,
     DateTime? focusedDate,
-    AgendaCalendarView? view,
     bool? connected,
     int? lastSync,
     bool? syncing,
@@ -133,7 +128,6 @@ class AgendaState extends Equatable {
     todos: todos ?? this.todos,
     selectedDate: selectedDate ?? this.selectedDate,
     focusedDate: focusedDate ?? this.focusedDate,
-    view: view ?? this.view,
     connected: connected ?? this.connected,
     lastSync: lastSync ?? this.lastSync,
     syncing: syncing ?? this.syncing,
@@ -149,7 +143,6 @@ class AgendaState extends Equatable {
     todos,
     selectedDate,
     focusedDate,
-    view,
     connected,
     lastSync,
     syncing,
@@ -297,10 +290,6 @@ class AgendaCubit extends Cubit<AgendaState> {
 
   void changeFocused(DateTime date) {
     emit(state.copyWith(focusedDate: DateTime(date.year, date.month, date.day)));
-  }
-
-  void toggleView() {
-    emit(state.copyWith(view: state.view == AgendaCalendarView.month ? AgendaCalendarView.week : AgendaCalendarView.month));
   }
 
   void jumpToday() {

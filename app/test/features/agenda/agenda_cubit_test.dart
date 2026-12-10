@@ -441,7 +441,7 @@ void main() {
       await c.close();
     });
 
-    test('selectDate, changeFocused, toggleView (month/week), and jumpToday update state', () async {
+    test('selectDate, changeFocused and jumpToday update state', () async {
       final c = buildCubit();
       final d = DateTime(2026, 12, 15, 14, 20);
       c.selectDate(d);
@@ -451,12 +451,6 @@ void main() {
       c.changeFocused(DateTime(2027, 1, 10));
       expect(c.state.focusedDate, DateTime(2027, 1, 10));
       expect(c.state.selectedDate, DateTime(2026, 12, 15));
-
-      expect(c.state.view, AgendaCalendarView.month);
-      c.toggleView();
-      expect(c.state.view, AgendaCalendarView.week);
-      c.toggleView();
-      expect(c.state.view, AgendaCalendarView.month);
 
       c.jumpToday();
       expect(c.state.selectedDate, today);

@@ -615,14 +615,6 @@
   "@agendaToday": {
     "description": "Agenda app bar button that jumps back to today"
   },
-  "agendaViewWeek": "Week view",
-  "@agendaViewWeek": {
-    "description": "Calendar view toggle tooltip: switch to the week strip"
-  },
-  "agendaViewMonth": "Month view",
-  "@agendaViewMonth": {
-    "description": "Calendar view toggle tooltip: switch to the month grid"
-  },
   "agendaSyncTooltip": "Sync Google Calendar",
   "@agendaSyncTooltip": {
     "description": "App bar button tooltip: sync with Google Calendar"
@@ -667,14 +659,6 @@
   "agendaConnect": "Connect",
   "@agendaConnect": {
     "description": "Banner button that links Google Calendar"
-  },
-  "agendaPrevMonth": "Previous month",
-  "@agendaPrevMonth": {
-    "description": "Calendar arrow tooltip in the month grid"
-  },
-  "agendaNextMonth": "Next month",
-  "@agendaNextMonth": {
-    "description": "Calendar arrow tooltip in the month grid"
   },
   "agendaPickMonth": "Choose month and year",
   "@agendaPickMonth": {

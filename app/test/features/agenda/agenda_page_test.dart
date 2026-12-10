@@ -274,12 +274,8 @@ void main() {
     expect(find.text('Bayar listrik'), findsOneWidget);
     expect(find.text('To-do utama'), findsOneWidget);
 
-    // Toggle to weekly view: day 25 is no longer in the 1-week strip.
-    await t.tap(find.byTooltip('Tampilan minggu'));
-    await t.pumpAndSettle();
+    // one week only: day 25 is weeks away
     expect(find.text('25'), findsNothing);
-    expect(find.text('Meeting tim'), findsOneWidget);
-    expect(find.byTooltip('Tampilan bulan'), findsOneWidget);
   });
 
   testWidgets('toggling a dated to-do checkbox calls TodoRepository.update and updates UI state', (t) async {
@@ -435,25 +431,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('after a swipe, switching between month and week keeps the date (never the year 2466)', (t) async {
-    await _pumpAgenda(t, size: const Size(360, 740));
-    await t.fling(find.text('15'), const Offset(-300, 0), 1000);
-    await t.pumpAndSettle();
-    expect(find.text('Januari 2027'), findsOneWidget);
-    for (var i = 0; i < 2; i++) {
-      await t.tap(find.byTooltip('Tampilan minggu'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('2466'), findsNothing);
-      expect(find.textContaining('2027'), findsWidgets);
-      await t.fling(find.byType(PageView), const Offset(-300, 0), 1000);
-      await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Tampilan bulan'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('2027'), findsWidgets, reason: 'back in months, still 2027');
-    }
-  });
-
-  testWidgets('a computer window puts the month beside the day, with no overflow', (t) async {
+  testWidgets('a computer window puts the week beside the day, with no overflow', (t) async {
     await _pumpAgenda(t, size: const Size(1280, 800));
 
     final grid = t.getRect(find.byType(CalendarGrid));
@@ -462,7 +440,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('a phone stacks the month above the day, with no overflow', (t) async {
+  testWidgets('a phone stacks the week above the day, with no overflow', (t) async {
     await _pumpAgenda(t, size: const Size(360, 740));
 
     final grid = t.getRect(find.byType(CalendarGrid));
