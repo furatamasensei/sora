@@ -158,39 +158,39 @@ class _CalendarGridState extends State<CalendarGrid> {
               itemBuilder: (context, page) {
                 final week = _week(_dateOf(page));
                 final first = agendaDayPage(week.first);
-                // both layers fill the row, so the glass and the numbers share one centre line
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // the glass square sits where the day pager is, fractions included, so it moves with the finger
-                    ListenableBuilder(
-                      listenable: widget.days ?? const AlwaysStoppedAnimation(0),
-                      builder: (context, _) {
-                        final days = widget.days;
-                        final moving = days != null && days.hasClients && days.position.haveDimensions;
-                        final x = (moving ? days.page! : agendaDayPage(widget.selectedDate).toDouble()) - first;
-                        if (x <= -1 || x >= 7) return const SizedBox.shrink();
-                        return Align(
-                          // centred on the row, like the day cell's number
-                          alignment: Alignment(-1 + 2 * x / 6, 0),
-                          child: const FractionallySizedBox(widthFactor: 1 / 7, child: Center(child: _Glass())),
-                        );
-                      },
-                    ),
-                    Row(
+                // the square sits where the day pager is, fractions included, so it moves with the finger; each number
+                // turns to the square's colour by how much of the square covers it, so nothing snaps
+                return ListenableBuilder(
+                  listenable: widget.days ?? const AlwaysStoppedAnimation(0),
+                  builder: (context, _) {
+                    final days = widget.days;
+                    final moving = days != null && days.hasClients && days.position.haveDimensions;
+                    final x = (moving ? days.page! : agendaDayPage(widget.selectedDate).toDouble()) - first;
+                    return Stack(
+                      // both layers fill the row, so the square and the numbers share one centre line
+                      fit: StackFit.expand,
                       children: [
-                        for (final day in week)
-                          Expanded(
-                            child: _DayCell(
-                              day: day,
-                              isSelected: _sameDay(day, widget.selectedDate),
-                              isToday: _sameDay(day, todayDay),
-                              onTap: () => widget.onSelectDate(day),
-                            ),
+                        if (x > -1 && x < 7)
+                          Align(
+                            alignment: Alignment(-1 + 2 * x / 6, 0),
+                            child: const FractionallySizedBox(widthFactor: 1 / 7, child: Center(child: _Glass())),
                           ),
+                        Row(
+                          children: [
+                            for (final (i, day) in week.indexed)
+                              Expanded(
+                                child: _DayCell(
+                                  day: day,
+                                  covered: (1 - (x - i).abs()).clamp(0.0, 1.0),
+                                  isToday: _sameDay(day, todayDay),
+                                  onTap: () => widget.onSelectDate(day),
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
-                    ),
-                  ],
+                    );
+                  },
                 );
               },
             ),
@@ -206,13 +206,14 @@ bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month 
 class _DayCell extends StatelessWidget {
   const _DayCell({
     required this.day,
-    required this.isSelected,
+    required this.covered,
     required this.isToday,
     required this.onTap,
   });
 
   final DateTime day;
-  final bool isSelected;
+  /// How much of the chosen day's square is under this number, 0 to 1.
+  final double covered;
   final bool isToday;
   final VoidCallback onTap;
 
@@ -221,14 +222,7 @@ class _DayCell extends StatelessWidget {
     final t = Theme.of(context);
     final scheme = t.colorScheme;
 
-    final Color textColor;
-    if (isSelected) {
-      textColor = scheme.onPrimary;
-    } else if (isToday) {
-      textColor = scheme.primary;
-    } else {
-      textColor = scheme.onSurface;
-    }
+    final textColor = Color.lerp(isToday ? scheme.primary : scheme.onSurface, scheme.onPrimary, covered)!;
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -248,7 +242,7 @@ class _DayCell extends StatelessWidget {
                 '${day.day}',
                 style: t.textTheme.bodyMedium?.copyWith(
                   color: textColor,
-                  fontWeight: isSelected ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
             ),
