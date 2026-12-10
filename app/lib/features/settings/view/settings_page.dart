@@ -24,7 +24,7 @@ import '../../../l10n/l10n.dart';
 import '../../assistant/bloc/engine_cubit.dart';
 import '../../memory/data/memory_repository.dart';
 import '../../assistant/engine/assistant_role.dart';
-import '../../auth/view/widgets/avatar.dart';
+import '../../subscription/view/plan_avatar.dart';
 import '../../subscription/view/plan_row.dart';
 import '../../subscription/view/usage_row.dart';
 import 'widgets/memory_switch_tile.dart';
@@ -79,7 +79,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 GroupCard(
                   children: [
                     ListTile(
-                      leading: Avatar(profile, radius: 20),
+                      leading: PlanAvatar(profile, radius: 20),
                       title: Text(profile?.name ?? context.l10n.settingsProfileFallback),
                       subtitle: profile == null ? null : Text(profile.email),
                       trailing: const Icon(TablerIcons.chevronRight),

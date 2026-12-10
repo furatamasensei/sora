@@ -14,7 +14,7 @@ import '../../../l10n/native_text.dart';
 import '../../../core/widgets/device_icon.dart';
 import '../../../core/widgets/theme_switch.dart';
 import '../../assistant/bloc/engine_cubit.dart';
-import '../../auth/view/widgets/avatar.dart';
+import '../../subscription/view/plan_avatar.dart';
 import '../../chat/bloc/chat_cubit.dart';
 import '../../chat/view/chat_view.dart';
 import '../../todo/view/todo_lists_page.dart';
@@ -227,7 +227,7 @@ class _TopBar extends StatelessWidget {
           ],
           IconButton(
             tooltip: context.l10n.shellProfile,
-            icon: Avatar(context.select((AppCubit c) => c.state.profile), radius: 16),
+            icon: PlanAvatar(context.select((AppCubit c) => c.state.profile), radius: 16),
             onPressed: () => openPage(context, '/profile'),
           ),
         ],
