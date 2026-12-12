@@ -619,11 +619,11 @@
   "@agendaSyncTooltip": {
     "description": "App bar button tooltip: sync with Google Calendar"
   },
-  "agendaConnectTooltip": "Connect Google Calendar",
+  "agendaConnectTooltip": "Install Google Calendar",
   "@agendaConnectTooltip": {
     "description": "App bar button tooltip: connect Google Calendar"
   },
-  "agendaConnectOnPhone": "Connect Google Calendar from the phone app first",
+  "agendaConnectOnPhone": "Install Google Calendar from the phone app first",
   "@agendaConnectOnPhone": {
     "description": "Snack bar on a computer, where the calendar can only be linked from the phone app"
   },
@@ -639,15 +639,15 @@
   "@agendaEmptyBody": {
     "description": "Empty day: what to do about it"
   },
-  "agendaConnectBanner": "Connect Google Calendar to sync automatically",
+  "agendaConnectBanner": "Install Google Calendar to sync automatically",
   "@agendaConnectBanner": {
     "description": "Banner above the calendar when Google Calendar is not connected"
   },
-  "agendaConnectBannerPhone": "Connect Google Calendar from the phone app",
+  "agendaConnectBannerPhone": "Install Google Calendar from the phone app",
   "@agendaConnectBannerPhone": {
     "description": "Same banner on a computer: the link has to be made on the phone"
   },
-  "agendaConnect": "Connect",
+  "agendaConnect": "Install",
   "@agendaConnect": {
     "description": "Banner button that links Google Calendar"
   },
@@ -679,11 +679,11 @@
   "@agendaDeleteFailed": {
     "description": "Snack bar when deleting an event failed"
   },
-  "agendaNotConnected": "Google Calendar isn't connected yet",
+  "agendaNotConnected": "Google Calendar isn't installed yet",
   "@agendaNotConnected": {
     "description": "Snack bar when a sync is asked for without a linked calendar"
   },
-  "agendaConnected": "Google Calendar connected",
+  "agendaConnected": "Google Calendar installed",
   "@agendaConnected": {
     "description": "Snack bar after linking Google Calendar"
   },
@@ -691,7 +691,7 @@
   "@agendaSyncFailed": {
     "description": "Snack bar when a Google Calendar sync failed"
   },
-  "agendaConnectFailed": "Couldn't connect Google Calendar",
+  "agendaConnectFailed": "Couldn't install Google Calendar",
   "@agendaConnectFailed": {
     "description": "Snack bar when linking Google Calendar failed"
   },
@@ -3194,7 +3194,7 @@
   "@serverErrorIntegrationFileUnknown": {
     "description": "Server code integration_file_unknown: the integration cannot read the file"
   },
-  "integrationsSummary": "{connected} of {total} tools connected",
+  "integrationsSummary": "{connected} of {total} tools installed",
   "@integrationsSummary": {
     "description": "Integrations page summary: how many of the tools are connected",
     "placeholders": {
@@ -3210,7 +3210,7 @@
   "@integrationsSummaryBody": {
     "description": "Integrations page summary, under the count: each tool asks only for its own Google permission"
   },
-  "integrationsSectionConnected": "Connected",
+  "integrationsSectionConnected": "Installed",
   "@integrationsSectionConnected": {
     "description": "Integrations page section heading: the installed tools"
   },
@@ -3218,7 +3218,7 @@
   "@integrationsSectionAvailable": {
     "description": "Integrations page section heading: the tools not installed yet"
   },
-  "integrationsReconnectBanner": "{name} needs reconnecting before Sora can use it again.",
+  "integrationsReconnectBanner": "{name} needs reinstalling before Sora can use it again.",
   "@integrationsReconnectBanner": {
     "description": "Banner at the top of the Integrations page when a tool lost its Google permission; name is the tool (e.g. Gmail)",
     "placeholders": {
@@ -3279,7 +3279,7 @@
   "@integrationsStateInstalled": {
     "description": "State chip: the tool is installed and working"
   },
-  "integrationsStateReconnect": "Needs reconnecting",
+  "integrationsStateReconnect": "Needs reinstalling",
   "@integrationsStateReconnect": {
     "description": "State chip: the Google permission stopped working and must be granted again"
   },
@@ -3344,7 +3344,7 @@
   "@integrationsInstall": {
     "description": "Detail page button: install this tool"
   },
-  "integrationsReconnect": "Reconnect",
+  "integrationsReconnect": "Reinstall",
   "@integrationsReconnect": {
     "description": "Detail page button: grant the Google permission again"
   },
@@ -3451,11 +3451,11 @@
   "@connectorsGroupCustom": {
     "description": "Catalog group label: MCP servers the user added by address"
   },
-  "connectorsStateAvailable": "Not connected",
+  "connectorsStateAvailable": "Not installed",
   "@connectorsStateAvailable": {
     "description": "Connector chip: the app is in the catalog but not connected yet"
   },
-  "connectorsStateConnected": "Connected",
+  "connectorsStateConnected": "Installed",
   "@connectorsStateConnected": {
     "description": "Connector chip: the app is connected"
   },
@@ -3463,19 +3463,19 @@
   "@connectorsStateError": {
     "description": "Connector chip: the app is connected but its last use failed"
   },
-  "connectorsConnect": "Connect",
+  "connectorsConnect": "Install",
   "@connectorsConnect": {
     "description": "Connector detail button: start connecting the app"
   },
-  "connectorsReconnect": "Reconnect",
+  "connectorsReconnect": "Reinstall",
   "@connectorsReconnect": {
     "description": "Connector detail button: the access stopped working, connect again"
   },
-  "connectorsDisconnect": "Disconnect",
+  "connectorsDisconnect": "Uninstall",
   "@connectorsDisconnect": {
     "description": "Connector detail button and confirmation action: stop using the app and delete its access"
   },
-  "connectorsDisconnectTitle": "Disconnect {name}?",
+  "connectorsDisconnectTitle": "Uninstall {name}?",
   "@connectorsDisconnectTitle": {
     "description": "Confirmation dialog title when disconnecting a connector",
     "placeholders": {
@@ -3493,7 +3493,7 @@
       }
     }
   },
-  "connectorsDisconnected": "{name} is disconnected.",
+  "connectorsDisconnected": "{name} is uninstalled.",
   "@connectorsDisconnected": {
     "description": "Message after a connector was disconnected",
     "placeholders": {
@@ -3506,7 +3506,7 @@
   "@connectorsActionsLabel": {
     "description": "Connector detail section label above the app's actions"
   },
-  "connectorsActionsEmpty": "No actions yet. Connect it first to see them.",
+  "connectorsActionsEmpty": "No actions yet. Install it first to see them.",
   "@connectorsActionsEmpty": {
     "description": "Connector detail: the app reports no actions yet"
   },
@@ -3518,7 +3518,7 @@
   "@connectorsActionChange": {
     "description": "Chip on an action that changes something in the app"
   },
-  "connectorsConnectHint": "Once connected, Sora can use this app when you ask.",
+  "connectorsConnectHint": "Once installed, Sora can use this app when you ask.",
   "@connectorsConnectHint": {
     "description": "Connector detail: what connecting does, above the Connect button"
   },
@@ -3574,7 +3574,7 @@
   "@connectorsErrorUnreachable": {
     "description": "Server code unreachable: the remote did not answer"
   },
-  "connectorsErrorLimit": "You've reached the connection limit. Disconnect one first.",
+  "connectorsErrorLimit": "You've reached the plugin limit. Uninstall one first.",
   "@connectorsErrorLimit": {
     "description": "Server code limit: the account already has the maximum number of connections"
   },
@@ -3586,7 +3586,7 @@
   "@connectorsErrorNotFound": {
     "description": "Server code not_found: the connector does not exist"
   },
-  "connectorsErrorNeedsReconnect": "The access stopped working. Reconnect it first.",
+  "connectorsErrorNeedsReconnect": "The access stopped working. Reinstall it first.",
   "@connectorsErrorNeedsReconnect": {
     "description": "Server code needs_reconnect: the app's access expired or was revoked"
   },
@@ -3800,7 +3800,7 @@
   "@updateButton": {
     "description": "Button on the update page that starts the Google Play update again."
   },
-  "nativeIntegrationConnecting": "Connecting to {tool}…",
+  "nativeIntegrationConnecting": "Installing {tool}…",
   "@nativeIntegrationConnecting": {
     "description": "Integration phase: connecting (tool = e.g. Google Sheets)",
     "placeholders": {

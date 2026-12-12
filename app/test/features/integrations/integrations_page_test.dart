@@ -74,7 +74,7 @@ void main() {
       expect(find.text(name), findsOneWidget, reason: name);
     }
     expect(find.text('Terpasang'), findsNWidgets(2), reason: 'the Installed heading and the state of Calendar');
-    expect(find.text('Perlu disambungkan ulang'), findsOneWidget);
+    expect(find.text('Perlu dipasang ulang'), findsOneWidget);
     expect(find.text('Pasang'), findsNWidgets(3));
     expect(find.text('Sora bisa mengirim email atas namamu. Tidak bisa membaca emailmu.'), findsOneWidget);
     expect(find.text('Terhubung dengan sora@gmail.com'), findsNothing, reason: 'the account shows on the tool page');
@@ -98,7 +98,7 @@ void main() {
 
   testWidgets('a tool needing reconnection gets a banner at the top that opens it', (t) async {
     await pumpMarket(t, tools: allTools(installed: {'gmail': true}, reconnect: {'gmail': 'reconnect'}));
-    const banner = 'Gmail perlu disambungkan ulang agar Sora bisa memakainya lagi.';
+    const banner = 'Gmail perlu dipasang ulang agar Sora bisa memakainya lagi.';
     expect(find.text(banner), findsOneWidget);
     await t.tap(find.text(banner));
     await t.pumpAndSettle();
@@ -107,7 +107,7 @@ void main() {
 
   testWidgets('no banner while every installed tool works', (t) async {
     await pumpMarket(t, tools: allTools(installed: {'gmail': true}));
-    expect(find.textContaining('perlu disambungkan ulang agar'), findsNothing);
+    expect(find.textContaining('perlu dipasang ulang agar'), findsNothing);
   });
 
   testWidgets('a wide window keeps the list readable and puts the tools in two columns', (t) async {
