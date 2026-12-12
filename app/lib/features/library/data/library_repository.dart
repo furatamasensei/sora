@@ -85,8 +85,8 @@ class LibraryDocument {
   int get hashCode => Object.hash(id, tool, name, url, created);
 }
 
-/// The chat tools that make a Google file the Dokumen tab lists.
-const _documentTools = ['sheets_create', 'docs_create', 'slides_create', 'forms_create'];
+/// The chat tools that add a Google file to the Dokumen tab or take one off it.
+const _documentTools = ['sheets_create', 'docs_create', 'slides_create', 'forms_create', 'drive_trash'];
 
 class LibraryRepository {
   LibraryRepository(this._api);
