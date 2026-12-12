@@ -1,9 +1,11 @@
-// The Library, in two tabs: the pictures Sora drew (Gambar, first) and the decks it composed (Presentasi), each a
-// two-column grid, newest first and paged as it scrolls. A tap opens the deck's viewer or the picture whole.
+// The Library, in three tabs: the pictures Sora drew (Gambar, first), the decks it composed (Presentasi), each a
+// two-column grid, and the Google files it made (Dokumen, a list); newest first and paged as they scroll. A tap opens
+// the picture whole, the deck's viewer, or the file in the app's viewer.
 import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
@@ -12,7 +14,10 @@ import '../../../core/watch_changes.dart';
 import '../../../core/widgets/edge_fade.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../l10n/l10n.dart';
+import '../../integrations/view/widgets/tool_tile.dart';
 import '../../notes/data/notes_repository.dart';
+import '../../viewer/viewer_cubit.dart';
+import '../../viewer/viewer_panel.dart';
 import '../data/library_repository.dart';
 import 'deck_viewer.dart';
 import 'library_viewer.dart';
@@ -35,14 +40,20 @@ class _LibraryPageState extends State<LibraryPage> {
     (cursor) => _repo.decks(cursor: cursor),
     keyOf: (deck) => deck.id,
   )..seed(_repo.deckSnapshot ?? const []);
+  late final Paged<LibraryDocument> _documents = Paged<LibraryDocument>(
+    (cursor) => _repo.documents(cursor: cursor),
+    keyOf: (doc) => doc.id,
+  )..seed(_repo.documentSnapshot ?? const []);
   StreamSubscription<void>? _imageSub;
   StreamSubscription<void>? _deckSub;
+  StreamSubscription<void>? _documentSub;
 
   @override
   void initState() {
     super.initState();
     _paged.more();
     _decks.more();
+    _documents.more();
     _imageSub = watchChanges(() => _repo.imageChanges, () {
       if (!mounted) return;
       final page = _repo.firstPage;
@@ -53,14 +64,21 @@ class _LibraryPageState extends State<LibraryPage> {
       final page = _repo.firstDeckPage;
       if (page != null) _decks.replace(page);
     });
+    _documentSub = watchChanges(() => _repo.documentChanges, () {
+      if (!mounted) return;
+      final page = _repo.firstDocumentPage;
+      if (page != null) _documents.replace(page);
+    });
   }
 
   @override
   void dispose() {
     _imageSub?.cancel();
     _deckSub?.cancel();
+    _documentSub?.cancel();
     _paged.dispose();
     _decks.dispose();
+    _documents.dispose();
     super.dispose();
   }
 
@@ -78,6 +96,14 @@ class _LibraryPageState extends State<LibraryPage> {
     ),
   );
 
+  void _openDocument(LibraryDocument doc) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ViewerPage(
+        file: ViewerFile(tool: doc.tool, id: doc.id, name: doc.name, url: doc.url),
+      ),
+    ),
+  );
+
   /// A page that could not be read: one retry line, as every list has.
   Widget _retry(VoidCallback retry) => Center(
     child: TextButton.icon(
@@ -91,7 +117,7 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: FadeAppBar(
           title: Text(l.shellPageLibrary),
@@ -99,13 +125,57 @@ class _LibraryPageState extends State<LibraryPage> {
             tabs: [
               Tab(text: l.libraryTabPictures),
               Tab(text: l.libraryTabPresentasi),
+              Tab(text: l.libraryTabDocuments),
             ],
           ),
         ),
-        body: TabBarView(children: [_picturesTab(), _decksTab()]),
+        body: TabBarView(children: [_picturesTab(), _decksTab(), _documentsTab()]),
       ),
     );
   }
+
+  Widget _documentsTab() => ListenableBuilder(
+    listenable: _documents,
+    builder: (context, _) {
+      final docs = _documents.items;
+      if (docs.isEmpty) {
+        // like every page: what was prefetched shows at once; a first load shows nothing, no spinner
+        if (_documents.loading) return const SizedBox.shrink();
+        if (_documents.failed) return _retry(_documents.retry);
+        return EmptyState(
+          icon: TablerIcons.fileText,
+          title: context.l10n.libraryDocumentsEmptyTitle,
+          body: context.l10n.libraryDocumentsEmptyBody,
+        );
+      }
+      final day = DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag());
+      return RefreshIndicator(
+        onRefresh: () => _documents.refresh(loader: () => _repo.documents(force: true)),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (n.metrics.extentAfter < pagedReach) _documents.more();
+            return false;
+          },
+          child: ListView.builder(
+            key: const PageStorageKey('library-documents'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            itemCount: docs.length,
+            itemBuilder: (context, i) {
+              final doc = docs[i];
+              return ListTile(
+                key: ValueKey('document-${doc.id}'),
+                leading: ToolIcon(id: doc.tool, size: 40),
+                title: Text(doc.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(day.format(DateTime.fromMillisecondsSinceEpoch(doc.created * 1000))),
+                onTap: () => _openDocument(doc),
+              );
+            },
+          ),
+        ),
+      );
+    },
+  );
 
   Widget _decksTab() => ListenableBuilder(
     listenable: _decks,
