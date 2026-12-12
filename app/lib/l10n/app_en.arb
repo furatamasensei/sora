@@ -5088,6 +5088,18 @@
   "@libraryDecksEmptyBody": {
     "description": "Presentasi tab: how to make one"
   },
+  "libraryTabDocuments": "Documents",
+  "@libraryTabDocuments": {
+    "description": "Library tab: the Google files Sora made"
+  },
+  "libraryDocumentsEmptyTitle": "No documents yet",
+  "@libraryDocumentsEmptyTitle": {
+    "description": "Documents tab: what is missing"
+  },
+  "libraryDocumentsEmptyBody": "Ask Sora for one, like “make me a budget spreadsheet”.",
+  "@libraryDocumentsEmptyBody": {
+    "description": "Documents tab: how to make one"
+  },
   "libraryOpenInSlides": "Open in Google Slides",
   "@libraryOpenInSlides": {
     "description": "Deck viewer and card: open the file in Google Slides"
