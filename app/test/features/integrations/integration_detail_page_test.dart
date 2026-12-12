@@ -51,8 +51,8 @@ void main() {
 
   testWidgets('a withdrawn grant shows needs reconnecting and offers reconnecting', (t) async {
     await pumpMarket(t, tools: allTools(installed: {'calendar': true}, reconnect: {'calendar': 'reconnect'}, account: 'sora@gmail.com'), at: '/integrations/calendar');
-    expect(find.text('Perlu disambungkan ulang'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Sambungkan ulang'), findsOneWidget);
+    expect(find.text('Perlu dipasang ulang'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Pasang ulang'), findsOneWidget);
     expect(find.text('Terhubung dengan sora@gmail.com'), findsOneWidget);
   });
 

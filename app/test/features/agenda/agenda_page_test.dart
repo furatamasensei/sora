@@ -375,8 +375,8 @@ void main() {
   testWidgets('no connect banner: a quiet Integrasi link, and no sync button while Calendar is not installed', (t) async {
     final env = await _pumpAgenda(t, connected: false);
 
-    expect(find.text('Hubungkan'), findsNothing);
-    expect(find.text('Hubungkan Google Calendar untuk sinkronisasi otomatis'), findsNothing);
+    expect(find.text('Pasang'), findsNothing);
+    expect(find.text('Pasang Google Calendar untuk sinkronisasi otomatis'), findsNothing);
     expect(find.byTooltip('Sinkronkan Google Calendar'), findsNothing);
     expect(env.google.serverAuthCodeCalls, 0);
 

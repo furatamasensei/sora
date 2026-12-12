@@ -31,38 +31,38 @@ void main() {
     expect(find.text('Cari halaman'), findsNothing);
     expect(find.text('Membaca'), findsNothing);
     expect(find.text('Coba tanya Sora'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Putuskan'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Hubungkan'), findsNothing);
+    expect(find.widgetWithText(TextButton, 'Copot'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Pasang'), findsNothing);
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('an available app explains connecting, then turns connected after Hubungkan', (t) async {
+  testWidgets('an available app explains connecting, then turns connected after Pasang', (t) async {
     final source = FakeConnectorsSource()..items = [connector('notion', name: 'Notion')];
     await pumpConnectors(t, source: source, at: '/integrations/connectors/notion', size: const Size(360, 1200));
 
-    expect(find.text('Belum terhubung'), findsOneWidget);
-    expect(find.text('Setelah dihubungkan, Sora bisa memakai aplikasi ini saat kamu memintanya.'), findsOneWidget);
+    expect(find.text('Belum terpasang'), findsOneWidget);
+    expect(find.text('Setelah dipasang, Sora bisa memakai aplikasi ini saat kamu memintanya.'), findsOneWidget);
     // a catalog app explains itself and what to ask instead of an empty actions note
-    expect(find.text('Belum ada tindakan yang bisa dipakai. Hubungkan dulu untuk melihatnya.'), findsNothing);
+    expect(find.text('Belum ada tindakan yang bisa dipakai. Pasang dulu untuk melihatnya.'), findsNothing);
     expect(find.textContaining('Workspace Notion-mu'), findsOneWidget);
     expect(find.text('Coba tanya Sora'), findsOneWidget);
 
-    await t.tap(find.widgetWithText(FilledButton, 'Hubungkan'));
+    await t.tap(find.widgetWithText(FilledButton, 'Pasang'));
     await t.pumpAndSettle();
 
     expect(source.calls, contains('connect notion'));
     expect(find.text('Terpasang'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Putuskan'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Copot'), findsOneWidget);
   });
 
-  testWidgets('an app whose access expired shows needs reconnecting and offers Hubungkan ulang', (t) async {
+  testWidgets('an app whose access expired shows needs reconnecting and offers Pasang ulang', (t) async {
     final source = FakeConnectorsSource()
       ..items = [connector('notion', name: 'Notion', state: ConnectorState.reconnect, account: 'Tim Sora')];
     await pumpConnectors(t, source: source, at: '/integrations/connectors/notion', size: const Size(360, 1200));
 
-    expect(find.text('Perlu disambungkan ulang'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Hubungkan ulang'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Putuskan'), findsOneWidget);
+    expect(find.text('Perlu dipasang ulang'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Pasang ulang'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Copot'), findsOneWidget);
   });
 
   testWidgets('disconnecting asks first, then deletes the access and says so', (t) async {
@@ -70,17 +70,17 @@ void main() {
       ..items = [connector('notion', name: 'Notion', state: ConnectorState.connected, account: 'Tim Sora')];
     await pumpConnectors(t, source: source, at: '/integrations/connectors/notion', size: const Size(360, 1200));
 
-    await t.tap(find.widgetWithText(TextButton, 'Putuskan'));
+    await t.tap(find.widgetWithText(TextButton, 'Copot'));
     await t.pumpAndSettle();
-    expect(find.text('Putuskan Notion?'), findsOneWidget);
+    expect(find.text('Copot Notion?'), findsOneWidget);
     expect(find.text('Sora langsung berhenti memakai Notion, dan akses yang tersimpan dihapus.'), findsOneWidget);
 
-    await t.tap(find.widgetWithText(FilledButton, 'Putuskan'));
+    await t.tap(find.widgetWithText(FilledButton, 'Copot'));
     await t.pumpAndSettle();
 
     expect(source.calls, contains('disconnect notion'));
-    expect(find.text('Notion sudah diputuskan.'), findsOneWidget);
-    expect(find.text('Belum terhubung'), findsOneWidget);
+    expect(find.text('Notion sudah dicopot.'), findsOneWidget);
+    expect(find.text('Belum terpasang'), findsOneWidget);
   });
 
   testWidgets('cancelling the disconnect changes nothing', (t) async {
@@ -88,7 +88,7 @@ void main() {
       ..items = [connector('notion', name: 'Notion', state: ConnectorState.connected)];
     await pumpConnectors(t, source: source, at: '/integrations/connectors/notion', size: const Size(360, 1200));
 
-    await t.tap(find.widgetWithText(TextButton, 'Putuskan'));
+    await t.tap(find.widgetWithText(TextButton, 'Copot'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(TextButton, 'Batal'));
     await t.pumpAndSettle();
@@ -103,7 +103,7 @@ void main() {
       ..connectError = 'unreachable';
     await pumpConnectors(t, source: source, at: '/integrations/connectors/notion', size: const Size(360, 1200));
 
-    await t.tap(find.widgetWithText(FilledButton, 'Hubungkan'));
+    await t.tap(find.widgetWithText(FilledButton, 'Pasang'));
     await t.pumpAndSettle();
     expect(find.text('Servernya tidak menjawab. Coba lagi sebentar lagi.'), findsOneWidget);
   });

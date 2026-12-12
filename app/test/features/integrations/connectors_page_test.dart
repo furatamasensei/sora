@@ -103,7 +103,7 @@ void main() {
       expect(t.getTopLeft(find.text(name)).dy, greaterThan(installed), reason: '$name is installed');
       expect(t.getTopLeft(find.text(name)).dy, lessThan(t.getTopLeft(find.text('Produktivitas').first).dy));
     }
-    expect(find.text('Perlu disambungkan ulang'), findsOneWidget);
+    expect(find.text('Perlu dipasang ulang'), findsOneWidget);
     expect(find.text('Bermasalah'), findsOneWidget);
     expect(find.descendant(of: find.byType(ConnectorTile), matching: find.text('Pasang')), findsNWidgets(3));
     expect(find.text('Baca, cari, dan tulis halaman serta database di workspace-mu'), findsOneWidget, reason: 'what Notion does');
@@ -177,7 +177,7 @@ void main() {
     await t.tap(find.text('Notion'));
     await t.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Notion'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Hubungkan'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Pasang'), findsOneWidget);
   });
 
   testWidgets('large text at 360 dp does not overflow', (t) async {
