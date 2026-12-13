@@ -16,7 +16,7 @@
 - [ ] T005 Add `med_ok`/`meds_prefs_ok` validators in `sorarin/server/src/actions/accounts.rs` enforcing data-model.md `Medicine.name`, `Medicine.amount`, `Medicine.unit`, `Medicine.slots`, `Medicine.start`, `Medicine.end`, `Medicine.total`, `Medicine.taken`, `Prefs.remind`, `Prefs.gcal`; reject client writes of `Medicine.gcal`; unit tests in the same file
 - [ ] T006 Add `GET/PUT /meds` handlers in `sorarin/server/src/http/handlers/meds.rs` per contracts/meds-api.md (strip `gcal` on GET, 400 `invalid_meds`), register in `sorarin/server/src/http/handlers/mod.rs` and `sorarin/server/src/routes/mod.rs`
 - [ ] T007 [P] Add `Medicine`/`MedSlot`/`MedPrefs` model with fromJson/toJson in `sora/app/lib/features/meds/data/medicine.dart` (data-model.md Medicine, Prefs)
-- [ ] T008 Add `MedsRepository` (GET/PUT /meds, prefs cache, refetch on `changed: meds`) in `sora/app/lib/features/meds/data/meds_repository.dart` following `features/finance/data/finance_repository.dart`; provide it where the other repositories are provided in `sora/app/lib/app/`
+- [ ] T008 Add `MedsRepository` (GET/PUT /meds, prefs cache, refetch on `changed: meds`, writes made offline queued and flushed on the next call like `agenda_pending`) in `sora/app/lib/features/meds/data/meds_repository.dart` following `features/finance/data/finance_repository.dart`; provide it where the other repositories are provided in `sora/app/lib/app/`
 - [ ] T009 Map `'activity.meds': 'meds'` in `soraChanges` in `sora/app/lib/app/services.dart`
 
 ## Phase 3: US1 Add a medicine by talking to Sora (P1)
