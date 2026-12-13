@@ -99,7 +99,7 @@ void main() {
     await t.tap(find.widgetWithText(Tab, 'Transaksi'));
     await t.pumpAndSettle();
     expect(find.text('Bakso Pak Kumis'), findsOneWidget);
-    expect(find.text('-Rp25.000'), findsNWidgets(2), reason: 'the row and its day total');
+    expect(find.text('-Rp25.000'), findsOneWidget, reason: 'the row only: the day chip carries no total');
   });
 
   testWidgets('the example data renders every card on a phone-sized screen without layout errors', (t) async {
@@ -124,10 +124,11 @@ void main() {
     ]) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
+    // the period is a menu on the floating pill beside the add button
     for (final p in ['3 bulan', 'Tahun ini']) {
-      final bar = find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.horizontal);
-      await t.dragUntilVisible(find.text(p), bar, const Offset(-120, 0));
-      await t.tap(find.text(p));
+      await t.tap(find.byWidgetPredicate((w) => w is MenuAnchor));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(MenuItemButton, p));
       await t.pumpAndSettle();
     }
     expect(t.takeException(), isNull);
@@ -154,12 +155,15 @@ void main() {
       t,
       FinData(debts: {'d1': budi, 'd2': sinta, 'd3': rina}, txns: {...budi.mirrors('d1'), ...sinta.mirrors('d2')}),
     );
-    await t.tap(find.text('Hutang Piutang'));
-    await t.pumpAndSettle();
+    // no tab of their own: the debts are a section of the overview
+    expect(find.widgetWithText(Tab, 'Hutang Piutang'), findsNothing);
+    await t.scrollUntilVisible(find.text('Lunas (1)'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Rp300.000'), findsWidgets, reason: 'owed to you: what Budi has left');
     expect(find.text('Rp1.000.000'), findsWidgets, reason: 'you owe Sinta');
     expect(find.textContaining('terlambat'), findsOneWidget, reason: "Budi's due date has passed");
-    expect(find.text('Lunas'), findsOneWidget);
+    expect(find.text('Rina'), findsNothing, reason: 'settled debts wait behind the button');
+    await t.tap(find.text('Lunas (1)'));
+    await t.pumpAndSettle();
     expect(find.text('Rina'), findsOneWidget);
   });
 }

@@ -2,9 +2,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_expandable_fab/flutter_expandable_fab.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/layout/window_size.dart';
+import '../../todo/view/widgets/creator_chip.dart' show SoraOrb;
 import '../../../core/load_status.dart';
 import '../../../l10n/l10n.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -18,6 +20,7 @@ import '../data/fin_stats.dart';
 import '../data/finance_repository.dart';
 import '../data/txn.dart';
 import 'widgets/charts.dart';
+import 'widgets/balance_head.dart';
 import 'widgets/filter_sheet.dart';
 import 'widgets/debt_sheet.dart';
 import 'widgets/debts_tab.dart';
@@ -128,7 +131,7 @@ class _FinanceViewState extends State<_FinanceView> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(s.message!))),
     child: DefaultTabController(
-      length: 3,
+      length: 2,
       // no field of its own (its sheets keep above the keyboard)
       child: IgnoreKeyboard(
         child: Scaffold(
@@ -148,7 +151,6 @@ class _FinanceViewState extends State<_FinanceView> {
               tabs: [
                 Tab(text: context.l10n.financeTabSummary),
                 Tab(text: context.l10n.financeTabRecords),
-                Tab(text: context.l10n.financeTabDebts),
               ],
             ),
           ),
@@ -218,54 +220,53 @@ class _FinanceViewState extends State<_FinanceView> {
                 onOpen: _edit,
                 onCat: (c) => _cubit.setFilter(s.filter.copyWith(cats: {c})),
               );
-              return Column(
+              return Stack(
                 children: [
-                  // the period and filters shape the first two tabs only; debts are shown whole
-                  Builder(
-                    builder: (context) {
-                      final tabs = DefaultTabController.of(context);
-                      return ListenableBuilder(
-                        listenable: tabs,
-                        builder: (context, _) => tabs.index == 2
-                            ? const SizedBox.shrink()
-                            : _PeriodBar(
-                                filter: s.filter,
-                                onPick: _period,
-                                onClear: () => _cubit.setFilter(s.filter.cleared()),
-                                onOpen: () => openFilterSheet(context, _cubit),
-                              ),
-                      );
-                    },
+                  Column(
+                    children: [
+                      // the period and filters shape the records and charts; debts are shown whole
+                      _PeriodBar(
+                        filter: s.filter,
+                        onClear: () => _cubit.setFilter(s.filter.cleared()),
+                        onOpen: () => openFilterSheet(context, _cubit),
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            RefreshIndicator(
+                              onRefresh: () => _cubit.load(force: true),
+                              child: WindowSize.of(context) == WindowSize.expanded
+                                  ? Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(flex: 3, child: summary),
+                                        const VerticalDivider(width: 1),
+                                        Expanded(
+                                          flex: 2,
+                                          child: _Records(
+                                            stats: stats,
+                                            reading: s.reading.values.toList(),
+                                            onOpen: _edit,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : summary,
+                            ),
+                            RefreshIndicator(
+                              onRefresh: () => _cubit.load(force: true),
+                              child: _Records(stats: stats, reading: s.reading.values.toList(), onOpen: _edit),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  Expanded(
-                    child: TabBarView(
-                      children: [
-                        RefreshIndicator(
-                          onRefresh: () => _cubit.load(force: true),
-                          child: WindowSize.of(context) == WindowSize.expanded
-                              ? Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(flex: 3, child: summary),
-                                    const VerticalDivider(width: 1),
-                                    Expanded(
-                                      flex: 2,
-                                      child: _Records(stats: stats, reading: s.reading.values.toList(), onOpen: _edit),
-                                    ),
-                                  ],
-                                )
-                              : summary,
-                        ),
-                        RefreshIndicator(
-                          onRefresh: () => _cubit.load(force: true),
-                          child: _Records(stats: stats, reading: s.reading.values.toList(), onOpen: _edit),
-                        ),
-                        RefreshIndicator(
-                          onRefresh: () => _cubit.load(force: true),
-                          child: DebtsTab(cubit: _cubit, debts: s.data.debts, today: _cubit.today),
-                        ),
-                      ],
-                    ),
+                  // the period floats beside the + button, at its height and centre
+                  PositionedDirectional(
+                    start: 16,
+                    bottom: 16,
+                    child: _PeriodPill(filter: s.filter, onPick: _period),
                   ),
                 ],
               );
@@ -277,11 +278,67 @@ class _FinanceViewState extends State<_FinanceView> {
   );
 }
 
-/// The period chips (always visible) and a chip per active filter.
-class _PeriodBar extends StatelessWidget {
-  const _PeriodBar({required this.filter, required this.onPick, required this.onClear, required this.onOpen});
+/// A chip per active filter, shown only while a filter is on.
+/// The period as one floating pill beside the + button; the other periods wait in its menu.
+class _PeriodPill extends StatelessWidget {
+  const _PeriodPill({required this.filter, required this.onPick});
   final FinFilter filter;
   final void Function(Period) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = filter;
+    final t = Theme.of(context);
+    final label = f.period == Period.custom && f.from != null
+        ? '${dayLabel(context, f.from!)} – ${dayLabel(context, f.to ?? f.from!)}'
+        : _periodLabel(context, f.period);
+    return MenuAnchor(
+      menuChildren: [
+        for (final p in Period.values)
+          MenuItemButton(
+            leadingIcon: Icon(p == f.period ? TablerIcons.check : null, size: 18),
+            onPressed: () => onPick(p),
+            child: Text(_periodLabel(context, p)),
+          ),
+      ],
+      builder: (context, menu, _) => Material(
+        // the + button's look: same height, surface and lift, as a pill
+        color: t.colorScheme.secondaryContainer,
+        elevation: 3,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => menu.isOpen ? menu.close() : menu.open(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  Icon(TablerIcons.calendar, size: 20, color: t.colorScheme.onSecondaryContainer),
+                  Flexible(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSecondaryContainer),
+                    ),
+                  ),
+                  Icon(TablerIcons.chevronDown, size: 18, color: t.colorScheme.onSecondaryContainer),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PeriodBar extends StatelessWidget {
+  const _PeriodBar({required this.filter, required this.onClear, required this.onOpen});
+  final FinFilter filter;
   final VoidCallback onClear, onOpen;
 
   @override
@@ -310,6 +367,7 @@ class _PeriodBar extends StatelessWidget {
           _ => s,
         },
     ];
+    if (active.isEmpty) return const SizedBox.shrink();
     return SizedBox(
       // pills grow with the text size, so they are never squeezed
       height: MediaQuery.textScalerOf(context).scale(24) + 28,
@@ -317,21 +375,7 @@ class _PeriodBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          for (final p in Period.values)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(
-                  p == Period.custom && f.period == Period.custom && f.from != null
-                      ? '${dayLabel(context, f.from!)} – ${dayLabel(context, f.to ?? f.from!)}'
-                      : _periodLabel(context, p),
-                ),
-                selected: f.period == p,
-                onSelected: (_) => onPick(p),
-              ),
-            ),
           if (active.isNotEmpty) ...[
-            const VerticalDivider(width: 16),
             for (final a in active)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -363,7 +407,7 @@ class _Summary extends StatelessWidget {
     final s = stats;
     final cmp = state.filter.compare;
     final (from, to) = state.filter.range(s.now);
-    if (state.data.txns.isEmpty && state.reading.isEmpty) {
+    if (state.data.txns.isEmpty && state.reading.isEmpty && state.data.debts.isEmpty) {
       return ListView(
         children: [
           EmptyState(
@@ -374,49 +418,13 @@ class _Summary extends StatelessWidget {
         ],
       );
     }
-    final rate = s.savingsRate;
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
       children: [
         Readable(
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  // tiles grow with the text size instead of a fixed aspect ratio, so they never overflow
-                  mainAxisExtent: 44 + MediaQuery.textScalerOf(context).scale(60),
-                  children: [
-                    StatTile(
-                      label: context.l10n.financeIncome,
-                      amount: s.income,
-                      change: cmp ? FinStats.change(s.income, s.prevIncome) : null,
-                    ),
-                    StatTile(
-                      label: context.l10n.financeSpending,
-                      amount: s.spending,
-                      change: cmp ? FinStats.change(s.spending, s.prevSpending) : null,
-                      goodWhenUp: false,
-                    ),
-                    StatTile(
-                      label: context.l10n.financeNet,
-                      amount: s.net,
-                      change: cmp ? FinStats.change(s.net, s.prevIncome - s.prevSpending) : null,
-                      info: context.l10n.financeNetInfo,
-                    ),
-                    StatTile(
-                      label: context.l10n.financeSavingsRate,
-                      value: rate == null ? '—' : '${(rate * 100).round()}%',
-                      info: context.l10n.financeSavingsRateInfo,
-                    ),
-                  ],
-                ),
-              ),
+              BalanceHead(s: s, cmp: cmp),
               if (s.insights.isNotEmpty)
                 DashCard(
                   title: context.l10n.financeInsight,
@@ -442,6 +450,12 @@ class _Summary extends StatelessWidget {
                   info: context.l10n.financeSpendingByCatInfo,
                   child: CategoryDonut(s.spendingByCat, onTap: onCat),
                 ),
+              // debts are not tied to the period: every open one shows
+              DebtsSection(
+                cubit: context.read<FinanceCubit>(),
+                debts: state.data.debts,
+                today: context.read<FinanceCubit>().today,
+              ),
               if (s.budgets.isNotEmpty)
                 DashCard(
                   title: context.l10n.financeBudget,
@@ -601,20 +615,19 @@ class _Records extends StatelessWidget {
     final t = Theme.of(context);
     final state = context.read<FinanceCubit>().state;
     final ids = {for (final e in state.data.txns.entries) e.value: e.key};
-    final spentOn = <String, int>{};
-    for (final y in stats.shown) {
-      if (!y.income) spentOn.update(y.at.substring(0, 10), (v) => v + y.amount, ifAbsent: () => y.amount);
-    }
     // the day headers are worked out up front (they are cheap); each record's row builds as it scrolls in
-    final plan = <({String? day, int total, Txn? txn})>[];
+    // each day is a chip and its records hang from it on the tree line, as the Agenda's day does
+    final plan = <({String? day, Txn? txn, bool first, bool last})>[];
     String? day;
-    for (final x in stats.shown) {
+    for (final (i, x) in stats.shown.indexed) {
       final on = x.at.substring(0, 10);
-      if (on != day) {
+      final first = on != day;
+      if (first) {
         day = on;
-        plan.add((day: day, total: spentOn[day] ?? 0, txn: null));
+        plan.add((day: day, txn: null, first: false, last: false));
       }
-      plan.add((day: null, total: 0, txn: x));
+      final next = i + 1 < stats.shown.length ? stats.shown[i + 1].at.substring(0, 10) : null;
+      plan.add((day: null, txn: x, first: first, last: next != on));
     }
     if (reading.isEmpty && plan.isEmpty) {
       return ListView(
@@ -644,65 +657,7 @@ class _Records extends StatelessWidget {
           );
         }
         final row = plan[i - reading.length];
-        if (row.txn == null) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Row(
-              children: [
-                Text(dayLabel(context, DateTime.parse(row.day!)), style: t.textTheme.labelLarge),
-                const Spacer(),
-                if (row.total > 0)
-                  Text(
-                    '-${context.money(row.total)}',
-                    style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                  ),
-              ],
-            ),
-          );
-        }
-        final x = row.txn!;
-        final id = ids[x];
-        return Readable(
-          child: ListTile(
-            onTap: id == null ? null : () => onOpen(id),
-            leading: CircleAvatar(
-              backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
-              child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
-            ),
-            title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              [
-                catLabel(context, x.cat),
-                if (x.method != null) methodLabel(context, x.method!),
-                if (x.amount == 0) context.l10n.financeIncomplete,
-              ].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (x.src == 'sora')
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(TablerIcons.microphone, size: 14, color: t.colorScheme.onSurfaceVariant),
-                  ),
-                if (x.src == 'struk')
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(TablerIcons.receipt, size: 14, color: t.colorScheme.onSurfaceVariant),
-                  ),
-                Text(
-                  '${x.income ? '+' : '-'}${context.money(x.amount)}',
-                  style: t.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: x.income ? incomeColor(t.brightness) : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
+        return _RecordRow(row: row, id: row.txn == null ? null : ids[row.txn], onOpen: onOpen);
       },
     );
   }
@@ -750,3 +705,78 @@ String _periodLabel(BuildContext context, Period p) => switch (p) {
   Period.year => context.l10n.financePeriodYear,
   Period.custom => context.l10n.financePeriodCustom,
 };
+
+/// One record as a bank statement row; a day is a band across the page.
+class _RecordRow extends StatelessWidget {
+  const _RecordRow({required this.row, required this.id, required this.onOpen});
+  final ({String? day, Txn? txn, bool first, bool last}) row;
+  final String? id;
+  final void Function(String id) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final muted = t.colorScheme.onSurfaceVariant;
+    if (row.txn == null) {
+      final d = dayLabel(context, DateTime.parse(row.day!));
+      return Container(
+        color: t.colorScheme.surfaceContainerLow,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Text(d, style: t.textTheme.labelLarge?.copyWith(color: muted)),
+      );
+    }
+    final x = row.txn!;
+    final tap = id == null ? null : () => onOpen(id!);
+    final sub = [
+      catLabel(context, x.cat),
+      if (x.method != null) methodLabel(context, x.method!),
+      if (x.amount == 0) context.l10n.financeIncomplete,
+    ].join(' · ');
+    final amount = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 132),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          '${x.income ? '+' : '-'}${context.money(x.amount)}',
+          style: t.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: x.income ? incomeColor(t.brightness) : null,
+          ),
+        ),
+      ),
+    );
+    Widget avatar(Color ring, {double r = 20}) => Stack(
+      clipBehavior: Clip.none,
+      children: [
+        CircleAvatar(
+          radius: r,
+          backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
+          child: Icon(catIcon(x.cat), size: r, color: catColor(x.cat)),
+        ),
+        if (x.src == 'sora')
+          Positioned(
+            right: -3,
+            bottom: -3,
+            child: Container(
+              width: 20,
+              height: 20,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: ring),
+              child: const SoraOrb(size: 14),
+            ),
+          ),
+      ],
+    );
+    final title = Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis);
+    final subtitle = Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final page = t.scaffoldBackgroundColor;
+    return Readable(
+      child: Column(
+        children: [
+          ListTile(onTap: tap, leading: avatar(page), title: title, subtitle: subtitle, trailing: amount),
+          if (!row.last) const Divider(height: 1, indent: 72),
+        ],
+      ),
+    );
+  }
+}

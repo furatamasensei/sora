@@ -54,18 +54,13 @@ Profile? _profile(BuildContext context) {
   }
 }
 
-/// Sora's orb, still: a tiny radial gradient instead of the animated ring, so a row costs no CPU.
+/// Sora's orb, still: the home orb as a small picture instead of the animated ring, so a row costs no CPU. Every
+/// "made by Sora" mark uses it (To-do, Finance).
 class SoraOrb extends StatelessWidget {
   const SoraOrb({super.key, this.size = 16});
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: const BoxDecoration(
-      shape: BoxShape.circle,
-      gradient: RadialGradient(colors: [Colors.white, Color(0xFF78E8D6), Color(0xFF4048FF)], stops: [0, 0.55, 1]),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Image.asset('assets/sora_orb.png', width: size, height: size, filterQuality: FilterQuality.medium);
 }

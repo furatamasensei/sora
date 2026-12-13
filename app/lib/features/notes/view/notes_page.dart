@@ -9,6 +9,7 @@ import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
 import '../../../l10n/l10n.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
@@ -18,6 +19,7 @@ import 'widgets/folder_card.dart';
 import 'widgets/folder_picker.dart';
 import 'widgets/note_drag.dart';
 import 'widgets/note_image.dart';
+import 'package:intl/intl.dart';
 import '../data/notes_repository.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
 
@@ -306,6 +308,7 @@ class _NotesViewState extends State<_NotesView> {
                   child: Builder(
                     builder: (context) {
                       final columns = _columns(context);
+                      final shown = s.shown;
                       // masonry: cards dealt left, right, left… into lazy columns side by side in one scroll, so the
                       // order reads across and a folder of hundreds of notes builds only what is on screen
                       return CustomScrollView(
@@ -326,11 +329,20 @@ class _NotesViewState extends State<_NotesView> {
                                   ),
                                   const SizedBox(height: 8),
                                   if (s.status == LoadStatus.failed) ListTile(title: Text(context.l10n.notesLoadFailed)),
-                                  if (s.status == LoadStatus.ready && s.memos.isEmpty) ListTile(title: Text(context.l10n.notesEmpty)),
+                                  if (s.status == LoadStatus.ready && s.memos.isEmpty)
+                                    EmptyState(
+                                      icon: TablerIcons.notes,
+                                      title: context.l10n.notesEmptyTitle,
+                                      body: context.l10n.notesEmpty,
+                                    ),
                                   if (searching && s.query.trim().isNotEmpty && s.shown.isEmpty)
                                     ListTile(title: Text(context.l10n.notesNoMatch)),
                                   if (!searching && s.status == LoadStatus.ready && s.memos.isNotEmpty && s.shown.isEmpty)
-                                    ListTile(title: Text(context.l10n.notesFolderEmpty)),
+                                    EmptyState(
+                                      icon: TablerIcons.folderOpen,
+                                      title: context.l10n.notesFolderEmptyTitle,
+                                      body: context.l10n.notesFolderEmpty,
+                                    ),
                                 ],
                               ),
                             ),
@@ -344,8 +356,8 @@ class _NotesViewState extends State<_NotesView> {
                                   SliverCrossAxisExpanded(
                                     flex: 1,
                                     sliver: SliverList.builder(
-                                      itemCount: (s.shown.length - col + columns - 1) ~/ columns,
-                                      itemBuilder: (context, j) => _card(s, s.shown[j * columns + col]),
+                                      itemCount: (shown.length - col + columns - 1) ~/ columns,
+                                      itemBuilder: (context, j) => _card(s, shown[j * columns + col]),
                                     ),
                                   ),
                                 ],
@@ -447,7 +459,8 @@ class _FabChoice extends StatelessWidget {
   }
 }
 
-/// One note in the grid, in the to-do item's card: heading, then the body up to a few lines; a pin when pinned.
+/// One note in the grid, in the to-do item's card: heading, then the body up to a few lines, then when it last
+/// changed; a pin when pinned.
 class _NoteCard extends StatelessWidget {
   const _NoteCard({required this.memo, required this.onTap});
   final Memo memo;
@@ -491,8 +504,12 @@ class _NoteCard extends StatelessWidget {
                       markdownToSpan(memo.preview, link: scheme.primary),
                       maxLines: 8,
                       overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.4),
                     ),
+                  ],
+                  if (memo.updated > 0) ...[
+                    const SizedBox(height: 10),
+                    Text(noteWhen(context, memo.updated), style: text.labelSmall?.copyWith(color: scheme.outline)),
                   ],
                 ],
               ),
@@ -502,4 +519,13 @@ class _NoteCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// When a note last changed: the time today, else the day.
+String noteWhen(BuildContext context, int updated) {
+  final t = DateTime.fromMillisecondsSinceEpoch(updated * 1000);
+  final now = DateTime.now();
+  final locale = Localizations.localeOf(context).toString();
+  if (t.year == now.year && t.month == now.month && t.day == now.day) return DateFormat.Hm(locale).format(t);
+  return DateFormat.MMMd(locale).format(t);
 }

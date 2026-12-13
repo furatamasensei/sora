@@ -14,6 +14,7 @@ import '../bloc/automations_cubit.dart';
 import '../data/automations_repository.dart';
 import 'widgets/automation_editor_sheet.dart';
 import 'widgets/automation_texts.dart';
+
 import 'package:sora/core/widgets/edge_fade.dart';
 
 class AutomationsPage extends StatelessWidget {
@@ -78,15 +79,16 @@ class _AutomationsView extends StatelessWidget {
           return Readable(
             child: RefreshIndicator(
               onRefresh: () => cubit.load(force: true),
+              // flat rows on the page, split by a line
               child: ListView.separated(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                 itemCount: s.items.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                separatorBuilder: (_, i) => i == 0 ? const SizedBox.shrink() : const Divider(height: 1),
                 itemBuilder: (context, i) {
                   if (i == 0) {
                     return Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
                       child: Text(
                         l10n.automationsIntro,
                         style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
@@ -94,11 +96,7 @@ class _AutomationsView extends StatelessWidget {
                     );
                   }
                   final a = s.items[i - 1];
-                  return _AutomationTile(
-                    automation: a,
-                    busy: s.busy == a.id,
-                    onTap: () => _open(context, a),
-                  );
+                  return _AutomationTile(automation: a, busy: s.busy == a.id, onTap: () => _open(context, a));
                 },
               ),
             ),
@@ -142,77 +140,159 @@ class _AutomationTile extends StatelessWidget {
     toast(context, l10n.automationsServerError);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
+  IconData get _kindIcon => switch (automation.schedule.kind) {
+    AutomationKind.daily => TablerIcons.sun,
+    AutomationKind.weekly => TablerIcons.calendarWeek,
+    AutomationKind.monthly => TablerIcons.calendarMonth,
+  };
+
+  /// Long-pressing a row: run it now, edit it or delete it, from a sheet.
+  Future<void> _actions(BuildContext context) async {
     final l10n = context.l10n;
-    final result = automationResultLabel(context, automation);
-    final on = t.colorScheme.onSurfaceVariant;
-    return Material(
-      color: t.colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: busy ? null : onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 4, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    final error = Theme.of(context).colorScheme.error;
+    final t = Theme.of(context);
+    Widget action(IconData icon, String label, String value, {bool danger = false}) => Builder(
+      builder: (sheet) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+        leading: Icon(icon, color: danger ? error : null),
+        title: Text(label, style: danger ? TextStyle(color: error) : null),
+        onTap: () => Navigator.pop(sheet, value),
+      ),
+    );
+    final pick = await showAdaptiveSheet<String>(
+      context,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // which automation this is about: the row's own icon, name and schedule
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+              child: Row(
                 children: [
-                  Expanded(child: Text(automation.name, style: t.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  if (busy)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                    )
-                  else
-                    Switch(value: automation.enabled, onChanged: (v) => _toggle(context, v)),
-                  PopupMenuButton<String>(
-                    tooltip: '',
-                    onSelected: (v) {
-                      switch (v) {
-                        case 'run':
-                          _runNow(context);
-                        case 'delete':
-                          _delete(context);
-                        default:
-                          onTap();
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: 'run', child: Text(l10n.automationsRunNow)),
-                      PopupMenuItem(value: 'edit', child: Text(l10n.automationsEdit)),
-                      PopupMenuItem(value: 'delete', child: Text(l10n.automationsDelete)),
-                    ],
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: t.colorScheme.secondaryContainer,
+                    child: Icon(_kindIcon, size: 20, color: t.colorScheme.onSecondaryContainer),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(automation.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleMedium),
+                        Text(
+                          automationScheduleLabel(context, automation.schedule),
+                          style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
+            ),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            action(TablerIcons.playerPlay, l10n.automationsRunNow, 'run'),
+            action(TablerIcons.pencil, l10n.automationsEdit, 'edit'),
+            action(TablerIcons.trash, l10n.automationsDelete, 'delete', danger: true),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    switch (pick) {
+      case 'run':
+        await _runNow(context);
+      case 'edit':
+        onTap();
+      case 'delete':
+        await _delete(context);
+    }
+  }
+
+  Widget _switch(BuildContext context) => busy
+      ? const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        )
+      : Switch(value: automation.enabled, onChanged: (v) => _toggle(context, v));
+
+  /// The last run as an icon and a colour: done, failed, skipped, or not run yet.
+  (IconData, Color) _status(ThemeData t) => switch (automation.lastStatus) {
+    'failed' => (TablerIcons.alertTriangle, t.colorScheme.error),
+    'skipped' => (TablerIcons.playerSkipForward, t.colorScheme.onSurfaceVariant),
+    null => (TablerIcons.clock, t.colorScheme.onSurfaceVariant),
+    _ => (TablerIcons.circleCheck, const Color(0xFF199E70)),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final result = automationResultLabel(context, automation);
+    final on = t.colorScheme.onSurfaceVariant;
+    final a = automation;
+    final kindIcon = _kindIcon;
+    final (statusIcon, statusColor) = _status(t);
+    final dim = a.enabled ? 1.0 : 0.55;
+    // the schedule's kind as the icon, the last run as a coloured line; a paused one is faded
+    return InkWell(
+      onTap: busy ? null : onTap,
+      onLongPress: busy ? null : () => _actions(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Opacity(
+              opacity: dim,
+              child: CircleAvatar(
+                radius: 20,
+                backgroundColor: t.colorScheme.secondaryContainer,
+                child: Icon(kindIcon, size: 20, color: t.colorScheme.onSecondaryContainer),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Opacity(
+                opacity: dim,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(automationScheduleLabel(context, automation.schedule), style: t.textTheme.bodyMedium),
+                    Text(a.name, style: t.textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 2),
                     Text(
-                      automation.enabled && automation.nextRun > 0
-                          ? l10n.automationsNextRun(automationWhenLabel(context, automation.nextRun))
-                          : l10n.automationsPaused,
+                      automationScheduleLabel(context, a.schedule),
                       style: t.textTheme.bodySmall?.copyWith(color: on),
                     ),
                     if (result != null) ...[
-                      const SizedBox(height: 8),
-                      Text(result, style: t.textTheme.bodySmall?.copyWith(color: on), maxLines: 3, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(statusIcon, size: 14, color: statusColor),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              result,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.textTheme.bodySmall?.copyWith(color: statusColor),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+            _switch(context),
+          ],
         ),
       ),
     );
   }
 }
+

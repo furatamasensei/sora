@@ -36,7 +36,7 @@ class InfoTip extends StatelessWidget {
   );
 }
 
-/// A titled dashboard card.
+/// A titled section of the overview, on the page under a line (no card), like Agenda and To-do.
 class DashCard extends StatelessWidget {
   const DashCard({super.key, required this.title, this.info, this.trailing, required this.child});
   final String title;
@@ -47,107 +47,23 @@ class DashCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      elevation: 0,
-      color: t.colorScheme.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Flexible(
-                  child: Text(title, style: t.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
-                ),
-                if (info != null) InfoTip(info!),
-                const Spacer(),
-                ?trailing,
-              ],
-            ),
-            const SizedBox(height: 12),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A headline number with its change against the period before.
-class StatTile extends StatelessWidget {
-  const StatTile({
-    super.key,
-    required this.label,
-    this.value = '',
-    this.amount,
-    this.change,
-    this.goodWhenUp = true,
-    this.info,
-  });
-  final String label;
-  final String value;
-
-  /// A Rupiah amount instead of [value]: written out, or shortened when the tile is narrow (`MoneyText`).
-  final num? amount;
-  final double? change;
-  final bool goodWhenUp;
-  final String? info;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final c = change;
-    final good = c == null || c == 0 ? null : (c > 0) == goodWhenUp;
-    final tone = good == null
-        ? t.colorScheme.onSurfaceVariant
-        : good
-        ? const Color(0xFF0CA30C)
-        : t.colorScheme.error;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
-      decoration: BoxDecoration(color: t.colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(12)),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          const Divider(height: 1),
+          const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                ),
-              ),
+              Flexible(child: Text(title, style: t.textTheme.titleMedium, overflow: TextOverflow.ellipsis)),
               if (info != null) InfoTip(info!),
+              const Spacer(),
+              ?trailing,
             ],
           ),
-          const SizedBox(height: 4),
-          if (amount case final a?)
-            MoneyText(a, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600))
-          else
-            Text(value, maxLines: 1, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              if (c != null && c != 0)
-                Icon(c > 0 ? TablerIcons.arrowUpRight : TablerIcons.arrowDownRight, size: 14, color: tone),
-              Text(
-                c == null ? '—' : '${(c.abs() * 100).round()}%',
-                style: t.textTheme.labelSmall?.copyWith(color: tone),
-              ),
-              Flexible(
-                child: Text(
-                  ' ${context.l10n.financeVsPrevious}',
-                  overflow: TextOverflow.ellipsis,
-                  style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                ),
-              ),
-            ],
-          ),
+          const SizedBox(height: 12),
+          child,
         ],
       ),
     );

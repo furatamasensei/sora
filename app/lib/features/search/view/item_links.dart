@@ -9,7 +9,6 @@ import 'package:go_router/go_router.dart';
 import '../../../l10n/l10n.dart';
 import '../../calendar/data/calendar_repository.dart';
 import '../../chat/bloc/chat_cubit.dart';
-import '../../home/view/widgets/home_drawer.dart' show openPage;
 import '../../notes/bloc/notes_cubit.dart';
 import '../../notes/data/notes_repository.dart';
 import '../../todo/bloc/todo_list_cubit.dart';
@@ -24,7 +23,7 @@ void openConversation(BuildContext context, String id) {
 
 /// The Agenda page on [day], the event itself there.
 void openAgendaDay(BuildContext context, DateTime day) {
-  openPage(context, '/agenda', extra: DateTime(day.year, day.month, day.day));
+  unawaited(context.push('/agenda', extra: DateTime(day.year, day.month, day.day)));
 }
 
 /// The to-do list's page, with the task at [path] open beside it (a phone pushes the task's own page instead).
@@ -39,8 +38,7 @@ void openTodoTask(BuildContext context, {required String list, required List<Str
     items: snap?.lists[list] ?? const [],
   );
   unawaited(
-    openPage(
-      context,
+    context.push(
       '/todo/list',
       extra: (
         cubit: cubit,
@@ -59,8 +57,8 @@ void openTodoTask(BuildContext context, {required String list, required List<Str
 /// frame).
 void openNote(BuildContext context, String id) {
   final cubit = NotesCubit(context.read<NotesRepository>(), l10n: context.l10n);
-  unawaited(openPage(context, '/notes/edit', extra: (cubit: cubit, id: id)));
+  unawaited(context.push('/notes/edit', extra: (cubit: cubit, id: id)));
 }
 
 /// Keuangan, where the record lives.
-void openFinance(BuildContext context) => unawaited(openPage(context, '/finance'));
+void openFinance(BuildContext context) => unawaited(context.push('/finance'));

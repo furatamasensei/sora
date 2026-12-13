@@ -136,6 +136,7 @@ flutter:
     - assets/models/
     - assets/integrations/
     - assets/referral.png
+    - assets/sora_orb.png
     - assets/plans/
   fonts:
     - family: Inter

@@ -239,8 +239,8 @@ class _DayCell extends StatelessWidget {
     // the date sits in a round thumb, like a switch's: gray on the gray pill, light on the primary one
     final thumb = Color.lerp(t.cardTheme.color ?? scheme.surfaceContainerLow, scheme.onPrimary, covered)!;
     final textColor = Color.lerp(isToday ? scheme.primary : scheme.onSurface, scheme.primary, covered)!;
-    // the dose marks, kept readable on the chosen day's primary square
-    final markColor = Color.lerp(mark == DayMark.done ? doneMark(scheme) : scheme.error, scheme.onPrimary, covered)!;
+    // the dose marks keep their own colour: the chosen day's thumb is onPrimary, so fading to it hid them
+    final markColor = mark == DayMark.done ? doneMark(scheme) : scheme.error;
 
     // the ripple is the square's size and shape, drawn where the square would sit
     return Center(

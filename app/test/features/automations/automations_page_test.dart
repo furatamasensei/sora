@@ -132,7 +132,7 @@ void main() {
   testWidgets('deleting asks first, then removes it', (t) async {
     final server = await pumpAutomations(t);
 
-    await t.tap(find.byType(PopupMenuButton<String>));
+    await t.longPress(find.text('Ringkasan pagi')); // the row's actions sheet
     await t.pumpAndSettle();
     await t.tap(find.text('Hapus'));
     await t.pumpAndSettle();
@@ -150,7 +150,7 @@ void main() {
   testWidgets('run now tells the server and says it is running', (t) async {
     final server = await pumpAutomations(t);
 
-    await t.tap(find.byType(PopupMenuButton<String>));
+    await t.longPress(find.text('Ringkasan pagi')); // the row's actions sheet
     await t.pumpAndSettle();
     await t.tap(find.text('Jalankan sekarang'));
     await t.pumpAndSettle();

@@ -1,16 +1,17 @@
-// The Hutang Piutang tab: what others owe the owner and what the owner owes, then each open debt (late ones
-// first), then the settled ones. Tapping a debt opens it (payments, settle, edit, delete).
+// The overview's Hutang Piutang section: what others owe the owner and what the owner owes, then each open debt
+// (late ones first); the settled ones wait behind a button. Tapping a debt opens it (payments, settle, edit, delete).
 import 'package:material_ui/material_ui.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../l10n/l10n.dart';
 import '../../bloc/finance_cubit.dart';
 import '../../data/debt.dart';
-import 'charts.dart' show dayLabel;
+import 'charts.dart' show DashCard, dayLabel;
 import 'debt_sheet.dart';
 import 'money.dart';
 
-class DebtsTab extends StatelessWidget {
-  const DebtsTab({super.key, required this.cubit, required this.debts, required this.today});
+class DebtsSection extends StatefulWidget {
+  const DebtsSection({super.key, required this.cubit, required this.debts, required this.today});
   final FinanceCubit cubit;
   final Map<String, Debt> debts;
 
@@ -18,56 +19,58 @@ class DebtsTab extends StatelessWidget {
   final String today;
 
   @override
+  State<DebtsSection> createState() => _DebtsSectionState();
+}
+
+class _DebtsSectionState extends State<DebtsSection> {
+  bool _settledOpen = false;
+
+  @override
   Widget build(BuildContext context) {
+    final w = widget;
+    if (w.debts.isEmpty) return const SizedBox.shrink();
     final t = Theme.of(context);
-    final open = debts.entries.where((e) => !e.value.settled).toList()
+    final open = w.debts.entries.where((e) => !e.value.settled).toList()
       ..sort((a, b) {
-        final late = (b.value.late(today) ? 1 : 0) - (a.value.late(today) ? 1 : 0);
+        final late = (b.value.late(w.today) ? 1 : 0) - (a.value.late(w.today) ? 1 : 0);
         if (late != 0) return late;
         return (a.value.due ?? '9999').compareTo(b.value.due ?? '9999');
       });
-    final settled = debts.entries.where((e) => e.value.settled).toList()
+    final settled = w.debts.entries.where((e) => e.value.settled).toList()
       ..sort((a, b) => b.value.updated.compareTo(a.value.updated));
     int total(String dir) => open.where((e) => e.value.dir == dir).fold(0, (s, e) => s + e.value.left);
-    final rows = <Widget>[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
-            children: [
-              Expanded(
-                child: _Total(label: context.l10n.financeDebtsTotalOwed, value: total('piutang')),
-              ),
-              Expanded(
-                child: _Total(label: context.l10n.financeDebtsTotalOwe, value: total('hutang')),
-              ),
-            ],
+    // the two totals read like the income and spending lines at the top of the overview
+    Widget line(IconData icon, String label, int v) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: t.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
           ),
-        ),
+          MoneyText(v, style: t.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+        ],
       ),
-      if (debts.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            context.l10n.financeDebtsEmpty,
-            textAlign: TextAlign.center,
-            style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-          ),
-        ),
-      for (final e in open) _DebtRow(id: e.key, d: e.value, today: today, cubit: cubit),
-      if (settled.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-          child: Text(context.l10n.financeDebtsSettledTitle, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-        ),
-      for (final e in settled) _DebtRow(id: e.key, d: e.value, today: today, cubit: cubit),
-    ];
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 96), // clear of the + button
-      itemCount: rows.length,
-      itemBuilder: (_, i) => rows[i],
+    );
+    return DashCard(
+      title: context.l10n.financeTabDebts,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          line(TablerIcons.arrowDownLeft, context.l10n.financeDebtsTotalOwed, total('piutang')),
+          line(TablerIcons.arrowUpRight, context.l10n.financeDebtsTotalOwe, total('hutang')),
+          for (final e in open) _DebtRow(id: e.key, d: e.value, today: w.today, cubit: w.cubit),
+          if (_settledOpen)
+            for (final e in settled) _DebtRow(id: e.key, d: e.value, today: w.today, cubit: w.cubit),
+          if (settled.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => setState(() => _settledOpen = !_settledOpen),
+              icon: Icon(_settledOpen ? TablerIcons.chevronUp : TablerIcons.chevronDown, size: 18),
+              label: Text('${context.l10n.financeDebtsSettledTitle} (${settled.length})'),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -90,9 +93,12 @@ class _DebtRow extends StatelessWidget {
       if (d.settled)
         context.l10n.financeSettledLower
       else if (due != null)
-        late ? context.l10n.financeLate(dayLabel(context, due)) : context.l10n.financeDueDateNote(dayLabel(context, due)),
+        late
+            ? context.l10n.financeLate(dayLabel(context, due))
+            : context.l10n.financeDueDateNote(dayLabel(context, due)),
     ].join(' · ');
     return ListTile(
+      contentPadding: EdgeInsets.zero,
       onTap: () => openDebtDetail(context, cubit, id),
       leading: CircleAvatar(
         backgroundColor: d.owedToMe ? c.secondaryContainer : c.tertiaryContainer,
@@ -118,32 +124,10 @@ class _DebtRow extends StatelessWidget {
         children: [
           Text(context.money(d.settled ? d.amount : d.left), style: t.textTheme.titleSmall),
           if (!d.settled && d.paid > 0)
-            Text(context.l10n.financeOfAmountShort(context.money(d.amount)), style: t.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant)),
-        ],
-      ),
-    );
-  }
-}
-
-/// One of the two totals: a label (up to two lines) and what is left in rupiah.
-class _Total extends StatelessWidget {
-  const _Total({required this.label, required this.value});
-  final String label;
-  final int value;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      decoration: BoxDecoration(color: t.colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(12)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        spacing: 8,
-        children: [
-          Text(label, style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          MoneyText(value, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+            Text(
+              context.l10n.financeOfAmountShort(context.money(d.amount)),
+              style: t.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant),
+            ),
         ],
       ),
     );

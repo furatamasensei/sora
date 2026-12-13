@@ -90,9 +90,8 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
     // the explanation before a phone permission is asked, over whatever page the action came from (it answers yes/no)
     GoRoute(
       path: '/permission',
-      builder: (_, s) => PermissionPage(
-        keys: (s.uri.queryParameters['keys'] ?? '').split(',').where((k) => k.isNotEmpty).toList(),
-      ),
+      builder: (_, s) =>
+          PermissionPage(keys: (s.uri.queryParameters['keys'] ?? '').split(',').where((k) => k.isNotEmpty).toList()),
     ),
     GoRoute(
       path: '/camera',
@@ -104,71 +103,87 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
       builder: (_, _) => const PopScope(canPop: false, child: LoginPage()),
       routes: [GoRoute(path: 'qr', builder: (_, _) => const QrLoginPage())],
     ),
-    // The signed-in app: outer ShellRoute keeps HomeDrawer beside whichever page is open on wide windows, while the
-    // inner StatefulShellRoute.indexedStack keeps the 11 sidebar workspaces alive (lazy-mounted on first visit, 0 ms
-    // switch with preserved scroll/tab/filter state). Detail and utility routes stay siblings on the outer ShellRoute
-    // so they can be pushed over any branch with normal back-navigation and mount fresh on open.
+    // The signed-in app: the ShellRoute keeps HomeDrawer beside whichever page is open on wide windows. Every page is a
+    // child of home, so the stack always has home under it: back (the app bar's or the phone's) returns there and
+    // never closes the app. The menu goes to a page (it replaces the one beside the panel); links and details push.
     ShellRoute(
       builder: (_, state, child) => HomeShell(location: state.uri.path, child: child),
       routes: [
-        StatefulShellRoute.indexedStack(
-          builder: (_, _, navigationShell) => navigationShell,
-          branches: [
-            StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const HomePage())]),
-            StatefulShellBranch(
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const HomePage(),
+          routes: [
+            GoRoute(
+              path: 'agenda',
+              // from a search result or a reminder: that day, and the event itself on it
+              builder: (_, s) => AgendaPage(initialDate: s.extra is DateTime ? s.extra! as DateTime : null),
+            ),
+            GoRoute(path: 'meds', builder: (_, _) => const MedsPage()),
+            GoRoute(
+              path: 'todo',
+              builder: (_, _) => const TodoListsPage(),
               routes: [
                 GoRoute(
-                  path: '/agenda',
-                  // from a search result or a reminder: that day, and the event itself on it
-                  builder: (_, s) => AgendaPage(initialDate: s.extra is DateTime ? s.extra! as DateTime : null),
+                  path: 'list',
+                  builder: (_, s) => TodoListPage(args: s.extra! as TodoListPageArgs),
+                ),
+                GoRoute(
+                  path: 'task',
+                  builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs),
                 ),
               ],
             ),
-            StatefulShellBranch(routes: [GoRoute(path: '/meds', builder: (_, _) => const MedsPage())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/notes', builder: (_, _) => const NotesPage())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/finance', builder: (_, _) => const FinancePage())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/library', builder: (_, _) => const LibraryPage())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/integrations', builder: (_, _) => const IntegrationsPage())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/automations', builder: (_, _) => const AutomationsPage())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/archive', builder: (_, _) => const ArchivePage())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/profile', builder: (_, _) => const ProfilePage())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/settings', builder: (_, _) => const SettingsPage())]),
+            GoRoute(
+              path: 'notes',
+              builder: (_, _) => const NotesPage(),
+              routes: [
+                GoRoute(
+                  path: 'edit',
+                  builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs),
+                ),
+              ],
+            ),
+            GoRoute(path: 'finance', builder: (_, _) => const FinancePage()),
+            GoRoute(path: 'library', builder: (_, _) => const LibraryPage()),
+            GoRoute(
+              path: 'integrations',
+              builder: (_, _) => const IntegrationsPage(),
+              routes: [
+                // the other apps and servers the user connects (before :id so "connectors" is not read as a tool)
+                GoRoute(
+                  path: 'connectors/:id',
+                  builder: (_, s) => ConnectorDetailPage(id: s.pathParameters['id']!),
+                ),
+                GoRoute(
+                  path: ':id',
+                  builder: (_, s) => IntegrationDetailPage(toolId: s.pathParameters['id']!),
+                ),
+              ],
+            ),
+            GoRoute(path: 'automations', builder: (_, _) => const AutomationsPage()),
+            GoRoute(path: 'archive', builder: (_, _) => const ArchivePage()),
+            GoRoute(path: 'profile', builder: (_, _) => const ProfilePage()),
+            GoRoute(path: 'settings', builder: (_, _) => const SettingsPage()),
+            GoRoute(path: 'permissions', builder: (_, _) => const PermissionsPage()),
+            GoRoute(path: 'memory', builder: (_, _) => const MemoryPage()),
+            GoRoute(path: 'voice', builder: (_, _) => const VoicePage()),
+            GoRoute(path: 'keys', builder: (_, _) => const ByokPage()),
+            GoRoute(path: 'instructions', builder: (_, _) => const InstructionsPage()),
+            GoRoute(path: 'referral', builder: (_, _) => const ReferralPage()),
+            // the plans page, opened from the menu, profile and settings (no gate: Free is a plan)
+            GoRoute(
+              path: 'plan',
+              builder: (_, _) => SubscribePage(store: store, embedded: true),
+            ),
+            GoRoute(path: 'link-computer', builder: (_, _) => const ScanLoginPage()),
+            GoRoute(path: 'search', builder: (_, _) => const SearchPage()),
+            GoRoute(path: 'notifications', builder: (_, _) => const NotificationsPage()),
+            // a file card on a phone: the viewer as a page of its own (wide windows keep it beside the chat)
+            GoRoute(
+              path: 'file',
+              builder: (_, s) => ViewerPage(file: s.extra is ViewerFile ? s.extra! as ViewerFile : null),
+            ),
           ],
-        ),
-        GoRoute(path: '/permissions', builder: (_, _) => const PermissionsPage()),
-        GoRoute(path: '/memory', builder: (_, _) => const MemoryPage()),
-        GoRoute(path: '/voice', builder: (_, _) => const VoicePage()),
-        GoRoute(path: '/keys', builder: (_, _) => const ByokPage()),
-        GoRoute(path: '/instructions', builder: (_, _) => const InstructionsPage()),
-        GoRoute(path: '/referral', builder: (_, _) => const ReferralPage()),
-        // the plans page, opened from the menu, profile and settings (no gate: Free is a plan)
-        GoRoute(path: '/plan', builder: (_, _) => SubscribePage(store: store, embedded: true)),
-        GoRoute(path: '/link-computer', builder: (_, _) => const ScanLoginPage()),
-        GoRoute(path: '/search', builder: (_, _) => const SearchPage()),
-        GoRoute(path: '/notifications', builder: (_, _) => const NotificationsPage()),
-        GoRoute(
-          path: '/todo/list',
-          builder: (_, s) => TodoListPage(args: s.extra! as TodoListPageArgs),
-        ),
-        GoRoute(
-          path: '/todo/task',
-          builder: (_, s) => TodoTaskPage(args: s.extra! as TodoTaskArgs),
-        ),
-        GoRoute(
-          path: '/notes/edit',
-          builder: (_, s) => NoteEditorPage(args: s.extra! as NoteEditorArgs),
-        ),
-        // the other apps and servers the user connects (before /integrations/:id so "connectors" is not read as a tool)
-        GoRoute(
-          path: '/integrations/connectors/:id',
-          builder: (_, s) => ConnectorDetailPage(id: s.pathParameters['id']!),
-        ),
-        GoRoute(path: '/integrations/:id', builder: (_, s) => IntegrationDetailPage(toolId: s.pathParameters['id']!)),
-        // a file card on a phone: the viewer as a page of its own (wide windows keep it beside the chat)
-        GoRoute(
-          path: '/file',
-          builder: (_, s) => ViewerPage(file: s.extra is ViewerFile ? s.extra! as ViewerFile : null),
         ),
       ],
     ),

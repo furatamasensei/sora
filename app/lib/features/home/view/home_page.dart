@@ -3,6 +3,7 @@
 // onboarding) is the app cubit's. Only the small parts that follow Sora's live state (the orb, notices, voice mode)
 // listen to the engine's ~10 snapshots a second; the chat has its own cubit.
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
@@ -143,7 +144,7 @@ class _SlidingDrawerState extends State<SlidingDrawer> with SingleTickerProvider
       animationController: _anim,
       disabledGestures: true,
       animationDuration: _settle,
-      backdropColor: Theme.of(context).colorScheme.surfaceContainer,
+      backdropColor: Theme.of(context).colorScheme.surfaceContainerLow, // the cards' colour
       openRatio: _ratio,
       // no scaling: a scaled page re-rasterized every glyph each frame (CreateGlyphAtlas 11-20 ms, profiled)
       openScale: 1,
@@ -228,7 +229,7 @@ class _TopBar extends StatelessWidget {
           IconButton(
             tooltip: context.l10n.shellProfile,
             icon: PlanAvatar(context.select((AppCubit c) => c.state.profile), radius: 16),
-            onPressed: () => openPage(context, '/profile'),
+            onPressed: () => context.go('/profile'),
           ),
         ],
       ),
