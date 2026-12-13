@@ -143,7 +143,7 @@ class _SlidingDrawerState extends State<SlidingDrawer> with SingleTickerProvider
       animationController: _anim,
       disabledGestures: true,
       animationDuration: _settle,
-      backdropColor: Theme.of(context).colorScheme.surfaceContainer,
+      backdropColor: Theme.of(context).colorScheme.surfaceContainerLow, // the cards' colour
       openRatio: _ratio,
       // no scaling: a scaled page re-rasterized every glyph each frame (CreateGlyphAtlas 11-20 ms, profiled)
       openScale: 1,
