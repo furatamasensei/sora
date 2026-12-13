@@ -59,7 +59,7 @@ Every tool Sora uses (lists, calendar, notes, finance, debts, places, web search
 ### Edge Cases
 
 - A tool returns an error: Sora tells the owner plainly in the owner's language, never the English error text itself.
-- The owner mixes languages in one message (Indonesian with English words): Sora answers in the message's main language.
+- The owner mixes languages in one message (Indonesian with English words): Sora answers in the last language the owner used, i.e. the language the message ends in.
 - Speech-to-text labels the language wrongly (English speech labelled Indonesian): the reply follows the words, not the label.
 - Data the owner wrote (notes, to-dos, memories, place names) stays in the language it was written in; only the model's instructions change.
 - Saved talks and automations made before the change keep working.
