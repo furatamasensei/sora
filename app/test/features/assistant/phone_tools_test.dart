@@ -83,6 +83,46 @@ void main() {
     }
   });
 
+  test('every phone tool is English for the model (specs/043)', () {
+    const indonesian = [' yang ', ' untuk ', ' dengan ', ' jangan ', ' kalau ', ' pengguna ', ' tidak ', ' sudah ', ' belum ', ' hasil '];
+    final tools = <PhoneTool>[
+      const NavigationTool(),
+      const CallTool(),
+      const ReadMessagesTool(),
+      const ReplyMessageTool(),
+      const AlarmTool(),
+      const MusicControlTool(),
+      LocationTool(),
+      PlayMusicTool(SongSearch(Dio())),
+    ];
+    const params = {
+      'navigate': ['destination', 'mode'],
+      'call': ['contact'],
+      'read_messages': ['from'],
+      'reply_message': ['contact', 'text'],
+      'set_alarm': ['time', 'minute', 'label', 'days'],
+      'music_control': ['action'],
+      'current_location': <String>[],
+      'play_music': ['query'],
+    };
+    for (final tool in tools) {
+      expect(tool.properties.keys.toList(), params[tool.name], reason: tool.name);
+      final lowered = tool.description.toLowerCase();
+      for (final word in indonesian) {
+        expect(lowered, isNot(contains(word)), reason: '${tool.name}: $word');
+      }
+      for (final param in tool.properties.entries) {
+        final text = ((param.value as Map)['description'] as String?)?.toLowerCase() ?? '';
+        for (final word in indonesian) {
+          expect(text, isNot(contains(word)), reason: '${tool.name}.${param.key}: $word');
+        }
+      }
+    }
+    expect(tools.map((t) => t.name), ['navigate', 'call', 'read_messages', 'reply_message', 'set_alarm', 'music_control', 'current_location', 'play_music']);
+    expect(tools.first.properties['mode']['enum'], ['walk', 'motorcycle', 'car']);
+    expect(tools[5].properties['action']['enum'], ['play', 'pause', 'next', 'previous']);
+  });
+
   testWidgets('overlay only while Sora is not in front', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     expect(const NavigationTool().permissions, isEmpty);

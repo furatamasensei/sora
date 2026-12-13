@@ -6,20 +6,20 @@ import '../phone_tool.dart';
 class NavigationTool extends PhoneTool {
   const NavigationTool();
   @override
-  String get name => 'navigasi';
+  String get name => 'navigate';
   @override
-  String get description => 'Mulai navigasi Google Maps di HP ke suatu tujuan.';
+  String get description => 'Start Google Maps navigation on the phone to a destination.';
   @override
   Map<String, dynamic> get properties => {
-    'tujuan': stringParam('Alamat atau nama tempat.'), // l10n-ignore: tool spec or result for the model
-    'moda': {
+    'destination': stringParam('Address or place name.'), // l10n-ignore: tool spec or result for the model
+    'mode': {
       'type': 'string',
-      'enum': ['jalan', 'motor', 'mobil'],
-      'description': 'Default mobil.',
+      'enum': ['walk', 'motorcycle', 'car'],
+      'description': 'Default car.',
     },
   };
   @override
-  List<String> get required => const ['tujuan'];
+  List<String> get required => const ['destination'];
   // opens another app: overlay is needed only when Sora cannot stand in front of it (research.md R3)
   @override
   List<String> get permissions =>
@@ -27,9 +27,9 @@ class NavigationTool extends PhoneTool {
 
   @override
   Future<String> run(ToolArgs a) async {
-    final mode = {'jalan': 'w', 'motor': 'l', 'mobil': 'd'}[a.text('moda')] ?? 'd';
-    final uri = Uri.parse('google.navigation:q=${Uri.encodeQueryComponent(a.text('tujuan'))}&mode=$mode');
-    if (!await launchUrl(uri)) throw 'Google Maps tidak tersedia'; // l10n-ignore: tool spec or result for the model
-    return 'Navigasi ke ${a.text('tujuan')} dimulai di Google Maps.';
+    final mode = {'walk': 'w', 'motorcycle': 'l', 'car': 'd'}[a.text('mode')] ?? 'd';
+    final uri = Uri.parse('google.navigation:q=${Uri.encodeQueryComponent(a.text('destination'))}&mode=$mode');
+    if (!await launchUrl(uri)) throw 'Google Maps is not available'; // l10n-ignore: tool spec or result for the model
+    return 'Navigation to ${a.text('destination')} started in Google Maps.';
   }
 }

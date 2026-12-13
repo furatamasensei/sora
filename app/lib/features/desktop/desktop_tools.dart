@@ -1,5 +1,5 @@
-// The computer's own tools (specs/035-drop-rust T035, T036). The names, arguments and result text are the ones
-// core/src/tools.rs gave the model, so answers stay the same; this is their only copy once Rust is gone.
+// The computer's own tools (specs/035-drop-rust T035, T036). The names, arguments and result text the model reads
+// are English (specs/043); this is their only copy once Rust is gone.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -24,19 +24,19 @@ Future<List<Map<String, dynamic>>> desktopCameraSpecs() async {
   if (!await _hasCamera()) return const [];
   return [
     _spec(
-      'lihat_kamera',
-      'Lihat foto kamera (1600x1200) yang diambil saat pengguna selesai bicara. Hanya untuk pertanyaan tentang benda/tulisan yang sedang ditunjukkan pengguna ("ini apa", "baca/terjemahkan tulisan ini"). Jangan dipakai untuk pertanyaan umum.', // l10n-ignore: tool spec sent to the model
+      'look_camera',
+      'See the camera photo (1600x1200) taken when the user finishes speaking. Only for questions about an object or writing the user is showing ("ini apa" = "what is this", "baca/terjemahkan tulisan ini" = "read/translate this writing"). Do not use it for general questions.', // l10n-ignore: tool spec sent to the model
     ),
     _spec(
-      'ambil_foto',
-      'Ambil foto saat pengguna selesai bicara dan SIMPAN di komputer; fotonya juga dilampirkan. Pakai saat pengguna minta difoto/difotokan ("foto ini", "fotoin", "jepret").', // l10n-ignore: tool spec sent to the model
+      'take_photo',
+      'Take a photo when the user finishes speaking and SAVE it on the computer; the photo is also attached. Use it when the user asks to be photographed ("foto ini", "fotoin", "jepret" = "photo of this", "take a photo", "snap it").', // l10n-ignore: tool spec sent to the model
     ),
   ];
 }
 
 final Map<String, dynamic> _screenSpec = _spec(
-  'lihat_layar',
-  'Layar yang sedang dilihat pengguna: layar laptop saat tool ini dipanggil, atau layar HP saat pengguna memanggil Sora lewat gestur asisten. Untuk "ini apa", tulisan, error atau kode yang terlihat di layar.', // l10n-ignore: tool spec sent to the model
+  'look_screen',
+  'The screen the user is looking at: the laptop screen when this tool is called, or the phone screen when the user calls Sora through the assistant gesture. For "ini apa" ("what is this"), writing, an error or a code visible on the screen.', // l10n-ignore: tool spec sent to the model
 );
 
 Map<String, dynamic> _spec(String name, String description) => {
@@ -59,34 +59,34 @@ Future<bool> _hasCamera() async {
 
 Future<DeviceResult> _run(String name, Map<String, dynamic> args) async {
   switch (name) {
-    case 'lihat_kamera':
+    case 'look_camera':
       final jpeg = await captureCamera();
       return (
-        text: 'Foto berhasil diambil dan dilampirkan di pesan berikutnya.', // l10n-ignore: tool result read by the model
+        text: 'Photo taken and attached to the next message.', // l10n-ignore: tool result read by the model
         image: base64Encode(jpeg),
       );
-    case 'ambil_foto':
+    case 'take_photo':
       final jpeg = await captureCamera();
       return (text: await _save(jpeg), image: base64Encode(jpeg));
-    case 'lihat_layar':
+    case 'look_screen':
       final jpeg = await captureScreen();
       return (
-        text: 'Tangkapan layar dilampirkan di pesan berikutnya.', // l10n-ignore: tool result read by the model
+        text: 'Screenshot attached to the next message.', // l10n-ignore: tool result read by the model
         image: base64Encode(jpeg),
       );
   }
-  throw 'alat $name tidak ada di komputer ini'; // l10n-ignore: tool result read by the model
+  throw 'tool $name does not exist on this computer'; // l10n-ignore: tool result read by the model
 }
 
-/// ambil_foto saves where the host did: `home/esp32-checker/photos/IMG_<local time>.jpg`.
+/// take_photo saves where the host did: `home/esp32-checker/photos/IMG_<local time>.jpg`.
 Future<String> _save(Uint8List jpeg) async {
   final path = '${_home()}/esp32-checker/photos/${_stamp(DateTime.now())}.jpg';
   try {
     await Directory(File(path).parent.path).create(recursive: true);
     await File(path).writeAsBytes(jpeg, flush: true);
-    return 'Foto tersimpan ($path) dan dilampirkan di pesan berikutnya.'; // l10n-ignore: tool result read by the model
+    return 'Photo saved ($path) and attached to the next message.'; // l10n-ignore: tool result read by the model
   } catch (e) {
-    return 'Foto berhasil diambil tapi GAGAL disimpan: $e. Foto dilampirkan di pesan berikutnya.'; // l10n-ignore: tool result read by the model
+    return 'Photo taken but FAILED to save: $e. The photo is attached to the next message.'; // l10n-ignore: tool result read by the model
   }
 }
 

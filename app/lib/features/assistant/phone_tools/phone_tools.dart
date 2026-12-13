@@ -33,7 +33,7 @@ class PhoneTools {
 
   Future<String> run(String name, Map<String, dynamic> args) async {
     final tool = tools.where((t) => t.name == name).firstOrNull;
-    if (tool == null) throw 'tool $name tidak dikenal di HP'; // l10n-ignore: tool result read by the model
+    if (tool == null) throw 'tool $name is unknown on this phone'; // l10n-ignore: tool result read by the model
     final keys = tool.permissions;
     if (keys.isNotEmpty && gate != null && !await gate!(keys)) {
       throw 'izin ${keys.join(' dan ')} belum diberikan, izinkan di Perangkat & izin'; // l10n-ignore: tool result read by the model
