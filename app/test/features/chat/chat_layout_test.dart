@@ -52,7 +52,7 @@ Future<ChatCubit> pump(WidgetTester t, Size size, {double textScale = 1}) async 
         child: child!,
       ),
       home: MultiBlocProvider(
-        providers: [BlocProvider.value(value: cubit), BlocProvider.value(value: engineCubit)],
+        providers: [BlocProvider.value(value: cubit), BlocProvider<EngineCubit>.value(value: engineCubit)],
         child: const Scaffold(body: ChatView()),
       ),
     ),

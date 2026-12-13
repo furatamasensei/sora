@@ -9,6 +9,8 @@ import 'package:sora/features/chat/view/chat_view.dart';
 import 'package:sora/features/chat/view/widgets/plan_card.dart';
 
 import 'chat_cubit_test.dart' show FakeBridge;
+import 'package:sora/features/assistant/bloc/engine_cubit.dart';
+import '../home/home_layout_test.dart' show FakeEngine;
 
 String _plan({String id = 'p1', String tool = 'sheets', String? app}) => jsonEncode({
   'id': id,
@@ -19,8 +21,8 @@ String _plan({String id = 'p1', String tool = 'sheets', String? app}) => jsonEnc
   'steps': ['Duplikasi tab November 2026 menjadi Desember 2026', 'Isi baris 1: 1 Desember | Regular Class Meeting'],
 });
 
-Widget _app(Widget child, ChatCubit cubit) => BlocProvider.value(
-  value: cubit,
+Widget _app(Widget child, ChatCubit cubit) => MultiBlocProvider(
+  providers: [BlocProvider.value(value: cubit), BlocProvider<EngineCubit>(create: (_) => EngineCubit(FakeEngine()))],
   child: MaterialApp(
     localizationsDelegates: flutterMaterialDelegates,
     supportedLocales: appLocales,

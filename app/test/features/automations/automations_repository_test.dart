@@ -83,6 +83,15 @@ void main() {
     late Object? sent;
     final api = apiOn(
       ScriptedServer((m, path, body) {
+        // the load first reads the list
+        if (m == 'GET' && path == '/automations') {
+          return (
+            200,
+            {
+              'automations': [row()],
+            },
+          );
+        }
         expect(m, 'PUT');
         expect(path, '/automations/a-1');
         sent = body;

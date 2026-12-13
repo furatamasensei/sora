@@ -772,7 +772,10 @@ class _ComposerState extends State<_Composer> {
   }
 
   /// One field, moved between the button row and the full-width line above it (keeps focus and caret).
-  final _fieldKey = GlobalKey();
+  // keeps the field (and its focus) when it moves between the row and the line above it. A new one each time voice
+  // mode ends: the old field may still be fading out of the row's switcher, and one key in two places throws.
+  var _fieldKey = GlobalKey();
+  bool _wasVoice = false;
   bool _wide = false;
   bool _leftWide = false;
   double _slotWidth = 0;
@@ -1065,6 +1068,8 @@ class _ComposerState extends State<_Composer> {
               builder: (context, mode) {
                 final voice = mode.voice;
                 final writing = mode.writing;
+                if (_wasVoice && !voice) _fieldKey = GlobalKey();
+                _wasVoice = voice;
                 final wide = _wide && !voice;
                 // slides in from where it was: beside the + button (row) or at the composer's left edge (above)
                 Widget field(double from) => TweenAnimationBuilder<double>(

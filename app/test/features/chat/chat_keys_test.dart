@@ -8,6 +8,9 @@ import 'package:sora/features/chat/view/chat_view.dart';
 import 'package:sora/features/chat/data/chat_event.dart';
 
 import 'chat_cubit_test.dart' show FakeBridge;
+import 'package:sora/features/assistant/bloc/engine_cubit.dart';
+import '../home/home_layout_test.dart' show FakeEngine;
+
 
 Future<ChatCubit> pumpDesktop(WidgetTester t, FakeBridge bridge) async {
   t.view.physicalSize = const Size(1280, 800);
@@ -26,7 +29,12 @@ Future<ChatCubit> pumpDesktop(WidgetTester t, FakeBridge bridge) async {
       localizationsDelegates: flutterMaterialDelegates,
       supportedLocales: appLocales,
       locale: const Locale('id'),
-      home: Scaffold(body: BlocProvider.value(value: cubit, child: const ChatView())),
+      home: Scaffold(
+        body: MultiBlocProvider(
+          providers: [BlocProvider.value(value: cubit), BlocProvider<EngineCubit>(create: (_) => EngineCubit(FakeEngine()))],
+          child: const ChatView(),
+        ),
+      ),
     ),
   );
   await t.tap(find.byType(TextField));

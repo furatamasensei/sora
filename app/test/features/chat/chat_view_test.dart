@@ -17,6 +17,7 @@ import 'package:sora/ui/voice/mic_waveform.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'chat_cubit_test.dart' show FakeBridge;
+import '../home/home_layout_test.dart' show FakeEngine;
 
 class _FakeEngine extends Engine {
   void push(SoraView v) => publish(v);
@@ -101,7 +102,10 @@ void main() {
         supportedLocales: appLocales,
         locale: const Locale('id'),
         home: Scaffold(
-          body: BlocProvider.value(value: cubit, child: const ChatView()),
+          body: MultiBlocProvider(
+            providers: [BlocProvider.value(value: cubit), BlocProvider<EngineCubit>(create: (_) => EngineCubit(FakeEngine()))],
+            child: const ChatView(),
+          ),
         ),
       ),
     );
@@ -144,7 +148,10 @@ void main() {
         supportedLocales: appLocales,
         locale: const Locale('id'),
         home: Scaffold(
-          body: BlocProvider.value(value: cubit, child: const ChatView()),
+          body: MultiBlocProvider(
+            providers: [BlocProvider.value(value: cubit), BlocProvider<EngineCubit>(create: (_) => EngineCubit(FakeEngine()))],
+            child: const ChatView(),
+          ),
         ),
       ),
     );
