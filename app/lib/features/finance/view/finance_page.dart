@@ -7,6 +7,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/layout/window_size.dart';
 import '../../todo/view/widgets/chip_row.dart';
+import '../../todo/view/widgets/creator_chip.dart' show SoraOrb;
 import '../../todo/view/widgets/info_chip.dart';
 import '../../todo/view/widgets/tree_branch.dart';
 import '../../../core/load_status.dart';
@@ -677,9 +678,27 @@ class _Records extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
                   onTap: id == null ? null : () => onOpen(id),
-                  leading: CircleAvatar(
-                    backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
-                    child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
+                  leading: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
+                        child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
+                      ),
+                      // recorded by Sora: her orb on the icon's corner, ringed in the card's colour so it stands apart
+                      if (x.src == 'sora')
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: t.cardTheme.color ?? t.colorScheme.surfaceContainerLow, width: 2),
+                            ),
+                            child: const SoraOrb(size: 14),
+                          ),
+                        ),
+                    ],
                   ),
                   title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Padding(
@@ -697,11 +716,6 @@ class _Records extends StatelessWidget {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (x.src == 'sora')
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Icon(TablerIcons.microphone, size: 14, color: t.colorScheme.onSurfaceVariant),
-                        ),
                       if (x.src == 'struk')
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
