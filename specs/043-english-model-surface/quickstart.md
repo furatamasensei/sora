@@ -25,3 +25,10 @@
 ## 4. Extension
 
 - `node --test` in `extension/`; the task map handles the English names and sends `contract: 2`.
+
+## 5. Result (2026-12-14, implementation)
+
+- `cargo check --tests` clean; affected lib tests 174/174; integration `agent_tools`, `automations`, `voice`, `integrations`, `db`, `image`, `connectors`, `library`, `calendar_agenda`, `account_isolation`, `laravel_migration`, `byok` pass. `web_chat_tests::a_compaction_refuses_a_malformed_talk` fails as it already did before 043 (it expects a 4001-character turn refused, `MAX_TURN` is 200000).
+- `flutter analyze` on touched files clean; affected flutter tests pass; `node --test` 100 pass.
+- `git diff main -- app/lib/l10n extension/_locales` is empty.
+- Phone app hot restarted. Waiting for the owner's deploy decision (no server deploy): SC-004 end to end (old and new app against the deployed server), the `automations.lang` migration on the live database, and the paid language probe T016.
