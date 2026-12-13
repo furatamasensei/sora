@@ -74,13 +74,13 @@ class PlayMusicTool extends PhoneTool {
   final SongSearch _search;
 
   @override
-  String get name => 'putar_musik';
+  String get name => 'play_music';
   @override
-  String get description => 'Cari dan putar musik di HP (YouTube Music).';
+  String get description => 'Search and play music on the phone (YouTube Music).';
   @override
-  Map<String, dynamic> get properties => {'cari': stringParam('Judul lagu/album/artis.')};
+  Map<String, dynamic> get properties => {'query': stringParam('Song, album or artist title.')};
   @override
-  List<String> get required => const ['cari'];
+  List<String> get required => const ['query'];
   // opens YouTube Music: overlay is needed only when Sora cannot stand in front of it (research.md R3)
   @override
   List<String> get permissions =>
@@ -88,11 +88,11 @@ class PlayMusicTool extends PhoneTool {
 
   @override
   Future<String> run(ToolArgs a) async {
-    final q = a.text('cari');
+    final q = a.text('query');
     final id = await _search.find(q);
     final uri = Uri.parse(id != null ? 'https://music.youtube.com/watch?v=$id' : 'https://music.youtube.com/search?q=${Uri.encodeQueryComponent(q)}');
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) throw 'tidak bisa membuka YouTube Music'; // l10n-ignore: tool spec or result for the model
-    return id != null ? 'Memutar "$q" di YouTube Music.' : 'Lagu tidak ketemu otomatis; YouTube Music dibuka dengan pencarian "$q".'; // l10n-ignore: tool spec or result for the model
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) throw 'could not open YouTube Music'; // l10n-ignore: tool spec or result for the model
+    return id != null ? 'Playing "$q" on YouTube Music.' : 'No automatic match for the song; YouTube Music opened with the search "$q".'; // l10n-ignore: tool spec or result for the model
   }
 }
 
@@ -102,22 +102,24 @@ class MusicControlTool extends PhoneTool {
   static const _channel = MethodChannel('sora/media');
 
   @override
-  String get name => 'kontrol_musik';
+  String get name => 'music_control';
   @override
-  String get description => 'Kontrol musik yang sedang diputar di HP.'; // l10n-ignore: tool spec or result for the model
+  String get description => 'Control the music playing on the phone.'; // l10n-ignore: tool spec or result for the model
   @override
   Map<String, dynamic> get properties => {
-    'aksi': {
+    'action': {
       'type': 'string',
-      'enum': ['putar', 'jeda', 'berikutnya', 'sebelumnya'],
+      'enum': ['play', 'pause', 'next', 'previous'],
     },
   };
   @override
-  List<String> get required => const ['aksi'];
+  List<String> get required => const ['action'];
 
   @override
   Future<String> run(ToolArgs a) async {
-    await _channel.invokeMethod('key', {'aksi': a.text('aksi')});
-    return 'Musik: ${a.text('aksi')}.';
+    // the phone's channel takes the stored key names
+    const keys = {'play': 'putar', 'pause': 'jeda', 'next': 'berikutnya', 'previous': 'sebelumnya'};
+    await _channel.invokeMethod('key', {'aksi': keys[a.text('action')]});
+    return 'Music: ${a.text('action')}.';
   }
 }

@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import '../../../core/network/api_client.dart';
+import '../../assistant/engine/engine_texts.dart';
 
 enum AutomationKind { daily, weekly, monthly }
 
@@ -213,6 +214,8 @@ class AutomationsRepository {
     'minute': schedule.minuteOfDay,
     'days': schedule.days,
     'tz_offset': DateTime.now().timeZoneOffset.inSeconds,
+    // the server writes its "could not run" lines in this language (specs/043 FR-009)
+    'lang': engineTexts.localeName,
     'enabled': enabled,
   };
 

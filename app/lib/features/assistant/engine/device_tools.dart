@@ -29,7 +29,7 @@ class DeviceTools {
   Future<DeviceResult> run(String name, Map<String, dynamic> args) async {
     final run = runner;
     if (run == null) {
-      return (text: 'alat $name tidak ada di perangkat ini', image: null); // l10n-ignore: tool result read by the model
+      return (text: 'tool $name does not exist on this device', image: null); // l10n-ignore: tool result read by the model
     }
     try {
       return await run(name, args);

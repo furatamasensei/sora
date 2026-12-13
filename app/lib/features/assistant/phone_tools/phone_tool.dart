@@ -19,7 +19,7 @@ abstract class PhoneTool {
     'type': 'function',
     'function': {
       'name': name,
-      'description': '$description (dari HP)', // l10n-ignore: tool spec sent to the model
+      'description': '$description (on the phone)', // l10n-ignore: tool spec sent to the model
       'parameters': {'type': 'object', 'properties': properties, 'required': required},
     },
   };

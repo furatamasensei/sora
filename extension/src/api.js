@@ -30,8 +30,8 @@ const read = async (response) => {
 
 /**
  * POST /browser/turn for one step: the transcript, the page in words (verdict and findings only, never
- * page text), and the timezone as the app sends it. Resolves the contract body
- * (`reply` | `tool_call` | `failed`); throws ApiError otherwise.
+ * page text), the timezone as the app sends it, and contract 2 (English tool names, specs/043). Resolves
+ * the contract body (`reply` | `tool_call` | `failed`); throws ApiError otherwise.
  */
 export async function browserTurn(messages, page, tz) {
   const session = await token();
@@ -46,7 +46,7 @@ export async function browserTurn(messages, page, tz) {
         Accept: "application/json",
         "content-type": "application/json",
       },
-      body: JSON.stringify({ messages, page, tz }),
+      body: JSON.stringify({ messages, page, tz, contract: 2 }),
     });
   } catch {
     throw new ApiError("unreachable");

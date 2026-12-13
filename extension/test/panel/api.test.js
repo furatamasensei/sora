@@ -55,12 +55,12 @@ test("a turn sends the bearer, the transcript, the page and the timezone", async
   assert.deepEqual(answer, { kind: "reply", text: "halo" });
   assert.equal(calls[0].url, SERVER + "/browser/turn");
   assert.equal(calls[0].init.headers.Authorization, "Bearer sesi-1");
-  assert.deepEqual(JSON.parse(calls[0].init.body), { messages, page, tz: 420 });
+  assert.deepEqual(JSON.parse(calls[0].init.body), { messages, page, tz: 420, contract: 2 });
 });
 
 test("a tool call comes back as the contract body", async () => {
   store[SESSION_KEY] = { token: "sesi-1", signed_in_at: 1 };
-  const body = { kind: "tool_call", id: "c2", name: "browser_klik", args: { nomor: 7 }, assistant: {} };
+  const body = { kind: "tool_call", id: "c2", name: "browser_click", args: { number: 7 }, assistant: {} };
   respond(200, body);
   assert.deepEqual(await browserTurn(messages, page, 420), body);
 });

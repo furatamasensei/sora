@@ -17,16 +17,16 @@ void main() {
 
   test('no permission: no fix attempted, plain reason', () async {
     final t = LocationTool(granted: () async => false, current: () async => fail('must not ask for a fix'), lastKnown: () async => null);
-    await expectLater(t.run(ToolArgs({})), throwsA('izin lokasi belum diberikan'));
+    await expectLater(t.run(ToolArgs({})), throwsA('location permission not granted'));
   });
 
   test('nothing at all: plain reason', () async {
-    await expectLater(tool().run(ToolArgs({})), throwsA('lokasi tidak tersedia'));
+    await expectLater(tool().run(ToolArgs({})), throwsA('location not available'));
   });
 
   test('hidden from the model, still runnable by name', () async {
     final tools = PhoneTools([tool(now: (1, 2))]);
     expect(tools.specs, isEmpty);
-    expect(await tools.run('lokasi_sekarang', {}), '1.000000,2.000000');
+    expect(await tools.run('current_location', {}), '1.000000,2.000000');
   });
 }

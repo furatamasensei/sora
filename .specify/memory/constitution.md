@@ -32,11 +32,15 @@ Sorarin server; shared device logic (voice loop, Live client, wake/VAD/voiceprin
 a shared contract (`/chat` events, device tools) MUST update the server and every app side in the same change.
 Rationale: divergent copies are where the phone-only bugs come from.
 
-### V. Plain Indonesian for Users
-Everything a user reads or hears is Indonesian in everyday words. Errors are told plainly
-("lagi nggak bisa dibuka, coba lagi nanti"), never as codes, HTTP statuses, URLs or service names.
-End users MUST never be asked to do technical steps.
-Rationale: Sora is a companion for non-technical people.
+### V. Plain Words in the User's Language
+Everything a user reads or hears MUST be in their own language, in everyday words: the app's
+screens follow the app language (Indonesian, English, Japanese, Portuguese), and Sora's replies
+follow the language the owner last spoke or wrote. Errors are told plainly in that language
+("lagi nggak bisa dibuka, coba lagi nanti", "can't open that right now, try again later"), never as
+codes, HTTP statuses, URLs or service names. End users MUST never be asked to do technical steps.
+Instructions written only for the model (prompts, tool names, tool texts) are not user-facing and
+are English (specs/043).
+Rationale: Sora is a companion for non-technical people, whatever language they speak.
 
 ## Build & Cost Constraints
 
@@ -61,4 +65,4 @@ hold the runtime detail. Amendments are made in a PR that updates this file with
 MAJOR for removing or redefining a principle, MINOR for a new principle or section, PATCH for
 wording. Every plan's Constitution Check MUST name any principle it bends and why.
 
-**Version**: 3.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05 (035: Rust core removed)
+**Version**: 4.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-13 (043: principle V multi-language)

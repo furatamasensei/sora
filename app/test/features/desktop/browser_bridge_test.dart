@@ -38,18 +38,39 @@ void main() {
 
     await fake();
     await until(() => bridge.connected);
-    expect(await runBrowserTool(bridge, 'browser_lihat', {}), 'Judul: YouTube');
+    expect(await runBrowserTool(bridge, 'browser_view', {}), 'Judul: YouTube');
     await expectLater(
-      runBrowserTool(bridge, 'browser_klik', {'nomor': 9}),
+      runBrowserTool(bridge, 'browser_click', {'number': 9}),
       throwsA('elemen 9 tidak ada'),
     );
-    expect(await runBrowserTool(bridge, 'browser_buka', {'url': 'https://example.com'}), 'https://example.com');
-    expect(await runBrowserTool(bridge, 'cuaca', {}), isNull);
+    expect(await runBrowserTool(bridge, 'browser_open', {'url': 'https://example.com'}), 'https://example.com');
+    expect(await runBrowserTool(bridge, 'weather', {}), isNull);
 
     // Browser closed, then started again: a call waits for the extension to come back instead of failing.
     await sockets.first.close();
     await until(() => !bridge.connected);
     unawaited(Future<void>.delayed(const Duration(milliseconds: 500)).then((_) => fake()));
-    expect(await runBrowserTool(bridge, 'browser_lihat', {}), 'Judul: YouTube');
+    expect(await runBrowserTool(bridge, 'browser_view', {}), 'Judul: YouTube');
+  });
+
+  test('the browser tools are English for the model (specs/043)', () {
+    const indonesian = [' yang ', ' untuk ', ' dengan ', ' jangan ', ' kalau ', ' pengguna ', ' tidak ', ' sudah ', ' belum ', ' hasil '];
+    final names = [for (final s in browserToolSpecs) (s['function'] as Map)['name'] as String];
+    expect(names, ['browser_view', 'browser_click', 'browser_type', 'browser_scroll', 'browser_back', 'browser_open']);
+    for (final spec in browserToolSpecs) {
+      final description = (spec['function'] as Map)['description'] as String;
+      final lowered = description.toLowerCase();
+      for (final word in indonesian) {
+        expect(lowered, isNot(contains(word)), reason: '${(spec['function'] as Map)['name']}: $word');
+      }
+      for (final param in (((spec['function'] as Map)['parameters'] as Map)['properties'] as Map).entries) {
+        final text = ((param.value as Map)['description'] as String?)?.toLowerCase() ?? '';
+        for (final word in indonesian) {
+          expect(text, isNot(contains(word)), reason: '${(spec['function'] as Map)['name']}.${param.key}: $word');
+        }
+      }
+    }
+    final scroll = browserToolSpecs[3]['function'] as Map;
+    expect(((scroll['parameters'] as Map)['properties'] as Map)['direction']['enum'], ['up', 'down']);
   });
 }

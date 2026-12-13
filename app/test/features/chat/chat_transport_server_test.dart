@@ -92,12 +92,12 @@ ApiClient clientFor(SseServer server) => ApiClient(
 const alarmSpec = {
   'type': 'function',
   'function': {
-    'name': 'pasang_alarm',
-    'description': 'Pasang alarm',
+    'name': 'set_alarm',
+    'description': 'Set an alarm',
     'parameters': {
       'type': 'object',
       'properties': {
-        'jam': {'type': 'string'},
+        'time': {'type': 'string'},
       },
     },
   },
@@ -240,7 +240,7 @@ void main() {
       final server = SseServer([
         'data: {"kind":"start","id":1}\n\n'
             'data: {"kind":"activity","id":1,"text":"activity.alarm"}\n\n'
-            'data: {"kind":"device_call","id":1,"call":{"id":"call_1","name":"pasang_alarm","args":{"jam":"06:00"}}}\n\n',
+            'data: {"kind":"device_call","id":1,"call":{"id":"call_1","name":"set_alarm","args":{"time":"06:00"}}}\n\n',
         'data: {"kind":"part","id":1,"text":"Alarm 06:00"}\n\n'
             'data: {"kind":"done","id":1,"text":"Alarm 06:00 sudah dipasang."}\n\n',
       ]);
@@ -261,7 +261,7 @@ void main() {
       await ended;
       await seen.cancel();
 
-      expect(ran, ['pasang_alarm {jam: 06:00}']);
+      expect(ran, ['set_alarm {time: 06:00}']);
       final first = server.seen.first! as Map;
       final second = server.seen[1] as Map;
       expect(first['resume'], isNull);
@@ -274,8 +274,8 @@ void main() {
       expect(second['resume'], {
         'call': {
           'id': 'call_1',
-          'name': 'pasang_alarm',
-          'args': {'jam': '06:00'},
+          'name': 'set_alarm',
+          'args': {'time': '06:00'},
         },
         'result': {'text': 'alarm dipasang 06:00'},
       });
@@ -297,7 +297,7 @@ void main() {
 
   test('a device call past the fourth ends the reply instead of looping the phone', () async {
     final call =
-        'data: {"kind":"device_call","id":1,"call":{"id":"call","name":"pasang_alarm","args":{}}}\n\n';
+        'data: {"kind":"device_call","id":1,"call":{"id":"call","name":"set_alarm","args":{}}}\n\n';
     final server = SseServer(List.filled(6, call));
     final chat = ServerChat(
       api: clientFor(server),
