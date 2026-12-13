@@ -100,7 +100,7 @@ class _MedsPageState extends State<MedsPage> {
                 padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
                 child: IconButton(
                   tooltip: context.l10n.medsSettingsTitle,
-                  icon: const Icon(TablerIcons.settings, size: 20),
+                  icon: const Icon(TablerIcons.settings, size: 24),
                   onPressed: () => openMedsSettings(context, cubit),
                 ),
               ),
