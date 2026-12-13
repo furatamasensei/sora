@@ -32,3 +32,16 @@
 - `flutter analyze` on touched files clean; affected flutter tests pass; `node --test` 100 pass.
 - `git diff main -- app/lib/l10n extension/_locales` is empty.
 - Phone app hot restarted. Waiting for the owner's deploy decision (no server deploy): SC-004 end to end (old and new app against the deployed server), the `automations.lang` migration on the live database, and the paid language probe T016.
+
+## 6. Language probe T016 (2026-12-14)
+
+- Rendered with a temporary test (removed): the phone prompt, rich UI rules, time line, `reply_language`, every core tool;
+  model `anthropic/claude-haiku-5.5` (server default), live price $0.10/M in, $0.50/M out. One sample: 13442 tokens in,
+  74 out, `usage.cost` $0.00138. Full run of 50 samples $0.0734; with retries about $0.087 in all.
+- SC-001 (20 messages × app en and app id): every reply with text is in the message's language (ja incl. romaji, id,
+  en, pt). Not observable: the romaji "kyou wa nani o shitara ii" called `read_agenda`/`read_todos` in both runs (no
+  text), and two app-id Indonesian replies hit the probe's own `max_tokens: 300` cap (finish `length`); a rerun of one
+  answered in Indonesian.
+- SC-007: 5/5 mostly-Indonesian mixed messages answered in Indonesian; 4/5 mostly-English messages answered in English,
+  the fifth ("jajan is my weakness") called `read_finance` with no text.
+- Script and raw output: scratchpad `t016_probe.py`, `t016_cases.json`, `t016_out.jsonl` (not kept in the repo).

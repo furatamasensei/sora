@@ -42,7 +42,7 @@
 - [X] T013 [P] [US1] Rewrite the browser extension prompt in English in `server/src/http/handlers/browser.rs` (`system_prompt_browser`)
 - [X] T014 [US1] Rewrite the scheduled automation prompt in English in `server/src/services/agent.rs` (the "scheduled automation" block, ~line 1001) and update the tests that match its text in the same file
 - [X] T015 [US1] Update prompt tests to the English text and add an SC-002 scan over every prompt above in `server/src/services/tools/prompt.rs`, `rich_ui.rs`, `server/src/http/handlers/chat.rs`
-- [ ] T016 [US1] Render the assembled phone prompt to a scratch file with a temporary test, run the paid probe (one sample first, then 20 messages × 2 app languages + SC-007 cases), record results in `specs/043-english-model-surface/quickstart.md` (results section); remove the temporary test
+- [X] T016 [US1] Render the assembled phone prompt to a scratch file with a temporary test, run the paid probe (one sample first, then 20 messages × 2 app languages + SC-007 cases), record results in `specs/043-english-model-surface/quickstart.md` (results section); remove the temporary test
 
 **Checkpoint**: US1 delivers the language fix on its own (old tool names still work).
 
