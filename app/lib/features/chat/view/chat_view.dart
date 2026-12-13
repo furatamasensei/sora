@@ -1099,7 +1099,7 @@ class _ComposerState extends State<_Composer> {
                     ),
                     Container(
                       padding: const EdgeInsets.all(4), // the send button sits 8 dp from the edge on every side
-                      decoration: BoxDecoration(color: t.colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(28)),
+                      decoration: BoxDecoration(color: t.colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(28)), // the cards' colour
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
