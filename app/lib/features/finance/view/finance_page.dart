@@ -283,7 +283,7 @@ class _FinanceViewState extends State<_FinanceView> {
   );
 }
 
-/// The period chips (always visible) and a chip per active filter.
+/// The period as one pill with a menu (always visible), then a chip per active filter.
 class _PeriodBar extends StatelessWidget {
   const _PeriodBar({required this.filter, required this.onPick, required this.onClear, required this.onOpen});
   final FinFilter filter;
@@ -316,6 +316,9 @@ class _PeriodBar extends StatelessWidget {
           _ => s,
         },
     ];
+    String label(Period p) => p == Period.custom && f.period == Period.custom && f.from != null
+        ? '${dayLabel(context, f.from!)} – ${dayLabel(context, f.to ?? f.from!)}'
+        : _periodLabel(context, p);
     return SizedBox(
       // pills grow with the text size, so they are never squeezed
       height: MediaQuery.textScalerOf(context).scale(24) + 28,
@@ -323,21 +326,31 @@ class _PeriodBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          for (final p in Period.values)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(
-                  p == Period.custom && f.period == Period.custom && f.from != null
-                      ? '${dayLabel(context, f.from!)} – ${dayLabel(context, f.to ?? f.from!)}'
-                      : _periodLabel(context, p),
+          // one pill names the period; the others wait in its menu
+          MenuAnchor(
+            menuChildren: [
+              for (final p in Period.values)
+                MenuItemButton(
+                  leadingIcon: Icon(p == f.period ? TablerIcons.check : null, size: 18),
+                  onPressed: () => onPick(p),
+                  child: Text(_periodLabel(context, p)),
                 ),
-                selected: f.period == p,
-                onSelected: (_) => onPick(p),
-              ),
-            ),
+            ],
+            builder: (context, menu, _) {
+              void toggle() => menu.isOpen ? menu.close() : menu.open();
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: InputChip(
+                  label: Text(label(f.period)),
+                  avatar: const Icon(TablerIcons.calendar, size: 16),
+                  deleteIcon: const Icon(TablerIcons.chevronDown, size: 16),
+                  onDeleted: toggle,
+                  onPressed: toggle,
+                ),
+              );
+            },
+          ),
           if (active.isNotEmpty) ...[
-            const VerticalDivider(width: 16),
             for (final a in active)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -759,3 +772,4 @@ String _periodLabel(BuildContext context, Period p) => switch (p) {
   Period.year => context.l10n.financePeriodYear,
   Period.custom => context.l10n.financePeriodCustom,
 };
+
