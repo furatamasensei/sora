@@ -1,8 +1,11 @@
 import 'package:intl/intl.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../app/theme.dart' show doneMark;
 import '../../../../app/week_start_cubit.dart';
+import '../../../meds/data/med_days.dart' show DayMark;
 
 
 /// The current language, for intl's month, weekday and date names.
@@ -59,10 +62,15 @@ class CalendarGrid extends StatefulWidget {
     this.today,
     this.days,
     this.busyOn,
+    this.markOn,
   });
 
   /// Whether a day has anything on it: its square is card gray, the others a fainter gray.
   final bool Function(DateTime day)? busyOn;
+
+  /// What a day shows instead of its number: a green check once its doses are all taken, a red mark for a past day
+  /// left with one open (the Obat page); nothing anywhere else.
+  final DayMark? Function(DateTime day)? markOn;
 
   /// The day pager below, when there is one: the chosen day's glass follows its position as the finger moves.
   final PageController? days;
@@ -188,6 +196,7 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                               day: agendaPageDay(d),
                               covered: (1 - (at - d).abs()).clamp(0.0, 1.0),
                               isToday: _sameDay(agendaPageDay(d), todayDay),
+                              mark: widget.markOn?.call(agendaPageDay(d)),
                               onTap: () => widget.onSelectDate(agendaPageDay(d)),
                             ),
                           ),
@@ -212,12 +221,14 @@ class _DayCell extends StatelessWidget {
     required this.covered,
     required this.isToday,
     required this.onTap,
+    this.mark,
   });
 
   final DateTime day;
   /// How much of the chosen day's square is under this number, 0 to 1.
   final double covered;
   final bool isToday;
+  final DayMark? mark;
   final VoidCallback onTap;
 
   @override
@@ -228,6 +239,8 @@ class _DayCell extends StatelessWidget {
     // the date sits in a round thumb, like a switch's: gray on the gray pill, light on the primary one
     final thumb = Color.lerp(t.cardTheme.color ?? scheme.surfaceContainerLow, scheme.onPrimary, covered)!;
     final textColor = Color.lerp(isToday ? scheme.primary : scheme.onSurface, scheme.primary, covered)!;
+    // the dose marks, kept readable on the chosen day's primary square
+    final markColor = Color.lerp(mark == DayMark.done ? doneMark(scheme) : scheme.error, scheme.onPrimary, covered)!;
 
     // the ripple is the square's size and shape, drawn where the square would sit
     return Center(
@@ -257,14 +270,25 @@ class _DayCell extends StatelessWidget {
                   aspectRatio: 1,
                   child: Container(
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: thumb, shape: BoxShape.circle),
-                    child: Text(
-                      '${day.day}',
-                      style: t.textTheme.bodyMedium?.copyWith(
-                        color: textColor,
-                        fontWeight: covered > 0.5 ? FontWeight.w700 : isToday ? FontWeight.w600 : FontWeight.w400,
-                      ),
+                    decoration: BoxDecoration(
+                      color: thumb,
+                      shape: BoxShape.circle,
+                      // a past day with a dose still open: a red ring around its number
+                      border: mark == DayMark.missed ? Border.all(color: markColor, width: 1.5) : null,
                     ),
+                    child: mark == DayMark.done
+                        ? Icon(TablerIcons.check, size: 20, color: markColor)
+                        : Text(
+                            '${day.day}',
+                            style: t.textTheme.bodyMedium?.copyWith(
+                              color: mark == DayMark.missed ? markColor : textColor,
+                              fontWeight: covered > 0.5 || mark == DayMark.missed
+                                  ? FontWeight.w700
+                                  : isToday
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          ),
                   ),
                 ),
               ),

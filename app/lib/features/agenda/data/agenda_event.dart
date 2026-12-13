@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import '../../meds/data/med_days.dart' show Dose;
 import '../../todo/data/todo_item.dart';
 
 /// An event stored in the Sorarin built-in Agenda (`/agenda`), optionally synced with Google Calendar.
@@ -181,26 +182,41 @@ class AgendaEvent extends Equatable {
 
 /// Unified daily projection for an [AgendaEvent] or a dated [TodoItem].
 class AgendaDisplayItem extends Equatable {
-  const AgendaDisplayItem.event(AgendaEvent this.event) : listName = null, path = null, item = null;
+  const AgendaDisplayItem.event(AgendaEvent this.event)
+    : listName = null,
+      path = null,
+      item = null,
+      dose = null;
 
   const AgendaDisplayItem.todo({
     required String this.listName,
     required List<String> this.path,
     required TodoItem this.item,
-  }) : event = null;
+  }) : event = null,
+       dose = null;
+
+  /// A medicine dose: shown here at its reminder time, read only (the Obat page is where it is marked).
+  const AgendaDisplayItem.dose(Dose this.dose)
+    : event = null,
+      listName = null,
+      path = null,
+      item = null;
 
   final AgendaEvent? event;
   final String? listName;
   final List<String>? path;
   final TodoItem? item;
+  final Dose? dose;
 
   bool get isTodo => item != null;
-  String get title => isTodo ? item!.text : event!.title;
-  bool get isDone => isTodo && item!.done;
-  bool get allDay => isTodo ? !item!.dueHasTime : event!.allDay;
-  bool get isSyncedToGoogle => (isTodo ? item!.gcalId : event!.gcalId) != null;
+  bool get isDose => dose != null;
+  String get title => isDose ? dose!.medicine.name : isTodo ? item!.text : event!.title;
+  bool get isDone => isDose ? dose!.taken : isTodo && item!.done;
+  bool get allDay => isDose ? false : isTodo ? !item!.dueHasTime : event!.allDay;
+  bool get isSyncedToGoogle => isDose ? false : (isTodo ? item!.gcalId : event!.gcalId) != null;
 
   String get timeLabel {
+    if (isDose) return dose!.slot.time;
     if (allDay) return 'Seharian';
     String hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
     if (isTodo) return hhmm(item!.due!);
@@ -211,6 +227,7 @@ class AgendaDisplayItem extends Equatable {
 
   /// Minutes from midnight on [day] for chronological sorting of timed entries.
   int sortMinutesOn(DateTime day) {
+    if (isDose) return dose!.slot.minutes;
     if (allDay) return -1;
     if (isTodo) {
       final d = item!.due!;
@@ -227,7 +244,7 @@ class AgendaDisplayItem extends Equatable {
   static bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
   @override
-  List<Object?> get props => [event, listName, path, item];
+  List<Object?> get props => [event, listName, path, item, dose];
 }
 
 class _ByDay {

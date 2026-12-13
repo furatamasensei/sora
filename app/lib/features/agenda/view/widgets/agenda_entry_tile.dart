@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../l10n/l10n.dart';
+import '../../../meds/data/med_days.dart';
 import '../../../todo/bloc/todo_lists_cubit.dart' show inboxList;
 import '../../../todo/data/todo_item.dart';
 import '../../../todo/view/widgets/chip_row.dart';
@@ -23,7 +24,10 @@ List<Widget> agendaRows(
   final top = <_Node>[];
   final lists = <String, List<AgendaDisplayItem>>{};
   for (final e in entries) {
-    if (!e.isTodo) {
+    if (e.isDose) {
+      // a medicine dose at its reminder time: read only, marked on the Obat page
+      top.add(_Node(_DoseCard(dose: e.dose!)));
+    } else if (!e.isTodo) {
       top.add(_Node(_EventCard(item: e, onTap: () => openEvent(e.event!), onToggle: () => toggleEvent(e.event!))));
     } else if (e.listName == null || e.listName!.isEmpty || e.listName == inboxList) {
       top.add(_taskNode(e, toggle));
@@ -34,10 +38,15 @@ List<Widget> agendaRows(
   for (final MapEntry(key: name, value: tasks) in lists.entries) {
     top.add(_Node(_ListCard(name: name, tasks: [for (final t in tasks) t.item!]), [for (final t in tasks) _taskNode(t, toggle)]));
   }
-  // an empty day keeps the tree: one quiet card on the line, in place of a centred icon and text
-  if (top.isEmpty) top.add(_Node(const _EmptyCard()));
   final rows = <Widget>[];
   _flatten(top, 0, const [], rows);
+  return rows;
+}
+
+/// Cards on the day's tree line, one level, as the Agenda hangs its rows (the Obat page's doses).
+List<Widget> treeRows(List<Widget> cards) {
+  final rows = <Widget>[];
+  _flatten([for (final c in cards) _Node(c)], 0, const [], rows);
   return rows;
 }
 
@@ -146,18 +155,32 @@ class _ListCard extends StatelessWidget {
   }
 }
 
-/// What an empty day shows on its tree line.
-class _EmptyCard extends StatelessWidget {
-  const _EmptyCard();
+/// A medicine dose in the day's tree: its name, its amount and the time its reminder rings. Read only here (the Obat
+/// page is where a dose is marked), so its box only shows whether it was taken.
+class _DoseCard extends StatelessWidget {
+  const _DoseCard({required this.dose});
+  final Dose dose;
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
+    final med = dose.medicine;
     return Card(
       margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
-        title: Text(context.l10n.agendaEmptyTitle, style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
-        subtitle: Text(context.l10n.agendaEmptyBody),
+        contentPadding: const EdgeInsetsDirectional.only(start: 1, end: 16),
+        horizontalTitleGap: 1,
+        leading: Checkbox(shape: const CircleBorder(), value: dose.taken, onChanged: null),
+        title: MarqueeText(med.name),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: ChipRow(
+            children: [
+              InfoChip(icon: TablerIcons.pill, text: medDoseLabel(context.l10n, med.amount, med.unit)),
+              InfoChip(icon: TablerIcons.clock, text: dose.slot.time),
+            ],
+          ),
+        ),
       ),
     );
   }

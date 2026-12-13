@@ -22,6 +22,7 @@ import '../features/integrations/view/connector_detail_page.dart';
 import '../features/integrations/view/integration_detail_page.dart';
 import '../features/integrations/view/integrations_page.dart';
 import '../features/library/view/library_page.dart';
+import '../features/meds/view/meds_page.dart';
 import '../features/memory/view/instructions_page.dart';
 import '../features/memory/view/memory_page.dart';
 import '../features/notes/view/note_editor_page.dart';
@@ -123,6 +124,7 @@ GoRouter appRouter(AppCubit app, {SubscriptionStore? store, Analytics analytics 
                 ),
               ],
             ),
+            StatefulShellBranch(routes: [GoRoute(path: '/meds', builder: (_, _) => const MedsPage())]),
             StatefulShellBranch(routes: [GoRoute(path: '/todo', builder: (_, _) => const TodoListsPage())]),
             StatefulShellBranch(routes: [GoRoute(path: '/notes', builder: (_, _) => const NotesPage())]),
             StatefulShellBranch(routes: [GoRoute(path: '/finance', builder: (_, _) => const FinancePage())]),

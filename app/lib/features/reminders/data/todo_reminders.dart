@@ -1,14 +1,13 @@
 // The phone notification that says a task is due (specs/019-search-notifications): the same local-notification plugin
 // the debts use, on its own channel. Synced whenever the to-do lists load or change, so a task Sora made elsewhere
 // gets its reminder too. Android only.
-import 'dart:io' show Platform;
-
 import 'package:flutter/widgets.dart' show Locale, WidgetsBinding;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../l10n/app_localizations.dart';
 import '../../todo/data/todo_item.dart';
+import 'local_notifications.dart';
 import 'notification_prefs.dart';
 
 typedef TodoReminder = ({int id, DateTime when, String title, String body});
@@ -70,8 +69,7 @@ const _payload = 'todo-item';
 
 class TodoReminders {
   TodoReminders._();
-  static final _plugin = FlutterLocalNotificationsPlugin();
-  static bool _ready = false;
+  static final _plugin = localNotifications;
 
   // a channel's importance is fixed once made, so quiet reminders go on their own channel
   static NotificationDetails _details(AppLocalizations l10n, bool quiet) => NotificationDetails(
@@ -90,14 +88,7 @@ class TodoReminders {
     if (_last case final lists?) await sync(lists);
   }
 
-  static Future<bool> _init() async {
-    if (_ready) return true;
-    if (!Platform.isAndroid) return false;
-    await _plugin.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
-    );
-    return _ready = true;
-  }
+  static Future<bool> _init() => initLocalNotifications();
 
   /// Replaces the scheduled to-do reminders with the ones [lists] call for now; failures only skip reminders.
   static Future<void> sync(TodoLists lists) async {

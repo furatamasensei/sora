@@ -22,6 +22,7 @@ import '../features/chat/data/sessions_repository.dart';
 import '../features/finance/data/finance_repository.dart';
 import '../features/integrations/data/connectors_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
+import '../features/meds/data/meds_repository.dart';
 import '../features/memory/data/memory_repository.dart';
 import '../features/library/data/library_repository.dart';
 import '../features/notes/data/notes_repository.dart';
@@ -104,6 +105,7 @@ class AppCubit extends Cubit<AppState> {
     required this._engine,
     this._agenda,
     this._finance,
+    this._meds,
     this._calendar,
     this._integrations,
     this._connectors,
@@ -129,6 +131,7 @@ class AppCubit extends Cubit<AppState> {
   final MemoryRepository? _memory;
   final ByokRepository? _byok;
   final FinanceRepository? _finance;
+  final MedsRepository? _meds;
   final CalendarRepository? _calendar;
   final IntegrationsRepository? _integrations;
   final ConnectorsRepository? _connectors;
@@ -316,6 +319,7 @@ class AppCubit extends Cubit<AppState> {
       },
       () {
         unawaited(_finance?.prefetch());
+        unawaited(_meds?.prefetch());
         unawaited(_calendar?.connected());
       },
       () {
@@ -387,6 +391,7 @@ class AppCubit extends Cubit<AppState> {
       },
       () {
         unawaited(_finance?.fetch() ?? Future.value(null));
+        unawaited(_meds?.fetch() ?? Future.value(null));
         unawaited(_calendar?.connected() ?? Future.value(null));
         unawaited(_subscription?.quota() ?? Future.value(null));
       },
@@ -425,6 +430,8 @@ class AppCubit extends Cubit<AppState> {
         unawaited(_notes.fetch());
       case '/finance':
         unawaited(_finance?.fetch() ?? Future.value(null));
+      case '/meds':
+        unawaited(_meds?.fetch() ?? Future.value(null));
       case '/library':
         unawaited(_library?.page() ?? Future.value(null));
         unawaited(_library?.decks() ?? Future.value(null));
@@ -453,6 +460,7 @@ class AppCubit extends Cubit<AppState> {
     _memory?.forget();
     _byok?.forget();
     _finance?.forget();
+    _meds?.forget();
     _integrations?.forget();
     _connectors?.forget();
     _sessions?.forget();

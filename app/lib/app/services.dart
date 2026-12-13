@@ -18,6 +18,7 @@ import '../features/finance/data/finance_repository.dart';
 import '../features/integrations/data/connectors_repository.dart';
 import '../features/integrations/data/integrations_repository.dart';
 import '../features/library/data/library_repository.dart';
+import '../features/meds/data/meds_repository.dart';
 import '../features/memory/data/memory_repository.dart';
 import '../features/chat/data/sessions_repository.dart';
 import '../features/notes/data/notes_repository.dart';
@@ -45,6 +46,7 @@ class Services {
     required this.library,
     required this.memory,
     required this.finance,
+    required this.meds,
     required this.sessions,
     required this.referral,
     required this.byok,
@@ -75,6 +77,7 @@ class Services {
     final todo = TodoRepository(api)..followSora(events);
     final agenda = AgendaRepository(api)..followSora(events);
     final finance = FinanceRepository(api)..followSora(events);
+    final meds = MedsRepository(api)..followSora(events);
     final notes = NotesRepository(api)..followSora(events);
     final automations = AutomationsRepository(api)..followSora(events);
     final library = LibraryRepository(api)..followSora(events);
@@ -97,6 +100,7 @@ class Services {
       library: library,
       memory: memory,
       finance: finance,
+      meds: meds,
       referral: ReferralRepository(api),
       byok: ByokRepository(api, subscription: subscription),
       sessions: sessionsRepo,
@@ -124,6 +128,7 @@ class Services {
   final LibraryRepository library;
   final MemoryRepository memory;
   final FinanceRepository finance;
+  final MedsRepository meds;
   final ReferralRepository referral;
   final ByokRepository byok;
   final SessionsRepository sessions;
@@ -143,6 +148,7 @@ Stream<({String kind, String text})> soraChanges(Stream<({String kind, String te
     'activity.finance': 'finance',
     'activity.debts': 'finance',
     'activity.notes': 'notes',
+    'activity.meds': 'meds',
   };
   final touched = <String>{};
   await for (final e in events) {

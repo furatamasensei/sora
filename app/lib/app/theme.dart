@@ -11,6 +11,10 @@ final strongAction = IconButton.styleFrom(backgroundColor: _deep, foregroundColo
 /// The voice-mode stop button: rich red with white icon in both light and dark themes.
 final stopAction = IconButton.styleFrom(backgroundColor: const Color(0xFFE53935), foregroundColor: Colors.white);
 
+/// The green of a day whose medicines are all taken (the Obat date strip): deep on light, light on dark, so it reads
+/// on the strip's circles either way.
+Color doneMark(ColorScheme c) => c.brightness == Brightness.dark ? const Color(0xFF63D68B) : const Color(0xFF2E7D32);
+
 final lightTheme = _lines(ThemeData(colorSchemeSeed: _seed, fontFamily: 'Inter'));
 
 /// Inter at its own spacing: Material 3's letter spacing (0.1-0.5) is tuned for Roboto and spread Inter's words

@@ -48,6 +48,7 @@ class HomeDrawer extends StatelessWidget {
     final l = context.l10n;
     final pages = [
       (TablerIcons.calendarEvent, l.shellPageAgenda, '/agenda'),
+      (TablerIcons.pill, l.shellPageMeds, '/meds'),
       (TablerIcons.checklist, l.shellPageTodo, '/todo'),
       (TablerIcons.notes, l.shellPageNotes, '/notes'),
       (TablerIcons.wallet, l.shellPageFinance, '/finance'),
