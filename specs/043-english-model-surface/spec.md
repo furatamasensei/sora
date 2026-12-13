@@ -101,4 +101,4 @@ Every tool Sora uses (lists, calendar, notes, finance, debts, places, web search
 - Tool names are lower snake case English (e.g. `lists`, `calendar`, `set_alarm`); the exact names are a planning decision.
 - Japanese, Indonesian, English and Portuguese are the supported reply languages (the app's four languages); other languages fall back to the app's language.
 - No deploy to the live server is part of this work; verification runs locally and through probes.
-- Constitution V (plain Indonesian for users) is unaffected: it covers what users read and hear, not the model's instructions.
+- Constitution V (4.0.0, plain words in the user's language) covers what users read and hear; model-facing text is English by that same principle.
