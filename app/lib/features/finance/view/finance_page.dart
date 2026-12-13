@@ -7,7 +7,6 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/layout/window_size.dart';
 import '../../todo/view/widgets/chip_row.dart';
-import '../../todo/view/widgets/creator_chip.dart' show SoraOrb;
 import '../../todo/view/widgets/info_chip.dart';
 import '../../todo/view/widgets/tree_branch.dart';
 import '../../../core/load_status.dart';
@@ -685,17 +684,20 @@ class _Records extends StatelessWidget {
                         backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
                         child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
                       ),
-                      // recorded by Sora: her orb on the icon's corner, ringed in the card's colour so it stands apart
+                      // recorded by Sora: the home orb on the icon's corner, on the card's colour so it stands apart
                       if (x.src == 'sora')
                         Positioned(
-                          right: -2,
-                          bottom: -2,
-                          child: DecoratedBox(
+                          right: -3,
+                          bottom: -3,
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            padding: const EdgeInsets.all(1),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              border: Border.all(color: t.cardTheme.color ?? t.colorScheme.surfaceContainerLow, width: 2),
+                              color: t.cardTheme.color ?? t.colorScheme.surfaceContainerLow,
                             ),
-                            child: const SoraOrb(size: 14),
+                            child: Image.asset('assets/sora_orb.png'),
                           ),
                         ),
                     ],
