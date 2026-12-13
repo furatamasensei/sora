@@ -665,11 +665,11 @@ class _Records extends StatelessWidget {
                   TextSpan(
                     text: dayLabel(context, DateTime.parse(row.day!)),
                     children: [
-                      if (row.total > 0) ...[
-                        TextSpan(text: ' · ', style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
-                        // money out in the spending colour, no minus sign
-                        TextSpan(text: context.money(row.total), style: TextStyle(color: spendColor(t.brightness))),
-                      ],
+                      if (row.total > 0)
+                        TextSpan(
+                          text: ' · -${context.money(row.total)}',
+                          style: TextStyle(color: t.colorScheme.onSurfaceVariant),
+                        ),
                     ],
                   ),
                   style: t.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
@@ -722,11 +722,10 @@ class _Records extends StatelessWidget {
                           child: Icon(TablerIcons.receipt, size: 14, color: t.colorScheme.onSurfaceVariant),
                         ),
                       Text(
-                        // in or out by colour alone (green in, red out), no plus or minus sign
-                        context.money(x.amount),
+                        '${x.income ? '+' : '-'}${context.money(x.amount)}',
                         style: t.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
-                          color: x.income ? incomeColor(t.brightness) : spendColor(t.brightness),
+                          color: x.income ? incomeColor(t.brightness) : null,
                         ),
                       ),
                     ],
