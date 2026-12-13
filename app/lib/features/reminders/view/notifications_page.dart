@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/group_card.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../../agenda/data/agenda_repository.dart';
@@ -53,29 +52,51 @@ class _NotificationsPageState extends State<NotificationsPage> {
     return Scaffold(
       appBar: FadeAppBar(title: Text(l10n.notificationsTitle)),
       body: _reminders.isEmpty
-          ? EmptyState(icon: TablerIcons.bellOff, title: l10n.notificationsEmptyTitle, body: l10n.notificationsEmptyBody)
+          ? EmptyState(
+              icon: TablerIcons.bellOff,
+              title: l10n.notificationsEmptyTitle,
+              body: l10n.notificationsEmptyBody,
+            )
           : Readable(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                padding: const EdgeInsets.only(bottom: 32),
                 children: [
-                  _section(ReminderBucket.overdue, l10n.notificationsOverdue, TablerIcons.alertTriangle),
-                  _section(ReminderBucket.today, l10n.notificationsToday, TablerIcons.calendarEvent),
-                  _section(ReminderBucket.upcoming, l10n.notificationsUpcoming, TablerIcons.clock),
+                  ..._section(ReminderBucket.overdue, l10n.notificationsOverdue, TablerIcons.alertTriangle),
+                  ..._section(ReminderBucket.today, l10n.notificationsToday, TablerIcons.calendarEvent),
+                  ..._section(ReminderBucket.upcoming, l10n.notificationsUpcoming, TablerIcons.clock),
                 ],
               ),
             ),
     );
   }
 
-  /// One date group's card; nothing at all when the group is empty.
-  Widget _section(ReminderBucket bucket, String label, IconData icon) => GroupCard(
-    label: label,
-    icon: icon,
-    children: [
+  /// One date group: a plain heading (red for the late ones), then a card per reminder; nothing when it is empty.
+  List<Widget> _section(ReminderBucket bucket, String label, IconData icon) {
+    final group = [
       for (final r in _reminders)
-        if (r.bucketAt(_now) == bucket) _ReminderRow(reminder: r),
-    ],
-  );
+        if (r.bucketAt(_now) == bucket) r,
+    ];
+    if (group.isEmpty) return const [];
+    final t = Theme.of(context);
+    final tone = bucket == ReminderBucket.overdue ? t.colorScheme.error : t.colorScheme.onSurfaceVariant;
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 16, 8),
+        child: Row(
+          spacing: 6,
+          children: [
+            Icon(icon, size: 16, color: tone),
+            Text(label, style: t.textTheme.labelLarge?.copyWith(color: tone)),
+          ],
+        ),
+      ),
+      for (final r in group)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: _ReminderRow(reminder: r),
+        ),
+    ];
+  }
 }
 
 /// One reminder: the item, where it sits, when it is due, and the way there.
@@ -104,19 +125,56 @@ class _ReminderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final c = t.colorScheme;
+    final muted = c.onSurfaceVariant;
     final at = reminder.at;
     final timed = at.hour != 0 || at.minute != 0;
     final when = agendaShortDateLabel(context, at) + (timed ? ' · ${agendaTimeLabel(at.hour, at.minute)}' : '');
-    return ListTile(
-      leading: Icon(_icon(reminder.kind), size: 20, color: reminder.overdue ? t.colorScheme.error : null),
-      title: Text(reminder.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        [when, if (reminder.subtitle.isNotEmpty) reminder.subtitle].join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+    // one quiet colour for every kind: the group's heading already says what is late
+    return Material(
+      color: c.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _open(context),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: c.surfaceContainerHigh,
+                child: Icon(_icon(reminder.kind), size: 20, color: muted),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(reminder.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleSmall),
+                    if (reminder.subtitle.isNotEmpty)
+                      Text(
+                        reminder.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.textTheme.bodySmall?.copyWith(color: muted),
+                      ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: c.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(when, style: t.textTheme.labelSmall?.copyWith(color: muted)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      onTap: () => _open(context),
     );
   }
 }
