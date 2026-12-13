@@ -768,6 +768,29 @@ class _ComposerState extends State<_Composer> {
     final t = _text.text;
     if ((t.startsWith('/') || _lastText.startsWith('/')) && t != _lastText) setState(() {});
     _lastText = t;
+    _fit();
+  }
+
+  /// One field, moved between the button row and the full-width line above it (keeps focus and caret).
+  final _fieldKey = GlobalKey();
+  bool _wide = false;
+  bool _leftWide = false;
+  double _slotWidth = 0;
+
+  /// Text that no longer fits on one line beside the buttons goes above them, as wide as the composer.
+  void _fit() {
+    if (_slotWidth <= 0) return;
+    final p = TextPainter(
+      text: TextSpan(text: _text.text, style: Theme.of(context).textTheme.bodyLarge),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: _slotWidth - 3); // the caret's margin, as RenderEditable reserves it
+    final wide = p.computeLineMetrics().length > 1;
+    p.dispose();
+    if (wide == _wide) return;
+    setState(() => _wide = wide);
+    _leftWide = !wide; // only the move back from above slides; the first build and the voice switch do not
+    if (_leftWide) WidgetsBinding.instance.addPostFrameCallback((_) => _leftWide = false);
   }
 
   void _pickCommand(SlashCommand c) {
@@ -1042,6 +1065,29 @@ class _ComposerState extends State<_Composer> {
               builder: (context, mode) {
                 final voice = mode.voice;
                 final writing = mode.writing;
+                final wide = _wide && !voice;
+                // slides in from where it was: beside the + button (row) or at the composer's left edge (above)
+                Widget field(double from) => TweenAnimationBuilder<double>(
+                  tween: Tween(begin: from, end: 0),
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, dx, child) => Transform.translate(offset: Offset(dx, 0), child: child),
+                  child: Focus(
+                    key: _fieldKey,
+                    canRequestFocus: false,
+                    onKeyEvent: _keys,
+                    child: TextField(
+                      controller: _text,
+                      minLines: 1,
+                      maxLines: 5,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
+                      style: t.textTheme.bodyLarge,
+                      decoration: bareField(isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12)),
+                    ),
+                  ),
+                );
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1058,6 +1104,14 @@ class _ComposerState extends State<_Composer> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          AnimatedSize(
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment.topCenter,
+                            child: wide
+                                ? Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: field(36))
+                                : const SizedBox(width: double.infinity),
+                          ),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
@@ -1082,41 +1136,39 @@ class _ComposerState extends State<_Composer> {
                                       ),
                               ),
                               Expanded(
-                                child: AnimatedSize(
-                                  duration: const Duration(milliseconds: 280),
-                                  curve: Curves.easeOutCubic,
-                                  alignment: Alignment.centerLeft,
-                                  child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 280),
-                                    switchInCurve: Curves.easeOutCubic,
-                                    switchOutCurve: Curves.easeInCubic,
-                                    layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
-                                    transitionBuilder: (child, anim) => FadeTransition(
-                                      opacity: anim,
-                                      child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(anim), child: child),
-                                    ),
-                                    child: voice
-                                        ? Padding(
-                                            key: const ValueKey('waveform'),
-                                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                                            child: MicWaveform(level: context.read<EngineCubit>().engine.liveMicLevel, height: 48),
-                                          )
-                                        : Focus(
-                                            canRequestFocus: false,
-                                            onKeyEvent: _keys,
-                                            child: TextField(
-                                              key: const ValueKey('input'),
-                                              controller: _text,
-                                              minLines: 1,
-                                              maxLines: 5,
-                                              textInputAction: TextInputAction.send,
-                                              onSubmitted: (_) => _send(),
-                                              // one line is exactly the buttons' 48 dp, so the bar is a 56 dp pill (radius = half)
-                                              style: t.textTheme.bodyLarge,
-                                              decoration: bareField(isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12)),
-                                            ),
-                                          ),
-                                  ),
+                                child: LayoutBuilder(
+                                  builder: (context, box) {
+                                    if (box.maxWidth != _slotWidth) {
+                                      _slotWidth = box.maxWidth;
+                                      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _fit() : null);
+                                    }
+                                    return AnimatedSize(
+                                      duration: const Duration(milliseconds: 280),
+                                      curve: Curves.easeOutCubic,
+                                      alignment: Alignment.centerLeft,
+                                      child: AnimatedSwitcher(
+                                        duration: const Duration(milliseconds: 280),
+                                        switchInCurve: Curves.easeOutCubic,
+                                        switchOutCurve: Curves.easeInCubic,
+                                        layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, ?cur]),
+                                        transitionBuilder: (child, anim) => FadeTransition(
+                                          opacity: anim,
+                                          child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(anim), child: child),
+                                        ),
+                                        child: voice
+                                            ? Padding(
+                                                key: const ValueKey('waveform'),
+                                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                                child: MicWaveform(level: context.read<EngineCubit>().engine.liveMicLevel, height: 48),
+                                              )
+                                            : KeyedSubtree(
+                                                key: const ValueKey('input'),
+                                                // the field is above the buttons: the row keeps its height
+                                                child: wide ? const SizedBox(height: 48) : field(_leftWide ? -36 : 0),
+                                              ),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
                               _VoiceRightActions(
