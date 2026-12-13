@@ -2,9 +2,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_expandable_fab/flutter_expandable_fab.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/layout/window_size.dart';
+import '../../todo/view/widgets/chip_row.dart';
+import '../../todo/view/widgets/info_chip.dart';
+import '../../todo/view/widgets/tree_branch.dart';
 import '../../../core/load_status.dart';
 import '../../../l10n/l10n.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -606,15 +610,18 @@ class _Records extends StatelessWidget {
       if (!y.income) spentOn.update(y.at.substring(0, 10), (v) => v + y.amount, ifAbsent: () => y.amount);
     }
     // the day headers are worked out up front (they are cheap); each record's row builds as it scrolls in
-    final plan = <({String? day, int total, Txn? txn})>[];
+    // each day is a chip and its records hang from it on the tree line, as the Agenda's day does
+    final plan = <({String? day, int total, Txn? txn, bool first, bool last})>[];
     String? day;
-    for (final x in stats.shown) {
+    for (final (i, x) in stats.shown.indexed) {
       final on = x.at.substring(0, 10);
-      if (on != day) {
+      final first = on != day;
+      if (first) {
         day = on;
-        plan.add((day: day, total: spentOn[day] ?? 0, txn: null));
+        plan.add((day: day, total: spentOn[day] ?? 0, txn: null, first: false, last: false));
       }
-      plan.add((day: null, total: 0, txn: x));
+      final next = i + 1 < stats.shown.length ? stats.shown[i + 1].at.substring(0, 10) : null;
+      plan.add((day: null, total: 0, txn: x, first: first, last: next != on));
     }
     if (reading.isEmpty && plan.isEmpty) {
       return ListView(
@@ -646,10 +653,18 @@ class _Records extends StatelessWidget {
         final row = plan[i - reading.length];
         if (row.txn == null) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(
               children: [
-                Text(dayLabel(context, DateTime.parse(row.day!)), style: t.textTheme.labelLarge),
+                Chip(
+                  // no tap-target margin: the first row's line reaches up and meets the chip
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: t.cardTheme.color ?? t.colorScheme.surfaceContainerLow,
+                  label: Text(
+                    dayLabel(context, DateTime.parse(row.day!)),
+                    style: t.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
+                  ),
+                ),
                 const Spacer(),
                 if (row.total > 0)
                   Text(
@@ -663,43 +678,57 @@ class _Records extends StatelessWidget {
         final x = row.txn!;
         final id = ids[x];
         return Readable(
-          child: ListTile(
-            onTap: id == null ? null : () => onOpen(id),
-            leading: CircleAvatar(
-              backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
-              child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
-            ),
-            title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              [
-                catLabel(context, x.cat),
-                if (x.method != null) methodLabel(context, x.method!),
-                if (x.amount == 0) context.l10n.financeIncomplete,
-              ].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (x.src == 'sora')
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(TablerIcons.microphone, size: 14, color: t.colorScheme.onSurfaceVariant),
+          child: TreeBranch(
+            first: row.first,
+            last: row.last,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4),
+              child: Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  onTap: id == null ? null : () => onOpen(id),
+                  leading: CircleAvatar(
+                    backgroundColor: catColor(x.cat).withValues(alpha: 0.16),
+                    child: Icon(catIcon(x.cat), size: 20, color: catColor(x.cat)),
                   ),
-                if (x.src == 'struk')
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(TablerIcons.receipt, size: 14, color: t.colorScheme.onSurfaceVariant),
+                  title: Text(txnTitle(x), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: ChipRow(
+                      children: [
+                        InfoChip(icon: catIcon(x.cat), text: catLabel(context, x.cat)),
+                        if (x.method != null)
+                          InfoChip(icon: TablerIcons.creditCard, text: methodLabel(context, x.method!)),
+                        if (x.amount == 0)
+                          InfoChip(icon: TablerIcons.alertCircle, text: context.l10n.financeIncomplete),
+                      ],
+                    ),
                   ),
-                Text(
-                  '${x.income ? '+' : '-'}${context.money(x.amount)}',
-                  style: t.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: x.income ? incomeColor(t.brightness) : null,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (x.src == 'sora')
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Icon(TablerIcons.microphone, size: 14, color: t.colorScheme.onSurfaceVariant),
+                        ),
+                      if (x.src == 'struk')
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Icon(TablerIcons.receipt, size: 14, color: t.colorScheme.onSurfaceVariant),
+                        ),
+                      Text(
+                        '${x.income ? '+' : '-'}${context.money(x.amount)}',
+                        style: t.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: x.income ? incomeColor(t.brightness) : null,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         );
