@@ -739,7 +739,6 @@ class _RecordRow extends StatelessWidget {
     if (row.txn == null) {
       final d = dayLabel(context, DateTime.parse(row.day!));
       return Container(
-        margin: const EdgeInsets.only(top: 12),
         color: t.colorScheme.surfaceContainerLow,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Text(d, style: t.textTheme.labelLarge?.copyWith(color: muted)),
