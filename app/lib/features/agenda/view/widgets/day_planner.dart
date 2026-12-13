@@ -7,6 +7,7 @@ import '../../../../core/widgets/edge_fade.dart';
 import '../../../../core/widgets/readable.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../meds/data/med_days.dart' show DayMark;
+import 'agenda_entry_tile.dart' show treeRows;
 import 'calendar_grid.dart';
 
 /// A page built like the Agenda: the week strip, the chosen day's list, and the day pager between them. The Obat page
@@ -176,7 +177,7 @@ class _DayPlannerState extends State<DayPlanner> {
                   builder: (context, day) {
                     final rows = widget.builder(context, day);
                     // an empty day keeps the tree: one quiet card on the line, in place of a centred icon and text
-                    final items = rows.isEmpty ? [_empty] : rows;
+                    final items = rows.isEmpty ? treeRows([_empty]) : rows;
                     final list = ListView.builder(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 96),
