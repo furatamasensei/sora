@@ -86,10 +86,12 @@ Future<FakeAutomations> pumpAutomations(WidgetTester t, {List<Map<String, Object
     t.view.resetDevicePixelRatio();
   });
   final server = FakeAutomations(items ?? [automation()]);
-  final api = ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server);
+  // signed in: the client sends nothing without a session
+  final api = ApiClient(sessions: MemSessions('tok'), cacheStore: MemCacheStore(), adapter: server);
   final repo = AutomationsRepository(api);
-  // the prefetch the app does at sign-in: the page must open from it, no spinner
-  await repo.prefetch();
+  // the prefetch the app does at sign-in: the page must open from it, no spinner. Real async work: the widget
+  // test's fake clock would never finish it
+  await t.runAsync(repo.prefetch);
   await t.pumpWidget(
     RepositoryProvider.value(
       value: repo,
@@ -114,7 +116,8 @@ void main() {
     expect(find.text('Ringkasan pagi'), findsOneWidget);
     expect(find.text('Rekap Jumat'), findsOneWidget);
     expect(find.text('Setiap hari pukul 07.00'), findsNWidgets(2));
-    expect(find.text('Nonaktif'), findsOneWidget, reason: 'the off one shows no next run');
+    // the off one: its switch is off (the row is dimmed, no next-run line in the list design)
+    expect(t.widgetList<Switch>(find.byType(Switch)).map((w) => w.value), [true, false]);
     expect(find.text('Selesai: Hari ini ada 2 acara dan 3 to-do.'), findsNWidgets(2));
     expect(t.takeException(), isNull);
   });

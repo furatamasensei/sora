@@ -43,7 +43,8 @@ void main() {
 
     test('archiving rewrites the whole stored object with archived: true', () async {
       final session = stored();
-      when(() => api.get('/sessions')).thenAnswer((_) async => ApiResponse(200, {'a': session}));
+      // archiving reads the stored object fresh (force), so a stale cache cannot overwrite newer turns
+      when(() => api.get('/sessions', force: any(named: 'force'))).thenAnswer((_) async => ApiResponse(200, {'a': session}));
       when(() => api.send('PUT', '/sessions', body: any(named: 'body')))
           .thenAnswer((_) async => const ApiResponse(200, {}));
       expect(await repo.setArchived('a', true), isTrue);
