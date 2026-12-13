@@ -43,6 +43,13 @@ List<Widget> agendaRows(
   return rows;
 }
 
+/// Cards on the day's tree line, one level, as the Agenda hangs its rows (the Obat page's doses).
+List<Widget> treeRows(List<Widget> cards) {
+  final rows = <Widget>[];
+  _flatten([for (final c in cards) _Node(c)], 0, const [], rows);
+  return rows;
+}
+
 /// A card and what hangs under it.
 class _Node {
   _Node(this.card, [this.kids = const []]);

@@ -7,6 +7,7 @@ import '../../../core/load_status.dart';
 import '../../../core/widgets/group_card.dart';
 import '../../../core/widgets/keyboard_inset.dart';
 import '../../../l10n/l10n.dart';
+import '../../agenda/view/widgets/agenda_entry_tile.dart' show treeRows;
 import '../../agenda/view/widgets/calendar_grid.dart' show agendaFullDateLabel;
 import '../../agenda/view/widgets/day_planner.dart';
 import '../../assistant/bloc/engine_cubit.dart';
@@ -98,17 +99,14 @@ class _MedsPageState extends State<MedsPage> {
                 ),
               ),
             ],
-            builder: (context, day) => [
+            builder: (context, day) => treeRows([
               for (final dose in s.dosesFor(day))
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(40, 4, 16, 4),
-                  child: DoseTile(
-                    dose: dose,
-                    onToggle: () => cubit.toggleTaken(dose),
-                    onOpen: () => openMedDetail(context, cubit, dose.medicine),
-                  ),
+                DoseTile(
+                  dose: dose,
+                  onToggle: () => cubit.toggleTaken(dose),
+                  onOpen: () => openMedDetail(context, cubit, dose.medicine),
                 ),
-            ],
+            ]),
           ),
         );
       },
