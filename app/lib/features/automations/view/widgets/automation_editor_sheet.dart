@@ -87,6 +87,26 @@ class _AutomationEditorSheetState extends State<AutomationEditorSheet> {
     toast(context, r.status == 409 ? l10n.automationsLimit : l10n.automationsServerError);
   }
 
+  Future<void> _delete() async {
+    final l10n = context.l10n;
+    final a = widget.automation!;
+    final sure = await confirm(
+      context,
+      title: l10n.automationsDeleteConfirm(a.name),
+      body: l10n.automationsDeleteConfirmBody,
+    );
+    if (!sure || !mounted) return;
+    setState(() => _saving = true);
+    final r = await widget.cubit.delete(a.id);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (r.ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    toast(context, l10n.automationsServerError);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -131,7 +151,10 @@ class _AutomationEditorSheetState extends State<AutomationEditorSheet> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      Text(l10n.automationsSchedule, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.primary)),
+                      Text(
+                        l10n.automationsSchedule,
+                        style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.primary),
+                      ),
                       const SizedBox(height: 8),
                       SegmentedButton<AutomationKind>(
                         showSelectedIcon: false,
@@ -172,7 +195,9 @@ class _AutomationEditorSheetState extends State<AutomationEditorSheet> {
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          Expanded(child: Text(automationTimeLabel(context, _minuteOfDay), style: t.textTheme.titleMedium)),
+                          Expanded(
+                            child: Text(automationTimeLabel(context, _minuteOfDay), style: t.textTheme.titleMedium),
+                          ),
                           OutlinedButton.icon(
                             onPressed: _pickTime,
                             icon: const Icon(TablerIcons.clock, size: 18),
@@ -199,6 +224,14 @@ class _AutomationEditorSheetState extends State<AutomationEditorSheet> {
                       : Text(l10n.automationsSave),
                 ),
               ),
+              // deleting lives here too, so it is found without knowing the list's long press
+              if (widget.automation != null)
+                TextButton.icon(
+                  onPressed: _saving ? null : _delete,
+                  style: TextButton.styleFrom(foregroundColor: t.colorScheme.error),
+                  icon: const Icon(TablerIcons.trash, size: 18),
+                  label: Text(l10n.automationsDelete),
+                ),
             ],
           ),
         ),
