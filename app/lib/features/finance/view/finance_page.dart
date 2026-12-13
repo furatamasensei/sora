@@ -7,6 +7,7 @@ import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/layout/window_size.dart';
 import '../../todo/view/widgets/chip_row.dart';
+import '../../todo/view/widgets/creator_chip.dart' show SoraOrb;
 import '../../todo/view/widgets/info_chip.dart';
 import '../../todo/view/widgets/tree_branch.dart';
 import '../../../core/load_status.dart';
@@ -698,7 +699,7 @@ class _Records extends StatelessWidget {
                               shape: BoxShape.circle,
                               color: t.cardTheme.color ?? t.colorScheme.surfaceContainerLow,
                             ),
-                            child: Image.asset('assets/sora_orb.png'),
+                            child: const SoraOrb(size: 14),
                           ),
                         ),
                     ],
