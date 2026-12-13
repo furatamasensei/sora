@@ -47,10 +47,23 @@ class BalanceHead extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: c),
           const SizedBox(width: 8),
-          Text(label, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          const Spacer(),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ),
           if (cmp) Padding(padding: const EdgeInsets.only(right: 8), child: _Change(change, goodWhenUp: goodWhenUp)),
-          MoneyText(v, style: t.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+          // a narrow phone at a large text size: the amount shrinks rather than overflow
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: MoneyText(v, style: t.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+            ),
+          ),
         ],
       ),
     );
@@ -63,9 +76,13 @@ class BalanceHead extends StatelessWidget {
             children: [
               Text(l.financeNet, style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
               const SizedBox(width: 8),
-              Text(
-                '${_pct(s.savingsRate)} ${l.financeSavingsRate.toLowerCase()}',
-                style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+              Flexible(
+                child: Text(
+                  '${_pct(s.savingsRate)} ${l.financeSavingsRate.toLowerCase()}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                ),
               ),
             ],
           ),

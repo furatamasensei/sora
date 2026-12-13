@@ -124,10 +124,11 @@ void main() {
     ]) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
+    // the period is a menu on the floating pill beside the add button
     for (final p in ['3 bulan', 'Tahun ini']) {
-      final bar = find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.horizontal);
-      await t.dragUntilVisible(find.text(p), bar, const Offset(-120, 0));
-      await t.tap(find.text(p));
+      await t.tap(find.byWidgetPredicate((w) => w is MenuAnchor));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(MenuItemButton, p));
       await t.pumpAndSettle();
     }
     expect(t.takeException(), isNull);
