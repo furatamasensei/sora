@@ -19,7 +19,6 @@ import '../../../app/app_cubit.dart';
 import '../../../app/locale_cubit.dart';
 import '../../../app/theme_cubit.dart';
 import '../../../app/week_start_cubit.dart';
-import '../../../core/layout/window_size.dart';
 import '../../../core/widgets/language_picker.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
@@ -102,7 +101,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       leading: const Icon(TablerIcons.archive),
                       title: Text(context.l10n.chatSessionArchive),
                       trailing: const Icon(TablerIcons.chevronRight),
-                      onTap: () => WindowSize.of(context) == WindowSize.expanded ? context.go('/archive') : context.push('/archive'),
+                      onTap: () => context.push('/archive'),
                     ),
                   ],
                 ),

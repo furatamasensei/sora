@@ -18,17 +18,14 @@ void main() {
     expect(router.configuration.findMatch(Uri.parse('/login')).matches.first.route, isNot(isA<ShellRoute>()));
   });
 
-  test('the 11 sidebar workspaces sit in StatefulShellRoute.indexedStack while detail/utility routes are outer shell siblings', () {
+  test('every signed-in page sits on home, so back returns there and never closes the app', () {
     final app = _App();
     when(() => app.stream).thenAnswer((_) => const Stream<AppState>.empty());
     final router = appRouter(app);
-    for (final at in ['/', '/agenda', '/todo', '/notes', '/finance', '/library', '/integrations', '/automations', '/archive', '/profile', '/settings']) {
+    for (final at in ['/agenda', '/todo', '/todo/list', '/notes/edit', '/finance', '/settings', '/integrations/x', '/search', '/notifications', '/memory']) {
       final shell = router.configuration.findMatch(Uri.parse(at)).matches.first as ShellRouteMatch;
-      expect(shell.matches.first.route, isA<StatefulShellRoute>(), reason: at);
-    }
-    for (final at in ['/search', '/notifications', '/todo/list', '/notes/edit', '/integrations/x', '/memory']) {
-      final shell = router.configuration.findMatch(Uri.parse(at)).matches.first as ShellRouteMatch;
-      expect(shell.matches.first.route, isNot(isA<StatefulShellRoute>()), reason: at);
+      expect((shell.matches.first.route as GoRoute).path, '/', reason: at);
+      expect(shell.matches.length, greaterThan(1), reason: at);
     }
   });
 }

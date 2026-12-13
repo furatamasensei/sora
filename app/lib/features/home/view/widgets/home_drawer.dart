@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../app/app_cubit.dart';
-import '../../../../core/layout/window_size.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../subscription/view/plan_avatar.dart';
 import '../../../chat/bloc/chat_cubit.dart';
@@ -14,15 +13,6 @@ import '../../../chat/view/session_list.dart';
 import '../../../subscription/view/paid_row.dart';
 import '../../../reminders/view/widgets/reminders_badge.dart';
 
-/// Opens a top-level page: on the expanded layout it replaces the page beside the panel (no back button, the panel is
-/// the way around); elsewhere it is pushed over home as a full page. Completes when that page is left again.
-Future<void> openPage(BuildContext context, String path, {Object? extra}) async {
-  if (WindowSize.of(context) == WindowSize.expanded) {
-    context.go(path, extra: extra);
-    return;
-  }
-  await context.push<void>(path, extra: extra);
-}
 
 /// The menu behind the home screen (the screen slides aside to show it): a new conversation, the pages off the home
 /// screen, the stored conversations, and the account.
@@ -40,7 +30,7 @@ class HomeDrawer extends StatelessWidget {
 
   /// The drawer stays open under the pushed page: back returns to the menu as it was, with no close animation and
   /// rebuild racing the page's push.
-  Future<void> _go(BuildContext context, String path) => openPage(context, path);
+  Future<void> _go(BuildContext context, String path) async => context.go(path);
 
   @override
   Widget build(BuildContext context) {

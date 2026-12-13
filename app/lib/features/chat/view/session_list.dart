@@ -206,8 +206,8 @@ class _SessionListState extends State<SessionList> {
               onTap: () {
                 chat.open(s.id);
                 widget.drawer.hideDrawer();
-                // the panel beside another page: the conversation shows on home
-                if (WindowSize.of(context) == WindowSize.expanded) GoRouter.maybeOf(context)?.go('/');
+                // the conversation shows on home (the panel may sit beside another page)
+                GoRouter.maybeOf(context)?.go('/');
               },
             ),
           ],
