@@ -298,12 +298,6 @@ bool cutIn(bool replyAudible, bool begunOverReply, int voicedSamples) =>
 bool ownerFollowUpPass(List<double> scores, double threshold) =>
     scores.any((s) => s >= threshold);
 
-/// A follow-up skips the voice check when it began while the owner was verified (within [ownerTrust]): [began] is
-/// the turn's start, so a long answer is not judged by when it ended. Never a cut-in.
-/// DO NOT CHANGE (owner's order, 2026-12-06): callers pass the turn's start here, never `DateTime.now()`.
-bool trustedFollowUp(DateTime? verifiedUntil, DateTime began, bool cutIn) =>
-    !cutIn && verifiedUntil != null && began.isBefore(verifiedUntil);
-
 /// The trust once Sora's reply has ended: an owner's turn counts [ownerTrust] from the reply's end.
 DateTime? trustAfterReply(
   bool ownerTurn,
@@ -1252,21 +1246,19 @@ class VoiceLoop extends ChangeNotifier {
       _log('📡 perangkat lain menjawab');
       return null;
     }
-    if (!(awake && !loud && trustedFollowUp(_ownerUntil, began, trusted))) {
-      final keep = await _ownerAudio(pcm, followUp: trusted || awake);
-      if (keep == null) {
-        if (trusted && verified) {
-          _echoOf = _lastReply;
-        } else {
-          _log('🔇 bukan suara pemilik, diabaikan');
-          return null;
-        }
+    // every turn is checked against the voiceprint, even right after the owner's own: another voice in the room
+    // (owner's order, 2026-12-13: their wife was answered inside the old 20 s trust window)
+    final keep = await _ownerAudio(pcm, followUp: trusted || awake);
+    if (keep == null) {
+      if (trusted && verified) {
+        _echoOf = _lastReply;
       } else {
-        _ownerUntil = DateTime.now().add(ownerTrust);
-        pcm = keep;
+        _log('🔇 bukan suara pemilik, diabaikan');
+        return null;
       }
     } else {
-      _log('suara: pemilik sudah diverifikasi barusan');
+      _ownerUntil = DateTime.now().add(ownerTrust);
+      pcm = keep;
     }
     try {
       final heard = await _hearCommand(pcm);
