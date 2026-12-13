@@ -76,7 +76,7 @@ Every tool Sora uses (lists, calendar, notes, finance, debts, places, web search
 - **FR-006**: A talk's title and the memories saved from it MUST be in the language the owner used in that talk.
 - **FR-007**: The server MUST accept device tools sent by an older app under their Indonesian names, so an older app keeps working.
 - **FR-008**: Every text a user reads in the app (buttons, labels, activity lines, errors shown) MUST stay localized as today; renaming a tool MUST NOT change what the owner sees.
-- **FR-009**: Fixed lines the server writes itself for the owner to read (plan cards and plan results) MUST keep following the app's language.
+- **FR-009**: Fixed lines the server writes itself for the owner to read or hear (plan card prompts such as "check it, then confirm or cancel", plan results such as "plan done" or "step 2 failed", "plan cancelled") MUST be in the same language as Sora's reply in that talk, i.e. the language the owner last used, in all four languages (Indonesian, English, Japanese, Portuguese); only when that language cannot be told MUST they use the app's language. They MUST NOT fall back to English for a Japanese or Portuguese owner.
 - **FR-010**: Behaviour other than language MUST NOT change: which tool is chosen for a request, confirmations, privacy rules and secret handling stay as they are.
 
 ### Key Entities
@@ -94,6 +94,7 @@ Every tool Sora uses (lists, calendar, notes, finance, debts, places, web search
 - **SC-003**: Every tool test that passed before the change passes after it under the new names.
 - **SC-004**: A device tool turn (alarm, navigation) completes on the phone with the new app, and with an older app build.
 - **SC-005**: No user-visible string in the app changes language.
+- **SC-006**: A plan confirmed, cancelled and failed in a Japanese talk, and again in a Portuguese talk, shows and speaks every fixed line in that talk's language.
 
 ## Assumptions
 
