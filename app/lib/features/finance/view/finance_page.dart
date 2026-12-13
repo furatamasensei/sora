@@ -384,7 +384,7 @@ class _Summary extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                 child: GridView.count(
-                  crossAxisCount: 2,
+                  crossAxisCount: 1,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 10,
