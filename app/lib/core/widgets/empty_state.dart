@@ -12,8 +12,11 @@ class EmptyState extends StatelessWidget {
     final c = t.colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(32, 72, 32, 32),
+      // full width, so it centres even when the page gives it loose room (a Scaffold body, not a list)
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          const SizedBox(width: double.infinity),
           Container(
             width: 112,
             height: 112,
