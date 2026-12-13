@@ -6,6 +6,8 @@
 - **Rationale**: Log of 2026-12-13 23:23: STT `ja` "そら日本語は難しいです" → English reply; the model itself said "the app is set to English". The prompt was Indonesian, the override English ("always reply in English"), the owner Japanese. A probe on `anthropic/claude-haiku-5.5` with the English rule answered 5/5 messages (ja kana, ja romaji, id, en, pt) in the message's language ($0.0005).
 - **Alternatives**: keep Indonesian prompt + stronger rule (owner rejected: the mix is the problem); per-language prompts (four copies to keep in step, against constitution II).
 
+- **Mixed messages (owner, 2026-12-14)**: the rule names the message's main language, not its last words: "the language most of the message is written in; terms, words and short phrases from another language inside it, including a closing line, do not decide it; when none dominates, keep the talk's language so far, then the app's." The current rule text on `fix/reply-in-user-language` ("the language the owner's latest message is in") is rewritten to this and the probe gains the SC-007 cases.
+
 ## R2. Old clients after the rename
 
 - **Decision**: one legacy table on the server, `new_name -> old_name`, used in three places only:

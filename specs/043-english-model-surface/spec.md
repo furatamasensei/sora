@@ -59,7 +59,7 @@ Every tool Sora uses (lists, calendar, notes, finance, debts, places, web search
 ### Edge Cases
 
 - A tool returns an error: Sora tells the owner plainly in the owner's language, never the English error text itself.
-- The owner mixes languages in one message (Indonesian with English words): Sora answers in the last language the owner used, i.e. the language the message ends in.
+- The owner mixes languages in one message ("oh wait, actually gw punya edge cases baru ... you are smart enough to reply in indonesian."): Sora answers in the message's main language, the one most of its sentences are written in; words, terms and short phrases from another language inside it (like "edge cases", "like this", a closing English line) do not decide it. When no language clearly dominates, Sora keeps the language of the talk so far, then the app's language.
 - Speech-to-text labels the language wrongly (English speech labelled Indonesian): the reply follows the words, not the label.
 - Data the owner wrote (notes, to-dos, memories, place names) stays in the language it was written in; only the model's instructions change.
 - Saved talks and automations made before the change keep working.
@@ -71,7 +71,7 @@ Every tool Sora uses (lists, calendar, notes, finance, debts, places, web search
 - **FR-001**: Every instruction the chat model reads (system prompts for phone, desktop and web, chat formatting rules, the time/location line, the owner context, integration and plugin lines, the summary heading, the title, memory and summary helpers) MUST be written in English only.
 - **FR-002**: Every tool name, tool description and parameter description the model sees, on the server and in the apps' device tools, MUST be English.
 - **FR-003**: Every fixed text a tool returns to the model (results, confirmations, errors) MUST be English; data the owner wrote MUST be returned unchanged.
-- **FR-004**: Sora MUST reply in the language of the owner's latest message, recognising Japanese in kanji, hiragana, katakana or romaji, and Indonesian, English and Portuguese by their words; only when the language cannot be told MUST it use the app's language.
+- **FR-004**: Sora MUST reply in the main language of the owner's latest message (the language most of it is written in), recognising Japanese in kanji, hiragana, katakana or romaji, and Indonesian, English and Portuguese by their words; a mixed message follows its main language, not its last words; when no language dominates it MUST keep the talk's language so far, and only when that cannot be told either, the app's language.
 - **FR-005**: Sora MUST NOT add a translation in another language to a reply unless the owner asks for one.
 - **FR-006**: A talk's title and the memories saved from it MUST be in the language the owner used in that talk.
 - **FR-007**: The server MUST accept device tools sent by an older app under their Indonesian names, so an older app keeps working.
@@ -94,6 +94,7 @@ Every tool Sora uses (lists, calendar, notes, finance, debts, places, web search
 - **SC-003**: Every tool test that passed before the change passes after it under the new names.
 - **SC-004**: A device tool turn (alarm, navigation) completes on the phone with the new app, and with an older app build.
 - **SC-005**: No user-visible string in the app changes language.
+- **SC-007**: 5 mixed messages that are mostly Indonesian with English terms and an English closing line are all answered in Indonesian; 5 mostly English messages with Indonesian words are all answered in English.
 - **SC-006**: A plan confirmed, cancelled and failed in a Japanese talk, and again in a Portuguese talk, shows and speaks every fixed line in that talk's language.
 
 ## Assumptions
