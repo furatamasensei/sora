@@ -1391,7 +1391,8 @@
   "@notesLoadFailed": {
     "description": "Shown above the notes grid when the server could not be reached and nothing is cached"
   },
-  "notesEmpty": "No notes yet. Write one here, or ask Sora: \"note this idea…\".",
+  "notesEmptyTitle": "No notes yet",
+  "notesEmpty": "Write one here, or ask Sora: \"note this idea…\".",
   "@notesEmpty": {
     "description": "Empty state of the notes page at the top level"
   },
@@ -1399,7 +1400,8 @@
   "@notesNoMatch": {
     "description": "Shown when a note search finds nothing"
   },
-  "notesFolderEmpty": "This folder is empty. Drag a note here, or write a new one.",
+  "notesFolderEmptyTitle": "This folder is empty",
+  "notesFolderEmpty": "Drag a note here, or write a new one.",
   "@notesFolderEmpty": {
     "description": "Empty state of an open notes folder"
   },

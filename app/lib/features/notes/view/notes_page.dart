@@ -9,6 +9,7 @@ import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
 import '../../../l10n/l10n.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/readable.dart';
 import '../bloc/notes_cubit.dart';
 import '../data/memo.dart';
@@ -326,11 +327,20 @@ class _NotesViewState extends State<_NotesView> {
                                   ),
                                   const SizedBox(height: 8),
                                   if (s.status == LoadStatus.failed) ListTile(title: Text(context.l10n.notesLoadFailed)),
-                                  if (s.status == LoadStatus.ready && s.memos.isEmpty) ListTile(title: Text(context.l10n.notesEmpty)),
+                                  if (s.status == LoadStatus.ready && s.memos.isEmpty)
+                                    EmptyState(
+                                      icon: TablerIcons.notes,
+                                      title: context.l10n.notesEmptyTitle,
+                                      body: context.l10n.notesEmpty,
+                                    ),
                                   if (searching && s.query.trim().isNotEmpty && s.shown.isEmpty)
                                     ListTile(title: Text(context.l10n.notesNoMatch)),
                                   if (!searching && s.status == LoadStatus.ready && s.memos.isNotEmpty && s.shown.isEmpty)
-                                    ListTile(title: Text(context.l10n.notesFolderEmpty)),
+                                    EmptyState(
+                                      icon: TablerIcons.folderOpen,
+                                      title: context.l10n.notesFolderEmptyTitle,
+                                      body: context.l10n.notesFolderEmpty,
+                                    ),
                                 ],
                               ),
                             ),
