@@ -53,6 +53,11 @@
   - A killed `flutter run`/`flutter test` leaves `%TEMP%\flutter_tools.*` (~260 MB each); `dev-disk-gc` removes those
     older than a day. Quit `flutter run` with `q` when you can.
   - After a PR merges, remove its worktree (above): a worktree left behind keeps its `app/build` too.
+- Google scopes, AI providers/models, the privacy policy, Google-feature marketing copy, and anything sent to Google's
+  OAuth/Workspace AI review: load the `google-oauth-ai-compliance` skill first and keep the app compliant by default
+  (smallest scope per feature, `data_collection: deny` on every request that can carry Google data, revoke on the
+  last uninstall, reviewer account allowlisted in `FREE_SUBS`). Check every claim against code and live data before
+  it goes to Google.
 - Paid APIs (anything billed per call, per token, by credits or pay-as-you-go: OpenRouter, Groq, Tavily, cloud
   GPUs): never estimate a cost from memory. In order: (1) fetch the live pricing from the source
   (`curl -s https://openrouter.ai/api/v1/models`), (2) run ONE sample with the exact request and read its real
