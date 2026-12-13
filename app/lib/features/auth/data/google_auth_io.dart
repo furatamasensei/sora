@@ -32,11 +32,10 @@ class PlatformGoogleAuth implements GoogleAuth {
   Future<GoogleIdentity> signIn() async {
     if (!Platform.isAndroid) return _desktop();
     final google = await _google();
-    // The account this phone already signed in with comes back with no sheet at all; only a new phone opens Google's
-    // quick sheet. That sheet can leave out an account added to the phone moments ago, and has no "add account":
-    // closing it opens `authenticate()`, Google's full chooser (slower, it fetches every account), so any account
-    // can still sign in.
-    final a = await google.attemptLightweightAuthentication() ?? await google.authenticate();
+    // The button opens Google's full chooser: every account on the phone plus "add account". The quick sheet
+    // (`attemptLightweightAuthentication`) left out an account added moments ago and could not add one; the quiet
+    // sign-in at start still uses it.
+    final a = await google.authenticate();
     return (idToken: a.authentication.idToken ?? (throw 'Google tidak memberi token'), profile: _profileOf(a)); // l10n-ignore: internal exception, the page shows authSignInFailed
   }
 

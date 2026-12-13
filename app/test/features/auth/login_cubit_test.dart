@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sora/features/auth/bloc/login_cubit.dart';
 import 'package:sora/features/auth/data/auth_repository.dart';
@@ -29,6 +30,16 @@ void main() {
     final cubit = LoginCubit(auth);
     await Future.wait([cubit.signedInWith(account), cubit.signedInWith(account)]);
     expect(calls, 1);
+    await cubit.close();
+  });
+
+  test("closing Google's chooser brings the button back, not 'Signing in' forever", () async {
+    final auth = MockAuth();
+    when(auth.signInWithGoogle).thenThrow(const GoogleSignInException(code: GoogleSignInExceptionCode.canceled));
+    final cubit = LoginCubit(auth);
+    await cubit.signIn();
+    expect(cubit.state.busy, isFalse);
+    expect(cubit.state.failed, isFalse);
     await cubit.close();
   });
 }
