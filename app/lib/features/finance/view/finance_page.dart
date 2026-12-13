@@ -321,10 +321,10 @@ class _PeriodBar extends StatelessWidget {
         : _periodLabel(context, p);
     return SizedBox(
       // pills grow with the text size, so they are never squeezed
-      height: MediaQuery.textScalerOf(context).scale(24) + 28,
+      height: MediaQuery.textScalerOf(context).scale(24) + 36,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         children: [
           // one pill names the period; the others wait in its menu
           MenuAnchor(
