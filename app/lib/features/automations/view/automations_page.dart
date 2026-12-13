@@ -140,24 +140,78 @@ class _AutomationTile extends StatelessWidget {
     toast(context, l10n.automationsServerError);
   }
 
-  Widget _menu(BuildContext context) => PopupMenuButton<String>(
-    tooltip: '',
-    onSelected: (v) {
-      switch (v) {
-        case 'run':
-          _runNow(context);
-        case 'delete':
-          _delete(context);
-        default:
-          onTap();
-      }
-    },
-    itemBuilder: (_) => [
-      PopupMenuItem(value: 'run', child: Text(context.l10n.automationsRunNow)),
-      PopupMenuItem(value: 'edit', child: Text(context.l10n.automationsEdit)),
-      PopupMenuItem(value: 'delete', child: Text(context.l10n.automationsDelete)),
-    ],
-  );
+  IconData get _kindIcon => switch (automation.schedule.kind) {
+    AutomationKind.daily => TablerIcons.sun,
+    AutomationKind.weekly => TablerIcons.calendarWeek,
+    AutomationKind.monthly => TablerIcons.calendarMonth,
+  };
+
+  /// Long-pressing a row: run it now, edit it or delete it, from a sheet.
+  Future<void> _actions(BuildContext context) async {
+    final l10n = context.l10n;
+    final error = Theme.of(context).colorScheme.error;
+    final t = Theme.of(context);
+    Widget action(IconData icon, String label, String value, {bool danger = false}) => Builder(
+      builder: (sheet) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+        leading: Icon(icon, color: danger ? error : null),
+        title: Text(label, style: danger ? TextStyle(color: error) : null),
+        onTap: () => Navigator.pop(sheet, value),
+      ),
+    );
+    final pick = await showAdaptiveSheet<String>(
+      context,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // which automation this is about: the row's own icon, name and schedule
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: t.colorScheme.secondaryContainer,
+                    child: Icon(_kindIcon, size: 20, color: t.colorScheme.onSecondaryContainer),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(automation.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleMedium),
+                        Text(
+                          automationScheduleLabel(context, automation.schedule),
+                          style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            action(TablerIcons.playerPlay, l10n.automationsRunNow, 'run'),
+            action(TablerIcons.pencil, l10n.automationsEdit, 'edit'),
+            action(TablerIcons.trash, l10n.automationsDelete, 'delete', danger: true),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    switch (pick) {
+      case 'run':
+        await _runNow(context);
+      case 'edit':
+        onTap();
+      case 'delete':
+        await _delete(context);
+    }
+  }
 
   Widget _switch(BuildContext context) => busy
       ? const Padding(
@@ -180,16 +234,13 @@ class _AutomationTile extends StatelessWidget {
     final result = automationResultLabel(context, automation);
     final on = t.colorScheme.onSurfaceVariant;
     final a = automation;
-    final kindIcon = switch (a.schedule.kind) {
-      AutomationKind.daily => TablerIcons.sun,
-      AutomationKind.weekly => TablerIcons.calendarWeek,
-      AutomationKind.monthly => TablerIcons.calendarMonth,
-    };
+    final kindIcon = _kindIcon;
     final (statusIcon, statusColor) = _status(t);
     final dim = a.enabled ? 1.0 : 0.55;
     // the schedule's kind as the icon, the last run as a coloured line; a paused one is faded
     return InkWell(
       onTap: busy ? null : onTap,
+      onLongPress: busy ? null : () => _actions(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
@@ -238,10 +289,10 @@ class _AutomationTile extends StatelessWidget {
               ),
             ),
             _switch(context),
-            _menu(context),
           ],
         ),
       ),
     );
   }
 }
+
