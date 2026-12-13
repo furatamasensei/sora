@@ -72,15 +72,22 @@ class MedsRepository {
   /// Saves medicines and the settings in one request (`null` deletes). A change the server never received (offline)
   /// is kept on this device and sent with the next call, so a dose marked there is not lost.
   Future<bool> save(Map<String, Object?> changes) async {
+    // every page (Obat, Agenda) and the reminders follow at once; a refusal puts the old copy back
+    final before = _memory;
+    _apply(changes);
     final r = await _api.send('PUT', '/meds', body: changes);
-    if (r.ok) {
-      _apply(changes);
-      return true;
+    if (r.ok) return true;
+    if (r.status != 0) {
+      // refused (the data broke a rule): nothing to retry
+      if (before != null) {
+        _setMemory(before);
+        _changes.add(null);
+        unawaited(_syncReminders(_parsed!));
+      }
+      return false;
     }
-    if (r.status != 0) return false; // refused (the data broke a rule): nothing to retry
     _pending.addAll(changes);
     writePref(_pendingKey, jsonEncode(_pending));
-    _apply(changes);
     return true;
   }
 
