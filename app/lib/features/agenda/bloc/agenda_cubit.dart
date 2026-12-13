@@ -6,6 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/load_status.dart';
 import '../../../core/watch_changes.dart';
 import '../../calendar/data/calendar_repository.dart';
+import '../../meds/data/med_days.dart';
+import '../../meds/data/medicine.dart';
+import '../../meds/data/meds_repository.dart';
 import '../../todo/data/todo_item.dart';
 import '../../todo/data/todo_repository.dart';
 import '../data/agenda_event.dart';
@@ -21,6 +24,7 @@ class AgendaState extends Equatable {
     this.status = LoadStatus.loading,
     this.events = const {},
     this.todos = const {},
+    this.meds = const {},
     required this.selectedDate,
     required this.focusedDate,
     this.connected = false,
@@ -34,6 +38,9 @@ class AgendaState extends Equatable {
   final LoadStatus status;
   final Map<String, AgendaEvent> events;
   final TodoLists todos;
+
+  /// The owner's medicines: each dose of the day is a row of its own, read only (specs/045).
+  final Map<String, Medicine> meds;
   final DateTime selectedDate;
   final DateTime focusedDate;
   final bool connected;
@@ -54,6 +61,7 @@ class AgendaState extends Equatable {
     final out = <AgendaDisplayItem>[
       for (final e in events.values)
         if (e.occursOn(target)) AgendaDisplayItem.event(e),
+      for (final dose in dosesOn(meds, target)) AgendaDisplayItem.dose(dose),
     ];
 
     for (final entry in todos.entries) {
@@ -88,6 +96,7 @@ class AgendaState extends Equatable {
     LoadStatus? status,
     Map<String, AgendaEvent>? events,
     TodoLists? todos,
+    Map<String, Medicine>? meds,
     DateTime? selectedDate,
     DateTime? focusedDate,
     bool? connected,
@@ -99,6 +108,7 @@ class AgendaState extends Equatable {
     status: status ?? this.status,
     events: events ?? this.events,
     todos: todos ?? this.todos,
+    meds: meds ?? this.meds,
     selectedDate: selectedDate ?? this.selectedDate,
     focusedDate: focusedDate ?? this.focusedDate,
     connected: connected ?? this.connected,
@@ -114,6 +124,7 @@ class AgendaState extends Equatable {
     status,
     events,
     todos,
+    meds,
     selectedDate,
     focusedDate,
     connected,
@@ -130,30 +141,34 @@ class AgendaCubit extends Cubit<AgendaState> {
     required this._agenda,
     required this._todo,
     required this._calendar,
+    this._meds,
     DateTime Function()? clock,
 
     /// The day to open on (a search result or a reminder); today when null.
     DateTime? initialDate,
   }) : _clock = clock ?? DateTime.now,
-       super(_initial(_agenda, _todo, _calendar, clock ?? DateTime.now, initialDate)) {
+       super(_initial(_agenda, _todo, _calendar, _meds, clock ?? DateTime.now, initialDate)) {
     _changesSub = watchChanges(() => _agenda.changes, _syncFromSnapshot);
     _todoSub = watchChanges(() => _todo.changes, _syncFromSnapshot);
     _calendarSub = watchChanges(() => _calendar.changes, _syncFromSnapshot);
+    _medsSub = watchChanges(() => _meds?.changes ?? const Stream<void>.empty(), _syncFromSnapshot);
   }
 
   void _syncFromSnapshot() {
     if (isClosed) return;
     final events = _agenda.snapshot;
     final todos = _todo.snapshot?.lists;
+    final meds = _meds?.snapshot?.meds;
     final connected = _calendar.known;
-    if (events == null && todos == null && connected == null) return;
+    if (events == null && todos == null && meds == null && connected == null) return;
     emit(
       state.copyWith(
         events: events ?? state.events,
         // a check-off in flight: the repository's re-read before its save still has the old box (it flashed)
         todos: _todoWrites > 0 ? state.todos : todos ?? state.todos,
+        meds: meds ?? state.meds,
         connected: connected ?? state.connected,
-        status: events != null || todos != null ? LoadStatus.ready : state.status,
+        status: events != null || todos != null || meds != null ? LoadStatus.ready : state.status,
         stale: false,
         lastSync: _agenda.lastSync ?? state.lastSync,
       ),
@@ -164,6 +179,7 @@ class AgendaCubit extends Cubit<AgendaState> {
     AgendaRepository agenda,
     TodoRepository todo,
     CalendarRepository calendar,
+    MedsRepository? meds,
     DateTime Function() clock,
     DateTime? initialDate,
   ) {
@@ -172,11 +188,13 @@ class AgendaCubit extends Cubit<AgendaState> {
     final start = DateTime(picked.year, picked.month, picked.day);
     final events = agenda.snapshot;
     final todos = todo.snapshot?.lists;
-    final hasAny = events != null || todos != null;
+    final medsNow = meds?.snapshot?.meds;
+    final hasAny = events != null || todos != null || medsNow != null;
     return AgendaState(
       status: hasAny ? LoadStatus.ready : LoadStatus.loading,
       events: events ?? const {},
       todos: todos ?? const {},
+      meds: medsNow ?? const {},
       selectedDate: start,
       focusedDate: start,
       lastSync: agenda.lastSync,
@@ -187,10 +205,12 @@ class AgendaCubit extends Cubit<AgendaState> {
   final AgendaRepository _agenda;
   final TodoRepository _todo;
   final CalendarRepository _calendar;
+  final MedsRepository? _meds;
   final DateTime Function() _clock;
   late final StreamSubscription<void>? _changesSub;
   late final StreamSubscription<void>? _todoSub;
   late final StreamSubscription<void>? _calendarSub;
+  late final StreamSubscription<void>? _medsSub;
   int _seq = 0;
 
   /// Check-offs sent and not yet answered.
@@ -224,9 +244,13 @@ class AgendaCubit extends Cubit<AgendaState> {
       }
     }
 
-    final (freshEvents, freshTodos, isConnected) = await (
+    final medsRepo = _meds;
+    final (freshEvents, freshTodos, freshMeds, isConnected) = await (
       force ? _agenda.fetch(force: true) : _agenda.fetch(),
       force ? _todo.fetch(force: true) : _todo.fetch(),
+      medsRepo == null
+          ? Future<({MedsData data, bool stale})?>.value(null)
+          : (force ? medsRepo.fetch(force: true) : medsRepo.fetch()),
       checkConnected(),
     ).wait;
     if (isClosed) return;
@@ -247,8 +271,9 @@ class AgendaCubit extends Cubit<AgendaState> {
       state.copyWith(
         events: freshEvents?.events ?? state.events,
         todos: freshTodos?.lists ?? state.todos,
+        meds: freshMeds?.data.meds ?? state.meds,
         status: LoadStatus.ready,
-        stale: freshEvents?.stale ?? freshTodos?.stale ?? true,
+        stale: freshEvents?.stale ?? freshTodos?.stale ?? freshMeds?.stale ?? true,
         connected: isConnected,
         lastSync: _agenda.lastSync ?? state.lastSync,
       ),
@@ -472,6 +497,7 @@ class AgendaCubit extends Cubit<AgendaState> {
     _changesSub?.cancel();
     _todoSub?.cancel();
     _calendarSub?.cancel();
+    _medsSub?.cancel();
     return super.close();
   }
 }
