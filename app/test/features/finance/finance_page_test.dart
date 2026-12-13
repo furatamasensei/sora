@@ -99,7 +99,7 @@ void main() {
     await t.tap(find.widgetWithText(Tab, 'Transaksi'));
     await t.pumpAndSettle();
     expect(find.text('Bakso Pak Kumis'), findsOneWidget);
-    expect(find.text('-Rp25.000'), findsNWidgets(2), reason: 'the row and its day total');
+    expect(find.text('-Rp25.000'), findsOneWidget, reason: 'the row only: the day chip carries no total');
   });
 
   testWidgets('the example data renders every card on a phone-sized screen without layout errors', (t) async {

@@ -605,23 +605,19 @@ class _Records extends StatelessWidget {
     final t = Theme.of(context);
     final state = context.read<FinanceCubit>().state;
     final ids = {for (final e in state.data.txns.entries) e.value: e.key};
-    final spentOn = <String, int>{};
-    for (final y in stats.shown) {
-      if (!y.income) spentOn.update(y.at.substring(0, 10), (v) => v + y.amount, ifAbsent: () => y.amount);
-    }
     // the day headers are worked out up front (they are cheap); each record's row builds as it scrolls in
     // each day is a chip and its records hang from it on the tree line, as the Agenda's day does
-    final plan = <({String? day, int total, Txn? txn, bool first, bool last})>[];
+    final plan = <({String? day, Txn? txn, bool first, bool last})>[];
     String? day;
     for (final (i, x) in stats.shown.indexed) {
       final on = x.at.substring(0, 10);
       final first = on != day;
       if (first) {
         day = on;
-        plan.add((day: day, total: spentOn[day] ?? 0, txn: null, first: false, last: false));
+        plan.add((day: day, txn: null, first: false, last: false));
       }
       final next = i + 1 < stats.shown.length ? stats.shown[i + 1].at.substring(0, 10) : null;
-      plan.add((day: null, total: 0, txn: x, first: first, last: next != on));
+      plan.add((day: null, txn: x, first: first, last: next != on));
     }
     if (reading.isEmpty && plan.isEmpty) {
       return ListView(
@@ -660,18 +656,8 @@ class _Records extends StatelessWidget {
                 // no tap-target margin: the first row's line reaches up and meets the chip
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 backgroundColor: t.cardTheme.color ?? t.colorScheme.surfaceContainerLow,
-                // the day's spending is part of the day: "Senin, 14 Des · -Rp50.000"
-                label: Text.rich(
-                  TextSpan(
-                    text: dayLabel(context, DateTime.parse(row.day!)),
-                    children: [
-                      if (row.total > 0)
-                        TextSpan(
-                          text: ' · -${context.money(row.total)}',
-                          style: TextStyle(color: t.colorScheme.onSurfaceVariant),
-                        ),
-                    ],
-                  ),
+                label: Text(
+                  dayLabel(context, DateTime.parse(row.day!)),
                   style: t.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
                 ),
               ),
