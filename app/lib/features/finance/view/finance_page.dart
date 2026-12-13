@@ -654,24 +654,27 @@ class _Records extends StatelessWidget {
         if (row.txn == null) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                Chip(
-                  // no tap-target margin: the first row's line reaches up and meets the chip
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  backgroundColor: t.cardTheme.color ?? t.colorScheme.surfaceContainerLow,
-                  label: Text(
-                    dayLabel(context, DateTime.parse(row.day!)),
-                    style: t.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Chip(
+                // no tap-target margin: the first row's line reaches up and meets the chip
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: t.cardTheme.color ?? t.colorScheme.surfaceContainerLow,
+                // the day's spending is part of the day: "Senin, 14 Des · -Rp50.000"
+                label: Text.rich(
+                  TextSpan(
+                    text: dayLabel(context, DateTime.parse(row.day!)),
+                    children: [
+                      if (row.total > 0)
+                        TextSpan(
+                          text: ' · -${context.money(row.total)}',
+                          style: TextStyle(color: t.colorScheme.onSurfaceVariant),
+                        ),
+                    ],
                   ),
+                  style: t.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
                 ),
-                const Spacer(),
-                if (row.total > 0)
-                  Text(
-                    '-${context.money(row.total)}',
-                    style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                  ),
-              ],
+              ),
             ),
           );
         }
