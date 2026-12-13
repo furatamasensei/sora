@@ -131,7 +131,7 @@ class _FinanceViewState extends State<_FinanceView> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(s.message!))),
     child: DefaultTabController(
-      length: 3,
+      length: 2,
       // no field of its own (its sheets keep above the keyboard)
       child: IgnoreKeyboard(
         child: Scaffold(
@@ -151,7 +151,6 @@ class _FinanceViewState extends State<_FinanceView> {
               tabs: [
                 Tab(text: context.l10n.financeTabSummary),
                 Tab(text: context.l10n.financeTabRecords),
-                Tab(text: context.l10n.financeTabDebts),
               ],
             ),
           ),
@@ -225,21 +224,11 @@ class _FinanceViewState extends State<_FinanceView> {
                 children: [
                   Column(
                     children: [
-                      // the period and filters shape the first two tabs only; debts are shown whole
-                      Builder(
-                        builder: (context) {
-                          final tabs = DefaultTabController.of(context);
-                          return ListenableBuilder(
-                            listenable: tabs,
-                            builder: (context, _) => tabs.index == 2
-                                ? const SizedBox.shrink()
-                                : _PeriodBar(
-                                    filter: s.filter,
-                                    onClear: () => _cubit.setFilter(s.filter.cleared()),
-                                    onOpen: () => openFilterSheet(context, _cubit),
-                                  ),
-                          );
-                        },
+                      // the period and filters shape the records and charts; debts are shown whole
+                      _PeriodBar(
+                        filter: s.filter,
+                        onClear: () => _cubit.setFilter(s.filter.cleared()),
+                        onOpen: () => openFilterSheet(context, _cubit),
                       ),
                       Expanded(
                         child: TabBarView(
@@ -268,30 +257,16 @@ class _FinanceViewState extends State<_FinanceView> {
                               onRefresh: () => _cubit.load(force: true),
                               child: _Records(stats: stats, reading: s.reading.values.toList(), onOpen: _edit),
                             ),
-                            RefreshIndicator(
-                              onRefresh: () => _cubit.load(force: true),
-                              child: DebtsTab(cubit: _cubit, debts: s.data.debts, today: _cubit.today),
-                            ),
                           ],
                         ),
                       ),
                     ],
                   ),
-                  // the period floats beside the + button, at its height and centre; not on the debts tab
+                  // the period floats beside the + button, at its height and centre
                   PositionedDirectional(
                     start: 16,
                     bottom: 16,
-                    child: Builder(
-                      builder: (context) {
-                        final tabs = DefaultTabController.of(context);
-                        return ListenableBuilder(
-                          listenable: tabs,
-                          builder: (context, _) => tabs.index == 2
-                              ? const SizedBox.shrink()
-                              : _PeriodPill(filter: s.filter, onPick: _period),
-                        );
-                      },
-                    ),
+                    child: _PeriodPill(filter: s.filter, onPick: _period),
                   ),
                 ],
               );
@@ -432,7 +407,7 @@ class _Summary extends StatelessWidget {
     final s = stats;
     final cmp = state.filter.compare;
     final (from, to) = state.filter.range(s.now);
-    if (state.data.txns.isEmpty && state.reading.isEmpty) {
+    if (state.data.txns.isEmpty && state.reading.isEmpty && state.data.debts.isEmpty) {
       return ListView(
         children: [
           EmptyState(
@@ -475,6 +450,12 @@ class _Summary extends StatelessWidget {
                   info: context.l10n.financeSpendingByCatInfo,
                   child: CategoryDonut(s.spendingByCat, onTap: onCat),
                 ),
+              // debts are not tied to the period: every open one shows
+              DebtsSection(
+                cubit: context.read<FinanceCubit>(),
+                debts: state.data.debts,
+                today: context.read<FinanceCubit>().today,
+              ),
               if (s.budgets.isNotEmpty)
                 DashCard(
                   title: context.l10n.financeBudget,

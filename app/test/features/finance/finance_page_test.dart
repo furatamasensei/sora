@@ -154,12 +154,15 @@ void main() {
       t,
       FinData(debts: {'d1': budi, 'd2': sinta, 'd3': rina}, txns: {...budi.mirrors('d1'), ...sinta.mirrors('d2')}),
     );
-    await t.tap(find.text('Hutang Piutang'));
-    await t.pumpAndSettle();
+    // no tab of their own: the debts are a section of the overview
+    expect(find.widgetWithText(Tab, 'Hutang Piutang'), findsNothing);
+    await t.scrollUntilVisible(find.text('Lunas (1)'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Rp300.000'), findsWidgets, reason: 'owed to you: what Budi has left');
     expect(find.text('Rp1.000.000'), findsWidgets, reason: 'you owe Sinta');
     expect(find.textContaining('terlambat'), findsOneWidget, reason: "Budi's due date has passed");
-    expect(find.text('Lunas'), findsOneWidget);
+    expect(find.text('Rina'), findsNothing, reason: 'settled debts wait behind the button');
+    await t.tap(find.text('Lunas (1)'));
+    await t.pumpAndSettle();
     expect(find.text('Rina'), findsOneWidget);
   });
 }
