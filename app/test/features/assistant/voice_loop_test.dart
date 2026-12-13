@@ -305,7 +305,7 @@ void main() {
     expect(enrollLines('sora', 'id').first, 'hai sora');
     expect(enrollLines('sora', 'pt').first, 'oi sora');
     expect(enrollLines('sora', 'en').first, 'hey sora');
-    expect(enrollLines('sora', 'ja').first, 'hey sora');
+    expect(enrollLines('sora', 'ja').first, 'ねえ sora');
   });
 
   test('the text keeps up with the voice by whole words', () {

@@ -301,6 +301,13 @@ List<String> enrollLines(String wake, String lang) => switch (lang.split(RegExp(
     '$wake, traduza este texto',
     '$wake, como está o tempo hoje?',
   ],
+  'ja' => [
+    'ねえ $wake',
+    '$wake、これは何？',
+    '$wake、近くのカフェを探して',
+    '$wake、この文字を翻訳して',
+    '$wake、今日の天気は？',
+  ],
   _ => [
     'hey $wake',
     '$wake, what is this?',
