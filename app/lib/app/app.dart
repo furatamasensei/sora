@@ -4,6 +4,7 @@ import '../core/debug_log.dart';
 import '../core/platform.dart';
 import '../core/widgets/debug_panel.dart';
 
+import 'package:intl/intl.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -170,7 +171,10 @@ class _SoraAppState extends State<SoraApp> {
             scaffoldMessengerKey: _messenger,
             // One UI everywhere; a computer wraps it in its own window frame, title bar and island.
             localizationsDelegates: flutterMaterialDelegates,
-            builder: (context, child) => EngineTextsScope(
+            builder: (context, child) {
+              // what the app shows is what the server's own lines follow (chat body `lang`)
+              Intl.defaultLocale = Localizations.localeOf(context).languageCode;
+              return EngineTextsScope(
               child: DebugPanel(
                 child: withFlutterMaterial(
                   context,
@@ -181,7 +185,8 @@ class _SoraAppState extends State<SoraApp> {
                       : DesktopChrome(engine: s.engine, child: child!),
                 ),
               ),
-            ),
+            );
+            },
           ),
         ),
         ),
