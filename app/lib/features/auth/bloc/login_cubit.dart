@@ -44,7 +44,10 @@ class LoginCubit extends Cubit<LoginState> {
   void signInFailed([Object? error]) {
     if (error is GoogleSignInException) {
       debugPrint('masuk Google gagal: ${error.code.name} ${error.description ?? ''}'); // l10n-ignore: log line, not shown
-      if (error.code == GoogleSignInExceptionCode.canceled || error.code == GoogleSignInExceptionCode.interrupted) return;
+      if (error.code == GoogleSignInExceptionCode.canceled || error.code == GoogleSignInExceptionCode.interrupted) {
+        if (!isClosed) emit(const LoginState()); // the button comes back instead of "Signing in" forever
+        return;
+      }
     }
     if (!isClosed) emit(const LoginState(failed: true));
   }
