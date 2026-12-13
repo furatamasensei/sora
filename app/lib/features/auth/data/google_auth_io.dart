@@ -33,10 +33,10 @@ class PlatformGoogleAuth implements GoogleAuth {
     if (!Platform.isAndroid) return _desktop();
     final google = await _google();
     // The account this phone already signed in with comes back with no sheet at all; only a new phone opens Google's
-    // chooser. `authenticate()` (the button flow) fetches the whole account list from Google on every sign-in, which
-    // is the slow way in.
-    final a = await google.attemptLightweightAuthentication() ??
-        (throw const GoogleSignInException(code: GoogleSignInExceptionCode.unknownError, description: 'no Google account'));
+    // quick sheet. That sheet can leave out an account added to the phone moments ago, and has no "add account":
+    // closing it opens `authenticate()`, Google's full chooser (slower, it fetches every account), so any account
+    // can still sign in.
+    final a = await google.attemptLightweightAuthentication() ?? await google.authenticate();
     return (idToken: a.authentication.idToken ?? (throw 'Google tidak memberi token'), profile: _profileOf(a)); // l10n-ignore: internal exception, the page shows authSignInFailed
   }
 
