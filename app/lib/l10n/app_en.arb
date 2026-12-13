@@ -5151,5 +5151,186 @@
   },
   "@settingsWeekStartAuto": {
     "description": "Week start option: follow the app language's convention"
+  },
+  "shellPageMeds": "Medicines",
+  "@shellPageMeds": {
+    "description": "Drawer entry and page title: the medicine doses page"
+  },
+  "medsTitle": "Medicines",
+  "@medsTitle": {
+    "description": "Obat page title, in the app bar"
+  },
+  "medsSettingsTitle": "Medicine reminders",
+  "@medsSettingsTitle": {
+    "description": "Settings sheet for the medicine reminders: its title and the button that opens it"
+  },
+  "medsEmptyTitle": "No medicine today",
+  "@medsEmptyTitle": {
+    "description": "Obat page: the chosen day has no dose on it"
+  },
+  "medsEmptyBody": "Ask Sora to add one, like “add amoxicillin”.",
+  "@medsEmptyBody": {
+    "description": "Obat page: how a medicine gets added (Sora does it)"
+  },
+  "medsDose": "{amount} {unit}",
+  "@medsDose": {
+    "description": "One dose: the amount then its unit, e.g. \"½ tablet\"",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "medsUnitTablet": "tablet",
+  "@medsUnitTablet": {
+    "description": "Unit of a dose"
+  },
+  "medsUnitCapsule": "capsule",
+  "@medsUnitCapsule": {
+    "description": "Unit of a dose"
+  },
+  "medsUnitMl": "ml",
+  "@medsUnitMl": {
+    "description": "Unit of a dose: millilitres of syrup"
+  },
+  "medsUnitSpoon": "spoon",
+  "@medsUnitSpoon": {
+    "description": "Unit of a dose: a spoon of syrup"
+  },
+  "medsUnitDrop": "drop",
+  "@medsUnitDrop": {
+    "description": "Unit of a dose: drops"
+  },
+  "medsPartMorning": "Morning",
+  "@medsPartMorning": {
+    "description": "Time of day a dose is taken"
+  },
+  "medsPartNoon": "Midday",
+  "@medsPartNoon": {
+    "description": "Time of day a dose is taken"
+  },
+  "medsPartAfternoon": "Afternoon",
+  "@medsPartAfternoon": {
+    "description": "Time of day a dose is taken"
+  },
+  "medsPartNight": "Evening",
+  "@medsPartNight": {
+    "description": "Time of day a dose is taken"
+  },
+  "medsRemind": "Remind me to take them",
+  "@medsRemind": {
+    "description": "Settings switch: the phone reminds at every dose time"
+  },
+  "medsGcal": "Send to Google Calendar",
+  "@medsGcal": {
+    "description": "Settings switch: the dose reminders also go to Google Calendar"
+  },
+  "medsGcalBody": "Off by default.",
+  "@medsGcalBody": {
+    "description": "Under the Google Calendar switch: it stays off unless the owner turns it on"
+  },
+  "medsSaved": "Medicine saved",
+  "@medsSaved": {
+    "description": "After the medicine form is saved"
+  },
+  "medsDeleted": "Medicine deleted",
+  "@medsDeleted": {
+    "description": "After a medicine is deleted"
+  },
+  "medsSaveFailed": "Couldn't save. Try again.",
+  "@medsSaveFailed": {
+    "description": "The medicine save failed"
+  },
+  "medsDeleteFailed": "Couldn't delete. Try again.",
+  "@medsDeleteFailed": {
+    "description": "Deleting a medicine failed"
+  },
+  "medsReminderTitle": "Time for your medicine",
+  "@medsReminderTitle": {
+    "description": "Notification title when a dose is due"
+  },
+  "medsReminderBody": "{name} · {amount}",
+  "@medsReminderBody": {
+    "description": "Notification body: the medicine and its dose",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "medsTakenAction": "Already taken",
+  "@medsTakenAction": {
+    "description": "Notification action: records the dose as taken now"
+  },
+  "medsSnoozeAction": "Snooze 15 minutes",
+  "@medsSnoozeAction": {
+    "description": "Notification action: silences this dose for 15 minutes"
+  },
+  "medsChannel": "Medicine reminders",
+  "@medsChannel": {
+    "description": "Android notification channel name for dose reminders"
+  },
+  "medsChannelDescription": "Reminders to take your medicine",
+  "@medsChannelDescription": {
+    "description": "Android notification channel description for dose reminders"
+  },
+  "medsEdit": "Edit medicine",
+  "@medsEdit": {
+    "description": "The medicine form's title and the button that opens it from the detail"
+  },
+  "medsNameLabel": "Name",
+  "@medsNameLabel": {
+    "description": "Medicine form: the medicine's name"
+  },
+  "medsAmountLabel": "Amount per dose",
+  "@medsAmountLabel": {
+    "description": "Medicine form: how much one dose is"
+  },
+  "medsUnitLabel": "Unit",
+  "@medsUnitLabel": {
+    "description": "Medicine form: what the amount is measured in"
+  },
+  "medsTimesLabel": "When to take it",
+  "@medsTimesLabel": {
+    "description": "Medicine form: the times of day and their reminder times"
+  },
+  "medsOngoing": "Ongoing",
+  "@medsOngoing": {
+    "description": "Medicine with no end date"
+  },
+  "medsNameRequired": "The name is required",
+  "@medsNameRequired": {
+    "description": "Medicine form: the name is empty"
+  },
+  "medsAmountInvalid": "Enter how much, more than zero",
+  "@medsAmountInvalid": {
+    "description": "Medicine form: the amount is missing or not positive"
+  },
+  "medsAmountQuarters": "Tablets and capsules come in quarters: ¼, ½, ¾, 1",
+  "@medsAmountQuarters": {
+    "description": "Medicine form: a tablet or capsule amount must be a quarter step"
+  },
+  "medsTimesRequired": "Pick at least one time",
+  "@medsTimesRequired": {
+    "description": "Medicine form: no time of day is chosen"
+  },
+  "medsDeleteTitle": "Delete medicine?",
+  "@medsDeleteTitle": {
+    "description": "Confirmation title before deleting a medicine"
+  },
+  "medsDeleteBody": "\"{name}\" will be deleted.",
+  "@medsDeleteBody": {
+    "description": "Confirmation body naming the medicine to delete",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }
