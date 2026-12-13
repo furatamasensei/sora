@@ -90,6 +90,16 @@ void main() {
         'nggak jadi',
         'cukup, Sora',
         'berhenti',
+        'Shut the fuck up.',
+        'shut up',
+        'Be quiet, Sora',
+        'never mind',
+        "That's enough.",
+        'やめて',
+        'もういいよ',
+        '黙って！',
+        'Chega!',
+        'cala a boca',
       ]) {
         expect(isStop(t), isTrue, reason: t);
       }
@@ -98,6 +108,10 @@ void main() {
         'jadi gimana cuacanya',
         'ini apa?',
         'stop kontak di dekat sini ada di mana ya',
+        'is that enough water for two people',
+        'そら日本語は難しいです',
+        'やめてほしいことを教えて、それから明日の天気も調べて',
+        'para quando é a reunião?',
       ]) {
         expect(isStop(t), isFalse, reason: t);
       }
@@ -193,47 +207,11 @@ void main() {
       );
     });
 
-    test('a verified owner is trusted for a while, but never over Sora', () {
-      final now = DateTime(2026, 12, 5, 10);
-      final until = now.add(ownerTrust);
-      expect(
-        trustedFollowUp(until, now, false),
-        isTrue,
-        reason: 'right after the wake',
-      );
-      expect(
-        trustedFollowUp(until, now.add(ownerTrust), false),
-        isFalse,
-        reason: 'the window ran out',
-      );
-      expect(
-        trustedFollowUp(null, now, false),
-        isFalse,
-        reason: 'never verified',
-      );
-      expect(
-        trustedFollowUp(until, now, true),
-        isFalse,
-        reason: 'a cut-in over Sora is always checked',
-      );
-    });
-
-    test('a long answer begun inside the trust is trusted though it ends after it', () {
-      final until = DateTime(2026, 12, 6, 10);
-      final began = until.subtract(const Duration(seconds: 5));
-      expect(trustedFollowUp(until, began, false), isTrue, reason: 'judged when it began, 15 s before it ended');
-      expect(trustedFollowUp(until, until.add(const Duration(seconds: 1)), false), isFalse);
-    });
-
     test('the owner stays trusted after a long reply, but not after an echo or a closed talk', () {
       final verified = DateTime(2026, 12, 5, 10);
       final end = verified.add(const Duration(seconds: 34));
       final was = verified.add(ownerTrust);
-      final after = trustAfterReply(true, true, end, was);
-      expect(
-        trustedFollowUp(after, end.add(const Duration(seconds: 5)), false),
-        isTrue,
-      );
+      expect(trustAfterReply(true, true, end, was), end.add(ownerTrust));
       expect(
         trustAfterReply(false, true, end, was),
         was,

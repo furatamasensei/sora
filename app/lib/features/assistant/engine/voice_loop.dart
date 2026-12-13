@@ -199,7 +199,30 @@ String fixWakeMishear(String text, {String wake = wakeWord}) {
   return out;
 }
 
-/// "stop", "udah", "gak jadi"…: a short utterance whose only point is to stop the assistant.
+/// English and Portuguese stop phrases, their words in order with others between ("shut the fuck up").
+const _stopPhrases = [
+  ['shut', 'up'],
+  ['be', 'quiet'],
+  ['never', 'mind'],
+  ['enough'],
+  ['cala', 'boca'],
+  ['chega'],
+  ['pare'],
+  ['para', 'de', 'falar'],
+];
+
+/// Japanese stop phrases ("やめて", "もういい", "黙って"…).
+const _stopJa = ['やめて', '止めて', 'とめて', 'ストップ', 'もういい', '黙って', 'だまって', '静かに', 'しずかに', 'うるさい'];
+
+bool _inOrder(List<String> words, List<String> phrase) {
+  var i = 0;
+  for (final w in words) {
+    if (i < phrase.length && w == phrase[i]) i++;
+  }
+  return i == phrase.length;
+}
+
+/// "stop", "udah", "gak jadi", "shut up", "やめて"…: a short utterance whose only point is to stop the assistant.
 bool isStop(String text) {
   final words = _cleanWords(text);
   const stop = [
@@ -215,8 +238,12 @@ bool isStop(String text) {
   final pairs = [
     for (var i = 0; i + 1 < words.length; i++) (words[i], words[i + 1]),
   ];
+  // Japanese has no spaces: the whole short utterance is one "word", matched by its stop phrase inside it
+  final joined = words.join();
+  if (joined.length <= 12 && _stopJa.any(joined.contains)) return true;
   return words.length <= 4 &&
       (words.any(stop.contains) ||
+          _stopPhrases.any((p) => _inOrder(words, p)) ||
           pairs.any(
             (p) =>
                 p.$2 == 'jadi' &&
@@ -270,12 +297,6 @@ bool cutIn(bool replyAudible, bool begunOverReply, int voicedSamples) =>
 /// A follow-up in the open conversation counts when its best part sounds like the owner.
 bool ownerFollowUpPass(List<double> scores, double threshold) =>
     scores.any((s) => s >= threshold);
-
-/// A follow-up skips the voice check when it began while the owner was verified (within [ownerTrust]): [began] is
-/// the turn's start, so a long answer is not judged by when it ended. Never a cut-in.
-/// DO NOT CHANGE (owner's order, 2026-12-06): callers pass the turn's start here, never `DateTime.now()`.
-bool trustedFollowUp(DateTime? verifiedUntil, DateTime began, bool cutIn) =>
-    !cutIn && verifiedUntil != null && began.isBefore(verifiedUntil);
 
 /// The trust once Sora's reply has ended: an owner's turn counts [ownerTrust] from the reply's end.
 DateTime? trustAfterReply(
@@ -1225,21 +1246,19 @@ class VoiceLoop extends ChangeNotifier {
       _log('📡 perangkat lain menjawab');
       return null;
     }
-    if (!(awake && !loud && trustedFollowUp(_ownerUntil, began, trusted))) {
-      final keep = await _ownerAudio(pcm, followUp: trusted || awake);
-      if (keep == null) {
-        if (trusted && verified) {
-          _echoOf = _lastReply;
-        } else {
-          _log('🔇 bukan suara pemilik, diabaikan');
-          return null;
-        }
+    // every turn is checked against the voiceprint, even right after the owner's own: another voice in the room
+    // (owner's order, 2026-12-13: their wife was answered inside the old 20 s trust window)
+    final keep = await _ownerAudio(pcm, followUp: trusted || awake);
+    if (keep == null) {
+      if (trusted && verified) {
+        _echoOf = _lastReply;
       } else {
-        _ownerUntil = DateTime.now().add(ownerTrust);
-        pcm = keep;
+        _log('🔇 bukan suara pemilik, diabaikan');
+        return null;
       }
     } else {
-      _log('suara: pemilik sudah diverifikasi barusan');
+      _ownerUntil = DateTime.now().add(ownerTrust);
+      pcm = keep;
     }
     try {
       final heard = await _hearCommand(pcm);
