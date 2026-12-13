@@ -23,6 +23,7 @@ import '../data/fin_stats.dart';
 import '../data/finance_repository.dart';
 import '../data/txn.dart';
 import 'widgets/charts.dart';
+import 'widgets/balance_head.dart';
 import 'widgets/filter_sheet.dart';
 import 'widgets/debt_sheet.dart';
 import 'widgets/debts_tab.dart';
@@ -379,49 +380,13 @@ class _Summary extends StatelessWidget {
         ],
       );
     }
-    final rate = s.savingsRate;
     return ListView(
       padding: const EdgeInsets.only(bottom: 96),
       children: [
         Readable(
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: GridView.count(
-                  crossAxisCount: 1,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  // tiles grow with the text size instead of a fixed aspect ratio, so they never overflow
-                  mainAxisExtent: 44 + MediaQuery.textScalerOf(context).scale(60),
-                  children: [
-                    StatTile(
-                      label: context.l10n.financeIncome,
-                      amount: s.income,
-                      change: cmp ? FinStats.change(s.income, s.prevIncome) : null,
-                    ),
-                    StatTile(
-                      label: context.l10n.financeSpending,
-                      amount: s.spending,
-                      change: cmp ? FinStats.change(s.spending, s.prevSpending) : null,
-                      goodWhenUp: false,
-                    ),
-                    StatTile(
-                      label: context.l10n.financeNet,
-                      amount: s.net,
-                      change: cmp ? FinStats.change(s.net, s.prevIncome - s.prevSpending) : null,
-                      info: context.l10n.financeNetInfo,
-                    ),
-                    StatTile(
-                      label: context.l10n.financeSavingsRate,
-                      value: rate == null ? '—' : '${(rate * 100).round()}%',
-                      info: context.l10n.financeSavingsRateInfo,
-                    ),
-                  ],
-                ),
-              ),
+              BalanceHead(s: s, cmp: cmp),
               if (s.insights.isNotEmpty)
                 DashCard(
                   title: context.l10n.financeInsight,
