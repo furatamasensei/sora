@@ -1,4 +1,4 @@
-// The account's medicines on the Sorarin server (`/meds`; Sora's `obat` tool writes the same). Reads come from memory
+// The account's medicines on the Sorarin server (`/meds`; Sora's `meds` tool writes the same). Reads come from memory
 // (prefetched at sign-in), then the disk cache, then the network. Every load and change replans the dose reminders.
 import 'dart:async';
 import 'dart:convert';

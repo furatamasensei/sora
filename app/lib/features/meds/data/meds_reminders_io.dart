@@ -3,16 +3,16 @@ import 'dart:convert';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-import '../../../core/platform.dart';
 import '../../../core/prefs.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../finance/data/debt_reminders.dart' show textsNow;
+import '../../reminders/data/local_notifications.dart';
 import 'meds_reminders.dart';
 import 'medicine.dart';
 
 class MedsReminders {
   MedsReminders._();
-  static final _plugin = FlutterLocalNotificationsPlugin();
+  static final _plugin = localNotifications;
   static bool _ready = false;
 
   /// Runs a notification's action. The repository owns the save, so it is told which dose and what was asked.
@@ -80,11 +80,8 @@ class MedsReminders {
 
   static Future<bool> _init() async {
     if (_ready) return true;
-    if (!isAndroid) return false;
-    await _plugin.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
-      onDidReceiveNotificationResponse: _answer,
-    );
+    onNotificationResponse = _answer;
+    if (!await initLocalNotifications()) return false;
     // tapped while the app was closed: the dose is answered now, on the first load
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch != null && launch.didNotificationLaunchApp && launch.notificationResponse != null) {
