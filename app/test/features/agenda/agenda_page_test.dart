@@ -23,6 +23,7 @@ import 'package:sora/ui/voice/voice_ring.dart';
 import 'package:sora/features/auth/data/google_auth.dart';
 import 'package:sora/features/auth/data/profile.dart';
 import 'package:sora/features/calendar/data/calendar_repository.dart';
+import 'package:sora/features/meds/data/meds_repository.dart';
 import 'package:sora/features/todo/data/todo_item.dart';
 import 'package:sora/features/todo/data/todo_repository.dart';
 
@@ -136,6 +137,9 @@ class _FakeServer implements HttpClientAdapter {
     if (o.path == '/settings') {
       return _json(200, <String, Object?>{});
     }
+    if (o.path == '/meds') {
+      return _json(200, <String, Object?>{});
+    }
     return _json(404, {'error': 'not found'});
   }
 
@@ -213,6 +217,7 @@ Future<({
         RepositoryProvider<AgendaRepository>.value(value: agendaRepo),
         RepositoryProvider<TodoRepository>.value(value: todoRepo),
         RepositoryProvider<CalendarRepository>.value(value: calendarRepo),
+        RepositoryProvider<MedsRepository>.value(value: MedsRepository(api)),
       ],
       child: MaterialApp.router(
         routerConfig: router,
