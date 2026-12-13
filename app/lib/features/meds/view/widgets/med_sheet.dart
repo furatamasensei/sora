@@ -13,15 +13,36 @@ import '../../bloc/meds_cubit.dart';
 import '../../data/med_days.dart';
 import '../../data/medicine.dart';
 
-/// Opens the form that edits a medicine: only a form (the detail is read only, and Sora is how one is added).
-Future<void> openMedSheet(BuildContext context, MedsCubit cubit, {required Medicine medicine}) =>
-    showAdaptiveSheet<void>(context, builder: (_) => _MedSheet(cubit: cubit, medicine: medicine));
+/// Opens the form that adds a medicine (none given, starting on [day]) or edits one; the detail stays read only.
+Future<void> openMedSheet(BuildContext context, MedsCubit cubit, {Medicine? medicine, DateTime? day}) {
+  final start = day ?? DateTime.now();
+  final today = DateTime(start.year, start.month, start.day);
+  return showAdaptiveSheet<void>(
+    context,
+    builder: (_) => _MedSheet(
+      cubit: cubit,
+      isNew: medicine == null,
+      medicine:
+          medicine ??
+          Medicine(
+            id: 'm${DateTime.now().millisecondsSinceEpoch}',
+            name: '',
+            amount: 1,
+            unit: medUnits.first,
+            slots: const [],
+            start: today,
+            end: today.add(const Duration(days: 6)),
+          ),
+    ),
+  );
+}
 
 class _MedSheet extends StatefulWidget {
-  const _MedSheet({required this.cubit, required this.medicine});
+  const _MedSheet({required this.cubit, required this.medicine, required this.isNew});
 
   final MedsCubit cubit;
   final Medicine medicine;
+  final bool isNew;
 
   @override
   State<_MedSheet> createState() => _MedSheetState();
@@ -136,7 +157,7 @@ class _MedSheetState extends State<_MedSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(l10n.medsEdit, style: t.textTheme.titleLarge),
+                  Text(widget.isNew ? l10n.medsAdd : l10n.medsEdit, style: t.textTheme.titleLarge),
                   const SizedBox(height: 16),
                   LabeledField(
                     label: l10n.medsNameLabel,

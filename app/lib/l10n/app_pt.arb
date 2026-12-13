@@ -1157,6 +1157,7 @@
   "medsSnoozeAction": "Adiar 15 minutos",
   "medsChannel": "Lembretes de remédio",
   "medsChannelDescription": "Lembretes para tomar o remédio",
+  "medsAdd": "Adicionar remédio",
   "medsEdit": "Editar remédio",
   "medsNameLabel": "Nome",
   "medsAmountLabel": "Quantidade por dose",

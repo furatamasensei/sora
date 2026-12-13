@@ -5280,6 +5280,7 @@
   "@medsChannelDescription": {
     "description": "Android notification channel description for dose reminders"
   },
+  "medsAdd": "Add medicine",
   "medsEdit": "Edit medicine",
   "@medsEdit": {
     "description": "The medicine form's title and the button that opens it from the detail"

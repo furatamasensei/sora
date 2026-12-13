@@ -1157,6 +1157,7 @@
   "medsSnoozeAction": "15分後に",
   "medsChannel": "薬のリマインダー",
   "medsChannelDescription": "薬を飲む時間のお知らせ",
+  "medsAdd": "薬を追加",
   "medsEdit": "薬を編集",
   "medsNameLabel": "薬の名前",
   "medsAmountLabel": "1回分の量",

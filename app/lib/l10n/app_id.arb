@@ -1157,6 +1157,7 @@
   "medsSnoozeAction": "Tunda 15 menit",
   "medsChannel": "Pengingat obat",
   "medsChannelDescription": "Pengingat minum obat",
+  "medsAdd": "Tambah obat",
   "medsEdit": "Edit obat",
   "medsNameLabel": "Nama obat",
   "medsAmountLabel": "Jumlah sekali minum",

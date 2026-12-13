@@ -16,6 +16,7 @@ import '../bloc/meds_cubit.dart';
 import '../data/meds_repository.dart';
 import 'widgets/dose_tile.dart';
 import 'widgets/med_detail_sheet.dart';
+import 'widgets/med_sheet.dart';
 
 /// A one-shot note from the cubit, in the owner's language.
 String medsMessageText(BuildContext context, MedsMessage message) {
@@ -89,6 +90,11 @@ class _MedsPageState extends State<MedsPage> {
             busyOn: (day) => s.dosesFor(day).isNotEmpty,
             markOn: (day) => s.markOn(day, today),
             onRefresh: () => cubit.load(force: true),
+            fab: FloatingActionButton(
+              tooltip: context.l10n.medsAdd,
+              onPressed: () => openMedSheet(context, cubit, day: s.selectedDate),
+              child: const Icon(TablerIcons.plus),
+            ),
             actions: [
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
