@@ -27,7 +27,6 @@ class DayPlanner extends StatefulWidget {
     required this.emptyBody,
     required this.builder,
     this.actions = const [],
-    this.aboveGrid,
     this.fab,
     this.loading = false,
     this.busyOn,
@@ -59,8 +58,6 @@ class DayPlanner extends StatefulWidget {
   /// The page's own app bar actions, after Today.
   final List<Widget> actions;
 
-  /// What the page puts above the strip (the Agenda's quiet way to Integrasi).
-  final Widget? aboveGrid;
 
   final Widget? fab;
   final bool loading;
@@ -103,7 +100,6 @@ class _DayPlannerState extends State<DayPlanner> {
 
     final calendar = Column(
       children: [
-        if (widget.aboveGrid != null) widget.aboveGrid!,
         CalendarGrid(
           // a new first day lays the strip out afresh
           key: ValueKey(context.watch<WeekStartCubit>().state),

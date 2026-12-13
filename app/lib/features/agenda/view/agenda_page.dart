@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
@@ -109,7 +108,6 @@ class _AgendaView extends StatelessWidget {
           loading: s.status == LoadStatus.loading && s.events.isEmpty && s.todos.isEmpty,
           busyOn: s.busyOn,
           onRefresh: () => cubit.load(force: true),
-          aboveGrid: s.connected ? null : const _IntegrationsLink(),
           fab: FloatingActionButton(
             tooltip: l10n.agendaAdd,
             onPressed: () => openEventSheet(context, cubit, initialDate: s.selectedDate),
@@ -147,32 +145,6 @@ class _AgendaView extends StatelessWidget {
               toggleEvent: (e) => cubit.toggleEvent(e.id),
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-/// Where the connect banner used to be: a quiet way to the Integrasi page, never a request to connect Google.
-class _IntegrationsLink extends StatelessWidget {
-  const _IntegrationsLink();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: t.colorScheme.onSurfaceVariant,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            minimumSize: const Size(0, 32),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onPressed: () => context.push('/integrations'),
-          child: Text(context.l10n.integrationsTitle, style: t.textTheme.labelMedium),
         ),
       ),
     );

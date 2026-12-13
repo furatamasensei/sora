@@ -377,7 +377,7 @@ void main() {
     expect(env.server.agenda, isEmpty);
   });
 
-  testWidgets('no connect banner: a quiet Integrasi link, and no sync button while Calendar is not installed', (t) async {
+  testWidgets('no connect banner, no Plugin link and no sync button while Calendar is not installed', (t) async {
     final env = await _pumpAgenda(t, connected: false);
 
     expect(find.text('Pasang'), findsNothing);
@@ -385,9 +385,7 @@ void main() {
     expect(find.byTooltip('Sinkronkan Google Calendar'), findsNothing);
     expect(env.google.serverAuthCodeCalls, 0);
 
-    await t.tap(find.text('Plugin'));
-    await t.pumpAndSettle();
-    expect(find.text('Halaman Integrasi'), findsOneWidget, reason: 'the link opens the Integrasi page');
+    expect(find.text('Plugin'), findsNothing, reason: 'the owner asked for the small link above the strip to go');
     expect(env.server.calls, isNot(contains('POST /integrations/calendar/install')));
   });
 
