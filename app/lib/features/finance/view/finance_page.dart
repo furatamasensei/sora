@@ -690,9 +690,10 @@ class _Records extends StatelessWidget {
                           right: -3,
                           bottom: -3,
                           child: Container(
-                            width: 20,
-                            height: 20,
-                            padding: const EdgeInsets.all(1),
+                            width: 22,
+                            height: 22,
+                            // room around the ring, so it reads as Sora's orb and not as the badge's own border
+                            padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: t.cardTheme.color ?? t.colorScheme.surfaceContainerLow,
