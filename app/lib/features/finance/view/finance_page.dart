@@ -717,22 +717,30 @@ class _Records extends StatelessWidget {
                       ],
                     ),
                   ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (x.src == 'struk')
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Icon(TablerIcons.receipt, size: 14, color: t.colorScheme.onSurfaceVariant),
-                        ),
-                      Text(
-                        '${x.income ? '+' : '-'}${context.money(x.amount)}',
-                        style: t.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: x.income ? incomeColor(t.brightness) : null,
-                        ),
+                  // the card is narrower than the old full-width row: on a phone with large text the amount shrinks to
+                  // fit instead of pushing the title out
+                  trailing: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 132),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (x.src == 'struk')
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: Icon(TablerIcons.receipt, size: 14, color: t.colorScheme.onSurfaceVariant),
+                            ),
+                          Text(
+                            '${x.income ? '+' : '-'}${context.money(x.amount)}',
+                            style: t.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: x.income ? incomeColor(t.brightness) : null,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
