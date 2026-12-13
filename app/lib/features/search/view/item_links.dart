@@ -22,9 +22,11 @@ void openConversation(BuildContext context, String id) {
   context.go('/');
 }
 
-/// The Agenda page on [day], the event itself there.
+/// The Agenda page on [day], the event itself there. Agenda and Keuangan are sidebar workspaces (shell branches):
+/// pushing one over a page pushed from outside the shell (search, notifications) duplicates the shell's page keys
+/// and the navigator asserts, so these switch to the workspace instead.
 void openAgendaDay(BuildContext context, DateTime day) {
-  openPage(context, '/agenda', extra: DateTime(day.year, day.month, day.day));
+  context.go('/agenda', extra: DateTime(day.year, day.month, day.day));
 }
 
 /// The to-do list's page, with the task at [path] open beside it (a phone pushes the task's own page instead).
@@ -63,4 +65,4 @@ void openNote(BuildContext context, String id) {
 }
 
 /// Keuangan, where the record lives.
-void openFinance(BuildContext context) => unawaited(openPage(context, '/finance'));
+void openFinance(BuildContext context) => context.go('/finance');
