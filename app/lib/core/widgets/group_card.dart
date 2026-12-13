@@ -32,7 +32,7 @@ class GroupCard extends StatelessWidget {
               ),
             ),
           Material(
-            color: t.colorScheme.surfaceContainer,
+            color: t.colorScheme.surfaceContainerLow, // the cards' colour
             borderRadius: BorderRadius.circular(20),
             clipBehavior: Clip.antiAlias,
             child: Column(
