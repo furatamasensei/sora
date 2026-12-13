@@ -12,7 +12,7 @@ Every text the chat model reads becomes English: the system prompts (phone, desk
 
 **Language/Version**: Rust 2024 (server, laravel-rust 0.2), Dart 3 / Flutter (app), JavaScript (browser extension, MV3)
 
-**Primary Dependencies**: OpenRouter chat completions (default `anthropic/claude-haiku-5.5`), Gemini Live (voice, specs/034), no new dependency
+**Primary Dependencies**: OpenRouter chat completions (default `anthropic/claude-haiku-5.5`), no new dependency (Gemini Live voice is removed by spec 044, so its prompt and tools are not rewritten here)
 
 **Storage**: N/A for the rename itself; stored data (notes, to-dos, memories, sessions, automations) holds the owner's words and no tool names, so nothing migrates (research R4)
 

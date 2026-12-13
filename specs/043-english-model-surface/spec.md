@@ -76,7 +76,7 @@ Every tool Sora uses (lists, calendar, notes, finance, debts, places, web search
 - **FR-006**: A talk's title and the memories saved from it MUST be in the language the owner used in that talk.
 - **FR-007**: The server MUST accept device tools sent by an older app under their Indonesian names, so an older app keeps working.
 - **FR-008**: Every text a user reads in the app (buttons, labels, activity lines, errors shown) MUST stay localized as today; renaming a tool MUST NOT change what the owner sees.
-- **FR-009**: Fixed lines the server writes itself for the owner to read or hear (plan card prompts such as "check it, then confirm or cancel", plan results such as "plan done" or "step 2 failed", "plan cancelled") MUST be in the same language as Sora's reply in that talk, i.e. the language the owner last used, in all four languages (Indonesian, English, Japanese, Portuguese); only when that language cannot be told MUST they use the app's language. They MUST NOT fall back to English for a Japanese or Portuguese owner.
+- **FR-009**: Fixed lines the server writes itself for the owner to read or hear MUST be in the same language as Sora's reply in that talk, i.e. the talk's main language as decided by FR-004, in all four languages (Indonesian, English, Japanese, Portuguese); only when that language cannot be told MUST they use the app's language, and they MUST NOT fall back to English for a Japanese or Portuguese owner. This covers plan card prompts ("check it, then confirm or cancel"), plan results ("plan done", "step 2 failed", "plan cancelled") and the lines a scheduled automation posts when it cannot run ("subscription not active", "monthly quota used up", "ran out of time"), which follow the owner's app language because no talk precedes them.
 - **FR-010**: Behaviour other than language MUST NOT change: which tool is chosen for a request, confirmations, privacy rules and secret handling stay as they are.
 
 ### Key Entities
@@ -98,6 +98,8 @@ Every tool Sora uses (lists, calendar, notes, finance, debts, places, web search
 - **SC-006**: A plan confirmed, cancelled and failed in a Japanese talk, and again in a Portuguese talk, shows and speaks every fixed line in that talk's language.
 
 ## Assumptions
+
+- Voice mode's separate Gemini Live prompt and tool list are out of scope: spec 044 removes them, and web voice moves to the shared voice loop that uses the prompts rewritten here.
 
 - The server and the app are released together; older apps in the field send Indonesian device tool names until updated (covered by FR-007).
 - Tool names are lower snake case English (e.g. `lists`, `calendar`, `set_alarm`); the exact names are a planning decision.

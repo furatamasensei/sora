@@ -40,7 +40,7 @@
 - [ ] T011 [US1] Rewrite the time/location line and the summary heading in English, and replace `reply_language` text with the main-language rule (research.md R1, mixed messages) in `server/src/http/handlers/chat.rs`
 - [ ] T012 [P] [US1] Rewrite the web prompt in English in `server/src/services/agent.rs` (`system_prompt_chat`)
 - [ ] T013 [P] [US1] Rewrite the browser extension prompt in English in `server/src/http/handlers/browser.rs` (`system_prompt_browser`)
-- [ ] T014 [P] [US1] Rewrite the automation run prompt (if any Indonesian instruction) in English in `server/src/services/sorarin.rs` and its callers
+- [ ] T014 [US1] Rewrite the scheduled automation prompt in English in `server/src/services/agent.rs` (the "scheduled automation" block, ~line 1001) and update the tests that match its text in the same file
 - [ ] T015 [US1] Update prompt tests to the English text and add an SC-002 scan over every prompt above in `server/src/services/tools/prompt.rs`, `rich_ui.rs`, `server/src/http/handlers/chat.rs`
 - [ ] T016 [US1] Render the assembled phone prompt to a scratch file with a temporary test, run the paid probe (one sample first, then 20 messages × 2 app languages + SC-007 cases), record results in `specs/043-english-model-surface/quickstart.md` (results section); remove the temporary test
 
@@ -112,6 +112,7 @@
 - [ ] T053 [US2] Add plan card field `lang` (data-model.md, Plan card.lang) to the plan rules the model reads in `server/src/services/tools/google.rs` and the plan prompt
 - [ ] T054 [US2] Replace `tools::english()` with the card's `lang` falling back to the app `lang`; fixed plan lines in one id/en/ja/pt table in `server/src/services/agent.rs`, `server/src/services/tools/check.rs`, `server/src/services/tools/mod.rs`
 - [ ] T055 [US2] Tests: every plan line exists in id/en/ja/pt; a `ja` card yields Japanese lines; a card without `lang` yields the app language (replaces `plan_texts_follow_an_english_app`) in `server/src/services/agent.rs`
+- [ ] T055a [US2] Automation notices (`SUB_LINE`, `QUOTA_LINE`, `TIMEOUT_LINE`) in id/en/ja/pt chosen by the owner's app language, with a test per language, in `server/src/actions/automations.rs` (FR-009)
 
 **Checkpoint**: all three stories done.
 
@@ -121,12 +122,13 @@
 
 - [ ] T056 Run the SC-002 scan over every tool spec (`tools_for` output with all Google tools and a sample connector) and fix any Indonesian left in `server/src/services/agent.rs` tests
 - [ ] T057 `cargo check` once; affected `cargo test` (tools, prompt, chat, browser, agent, `web_chat_tests`) with `TEST_DATABASE_URL`; `flutter analyze` + affected `flutter test`; `node --test` in `extension/`
+- [ ] T057a Prove SC-005/FR-008: `git diff main -- app/lib/l10n` and `extension/_locales` are empty, and no user-visible string in changed Dart files changed (review the diff), in `app/lib/l10n/` and `extension/_locales/`
 - [ ] T058 Hot restart the phone app (no server deploy); record which checks wait for the owner's deploy decision (SC-004 end to end) in `specs/043-english-model-surface/quickstart.md`
 - [ ] T059 Commit per story on both branches (Conventional Commits); no push, no deploy
 
 ## Dependencies & Execution Order
 
-- Setup (T001–T002) → Foundational (T003–T005) → US1 (T006–T016) and US3 (T017–T050) can run side by side; US2 (T051–T055) after T017 (agent.rs renames) → Polish.
+- Setup (T001–T002) → Foundational (T003–T005) → US1 (T006–T016) and US3 (T017–T050) can run side by side; US2 (T051–T055a) after T017 (agent.rs renames) → Polish.
 - Inside US1: T006–T007 before T015; T011 before T016.
 - Inside US3: T017 first (dispatch names); T018–T034 in parallel; T035–T038 after them; app T039–T046 in parallel, then T047–T048; extension T049 → T050.
 
