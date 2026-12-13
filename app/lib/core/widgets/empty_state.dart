@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A page (or tab) with nothing in it: an icon, what is missing, and what to do about it.
+/// A page (or tab) with nothing in it: the icon in two soft rings, what is missing, and what to do about it.
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.icon, required this.title, required this.body});
   final IconData icon;
@@ -9,15 +9,34 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final c = t.colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 96, 32, 32),
+      padding: const EdgeInsets.fromLTRB(32, 72, 32, 32),
       child: Column(
         children: [
-          Icon(icon, size: 56, color: t.colorScheme.outline),
-          const SizedBox(height: 16),
-          Text(title, style: t.textTheme.titleMedium, textAlign: TextAlign.center),
+          Container(
+            width: 112,
+            height: 112,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.surfaceContainer),
+            alignment: Alignment.center,
+            child: Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: c.surfaceContainerHighest),
+              child: Icon(icon, size: 32, color: c.primary),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(title, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600), textAlign: TextAlign.center),
           const SizedBox(height: 8),
-          Text(body, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 300),
+            child: Text(
+              body,
+              style: t.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant, height: 1.45),
+              textAlign: TextAlign.center,
+            ),
+          ),
         ],
       ),
     );
