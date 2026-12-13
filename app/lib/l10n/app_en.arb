@@ -2015,7 +2015,8 @@
   "@financeDebtsTotalOwe": {
     "description": "Debts tab total: what the owner owes others"
   },
-  "financeDebtsEmpty": "No debts yet. Add one with +, or tell Sora: \"note that Budi borrowed 500k\".",
+  "financeDebtsEmptyTitle": "No debts yet",
+  "financeDebtsEmpty": "Add one with +, or tell Sora: \"note that Budi borrowed 500k\".",
   "@financeDebtsEmpty": {
     "description": "Empty state of the debts tab"
   },

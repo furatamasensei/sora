@@ -1,7 +1,9 @@
 // The Hutang Piutang tab: what others owe the owner and what the owner owes, then each open debt (late ones
 // first), then the settled ones. Tapping a debt opens it (payments, settle, edit, delete).
 import 'package:material_ui/material_ui.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import '../../../../core/widgets/empty_state.dart';
 import '../../../../l10n/l10n.dart';
 import '../../bloc/finance_cubit.dart';
 import '../../data/debt.dart';
@@ -32,29 +34,20 @@ class DebtsTab extends StatelessWidget {
     final rows = <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
-            children: [
-              Expanded(
-                child: _Total(label: context.l10n.financeDebtsTotalOwed, value: total('piutang')),
-              ),
-              Expanded(
-                child: _Total(label: context.l10n.financeDebtsTotalOwe, value: total('hutang')),
-              ),
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            _Total(label: context.l10n.financeDebtsTotalOwed, value: total('piutang')),
+            _Total(label: context.l10n.financeDebtsTotalOwe, value: total('hutang')),
+          ],
         ),
       ),
       if (debts.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            context.l10n.financeDebtsEmpty,
-            textAlign: TextAlign.center,
-            style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-          ),
+        EmptyState(
+          icon: TablerIcons.users,
+          title: context.l10n.financeDebtsEmptyTitle,
+          body: context.l10n.financeDebtsEmpty,
         ),
       for (final e in open) _DebtRow(id: e.key, d: e.value, today: today, cubit: cubit),
       if (settled.isNotEmpty)
