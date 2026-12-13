@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:intl/intl.dart';
 import 'package:dio/dio.dart' show CancelToken, DioException;
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/core/platform.dart';
@@ -233,6 +234,7 @@ class ServerChat implements ChatTransport {
     'history': _history.sublist(_summarized),
     if (_summary.isNotEmpty) 'summary': _summary,
     'tz': DateTime.now().timeZoneOffset.inSeconds, // seconds east of UTC, as the server's clock math takes it
+    'lang': Intl.getCurrentLocale(), // the server's own fixed lines (plan cards) follow the app's language
     // the server picks Sora's prompt by where she runs
     'surface': isAndroid ? 'phone' : (isDesktop ? 'desktop' : 'web'),
     if (_devices.specs.isNotEmpty) 'device_tools': _devices.specs,
