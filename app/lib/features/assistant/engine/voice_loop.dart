@@ -199,7 +199,30 @@ String fixWakeMishear(String text, {String wake = wakeWord}) {
   return out;
 }
 
-/// "stop", "udah", "gak jadi"…: a short utterance whose only point is to stop the assistant.
+/// English and Portuguese stop phrases, their words in order with others between ("shut the fuck up").
+const _stopPhrases = [
+  ['shut', 'up'],
+  ['be', 'quiet'],
+  ['never', 'mind'],
+  ['enough'],
+  ['cala', 'boca'],
+  ['chega'],
+  ['pare'],
+  ['para', 'de', 'falar'],
+];
+
+/// Japanese stop phrases ("やめて", "もういい", "黙って"…).
+const _stopJa = ['やめて', '止めて', 'とめて', 'ストップ', 'もういい', '黙って', 'だまって', '静かに', 'しずかに', 'うるさい'];
+
+bool _inOrder(List<String> words, List<String> phrase) {
+  var i = 0;
+  for (final w in words) {
+    if (i < phrase.length && w == phrase[i]) i++;
+  }
+  return i == phrase.length;
+}
+
+/// "stop", "udah", "gak jadi", "shut up", "やめて"…: a short utterance whose only point is to stop the assistant.
 bool isStop(String text) {
   final words = _cleanWords(text);
   const stop = [
@@ -215,8 +238,12 @@ bool isStop(String text) {
   final pairs = [
     for (var i = 0; i + 1 < words.length; i++) (words[i], words[i + 1]),
   ];
+  // Japanese has no spaces: the whole short utterance is one "word", matched by its stop phrase inside it
+  final joined = words.join();
+  if (joined.length <= 12 && _stopJa.any(joined.contains)) return true;
   return words.length <= 4 &&
       (words.any(stop.contains) ||
+          _stopPhrases.any((p) => _inOrder(words, p)) ||
           pairs.any(
             (p) =>
                 p.$2 == 'jadi' &&

@@ -90,6 +90,16 @@ void main() {
         'nggak jadi',
         'cukup, Sora',
         'berhenti',
+        'Shut the fuck up.',
+        'shut up',
+        'Be quiet, Sora',
+        'never mind',
+        "That's enough.",
+        'やめて',
+        'もういいよ',
+        '黙って！',
+        'Chega!',
+        'cala a boca',
       ]) {
         expect(isStop(t), isTrue, reason: t);
       }
@@ -98,6 +108,10 @@ void main() {
         'jadi gimana cuacanya',
         'ini apa?',
         'stop kontak di dekat sini ada di mana ya',
+        'is that enough water for two people',
+        'そら日本語は難しいです',
+        'やめてほしいことを教えて、それから明日の天気も調べて',
+        'para quando é a reunião?',
       ]) {
         expect(isStop(t), isFalse, reason: t);
       }
