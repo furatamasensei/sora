@@ -32,6 +32,7 @@ class ChatMessage {
     this.saved = '',
     this.rating = '',
     this.attachment,
+    this.imageId,
     this.memories = const [],
   });
 
@@ -52,6 +53,9 @@ class ChatMessage {
 
   /// The photo or file the user sent with this message (shown in the bubble; not kept in stored conversations).
   final Attachment? attachment;
+
+  /// A photo the user sent in a reopened conversation: its stored id, the bytes fetched with [ChatCubit.image].
+  final String? imageId;
 
   /// Facts Sora kept about the owner during this reply (the server's `memory` events), shown beside it.
   final List<String> memories;
@@ -74,6 +78,7 @@ class ChatMessage {
         saved: saved ?? this.saved,
         rating: rating ?? this.rating,
         attachment: attachment,
+        imageId: imageId,
         memories: memories ?? this.memories,
       );
 }
@@ -157,6 +162,7 @@ class ChatCubit extends Cubit<ChatState> {
   void speak(String text) => _bridge.speak(text);
   void newChat() => _bridge.newSession();
   void open(String id) => _bridge.open(id);
+  Future<Uint8List?> image(String id) => _bridge.image(id);
 
   /// Thumbs up/down on a reply: shown at once, sent to the team with the exchange in its stored form. False = not
   /// sent (the choice stays shown, the page tells the user).
@@ -197,6 +203,7 @@ class ChatCubit extends Cubit<ChatState> {
                   fromUser: t['role'] == 'user',
                   text: '${t['text'] ?? ''}',
                   saved: '${t['text'] ?? ''}',
+                  imageId: t['image'] is String ? t['image'] as String : null,
                 ),
             ],
           ),

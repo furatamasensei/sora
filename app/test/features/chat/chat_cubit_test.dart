@@ -37,6 +37,8 @@ class FakeBridge implements ChatBridge {
   void newSession() => calls.add('new');
   @override
   void open(String id) => calls.add('open:$id');
+  @override
+  Future<Uint8List?> image(String id) async => id == 'ph1' ? Uint8List.fromList([9]) : null;
 }
 
 ChatEvent ev(String kind, {String session = 's1', int id = 0, String text = '', String turns = ''}) =>
@@ -189,6 +191,13 @@ void main() {
     await flush();
     expect(cubit.state.messages, isEmpty);
     expect(bridge.calls.last, 'new');
+  });
+
+  test('a reopened conversation keeps the photo the user sent, by its id', () async {
+    events.add(ev('session', session: 'old', turns: '[{"role":"user","text":"sudah","image":"ph1"},{"role":"assistant","text":"Oke."}]'));
+    await flush();
+    expect(cubit.state.messages.map((m) => m.imageId), ['ph1', null]);
+    expect(await cubit.image('ph1'), [9]);
   });
 
   test('a rating sends the stored form of the exchange, never the secret shown on screen', () async {

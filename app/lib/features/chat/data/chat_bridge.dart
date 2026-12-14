@@ -17,4 +17,7 @@ abstract class ChatBridge {
   void speak(String text);
   void newSession();
   void open(String id);
+
+  /// A photo stored with a past turn (its `/attachments` id); null when it cannot be read.
+  Future<Uint8List?> image(String id);
 }

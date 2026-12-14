@@ -7,6 +7,7 @@ import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/features/assistant/engine/device_tools.dart';
+import 'package:sora/features/chat/data/chat_bridge.dart';
 import 'package:sora/features/chat/data/chat_event.dart';
 import 'package:sora/features/chat/data/chat_transport_server.dart';
 
@@ -39,8 +40,21 @@ class SseServer implements HttpClientAdapter {
     Stream<List<int>>? input,
     Future<void>? cancel,
   ) async {
-    final text = input == null ? '' : await utf8.decodeStream(input);
     paths.add(o.path);
+    if (o.method == 'POST' && o.path == '/attachments') {
+      await input?.drain<void>();
+      return ResponseBody.fromString(
+        jsonEncode({'id': 'ph1'}),
+        201,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    if (o.method == 'GET' && o.path == '/attachments/ph1') {
+      return ResponseBody.fromBytes([7, 8], 200, headers: {Headers.contentTypeHeader: ['image/jpeg']});
+    }
+    final text = input == null ? '' : await utf8.decodeStream(input);
     if (text.isNotEmpty) seen.add(jsonDecode(text));
     if (o.method == 'POST' && o.path == '/chat/compact') {
       return ResponseBody.fromString(
@@ -357,6 +371,28 @@ void main() {
     final session = opened.events.firstWhere((e) => e.kind == 'session');
     opened.open(id);
     expect((await session).turns, contains('halo'));
+  });
+
+  test('a photo sent with a turn is stored by its attachment id and comes back when the talk opens', () async {
+    final server = SseServer('data: {"kind":"done","id":1,"text":"Sudah diminum."}\n\n', sessions: {});
+    final chat = ServerChat(api: clientFor(server));
+    final ended = chat.events.firstWhere((e) => e.kind == 'done');
+    chat.send('sudah', attachment: Attachment(name: 'obat.jpg', mime: 'image/jpeg', bytes: Uint8List.fromList([1, 2])));
+    await ended;
+
+    final id = await _savedId(server);
+    final save = server.seen.whereType<Map>().lastWhere((b) => b.containsKey(id));
+    final turns = (save[id] as Map)['turns'] as List;
+    expect(turns.first, {'role': 'user', 'text': 'sudah', 'image': 'ph1'});
+    expect(turns.last, {'role': 'assistant', 'text': 'Sudah diminum.'}, reason: 'only the user turn carries the photo');
+    final asked = server.seen.whereType<Map>().firstWhere((b) => b['text'] == 'sudah');
+    expect(asked['image'], isNotNull, reason: 'the model still sees the photo itself');
+
+    final opened = ServerChat(api: clientFor(SseServer(const <String>[], sessions: {id: save[id]})));
+    final session = opened.events.firstWhere((e) => e.kind == 'session');
+    opened.open(id);
+    expect((jsonDecode((await session).turns) as List).first['image'], 'ph1');
+    expect(await opened.image('ph1'), [7, 8]);
   });
 
   test('a talk is compacted past the point, the summary counted as sent', () {
