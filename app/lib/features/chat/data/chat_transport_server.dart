@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
 import 'package:dio/dio.dart' show CancelToken, DioException;
@@ -51,6 +52,10 @@ class ServerChat implements ChatTransport {
 
   /// What this device has said and heard, so the server turn knows the conversation: the server keeps no turn state.
   final _history = <Map<String, String>>[];
+
+  /// The photo the user sent with a turn: [_history] index → its `/attachments` id, stored with the talk (the
+  /// model's history carries words only).
+  final _images = <int, String>{};
 
   /// A long talk's compaction: the summary of its first [_summarized] turns, sent in their place (the full
   /// transcript stays in [_history] for the owner and `/sessions`).
@@ -131,14 +136,38 @@ class ServerChat implements ChatTransport {
       final b64 = base64Encode(attachment.bytes);
       if (b64.length <= maxChatImageBase64) image = b64;
     }
+    // stored for the talk's next opening, uploaded while the model reads it
+    final upload = attachment != null && attachment.isImage ? _upload(attachment) : null;
     final id = ++_id;
     _emit(ChatEvent(kind: 'user', session: _session, id: id, text: words, turns: ''));
     _reply = ++_id;
     _emit(ChatEvent(kind: 'start', session: _session, id: _reply, text: '', turns: ''));
-    unawaited(_turn(words, image: image));
+    unawaited(_turn(words, image: image, upload: upload));
   }
 
-  Future<void> _turn(String text, {String? image}) async {
+  /// The photo's `/attachments` id; null when it could not be stored (the talk is saved without it).
+  Future<String?> _upload(Attachment a) async {
+    final api = _api;
+    if (api == null) return null;
+    final r = await api.upload('/attachments', a.bytes, mime: a.mime, name: a.name);
+    final id = r.ok && r.data is Map ? (r.data as Map)['id'] : null;
+    return id is String ? id : null;
+  }
+
+  final _photos = <String, Future<Uint8List?>>{};
+
+  @override
+  Future<Uint8List?> image(String id) {
+    final api = _api;
+    if (api == null) return Future.value();
+    // fetched once per run (a stored photo never changes under its id); a failed fetch is tried again next time
+    return _photos[id] ??= api.download('/attachments/$id').then((r) {
+      if (r.$2 == null) _photos.remove(id);
+      return r.$2;
+    });
+  }
+
+  Future<void> _turn(String text, {String? image, Future<String?>? upload}) async {
     final out = <ChatEvent>[];
     var answered = '';
     final cancel = _cancel = CancelToken();
@@ -205,6 +234,8 @@ class ServerChat implements ChatTransport {
         }
         // a stopped reply is not part of the talk the model sees next
         if (answered.isNotEmpty && !cancel.isCancelled) {
+          final photo = await upload;
+          if (photo != null) _images[_history.length] = photo;
           _history
             ..add({'role': 'user', 'content': text})
             ..add({'role': 'assistant', 'content': answered});
@@ -254,7 +285,9 @@ class ServerChat implements ChatTransport {
         'updated': _now(),
         'device': platformName,
         if (_title.isNotEmpty) 'title': _title,
-        'turns': [for (final m in _history) {'role': m['role'], 'text': m['content']}],
+        'turns': [
+          for (final (i, m) in _history.indexed) {'role': m['role'], 'text': m['content'], 'image': ?_images[i]},
+        ],
         if (_summary.isNotEmpty) ...{'summary': _summary, 'summarized': _summarized},
       },
     })).ok;
@@ -396,6 +429,7 @@ class ServerChat implements ChatTransport {
   @override
   void newSession() {
     _history.clear();
+    _images.clear();
     _summary = '';
     _summarized = 0;
     _session = _newSessionId();
@@ -421,12 +455,13 @@ class ServerChat implements ChatTransport {
     _started = (talk['started'] as num?)?.toInt() ?? _now();
     _stored = true;
     _title = '${talk['title'] ?? ''}';
+    final kept = [for (final t in turns) if (t['role'] == 'user' || t['role'] == 'assistant') t];
     _history
       ..clear()
-      ..addAll([
-        for (final t in turns)
-          if (t['role'] == 'user' || t['role'] == 'assistant') {'role': '${t['role']}', 'content': '${t['text'] ?? ''}'},
-      ]);
+      ..addAll([for (final t in kept) {'role': '${t['role']}', 'content': '${t['text'] ?? ''}'}]);
+    _images
+      ..clear()
+      ..addAll({for (final (i, t) in kept.indexed) if (t['image'] is String) i: t['image'] as String});
     _summary = '${talk['summary'] ?? ''}';
     _summarized = _summary.isEmpty ? 0 : ((talk['summarized'] as num?)?.toInt() ?? 0).clamp(0, _history.length);
     _emit(ChatEvent(kind: 'session', session: id, id: 0, text: '', turns: jsonEncode(turns)));

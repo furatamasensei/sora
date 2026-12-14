@@ -355,7 +355,9 @@ class _Row extends StatelessWidget {
                             child: Image.memory(a.bytes, height: 180, fit: BoxFit.cover, cacheHeight: 540),
                           )
                         : _FileChip(a),
-                  ),
+                  )
+                else if (m.imageId case final id?)
+                  Padding(padding: const EdgeInsets.only(top: 6), child: _StoredPhoto(id)),
                 Container(
                   margin: const EdgeInsets.only(top: 20, bottom: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -609,6 +611,25 @@ class _SmoothRevealState extends State<_SmoothReveal> with SingleTickerProviderS
       ),
     );
   }
+}
+
+/// A photo the user sent in a reopened conversation, fetched by its stored id (nothing when it cannot be read).
+class _StoredPhoto extends StatelessWidget {
+  const _StoredPhoto(this.id);
+  final String id;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
+    future: context.read<ChatCubit>().image(id),
+    builder: (context, snap) => ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: switch (snap) {
+        AsyncSnapshot(:final data?) => Image.memory(data, height: 180, fit: BoxFit.cover, cacheHeight: 540),
+        AsyncSnapshot(connectionState: ConnectionState.done) => const SizedBox.shrink(),
+        _ => ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHigh, child: const SizedBox(width: 135, height: 180)),
+      },
+    ),
+  );
 }
 
 /// A file attachment: its kind's icon and name.
