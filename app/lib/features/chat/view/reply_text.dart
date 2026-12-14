@@ -1,10 +1,11 @@
 // Sora's replies are light markdown (paragraphs, lists, bold, inline code, links): drawn as rich text, parsed once per
 // text change (a streaming reply re-parses only itself). A ```openui block under the text is drawn as UI, and a
-// ```plan / ```file block as its card.
+// ```plan / ```file / ```events block as its card.
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 
 import '../openui/openui_view.dart';
+import 'widgets/events_card.dart';
 
 /// The reply's text, and its ```openui block (null = none; an unclosed one is still streaming).
 (String, String?) splitUi(String t) {
@@ -18,10 +19,10 @@ import '../openui/openui_view.dart';
 
 /// The reply's text and every block under it. A plan or file block without its closing fence is still arriving:
 /// it is left out until it is complete (the UI block keeps its streaming source, as before).
-({String text, String? ui, String? plan, String? file}) splitReply(String t) {
+({String text, String? ui, String? plan, String? file, String? events}) splitReply(String t) {
   var text = t;
-  String? plan, file;
-  for (final name in const ['plan', 'file']) {
+  String? plan, file, events;
+  for (final name in const ['plan', 'file', 'events']) {
     final tag = '```$name';
     final i = text.indexOf(tag);
     if (i < 0) continue;
@@ -30,15 +31,18 @@ import '../openui/openui_view.dart';
     text = j < 0 ? text.substring(0, i) : text.substring(0, i) + after.substring(j + 3);
     if (j < 0) continue;
     final body = after.substring(0, j);
-    if (name == 'plan') {
-      plan = body;
-    } else {
-      file = body;
+    switch (name) {
+      case 'plan':
+        plan = body;
+      case 'file':
+        file = body;
+      default:
+        events = body;
     }
   }
   final (plain, ui) = splitUi(text);
   // the blocks sit after the prose: the blank lines before them are not part of the text
-  return (text: plain.trimRight(), ui: ui, plan: plan, file: file);
+  return (text: plain.trimRight(), ui: ui, plan: plan, file: file, events: events);
 }
 
 class ReplyText extends StatefulWidget {
@@ -108,6 +112,7 @@ class _ReplyTextState extends State<ReplyText> {
             streaming: !widget.text.substring(widget.text.indexOf('```openui') + 9).contains('```'),
           ),
         if (planCard != null) KeyedSubtree(key: ValueKey('plan-$plan'), child: planCard),
+        if (_split.events case final events?) EventsCard(events, key: ValueKey('events-$events')),
         if (fileCard != null) KeyedSubtree(key: ValueKey('file-$file'), child: fileCard),
       ],
     );

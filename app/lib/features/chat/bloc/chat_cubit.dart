@@ -164,6 +164,8 @@ class ChatCubit extends Cubit<ChatState> {
   void open(String id) => _bridge.open(id);
   Future<Uint8List?> image(String id) => _bridge.image(id);
 
+  Future<String?> linkTitle(String url) => _bridge.linkTitle(url);
+
   /// Thumbs up/down on a reply: shown at once, sent to the team with the exchange in its stored form. False = not
   /// sent (the choice stays shown, the page tells the user).
   Future<bool> rate(ChatMessage reply, String rating) async {

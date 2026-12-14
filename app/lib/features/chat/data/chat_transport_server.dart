@@ -155,6 +155,7 @@ class ServerChat implements ChatTransport {
   }
 
   final _photos = <String, Future<Uint8List?>>{};
+  final _titles = <String, Future<String?>>{};
 
   @override
   Future<Uint8List?> image(String id) {
@@ -164,6 +165,22 @@ class ServerChat implements ChatTransport {
     return _photos[id] ??= api.download('/attachments/$id').then((r) {
       if (r.$2 == null) _photos.remove(id);
       return r.$2;
+    });
+  }
+
+  @override
+  Future<String?> linkTitle(String url) {
+    final api = _api;
+    if (api == null) return Future.value();
+    // once per run, like the photos; a failed read is tried again next time
+    return _titles[url] ??= api.send('POST', '/integrations/links/title', body: {'url': url}).then((r) {
+      final data = r.data;
+      final title = r.status == 200 && data is Map ? data['title'] as String? : null;
+      if (title == null) _titles.remove(url);
+      return title;
+    }, onError: (_) {
+      _titles.remove(url);
+      return null;
     });
   }
 

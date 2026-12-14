@@ -1028,6 +1028,7 @@
   "todoNotificationChannelDescription": "タスクの期限をお知らせします",
   "todoNotificationBody": "期限 {due}",
   "listRetry": "再試行",
+  "chatEventsMore": "さらに表示（{count}）",
   "listMore": "さらに表示",
   "authDeleteAccount": "アカウントを削除",
   "authDeleteAccountTitle": "アカウントを削除しますか？",

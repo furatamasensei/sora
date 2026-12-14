@@ -1028,6 +1028,7 @@
   "todoNotificationChannelDescription": "Quando uma tarefa vence",
   "todoNotificationBody": "Vence {due}",
   "listRetry": "Tentar de novo",
+  "chatEventsMore": "Ver mais ({count})",
   "listMore": "Mostrar mais",
   "authDeleteAccount": "Excluir conta",
   "authDeleteAccountTitle": "Excluir sua conta?",
