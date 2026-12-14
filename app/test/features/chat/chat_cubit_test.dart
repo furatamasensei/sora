@@ -39,6 +39,9 @@ class FakeBridge implements ChatBridge {
   void open(String id) => calls.add('open:$id');
   @override
   Future<Uint8List?> image(String id) async => id == 'ph1' ? Uint8List.fromList([9]) : null;
+
+  @override
+  Future<String?> linkTitle(String url) async => null;
 }
 
 ChatEvent ev(String kind, {String session = 's1', int id = 0, String text = '', String turns = ''}) =>

@@ -1028,6 +1028,7 @@
   "todoNotificationChannelDescription": "Saat tugas jatuh tempo",
   "todoNotificationBody": "Jatuh tempo {due}",
   "listRetry": "Coba lagi",
+  "chatEventsMore": "Lihat lainnya ({count})",
   "listMore": "Tampilkan lagi",
   "authDeleteAccount": "Hapus akun",
   "authDeleteAccountTitle": "Hapus akunmu?",

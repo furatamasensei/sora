@@ -20,4 +20,7 @@ abstract class ChatBridge {
 
   /// A photo stored with a past turn (its `/attachments` id); null when it cannot be read.
   Future<Uint8List?> image(String id);
+
+  /// The title of a pasted Google Sheets/Docs/Slides link, read with the owner's grant; null when unknown.
+  Future<String?> linkTitle(String url);
 }

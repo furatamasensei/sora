@@ -35,6 +35,7 @@ import 'reply_text.dart';
 import 'slash_commands.dart';
 import 'widgets/file_card.dart';
 import 'widgets/picture_coming.dart';
+import 'widgets/link_chip.dart';
 import 'widgets/plan_card.dart';
 
 const _chatColumnMaxWidth = 760.0;
@@ -362,10 +363,16 @@ class _Row extends StatelessWidget {
                   margin: const EdgeInsets.only(top: 20, bottom: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   decoration: BoxDecoration(color: t.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(20)),
-                  child: SelectableText(
-                    // a plan's answer is a marker with core's results after it: shown as its two words only
-                    _bubbleText(context, m.text),
-                    style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onPrimaryContainer),
+                  child: SelectionArea(
+                    child: Text.rich(
+                      // a plan's answer is a marker with core's results after it: shown as its two words only; a
+                      // pasted link is a chip with its title
+                      linkedText(
+                        _bubbleText(context, m.text),
+                        t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onPrimaryContainer),
+                        context.read<ChatCubit>().linkTitle,
+                      ),
+                    ),
                   ),
                 ),
               ],
