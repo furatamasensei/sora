@@ -1086,7 +1086,7 @@ class _ComposerState extends State<_Composer> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
         child: Align(
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
