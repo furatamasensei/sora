@@ -2,7 +2,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/week_start_cubit.dart';
-import '../../../../core/layout/window_size.dart';
 import '../../../../core/widgets/edge_fade.dart';
 import '../../../../core/widgets/readable.dart';
 import '../../../../l10n/l10n.dart';
@@ -95,8 +94,6 @@ class _DayPlannerState extends State<DayPlanner> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final today = _today;
-    // a computer's window shows the week beside the day, a phone stacks them
-    final expanded = WindowSize.of(context) == WindowSize.expanded;
 
     final calendar = Column(
       children: [
@@ -180,25 +177,15 @@ class _DayPlannerState extends State<DayPlanner> {
                       itemCount: items.length + 1,
                       itemBuilder: (context, i) => i == 0 ? header(day) : items[i - 1],
                     );
-                    return widget.onRefresh == null
+                    final content = widget.onRefresh == null
                         ? list
                         : RefreshIndicator(onRefresh: widget.onRefresh!, child: list);
+                    return Readable(child: content);
                   },
                 );
-                return expanded
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(width: 400, child: Column(children: [calendar])),
-                          const VerticalDivider(width: 1),
-                          Expanded(child: days),
-                        ],
-                      )
-                    : Readable(
-                        child: Column(
-                          children: [calendar, const Divider(height: 1), Expanded(child: days)],
-                        ),
-                      );
+                return Column(
+                  children: [calendar, const Divider(height: 1), Expanded(child: days)],
+                );
               },
             ),
     );

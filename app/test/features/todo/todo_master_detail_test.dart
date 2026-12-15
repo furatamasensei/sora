@@ -61,26 +61,16 @@ Future<void> _open(WidgetTester t, {required Size size, double textScale = 1}) a
 }
 
 void main() {
-  testWidgets('a wide window shows the picked task beside its list, without a new route', (t) async {
+  testWidgets('a wide window pushes the task as a page too', (t) async {
     await _open(t, size: const Size(1280, 800));
-    expect(find.text('Pilih tugas untuk melihatnya di sini'), findsOneWidget);
     expect(find.byType(TodoTaskPage), findsNothing);
 
     await t.tap(find.text('susu'));
     await t.pumpAndSettle();
 
-    expect(find.byType(TodoListPage), findsOneWidget, reason: 'still the same route');
     expect(find.byType(TodoTaskPage), findsOneWidget);
-    expect(find.text('Pilih tugas untuk melihatnya di sini'), findsNothing);
-    final list = t.getRect(find.byType(TodoListCard));
-    final detail = t.getRect(find.byType(TodoTaskPage));
-    expect(detail.left, greaterThanOrEqualTo(list.right), reason: 'beside, not over');
-    expect(list.width, lessThan(detail.width), reason: 'the list is the narrower, about 40%');
-
-    await t.tap(find.text('telur'));
-    await t.pumpAndSettle();
-    expect(find.byType(TodoTaskPage), findsOneWidget, reason: 'the detail follows the selection');
-    expect(find.text('pakai aplikasi'), findsNothing);
+    expect(find.byType(TodoListCard), findsNothing, reason: 'a page of its own covers the list');
+    expect(find.text('pakai aplikasi'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

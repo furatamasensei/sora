@@ -429,12 +429,12 @@ void main() {
     expect((env.server.agenda['ev1'] as Map)['done'], isTrue);
   });
 
-  testWidgets('a computer window puts the week beside the day, with no overflow', (t) async {
+  testWidgets('a computer window stacks the week above the day, with no overflow', (t) async {
     await _pumpAgenda(t, size: const Size(1280, 800));
 
     final grid = t.getRect(find.byType(CalendarGrid));
     final day = t.getRect(find.text('Selasa, 1 Des 2026'));
-    expect(day.left, greaterThan(grid.right), reason: 'side by side on a wide window');
+    expect(day.top, greaterThan(grid.bottom), reason: 'stacked, not split');
     expect(t.takeException(), isNull);
   });
 

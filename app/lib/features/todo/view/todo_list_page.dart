@@ -4,13 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/widgets/dialogs.dart';
-import '../../../core/layout/window_size.dart';
 import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/todo_list_cubit.dart';
 import '../bloc/todo_lists_cubit.dart';
 import '../data/todo_item.dart';
-import 'todo_task_page.dart';
+import 'widgets/breadcrumb.dart';
 import 'widgets/todo_list_card.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
 
@@ -30,19 +29,9 @@ typedef TodoListPageArgs = ({
 });
 
 /// One list as a page, like a task's: its header, then the very rows the card shows when open (the same widget).
-/// On a wide window the picked task opens beside the list instead of as a page of its own.
-class TodoListPage extends StatefulWidget {
+class TodoListPage extends StatelessWidget {
   const TodoListPage({super.key, required this.args});
   final TodoListPageArgs args;
-
-  @override
-  State<TodoListPage> createState() => _TodoListPageState();
-}
-
-class _TodoListPageState extends State<TodoListPage> {
-  TodoTaskArgs? _selected;
-
-  TodoListPageArgs get args => widget.args;
 
   Future<void> _delete(BuildContext context) async {
     final l10n = context.l10n;
@@ -86,36 +75,17 @@ class _TodoListPageState extends State<TodoListPage> {
   );
 
   @override
-  Widget build(BuildContext context) {
-    final wide = WindowSize.of(context) == WindowSize.expanded;
-    final sel = _selected;
-    return Scaffold(
-      appBar: FadeAppBar(
-        actions: [
-          IconButton(tooltip: context.l10n.todoDeleteList, icon: const Icon(TablerIcons.trash), onPressed: () => _delete(context)),
-        ],
+  Widget build(BuildContext context) => Scaffold(
+    appBar: FadeAppBar(
+      title: Breadcrumb(
+        segments: [context.l10n.todoTitle, args.name],
+        onTap: (_) => context.go('/todo'),
       ),
-      body: wide
-          ? TaskOpener(
-              open: (a) => setState(() => _selected = a),
-              child: Row(
-                children: [
-                  Expanded(flex: 2, child: _list()),
-                  const VerticalDivider(width: 1),
-                  Expanded(
-                    flex: 3,
-                    child: sel == null
-                        ? Center(child: Text(context.l10n.todoSelectTask, style: Theme.of(context).textTheme.bodyMedium))
-                        : TodoTaskPage(
-                            key: ValueKey(sel.path.join('/')),
-                            args: sel,
-                            onClose: () => setState(() => _selected = null),
-                          ),
-                  ),
-                ],
-              ),
-            )
-          : _list(),
-    );
-  }
+      actions: [
+        IconButton(tooltip: context.l10n.todoDeleteList, icon: const Icon(TablerIcons.trash), onPressed: () => _delete(context)),
+      ],
+    ),
+    // the card's own actions read/list the overview cubit from context
+    body: BlocProvider.value(value: args.lists, child: _list()),
+  );
 }

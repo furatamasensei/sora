@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../app/app_cubit.dart';
+import '../../../../app/theme.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../subscription/view/plan_avatar.dart';
 import '../../../chat/bloc/chat_cubit.dart';
@@ -47,7 +48,7 @@ class HomeDrawer extends StatelessWidget {
     final profile = context.select((AppCubit c) => c.state.profile);
     // the drawer package draws on Flutter's own Material; ink here needs material_ui's
     return Material(
-      type: MaterialType.transparency,
+      color: t.colorScheme.surfaceContainerLow,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
@@ -90,29 +91,31 @@ class HomeDrawer extends StatelessWidget {
                   context.read<ChatCubit>().newChat();
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               // the pages and the stored conversations share one lazy list: a long history scrolls a page at a time
               Expanded(
-                child: SessionList(
-                  drawer: controller,
-                  leading: [
-                    for (final (icon, title, path) in pages)
-                      DrawerTile(icon: icon, title: title, selected: _at(path), onTap: () => _go(context, path)),
-                    PaidRow(
-                      icon: TablerIcons.plug,
-                      title: context.l10n.integrationsTitle,
-                      path: '/integrations',
-                      selected: _at('/integrations'),
-                      open: (path) => _go(context, path),
-                    ),
-                    PaidRow(
-                      icon: TablerIcons.calendarRepeat,
-                      title: context.l10n.automationsTitle,
-                      path: '/automations',
-                      selected: _at('/automations'),
-                      open: (path) => _go(context, path),
-                    ),
-                  ],
+                child: _SidebarListFades(
+                  child: SessionList(
+                    drawer: controller,
+                    leading: [
+                      for (final (icon, title, path) in pages)
+                        DrawerTile(icon: icon, title: title, selected: _at(path), onTap: () => _go(context, path)),
+                      PaidRow(
+                        icon: TablerIcons.plug,
+                        title: context.l10n.integrationsTitle,
+                        path: '/integrations',
+                        selected: _at('/integrations'),
+                        open: (path) => _go(context, path),
+                      ),
+                      PaidRow(
+                        icon: TablerIcons.calendarRepeat,
+                        title: context.l10n.automationsTitle,
+                        path: '/automations',
+                        selected: _at('/automations'),
+                        open: (path) => _go(context, path),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               // the archive stays put above the account, not at the end of a history that may be long
@@ -170,6 +173,80 @@ class HomeDrawer extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fades both edges of the sidebar list into the panel colour, and only the top when it has scrolled.
+class _SidebarListFades extends StatefulWidget {
+  const _SidebarListFades({required this.child});
+  final Widget child;
+
+  @override
+  State<_SidebarListFades> createState() => _SidebarListFadesState();
+}
+
+class _SidebarListFadesState extends State<_SidebarListFades> {
+  ({bool scrolled, bool moreBelow}) _fades = (scrolled: false, moreBelow: false);
+
+  void _update(ScrollMetrics m) {
+    final fades = (
+      scrolled: m.pixels > 0.5,
+      // the bottom padding alone is not content waiting below the edge
+      moreBelow: m.extentAfter > sidebarListBottomPadding + 0.5,
+    );
+    if (fades != _fades) setState(() => _fades = fades);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme.surfaceContainerLow;
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) {
+        _update(n.metrics);
+        return false;
+      },
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          _update(n.metrics);
+          return false;
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // own ink canvas so the selected tile's pill is clipped by the list's edges, not the drawer's
+            Material(type: MaterialType.transparency, child: widget.child),
+            if (_fades.scrolled)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: fadeHeight,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: pageFade(c, begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                    ),
+                  ),
+                ),
+              ),
+            if (_fades.moreBelow)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: fadeHeight,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: pageFade(c, begin: Alignment.bottomCenter, end: Alignment.topCenter),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

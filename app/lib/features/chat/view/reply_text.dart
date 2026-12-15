@@ -124,19 +124,22 @@ class _ReplyTextState extends State<ReplyText> {
     switch (n.tag) {
       case 'ul' || 'ol':
         var i = 0;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            for (final li in n.children ?? const <md.Node>[])
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: 22, child: Text(n.tag == 'ol' ? '${++i}.' : '•', style: base)),
-                  Expanded(child: Text.rich(TextSpan(children: _inline(context, li, base)))),
-                ],
-              ),
-          ],
+        return Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              for (final li in n.children ?? const <md.Node>[])
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 22, child: Text(n.tag == 'ol' ? '${++i}.' : '•', style: base)),
+                    Expanded(child: Text.rich(TextSpan(children: _itemSpans(context, li, base)))),
+                  ],
+                ),
+            ],
+          ),
         );
       case 'h1' || 'h2' || 'h3' || 'h4':
         return Text.rich(TextSpan(children: _inline(context, n, base.copyWith(fontWeight: FontWeight.w600))));
@@ -158,6 +161,47 @@ class _ReplyTextState extends State<ReplyText> {
       default:
         return Text.rich(TextSpan(children: _inline(context, n, base)));
     }
+  }
+
+  /// A list item's inline spans: paragraphs on their own lines, and a bold title ending in a period/colon
+  /// set off from its description on the next line.
+  List<InlineSpan> _itemSpans(BuildContext context, md.Node li, TextStyle base) {
+    if (li is! md.Element) return _inline(context, li, base);
+    final spans = <InlineSpan>[];
+    var paragraphs = 0;
+    void addSequence(List<md.Node> nodes) {
+      if (paragraphs++ > 0) spans.add(TextSpan(text: '\n', style: base));
+      var start = 0;
+      final first = nodes.isNotEmpty ? nodes.first : null;
+      if (first is md.Element && first.tag == 'strong') {
+        final title = first.textContent.trim();
+        final hasDescription = nodes.skip(1).any((x) => x.textContent.trim().isNotEmpty);
+        if (hasDescription && (title.endsWith('.') || title.endsWith(':'))) {
+          spans.addAll(_inline(context, first, base));
+          spans.add(TextSpan(text: '\n', style: base));
+          start = 1;
+        }
+      }
+      for (var i = start; i < nodes.length; i++) {
+        spans.addAll(_inline(context, nodes[i], base));
+      }
+    }
+
+    final inline = <md.Node>[];
+    for (final c in li.children ?? const <md.Node>[]) {
+      if (c is md.Element && c.tag == 'p') {
+        // a loose list item: each paragraph is its own line
+        if (inline.isNotEmpty) {
+          addSequence(inline);
+          inline.clear();
+        }
+        addSequence((c as md.Element).children ?? const <md.Node>[]);
+      } else {
+        inline.add(c);
+      }
+    }
+    if (inline.isNotEmpty) addSequence(inline);
+    return spans;
   }
 
   List<InlineSpan> _inline(BuildContext context, md.Node n, TextStyle s) {
@@ -183,6 +227,14 @@ class _ReplyTextState extends State<ReplyText> {
         ],
       ];
     }
-    return [for (final c in n.children ?? const <md.Node>[]) ..._inline(context, c, style)];
+    final spans = <InlineSpan>[];
+    final kids = n.children ?? const <md.Node>[];
+    for (var i = 0; i < kids.length; i++) {
+      final c = kids[i];
+      // paragraphs inside a list item keep their own lines
+      if (i > 0 && c is md.Element && c.tag == 'p') spans.add(TextSpan(text: '\n', style: style));
+      spans.addAll(_inline(context, c, style));
+    }
+    return spans;
   }
 }

@@ -19,6 +19,9 @@ import '../../home/view/widgets/home_drawer.dart' show DrawerTile;
 import '../bloc/chat_cubit.dart';
 import '../data/sessions_repository.dart';
 
+/// Bottom space the list keeps so its last row can clear the edge fade.
+const sidebarListBottomPadding = 48.0;
+
 class SessionList extends StatefulWidget {
   const SessionList({super.key, required this.drawer, this.leading = const []});
 
@@ -172,6 +175,7 @@ class _SessionListState extends State<SessionList> {
     final wide = WindowSize.of(context) != WindowSize.compact;
     return PagedListView<SessionSummary>(
       paged: _paged,
+      padding: const EdgeInsets.only(bottom: sidebarListBottomPadding),
       leading: widget.leading,
       itemBuilder: (context, s, i) {
         final rows = _paged.items;
@@ -183,7 +187,7 @@ class _SessionListState extends State<SessionList> {
           children: [
             if (first)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                 child: Text(
                   group,
                   style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),

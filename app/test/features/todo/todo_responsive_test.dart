@@ -55,15 +55,14 @@ Future<void> _pumpApp(WidgetTester t, Widget home, {Size size = const Size(360, 
 }
 
 void main() {
-  testWidgets('a wide window lays the lists out in columns', (t) async {
+  testWidgets('a wide window keeps one column', (t) async {
     await _pumpApp(t, const TodoListsPage(), size: const Size(1280, 800));
 
     final cards = find.byType(TodoListCard);
     expect(cards, findsNWidgets(2));
     final first = t.getRect(cards.at(0));
     final second = t.getRect(cards.at(1));
-    expect(second.top, first.top, reason: 'two columns: the same row');
-    expect(second.left, greaterThan(first.right), reason: 'side by side');
+    expect(second.top, greaterThan(first.top), reason: 'stacked, not two columns');
     expect(t.takeException(), isNull);
   });
 
@@ -128,7 +127,9 @@ void main() {
       removeAttachment: (_, _) async {},
       preview: (_) async => null,
     );
-    final page = TodoTaskPage(args: (cubit: cubit, path: ['susu'], tags: const {}, actions: actions));
+    final page = TodoTaskPage(
+      args: (cubit: cubit, path: ['susu'], tags: const {}, actions: actions, listArgs: null),
+    );
 
     await _pumpApp(t, page);
     expect(t.takeException(), isNull);
