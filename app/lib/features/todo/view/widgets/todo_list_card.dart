@@ -496,8 +496,16 @@ class _CardState extends State<_Card> {
     },
   );
 
-  void _openTask(List<String> path) =>
-      context.push('/todo/task', extra: (cubit: _cubit, path: path, tags: widget.tags, actions: _taskActions));
+  void _openTask(List<String> path) => context.push(
+    '/todo/task',
+    extra: (
+      cubit: _cubit,
+      path: path,
+      tags: widget.tags,
+      actions: _taskActions,
+      onOpenList: () => _openList(replace: true),
+    ),
+  );
 
   /// Files kept on the server by a task and its subtasks.
   static Iterable<String> _fileIds(TodoItem i) => [
@@ -627,9 +635,8 @@ class _CardState extends State<_Card> {
   );
 
   /// The list's page: the same rows as the card, under the page header.
-  void _openList() => context.push(
-    '/todo/list',
-    extra: (
+  void _openList({bool replace = false}) {
+    final args = (
       cubit: _cubit,
       lists: context.read<TodoListsCubit>(),
       name: widget.name,
@@ -637,8 +644,13 @@ class _CardState extends State<_Card> {
       showDone: widget.showDone,
       onChanged: widget.onChanged,
       task: null,
-    ),
-  );
+    );
+    if (replace) {
+      context.go('/todo/list', extra: args);
+    } else {
+      context.push('/todo/list', extra: args);
+    }
+  }
 
   /// The overview's filter is on: rows are narrowed to what matches.
   bool get _filtering => widget.filter.isActive;

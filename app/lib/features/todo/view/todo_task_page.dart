@@ -46,7 +46,13 @@ class TodoTaskActions {
 }
 
 /// What the list card hands the task page.
-typedef TodoTaskArgs = ({TodoListCubit cubit, List<String> path, Map<String, String> tags, TodoTaskActions actions});
+typedef TodoTaskArgs = ({
+  TodoListCubit cubit,
+  List<String> path,
+  Map<String, String> tags,
+  TodoTaskActions actions,
+  VoidCallback onOpenList,
+});
 
 /// One task to read, Notion-like: its title, chips, attachments and subtasks; its actions sit in the app bar.
 class TodoTaskPage extends StatelessWidget {
@@ -74,6 +80,24 @@ class _TaskState extends State<_Task> {
   TodoListCubit get _cubit => context.read<TodoListCubit>();
 
   void _leave() => context.pop();
+
+  /// A breadcrumb tap: the list name goes back to the list's page, an ancestor task opens that task.
+  void _openSegment(int index) {
+    if (index == 0) {
+      widget.args.onOpenList();
+      return;
+    }
+    context.pushReplacement(
+      '/todo/task',
+      extra: (
+        cubit: _cubit,
+        path: _path.sublist(0, index),
+        tags: widget.args.tags,
+        actions: _actions,
+        onOpenList: widget.args.onOpenList,
+      ),
+    );
+  }
 
   /// The task went away (deleted here, on another device or by Sora): this page has nothing left to show.
   void _close() {
@@ -109,6 +133,10 @@ class _TaskState extends State<_Task> {
       }
       return Scaffold(
         appBar: FadeAppBar(
+          title: _Breadcrumb(
+            segments: [widget.args.cubit.name, ..._path],
+            onTap: _openSegment,
+          ),
           actions: [
             IconButton(tooltip: context.l10n.todoDelete, icon: const Icon(TablerIcons.trash), onPressed: () => _delete(item)),
           ],
@@ -139,7 +167,16 @@ class _TaskState extends State<_Task> {
             tagColors: widget.args.tags,
             editing: _editing == c.text,
             onToggle: () => _cubit.toggleAt(path),
-            onTap: () => context.push('/todo/task', extra: (cubit: _cubit, path: path, tags: widget.args.tags, actions: _actions)),
+            onTap: () => context.push(
+              '/todo/task',
+              extra: (
+                cubit: _cubit,
+                path: path,
+                tags: widget.args.tags,
+                actions: _actions,
+                onOpenList: widget.args.onOpenList,
+              ),
+            ),
             onEditMode: () => setState(() => _editing = _editing == c.text ? null : c.text),
             onRename: (t) {
               setState(() => _editing = null);
@@ -223,6 +260,55 @@ class _TaskState extends State<_Task> {
           onAdd: () => _actions.attach(_path),
         ),
       ],
+    );
+  }
+}
+
+/// The list / task / subtask trail next to the back button: ancestors are tappable, the current task is plain.
+class _Breadcrumb extends StatelessWidget {
+  const _Breadcrumb({required this.segments, required this.onTap});
+  final List<String> segments;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < segments.length; i++) ...[
+            if (i > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Text('/', style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+              ),
+            if (i == segments.length - 1)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Text(
+                  segments[i],
+                  maxLines: 1,
+                  style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              )
+            else
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => onTap(i),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Text(
+                    segments[i],
+                    maxLines: 1,
+                    style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }

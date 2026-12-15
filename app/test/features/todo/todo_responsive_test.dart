@@ -128,7 +128,9 @@ void main() {
       removeAttachment: (_, _) async {},
       preview: (_) async => null,
     );
-    final page = TodoTaskPage(args: (cubit: cubit, path: ['susu'], tags: const {}, actions: actions));
+    final page = TodoTaskPage(
+      args: (cubit: cubit, path: ['susu'], tags: const {}, actions: actions, onOpenList: () {}),
+    );
 
     await _pumpApp(t, page);
     expect(t.takeException(), isNull);
