@@ -91,7 +91,7 @@ class HomeDrawer extends StatelessWidget {
                   context.read<ChatCubit>().newChat();
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               // the pages and the stored conversations share one lazy list: a long history scrolls a page at a time
               Expanded(
                 child: _SidebarListFades(
@@ -189,49 +189,65 @@ class _SidebarListFades extends StatefulWidget {
 }
 
 class _SidebarListFadesState extends State<_SidebarListFades> {
-  bool _scrolled = false;
+  ({bool scrolled, bool moreBelow}) _fades = (scrolled: false, moreBelow: false);
+
+  void _update(ScrollMetrics m) {
+    final fades = (
+      scrolled: m.pixels > 0.5,
+      // the bottom padding alone is not content waiting below the edge
+      moreBelow: m.extentAfter > sidebarListBottomPadding + 0.5,
+    );
+    if (fades != _fades) setState(() => _fades = fades);
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme.surfaceContainerLow;
-    return NotificationListener<ScrollNotification>(
+    return NotificationListener<ScrollMetricsNotification>(
       onNotification: (n) {
-        final scrolled = n.metrics.pixels > 0.5;
-        if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+        _update(n.metrics);
         return false;
       },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          widget.child,
-          if (_scrolled)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: fadeHeight,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: pageFade(c, begin: Alignment.topCenter, end: Alignment.bottomCenter),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          _update(n.metrics);
+          return false;
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // own ink canvas so the selected tile's pill is clipped by the list's edges, not the drawer's
+            Material(type: MaterialType.transparency, child: widget.child),
+            if (_fades.scrolled)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: fadeHeight,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: pageFade(c, begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                    ),
                   ),
                 ),
               ),
-            ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: fadeHeight,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: pageFade(c, begin: Alignment.bottomCenter, end: Alignment.topCenter),
+            if (_fades.moreBelow)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: fadeHeight,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: pageFade(c, begin: Alignment.bottomCenter, end: Alignment.topCenter),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
