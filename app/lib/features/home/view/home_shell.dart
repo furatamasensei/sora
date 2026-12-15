@@ -42,6 +42,9 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  static const _sidebarDuration = Duration(milliseconds: 220);
+  static const _sidebarCurve = Curves.easeOutCubic;
+
   // the panel never closes; the session list still wants a controller to listen to
   final _drawer = AdvancedDrawerController();
   Timer? _refreshTimer;
@@ -85,16 +88,35 @@ class _HomeShellState extends State<HomeShell> {
                   color: Theme.of(context).colorScheme.surfaceContainerLow,
                   child: Row(
                     children: [
-                      if (_sidebarOpen)
-                        SizedBox(
-                          width: 288,
-                          child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
+                      AnimatedContainer(
+                        duration: _sidebarDuration,
+                        curve: _sidebarCurve,
+                        width: _sidebarOpen ? 288 : 0,
+                        clipBehavior: Clip.hardEdge,
+                        decoration: const BoxDecoration(),
+                        child: IgnorePointer(
+                          ignoring: !_sidebarOpen,
+                          child: TickerMode(
+                            enabled: _sidebarOpen,
+                            child: OverflowBox(
+                              alignment: Alignment.centerLeft,
+                              minWidth: 288,
+                              maxWidth: 288,
+                              child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
+                            ),
+                          ),
                         ),
+                      ),
                       Expanded(
-                        child: ClipRRect(
-                          borderRadius: _sidebarOpen
-                              ? const BorderRadius.horizontal(left: Radius.circular(28))
-                              : BorderRadius.zero,
+                        child: AnimatedContainer(
+                          duration: _sidebarDuration,
+                          curve: _sidebarCurve,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            borderRadius: _sidebarOpen
+                                ? const BorderRadius.horizontal(left: Radius.circular(28))
+                                : BorderRadius.zero,
+                          ),
                           child: widget.child,
                         ),
                       ),
