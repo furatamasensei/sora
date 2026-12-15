@@ -3,19 +3,14 @@
 // onboarding) is the app cubit's. Only the small parts that follow Sora's live state (the orb, notices, voice mode)
 // listen to the engine's ~10 snapshots a second; the chat has its own cubit.
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
-import '../../../app/app_cubit.dart';
 import '../../../core/layout/window_size.dart';
 import '../../../l10n/l10n.dart';
 import '../../../l10n/native_text.dart';
-import '../../../core/widgets/device_icon.dart';
-import '../../../core/widgets/theme_switch.dart';
 import '../../assistant/bloc/engine_cubit.dart';
-import '../../subscription/view/plan_avatar.dart';
 import '../../chat/bloc/chat_cubit.dart';
 import '../../chat/view/chat_view.dart';
 import '../../todo/view/todo_lists_page.dart';
@@ -184,7 +179,6 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 720;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
       child: Row(
@@ -212,24 +206,6 @@ class _TopBar extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          if (wide) ...[
-            BlocBuilder<EngineCubit, EngineState>(
-              buildWhen: (a, b) => a.devices != b.devices,
-              builder: (context, s) => Row(
-                spacing: 21,
-                children: [
-                  for (final d in s.devices) DeviceIcon(icon: d.icon, label: d.label, on: d.on, detail: d.detail),
-                ],
-              ),
-            ),
-            const SizedBox(width: 16),
-            const ThemeSwitch(),
-          ],
-          IconButton(
-            tooltip: context.l10n.shellProfile,
-            icon: PlanAvatar(context.select((AppCubit c) => c.state.profile), radius: 16),
-            onPressed: () => context.go('/profile'),
           ),
         ],
       ),
