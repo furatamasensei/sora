@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,6 +51,9 @@ const _gap = 4.0;
 /// The seven days keep the page's side margin; what lies beyond it shows a part of the next day.
 const _inset = 12.0;
 const _cellHeight = 76.0;
+
+/// The widest a day's slot gets before more days join the strip.
+const _targetSlot = 56.0;
 
 /// A strip of seven days that scrolls a day at a time: the agenda is about this week, so it has no month title, view or
 /// picker.
@@ -132,14 +137,15 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
     final todayDay = DateTime(now.year, now.month, now.day);
 
     return Padding(
-      // edge to edge: the days just before and after the seven peek in at the sides
+      // edge to edge: the days just before and after the visible ones peek in at the sides
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
       child: SizedBox(
         height: _rowHeight,
         child: LayoutBuilder(
           builder: (context, box) {
-            final slot = (box.maxWidth - 2 * _inset) / 7;
-            // the seven days spread across the full width, each no wider than it is tall
+            // wider screens show more days instead of stretching the seven into ovals
+            final visible = math.max(7, ((box.maxWidth - 2 * _inset) / _targetSlot).floor());
+            final slot = (box.maxWidth - 2 * _inset) / visible;
             final cellW = (slot - _gap).clamp(0.0, _cellHeight);
             final pad = (slot - _gap - cellW) / 2;
             final x0 = _inset + _gap / 2 + pad;
@@ -154,11 +160,14 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                 builder: (context, _) {
                   final at = _at;
                   var start = _start ?? _weekStart(widget.selectedDate);
-                  if (at > start + 13 || at < start - 7) start = _weekStart(agendaPageDay(at.round())); // a far jump
-                  if (at > start + 6) start = at - 6;
+                  if (at > start + 2 * visible - 1 || at < start - visible) {
+                    start = _weekStart(agendaPageDay(at.round())); // a far jump
+                  }
+                  if (at > start + visible - 1) start = at - (visible - 1);
                   if (at < start) start = at;
                   _start = start;
                   final from = start.floor() - 1;
+                  final last = from + visible + 1;
                   final scheme = Theme.of(context).colorScheme;
                   // the cards are drawn under the chosen day's square, which slides over them
                   final card = scheme.surfaceContainerHigh; // a step above the cards, so the card-coloured date circle shows on it
@@ -166,7 +175,7 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                   return ClipRect(
                     child: Stack(
                       children: [
-                        for (var d = from; d <= from + 8; d++)
+                        for (var d = from; d <= last; d++)
                           Positioned(
                             left: (d - start) * slot + x0,
                             width: cellW,
@@ -190,7 +199,7 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                           bottom: 0,
                           child: const Center(child: _Glass()),
                         ),
-                        for (var d = from; d <= from + 8; d++)
+                        for (var d = from; d <= last; d++)
                           Positioned(
                             left: (d - start) * slot + x0,
                             width: cellW,
