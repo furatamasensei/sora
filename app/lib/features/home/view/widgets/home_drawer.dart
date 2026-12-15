@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../app/app_cubit.dart';
+import '../../../../app/theme.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../subscription/view/plan_avatar.dart';
 import '../../../chat/bloc/chat_cubit.dart';
@@ -93,24 +94,46 @@ class HomeDrawer extends StatelessWidget {
               const SizedBox(height: 12),
               // the pages and the stored conversations share one lazy list: a long history scrolls a page at a time
               Expanded(
-                child: SessionList(
-                  drawer: controller,
-                  leading: [
-                    for (final (icon, title, path) in pages)
-                      DrawerTile(icon: icon, title: title, selected: _at(path), onTap: () => _go(context, path)),
-                    PaidRow(
-                      icon: TablerIcons.plug,
-                      title: context.l10n.integrationsTitle,
-                      path: '/integrations',
-                      selected: _at('/integrations'),
-                      open: (path) => _go(context, path),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    SessionList(
+                      drawer: controller,
+                      leading: [
+                        for (final (icon, title, path) in pages)
+                          DrawerTile(icon: icon, title: title, selected: _at(path), onTap: () => _go(context, path)),
+                        PaidRow(
+                          icon: TablerIcons.plug,
+                          title: context.l10n.integrationsTitle,
+                          path: '/integrations',
+                          selected: _at('/integrations'),
+                          open: (path) => _go(context, path),
+                        ),
+                        PaidRow(
+                          icon: TablerIcons.calendarRepeat,
+                          title: context.l10n.automationsTitle,
+                          path: '/automations',
+                          selected: _at('/automations'),
+                          open: (path) => _go(context, path),
+                        ),
+                      ],
                     ),
-                    PaidRow(
-                      icon: TablerIcons.calendarRepeat,
-                      title: context.l10n.automationsTitle,
-                      path: '/automations',
-                      selected: _at('/automations'),
-                      open: (path) => _go(context, path),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: fadeHeight,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: pageFade(
+                              t.colorScheme.surfaceContainerLow,
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
