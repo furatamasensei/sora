@@ -20,7 +20,7 @@
 ## R3. App code that matches tool names
 
 - **Finding**: `agenda_repository.dart`, `notes_repository.dart`, `library_repository.dart`, `automations_repository.dart` check `e.kind == 'tool'` with Indonesian names (`kalender`, `catatan`, `buat_gambar`, `otomasi`). The server `/chat` stream never sends `kind: tool` (it sends `activity`, `changed`).
-- **Decision**: confirm in implementation whether any live path still emits `kind: tool` (Gemini Live voice, desktop engine); if one does, match the new English names there; if none does, leave the dead checks out of this feature (no behaviour change) and note them.
+- **Decision**: confirm in implementation whether any live path still emits `kind: tool` (Live voice, desktop engine); if one does, match the new English names there; if none does, leave the dead checks out of this feature (no behaviour change) and note them.
 - **Result (implementation)**: no live path emits `kind: tool` or `tool_result`: the server stream sends `start`, `activity`, `part`, `done`, `title`, `memory`, `device_call`, `end`, `failed`, and the app's transport passes those kinds through; nothing in the app or extension sends `tool`. The four checks are dead and stay unchanged (refresh still comes from `changed`).
 
 ## R4. Stored data

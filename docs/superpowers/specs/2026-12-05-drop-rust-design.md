@@ -18,7 +18,7 @@ GBs of disk). The owner wants Rust gone from this repo. Native platform code is 
 
 - `app/` builds with no Rust toolchain: no rinf, no cargokit, no `app/native/hub`.
 - Delete `core/`, `host/`, `app/native/hub/`, `workspace-hack/`, `vendor/ort-sys`, root `Cargo.toml`/`Cargo.lock`.
-- Phone and desktop keep today's features: wake word, voice turns, barge-in, Gemini Live voice, owner voiceprint,
+- Phone and desktop keep today's features: wake word, voice turns, barge-in, Live voice, owner voiceprint,
   phone tools, desktop camera/screenshot, the browser-extension bridge.
 - One engine path for phone, desktop and web where possible: today's `WebEngine`/`WebChat` become the base.
 
@@ -65,7 +65,7 @@ Brain: server (picked) vs. porting `core/agent.rs` to Dart (rejected: duplicates
 - **Engine:** `PhoneEngine` and `DesktopEngine` keep their device parts and read audio/ML from the plugins below;
   shared state machine (wake → listen → turn → speak, barge-in from `hub/barge.rs`) is ported once into Dart
   (`features/assistant/engine/voice_loop.dart`), used by phone and desktop.
-- **Gemini Live:** one Dart client (`live_web.dart` generalized with `web_socket_channel`), replacing
+- **Live voice:** one Dart client (`live_web.dart` generalized with `web_socket_channel`), replacing
   `core/live.rs`, `hub/phone/live.rs` and `host/live_voice.rs`.
 - **Audio I/O:** mic as 16 kHz PCM stream, speaker PCM playback. Android: `AudioRecord` with
   `VOICE_COMMUNICATION` source + `AcousticEchoCanceler`/`NoiseSuppressor`/`AutomaticGainControl`. Desktop: OS

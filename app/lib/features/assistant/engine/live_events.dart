@@ -1,5 +1,4 @@
-// Gemini Live's websocket messages as events and back (the Dart mirror of core/src/live.rs; protocol:
-// specs/034-gemini-live-voice/research.md). Pure Dart: the browser session (live_web.dart) feeds it, tests run it.
+// Gemini Live's websocket messages as events and back (the Dart mirror of core/src/live.rs). Pure Dart: the browser session (live_web.dart) feeds it, tests run it.
 import 'dart:convert';
 import 'dart:typed_data';
 

@@ -1,5 +1,5 @@
 // Voice mode in a browser tab: one Gemini Live session over a websocket, the microphone through an AudioWorklet
-// (web/live-worklet.js) and her voice through a 24 kHz AudioContext (specs/034-gemini-live-voice/research.md).
+// (web/live-worklet.js) and her voice through a 24 kHz AudioContext.
 // Web only: imported by the web engine and the web chat transport, never by the io builds.
 import 'dart:async';
 import 'dart:convert';
