@@ -1218,6 +1218,12 @@ class _ComposerState extends State<_Composer> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Sora is AI and can make mistakes',
+                      textAlign: TextAlign.center,
+                      style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                    ),
                   ],
                 );
               },
