@@ -50,6 +50,9 @@ const _gap = 4.0;
 const _inset = 12.0;
 const _cellHeight = 76.0;
 
+/// On a wide screen the seven days keep a phone-like width in the middle instead of stretching into ovals.
+const _maxSlot = 64.0;
+
 /// A strip of seven days that scrolls a day at a time: the agenda is about this week, so it has no month title, view or
 /// picker.
 class CalendarGrid extends StatefulWidget {
@@ -138,7 +141,11 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
         height: _rowHeight,
         child: LayoutBuilder(
           builder: (context, box) {
-            final slot = (box.maxWidth - 2 * _inset) / 7;
+            final natural = (box.maxWidth - 2 * _inset) / 7;
+            final capped = natural > _maxSlot;
+            final slot = capped ? _maxSlot : natural;
+            final side = capped ? (box.maxWidth - slot * 7) / 2 : 0.0;
+            final x0 = capped ? _gap / 2 : _inset + _gap / 2;
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
               onHorizontalDragUpdate: (d) => _drag(d, slot),
@@ -159,48 +166,51 @@ class _CalendarGridState extends State<CalendarGrid> with SingleTickerProviderSt
                   // the cards are drawn under the chosen day's square, which slides over them
                   final card = scheme.surfaceContainerHigh; // a step above the cards, so the card-coloured date circle shows on it
                   final faint = card.withValues(alpha: card.a * 0.45);
-                  return ClipRect(
-                    child: Stack(
-                      children: [
-                        for (var d = from; d <= from + 8; d++)
-                          Positioned(
-                            left: (d - start) * slot + _inset + _gap / 2,
-                            width: slot - _gap,
-                            top: 0,
-                            bottom: 0,
-                            child: Center(
-                              child: Container(
-                                width: double.infinity,
-                                height: _cellHeight,
-                                decoration: BoxDecoration(
-                                  color: widget.busyOn?.call(agendaPageDay(d)) ?? false ? card : faint,
-                                  borderRadius: BorderRadius.circular(999),
+                  return Padding(
+                    padding: EdgeInsets.symmetric(horizontal: side),
+                    child: ClipRect(
+                      child: Stack(
+                        children: [
+                          for (var d = from; d <= from + 8; d++)
+                            Positioned(
+                              left: (d - start) * slot + x0,
+                              width: slot - _gap,
+                              top: 0,
+                              bottom: 0,
+                              child: Center(
+                                child: Container(
+                                  width: double.infinity,
+                                  height: _cellHeight,
+                                  decoration: BoxDecoration(
+                                    color: widget.busyOn?.call(agendaPageDay(d)) ?? false ? card : faint,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        Positioned(
-                          left: (at - start) * slot + _inset + _gap / 2,
-                          width: slot - _gap,
-                          top: 0,
-                          bottom: 0,
-                          child: const Center(child: _Glass()),
-                        ),
-                        for (var d = from; d <= from + 8; d++)
                           Positioned(
-                            left: (d - start) * slot + _inset + _gap / 2,
+                            left: (at - start) * slot + x0,
                             width: slot - _gap,
                             top: 0,
                             bottom: 0,
-                            child: _DayCell(
-                              day: agendaPageDay(d),
-                              covered: (1 - (at - d).abs()).clamp(0.0, 1.0),
-                              isToday: _sameDay(agendaPageDay(d), todayDay),
-                              mark: widget.markOn?.call(agendaPageDay(d)),
-                              onTap: () => widget.onSelectDate(agendaPageDay(d)),
-                            ),
+                            child: const Center(child: _Glass()),
                           ),
-                      ],
+                          for (var d = from; d <= from + 8; d++)
+                            Positioned(
+                              left: (d - start) * slot + x0,
+                              width: slot - _gap,
+                              top: 0,
+                              bottom: 0,
+                              child: _DayCell(
+                                day: agendaPageDay(d),
+                                covered: (1 - (at - d).abs()).clamp(0.0, 1.0),
+                                isToday: _sameDay(agendaPageDay(d), todayDay),
+                                mark: widget.markOn?.call(agendaPageDay(d)),
+                                onTap: () => widget.onSelectDate(agendaPageDay(d)),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   );
                 },
