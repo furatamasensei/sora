@@ -182,10 +182,12 @@ class _DayPlannerState extends State<DayPlanner> {
                         : RefreshIndicator(onRefresh: widget.onRefresh!, child: list);
                   },
                 );
-                return Readable(
-                  child: Column(
-                    children: [calendar, const Divider(height: 1), Expanded(child: days)],
-                  ),
+                return Column(
+                  children: [
+                    calendar,
+                    const Divider(height: 1),
+                    Expanded(child: Readable(child: days)),
+                  ],
                 );
               },
             ),
