@@ -50,7 +50,7 @@ void main() {
           path: '/',
           builder: (c, _) => Scaffold(
             body: TextButton(
-              onPressed: () => c.push('/todo/task', extra: (cubit: cubit, path: ['proyek'], tags: {'kerja': '#64B5F6'}, actions: actions, onOpenList: () {})),
+              onPressed: () => c.push('/todo/task', extra: (cubit: cubit, path: ['proyek'], tags: {'kerja': '#64B5F6'}, actions: actions, listArgs: null)),
               child: const Text('buka'),
             ),
           ),

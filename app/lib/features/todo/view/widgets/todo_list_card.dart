@@ -20,6 +20,7 @@ import '../../bloc/todo_lists_cubit.dart';
 import '../../data/todo_filter.dart';
 import '../../data/todo_item.dart';
 import '../../data/todo_repository.dart';
+import '../todo_list_page.dart';
 import '../todo_task_page.dart';
 import 'add_chip.dart';
 import 'add_task_card.dart';
@@ -496,6 +497,16 @@ class _CardState extends State<_Card> {
     },
   );
 
+  TodoListPageArgs _listArgs() => (
+    cubit: _cubit,
+    lists: context.read<TodoListsCubit>(),
+    name: widget.name,
+    tags: widget.tags,
+    showDone: widget.showDone,
+    onChanged: widget.onChanged,
+    task: null,
+  );
+
   void _openTask(List<String> path) => context.push(
     '/todo/task',
     extra: (
@@ -503,7 +514,7 @@ class _CardState extends State<_Card> {
       path: path,
       tags: widget.tags,
       actions: _taskActions,
-      onOpenList: () => _openList(replace: true),
+      listArgs: _listArgs(),
     ),
   );
 
@@ -635,22 +646,7 @@ class _CardState extends State<_Card> {
   );
 
   /// The list's page: the same rows as the card, under the page header.
-  void _openList({bool replace = false}) {
-    final args = (
-      cubit: _cubit,
-      lists: context.read<TodoListsCubit>(),
-      name: widget.name,
-      tags: widget.tags,
-      showDone: widget.showDone,
-      onChanged: widget.onChanged,
-      task: null,
-    );
-    if (replace) {
-      context.go('/todo/list', extra: args);
-    } else {
-      context.push('/todo/list', extra: args);
-    }
-  }
+  void _openList() => context.push('/todo/list', extra: _listArgs());
 
   /// The overview's filter is on: rows are narrowed to what matches.
   bool get _filtering => widget.filter.isActive;

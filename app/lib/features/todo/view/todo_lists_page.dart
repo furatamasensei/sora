@@ -108,7 +108,7 @@ class _TodoWarmupState extends State<TodoWarmup> {
                 onDeleted: () {},
               ),
               TodoTaskPage(
-                args: (cubit: cubit, path: [first.value.first.text], tags: snap.tags, actions: actions, onOpenList: () {}),
+                args: (cubit: cubit, path: [first.value.first.text], tags: snap.tags, actions: actions, listArgs: null),
               ),
             ],
           );

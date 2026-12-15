@@ -129,7 +129,7 @@ void main() {
       preview: (_) async => null,
     );
     final page = TodoTaskPage(
-      args: (cubit: cubit, path: ['susu'], tags: const {}, actions: actions, onOpenList: () {}),
+      args: (cubit: cubit, path: ['susu'], tags: const {}, actions: actions, listArgs: null),
     );
 
     await _pumpApp(t, page);

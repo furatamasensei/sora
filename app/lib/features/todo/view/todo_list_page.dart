@@ -85,6 +85,7 @@ class TodoListPage extends StatelessWidget {
         IconButton(tooltip: context.l10n.todoDeleteList, icon: const Icon(TablerIcons.trash), onPressed: () => _delete(context)),
       ],
     ),
-    body: _list(),
+    // the card's own actions read/list the overview cubit from context
+    body: BlocProvider.value(value: args.lists, child: _list()),
   );
 }

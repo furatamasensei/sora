@@ -10,6 +10,7 @@ import '../../../core/widgets/readable.dart';
 import '../../../l10n/l10n.dart';
 import '../bloc/todo_list_cubit.dart';
 import '../data/todo_item.dart';
+import 'todo_list_page.dart';
 import 'widgets/add_chip.dart';
 import 'widgets/breadcrumb.dart';
 import 'widgets/add_task_card.dart';
@@ -52,7 +53,7 @@ typedef TodoTaskArgs = ({
   List<String> path,
   Map<String, String> tags,
   TodoTaskActions actions,
-  VoidCallback onOpenList,
+  TodoListPageArgs? listArgs,
 });
 
 /// One task to read, Notion-like: its title, chips, attachments and subtasks; its actions sit in the app bar.
@@ -85,7 +86,8 @@ class _TaskState extends State<_Task> {
   /// A breadcrumb tap: the list name goes back to the list's page, an ancestor task opens that task.
   void _openSegment(int index) {
     if (index == 0) {
-      widget.args.onOpenList();
+      final list = widget.args.listArgs;
+      if (list != null) context.go('/todo/list', extra: list);
       return;
     }
     context.pushReplacement(
@@ -95,7 +97,7 @@ class _TaskState extends State<_Task> {
         path: _path.sublist(0, index),
         tags: widget.args.tags,
         actions: _actions,
-        onOpenList: widget.args.onOpenList,
+        listArgs: widget.args.listArgs,
       ),
     );
   }
@@ -175,7 +177,7 @@ class _TaskState extends State<_Task> {
                 path: path,
                 tags: widget.args.tags,
                 actions: _actions,
-                onOpenList: widget.args.onOpenList,
+                listArgs: widget.args.listArgs,
               ),
             ),
             onEditMode: () => setState(() => _editing = _editing == c.text ? null : c.text),
