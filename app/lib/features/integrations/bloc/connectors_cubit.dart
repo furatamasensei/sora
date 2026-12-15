@@ -70,6 +70,9 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
   StreamSubscription<void>? _changesSub;
   bool _awaitingBrowser = false;
 
+  // Completed when the app comes back while a connect is waiting, so its poll checks once and stops.
+  Completer<void>? _returned;
+
   /// The browser; false when it did not open.
   final Future<bool> Function(Uri) open;
 
@@ -148,10 +151,15 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
     }
   }
 
-  /// Back from the browser: the callback may have connected it meanwhile. A pending connect's own poll covers that.
+  /// Back from the browser: the callback may have connected it meanwhile. A pending connect stops its poll and checks
+  /// the list once, so cancelling the sign-in clears its spinner at once.
   /// Only bypasses the freshness TTL when an OAuth browser flow was actually opened.
   void resumed() {
-    if (state.pendingId != null) return;
+    if (state.pendingId != null) {
+      final returned = _returned;
+      if (returned != null && !returned.isCompleted) returned.complete();
+      return;
+    }
     final force = _awaitingBrowser;
     _awaitingBrowser = false;
     unawaited(load(force: force));
@@ -188,23 +196,33 @@ class ConnectorsCubit extends Cubit<ConnectorsState> {
   /// A connector that was [ConnectorState.reconnect] also stops only on connected: the owner still has to sign in.
   Future<void> _waitConnected(String id) async {
     final deadline = DateTime.now().add(pollFor);
-    while (!isClosed && DateTime.now().isBefore(deadline)) {
-      await Future<void>.delayed(pollEvery);
-      if (isClosed) return;
-      try {
-        final src = _source;
-        final items = src is ConnectorsRepository ? await src.list(force: true) : await _source.list();
+    final returned = _returned = Completer<void>();
+    try {
+      while (!isClosed && DateTime.now().isBefore(deadline)) {
+        await returned.future.timeout(pollEvery, onTimeout: () {});
         if (isClosed) return;
-        emit(state.copyWith(items: items));
-        final c = state.item(id);
-        if (c == null || c.state == ConnectorState.connected) {
-          _awaitingBrowser = false;
-          break;
+        try {
+          final src = _source;
+          final items = src is ConnectorsRepository ? await src.list(force: true) : await _source.list();
+          if (isClosed) return;
+          emit(state.copyWith(items: items));
+          final c = state.item(id);
+          if (c == null || c.state == ConnectorState.connected) {
+            _awaitingBrowser = false;
+            break;
+          }
+          if (returned.isCompleted) {
+            _awaitingBrowser = false;
+            break;
+          }
+        } on ConnectorsException {
+          // offline while waiting: keep asking until the deadline
+          if (returned.isCompleted) break;
         }
-      } on ConnectorsException {
-        // offline while waiting: keep asking until the deadline
       }
+    } finally {
+      if (identical(_returned, returned)) _returned = null;
+      if (!isClosed) emit(state.copyWith(clearPending: true));
     }
-    if (!isClosed) emit(state.copyWith(clearPending: true));
   }
 }
