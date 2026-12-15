@@ -177,17 +177,14 @@ class _DayPlannerState extends State<DayPlanner> {
                       itemCount: items.length + 1,
                       itemBuilder: (context, i) => i == 0 ? header(day) : items[i - 1],
                     );
-                    return widget.onRefresh == null
+                    final content = widget.onRefresh == null
                         ? list
                         : RefreshIndicator(onRefresh: widget.onRefresh!, child: list);
+                    return Readable(child: content);
                   },
                 );
                 return Column(
-                  children: [
-                    calendar,
-                    const Divider(height: 1),
-                    Expanded(child: Readable(child: days)),
-                  ],
+                  children: [calendar, const Divider(height: 1), Expanded(child: days)],
                 );
               },
             ),
