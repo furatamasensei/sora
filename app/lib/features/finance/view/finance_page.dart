@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
-import '../../../core/layout/window_size.dart';
 import '../../todo/view/widgets/creator_chip.dart' show SoraOrb;
 import '../../../core/load_status.dart';
 import '../../../l10n/l10n.dart';
@@ -233,26 +232,7 @@ class _FinanceViewState extends State<_FinanceView> {
                       Expanded(
                         child: TabBarView(
                           children: [
-                            RefreshIndicator(
-                              onRefresh: () => _cubit.load(force: true),
-                              child: WindowSize.of(context) == WindowSize.expanded
-                                  ? Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(flex: 3, child: summary),
-                                        const VerticalDivider(width: 1),
-                                        Expanded(
-                                          flex: 2,
-                                          child: _Records(
-                                            stats: stats,
-                                            reading: s.reading.values.toList(),
-                                            onOpen: _edit,
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : summary,
-                            ),
+                            RefreshIndicator(onRefresh: () => _cubit.load(force: true), child: summary),
                             RefreshIndicator(
                               onRefresh: () => _cubit.load(force: true),
                               child: _Records(stats: stats, reading: s.reading.values.toList(), onOpen: _edit),
