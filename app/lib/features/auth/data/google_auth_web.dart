@@ -70,7 +70,7 @@ class PlatformGoogleAuth implements GoogleAuth {
 
   /// A server auth code for `scopes` (the server trades it for a refresh token); null when declined.
   @override
-  Future<String?> serverAuthCode(List<String> scopes) async {
+  Future<String?> serverAuthCode(List<String> scopes, {bool signedIn = false}) async {
     try {
       return (await (await _google()).authorizationClient.authorizeServer(scopes))?.serverAuthCode;
     } on GoogleSignInException catch (e) {

@@ -9,7 +9,7 @@ import 'fake_marketplace.dart';
 
 class _ThrowingGoogle extends FakeGoogle {
   @override
-  Future<String?> serverAuthCode(List<String> scopes) async => throw StateError('network');
+  Future<String?> serverAuthCode(List<String> scopes, {bool signedIn = false}) async => throw StateError('network');
 }
 
 void main() {

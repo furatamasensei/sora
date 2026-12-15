@@ -25,13 +25,25 @@ class LoginState extends Equatable {
 }
 
 class LoginCubit extends Cubit<LoginState> {
-  LoginCubit(this._auth) : super(const LoginState());
+  LoginCubit(this._auth, {this._askConsent}) : super(const LoginState());
   final AuthRepository _auth;
+
+  /// Google's consent screen with Sora's permissions, shown as part of [signIn]; null where tools are not installed.
+  final Future<void> Function()? _askConsent;
 
   bool get cancellable => _auth.signInCancellable;
   void cancel() => _auth.cancelSignIn();
 
-  Future<void> signIn() => _sessionOf(_auth.signInWithGoogle);
+  Future<void> signIn() => _sessionOf(() async {
+    final token = await _auth.signInWithGoogle();
+    try {
+      await _askConsent?.call();
+    } catch (e) {
+      // the owner is signed in already: each tool asks again when it is installed
+      debugPrint('izin Google gagal diminta: $e'); // l10n-ignore: log line, not shown
+    }
+    return token;
+  });
 
   /// The account Google's own button signed in (a browser): the server trades it for a session the same way.
   Future<void> signedInWith(GoogleIdentity identity) {

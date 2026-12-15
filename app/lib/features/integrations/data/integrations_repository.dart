@@ -122,6 +122,21 @@ class IntegrationsRepository {
     return r;
   }
 
+  /// Sign-in's consent: Google's screen lists every permission Sora uses, and the tools whose permission the owner
+  /// allows are installed at once. An account that already has a tool is not asked again: it made its choice, and
+  /// asking would bring back the tools it removed.
+  Future<void> consentAtSignIn() async {
+    final tools = await load(force: true);
+    if (tools == null || tools.any((t) => t.installed)) return;
+    final scopes = {for (final s in integrationScopes.values) ...s, ...identityScopes}.toList();
+    final code = await _google.serverAuthCode(scopes, signedIn: true);
+    if (code == null) return;
+    final r = await _api.send('POST', '/integrations/install', body: {'code': code});
+    if (!r.ok) return;
+    _api.invalidate('/calendar/status');
+    await load(force: true);
+  }
+
   Future<ApiResponse> uninstall(String id) async {
     final r = await _api.send('DELETE', '/integrations/$id');
     if (r.ok) _api.invalidate('/calendar/status');
