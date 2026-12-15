@@ -38,7 +38,7 @@ import 'widgets/picture_coming.dart';
 import 'widgets/link_chip.dart';
 import 'widgets/plan_card.dart';
 
-const _chatColumnMaxWidth = 760.0;
+const chatColumnMaxWidth = 760.0;
 
 class ChatView extends StatefulWidget {
   const ChatView({super.key, this.empty});
@@ -226,7 +226,7 @@ class _ChatViewState extends State<ChatView> {
                                   final animate = at >= _initialCount && !_animatedKeys.contains(rowKey);
                                   return Center(
                                     child: ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: _chatColumnMaxWidth),
+                                      constraints: const BoxConstraints(maxWidth: chatColumnMaxWidth),
                                       child: _Row(
                                         key: ValueKey(rowKey),
                                         message: msg,
@@ -1090,7 +1090,7 @@ class _ComposerState extends State<_Composer> {
         child: Align(
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _chatColumnMaxWidth),
+            constraints: const BoxConstraints(maxWidth: chatColumnMaxWidth),
             child: BlocSelector<ChatCubit, ChatState, ({bool voice, bool writing})>(
               selector: (s) => (voice: s.voice, writing: s.writing),
               builder: (context, mode) {

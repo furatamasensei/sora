@@ -2,6 +2,8 @@
 // platform (permissions, the brain) comes from the `Engine`; the flow before it (sign-in,
 // onboarding) is the app cubit's. Only the small parts that follow Sora's live state (the orb, notices, voice mode)
 // listen to the engine's ~10 snapshots a second; the chat has its own cubit.
+import 'dart:math' as math;
+
 import 'package:flutter_advanced_drawer/flutter_advanced_drawer.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -181,45 +183,55 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sidebar = SidebarToggle.maybeOf(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
-      child: Row(
-        children: [
-          if (menu)
-            IconButton(
-              tooltip: context.l10n.shellMenu,
-              icon: const Icon(TablerIcons.menu2, size: 20),
-              onPressed: drawer.showDrawer,
-            )
-          else if (sidebar != null)
-            IconButton(
-              tooltip: context.l10n.shellMenu,
-              icon: Icon(
-                sidebar.open ? TablerIcons.layoutSidebarLeftCollapse : TablerIcons.layoutSidebarLeftExpand,
-                size: 20,
-              ),
-              onPressed: sidebar.onToggle,
-            ),
-          // the conversation's title, written by Sora after her first answer (Sora's logo is in the menu)
-          Expanded(
-            child: BlocSelector<ChatCubit, ChatState, String>(
-              selector: (s) => s.title,
-              builder: (context, title) => AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                layoutBuilder: (current, previous) =>
-                    Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-                child: Text(
-                  title,
-                  key: ValueKey(title),
-                  style: Theme.of(context).textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+    return LayoutBuilder(
+      builder: (context, box) {
+        // the chat column's left edge, so the title lines up with the messages below it
+        final columnLeft = 16 + math.max(0.0, (box.maxWidth - 32 - chatColumnMaxWidth) / 2);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
+          child: Row(
+            children: [
+              if (menu)
+                IconButton(
+                  tooltip: context.l10n.shellMenu,
+                  icon: const Icon(TablerIcons.menu2, size: 20),
+                  onPressed: drawer.showDrawer,
+                )
+              else if (sidebar != null)
+                SizedBox(
+                  width: math.max(columnLeft - 4, 36),
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    tooltip: context.l10n.shellMenu,
+                    icon: Icon(
+                      sidebar.open ? TablerIcons.layoutSidebarLeftCollapse : TablerIcons.layoutSidebarLeftExpand,
+                      size: 20,
+                    ),
+                    onPressed: sidebar.onToggle,
+                  ),
+                ),
+              // the conversation's title, written by Sora after her first answer (Sora's logo is in the menu)
+              Expanded(
+                child: BlocSelector<ChatCubit, ChatState, String>(
+                  selector: (s) => s.title,
+                  builder: (context, title) => AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    layoutBuilder: (current, previous) =>
+                        Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                    child: Text(
+                      title,
+                      key: ValueKey(title),
+                      style: Theme.of(context).textTheme.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
