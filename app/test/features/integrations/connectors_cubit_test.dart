@@ -232,6 +232,52 @@ void main() {
       expect(c.state.item('notion')!.state, ConnectorState.available);
     });
 
+    test('returning from the browser without signing in stops the spinner at once', () async {
+      final source = FakeConnectorsSource()
+        ..items = [connector('stripe')]
+        ..connectResult = const ConnectAuthorize('https://auth.example/stripe');
+      final c = ConnectorsCubit(
+        source,
+        pollEvery: const Duration(milliseconds: 2000),
+        pollFor: const Duration(minutes: 2),
+        open: (_) async => true,
+      );
+      addTearDown(c.close);
+      final done = c.connect('stripe');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(c.state.pendingId, 'stripe');
+      c.resumed();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(c.state.pendingId, isNull);
+      expect(c.state.item('stripe')!.state, ConnectorState.available);
+      expect(source.listCalls, 1, reason: 'one check on return, no further polling');
+      await done;
+    });
+
+    test('returning from the browser after approving shows it connected at once', () async {
+      final source = FakeConnectorsSource()
+        ..items = [connector('stripe')]
+        ..connectResult = const ConnectAuthorize('https://auth.example/stripe')
+        ..script.addAll([
+          [connector('stripe', state: ConnectorState.connected, tools: 9)],
+        ]);
+      final c = ConnectorsCubit(
+        source,
+        pollEvery: const Duration(milliseconds: 2000),
+        pollFor: const Duration(minutes: 2),
+        open: (_) async => true,
+      );
+      addTearDown(c.close);
+      final done = c.connect('stripe');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      c.resumed();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(c.state.pendingId, isNull);
+      expect(c.state.item('stripe')!.state, ConnectorState.connected);
+      expect(c.state.item('stripe')!.tools, 9);
+      await done;
+    });
+
     test('a connect the server refuses shows its code and clears the pending one', () async {
       final source = FakeConnectorsSource()
         ..items = [connector('notion')]
