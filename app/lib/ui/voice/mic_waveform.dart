@@ -7,7 +7,7 @@ import '../../l10n/l10n.dart';
 
 /// Rolling history of smoothed microphone loudness samples for a scrolling bar waveform.
 class WaveformBuffer {
-  WaveformBuffer({this.capacity = 64, this.sampleInterval = 0.06})
+  WaveformBuffer({this.capacity = 512, this.sampleInterval = 0.06})
     : _bars = List.filled(capacity, 0.0);
 
   final int capacity;
@@ -107,7 +107,7 @@ class _WaveformPainter extends CustomPainter {
     const barW = 3.0;
     const gap = 3.0;
     const pitch = barW + gap;
-    final count = (size.width / pitch).floor().clamp(1, buffer.capacity);
+    final count = (size.width / pitch).floor().clamp(1, 1 << 20);
     final startIdx = buffer.capacity - count;
     final shift = buffer.fraction * pitch;
     final cy = size.height / 2;
@@ -120,12 +120,11 @@ class _WaveformPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     for (var i = 0; i <= count; i++) {
       final idx = startIdx + i - 1;
-      if (idx < 0 || idx >= buffer.capacity) continue;
       final x = size.width - (count - 1 - i) * pitch - barW / 2 - shift;
       if (x < -barW || x > size.width + barW) continue;
       final distEdge = math.min(x, size.width - x);
       final edgeAlpha = fadeWidth > 0 ? (distEdge / fadeWidth).clamp(0.0, 1.0) : 1.0;
-      final amp = buffer.bars[idx];
+      final amp = idx < 0 || idx >= buffer.capacity ? 0.0 : buffer.bars[idx];
       final h = minH + amp * (maxH - minH);
       paint.color = color.withValues(alpha: (edgeAlpha * (0.32 + 0.68 * amp)).clamp(0.0, 1.0));
       canvas.drawRRect(
