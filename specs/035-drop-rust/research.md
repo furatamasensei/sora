@@ -27,7 +27,7 @@ Sources: pub.dev pages (fetched 2026-12-05), sorarin `server/src/http/handlers/c
 - Verify in phase 3 that PCM16 feed and stop/flush are available; fallback is a small AudioTrack channel.
 - Rejected: `flutter_pcm_sound` (no Windows/Linux), `just_audio` (no PCM push).
 
-## Gemini Live — `web_socket_channel` 3.0.3
+## Live voice — `web_socket_channel` 3.0.3
 - All platforms; `live_web.dart` logic generalised into one client (`live_client.dart`).
 
 ## Desktop (phase 5)

@@ -18,7 +18,6 @@ description: "Task list for BYOK"
 
 - [x] T004 OpenAI-compatible build (JSON model rewrite, multipart model swap) and passthrough reply
 - [x] T005 Anthropic Messages request/reply/SSE translation with tool calls and tool results
-- [x] T006 Gemini generateContent request/reply/SSE translation with function calls
 - [x] T007 Unit tests for catalog, sealing mask, every adapter round trip
 
 ## Phase 3: Proxy and gates

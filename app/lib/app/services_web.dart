@@ -22,7 +22,7 @@ Future<Services> createServices() async {
     api: api,
     sessions: sessions,
     google: google,
-    engine: WebEngine(settings: SettingsSyncRepository(api)),
+    engine: WebEngine(settings: SettingsSyncRepository(api), api: api),
     store: null,
     updater: null,
     analytics: const NoAnalytics(),

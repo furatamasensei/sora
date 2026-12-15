@@ -99,7 +99,7 @@ Every tool Sora uses (lists, calendar, notes, finance, debts, places, web search
 
 ## Assumptions
 
-- Voice mode's separate Gemini Live prompt and tool list are out of scope: spec 044 removes them, and web voice moves to the shared voice loop that uses the prompts rewritten here.
+- Voice mode's separate Live prompt and tool list are out of scope: spec 044 removes them, and web voice moves to the shared voice loop that uses the prompts rewritten here.
 
 - The server and the app are released together; older apps in the field send Indonesian device tool names until updated (covered by FR-007).
 - Tool names are lower snake case English (e.g. `lists`, `calendar`, `set_alarm`); the exact names are a planning decision.

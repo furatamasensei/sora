@@ -7,7 +7,7 @@
 **Status**: Draft
 
 **Input**: Sora currently runs every AI call on the server's own provider keys and charges it to the plan's quota. An
-owner who already pays a provider (OpenRouter, OpenAI, Anthropic, Gemini, Groq, DeepSeek, Mistral, xAI) should be able
+owner who already pays a provider (OpenRouter, OpenAI, Anthropic, Groq, DeepSeek, Mistral, xAI) should be able
 to store that key on their account, choose per capability (chat, speech-to-text, audio replies) which provider and
 model Sora uses, and have those calls run on their own key, free of the quota, on every device, the web app and the
 server's automations. Keys must never reach a client, must never be logged, and a capability without a BYOK choice
@@ -58,7 +58,7 @@ capability it cannot serve is refused.
 ### User Story 3 - Calls run on the owner's key, uncharged (Priority: P1)
 
 A chat, transcription or audio reply whose capability is BYOK-backed reaches the chosen provider with the owner's key,
-in that provider's own API shape (OpenAI-compatible passthrough, Anthropic Messages, Gemini generateContent), tools and
+in that provider's own API shape (OpenAI-compatible passthrough, Anthropic Messages), tools and
 streaming included. The call is not charged to the quota and is recorded as BYOK with cost 0 to Sora. The account sees
 Pro features (integrations, automations) even on Free.
 
@@ -74,9 +74,7 @@ route may open automations.
    (no `daily_limit`) and the period's charged usage does not move.
 2. **Given** a chat route on Anthropic, **When** Sora sends tools and a streaming chat, **Then** the provider receives
    Messages API tool definitions and the app receives OpenAI-style chunks, tool calls included.
-3. **Given** a chat route on Gemini, **When** Sora streams a chat, **Then** the provider receives generateContent and
-   the app receives OpenAI-style chunks.
-4. **Given** a capability with no BYOK route, **When** it is called, **Then** the existing metered path is used
+3. **Given** a capability with no BYOK route, **When** it is called, **Then** the existing metered path is used
    unchanged.
 5. **Given** a Free account with a chat BYOK route, **When** it opens automations, **Then** the server allows it.
 6. **Given** a tavily search or any non-AI call, **Then** BYOK never applies.
@@ -107,14 +105,14 @@ delete that asks first.
 - Streaming partial frames: the translator buffers a line across chunk boundaries, like `SseCost`.
 - A BYOK capability requested on a locked (refunded) account: allowed, because the call costs Sora nothing.
 - TTS and STT are only offered for providers that serve them (OpenAI, OpenRouter, Groq, Mistral for STT; OpenAI and
-  OpenRouter for audio replies). Gemini's native audio is not offered (documented assumption).
+  OpenRouter for audio replies).
 - Two devices changing routes at once: last write wins, one row per capability.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: The server MUST accept a key for openrouter, openai, anthropic, gemini, groq, deepseek, mistral and xai,
+- **FR-001**: The server MUST accept a key for openrouter, openai, anthropic, groq, deepseek, mistral and xai,
   validate it with one models-list call, seal it per account, and never return it to a client.
 - **FR-002**: `GET /keys` MUST return each saved key as `{provider, akhir, status}`, the routes, and the provider
   catalog with the capabilities each provider serves.
@@ -129,7 +127,7 @@ delete that asks first.
 - **FR-008**: A capability with no route MUST behave exactly as today (Sora's key, metered).
 - **FR-009**: An account with a chat route MUST pass the paid-feature gate (integrations, automations) and see Pro in
   `/quota`, on Free.
-- **FR-010**: The adapters MUST translate chat requests and replies both ways for Anthropic and Gemini, including
+- **FR-010**: The adapters MUST translate chat requests and replies both ways for Anthropic, including
   tool definitions, tool calls and tool results, non-streamed and streamed.
 - **FR-011**: The BYOK model MUST be the route's model when set, else the provider's own default (the requested
   model only on OpenRouter, whose ids Sora already sends), never the plan's model.
@@ -148,7 +146,7 @@ delete that asks first.
   proven by the mocked provider receiving the owner's key and model.
 - **SC-002**: No BYOK call moves `usage` for a paid period; the BYOK counter rises by one per call.
 - **SC-003**: No response body or report carries a stored secret (asserted over the key endpoints and the proxy).
-- **SC-004**: Anthropic and Gemini round-trip a tool call and a streamed chat into OpenAI-shaped output.
+- **SC-004**: Anthropic round-trips a tool call and a streamed chat into OpenAI-shaped output.
 
 ## Clarifications
 
@@ -159,8 +157,7 @@ delete that asks first.
 - A BYOK call is allowed on a locked (refunded) account as well: it costs Sora nothing.
 - Server automations resolve the same chat route, so a scheduled run never falls back to Sora's key when the owner's
   is set.
-- Gemini speech-to-text and text-to-speech, and Anthropic audio, are not offered: neither exposes a compatible
-  endpoint; the capability sheets simply do not list them.
+- Anthropic audio is not offered: it exposes no compatible endpoint; the capability sheets simply do not list it.
 - `/quota` reports `pro` for a Free account with a chat route, because every screen gates the paid features from it.
 
 ## Assumptions
@@ -168,7 +165,7 @@ delete that asks first.
 - The server's own key handling and `SETTINGS_KEY` sealing stay as they are; BYOK reuses `accounts::seal/open`.
 - Provider base URLs are constants; tests override them with `UPSTREAM_BASE` (`{base}/{provider}/{path}`).
 - Model lists come from each provider's models endpoint, cached in process for an hour.
-- Gemini speech-to-text and text-to-speech, and Anthropic audio, are out of scope (no compatible endpoint).
+- Anthropic audio is out of scope (no compatible endpoint).
 - The app keeps sending `/v1/openrouter/...`; the proxy re-routes by capability, so no wire change is needed.
 - Sentry: no request body or header is ever attached to an event, and the one provider report is a constant text, so a
   key cannot reach Sentry; a scrubber would only duplicate that guarantee.

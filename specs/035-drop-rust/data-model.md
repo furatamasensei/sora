@@ -14,4 +14,4 @@ No stored data changes. All stores are already on the server; the app's caches a
 
 `idle → awake (wake word or tap) → listening → (VAD end) → owner check → turn (chat or STT) → speaking → idle`;
 `speaking → listening` on barge-in (owner voice over playback, from `hub/src/actors/barge.rs` rules);
-`any → live` while Live voice mode is on (mic streams to Gemini Live; checked pipeline paused).
+`any → live` while Live voice mode is on (mic streams to the live provider; checked pipeline paused).

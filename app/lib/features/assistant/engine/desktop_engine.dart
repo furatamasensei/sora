@@ -15,7 +15,7 @@ import 'sora_view_native.dart';
 import 'voice_loop.dart';
 
 class DesktopEngine extends Engine {
-  DesktopEngine({required SettingsSyncRepository settings, ApiClient? api})
+  DesktopEngine({required SettingsSyncRepository settings, ApiClient? api, bool wakeWord = true})
     : _settings = settings { // ignore: prefer_initializing_formals
     if (api != null) {
       _loop = VoiceLoop(
@@ -30,6 +30,7 @@ class DesktopEngine extends Engine {
           return true;
         },
       )..addListener(_changed);
+      if (!wakeWord) _loop!.setHandsFree(false);
       voiceMode = _loop!.voiceMode;
       speakAloud = _loop!.speakText;
     }

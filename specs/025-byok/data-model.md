@@ -41,17 +41,15 @@ routes where provider = key.provider).
 | openrouter | OpenAI | https://openrouter.ai/api/v1 | chat/completions | models | chat, stt, tts |
 | openai | OpenAI | https://api.openai.com/v1 | chat/completions | models | chat, stt, tts |
 | anthropic | Anthropic | https://api.anthropic.com/v1 | messages | models | chat |
-| gemini | Gemini | https://generativelanguage.googleapis.com/v1beta | models/{model}:generateContent | models | chat |
 | groq | OpenAI | https://api.groq.com/openai/v1 | chat/completions | models | chat, stt |
 | deepseek | OpenAI | https://api.deepseek.com/v1 | chat/completions | models | chat |
 | mistral | OpenAI | https://api.mistral.ai/v1 | chat/completions | models | chat, stt |
 | xai | OpenAI | https://api.x.ai/v1 | chat/completions | models | chat |
 
-Auth: `Authorization: Bearer` for OpenAI-compatible, `x-api-key` + `anthropic-version: 2023-06-01` for Anthropic,
-`x-goog-api-key` for Gemini.
+Auth: `Authorization: Bearer` for OpenAI-compatible, `x-api-key` + `anthropic-version: 2023-06-01` for Anthropic.
 
 Default models (used only when neither the route nor the request names one): openrouter `openai/gpt-4o-mini`,
-openai `gpt-4o-mini`, anthropic `claude-3-5-haiku-latest`, gemini `gemini-2.0-flash`, groq
+openai `gpt-4o-mini`, anthropic `claude-3-5-haiku-latest`, groq
 `llama-3.3-70b-versatile`, deepseek `deepseek-chat`, mistral `mistral-small-latest`, xai `grok-2-latest`.
 
 ## HTTP contract (app)

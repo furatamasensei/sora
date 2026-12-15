@@ -1049,8 +1049,6 @@
   "integrationsFormsNever": "Membuka atau mengubah formulir yang tidak kamu pilih dan bukan dibuat Sora.",
   "integrationsPickFiles": "Pilih file dari Drive",
   "integrationsPickFilesHint": "Pilih file milikmu supaya Sora bisa membaca dan mengeditnya, tanpa disalin.",
-  "voiceUnavailable": "Mode suara lagi nggak bisa dipakai, coba lagi nanti.",
-  "voiceEnded": "Mode suara berhenti.",
   "connectorAboutNotion": "Baca, cari, dan tulis halaman serta database di workspace-mu",
   "connectorAboutLinear": "Cari, buat, dan perbarui issue, proyek, dan cycle",
   "connectorAboutMonday": "Cek board dan item, serta perbarui tugas dan statusnya",

@@ -1,4 +1,4 @@
-// Sora's voice on a phone or a computer, one Dart loop: wake word (heard through STT and matched here), listening,
+// Sora's voice on a phone, a computer or in a browser tab, one Dart loop: wake word (heard through STT and matched here), listening,
 // the owner check BEFORE any audio leaves the device (constitution III), the turn through the server chat transport,
 // spoken replies, and the owner's voice cutting a reply off (barge-in). A port of
 // app/native/hub/src/actors/phone/mod.rs, barge.rs, owner_voice.rs, view.rs and the text rules in core/src/text.rs.
@@ -19,10 +19,8 @@ import 'package:sora/core/platform.dart';
 
 import 'audio_io.dart';
 import 'lan_claim.dart';
-import 'live_client.dart';
 import 'speech_prob.dart';
 import 'stt_dump.dart';
-import 'live_events.dart';
 import 'vad.dart';
 import 'voiceprint.dart';
 import 'wake.dart';
@@ -611,9 +609,7 @@ class VoiceLoop extends ChangeNotifier {
        // ignore: prefer_initializing_formals
        _onWake = onWake,
        // ignore: prefer_initializing_formals
-       _modelIdleTimeout = modelIdleTimeout {
-    _liveSub = liveClient.events.listen(_live);
-  }
+       _modelIdleTimeout = modelIdleTimeout;
 
   final ApiClient _api;
   final void Function(String json)? _onVoiceprint;
@@ -628,7 +624,6 @@ class VoiceLoop extends ChangeNotifier {
   final Mic _mic = Mic();
   final Speaker _speaker = Speaker();
   StreamSubscription<Int16List>? _micSub;
-  StreamSubscription<LiveEvent>? _liveSub;
   Vad _vad = Vad();
   Vad _bargeVad = Vad();
 
@@ -666,7 +661,6 @@ class VoiceLoop extends ChangeNotifier {
   Timer? _modelIdleTimer;
   Future<SpeechProb?>? _speechProbLoading;
   Future<VoiceEmbedder?>? _modelLoading;
-  String? _liveListen;
   Future<Attachment?> Function()? _captureFrame;
 
   /// Registers or clears a live camera frame capture callback used when answering turns.
@@ -686,7 +680,6 @@ class VoiceLoop extends ChangeNotifier {
   void _ensureTicker() {
     if (_ticker != null || _closed) return;
     _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (liveClient.active) return; // the live session reports its own levels
       // only a change is published: idle, this woke every listener 10 times a second for a level that stayed 0
       final level = _speaker.level;
       if (level == _view.speakLevel) return;
@@ -852,7 +845,6 @@ class VoiceLoop extends ChangeNotifier {
     _closed = true;
     _ticker?.cancel();
     _modelIdleTimer?.cancel();
-    _liveSub?.cancel();
     _lan?.close();
     _ttsCache.clear();
     unawaited(_closeMic());
@@ -946,6 +938,7 @@ class VoiceLoop extends ChangeNotifier {
   }
 
   Future<void> _startLan() async {
+    if (isWeb) return; // a page has no UDP socket
     try {
       _lan = await LanClaim.start(isAndroid ? 'hp' : 'laptop');
     } catch (e) {
@@ -1049,14 +1042,13 @@ class VoiceLoop extends ChangeNotifier {
         ended();
       }
       final on =
-          earOn(_front, _voiceOn, _takes != null, _assist, handsFree: _handsFree, bgWake: _bgWake) &&
-          !liveClient.active;
+          earOn(_front, _voiceOn, _takes != null, _assist, handsFree: _handsFree, bgWake: _bgWake);
       if (!on) {
         // idle, this closed, reset and published every 100 ms (profiled: ~10 isolate wakeups a second with the
         // screen still); now only a change does that, and the loop sleeps until something publishes
         final wasOpen = _micSub != null || _mic.isOpen;
         if (wasOpen) {
-          _trace('mic ditutup (front $_front, voice $_voiceOn, assist $_assist, live ${liveClient.active}, vad ${_vad.speaking})');
+          _trace('mic ditutup (front $_front, voice $_voiceOn, assist $_assist, vad ${_vad.speaking})');
           await _closeMic();
           _vad = Vad();
           _bargeVad = Vad();
@@ -1745,43 +1737,6 @@ class VoiceLoop extends ChangeNotifier {
     }
   }
 
-  void _live(LiveEvent e) {
-    switch (e) {
-      case LiveReady():
-        _liveListen = 'awake';
-      case LiveHeard(:final text):
-        _view = _view.copyWith(
-          heard: '${_view.heard}$text',
-          heardId: ++_heardId,
-        );
-      case LiveSaid(:final text):
-        _liveListen = 'busy';
-        _view = _view.copyWith(reply: '${_view.reply}$text');
-      case LiveInterrupted() || LiveTurnDone():
-        _liveListen = 'awake';
-        _view = _view.copyWith(reply: '');
-      case LiveAudio() || LiveToolCall():
-        break; // played and run by the live client
-      case LiveMic(:final level):
-        _view = _view.copyWith(micLevel: level, micSpeaking: level > 0.1);
-      case LiveSpeak(:final level):
-        _view = _view.copyWith(speakLevel: level);
-      case LiveWorking(:final on):
-        _liveListen = on ? 'busy' : 'awake';
-        _view = _view.copyWith(activity: on ? 'activity.working' : '');
-      case LiveClosed():
-        _liveListen = null;
-        _view = _view.copyWith(
-          reply: '',
-          activity: '',
-          micLevel: 0,
-          speakLevel: 0,
-          micSpeaking: false,
-        );
-    }
-    _publish();
-  }
-
   Future<void> _chime() async {
     Int16List tone(double hz, int ms) {
       final n = 24 * ms;
@@ -1830,8 +1785,6 @@ class VoiceLoop extends ChangeNotifier {
   }
 
   String _listen() {
-    final live = _liveListen;
-    if (live != null) return live;
     if (_busy) return 'busy';
     final until = _awakeUntil;
     return until != null && DateTime.now().isBefore(until) ? 'awake' : 'idle';

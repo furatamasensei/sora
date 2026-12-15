@@ -1,4 +1,4 @@
-// Geometry of the island: Sora's pill when her window is out of focus, a chip (like Gemini's overlay)
+// Geometry of the island: Sora's pill when her window is out of focus, a chip
 // locked to the bottom centre of the screen.
 import 'dart:ui';
 

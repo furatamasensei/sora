@@ -1049,8 +1049,6 @@
   "integrationsFormsNever": "Abrir ou mudar um formulário que você não escolheu e a Sora não criou.",
   "integrationsPickFiles": "Escolher arquivos do Drive",
   "integrationsPickFilesHint": "Escolha seus arquivos para a Sora ler e editar, sem cópia.",
-  "voiceUnavailable": "O modo de voz não está disponível agora, tente de novo mais tarde.",
-  "voiceEnded": "O modo de voz parou.",
   "connectorAboutNotion": "Lê, pesquisa e escreve páginas e bancos de dados do seu workspace",
   "connectorAboutLinear": "Encontra, cria e atualiza issues, projetos e ciclos",
   "connectorAboutMonday": "Consulta quadros e itens e atualiza tarefas e seus status",

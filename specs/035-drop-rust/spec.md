@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Drop Rust from the Sora app. Source design (approved by owner): docs/superpowers/specs/2026-12-05-drop-rust-design.md. Brain moves to the Sorarin server (/chat, stateless device_call round-trip); signal processing (AEC, NS, VAD, wake word, voiceprint) stays in the app via Kotlin + ONNX; one Dart Gemini Live client; local whisper removed; phone ships first, desktop may trail; server goes straight to production."
+**Input**: User description: "Drop Rust from the Sora app. Source design (approved by owner): docs/superpowers/specs/2026-12-05-drop-rust-design.md. Brain moves to the Sorarin server (/chat, stateless device_call round-trip); signal processing (AEC, NS, VAD, wake word, voiceprint) stays in the app via Kotlin + ONNX; one Dart Live client; local whisper removed; phone ships first, desktop may trail; server goes straight to production."
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -36,7 +36,7 @@ phone tool; every answer arrives and every phone action happens.
 ### User Story 2 - Phone voice works without the native Rust core (Priority: P1)
 
 The phone still wakes on "hai sora", hears the owner over echo and noise, recognises the owner's voice, lets the
-owner cut Sora off mid-sentence, and runs Gemini Live voice mode, with no Rust in the build.
+owner cut Sora off mid-sentence, and runs Live voice mode, with no Rust in the build.
 
 **Why this priority**: voice is Sora's main way in; dropping Rust must not lose it. Together with Story 1 it lets the
 phone ship Rust-free.
@@ -108,7 +108,7 @@ the brain on the server like the phone. It may ship one step after the phone.
   session.
 - **FR-006**: The app MUST keep echo cancellation, noise suppression, voice activity detection, wake word and owner
   voiceprint on the device.
-- **FR-007**: Gemini Live voice MUST run through one shared client for phone, desktop and web.
+- **FR-007**: Live voice MUST run through one shared client for phone, desktop and web.
 - **FR-008**: Speech-to-text MUST use the server's cloud transcription; the local transcription option is removed.
 - **FR-009**: The repository MUST contain no Rust crates, manifests or Rust build steps in CI.
 - **FR-010**: Server changes MUST be additive so deployed app builds keep working.

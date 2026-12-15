@@ -6,7 +6,7 @@
 
 Store each account's provider keys sealed in Postgres, keep one route per capability, and teach the existing proxy to
 resolve the capability first: a BYOK route sends the call to the owner's provider with their key and skips quota,
-metering and the plan's model rewrite; otherwise the current path runs untouched. Anthropic and Gemini get adapters
+metering and the plan's model rewrite; otherwise the current path runs untouched. Anthropic gets an adapter
 (request, reply and SSE translation) so the app keeps speaking OpenAI chat/completions. A Settings page manages keys and
 routes. Server work lives in `sorarin-byok`, app work in `sora-byok`.
 
@@ -70,7 +70,7 @@ sora-byok/app/
 0. **Research**: provider endpoints (base URL, chat path, models path, auth header, capability set), written in
    `data-model.md`; the proxy's capability rule from `proxy.rs`.
 1. **Data + actions**: migration, sealing CRUD, routes, model cache, BYOK usage.
-2. **Adapters**: OpenAI-compatible passthrough (with multipart model swap), Anthropic Messages, Gemini generateContent;
+2. **Adapters**: OpenAI-compatible passthrough (with multipart model swap), Anthropic Messages;
    request/reply/stream translation; tool calls and results.
 3. **Proxy + gates**: capability branch, no-charge recording, paid-feature unlock, quota Pro report.
 4. **App**: repository, cubit, page, settings row, router, four locales, tests.

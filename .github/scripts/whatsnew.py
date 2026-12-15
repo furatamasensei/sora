@@ -10,7 +10,7 @@ import re
 import sys
 import urllib.request
 
-MODEL = "google/gemini-2.5-flash"
+MODEL = "openai/gpt-4o-mini"
 LIMIT = 500
 LANGS = ("en-US", "id-ID")
 TRIES = 3

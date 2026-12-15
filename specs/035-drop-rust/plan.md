@@ -8,7 +8,7 @@
 Remove every Rust crate from this repo. The brain (tool loop, ~13k lines of `core`) moves to the Sorarin server's
 `POST /chat`, extended with a stateless `device_call` round-trip for tools that must run on the device. The app keeps
 signal processing on the device: Android audio through `record` with the OS echo canceller / noise suppressor, wake word / VAD / voiceprint through an ONNX Runtime plugin, and one Dart voice loop and one Dart
-Gemini Live client shared by phone and desktop. Phone ships first; desktop follows.
+Live client shared by phone and desktop. Phone ships first; desktop follows.
 
 ## Technical Context
 
