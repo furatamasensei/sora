@@ -1049,8 +1049,6 @@
   "integrationsFormsNever": "あなたが選んでおらずSoraも作っていないフォームを開いたり変更したりしません。",
   "integrationsPickFiles": "ドライブからファイルを選ぶ",
   "integrationsPickFilesHint": "自分のファイルを選ぶと、Soraがコピーせずに読み取り・編集できます。",
-  "voiceUnavailable": "音声モードは今は使えません。あとでもう一度お試しください。",
-  "voiceEnded": "音声モードが停止しました。",
   "connectorAboutNotion": "ワークスペースのページやデータベースを読み、検索し、書き込みます",
   "connectorAboutLinear": "課題・プロジェクト・サイクルを検索、作成、更新します",
   "connectorAboutMonday": "ボードやアイテムを確認し、タスクと状態を更新します",

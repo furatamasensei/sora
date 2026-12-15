@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
+import 'package:sora/core/platform.dart';
 
 import 'fbank.dart';
 
@@ -122,7 +123,7 @@ class VoiceEmbedder {
 
   static Future<VoiceEmbedder> load() async {
     final session = await OnnxRuntime().createSessionFromAsset(
-      modelAsset,
+      assetPath(modelAsset),
       options: OrtSessionOptions(intraOpNumThreads: 2, interOpNumThreads: 1, useArena: false),
     );
     return VoiceEmbedder._(session, session.inputNames.first);

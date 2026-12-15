@@ -7,8 +7,6 @@ import 'package:dio/dio.dart' show CancelToken, DioException;
 import 'package:sora/core/network/api_client.dart';
 import 'package:sora/core/platform.dart';
 import 'package:sora/features/assistant/engine/device_tools.dart';
-import 'package:sora/features/assistant/engine/live_client.dart';
-import 'package:sora/features/assistant/engine/live_events.dart';
 
 import 'chat_bridge.dart';
 import 'chat_event.dart';
@@ -25,8 +23,7 @@ ApiClient? _api;
 /// What this device can run when the server asks (the phone's tools; none in a browser or on a computer yet).
 DeviceTools _devices = DeviceTools.none;
 
-/// The phone's own voice pipeline (wake-free listening, STT, this chat, TTS), set by the phone engine; elsewhere
-/// voice mode is a live session.
+/// The voice loop (listening, STT, this chat, TTS), set by the platform's engine.
 void Function(bool on, void Function() ended)? voiceMode;
 
 /// Where the device is (lat, lon) for nearby searches, set by the phone engine; null when not allowed or unknown.
@@ -42,9 +39,7 @@ void useChatApi(ApiClient api, {DeviceTools devices = DeviceTools.none}) {
 }
 
 class ServerChat implements ChatTransport {
-  ServerChat({required ApiClient? api, DeviceTools devices = DeviceTools.none}) : _api = api, _devices = devices {
-    liveClient.events.listen(_live);
-  }
+  ServerChat({required ApiClient? api, DeviceTools devices = DeviceTools.none}) : _api = api, _devices = devices;
   final ApiClient? _api;
   final DeviceTools _devices;
 
@@ -382,62 +377,12 @@ class ServerChat implements ChatTransport {
     _emit(ChatEvent(kind: 'stopped', session: _session, id: _reply, text: _shown, turns: ''));
   }
 
-  /// Voice mode is a live session (`live_web.dart`); the chat shows what is said as the same events a typed turn has.
   @override
   void voice(bool on) {
     final own = voiceMode;
-    if (own != null) {
-      own(on, () => _emit(ChatEvent(kind: 'mode', session: _session, id: 0, text: 'text', turns: '')));
-      _emit(ChatEvent(kind: 'mode', session: _session, id: 0, text: on ? 'voice' : 'text', turns: ''));
-      return;
-    }
-    if (on) {
-      unawaited(liveClient.start(_api));
-    } else {
-      liveClient.stop();
-    }
-  }
-
-  String _heard = '', _said = '';
-  int _voiceReply = 0;
-
-  void _live(LiveEvent e) {
-    switch (e) {
-      case LiveHeard(:final text):
-        _heard += text;
-      case LiveSaid(:final text):
-        _flushUser();
-        if (_voiceReply == 0) {
-          _voiceReply = ++_id;
-          _emit(ChatEvent(kind: 'start', session: _session, id: _voiceReply, text: '', turns: ''));
-        }
-        _said += text;
-        _emit(ChatEvent(kind: 'part', session: _session, id: _voiceReply, text: _said, turns: ''));
-      case LiveTurnDone():
-        _flushUser();
-        _endReply('done');
-      case LiveInterrupted():
-        _endReply('stopped');
-      case LiveClosed():
-        _heard = '';
-        _endReply('stopped');
-        // voice mode is over, wherever the end came from
-        _emit(ChatEvent(kind: 'mode', session: _session, id: 0, text: 'text', turns: ''));
-      default:
-    }
-  }
-
-  /// What the user said so far becomes their message, once her answer begins or the turn ends.
-  void _flushUser() {
-    final words = _heard.trim();
-    _heard = '';
-    if (words.isNotEmpty) _emit(ChatEvent(kind: 'user', session: _session, id: ++_id, text: words, turns: ''));
-  }
-
-  void _endReply(String kind) {
-    if (_voiceReply != 0) _emit(ChatEvent(kind: kind, session: _session, id: _voiceReply, text: _said, turns: kind == 'done' ? _said : ''));
-    _voiceReply = 0;
-    _said = '';
+    if (own == null) return;
+    own(on, () => _emit(ChatEvent(kind: 'mode', session: _session, id: 0, text: 'text', turns: '')));
+    _emit(ChatEvent(kind: 'mode', session: _session, id: 0, text: on ? 'voice' : 'text', turns: ''));
   }
 
   @override

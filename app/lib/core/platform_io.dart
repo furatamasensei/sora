@@ -55,3 +55,6 @@ Future<String?> saveTemp(String name, List<int> bytes) async {
     return null;
   }
 }
+
+/// Where a plugin that opens a bundled asset by itself finds [key].
+String assetPath(String key) => key;

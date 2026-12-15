@@ -23,7 +23,6 @@ Future<ChatCubit> pump(WidgetTester t, Size size, {double textScale = 1}) async 
   final cubit = ChatCubit(bridge: FakeBridge(), events: const Stream<ChatEvent>.empty());
   addTearDown(cubit.close);
   final engine = _MockEngine();
-  when(() => engine.voiceEnds).thenAnswer((_) => const Stream<String>.empty());
   final engineCubit = _MockEngineCubit();
   when(() => engineCubit.engine).thenReturn(engine);
   whenListen(engineCubit, const Stream<EngineState>.empty(), initialState: const EngineState());

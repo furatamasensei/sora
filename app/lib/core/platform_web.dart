@@ -25,3 +25,6 @@ Future<void> writeHomeFile(String name, String text) async {}
 
 /// No share sheet in a page: the caller downloads instead, or does nothing.
 Future<String?> saveTemp(String name, List<int> bytes) async => null;
+
+/// Where a plugin that opens a bundled asset by itself finds [key]: Flutter serves every asset under `assets/`.
+String assetPath(String key) => 'assets/$key';

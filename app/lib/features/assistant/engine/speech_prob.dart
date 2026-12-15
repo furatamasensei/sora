@@ -4,6 +4,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
+// ignore: implementation_imports, the only way to make an int64 tensor in a browser (see [SpeechProb._rate])
+import 'package:flutter_onnxruntime/src/flutter_onnxruntime_platform_interface.dart';
+import 'package:sora/core/platform.dart';
 
 /// Keeps Silero VAD locked to live audio: when inference falls behind, drops stale samples
 /// while preserving the 64-sample continuity context immediately preceding the newest window.
@@ -41,10 +44,14 @@ class SpeechProb {
 
   static Future<SpeechProb> load() async {
     final opts = OrtSessionOptions(intraOpNumThreads: 1, interOpNumThreads: 1, useArena: false);
-    final session = await OnnxRuntime().createSessionFromAsset(modelAsset, options: opts);
-    final sr = await OrtValue.fromList(Int64List.fromList([16000]), []);
-    return SpeechProb._(session, sr);
+    final session = await OnnxRuntime().createSessionFromAsset(assetPath(modelAsset), options: opts);
+    return SpeechProb._(session, await _rate());
   }
+
+  /// The model's int64 sample rate. JavaScript has no Int64List, and its BigInt64Array takes text, not numbers.
+  static Future<OrtValue> _rate() async => isWeb
+      ? OrtValue.fromMap(await FlutterOnnxruntimePlatform.instance.createOrtValue('int64', ['16000'], []))
+      : OrtValue.fromList(Int64List.fromList([16000]), []);
 
   /// Feeds mic samples; [onProb] gets each full window's speech probability (0..1). Windows queue while one runs.
   Future<void> push(Int16List pcm, void Function(double p) onProb) async {

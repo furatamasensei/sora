@@ -4879,14 +4879,6 @@
   "@integrationsPickFilesHint": {
     "description": "Integrations: Google Forms and the Drive file picker"
   },
-  "voiceUnavailable": "Voice mode isn't available right now, try again later.",
-  "@voiceUnavailable": {
-    "description": "Snackbar: voice mode could not start (the server refused a live voice session)"
-  },
-  "voiceEnded": "Voice mode stopped.",
-  "@voiceEnded": {
-    "description": "Snackbar: voice mode stopped by itself (connection lost, session over)"
-  },
   "connectorAboutNotion": "Read, search and write pages and databases in your workspace",
   "@connectorAboutNotion": {
     "description": "What the notion connector lets Sora do, under its name on the Integrasi page."
