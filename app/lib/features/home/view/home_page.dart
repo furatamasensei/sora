@@ -188,7 +188,8 @@ class _TopBar extends StatelessWidget {
         // the chat column's left edge, so the title lines up with the messages below it
         final columnLeft = 16 + math.max(0.0, (box.maxWidth - 32 - chatColumnMaxWidth) / 2);
         return Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
+          // the toggle's glyph (20 dp in a 48 dp button, 14 dp each side) lines up with the chat column
+          padding: EdgeInsets.fromLTRB(menu ? 4 : math.max(columnLeft - 14, 0), 4, 8, 0),
           child: Row(
             children: [
               if (menu)
@@ -198,17 +199,13 @@ class _TopBar extends StatelessWidget {
                   onPressed: drawer.showDrawer,
                 )
               else if (sidebar != null)
-                SizedBox(
-                  width: math.max(columnLeft - 4, 36),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    tooltip: context.l10n.shellMenu,
-                    icon: Icon(
-                      sidebar.open ? TablerIcons.layoutSidebarLeftCollapse : TablerIcons.layoutSidebarLeftExpand,
-                      size: 20,
-                    ),
-                    onPressed: sidebar.onToggle,
+                IconButton(
+                  tooltip: context.l10n.shellMenu,
+                  icon: Icon(
+                    sidebar.open ? TablerIcons.layoutSidebarLeftCollapse : TablerIcons.layoutSidebarLeftExpand,
+                    size: 20,
                   ),
+                  onPressed: sidebar.onToggle,
                 ),
               // the conversation's title, written by Sora after her first answer (Sora's logo is in the menu)
               Expanded(
