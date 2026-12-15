@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../core/layout/adaptive_sheet.dart';
-import '../../../core/layout/window_size.dart';
 import '../../../core/load_status.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/readable.dart';
@@ -231,8 +230,6 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             onSubmit: (text, due, withTime, tags) => cubit.create(text.toLowerCase(), due: due, withTime: withTime, tags: tags),
           );
-    // a computer's window lays the lists out in columns (dragging is a phone gesture); a phone keeps one column
-    final expanded = WindowSize.of(context) == WindowSize.expanded;
     final cards = [
       for (final (i, e) in lists.indexed)
         TodoListCard(
@@ -245,7 +242,7 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
           expanded: e.key == s.open,
           filter: s.filter,
           showDone: done,
-          showHandle: !expanded,
+          showHandle: true,
           onChanged: (items) => cubit.changed(e.key, items),
           onToggle: () => cubit.toggle(e.key),
           onDeleted: cubit.load,
@@ -254,53 +251,19 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
 
     return RefreshIndicator(
       onRefresh: () => cubit.load(force: true),
-      child: expanded
-          ? LayoutBuilder(
-              builder: (context, box) {
-                // the cards share the width left inside the page's 16 margins
-                final columns = box.maxWidth >= 1400 ? 3 : 2;
-                final width = (box.maxWidth - 32 - 12 * (columns - 1)) / columns;
-                final rows = (cards.length + columns - 1) ~/ columns;
-                // a row of cards at a time: a long list of lists builds only what is on screen
-                return ListView.builder(
-                  padding: const EdgeInsets.only(top: 12, bottom: 96),
-                  itemCount: rows + 2,
-                  itemBuilder: (context, i) {
-                    if (i == 0) return header;
-                    if (i > rows) return footer ?? const SizedBox.shrink();
-                    final from = (i - 1) * columns;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (var col = 0; col < columns; col++) ...[
-                            if (col > 0) const SizedBox(width: 12),
-                            SizedBox(
-                              width: width,
-                              child: from + col < cards.length ? cards[from + col] : const SizedBox.shrink(),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            )
-          : Readable(
-              child: ReorderableListView.builder(
-                // 12 + the card's 4 margin = 16 below the tab bar, like the 16 at the sides
-                padding: const EdgeInsets.only(top: 12, bottom: 96),
-                buildDefaultDragHandles: false,
-                onReorderItem: (from, to) => cubit.reorder([for (final e in lists) e.key], from, to),
-                // the one row for a new parent list, below every card
-                footer: footer,
-                header: header,
-                itemCount: cards.length,
-                itemBuilder: (context, i) => cards[i],
-              ),
-            ),
+      child: Readable(
+        child: ReorderableListView.builder(
+          // 12 + the card's 4 margin = 16 below the tab bar, like the 16 at the sides
+          padding: const EdgeInsets.only(top: 12, bottom: 96),
+          buildDefaultDragHandles: false,
+          onReorderItem: (from, to) => cubit.reorder([for (final e in lists) e.key], from, to),
+          // the one row for a new parent list, below every card
+          footer: footer,
+          header: header,
+          itemCount: cards.length,
+          itemBuilder: (context, i) => cards[i],
+        ),
+      ),
     );
   }
 }
