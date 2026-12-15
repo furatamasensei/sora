@@ -1218,7 +1218,7 @@ class _ComposerState extends State<_Composer> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 12),
                     Text(
                       'Sora is AI and can make mistakes',
                       textAlign: TextAlign.center,
