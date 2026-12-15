@@ -46,7 +46,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('a wide window puts the records beside the charts; a phone keeps them on their own tab', (t) async {
+  testWidgets('the records stay on their own tab on a wide window and a phone', (t) async {
     final data = FinData(
       txns: {
         't1': Txn(type: 'in', amount: 8000000, cat: 'Gaji', at: day(0)),
@@ -56,7 +56,12 @@ void main() {
     await show(t, data, size: const Size(1280, 800));
     expect(find.text('Arus kas'), findsOneWidget);
     // The charts' top-shops and biggest cards name the shop too; only the record list uses a ListTile.
-    expect(find.widgetWithText(ListTile, 'Bakso Pak Kumis'), findsOneWidget, reason: 'the list sits beside the charts');
+    expect(find.widgetWithText(ListTile, 'Bakso Pak Kumis'), findsNothing, reason: 'not split beside the charts');
+    await t.tap(find.widgetWithText(Tab, 'Transaksi'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Bakso Pak Kumis'), findsOneWidget);
+    await t.tap(find.widgetWithText(Tab, 'Ringkasan'));
+    await t.pumpAndSettle();
 
     await show(t, data, size: const Size(360, 740), textScale: 1.6);
     expect(t.takeException(), isNull);

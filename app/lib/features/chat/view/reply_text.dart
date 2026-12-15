@@ -187,13 +187,20 @@ class _ReplyTextState extends State<ReplyText> {
       }
     }
 
+    final inline = <md.Node>[];
     for (final c in li.children ?? const <md.Node>[]) {
       if (c is md.Element && c.tag == 'p') {
+        // a loose list item: each paragraph is its own line
+        if (inline.isNotEmpty) {
+          addSequence(inline);
+          inline.clear();
+        }
         addSequence((c as md.Element).children ?? const <md.Node>[]);
       } else {
-        addSequence([c]);
+        inline.add(c);
       }
     }
+    if (inline.isNotEmpty) addSequence(inline);
     return spans;
   }
 

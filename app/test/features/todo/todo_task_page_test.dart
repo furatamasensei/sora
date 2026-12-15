@@ -9,6 +9,7 @@ import 'package:sora/features/todo/view/widgets/add_task_card.dart';
 import 'package:sora/features/todo/view/widgets/attachment_chip.dart';
 import 'package:sora/features/todo/view/widgets/attachment_grid.dart';
 import 'package:sora/features/todo/view/widgets/link_card.dart';
+import 'package:sora/features/todo/view/widgets/task_header.dart';
 import 'package:sora/features/todo/view/widgets/todo_item_tile.dart';
 import 'package:sora/features/todo/view/widgets/tree_branch.dart';
 
@@ -73,7 +74,8 @@ void main() {
 
   testWidgets('shows the task, its attachment and subtasks; actions sit in the app bar', (t) async {
     final (_, calls) = await open(t);
-    expect(find.text('proyek'), findsOneWidget);
+    final title = find.descendant(of: find.byType(TaskHeader), matching: find.text('proyek'));
+    expect(title, findsOneWidget);
     expect(find.text('kerja'), findsOneWidget);
     expect(find.text('brief.pdf'), findsOneWidget);
     expect(find.text('desain'), findsOneWidget);
@@ -108,19 +110,19 @@ void main() {
     await t.tap(find.text('desain'));
     await t.pumpAndSettle();
     expect(find.text('Subtask'), findsNothing, reason: 'subtasks nest one level');
-    expect(find.text('desain'), findsOneWidget);
+    expect(find.descendant(of: find.byType(TaskHeader), matching: find.text('desain')), findsOneWidget);
   });
 
   testWidgets('rename keeps the page on the renamed task', (t) async {
     final (cubit, _) = await open(t);
     // a tap on the title edits it in place; Enter applies
-    await t.tap(find.text('proyek'));
+    await t.tap(find.descendant(of: find.byType(TaskHeader), matching: find.text('proyek')));
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextField, 'proyek'), 'proyek baru');
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
     expect(cubit.state.items.single.text, 'proyek baru');
-    expect(find.text('proyek baru'), findsOneWidget);
+    expect(find.descendant(of: find.byType(TaskHeader), matching: find.text('proyek baru')), findsOneWidget);
   });
 
   testWidgets('delete asks, removes, and closes the page', (t) async {
