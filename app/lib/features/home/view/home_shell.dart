@@ -64,15 +64,22 @@ class _HomeShellState extends State<HomeShell> {
             widget.chat ??
             (context) => ChatCubit(rate: context.read<SessionsRepository>().rate, analytics: context.read<Analytics>()),
         child: panel
-            ? Row(
-                children: [
-                  SizedBox(
-                    width: 288,
-                    child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
-                  ),
-                  VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
-                  Expanded(child: widget.child),
-                ],
+            ? ColoredBox(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 288,
+                      child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
+                    ),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(28)),
+                        child: widget.child,
+                      ),
+                    ),
+                  ],
+                ),
               )
             : widget.child,
       ),
