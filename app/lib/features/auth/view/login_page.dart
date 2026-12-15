@@ -10,6 +10,7 @@ import '../../../l10n/errors.dart';
 import '../../../l10n/l10n.dart';
 import '../../../ui/voice/orb_size.dart';
 import '../../../ui/voice/voice_ring.dart';
+import '../../integrations/data/integrations_repository.dart';
 import '../bloc/login_cubit.dart';
 import '../data/auth_repository.dart';
 import 'login_google_button.dart';
@@ -20,7 +21,14 @@ class LoginPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      BlocProvider(create: (ctx) => LoginCubit(ctx.read<AuthRepository>()), child: const _LoginView());
+      BlocProvider(
+        create: (ctx) => LoginCubit(
+          ctx.read<AuthRepository>(),
+          // tools are installed from the phone only, so only there does the consent give Sora anything
+          askConsent: isAndroid ? ctx.read<IntegrationsRepository>().consentAtSignIn : null,
+        ),
+        child: const _LoginView(),
+      );
 }
 
 class _LoginView extends StatelessWidget {

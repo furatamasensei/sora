@@ -46,7 +46,7 @@ class _FakeGoogleAuth implements GoogleAuth {
   int serverAuthCodeCalls = 0;
 
   @override
-  Future<String?> serverAuthCode(List<String> scopes) async {
+  Future<String?> serverAuthCode(List<String> scopes, {bool signedIn = false}) async {
     serverAuthCodeCalls++;
     return code;
   }

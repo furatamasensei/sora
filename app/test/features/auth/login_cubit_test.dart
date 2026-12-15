@@ -33,6 +33,25 @@ void main() {
     await cubit.close();
   });
 
+  test('the consent screen comes before the app opens, and its failure still signs in', () async {
+    final auth = MockAuth();
+    when(auth.signInWithGoogle).thenAnswer((_) async => 'tok');
+    late LoginCubit cubit;
+    String? during = 'unset';
+    cubit = LoginCubit(
+      auth,
+      askConsent: () async {
+        during = cubit.state.token;
+        throw StateError('network');
+      },
+    );
+    await cubit.signIn();
+    expect(during, isNull);
+    expect(cubit.state.token, 'tok');
+    expect(cubit.state.failed, isFalse);
+    await cubit.close();
+  });
+
   test("closing Google's chooser brings the button back, not 'Signing in' forever", () async {
     final auth = MockAuth();
     when(auth.signInWithGoogle).thenThrow(const GoogleSignInException(code: GoogleSignInExceptionCode.canceled));

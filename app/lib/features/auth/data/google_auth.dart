@@ -17,8 +17,9 @@ abstract interface class GoogleAuth {
   /// there is no account to reuse (a computer) or Google gives no token.
   Future<GoogleIdentity?> quietSignIn();
 
-  /// A server auth code for `scopes` (the server trades it for a refresh token); null when declined.
-  Future<String?> serverAuthCode(List<String> scopes);
+  /// A server auth code for `scopes` (the server trades it for a refresh token); null when declined. With
+  /// [signedIn] the account that just signed in is asked, instead of letting the owner pick one.
+  Future<String?> serverAuthCode(List<String> scopes, {bool signedIn = false});
 
   Future<void> signOut();
 

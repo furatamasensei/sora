@@ -26,7 +26,7 @@ class FakeGoogle implements GoogleAuth {
   final asked = <List<String>>[];
 
   @override
-  Future<String?> serverAuthCode(List<String> scopes) async {
+  Future<String?> serverAuthCode(List<String> scopes, {bool signedIn = false}) async {
     asked.add(scopes);
     return code;
   }
@@ -75,6 +75,12 @@ class FakeServer implements HttpClientAdapter {
     if (o.path == '/integrations' && o.method == 'GET') return _json(200, {'tools': tools.values.toList()});
     if (o.path == '/integrations/calendar/sync-offer') return _json(200, {'local_only': localOnly});
     if (o.path == '/agenda/sync') return _json(200, {'sent': sent, 'received': received});
+    if (o.path == '/integrations/install' && o.method == 'POST') {
+      for (final t in tools.values) {
+        t['installed'] = true;
+      }
+      return _json(200, {'tools': tools.values.toList()});
+    }
     final install = RegExp(r'^/integrations/(\w+)/install$').firstMatch(o.path);
     if (install != null && o.method == 'POST') {
       final t = tools[install.group(1)!]!;
