@@ -15,6 +15,7 @@ import '../../chat/bloc/chat_cubit.dart';
 import '../../chat/view/chat_view.dart';
 import '../../todo/view/todo_lists_page.dart';
 import '../../viewer/viewer_panel.dart';
+import 'home_shell.dart';
 import 'widgets/enroll_view.dart';
 import 'widgets/home_drawer.dart';
 
@@ -179,6 +180,7 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sidebar = SidebarToggle.maybeOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
       child: Row(
@@ -188,6 +190,15 @@ class _TopBar extends StatelessWidget {
               tooltip: context.l10n.shellMenu,
               icon: const Icon(TablerIcons.menu2, size: 20),
               onPressed: drawer.showDrawer,
+            )
+          else if (sidebar != null)
+            IconButton(
+              tooltip: context.l10n.shellMenu,
+              icon: Icon(
+                sidebar.open ? TablerIcons.layoutSidebarLeftCollapse : TablerIcons.layoutSidebarLeftExpand,
+                size: 20,
+              ),
+              onPressed: sidebar.onToggle,
             ),
           // the conversation's title, written by Sora after her first answer (Sora's logo is in the menu)
           Expanded(

@@ -14,6 +14,19 @@ import '../../chat/data/sessions_repository.dart';
 import '../../viewer/viewer_cubit.dart';
 import 'widgets/home_drawer.dart';
 
+/// Lets the page's top bar collapse and reopen the expanded sidebar.
+class SidebarToggle extends InheritedWidget {
+  const SidebarToggle({super.key, required this.open, required this.onToggle, required super.child});
+
+  final bool open;
+  final VoidCallback onToggle;
+
+  static SidebarToggle? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SidebarToggle>();
+
+  @override
+  bool updateShouldNotify(SidebarToggle oldWidget) => open != oldWidget.open;
+}
+
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.location, required this.child, this.chat});
 
@@ -32,6 +45,7 @@ class _HomeShellState extends State<HomeShell> {
   // the panel never closes; the session list still wants a controller to listen to
   final _drawer = AdvancedDrawerController();
   Timer? _refreshTimer;
+  bool _sidebarOpen = true;
 
   @override
   void didUpdateWidget(covariant HomeShell oldWidget) {
@@ -64,21 +78,28 @@ class _HomeShellState extends State<HomeShell> {
             widget.chat ??
             (context) => ChatCubit(rate: context.read<SessionsRepository>().rate, analytics: context.read<Analytics>()),
         child: panel
-            ? ColoredBox(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 288,
-                      child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
-                    ),
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(28)),
-                        child: widget.child,
+            ? SidebarToggle(
+                open: _sidebarOpen,
+                onToggle: () => setState(() => _sidebarOpen = !_sidebarOpen),
+                child: ColoredBox(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  child: Row(
+                    children: [
+                      if (_sidebarOpen)
+                        SizedBox(
+                          width: 288,
+                          child: HomeDrawer(controller: _drawer, permanent: true, location: widget.location),
+                        ),
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: _sidebarOpen
+                              ? const BorderRadius.horizontal(left: Radius.circular(28))
+                              : BorderRadius.zero,
+                          child: widget.child,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               )
             : widget.child,
