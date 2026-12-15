@@ -9,6 +9,7 @@ import '../../../l10n/l10n.dart';
 import '../bloc/todo_list_cubit.dart';
 import '../bloc/todo_lists_cubit.dart';
 import '../data/todo_item.dart';
+import 'widgets/breadcrumb.dart';
 import 'widgets/todo_list_card.dart';
 import 'package:sora/core/widgets/edge_fade.dart';
 
@@ -76,6 +77,10 @@ class TodoListPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: FadeAppBar(
+      title: Breadcrumb(
+        segments: [context.l10n.todoTitle, args.name],
+        onTap: (_) => context.go('/todo'),
+      ),
       actions: [
         IconButton(tooltip: context.l10n.todoDeleteList, icon: const Icon(TablerIcons.trash), onPressed: () => _delete(context)),
       ],

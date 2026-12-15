@@ -11,6 +11,7 @@ import '../../../l10n/l10n.dart';
 import '../bloc/todo_list_cubit.dart';
 import '../data/todo_item.dart';
 import 'widgets/add_chip.dart';
+import 'widgets/breadcrumb.dart';
 import 'widgets/add_task_card.dart';
 import 'widgets/detail_sections.dart';
 import 'widgets/creator_chip.dart';
@@ -133,7 +134,7 @@ class _TaskState extends State<_Task> {
       }
       return Scaffold(
         appBar: FadeAppBar(
-          title: _Breadcrumb(
+          title: Breadcrumb(
             segments: [widget.args.cubit.name, ..._path],
             onTap: _openSegment,
           ),
@@ -260,55 +261,6 @@ class _TaskState extends State<_Task> {
           onAdd: () => _actions.attach(_path),
         ),
       ],
-    );
-  }
-}
-
-/// The list / task / subtask trail next to the back button: ancestors are tappable, the current task is plain.
-class _Breadcrumb extends StatelessWidget {
-  const _Breadcrumb({required this.segments, required this.onTap});
-  final List<String> segments;
-  final ValueChanged<int> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < segments.length; i++) ...[
-            if (i > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Text('/', style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-              ),
-            if (i == segments.length - 1)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Text(
-                  segments[i],
-                  maxLines: 1,
-                  style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                ),
-              )
-            else
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => onTap(i),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                  child: Text(
-                    segments[i],
-                    maxLines: 1,
-                    style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
-                  ),
-                ),
-              ),
-          ],
-        ],
-      ),
     );
   }
 }
