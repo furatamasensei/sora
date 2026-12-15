@@ -172,6 +172,7 @@ class _SessionListState extends State<SessionList> {
     final wide = WindowSize.of(context) != WindowSize.compact;
     return PagedListView<SessionSummary>(
       paged: _paged,
+      padding: const EdgeInsets.only(bottom: 48),
       leading: widget.leading,
       itemBuilder: (context, s, i) {
         final rows = _paged.items;
