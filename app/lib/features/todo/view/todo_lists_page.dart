@@ -158,6 +158,7 @@ class _TodoListsViewState extends State<_TodoListsView> with SingleTickerProvide
         ],
         bottom: TabBar(
           controller: _tabs,
+          dividerColor: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surfaceContainerLow,
           tabs: [
             Tab(text: l10n.todoTabOpen),
             Tab(text: l10n.todoTabDone),
