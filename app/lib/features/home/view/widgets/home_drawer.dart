@@ -47,7 +47,7 @@ class HomeDrawer extends StatelessWidget {
     final profile = context.select((AppCubit c) => c.state.profile);
     // the drawer package draws on Flutter's own Material; ink here needs material_ui's
     return Material(
-      type: MaterialType.transparency,
+      color: t.colorScheme.surfaceContainerLow,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
