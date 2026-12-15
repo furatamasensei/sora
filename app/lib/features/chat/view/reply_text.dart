@@ -124,19 +124,22 @@ class _ReplyTextState extends State<ReplyText> {
     switch (n.tag) {
       case 'ul' || 'ol':
         var i = 0;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            for (final li in n.children ?? const <md.Node>[])
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: 22, child: Text(n.tag == 'ol' ? '${++i}.' : '•', style: base)),
-                  Expanded(child: Text.rich(TextSpan(children: _inline(context, li, base)))),
-                ],
-              ),
-          ],
+        return Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              for (final li in n.children ?? const <md.Node>[])
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 22, child: Text(n.tag == 'ol' ? '${++i}.' : '•', style: base)),
+                    Expanded(child: Text.rich(TextSpan(children: _inline(context, li, base)))),
+                  ],
+                ),
+            ],
+          ),
         );
       case 'h1' || 'h2' || 'h3' || 'h4':
         return Text.rich(TextSpan(children: _inline(context, n, base.copyWith(fontWeight: FontWeight.w600))));
