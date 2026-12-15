@@ -74,6 +74,34 @@ void main() {
     expect(server.calls, isEmpty);
   });
 
+  group('the consent at sign-in', () {
+    IntegrationsRepository repoOn(FakeServer server, FakeGoogle google) =>
+        IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: google);
+
+    test('asks every permission on one screen and installs the tools', () async {
+      final (server, google) = (FakeServer(allTools()), FakeGoogle('code'));
+      final repo = repoOn(server, google);
+      await repo.consentAtSignIn();
+      expect(google.asked.single.toSet(), {calendarScope, spreadsheetsScope, driveFileScope, gmailSendScope, 'openid', 'email'});
+      expect(google.asked.single, hasLength(6), reason: 'no permission is asked twice');
+      expect(server.calls, contains('POST /integrations/install'));
+      expect(repo.snapshot!.every((t) => t.installed), isTrue);
+    });
+
+    test('declined: nothing is installed', () async {
+      final server = FakeServer(allTools());
+      await repoOn(server, FakeGoogle()).consentAtSignIn();
+      expect(server.calls, isNot(contains('POST /integrations/install')));
+    });
+
+    test('an account that has a tool, or a server out of reach, is not asked', () async {
+      final google = FakeGoogle('code');
+      await repoOn(FakeServer(allTools(installed: {'docs': true})), google).consentAtSignIn();
+      await repoOn(FakeServer(allTools())..fail = true, google).consentAtSignIn();
+      expect(google.asked, isEmpty);
+    });
+  });
+
   test('uninstall, sync offer and sync use their routes', () async {
     final server = FakeServer(allTools(installed: {'calendar': true}))..localOnly = 3;
     final repo = IntegrationsRepository(api: ApiClient(sessions: MemSessions(), cacheStore: MemCacheStore(), adapter: server), google: FakeGoogle());

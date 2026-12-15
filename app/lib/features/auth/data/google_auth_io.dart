@@ -18,6 +18,9 @@ class PlatformGoogleAuth implements GoogleAuth {
   bool _ready = false;
   HttpServer? _loopback;
 
+  /// The account [signIn] got in this run.
+  GoogleSignInAccount? _account;
+
   Future<GoogleSignIn> _google() async {
     if (!_ready) {
       await GoogleSignIn.instance.initialize(serverClientId: webClientId);
@@ -35,7 +38,7 @@ class PlatformGoogleAuth implements GoogleAuth {
     // The button opens Google's full chooser: every account on the phone plus "add account". The quick sheet
     // (`attemptLightweightAuthentication`) left out an account added moments ago and could not add one; the quiet
     // sign-in at start still uses it.
-    final a = await google.authenticate();
+    final a = _account = await google.authenticate();
     return (idToken: a.authentication.idToken ?? (throw 'Google tidak memberi token'), profile: _profileOf(a)); // l10n-ignore: internal exception, the page shows authSignInFailed
   }
 
@@ -63,9 +66,10 @@ class PlatformGoogleAuth implements GoogleAuth {
   }
 
   @override
-  Future<String?> serverAuthCode(List<String> scopes) async {
+  Future<String?> serverAuthCode(List<String> scopes, {bool signedIn = false}) async {
     try {
-      return (await (await _google()).authorizationClient.authorizeServer(scopes))?.serverAuthCode;
+      final client = (signedIn ? _account?.authorizationClient : null) ?? (await _google()).authorizationClient;
+      return (await client.authorizeServer(scopes))?.serverAuthCode;
     } on GoogleSignInException catch (e) {
       // The owner closed Google's screen: nothing to show. Anything else is a real failure.
       if (e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted) return null;
@@ -75,6 +79,7 @@ class PlatformGoogleAuth implements GoogleAuth {
 
   @override
   Future<void> signOut() async {
+    _account = null;
     // next sign-in shows the account picker again (the computer's browser sign-in asks every time anyway)
     if (Platform.isAndroid) await (await _google()).signOut();
   }

@@ -34,7 +34,7 @@ class _FakeGoogleAuth extends Mock implements GoogleAuth {
   _FakeGoogleAuth(this.code);
   final String? code;
   @override
-  Future<String?> serverAuthCode(List<String> scopes) async => code;
+  Future<String?> serverAuthCode(List<String> scopes, {bool signedIn = false}) async => code;
 }
 
 class _FakeAgendaAdapter implements HttpClientAdapter {

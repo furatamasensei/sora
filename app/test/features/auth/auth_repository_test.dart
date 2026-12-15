@@ -19,7 +19,7 @@ class NoGoogle implements GoogleAuth {
   @override
   Future<Profile?> quietProfile() async => null;
   @override
-  Future<String?> serverAuthCode(List<String> scopes) async => null;
+  Future<String?> serverAuthCode(List<String> scopes, {bool signedIn = false}) async => null;
   @override
   Future<void> signOut() async {}
   @override
