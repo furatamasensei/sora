@@ -94,48 +94,28 @@ class HomeDrawer extends StatelessWidget {
               const SizedBox(height: 12),
               // the pages and the stored conversations share one lazy list: a long history scrolls a page at a time
               Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    SessionList(
-                      drawer: controller,
-                      leading: [
-                        for (final (icon, title, path) in pages)
-                          DrawerTile(icon: icon, title: title, selected: _at(path), onTap: () => _go(context, path)),
-                        PaidRow(
-                          icon: TablerIcons.plug,
-                          title: context.l10n.integrationsTitle,
-                          path: '/integrations',
-                          selected: _at('/integrations'),
-                          open: (path) => _go(context, path),
-                        ),
-                        PaidRow(
-                          icon: TablerIcons.calendarRepeat,
-                          title: context.l10n.automationsTitle,
-                          path: '/automations',
-                          selected: _at('/automations'),
-                          open: (path) => _go(context, path),
-                        ),
-                      ],
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: fadeHeight,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: pageFade(
-                              t.colorScheme.surfaceContainerLow,
-                              begin: Alignment.bottomCenter,
-                              end: Alignment.topCenter,
-                            ),
-                          ),
-                        ),
+                child: _SidebarListFades(
+                  child: SessionList(
+                    drawer: controller,
+                    leading: [
+                      for (final (icon, title, path) in pages)
+                        DrawerTile(icon: icon, title: title, selected: _at(path), onTap: () => _go(context, path)),
+                      PaidRow(
+                        icon: TablerIcons.plug,
+                        title: context.l10n.integrationsTitle,
+                        path: '/integrations',
+                        selected: _at('/integrations'),
+                        open: (path) => _go(context, path),
                       ),
-                    ),
-                  ],
+                      PaidRow(
+                        icon: TablerIcons.calendarRepeat,
+                        title: context.l10n.automationsTitle,
+                        path: '/automations',
+                        selected: _at('/automations'),
+                        open: (path) => _go(context, path),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               // the archive stays put above the account, not at the end of a history that may be long
@@ -194,6 +174,64 @@ class HomeDrawer extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Fades both edges of the sidebar list into the panel colour, and only the top when it has scrolled.
+class _SidebarListFades extends StatefulWidget {
+  const _SidebarListFades({required this.child});
+  final Widget child;
+
+  @override
+  State<_SidebarListFades> createState() => _SidebarListFadesState();
+}
+
+class _SidebarListFadesState extends State<_SidebarListFades> {
+  bool _scrolled = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme.surfaceContainerLow;
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        final scrolled = n.metrics.pixels > 0.5;
+        if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+        return false;
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.child,
+          if (_scrolled)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: fadeHeight,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: pageFade(c, begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: fadeHeight,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: pageFade(c, begin: Alignment.bottomCenter, end: Alignment.topCenter),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
